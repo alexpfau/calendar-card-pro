@@ -19,43 +19,15 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
    - To change the card later, edit the dashboard again and choose the card's **Edit**
 
 ::: tip Shortcut (Home Assistant 2026.6+)
-For layout presets, use **By entity** instead of **By card** and pick a `calendar.*` entity. Calendar Card Pro is offered under **Community**, already pointed at that calendar and previewed with its real events. Picking one puts it straight on the dashboard; choose the card's **Edit** to continue with step 4, where the card's **Calendars** list adds your other calendars, or **More → Start From an Example** builds an [Example Story](/reference/examples) on them. Nothing needs to be enabled for this. Five starting points are offered, each on the one calendar you picked:
+Choose **By entity** and pick a `calendar.*` entity. Calendar Card Pro appears under **Community** with three starting points, each using the calendar you selected:
 
-- **Calendar Card Pro - Interactive List**: the list layout, ready to page, open and add events
-- **Calendar Card Pro - Interactive Time Grid**: the same in the grid layout
-- **Calendar Card Pro**: the default [list layout](/features/list-view)
-- **Calendar Card Pro - Columns**: the same days [side by side](/features/column-view)
-- **Calendar Card Pro - Time Grid**: the days on [an hour axis](/features/grid-view)
+- **Simple Agenda**: a three-day [List](/features/list-view) without a toolbar. Tap an event for its details or tap elsewhere on the card to open it full size.
+- **Today & Tomorrow**: a two-day [Grid](/features/grid-view) from 7 a.m. to 9 p.m., with the toolbar, progress, and day-tap Add on calendars that support it.
+- **Everything**: starts in [Month](/features/month-view) and offers every calendar layout in the switcher. The toolbar includes date navigation, the calendar filter, search, Add where available, and Full Size, without Reset or Refresh. [Lanes](/features/lanes) are enabled for List, Columns, and Grid and can separate calendars as you add them.
 
-The two interactive ones add two options to the plain card:
+**Everything** also suggests up to three available [to-do lists](/features/todos), putting lists with open items first and ordering ties by entity ID. It opens the sidebar where it fits and offers the To-dos view. With no available lists, it stays calendar-only. To control which tasks appear on the dashboard, change or remove the suggested lists under **To-do Lists**. **Today & Tomorrow** and **Everything** add a [forecast](/features/weather) where Home Assistant has exactly one weather entity.
 
-```yaml
-toolbar:
-  show: true
-day_tap_action:
-  action: add-event
-```
-
-They turn on the [header toolbar](/features/header-toolbar), which pages through dates, switches layouts, searches and adds events, and let a tap [add an event on a day](/features/actions#tapping-a-day-to-add-an-event). In the grid you can also [draw an event](/features/actions#drawing-an-event-in-grid-view). On every card a tap [opens an event](/features/actions#tapping-an-event) in the card's popover, and in the grid you can drag one to another time. What you can add, change or delete depends on the calendar: on one that accepts no new events, such as a holiday calendar, nothing adds an event and the popover only shows it. Taps do nothing while the card is being edited, so the picker's preview shows the toolbar, and the forecast where there is one, but nothing a tap does.
-
-When your Home Assistant has exactly one weather entity, the two interactive ones also show its [forecast](/features/weather) beside each day, in each layout with a day header:
-
-```yaml
-weather_entity: weather.home
-list:
-  weather:
-    position: date
-column:
-  weather:
-    position: date
-time_grid:
-  weather:
-    position: date
-```
-
-With several weather entities they leave weather out, rather than guess which one you mean; choose one on a layout's **Weather** page in the editor.
-
-The other three differ only in `view`, so you can switch layouts later. The grid hides locations by default; `time_grid: { show_location: true }` brings them back.
+Selecting a starter puts it straight on the dashboard. Use the card's **Edit** to add calendars or choose **More → Start From an Example** for more [Example Stories](/reference/examples). The picker shows the same configuration the dashboard gets, but its narrow tile can crop the Grid and shows the Narrow Month. Toolbar actions and event editing are available on the dashboard; editing depends on what the calendar integration supports.
 :::
 
 ## 🚀 Your First Card

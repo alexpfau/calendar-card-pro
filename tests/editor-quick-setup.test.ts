@@ -584,7 +584,7 @@ describe('Quick Setup', () => {
 
   it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
     const hass = fakeHass({ states: PICKER_STATES });
-    const plain = Config.getEntitySuggestion(hass, 'calendar.anna')!.find(({ label }) => !label)!;
+    const [plain] = Config.getEntitySuggestion(hass, 'calendar.anna')!;
     expect(plain.config.entities).toEqual(['calendar.anna']);
     const { editor } = await mount(plain.config);
     expect(root(editor).querySelector('[data-started-with]')).toBeNull();
