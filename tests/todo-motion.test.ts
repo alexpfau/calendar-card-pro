@@ -492,6 +492,37 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played).toEqual([]);
   });
 
+  it('folds Today’s Overdue at once, with no leaving rows, its button kept in view (595)', async () => {
+    const at = home();
+    const card = await mount(at);
+    at.fake.push(CHORES, [
+      ...[11, 12, 13, 14, 15, 16, 17, 18].map((day) =>
+        pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+      ),
+      pushed('b1', 'Bins out', { due: '2026-11-20' }),
+    ]);
+    await settle([card]);
+    await opened(card, 'today');
+    await press(card, '.todo-overdue-toggle');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle([card]);
+    expect($(card, '.todo-overdue-toggle')!.getAttribute('aria-expanded')).toBe('true');
+    played.length = 0;
+    const scrolled: Element[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    await press(card, '.todo-overdue-toggle');
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '[data-motion]')).toBeNull();
+    expect(played).toEqual([]);
+    expect(scrolled).toEqual([$(card, '.todo-overdue-toggle')]);
+    scroll.mockRestore();
+  });
+
   it('fades in the sidebar’s blocks on a choice of mode, its mode control and head drawn at once (674)', async () => {
     const card = await mount(home(), { todos: { sidebar: 'open' } });
     await vi.advanceTimersByTimeAsync(1_000);

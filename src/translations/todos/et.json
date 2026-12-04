@@ -9,6 +9,11 @@
     "one": "{count} üle tähtaja",
     "other": "{count} üle tähtaja"
   },
+  "overdueShowMore": {
+    "one": "Näita veel {count} üle tähtaja",
+    "other": "Näita veel {count} üle tähtaja"
+  },
+  "overdueShowLess": "Näita vähem",
   "todoCount": {
     "one": "{count} ülesanne",
     "other": "{count} ülesannet"

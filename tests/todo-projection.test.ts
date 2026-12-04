@@ -2668,6 +2668,27 @@ describe('the overdue entry', () => {
     expect(text($(card, '.todo-pane-title'))).toMatch(/^Today/);
   });
 
+  it('opens Today’s Overdue unfolded from its peek’s title, as the sidebar’s Overdue does (595)', async () => {
+    lists = {
+      [CHORES]: [
+        ...[10, 11, 12, 13, 14, 15].map((day) =>
+          pushed(`o${day}`, `Overdue ${day}`, { due: `2026-06-${day}` }),
+        ),
+        pushed('a1', 'Water the plants', { due: '2026-06-17' }),
+      ],
+      [SHOPPING]: [],
+    };
+    const card = await mount(
+      { view: 'list', days_to_show: 7, toolbar: { show: true }, todos: { sidebar: 'closed' } },
+      1200,
+    );
+    await press(card);
+    panelRoot()!.querySelector<HTMLElement>('.day-panel-add')!.click();
+    await play(card);
+    expect($$(card, '[data-section="overdue"] .todo-rows .todo-row')).toHaveLength(6);
+    expect($(card, '.todo-overdue-toggle')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('stays drawn while its peek is open, through the last check-off, and leaves as it closes (602)', async () => {
     lists = { [CHORES]: [CHORE_ITEMS[3]], [SHOPPING]: [] };
     const card = await mount({ view: 'list', days_to_show: 7 }, 1200);

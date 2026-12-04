@@ -9,6 +9,11 @@
     "one": "{count} εκπρόθεσμη",
     "other": "{count} εκπρόθεσμες"
   },
+  "overdueShowMore": {
+    "one": "Εμφάνιση {count} ακόμη εκπρόθεσμης",
+    "other": "Εμφάνιση {count} ακόμη εκπρόθεσμων"
+  },
+  "overdueShowLess": "Εμφάνιση λιγότερων",
   "todoCount": {
     "one": "{count} εργασία",
     "other": "{count} εργασίες"
