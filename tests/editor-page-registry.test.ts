@@ -662,6 +662,7 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:open_links A SLCM',
       'actions:allow_event_edit E',
       'actions:allow_event_delete E',
+      'actions:minute_step A',
     ],
   ],
   [
@@ -807,14 +808,14 @@ describe('the page registry places every built field exactly once', () => {
     // card's (backlog item 608), the Day Line and the To-dos page's, Text & Spacing's eight among
     // them (backlog item 605), and a list's page's eleven: its name, its Linked Calendar, its color, its
     // label's five (as a calendar's, less Image Size), Show on Calendar Days, its Lane and its
-    // conditions (backlog item 671).
+    // conditions (backlog item 671). Then Minute Steps, on Taps & Refresh (issue #1123).
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(301);
-    expect(PLACED).toHaveLength(301);
+    expect(BUILT.size).toBe(302);
+    expect(PLACED).toHaveLength(302);
   });
 
   it('has no field built but unplaced', () => {

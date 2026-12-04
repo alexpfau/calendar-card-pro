@@ -565,6 +565,97 @@ describe('saving and closing', () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    [undefined, '300'],
+    [1, '60'],
+    [15, '900'],
+  ])('steps the start and end minutes by minuteStep %s (issue #1123)', async (minuteStep, step) => {
+    const { root, press } = await open({ minuteStep });
+    await press(root.querySelector('button.time')!);
+    const times = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    expect(times.map((each) => each.getAttribute('step'))).toEqual([step, step]);
+  });
+
+  it('shows and saves a time off the step as it is (issue #1123)', async () => {
+    const { el, root, writes, press, type } = await open({
+      minuteStep: 5,
+      entry: { ...SWIM, dtstart: '2026-11-03T18:47:00+00:00', dtend: '2026-11-03T19:47:00+00:00' },
+    });
+    await press(root.querySelector('button.time')!);
+    const times = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map(
+        (each) => each.value,
+      );
+    expect(times()).toEqual(['18:47', '19:47']);
+    // A field off the step steps by single minutes, so no picker offers it only times it lacks.
+    expect(
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map((each) =>
+        each.getAttribute('step'),
+      ),
+    ).toEqual(['60', '60']);
+    // Another field changed: the times are written as stored, never moved onto a step.
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T18:47:00Z',
+      dtend: '2026-11-03T19:47:00Z',
+    });
+  });
+
+  it('keeps a time field’s step while it has focus, and steps it anew once left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const endTime = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'))[1];
+    endTime().dispatchEvent(new Event('focus'));
+    // Chromium sends each digit of the minutes as a value: "4" then "7" from 17:05. A step changed
+    // at 17:04 would start its two-digit entry over, and the "7" would make 17:07.
+    for (const value of ['17:04', '17:47']) {
+      endTime().value = value;
+      endTime().dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([endTime().value, endTime().getAttribute('step')]).toEqual([value, '300']);
+    }
+    endTime().dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect([endTime().value, endTime().getAttribute('step')]).toEqual(['17:47', '60']);
+  });
+
+  it('keeps the start’s step while it has focus too, and moves the end’s once it is left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const times = () => Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    times()[0].dispatchEvent(new Event('focus'));
+    for (const value of ['16:04', '16:47']) {
+      times()[0].value = value;
+      times()[0].dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([times()[0].value, times()[0].getAttribute('step')]).toEqual([value, '300']);
+    }
+    // The end moved with the start, and is not the field being typed in.
+    expect([times()[1].value, times()[1].getAttribute('step')]).toEqual(['17:47', '60']);
+    times()[0].dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(times().map((each) => each.getAttribute('step'))).toEqual(['60', '60']);
+  });
+
+  it('takes a time typed off the step as typed (issue #1123)', async () => {
+    const { el, root, writes, press } = await open({ minuteStep: 15 });
+    await press(root.querySelector('button.time')!);
+    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    endTime.value = '17:02';
+    endTime.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    endTime.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect([endTime.value, endTime.getAttribute('step')]).toEqual(['17:02', '60']);
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T16:00:00Z',
+      dtend: '2026-11-03T17:02:00Z',
+    });
+  });
+
   it('moves the end with the start, keeping the length', async () => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);

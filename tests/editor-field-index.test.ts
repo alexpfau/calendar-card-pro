@@ -138,8 +138,8 @@ describe('field ids', () => {
     // Day Line, on a card with lists and a calendar. Then the To-dos page's Offered On, where the
     // To-dos view is offered (backlog item 464). Then the full-size card's Sidebar Button (backlog
     // item 608). Then the To-dos page's Text & Spacing, its eight (backlog item 605). Then the line
-    // between two lanes: Lane Rule Width and Lane Rule Color.
-    expect(EVERY_FIELD.size).toBe(289);
+    // between two lanes: Lane Rule Width and Lane Rule Color. Then Taps & Refresh's Minute Steps.
+    expect(EVERY_FIELD.size).toBe(290);
   });
 
   it('do not depend on the editor language', () => {

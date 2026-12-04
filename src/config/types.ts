@@ -3,6 +3,7 @@
  */
 
 // Type-only, so this module keeps zero runtime dependencies.
+import type { MinuteStep } from './minute-step';
 import type { LabelType } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
@@ -314,6 +315,12 @@ export interface Config {
   allow_event_edit: boolean;
   /** Whether the event-detail dialog may offer Delete. Narrows only, like `allow_event_edit`. */
   allow_event_delete: boolean;
+  /**
+   * How many minutes a step of the time fields in the card's forms moves, for adding and changing
+   * events and to-dos (`config/minute-step.ts`). Any minute can still be typed, and a time off the
+   * step is kept as it is.
+   */
+  minute_step: MinuteStep;
 
   // Header toolbar
   toolbar?: ToolbarConfig;

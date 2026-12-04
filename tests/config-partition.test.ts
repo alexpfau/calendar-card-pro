@@ -139,6 +139,12 @@ const CARD_LEVEL_REASONS = {
   'dialog-permission': ['allow_event_edit', 'allow_event_delete'],
 
   /**
+   * How the time fields of the card's forms step: the event popover's and a to-do's, which no
+   * view draws, so a layout has no say in it.
+   */
+  'form-field': ['minute_step'],
+
+  /**
    * The date column's ink. Every view draws a date, and none of them has ever offered to
    * draw it differently, so these are shared by agreement rather than by oversight.
    */

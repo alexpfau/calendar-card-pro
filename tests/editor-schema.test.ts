@@ -2952,7 +2952,8 @@ describe('editor: the Actions & Refresh panel', () => {
   /**
    * Pinned by value, both states. The event tap follows the hold rather than the tap it is
    * named after, the dialog's two switches sit directly under the dropdown that reveals
-   * them, then what the overlay opens with (drawn on the Full-Size Settings page), and the refresh
+   * them, then the time fields' Minute Steps, then what the overlay opens with (drawn on the
+   * Full-Size Settings page), and the refresh
    * pair closes the panel. No
    * headings: a split between card and event taps would misfile the hold, which runs on events
    * too.
@@ -2966,6 +2967,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -2985,6 +2987,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_tap_action',
       'event_hold_action',
       'open_links',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -3033,6 +3036,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -3057,6 +3061,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
