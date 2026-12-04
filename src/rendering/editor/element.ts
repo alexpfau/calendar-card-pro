@@ -147,7 +147,6 @@ import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
 import { icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
-import { renderLayoutPreviewNote } from './views/layout-preview';
 import * as MenuView from './views/menu';
 import * as Overview from './views/overview';
 import * as PageView from './views/page';
@@ -1104,37 +1103,6 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Draws the preview in the layout being edited (`views/scope-preview.ts`). */
   private _scopePreview = new ScopePreview(() => PickView.findPreviewCard(this), this);
-
-  private _previewControls = Helpers.memoizeLast((language: string, unlocked: boolean) => {
-    const t = (key: string) => EditorLocalize.lookup(language, key)!;
-    const label = (view: Types.SwitcherEntry) => t(`view.option.${view}.label`);
-    return {
-      addUnavailable: t('layout_preview.add_unavailable'),
-      renderNote: renderLayoutPreviewNote,
-      layouts: unlocked
-        ? {
-            status: (start: Types.SwitcherEntry) =>
-              t('layout_preview.start_stays').replace('{layout}', () => label(start)),
-            fallback: (view: Types.SwitcherEntry) =>
-              t('layout_preview.fallback').replace('{layout}', () => label(view)),
-            reset: t('layout_preview.reset'),
-            startingLayout: t('layout_preview.starting_layout'),
-            openStartingLayout: this._openPreviewStartingLayout,
-          }
-        : undefined,
-    };
-  });
-
-  private _openPreviewStartingLayout = (): void => {
-    this._filter = { ...this._filter, query: '' };
-    this._searchFrom = undefined;
-    if (this._nav.route.kind !== 'overview') this._open({ kind: 'overview' }, 'view');
-    const view = this._startsOnTodos() ? 'todos' : this._viewForConfig(this._config!);
-    void this.updateComplete.then(() => {
-      const radio = Focus.focusFirst(this.renderRoot, [Focus.byFocusKey(`view:${view}`)]);
-      if (radio) Focus.keepInView(this, radio);
-    });
-  };
 
   /**
    * Whether Quick Setup's banner shows: decided by the session's first configuration, a fresh
@@ -2535,12 +2503,7 @@ export class CalendarCardProEditor extends LitElement {
         this._split === undefined &&
         named === undefined;
       const dialogCard = card as (HTMLElement & { editMode?: boolean }) | undefined;
-      this._scopePreview.sync(
-        scope,
-        dialogCard?.editMode !== false
-          ? this._previewControls(this._drawnLanguage, unlocked)
-          : undefined,
-      );
+      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false);
     }
     if ((card !== undefined) !== this._canPick) this._canPick = card !== undefined;
     // One look waits at a time, and none while the editor is closed, so none outlives it.
