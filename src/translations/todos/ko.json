@@ -8,6 +8,10 @@
   "overdueCount": {
     "other": "기한 지남 {count}개"
   },
+  "overdueShowMore": {
+    "other": "기한 지남 {count}개 더 보기"
+  },
+  "overdueShowLess": "간단히 보기",
   "todoCount": {
     "other": "할 일 {count}개"
   },

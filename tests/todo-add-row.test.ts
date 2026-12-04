@@ -2385,4 +2385,97 @@ describe('Today in sections (backlog item 546)', () => {
       ['add_item', { item: 'Call Ben', due_datetime: '2026-11-20T12:00:00+00:00' }],
     ]);
   });
+
+  describe('Overdue folded to its first three (backlog item 595)', () => {
+    /** Six overdue to-dos, oldest first, and Today's own. */
+    const OVERDUE = [11, 12, 13, 14, 15, 16].map((day) =>
+      pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+    );
+    const overdueTitles = (card: Card) => rowsOf(card, 'overdue').map(([title]) => title);
+    const toggle = (card: Card) => $(card, 'section[data-section="overdue"] .todo-overdue-toggle');
+
+    it('starts folded where today holds to-dos, a native disclosure after its rows', async () => {
+      const card = await onToday(home(), '2026-11-20T10:40:00Z', [
+        ...OVERDUE,
+        pushed('a1', 'Water the plants', { due: '2026-11-20' }),
+      ]);
+      expect(overdueTitles(card)).toEqual(['Overdue 11', 'Overdue 12', 'Overdue 13']);
+      const button = toggle(card)!;
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.getAttribute('type')).toBe('button');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(text(button)).toBe('Show 3 more overdue');
+      // After Overdue's rows, before Any Time.
+      expect(button.previousElementSibling?.classList.contains('todo-rows')).toBe(true);
+      expect(sections(card)).toEqual(['overdue', 'anyTime', 'morning', 'afternoon', 'tonight']);
+
+      button.focus();
+      button.click();
+      await settle([card]);
+      expect(overdueTitles(card)).toHaveLength(6);
+      // The same button, still focused, now collapses.
+      expect(toggle(card)).toBe(button);
+      expect(card.shadowRoot!.activeElement).toBe(button);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(text(button)).toBe('Show less');
+
+      // A check-off keeps it open.
+      $(card, `[data-key="${CSS.escape(`uid\n${CHORES}\no11`)}"] input`)!.click();
+      await settle([card]);
+      expect(toggle(card)!.getAttribute('aria-expanded')).toBe('true');
+      expect(overdueTitles(card)).toHaveLength(6);
+
+      button.click();
+      await settle([card]);
+      expect(overdueTitles(card)).toEqual(['Overdue 11', 'Overdue 12', 'Overdue 13']);
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('keeps the viewer’s choice while on Today, and folds again once they come back', async () => {
+      const card = await onToday(home(), '2026-11-20T10:40:00Z', [
+        ...OVERDUE,
+        pushed('a1', 'Water the plants', { due: '2026-11-20' }),
+      ]);
+      toggle(card)!.click();
+      await settle([card]);
+      // A resize redraws without folding it.
+      deliverWidth(card, 700, 400);
+      await settle([card]);
+      expect(overdueTitles(card)).toHaveLength(6);
+      $<HTMLElement>(card, '.todo-tile[data-at="all"]')!.click();
+      await settle([card]);
+      $<HTMLElement>(card, '.todo-tile[data-at="today"]')!.click();
+      await settle([card]);
+      expect(overdueTitles(card)).toHaveLength(3);
+    });
+
+    it('starts open where today holds none, read from Today’s rows and not its count', async () => {
+      const at = home();
+      vi.setSystemTime(new Date('2026-11-20T10:40:00Z'));
+      const card = await onList(CHORES, at);
+      at.fake.push(CHORES, OVERDUE);
+      at.fake.push(TASKS, []);
+      await settle([card]);
+      // Today's tile counts the overdue to-dos all the same.
+      expect(text($(card, '.todo-tile[data-at="today"] .todo-tile-count'))).toBe('6');
+      $(card, '.todo-tile[data-at="today"]')!.click();
+      await settle([card]);
+      expect(overdueTitles(card)).toHaveLength(6);
+      expect(toggle(card)!.getAttribute('aria-expanded')).toBe('true');
+      // A to-do for today arriving later leaves it open.
+      at.fake.push(TASKS, [pushed('k1', 'Pick up the parcel', { due: '2026-11-20' })]);
+      await settle([card]);
+      expect(rowsOf(card, 'anyTime')).toHaveLength(1);
+      expect(overdueTitles(card)).toHaveLength(6);
+    });
+
+    it('shows a fourth overdue to-do rather than a button for one', async () => {
+      const card = await onToday(home(), '2026-11-20T10:40:00Z', [
+        ...OVERDUE.slice(0, 4),
+        pushed('a1', 'Water the plants', { due: '2026-11-20' }),
+      ]);
+      expect(overdueTitles(card)).toHaveLength(4);
+      expect(toggle(card)).toBeNull();
+    });
+  });
 });

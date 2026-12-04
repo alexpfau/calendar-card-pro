@@ -553,10 +553,10 @@ describe('the sidebar', () => {
     expect(choices()).toEqual([]);
   });
 
-  it('shares Today mode’s room as Lists mode does, cutting any section (559)', async () => {
+  it('shares Today mode’s room out to Overdue and Coming Up once Today is whole (559, 595)', async () => {
     // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
-    // two-line rows of 60 px. Each section keeps its minimum of 2, Overdue takes the one left, and
-    // with its "+N more" line taken out of the room it still has three: "+2 more".
+    // two-line rows of 60 px. Today keeps its two, Coming Up its two, Overdue takes the three left,
+    // and with its "+N more" line taken out of the room it still has three: "+2 more".
     const overdue = [15, 16, 17, 18, 19].map((day) =>
       pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
     );
@@ -580,6 +580,78 @@ describe('the sidebar', () => {
     // Overdue's line opens its peek, as a list's does.
     await press(card, '[data-block-key="overdue"] > .todo-sb-more');
     expect(requests.map((each) => each.dialogTag)).toEqual([DAY_PANEL_TAG]);
+  });
+
+  /** Five overdue to-dos, six due today and three coming up, on Chores. */
+  const crowdedToday = () => [
+    ...[15, 16, 17, 18, 19].map((day) =>
+      pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+    ),
+    ...[1, 2, 3, 4, 5, 6].map((n) => pushed(`d${n}`, `Today ${n}`, { due: '2026-11-20' })),
+    ...[21, 22, 23].map((day) => pushed(`c${day}`, `Errand ${day}`, { due: `2026-11-${day}` })),
+  ];
+
+  it('never cuts Today for height; Overdue and Coming Up keep their minimum and share the rest (595)', async () => {
+    const line = (card: Card, key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
+    const card = await mount(CARD, home(), 1200, { chores: crowdedToday(), shopping: [] });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    // 900 px less three 45 px headers holds twelve 60 px rows with Overdue's line: Today its six,
+    // Coming Up all three, Overdue the three left of its five.
+    await measure(card, { height: 900 });
+    expect(drawn(card, 'today')).toHaveLength(6);
+    expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
+    expect(text(line(card, 'overdue'))).toBe('+2 more');
+    expect(drawn(card, 'coming')).toHaveLength(3);
+    expect(line(card, 'coming')).toBeNull();
+    // 600 px holds seven: Today's six and each other section's minimum of one do not fit, so the
+    // sidebar draws those and scrolls, with no section given more than its minimum.
+    await measure(card, { height: 600 });
+    expect(drawn(card, 'today')).toEqual(['d1', 'd2', 'd3', 'd4', 'd5', 'd6']);
+    expect(line(card, 'today')).toBeNull();
+    expect(drawn(card, 'overdue')).toEqual(['o15']);
+    expect(text(line(card, 'overdue'))).toBe('+4 more');
+    expect(drawn(card, 'coming')).toEqual(['c21']);
+    expect(text(line(card, 'coming'))).toBe('+2 more');
+    // Overdue still comes first.
+    expect(
+      $$(card, '.todo-sb-block[data-block-key]').map((block) => block.dataset.blockKey),
+    ).toEqual(['overdue', 'today', 'coming']);
+  });
+
+  it('keeps Overdue and Coming Up at sidebar_min_rows, as a list keeps it (595)', async () => {
+    const card = await mount({ ...CARD, todos: { sidebar_min_rows: 3 } }, home(), 1200, {
+      chores: crowdedToday(),
+      shopping: [],
+    });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 400 });
+    expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
+    expect(drawn(card, 'today')).toHaveLength(6);
+    expect(drawn(card, 'coming')).toEqual(['c21', 'c22', 'c23']);
+  });
+
+  it('opens the To-dos view’s Overdue unfolded from the sidebar’s Overdue, folded from Today (595)', async () => {
+    const overdueRows = (card: Card) =>
+      $$(card, '.todo-pane-body [data-section="overdue"] .todo-rows .todo-row');
+    const toggle = (card: Card) => $(card, '.todo-pane-body .todo-overdue-toggle');
+    const card = await mount(CARD, home(), 1200, { chores: crowdedToday(), shopping: [] });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 900 });
+    // Handed off before the view exists, and again once it does.
+    await press(card, '[data-block-key="overdue"] h3 .todo-route');
+    expect(overdueRows(card)).toHaveLength(5);
+    expect(toggle(card)?.getAttribute('aria-expanded')).toBe('true');
+
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card, { height: 900 });
+    await press(card, '[data-block-key="today"] h3 .todo-route');
+    expect(overdueRows(card)).toHaveLength(3);
+    expect(text(toggle(card))).toBe('Show 2 more overdue');
+
+    await press(card, '.view-switcher-segment[data-view="month"]');
+    await measure(card, { height: 900 });
+    await press(card, '[data-block-key="overdue"] h3 .todo-route');
+    expect(overdueRows(card)).toHaveLength(5);
   });
 
   it('keeps a list’s "+N more" line while held, empty once nothing is hidden', async () => {

@@ -9,6 +9,11 @@
     "one": "{count} em atraso",
     "other": "{count} em atraso"
   },
+  "overdueShowMore": {
+    "one": "Mostrar mais {count} em atraso",
+    "other": "Mostrar mais {count} em atraso"
+  },
+  "overdueShowLess": "Mostrar menos",
   "todoCount": {
     "one": "{count} tarefa",
     "other": "{count} tarefas"

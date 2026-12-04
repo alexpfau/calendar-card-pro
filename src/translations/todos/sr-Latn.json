@@ -10,6 +10,12 @@
     "few": "{count} zakasnela",
     "other": "{count} zakasnelih"
   },
+  "overdueShowMore": {
+    "one": "Prikaži još {count} zakasneli",
+    "few": "Prikaži još {count} zakasnela",
+    "other": "Prikaži još {count} zakasnelih"
+  },
+  "overdueShowLess": "Prikaži manje",
   "todoCount": {
     "one": "{count} zadatak",
     "few": "{count} zadatka",

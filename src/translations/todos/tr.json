@@ -9,6 +9,11 @@
     "one": "{count} gecikmiş",
     "other": "{count} gecikmiş"
   },
+  "overdueShowMore": {
+    "one": "{count} gecikmiş daha göster",
+    "other": "{count} gecikmiş daha göster"
+  },
+  "overdueShowLess": "Daha az göster",
   "todoCount": {
     "one": "{count} yapılacak",
     "other": "{count} yapılacak"

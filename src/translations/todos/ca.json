@@ -9,6 +9,11 @@
     "one": "{count} vençuda",
     "other": "{count} vençudes"
   },
+  "overdueShowMore": {
+    "one": "Mostra {count} més vençuda",
+    "other": "Mostra {count} més vençudes"
+  },
+  "overdueShowLess": "Mostra’n menys",
   "todoCount": {
     "one": "{count} tasca",
     "other": "{count} tasques"

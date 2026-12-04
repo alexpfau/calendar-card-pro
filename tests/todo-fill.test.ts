@@ -7,7 +7,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { SIDEBAR_GROWTH } from '../src/todos/density';
-import { NO_FIT, fillLists, fillWithMore, fit, room, showLoneRows } from '../src/todos/fill';
+import {
+  NO_FIT,
+  fillFloors,
+  fillLists,
+  fillWithMore,
+  fit,
+  room,
+  showLoneRows,
+  todayFloors,
+} from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
 function random(seed: number): () => number {
@@ -125,6 +134,83 @@ describe('Lists mode', () => {
       });
       // More room never takes a row away from a block.
       fillLists(held, minimum, fits + 1, false).rows.forEach((count, at) =>
+        expect(count, where).toBeGreaterThanOrEqual(rows[at]),
+      );
+    }
+  });
+});
+
+describe('Today mode (backlog item 595)', () => {
+  const KEYS = ['overdue', 'today', 'coming'];
+
+  it('keeps Today whole and Overdue and Coming Up at sidebar_min_rows', () => {
+    expect(todayFloors(KEYS, [12, 6, 2], 1)).toEqual([1, 6, 1]);
+    expect(todayFloors(KEYS, [12, 6, 2], 3)).toEqual([3, 6, 2]);
+    // No flat floor for Overdue, with or without rows today.
+    expect(todayFloors(KEYS, [12, 0, 2], 2)).toEqual([2, 0, 2]);
+    expect(todayFloors(['today', 'coming'], [0, 9], 4)).toEqual([0, 4]);
+  });
+
+  it('shares the rest between Overdue and Coming Up, and scrolls only where the floors overflow', () => {
+    const floors = todayFloors(KEYS, [12, 6, 2], 3);
+    // Room for everything Today holds and more: Overdue takes what Coming Up leaves.
+    expect(fillFloors([12, 6, 2], floors, 14, false)).toEqual({ rows: [6, 6, 2], scrolls: false });
+    expect(fillFloors([12, 6, 2], floors, 11, false)).toEqual({ rows: [3, 6, 2], scrolls: false });
+    // Less room than the floors: each at its floor, Overdue never under it, Today never cut.
+    expect(fillFloors([12, 6, 2], floors, 4, false)).toEqual({ rows: [3, 6, 2], scrolls: true });
+    // Two long sections share max-min fairly above their floors, the earlier taking the odd row.
+    expect(fillFloors([12, 6, 12], [1, 6, 1], 13, false)).toEqual({
+      rows: [4, 6, 3],
+      scrolls: false,
+    });
+    // A "+1 more" Overdue takes no row from Today, nor from a section at its floor.
+    expect(showLoneRows([12, 6, 2], [11, 6, 2], 0, 60, 28, floors)).toEqual([11, 6, 2]);
+    expect(showLoneRows([4, 6, 3], [3, 6, 2], 0, 60, 28, [3, 6, 2])).toEqual([3, 6, 2]);
+    expect(showLoneRows([4, 6, 3], [3, 6, 2], 0, 60, 28, [1, 6, 2])).toEqual([2, 6, 3]);
+  });
+
+  it('is Lists mode’s fill where every floor is the minimum', () => {
+    const next = random(0x595);
+    for (let run = 0; run < 2000; run += 1) {
+      const held = Array.from({ length: 1 + Math.floor(next() * 6) }, () =>
+        Math.floor(next() * 20),
+      );
+      const minimum = 1 + Math.floor(next() * 10);
+      const fits = Math.floor(next() * 40);
+      const floors = held.map((count) => Math.min(minimum, count));
+      expect(fillFloors(held, floors, fits, false)).toEqual(fillLists(held, minimum, fits, false));
+    }
+  });
+
+  it('holds its rules for any floors and any room', () => {
+    const next = random(0x5950);
+    for (let run = 0; run < 4000; run += 1) {
+      const held = Array.from({ length: 1 + Math.floor(next() * 4) }, () =>
+        Math.floor(next() * 16),
+      );
+      const floors = held.map((count) => Math.floor(next() * (count + 1)));
+      const fits = Math.floor(next() * 40);
+      const { rows, scrolls } = fillFloors(held, floors, fits, false);
+      const where = `held ${held} floors ${floors} fits ${fits}`;
+      rows.forEach((count, at) => {
+        expect(count, where).toBeLessThanOrEqual(held[at]);
+        expect(count, where).toBeGreaterThanOrEqual(floors[at]);
+      });
+      if (sum(floors) > fits) {
+        expect({ rows, scrolls }, where).toEqual({ rows: floors, scrolls: true });
+        continue;
+      }
+      expect(scrolls, where).toBe(false);
+      expect(sum(rows), where).toBe(Math.min(fits, sum(held)));
+      // Max-min fair above the floors: no block above its floor holds more than a row over one
+      // cut short.
+      rows.forEach((count, at) => {
+        if (count === held[at]) return;
+        rows.forEach((other, index) => {
+          if (other > floors[index]) expect(other, where).toBeLessThanOrEqual(count + 1);
+        });
+      });
+      fillFloors(held, floors, fits + 1, false).rows.forEach((count, at) =>
         expect(count, where).toBeGreaterThanOrEqual(rows[at]),
       );
     }

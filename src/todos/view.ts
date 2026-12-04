@@ -68,7 +68,14 @@ import {
   timeText,
   weekdayDay,
 } from './text';
-import { PERIODS, type Period, presetAt, todaySections, untilNextHour } from './today';
+import {
+  OVERDUE_ROWS,
+  PERIODS,
+  type Period,
+  presetAt,
+  todaySections,
+  untilNextHour,
+} from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import { type ClearProgress, FEATURE, clearCompleted } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -248,6 +255,12 @@ export function createView(
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
   const pages = new Map<string, number>();
+  /**
+   * Whether Today's Overdue is folded to its first rows (backlog item 595): decided once Today
+   * first draws an overdue to-do, folded where today holds to-dos of its own, then the viewer's
+   * until they leave Today. Nothing else folds or unfolds it, a check-off or a resize included.
+   */
+  let overdueFolded: boolean | undefined;
   let revealKey: string | undefined;
   const clears = new Map<string, ClearProgress>();
   const positions = new Map<string, string>();
@@ -314,6 +327,7 @@ export function createView(
       releaseSettled(model);
       motion.skip();
       destination = next;
+      overdueFolded = undefined;
       boardPlan = undefined;
       restoreScroll = true;
       rowDrag.clearNotice();
@@ -347,12 +361,16 @@ export function createView(
     focusTitle = true;
     anchor = from;
     choose(next, false, remember);
+    // A handoff starts Today afresh; from the sidebar's Overdue, every overdue to-do is what the
+    // viewer came for.
+    overdueFolded = from === 'overdue' ? false : undefined;
   };
   // Made by a handoff from the sidebar: its destination, focus to the pane's title.
   if (handedTo !== undefined && known(handedTo) && !host.inert()) {
     destination = handedTo;
     focusTitle = true;
     anchor = handedAnchor;
+    if (handedAnchor === 'overdue') overdueFolded = false;
   }
 
   /** `◧` in this body: the card's left column, the calendar's sidebar with it (spec §7.2). */
@@ -928,11 +946,44 @@ export function createView(
       meta: (row: RowModel) => TemplateResult | string,
       add: TemplateResult | undefined,
       heading = 'todo-group-heading',
+      foot?: TemplateResult,
     ) =>
       html`<section class="todo-group todo-section" data-section=${key}>
         <h3 class=${heading}>${name}</h3>
-        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${add ?? nothing}
+        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${foot ?? nothing}${add ?? nothing}
       </section>`;
+    // Overdue starts folded to its first rows where today holds to-dos of its own, read from
+    // Today's rows rather than any count, so the day's sections reach the first screen; open
+    // where it holds none (backlog item 595). A handoff from the sidebar's Overdue opens it.
+    const todayHolds =
+      sections.anyTime.length > 0 || periods.some((period) => period.rows.length > 0);
+    if (overdueFolded === undefined && sections.overdue.length) {
+      overdueFolded = todayHolds;
+    }
+    // One row more than the fold shows itself rather than a button for it, as a "+1 more" does.
+    const foldable = sections.overdue.length > OVERDUE_ROWS + 1;
+    const folded = foldable && overdueFolded === true;
+    const hiddenOverdue = sections.overdue.length - OVERDUE_ROWS;
+    const overdueToggle = foldable
+      ? html`<button
+          type="button"
+          class="todo-more todo-overdue-toggle"
+          aria-expanded=${folded ? 'false' : 'true'}
+          @click=${(ev: Event) => {
+            const button = ev.currentTarget as HTMLElement;
+            overdueFolded = !folded;
+            host.requestUpdate();
+            // Folding moves the button up under the rows it keeps; it stays in view and focused.
+            if (!folded) requestAnimationFrame(() => button.scrollIntoView?.({ block: 'nearest' }));
+          }}
+        >
+          ${session.inDirection(
+            folded
+              ? countText(s.overdueShowMore, host.language(), hiddenOverdue)
+              : s.overdueShowLess,
+          )}
+        </button>`
+      : undefined;
     const first = [
       ...(sections.overdue.length
         ? [
@@ -941,10 +992,11 @@ export function createView(
               body: section(
                 'overdue',
                 s.overdue,
-                sections.overdue,
+                folded ? sections.overdue.slice(0, OVERDUE_ROWS) : sections.overdue,
                 overdueMeta,
                 undefined,
                 'todo-group-heading todo-overdue-heading',
+                overdueToggle,
               ),
             },
           ]

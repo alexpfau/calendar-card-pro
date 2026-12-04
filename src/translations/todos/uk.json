@@ -11,6 +11,13 @@
     "many": "{count} прострочених",
     "other": "{count} прострочених"
   },
+  "overdueShowMore": {
+    "one": "Показати ще {count} прострочене",
+    "few": "Показати ще {count} прострочені",
+    "many": "Показати ще {count} прострочених",
+    "other": "Показати ще {count} прострочених"
+  },
+  "overdueShowLess": "Показати менше",
   "todoCount": {
     "one": "{count} завдання",
     "few": "{count} завдання",

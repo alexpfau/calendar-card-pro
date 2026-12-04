@@ -30,11 +30,12 @@ import { NO_DUE } from './due';
 import {
   type Fit,
   NO_FIT,
-  fillLists,
+  fillFloors,
   fillWithMore,
   fit as fitRoom,
   room,
   showLoneRows,
+  todayFloors,
 } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
@@ -645,11 +646,13 @@ export function createSidebar(
   //---------------------------------------------------------------------------
 
   /**
-   * How many item rows each block draws: at each list's minimum until the sidebar is measured,
-   * then the fill, one rule in both modes: Today's sections share the room as Lists' lists do,
-   * each keeping its minimum and the longer ones the rest, so either mode fits without scrolling
-   * and every section cut short says "+N more" (backlog item 559). A block a "+1 more" would
-   * cut by one row draws that row in its place where it fits (backlog item 625).
+   * How many item rows each block draws: at each block's floor until the sidebar is measured,
+   * then the fill (backlog item 559). Lists mode's lists each keep their minimum and the longer
+   * ones share the rest. Today mode keeps every row due today, never cut for height, and a floor
+   * of Overdue and Coming Up (`fill.ts` › `todayFloors`, backlog item 595), which share the rest;
+   * only where those floors do not fit does the sidebar scroll. Every block cut short says
+   * "+N more". A block a "+1 more" would cut by one row draws that row in its place where it fits,
+   * never taking a row from a block at its floor (backlog item 625).
    *
    * @param blocks - The blocks
    * @param mode - The mode
@@ -657,9 +660,17 @@ export function createSidebar(
    */
   const share = (blocks: readonly SidebarBlock[], mode: SidebarMode): number[] => {
     const minimum = session.todos().sidebar_min_rows;
-    if (!readings) return blocks.map((block) => Math.min(minimum, block.rows.length));
-    const measured = readings;
     const counts = blocks.map((block) => block.rows.length);
+    const floors =
+      mode === 'today'
+        ? todayFloors(
+            blocks.map((block) => block.key),
+            counts,
+            minimum,
+          )
+        : counts.map((count) => Math.min(minimum, count));
+    if (!readings) return floors;
+    const measured = readings;
     const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
     const statuses = blocks.filter((block) => block.status).length;
     const fit = (taken: number): number[] => {
@@ -670,7 +681,7 @@ export function createSidebar(
         rowPx,
         measured.status,
       );
-      return [...fillLists(counts, minimum, space.rows, space.over).rows];
+      return [...fillFloors(counts, floors, space.rows, space.over).rows];
     };
     // Every block cut short draws "+N more" under its rows, which the room has to hold too.
     const rows = fillWithMore(counts, fit, measured.more);
@@ -682,7 +693,7 @@ export function createSidebar(
       statuses * measured.status -
       drawn * rowPx -
       cut * measured.more;
-    return showLoneRows(counts, rows, spare, rowPx, measured.more, minimum);
+    return showLoneRows(counts, rows, spare, rowPx, measured.more, floors);
   };
 
   /**

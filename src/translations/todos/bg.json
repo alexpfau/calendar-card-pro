@@ -9,6 +9,11 @@
     "one": "{count} просрочена",
     "other": "{count} просрочени"
   },
+  "overdueShowMore": {
+    "one": "Покажи още {count} просрочена",
+    "other": "Покажи още {count} просрочени"
+  },
+  "overdueShowLess": "Покажи по-малко",
   "todoCount": {
     "one": "{count} задача",
     "other": "{count} задачи"

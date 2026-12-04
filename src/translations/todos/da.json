@@ -9,6 +9,11 @@
     "one": "{count} forfalden",
     "other": "{count} forfaldne"
   },
+  "overdueShowMore": {
+    "one": "Vis {count} forfalden mere",
+    "other": "Vis {count} forfaldne mere"
+  },
+  "overdueShowLess": "Vis færre",
   "todoCount": {
     "one": "{count} opgave",
     "other": "{count} opgaver"

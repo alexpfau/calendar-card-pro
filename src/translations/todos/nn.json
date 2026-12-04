@@ -9,6 +9,11 @@
     "one": "{count} over fristen",
     "other": "{count} over fristen"
   },
+  "overdueShowMore": {
+    "one": "Vis {count} til over fristen",
+    "other": "Vis {count} til over fristen"
+  },
+  "overdueShowLess": "Vis færre",
   "todoCount": {
     "one": "{count} gjeremål",
     "other": "{count} gjeremål"

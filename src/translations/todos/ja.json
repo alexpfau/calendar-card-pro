@@ -8,6 +8,10 @@
   "overdueCount": {
     "other": "期限切れ{count}件"
   },
+  "overdueShowMore": {
+    "other": "期限切れをあと{count}件表示"
+  },
+  "overdueShowLess": "表示を減らす",
   "todoCount": {
     "other": "{count}件のToDo"
   },
