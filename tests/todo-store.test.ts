@@ -393,6 +393,21 @@ describe('the snapshots an earlier page kept', () => {
     expect(setup().card.list(CHORES)?.status).toBe('loading');
   });
 
+  it('forgets the snapshot before one storage refuses, rather than draw it next time', async () => {
+    await earlierPage([pushed('a', 'Water the plants')]);
+    const { fake, card } = setup();
+    await settle();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    fake.push(CHORES, [pushed('b', 'Feed the cat')]);
+    setItem.mockRestore();
+    card.release();
+
+    expect(localStorage.getItem(todoCacheKey(CHORES))).toBeNull();
+    expect(setup().card.list(CHORES)?.status).toBe('loading');
+  });
+
   it('forgets a list Home Assistant no longer has', async () => {
     await earlierPage([pushed('a', 'Water the plants')]);
     const { card } = setup({ [CHORES]: '1' }, { refuse: { [CHORES]: 'not_found' } });

@@ -50,6 +50,7 @@ function home() {
   const fake = fakeTodoHass({
     lists: { [CHORES]: { state: '2', attributes: { supported_features: 127 } } },
   });
+  const asked: string[] = [];
   const hass = {
     ...fake.hass,
     states: {
@@ -61,6 +62,7 @@ function home() {
     config: { time_zone: 'UTC', version: '2026.11.0' },
     entities: {},
     callApi: (_method: string, path: string) =>
+      asked.push(path) &&
       Promise.resolve(
         path.startsWith(`calendars/${ANNA}`)
           ? [
@@ -74,7 +76,7 @@ function home() {
       ),
     callService: () => {},
   } as unknown as Types.Hass;
-  return { fake, hass };
+  return { fake, hass, asked };
 }
 
 /** What a card shows in a frame. */
@@ -123,6 +125,23 @@ afterEach(() => {
   recorder.uninstall();
   localStorage.clear();
 });
+
+/** Lays the sidebar's scroller out at a size for the rest of the test; happy-dom lays out nothing. */
+function scrollerReads(width: number, height: number): void {
+  for (const side of ['clientWidth', 'clientHeight'] as const) {
+    const real = Object.getOwnPropertyDescriptor(HTMLElement.prototype, side)!;
+    const value = side === 'clientWidth' ? width : height;
+    Object.defineProperty(HTMLElement.prototype, side, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches('.todo-sb-scroll') ? value : real.get!.call(this);
+      },
+    });
+    onTestFinished(() => {
+      Object.defineProperty(HTMLElement.prototype, side, real);
+    });
+  }
+}
 
 /** A page that shows the card until its list has delivered, then leaves. */
 async function earlierPage(at: ReturnType<typeof home>): Promise<ReturnType<typeof shows>> {
@@ -191,9 +210,9 @@ describe('a card with lists, on a page after one that showed them', () => {
     onTestFinished(() => layout.mockRestore());
     layout.mockImplementation(function (this: Element) {
       if (!this.closest('.todo-sb')) return real.call(this);
-      const tall = this.matches('.todo-sb, .todo-sb-scroll');
-      return { width: 300, height: tall ? 600 : 40 } as DOMRect;
+      return { width: 300, height: this.matches('.todo-sb') ? 600 : 40 } as DOMRect;
     });
+    scrollerReads(300, 600);
     const sidebars: boolean[] = [];
     const { card } = recorded(at);
     const updated = card.updated;
@@ -208,6 +227,35 @@ describe('a card with lists, on a page after one that showed them', () => {
     // Drawn unmeasured once, and measured in the update that follows in the same task, before
     // any frame: no animation frame or observer report has run.
     expect(sidebars.slice(0, 2)).toEqual([true, false]);
+  });
+
+  it('corrects a reading taken at once by the observer’s first report, in the same frame', async () => {
+    const at = home();
+    await earlierPage(at);
+    // Read at once with rows shorter than the observer's, which reads the layout, then reports it.
+    const real = Element.prototype.getBoundingClientRect;
+    const layout = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    onTestFinished(() => layout.mockRestore());
+    layout.mockImplementation(function (this: Element) {
+      if (!this.closest('.todo-sb')) return real.call(this);
+      return { width: 300, height: this.matches('.todo-sb') ? 900 : 40 } as DOMRect;
+    });
+    scrollerReads(300, 900);
+    const { card } = recorded(at);
+    document.body.appendChild(card);
+    await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((each) => each.value));
+    await settle([card]);
+    const sidebar = () => card.shadowRoot!.querySelector('.todo-sb')!;
+    const fit = () => sidebar().getAttribute('style');
+    const tall = fit();
+    expect(sidebar().classList.contains('unmeasured')).toBe(false);
+
+    // The fake reports one element at a time; a browser's first report carries them all, the
+    // row probe that reads otherwise among them.
+    deliverWidth(sidebar().querySelector('[data-measure="row"]')!, 300, 50);
+    await settle([card]);
+    expect(tall).toContain('--todo-sb-row: 40px');
+    expect(fit()).toContain('--todo-sb-row: 50px');
   });
 
   it('draws the first reading the observer reports in the frame it reports it', async () => {
@@ -232,9 +280,35 @@ describe('a card with lists, on a page after one that showed them', () => {
     expect(sidebar().classList.contains('unmeasured')).toBe(false);
   });
 
+  it('asks for its calendars at once, not after the hold, when nothing is cached', async () => {
+    const at = home();
+    const release = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames).toEqual([]);
+    expect(at.asked.some((path) => path.startsWith(`calendars/${ANNA}`))).toBe(true);
+    await release();
+  });
+
+  it('draws at once once its configuration drops its lists during the hold', async () => {
+    const at = home();
+    const release = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames).toEqual([]);
+
+    card.setConfig({ ...CARD, todo_lists: undefined });
+    await settle([card]);
+    expect(frames[0]).toMatchObject({ drawn: true, sidebar: 0, button: 0 });
+    await release();
+  });
+
   it('draws without todos.js once the hold has passed, its to-dos following', async () => {
     const at = home();
-    heldLoad();
+    await earlierPage(at);
+    const release = heldLoad();
     const { card, frames } = recorded(at);
     document.body.appendChild(card);
     await settle([]);
@@ -246,5 +320,12 @@ describe('a card with lists, on a page after one that showed them', () => {
     vi.advanceTimersByTime(1);
     await settle([card]);
     expect(frames[0]).toMatchObject({ drawn: true, todos: [] });
+
+    // The file landing late draws the to-dos it kept, as before the hold existed.
+    await release();
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(shows(card).todos.length).toBeGreaterThan(0);
   });
 });

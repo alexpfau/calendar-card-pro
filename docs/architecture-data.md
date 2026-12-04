@@ -289,7 +289,8 @@ when the connection comes back.
 A list new to the page starts from the snapshot the last page kept (`todos/cache.ts`), so a card
 draws its to-dos with its events. The cache follows the event cache's rules: one entry per list
 under `cache_todos_`, the entity id and the card version; nothing older than `MAX_STALE_HOURS`
-drawn; a malformed entry removed; a write counted only when read back. It holds the items as Home
+drawn; a malformed entry removed; a write counted only when read back, and the entry before a
+refused write removed, so the next page never draws a snapshot older than one already shown. It holds the items as Home
 Assistant sent them, read through `normalizeItems` as a push is. Such a list is `ready` but not
 `fresh`, so every write waits for its subscription's first push (`listGate`, `itemGate`), and that
 push, a baseline over the kept items, tells the cards only what changed meanwhile. A list refused

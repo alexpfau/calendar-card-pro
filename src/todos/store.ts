@@ -641,7 +641,10 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.items = items;
     entry.fresh = true;
     entry.cached = false;
-    writeTodoCache(entry.listId, (payload as { items: unknown[] }).items);
+    // Where storage refuses it, the snapshot before it is not left to be drawn next time.
+    if (!writeTodoCache(entry.listId, (payload as { items: unknown[] }).items)) {
+      removeTodoCache(entry.listId);
+    }
     entry.pushedAt = Date.now();
     if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
     else registry.ops.baseline(entry.listId, items);

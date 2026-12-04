@@ -1850,6 +1850,8 @@ class CalendarCardPro extends LitElement {
    * Undefined once it is drawn, and on a card without lists, which never waits.
    */
   private _firstPaintHold?: Promise<void>;
+  /** Ends `_firstPaintHold` at once: the configuration lost its lists before the card drew. */
+  private _releaseFirstPaint?: () => void;
 
   /** What the card's to-do lists ask for (`TodoConfig.resolveTodoSetup`); none without lists. */
   private _todoSetup: TodoConfig.TodoSetup = TodoConfig.NO_TODOS;
@@ -4833,11 +4835,14 @@ class CalendarCardPro extends LitElement {
     const hold = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
     if (hold > 0 && !this.hasUpdated && this._todos === undefined) {
       this._firstPaintHold = new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, hold);
-        void installed.then(() => {
+        const release = () => {
           clearTimeout(timer);
+          this._releaseFirstPaint = undefined;
           resolve();
-        });
+        };
+        const timer = setTimeout(release, hold);
+        this._releaseFirstPaint = release;
+        void installed.then(release);
       });
     }
   }
@@ -11193,8 +11198,12 @@ class CalendarCardPro extends LitElement {
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
     const dropsTodos = this._todoSetup.kind !== 'none' && todos.kind === 'none';
     this._todoSetup = todos;
-    // A card that loses its lists draws, stores and adopts nothing of them from here on.
-    if (dropsTodos) this._deactivateTodos();
+    // A card that loses its lists draws, stores and adopts nothing of them from here on, and no
+    // longer waits for them to draw.
+    if (dropsTodos) {
+      this._deactivateTodos();
+      this._releaseFirstPaint?.();
+    }
     // The full-size card of a card with lists reads its own `view` as one of the layouts, else
     // Grid, before the rule below: the opener's body decides whether it starts on To-dos
     // (spec §8.6). One without lists reads it as it always has.
@@ -11714,7 +11723,10 @@ class CalendarCardPro extends LitElement {
 
     try {
       this.isLoading = true;
-      await this.updateComplete;
+      // Drawn loading first, except while the first draw waits for `todos.js`: the request starts
+      // at once then, rather than after the hold (`scheduleUpdate`).
+      if (this.hasUpdated || !this._firstPaintHold) await this.updateComplete;
+      else await Promise.resolve();
 
       if (isSuperseded()) {
         Logger.debug('Discarding a superseded event request');

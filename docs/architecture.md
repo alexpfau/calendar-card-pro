@@ -408,7 +408,8 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
 - **One first draw.** A card with lists waits for the file before it first draws, for at most
   `TODOS_FIRST_PAINT_HOLD` (`scheduleUpdate`), so it appears once: its events, its to-dos from the
   to-do cache, and its sidebar and ◧ where they dock, the dock decided from the width the card has
-  then (`_beforeFirstPaint`). The file evaluates only once the dashboard's work leaves the main
+  then (`_beforeFirstPaint`). Its calendars are asked for at once all the same, not after the
+  hold, and a configuration that drops its lists meanwhile ends the hold. The file evaluates only once the dashboard's work leaves the main
   thread free, which used to include this card's own first draw, so its lists subscribe before
   the card draws. A card without lists never waits.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists

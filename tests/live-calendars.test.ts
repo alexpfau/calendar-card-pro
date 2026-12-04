@@ -448,6 +448,20 @@ describe('support remembered across page loads', () => {
     expect(loadTwo(connection('accept', HA))).toBe(1);
   });
 
+  it('remembers a yes under the version the connection came back with', async () => {
+    const before = connection('never', HA);
+    loadTwo(before);
+    // Upgraded and back on the same connection: the next subscription names the new version.
+    (before.hass.config as { version: string }).version = '2026.12.0';
+    before.reconnect();
+    before.conn.subscribeMessage.mockImplementation(() => Promise.resolve(() => undefined));
+    void Live.load(before.hass, 'calendar.leo', WINDOW);
+    await vi.advanceTimersByTimeAsync(Live.ANSWER_TIMEOUT);
+
+    expect(loadTwo(connection('accept', { ...HA, version: '2026.12.0' }))).toBe(2);
+    expect(loadTwo(connection('accept', HA))).toBe(1);
+  });
+
   it('remembers nothing for a Home Assistant that names no version', async () => {
     loadTwo(connection('accept', { url: HA.url }));
     await vi.advanceTimersByTimeAsync(0);

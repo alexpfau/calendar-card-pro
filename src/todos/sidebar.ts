@@ -109,33 +109,20 @@ const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolea
 
 /**
  * An element's size read from the layout at once, as the sidebar's observer would report it: the
- * scroller's content box, which its rows share out, and any other element's border box.
+ * scroller's content box, which its rows share out and which, without padding or a border, is its
+ * client box, a scrollbar left out as the observer leaves it out; any other element's border box.
+ * Rounded to whole pixels for the scroller, or scaled with a transformed card: the observer's
+ * first report, in the same frame, corrects either.
  *
  * @param element - The sidebar, its scroller or a probe
  * @returns Its inline and block size
  */
 function boxOf(element: Element): { inline: number; block: number } {
-  const rect = element.getBoundingClientRect();
-  // One not laid out reads nothing, and the commit waits for the observer.
-  if (!element.classList.contains('todo-sb-scroll') || !(rect.width > 0 && rect.height > 0)) {
-    return { inline: rect.width, block: rect.height };
+  if (element.classList.contains('todo-sb-scroll')) {
+    return { inline: element.clientWidth, block: element.clientHeight };
   }
-  const style = getComputedStyle(element);
-  const px = (value: string) => Number.parseFloat(value) || 0;
-  return {
-    inline:
-      rect.width -
-      px(style.paddingLeft) -
-      px(style.paddingRight) -
-      px(style.borderLeftWidth) -
-      px(style.borderRightWidth),
-    block:
-      rect.height -
-      px(style.paddingTop) -
-      px(style.paddingBottom) -
-      px(style.borderTopWidth) -
-      px(style.borderBottomWidth),
-  };
+  const rect = element.getBoundingClientRect();
+  return { inline: rect.width, block: rect.height };
 }
 
 /**
@@ -226,6 +213,8 @@ export function createSidebar(
    * while it was closed.
    */
   let measuredHere = false;
+  /** Whether the observer has reported since this sidebar was made. */
+  let reported = false;
   let plan: Plan | undefined;
   /** Whether the last plan's fit changed with the to-dos rather than with a measurement. */
   let easeFit = false;
@@ -1765,11 +1754,19 @@ export function createSidebar(
                 : (box?.blockSize ?? entry.contentRect.height),
             });
           }
-          // The first reading is committed as it is reported, after layout and before this frame
-          // is painted, so the sidebar shows its rows in the frame that first lays it out; later
-          // ones wait for the next frame, together.
-          if (measuredHere) schedule();
-          else commit();
+          // Committed as reported, after layout and before this frame is painted, until the
+          // sidebar is measured and once more for the observer's first report, so it shows its
+          // rows in the frame that first lays it out and a reading taken at once (`boxOf`) is
+          // corrected in that frame where the observer reads the layout otherwise; later ones
+          // wait for the next frame, together.
+          if (measuredHere && reported) {
+            schedule();
+          } else {
+            reported = true;
+            cancelFrame?.();
+            cancelFrame = undefined;
+            commit();
+          }
         });
       }
       for (const element of observed) {

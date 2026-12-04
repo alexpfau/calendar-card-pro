@@ -275,6 +275,10 @@ function registryOf(connection: Connection): Registry {
     // what it refused is asked again, by the cards holding it. Every card is told, so one that
     // could not subscribe while the connection was down subscribes now.
     if (created.support === 'no') created.support = 'unknown';
+    // Read again with the next subscription: the version may have changed, and a yes is
+    // remembered for the one it was answered under.
+    created.identity = undefined;
+    created.remembered = false;
     notify(created, '*');
     for (const subscription of [...created.subscriptions.values()]) {
       if (subscription.state === 'refused') {

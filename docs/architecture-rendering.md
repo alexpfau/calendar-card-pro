@@ -343,7 +343,8 @@ the card's whole body.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
-  else as the observer first reports it, which comes after layout and before the paint; later
+  else as the observer first reports it, which comes after layout and before the paint and
+  corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
   readings wait for the next frame, together. It fades in only as a viewer opens
   it, by ◧, which marks its region `opening` until it is next not drawn.
 - **Docked.** The sidebar's heading starts at the top of the dock, level with the calendar
