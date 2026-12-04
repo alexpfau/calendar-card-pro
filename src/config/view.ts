@@ -3718,7 +3718,9 @@ export function laneFit(
  * middle stands past the bar. The events keep 8px from the line before a lane, as they keep from
  * the line after it, so the lane starts later only by what the ring needs beyond that to keep
  * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default size in a tinted event or
- * without the day line, and 0.55px in an untinted one.
+ * without the day line, and 0.55px in an untinted one. A List line wider than 1px, which stands
+ * in the middle of the gap, takes half its excess from that clearance, so the lane starts that
+ * much later.
  *
  * The to-do stylesheet sets the room itself, from the event font as a length
  * (`--calendar-card-lane-start-room`); this is the same room in pixels for the fits, which read a
@@ -3732,11 +3734,17 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
   const days = config._todoDays;
   if (!days || (view !== 'list' && view !== 'column')) return 0;
   const ring = 0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX);
-  if (!days.dayLine[view])
-    return Math.max(0, ring - 5 - LANE_EVENT_GAP_PX + LANE_RING_CLEARANCE_PX);
+  // List's line between two lanes is centered in the gap whatever its width, and the lanes' padding
+  // counts it as 1px; Columns' lines are the days' own and take nothing.
+  const rule =
+    view === 'list'
+      ? (parsePixelLength(String(config.lane_separator_width), LANE_RULE_WIDTH_PX) - 1) / 2
+      : 0;
+  const clearance = LANE_RING_CLEARANCE_PX - LANE_EVENT_GAP_PX + rule;
+  if (!days.dayLine[view]) return Math.max(0, ring - 5 + clearance);
   const inset = config.event_background_opacity > 0 ? 4 : 0;
   const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
-  return Math.max(0, ring - inset - bar / 2 - LANE_EVENT_GAP_PX + LANE_RING_CLEARANCE_PX);
+  return Math.max(0, ring - inset - bar / 2 + clearance);
 }
 
 /**
@@ -3770,6 +3778,9 @@ const LANE_RING_CLEARANCE_PX = 1.5;
 
 /** The event font a to-do's ring is sized from, when it is not given in pixels. */
 const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);
+
+/** The line between two lanes' width, when it is not given in pixels. */
+const LANE_RULE_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.lane_separator_width, 1);
 
 /** An accent bar's width, when it is not given in pixels. */
 const LANE_BAR_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.vertical_line_width, 2);

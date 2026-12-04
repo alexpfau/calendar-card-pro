@@ -3727,7 +3727,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        and the titles in them line up, and a page without to-dos moves nothing (backlog items 619
        and 699). The card reads it in the ledger (--calendar-card-lane-start-room). The fits count
        the same room (ViewConfig.laneStartRoomPx). */
-    .todo-days .lane-matrix,
     .todo-days .column-grid.with-lanes {
       --calendar-card-lane-start-room: max(
         0px,
@@ -3735,7 +3734,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       );
     }
 
-    .todo-days.day-line .lane-matrix,
     .todo-days.day-line .column-grid.with-lanes {
       --calendar-card-lane-start-room: max(
         0px,
@@ -3746,6 +3744,33 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
               0px
             ) - var(--calendar-card-line-width-vertical) /
             2 - 6.5px
+        )
+      );
+    }
+
+    /* List's lines between lanes are centered in the gap, whatever their width, while the lanes'
+       padding counts them as 1px: a wider line takes its excess's half from the ring's clearance,
+       so the lane starts later by that half. Columns' lines are the days' own and take none. */
+    .todo-days .lane-matrix {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) - 5px - 6.5px +
+            (var(--calendar-card-lane-separator-width, 1px) - 1px) / 2
+        )
+      );
+    }
+
+    .todo-days.day-line .lane-matrix {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 *
+            var(--todo-day-event-size, 14px) - var(
+              --calendar-card-event-accent-bar-inset,
+              0px
+            ) - var(--calendar-card-line-width-vertical) /
+            2 - 6.5px + (var(--calendar-card-lane-separator-width, 1px) - 1px) / 2
         )
       );
     }

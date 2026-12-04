@@ -713,35 +713,44 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
     );
     const formula = (selector: string) =>
       sheet.find((decl) => decl.selectors.includes(selector))!.value;
-    for (const [event, bar, tint] of [
-      ['14px', '2px', 0],
-      ['20px', '4px', 0],
-      ['14px', '3px', 15],
+    for (const [event, bar, tint, rule] of [
+      ['14px', '2px', 0, '1px'],
+      ['20px', '4px', 0, '1px'],
+      ['14px', '3px', 15, '1px'],
+      ['14px', '2px', 0, '5px'],
+      ['16px', '2px', 15, '9px'],
     ] as const) {
       const sizes = {
         '--todo-day-event-size': event,
         '--calendar-card-line-width-vertical': bar,
         '--calendar-card-event-accent-bar-inset': tint ? '4px' : '0px',
+        '--calendar-card-lane-separator-width': rule,
       };
       const extra = {
         event_font_size: event,
         vertical_line_width: bar,
         event_background_opacity: tint,
+        lane_separator_width: rule,
       };
+      const noLine = { dayLine: { list: false, column: false } };
       expect(evaluate(formula('.todo-days.day-line .lane-matrix'), sizes)).toBeCloseTo(
         room({ ...extra, _todoDays: todoDays }),
         10,
       );
       expect(evaluate(formula('.todo-days .lane-matrix'), sizes)).toBeCloseTo(
-        room({ ...extra, _todoDays: { dayLine: { list: false, column: false } } }),
+        room({ ...extra, _todoDays: noLine }),
+        10,
+      );
+      // Columns' lines are the days' own: a lane rule's width does not reach them.
+      expect(evaluate(formula('.todo-days.day-line .column-grid.with-lanes'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: todoDays }, 'column'),
+        10,
+      );
+      expect(evaluate(formula('.todo-days .column-grid.with-lanes'), sizes)).toBeCloseTo(
+        room({ ...extra, _todoDays: noLine }, 'column'),
         10,
       );
     }
-    // The same two forms for Columns' grid.
-    expect(formula('.todo-days .column-grid.with-lanes')).toBe(formula('.todo-days .lane-matrix'));
-    expect(formula('.todo-days.day-line .column-grid.with-lanes')).toBe(
-      formula('.todo-days.day-line .lane-matrix'),
-    );
   });
 
   it('keeps a lane’s events as far from the line before it as from the line after it (backlog item 699)', () => {
@@ -774,10 +783,10 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
     const sheet = declarations(todoStyles(css).cssText).filter(
       (decl) => decl.property === '--calendar-card-lane-start-room',
     );
-    const roomFormula = (dayLine: boolean) =>
+    const roomFormula = (list: boolean, dayLine: boolean) =>
       sheet.find((decl) =>
         decl.selectors.includes(
-          dayLine ? '.todo-days.day-line .lane-matrix' : '.todo-days .lane-matrix',
+          `.todo-days${dayLine ? '.day-line' : ''} ${list ? '.lane-matrix' : '.column-grid.with-lanes'}`,
         ),
       )!.value;
     const layouts = [
@@ -792,32 +801,39 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
       const [start, end] = padding(selector);
       // The lane gap is 12px and the day gap 24px by default; read both at the larger as well.
       for (const gapPx of ['12px', '24px']) {
-        for (const [event, bar, tint, dayLine] of [
-          ['14px', '2px', 0, true],
-          ['14px', '4px', 0, true],
-          ['14px', '3px', 15, true],
-          ['16px', '2px', 15, true],
-          ['14px', '2px', 0, false],
-          ['16px', '2px', 0, false],
+        for (const [event, bar, tint, dayLine, rule] of [
+          ['14px', '2px', 0, true, '1px'],
+          ['14px', '4px', 0, true, '1px'],
+          ['14px', '3px', 15, true, '1px'],
+          ['16px', '2px', 15, true, '1px'],
+          ['14px', '2px', 0, false, '1px'],
+          ['16px', '2px', 0, false, '1px'],
+          ['14px', '2px', 0, true, '5px'],
+          ['14px', '2px', 15, true, '9px'],
         ] as const) {
-          const label = `${name} gap ${gapPx} font ${event} bar ${bar} tint ${tint} line ${dayLine}`;
+          // Only List's lines between lanes follow `lane_separator_width`.
+          if (name === 'Columns' && rule !== '1px') continue;
+          const label = `${name} gap ${gapPx} font ${event} bar ${bar} tint ${tint} line ${dayLine} rule ${rule}`;
           const inset = tint ? '4px' : '0px';
           const sizes = {
             '--todo-day-event-size': event,
             '--calendar-card-line-width-vertical': bar,
             '--calendar-card-event-accent-bar-inset': inset,
+            '--calendar-card-lane-separator-width': rule,
           };
-          const room = evaluate(roomFormula(dayLine), sizes);
+          const room = evaluate(roomFormula(name === 'List', dayLine), sizes);
           const vars = {
             ...sizes,
             '--calendar-card-lane-start-room': `${room}px`,
             [`--calendar-card-${gap}`]: gapPx,
           };
-          const half = (parseFloat(gapPx) - 1) / 2;
+          // The line is centered in the gap, so its edge is half the gap less its own half-width.
+          const half = (parseFloat(gapPx) - parseFloat(rule)) / 2;
           const before = evaluate(start, vars) + half;
           const after = evaluate(end, vars) + half;
           // The events' two gaps agree to within a pixel...
-          expect(Math.abs(before - after), label).toBeLessThanOrEqual(1);
+          // (a wide line takes the ring's clearance first, so only the 1px line is held to it)
+          if (rule === '1px') expect(Math.abs(before - after), label).toBeLessThanOrEqual(1);
           // ...and the ring, which reaches past the bar by half its size less the bar's own half
           // and its inset (without the day line, less the 5px its check cell's middle stands past
           // the bar), keeps its clearance from the line.
