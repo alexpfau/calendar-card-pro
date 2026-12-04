@@ -4,9 +4,11 @@
 
 import * as Constants from './constants';
 import { toMinuteStep } from './minute-step';
+import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
+import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
 import { normalizeVisibility } from '../utils/visibility';
@@ -25,7 +27,7 @@ export const CURRENT_CONFIG_VERSION = 6;
 /** The first format with layout blocks: a card at this version or later needs no list migration. */
 export const LAYERED_CONFIG_VERSION = 5;
 
-/** Internal metadata recording the calendar prefilled by the By card stub, not a card option. */
+/** Internal metadata recording the calendars prefilled by the By card stub, not a card option. */
 export const PICKER_CALENDAR_KEY = '_ccp_picker_calendar';
 
 export const DEFAULT_CONFIG: Types.Config = {
@@ -1996,24 +1998,20 @@ export function hasConfigChanged(
 //-----------------------------------------------------------------------------
 
 /**
- * Pick one available calendar for the By card stub. Home Assistant publishes the current or next
- * event's bounds in the home's wall time; no calendar requests are needed to rank these hints.
- * The nearest event is most likely to appear in the stub's three-day window. Where no state has
- * an event to show, keep an available calendar so the user starts with something to configure.
- *
- * @param states - Home Assistant's state map
- * @param timeZone - The home's time zone, or the browser's if absent
- * @returns The best available calendar, or undefined
+ * Rank up to three available calendars by their current or next event in the starter's window.
+ * The states already carry these hints in the home's wall time, so the picker need not fetch.
  */
-function findPickerCalendar(states: unknown, timeZone?: string): string | undefined {
-  if (!Helpers.isConfigBlock(states)) return undefined;
+function findPickerCalendars(states: unknown, timeZone?: string): string[] {
+  if (!Helpers.isConfigBlock(states)) return [];
 
   // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
   const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/;
-  let now: string | undefined;
+  const now = pickerWallTime(timeZone);
+  const windowEnd = new Date(`${now.slice(0, 10)}T00:00:00Z`);
+  windowEnd.setUTCDate(windowEnd.getUTCDate() + PICKER_DAYS);
+  const exclusiveEnd = `${windowEnd.toISOString().slice(0, 10)} 00:00:00`;
   let first: string | undefined;
-  let earliest: string | undefined;
-  let chosen: string | undefined;
+  const ranked: { id: string; start: string }[] = [];
   for (const [id, entity] of Object.entries(states)) {
     if (!id.startsWith('calendar.') || !Helpers.isConfigBlock(entity)) continue;
     if (entity.state !== 'on' && entity.state !== 'off') continue;
@@ -2022,15 +2020,16 @@ function findPickerCalendar(states: unknown, timeZone?: string): string | undefi
     const { start_time: start, end_time: end } = entity.attributes;
     if (typeof start !== 'string' || typeof end !== 'string') continue;
     if (!timestamp.test(start) || !timestamp.test(end) || start >= end) continue;
-    now ??= pickerWallTime(timeZone);
-    if (end <= now) continue;
-    if (earliest === undefined || start < earliest) {
-      earliest = start;
-      chosen = id;
-    }
+    if (end <= now || start >= exclusiveEnd) continue;
+    ranked.push({ id, start });
   }
 
-  return chosen ?? first;
+  ranked.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  return ranked.length
+    ? ranked.slice(0, PICKER_ACCENTS.length).map(({ id }) => id)
+    : first
+      ? [first]
+      : [];
 }
 
 function pickerWallTime(timeZone?: string): string {
@@ -2073,87 +2072,64 @@ const SUGGESTION_GRID_OPTIONS = {
   rows: 'auto',
 };
 
-/**
- * The label distinguishing the column-layout suggestion from the list one.
- *
- * Home Assistant renders a suggestion's heading as `${cardName} - ${label}`,
- * taking `cardName` from our `window.customCards` entry. Deliberately untranslated:
- * custom card labels are passed through verbatim, and this runs outside the lazy
- * editor bundle.
- */
-const SUGGESTION_COLUMN_LABEL = 'Columns';
+/** Pick up to three available lists without requesting their items. */
+function suggestionLists(states: Types.Hass['states']): string[] {
+  const withItems: string[] = [];
+  const empty: string[] = [];
+  for (const id of Object.keys(states).filter(isTodoListId).sort()) {
+    const state = states[id]?.state;
+    if (typeof state !== 'string' || !/^\d+$/.test(state)) continue;
+    (Number(state) > 0 ? withItems : empty).push(id);
+  }
+  return [...withItems, ...empty].slice(0, 3);
+}
 
-/**
- * The label distinguishing the time-grid suggestion.
- *
- * Named for the `time_grid:` block a user will meet in YAML rather than for the
- * `view: grid` value, because the block is what they will edit. Untranslated for
- * the same reason as the column label above.
- *
- * Deliberately still "Time Grid" where the editor's own Starting Layout row now reads "Grid".
- * The row sits among "List" and "Columns" and is read by someone already inside the card,
- * where the extra word is noise; this label is read in Home Assistant's card picker by
- * someone who has never seen the card, beside a "Columns" entry it has to be told apart
- * from. Grep for "Time Grid" and you will find both — that is the split, and it is meant.
- */
-const SUGGESTION_TIME_GRID_LABEL = 'Time Grid';
-
-/**
- * The label of the list suggestion that switches on the toolbar and tap-to-add.
- *
- * Named for what the tile cannot show. In the picker the card is a preview, where every tap is
- * inert, so the tile shows only the toolbar; the popover and the new event a tap opens arrive
- * once the card is on a dashboard, and the label is the only place that can say so.
- * Untranslated for the same reason as the column label above.
- */
-const SUGGESTION_INTERACTIVE_LIST_LABEL = 'Interactive List';
-
-/** The time-grid counterpart of the interactive list label, which explains both. */
-const SUGGESTION_INTERACTIVE_TIME_GRID_LABEL = 'Interactive Time Grid';
-
-/**
- * What the two interactive suggestions add to the plain recipe.
- *
- * The two options that put v5.1's interaction on the card beside what every card does, a tap on
- * an event opening it in the card's popover (and in grid dragging it): the toolbar, with paging,
- * swipe, the layout switcher, search, the calendar menu, add and refresh at their defaults; and a
- * tap on a day, or a hold or drag in the grid, adding an event there. Each degrades on its own
- * where the calendar cannot write: the add button, day taps and drawing need one that accepts new
- * events, and the popover offers only what the integration allows.
- *
- * Nothing here is part of the event-cache key, which is what keeps the two on it; see
- * {@link getEntitySuggestion}. Returned fresh, so no two suggestions share a mutable object.
- *
- * With a weather entity, the forecast is drawn beside each day in List, Columns and Grid, the
- * layouts the toolbar's switcher offers that have a day header: each layout's own `weather:` says
- * so, as converting the weather written before v6 does (`migrateWeatherFormat`). The card
- * subscribes to the daily forecast alone.
- *
- * @param weatherEntity - The home's only weather entity, or `undefined` to leave weather out
- * @returns The options to spread over the plain recipe
- */
-function interactiveOptions(weatherEntity: string | undefined): Record<string, unknown> {
+function todayTomorrowOptions(weatherEntity: string | undefined): Record<string, unknown> {
+  const forecast = () => ({ position: 'both', event: { show_conditions: false } });
   return {
-    toolbar: { show: true },
+    view: 'grid',
+    days_to_show: 2,
+    toolbar: { show: true, overlay: true },
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
-    ...(weatherEntity === undefined
-      ? {}
-      : {
+    show_progress_bar: true,
+    time_grid: { ...todayTomorrowGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
+    ...(weatherEntity
+      ? {
           weather_entity: weatherEntity,
-          list: { weather: { position: 'date' } },
-          column: { weather: { position: 'date' } },
-          time_grid: { weather: { position: 'date' } },
-        }),
+          list: { weather: forecast() },
+          column: { weather: forecast() },
+        }
+      : {}),
+  };
+}
+
+function everythingOptions(
+  weatherEntity: string | undefined,
+  lists: string[],
+): Record<string, unknown> {
+  const dateWeather = () => (weatherEntity ? { weather: { position: 'date' } } : {});
+  return {
+    view: 'month',
+    days_to_show: 7,
+    filter_duplicates: true,
+    show_week_numbers: 'iso',
+    show_progress_bar: true,
+    day_tap_action: { action: Constants.ADD_EVENT_ACTION },
+    toolbar: { show: true, legend: 'chips', refresh: false, overlay: true },
+    list: { lanes: true, event_background_opacity: 14, ...dateWeather() },
+    column: { lanes: true, event_background_opacity: 15, ...dateWeather() },
+    time_grid: { lanes: true, ...dateWeather() },
+    month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
+    ...(weatherEntity ? { weather_entity: weatherEntity } : {}),
+    ...(lists.length ? { todo_lists: lists, todos: { sidebar: 'open' } } : {}),
   };
 }
 
 /**
  * Build the opinionated starting configuration for a set of calendar entities.
  *
- * Shared by the card picker preview (`getStubConfig`) and the entity suggestion so
- * the two recipes cannot drift apart. Entities are emitted in the simplest valid
- * form — a plain array of entity IDs — rather than the object form used for
- * per-calendar styling.
+ * Shared by the card picker and the entity suggestion. An entity suggestion keeps the
+ * selected calendar in the simplest valid form, an entity ID.
  *
  * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
  * literal to the production element name.
@@ -2166,7 +2142,34 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
     type: 'custom:calendar-card-pro-dev',
     config_version: CURRENT_CONFIG_VERSION,
     entities: [...entities],
-    days_to_show: 3,
+    days_to_show: PICKER_DAYS,
+  };
+}
+
+const PICKER_DAYS = 3;
+const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
+
+/** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */
+export function pickerStarter(calendars: readonly string[]): Record<string, unknown> {
+  const plain = buildDefaultCardConfig(calendars);
+  if (!calendars.length) {
+    return {
+      ...plain,
+      _description:
+        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
+    };
+  }
+  return {
+    ...plain,
+    entities: calendars.map((entity, index) => ({ entity, accent_color: PICKER_ACCENTS[index] })),
+    toolbar: { show: true, refresh: false },
+    event_gap: '3px',
+    event_spacing: '3px',
+    event_background_opacity: 12,
+    vertical_line_width: '3px',
+    show_location: false,
+    day_font_size: '24px',
+    [PICKER_CALENDAR_KEY]: [...calendars],
   };
 }
 
@@ -2174,63 +2177,15 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
 export function getStubConfig(hass: unknown): Record<string, unknown> {
   const input = Helpers.isConfigBlock(hass) ? hass : {};
   const timeZone = Helpers.isConfigBlock(input.config) ? input.config.time_zone : undefined;
-  const calendarEntity = findPickerCalendar(
-    input.states ?? input,
-    typeof timeZone === 'string' ? timeZone : undefined,
+  return pickerStarter(
+    findPickerCalendars(input.states ?? input, typeof timeZone === 'string' ? timeZone : undefined),
   );
-  return {
-    ...buildDefaultCardConfig(calendarEntity ? [calendarEntity] : []),
-    ...(calendarEntity
-      ? { [PICKER_CALENDAR_KEY]: calendarEntity }
-      : {
-          _description:
-            'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
-        }),
-  };
 }
 
 /**
- * Offer this card for an entity picked in the Home Assistant card picker.
- *
- * Home Assistant (2026.6+) calls this synchronously for every entity a user
- * selects. The body is deliberately trivial and total: every input is treated as
- * untrusted, nothing is assumed about the shape of `hass`, and anything
- * unexpected returns `null` (never an empty array).
- *
- * The domain check is the whole filter. A calendar entity carries no capability
- * signal worth testing: there is no meaningful device class, no relevant
- * `supported_features`, and its state only reports whether an event is currently
- * running, which says nothing about whether this card suits it.
- *
- * All five configs load the same events: they share the entity and `days_to_show`, and none
- * sets a member of the event-cache key (`entities`, the loaded day count, `start_date`,
- * `first_day_of_week`) or a view's own `days_to_show`. So they share one event-cache key, and
- * the picker's five live previews cost one calendar request. The three plain ones differ only by
- * `view`; the two interactive ones add the toolbar and a day tap action (`interactiveOptions`), and
- * come first, because Home Assistant shows a card's suggestions in the order returned and these
- * are the ones a new card is best started from. When the home has exactly one weather entity
- * (`findWeatherEntity`), the two interactive ones show its forecast too. `weather_entity` and each
- * layout's `weather:` are fetch-time, but not part of the event-cache key: they cost each of those
- * two previews a forecast
- * subscription of its own, and no extra calendar request. Mind what the
- * toolbar does to the key: its layout switcher makes every
- * view reachable, and the card loads the longest `days_to_show` among the views it can reach
- * (`loadedDaysToShow`), so a per-view count in either interactive recipe would split the fetch
- * even though its top-level count matched. The grid previews hide locations through grid's own
- * default (`TIME_GRID_DEFAULT_OVERRIDES`), not through a value of their own.
- *
- * The column and grid previews render as themselves rather than falling back to a list,
- * because `hui-card` sets `preview` on the element it mounts and `effectiveView`
- * returns the requested view whenever that flag is set. The same flag makes every tap in a
- * preview inert, which is why the interactive tiles show their toolbar and nothing else of
- * what they add.
- *
- * Note `grid_options` here is Home Assistant's own sections-layout sizing key and has
- * nothing to do with `view: 'grid'`; all five suggestions carry it.
- *
- * @param hass - Home Assistant instance, treated as possibly absent or malformed
- * @param entityId - Entity ID selected in the card picker
- * @returns A five-entry suggestion list, or `null` when nothing should be offered
+ * Offer three dashboard starters on the selected calendar. Home Assistant mounts and saves the
+ * same recipes, so each keeps its own date span rather than sharing a preview-only one.
+ * Home Assistant prefixes these labels with the registered card name and displays them verbatim.
  */
 export function getEntitySuggestion(
   hass: Types.Hass | null | undefined,
@@ -2250,46 +2205,24 @@ export function getEntitySuggestion(
   }
 
   const weatherEntity = findWeatherEntity(states);
+  const config = (options: Record<string, unknown>) => ({
+    ...buildDefaultCardConfig([entityId]),
+    ...options,
+    grid_options: { ...SUGGESTION_GRID_OPTIONS },
+  });
 
   return [
     {
-      label: SUGGESTION_INTERACTIVE_LIST_LABEL,
-      config: {
-        ...buildDefaultCardConfig([entityId]),
-        ...interactiveOptions(weatherEntity),
-        grid_options: { ...SUGGESTION_GRID_OPTIONS },
-      },
+      label: 'Simple Agenda',
+      config: config(simpleAgenda()),
     },
     {
-      label: SUGGESTION_INTERACTIVE_TIME_GRID_LABEL,
-      config: {
-        ...buildDefaultCardConfig([entityId]),
-        view: 'grid',
-        ...interactiveOptions(weatherEntity),
-        grid_options: { ...SUGGESTION_GRID_OPTIONS },
-      },
+      label: 'Today & Tomorrow',
+      config: config(todayTomorrowOptions(weatherEntity)),
     },
     {
-      config: {
-        ...buildDefaultCardConfig([entityId]),
-        grid_options: { ...SUGGESTION_GRID_OPTIONS },
-      },
-    },
-    {
-      label: SUGGESTION_COLUMN_LABEL,
-      config: {
-        ...buildDefaultCardConfig([entityId]),
-        view: 'column',
-        grid_options: { ...SUGGESTION_GRID_OPTIONS },
-      },
-    },
-    {
-      label: SUGGESTION_TIME_GRID_LABEL,
-      config: {
-        ...buildDefaultCardConfig([entityId]),
-        view: 'grid',
-        grid_options: { ...SUGGESTION_GRID_OPTIONS },
-      },
+      label: 'Everything',
+      config: config(everythingOptions(weatherEntity, suggestionLists(states))),
     },
   ];
 }
