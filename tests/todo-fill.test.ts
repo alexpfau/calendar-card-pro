@@ -244,19 +244,11 @@ describe('fit', () => {
     expect(fit(600, 640, 2, 6, growth)).toBe(NO_FIT);
   });
 
-  it('shares a cut sidebar’s room out exactly, in whole pixels', () => {
+  it('shares a cut sidebar’s room in whole pixels and leaves the rounding remainder below', () => {
     // Three lists of three rows on the phone: 138 px of growth, 99 px to spare. A 0.72 share,
-    // rounded down, grows rows 5, headers 8, gaps 4 and feet 2, 87 px; the 12 px rounding left are
-    // 4 a block, 2 to each foot and 2 to each header (backlog item 623).
-    expect(fit(600, 500, 3, 9, growth)).toEqual({ row: 5, head: 10, gap: 4, foot: 4 });
+    // rounded down, grows rows 5, headers 8, gaps 4 and feet 2, 87 px, with 12 px left.
+    expect(fit(600, 500, 3, 9, growth)).toEqual({ row: 5, head: 8, gap: 4, foot: 2, tail: 12 });
   });
-
-  it('shares what rounding left to each block’s foot and header without exceeding whole-pixel caps', () => {
-    // One list of four rows: 54 px of growth, 50 px to spare, a 0.93 share: rows 7, header 11,
-    // gap 5 and foot 3, 47 px. Both foot and header can take only 1 px more.
-    expect(fit(400, 349, 1, 4, growth)).toEqual({ row: 7, head: 12, gap: 5, foot: 4 });
-  });
-
   it('does not widen the gaps when rows are added or the card gets shorter', () => {
     const { row, row2, head, gap, foot } = SIDEBAR_GROWTH.default;
     for (const rows of [4, 5, 6, 7]) {
@@ -265,6 +257,7 @@ describe('fit', () => {
         head,
         gap,
         foot,
+        tail: 0,
       });
     }
     for (const height of [560, 580, 600, 620]) {
@@ -273,7 +266,48 @@ describe('fit', () => {
         head,
         gap,
         foot,
+        tail: 0,
       });
+    }
+  });
+
+  it('never takes growth back as spare room grows, or gives more after adding a row', () => {
+    const parts = ['row', 'head', 'gap', 'foot'] as const;
+    for (const { row, row2, head, gap, foot } of Object.values(SIDEBAR_GROWTH)) {
+      for (const rowGrowth of [0, row, row2]) {
+        const budget = { row: rowGrowth, head, gap, foot };
+        for (let blocks = 1; blocks <= 5; blocks++) {
+          for (let rows = 0; rows <= 24; rows++) {
+            const used = blocks * 45 + rows * 44;
+            const full = blocks * (head + gap + foot) + (rows + 1) * rowGrowth;
+            let previous = NO_FIT;
+            for (let spare = 0; spare <= full + 1; spare++) {
+              const height = used + spare + 1;
+              const current = fit(height, used, blocks, rows, budget);
+              const added = fit(height, used + 44, blocks, rows + 1, budget);
+              if (
+                parts.some((part) => current[part] < previous[part] || added[part] > current[part])
+              )
+                expect.fail(
+                  JSON.stringify({ budget, blocks, rows, spare, previous, current, added }),
+                );
+              const occupied =
+                blocks * (current.head + current.gap + current.foot) + rows * current.row;
+              // In both densities, the foot cap is no larger than the header's. The old split
+              // spent up to the two remaining caps combined, in equal whole pixels per block.
+              const legacyTail =
+                blocks *
+                Math.min(
+                  Math.floor((spare - occupied) / blocks),
+                  head + foot - current.head - current.foot,
+                );
+              if (current.tail !== legacyTail)
+                expect.fail(JSON.stringify({ budget, blocks, rows, spare, current, legacyTail }));
+              previous = current;
+            }
+          }
+        }
+      }
     }
   });
 
@@ -288,7 +322,7 @@ describe('fit', () => {
         next() < 0.5 ? SIDEBAR_GROWTH.default : SIDEBAR_GROWTH.compact;
       const grows = { row: next() < 0.5 ? row : row2, head, gap, foot };
       const read = fit(height, used, blocks, rows, grows);
-      const grown = blocks * (read.head + read.gap + read.foot) + rows * read.row;
+      const grown = blocks * (read.head + read.gap + read.foot) + rows * read.row + read.tail;
       const label = JSON.stringify({ height, used, blocks, rows, grows });
       expect(used + grown, label).toBeLessThanOrEqual(Math.max(height, used));
       for (const part of ['row', 'head', 'gap', 'foot'] as const) {

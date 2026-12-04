@@ -1587,15 +1587,15 @@ describe('the sidebar’s slots and geometry', () => {
       3, 3,
     ]);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toHaveLength(2);
-    // Rounding leaves 6 of those 26 px, but each block can take only 1 more for the foot and
-    // 1 more for the header before both reach their budgets.
+    // Rounding leaves 6 px. Keep the 4 px formerly given to the blocks below the last block.
     expect(fitOf(card)).toEqual({
       'give-row': '1px',
-      'give-head': '4px',
+      'give-head': '3px',
       'give-gap': '3px',
-      'give-foot': '2px',
+      'give-foot': '1px',
       'panel-end': '',
     });
+    expect($(card, '.todo-sb')!.style.getPropertyValue('--todo-sb-fit-tail')).toBe('4px');
   });
 
   it('grows the two-line rows by their own growth, and a row the author sized not at all', async () => {
@@ -1753,9 +1753,9 @@ describe('the sidebar’s slots and geometry', () => {
     // One row more takes 44 px, leaving 19 px to share over 28 px of growth.
     expect(fitOf(card)).toEqual({
       'give-row': '1px',
-      'give-head': '3px',
+      'give-head': '2px',
       'give-gap': '2px',
-      'give-foot': '2px',
+      'give-foot': '1px',
       'panel-end': '',
     });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(true);

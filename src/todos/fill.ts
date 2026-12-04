@@ -198,8 +198,13 @@ export interface Growth {
   readonly foot: number;
 }
 
+/** The block growth and any transparent space it leaves below the last block. */
+export interface Fit extends Growth {
+  readonly tail: number;
+}
+
 /** Nothing grows: the sidebar before it is measured. */
-export const NO_FIT: Growth = Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 });
+export const NO_FIT: Fit = Object.freeze({ row: 0, head: 0, gap: 0, foot: 0, tail: 0 });
 
 /**
  * The room the fill left, shared out (backlog item 605). The fill counts rows at their least
@@ -209,17 +214,16 @@ export const NO_FIT: Growth = Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 }
  * while the panel still reaches the foot. Each growth is rounded down to whole pixels, and a
  * pixel is kept back so the blocks never overflow the measured room.
  *
- * Rounding each part down leaves a few pixels where the parts take the room, a strip under the
- * last block of up to a pixel for every part drawn (backlog item 623). What it leaves is shared out
- * again, evenly, to each block's foot and header, half to the foot and the rest to the header,
- * each up to its whole-pixel cap. Once the caps are reached, the remaining space stays below.
+ * The old header and foot top-up could make either shrink as a row or gap crossed its next
+ * pixel (backlog item 694). Keep those pixels below the last block instead, so the scroll
+ * extent does not change on fractional browser measurements.
  *
  * @param height - The scroller's height
  * @param used - What the drawn blocks take at their least: headers, rows, status rows and lines
  * @param blocks - How many blocks are drawn
  * @param rows - How many item rows are drawn, across every block
  * @param growth - Each part's growth in full
- * @returns Each part's growth, in whole pixels
+ * @returns Each part's whole-pixel growth and the rounding space below the last block
  */
 export function fit(
   height: number,
@@ -227,21 +231,21 @@ export function fit(
   blocks: number,
   rows: number,
   growth: Growth,
-): Growth {
+): Fit {
   const whole = blocks * (growth.head + growth.gap + growth.foot) + rows * growth.row;
   const spare = height - used - 1;
   if (blocks === 0 || whole <= 0 || spare <= 0) return NO_FIT;
-  if (spare >= whole) return growth;
+  if (spare >= whole) return { ...growth, tail: 0 };
   const share = spare / whole;
-  const give: Growth = {
+  const give = {
     row: Math.floor(share * growth.row),
     head: Math.floor(share * growth.head),
     gap: Math.floor(share * growth.gap),
     foot: Math.floor(share * growth.foot),
   };
   const grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
-  const each = Math.floor((spare - grown) / blocks);
-  const foot = Math.min(Math.ceil(each / 2), growth.foot - give.foot);
-  const head = Math.min(each - foot, growth.head - give.head);
-  return { ...give, foot: give.foot + foot, head: give.head + head };
+  const roundingPerBlock = Math.floor((spare - grown) / blocks);
+  const footTopUp = Math.min(Math.ceil(roundingPerBlock / 2), growth.foot - give.foot);
+  const headTopUp = Math.min(roundingPerBlock - footTopUp, growth.head - give.head);
+  return { ...give, tail: blocks * (footTopUp + headTopUp) };
 }

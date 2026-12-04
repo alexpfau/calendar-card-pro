@@ -2440,6 +2440,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: calc(var(--todo-sb-head) + var(--todo-sb-give-head, 0px));
     }
 
+    .todo-sb-scroll > .todo-sb-block:last-child {
+      margin-block-end: calc(
+        var(--todo-sb-gap) + var(--todo-sb-give-gap, 0px) + var(--todo-sb-fit-tail, 0px)
+      );
+    }
+
     .todo-sb-measure {
       display: flow-root;
     }

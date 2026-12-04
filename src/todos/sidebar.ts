@@ -28,7 +28,7 @@ import { type PressResult, deepActive, inClosedDialog, modality } from './checko
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { NO_DUE } from './due';
 import {
-  type Growth,
+  type Fit,
   NO_FIT,
   fillLists,
   fillWithMore,
@@ -132,8 +132,8 @@ function boxOf(element: Element): { inline: number; block: number } {
  * @param b - The other
  * @returns `true` where every growth is the same
  */
-const sameFit = (a: Growth, b: Growth): boolean =>
-  a.row === b.row && a.head === b.head && a.gap === b.gap && a.foot === b.foot;
+const sameFit = (a: Fit, b: Fit): boolean =>
+  a.row === b.row && a.head === b.head && a.gap === b.gap && a.foot === b.foot && a.tail === b.tail;
 
 /** A block as last planned: its rows by key, kept while the sidebar is held. */
 interface PlannedBlock {
@@ -160,7 +160,7 @@ interface Plan {
   readonly one: boolean;
   readonly rowPx?: number;
   /** What its rows, headers and gaps grow by: held with it (605). */
-  readonly fit: Growth;
+  readonly fit: Fit;
   /** The reading it was made from, so a fit that changed with the to-dos eases and one a new
       measurement changed does not. */
   readonly measuredBy?: Readings;
@@ -696,11 +696,7 @@ export function createSidebar(
    * @param one - Whether its rows are one line each
    * @returns The fit
    */
-  const fitOf = (
-    blocks: readonly SidebarBlock[],
-    counts: readonly number[],
-    one: boolean,
-  ): Growth => {
+  const fitOf = (blocks: readonly SidebarBlock[], counts: readonly number[], one: boolean): Fit => {
     if (!readings || !measuredHere || blocks.length === 0) return NO_FIT;
     const todos = session.todos();
     const growth = SIDEBAR_GROWTH[densityOf(todos)];
@@ -1579,6 +1575,7 @@ export function createSidebar(
           '--todo-sb-give-head': px(give.head),
           '--todo-sb-give-gap': px(give.gap),
           '--todo-sb-give-foot': px(give.foot),
+          '--todo-sb-fit-tail': px(give.tail),
           ...densityStyle(todos, host.config()),
         })}
         ?inert=${host.inert()}
