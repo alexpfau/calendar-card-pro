@@ -86,6 +86,16 @@ export const DISCONNECT_LINGER = 5_000;
  */
 export const RECONNECT_TIMEOUT = 30_000;
 
+/**
+ * Where the browser remembers that a Home Assistant answered a calendar subscription, so the next
+ * page load sends every calendar's subscription at once instead of probing with one first. Its
+ * value names that Home Assistant and its version (`supportIdentity`): another instance, or the
+ * same one after an upgrade or a downgrade, does not match and is probed again. Only a yes is
+ * kept: Home Assistant also answers `unknown_command` while the calendar integration is still
+ * loading after a restart, which says nothing about the next load.
+ */
+export const LIVE_SUPPORT_STORAGE_KEY = 'calendar_card_pro_live_support';
+
 type Connection = NonNullable<Types.Hass['connection']>;
 
 interface Subscription {
@@ -123,17 +133,75 @@ interface Subscription {
 
 interface Registry {
   connection: Connection;
-  /** Whether Home Assistant knows the command: `unknown` until the first answer. */
+  /**
+   * Whether Home Assistant knows the command: `unknown` until the first answer, or until a load
+   * finds a yes remembered from an earlier page (`LIVE_SUPPORT_STORAGE_KEY`).
+   */
   support: 'unknown' | 'yes' | 'no';
   /** When it last answered `unknown_command`. */
   unsupportedAt: number;
   /** The first subscription while support is unknown; every other waits for it. */
   probe: Promise<void> | null;
+  /**
+   * The Home Assistant this connection reaches and its version (`supportIdentity`), as the first
+   * `hass` to subscribe through it said; null where it named no version, which is never
+   * remembered.
+   */
+  identity: string | null;
   subscriptions: Map<string, Subscription>;
   listeners: Set<(entityId: string) => void>;
 }
 
 const registries = new WeakMap<Connection, Registry>();
+
+/**
+ * The Home Assistant a `hass` reaches and its version, as `LIVE_SUPPORT_STORAGE_KEY` remembers
+ * them: the URL its frontend signed in to, and `config.version`.
+ *
+ * @param hass Home Assistant instance
+ * @returns The identity, or null where `hass` names no version
+ */
+function supportIdentity(hass: Types.Hass): string | null {
+  const version = hass.config?.version;
+  if (typeof version !== 'string' || !version) return null;
+  const url = (hass as { auth?: { data?: { hassUrl?: unknown } } }).auth?.data?.hassUrl;
+  return `${typeof url === 'string' ? url : ''}|${version}`;
+}
+
+/**
+ * Whether this browser remembers that a Home Assistant pushes calendar changes.
+ *
+ * @param identity From `supportIdentity`
+ * @returns True where the last answer from that Home Assistant at that version was a yes
+ */
+function remembersSupport(identity: string | null): boolean {
+  if (identity === null) return false;
+  try {
+    return localStorage.getItem(LIVE_SUPPORT_STORAGE_KEY) === identity;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remember, or forget, that a Home Assistant pushes calendar changes. Storage that refuses the
+ * write only costs the next load its probe.
+ *
+ * @param identity From `supportIdentity`
+ * @param supported Whether it answered the command
+ */
+function rememberSupport(identity: string | null, supported: boolean): void {
+  if (identity === null) return;
+  try {
+    if (supported) {
+      if (localStorage.getItem(LIVE_SUPPORT_STORAGE_KEY) !== identity) {
+        localStorage.setItem(LIVE_SUPPORT_STORAGE_KEY, identity);
+      }
+    } else if (localStorage.getItem(LIVE_SUPPORT_STORAGE_KEY) === identity) {
+      localStorage.removeItem(LIVE_SUPPORT_STORAGE_KEY);
+    }
+  } catch {}
+}
 
 /** Counts changes to any subscription's events on the page, so every change has its own number. */
 let sequence = 0;
@@ -196,6 +264,7 @@ function registryOf(connection: Connection): Registry {
     support: 'unknown',
     unsupportedAt: 0,
     probe: null,
+    identity: null,
     subscriptions: new Map(),
     listeners: new Set(),
   };
@@ -398,6 +467,7 @@ function open(
       .then(
         (unsubscribe) => {
           registry.support = 'yes';
+          rememberSupport(registry.identity, true);
           const safe = (): void => {
             void Promise.resolve()
               .then(unsubscribe)
@@ -412,9 +482,11 @@ function open(
           if (code === 'unknown_command') {
             registry.support = 'no';
             registry.unsupportedAt = Date.now();
+            rememberSupport(registry.identity, false);
             Logger.info('Home Assistant cannot push calendar changes; polling instead');
           } else if (code) {
             registry.support = 'yes';
+            rememberSupport(registry.identity, true);
             Logger.warn(`Live updates refused for ${subscription.entityId}: ${code}`);
           }
           refuse(registry, subscription);
@@ -461,10 +533,16 @@ function acquire(
   const connection = connectionOf(hass);
   if (!connection) return null;
   const registry = registryOf(connection);
+  registry.identity ??= supportIdentity(hass);
   if (registry.support === 'no' && Date.now() - registry.unsupportedAt >= PROBE_AGAIN_AFTER) {
     registry.support = 'unknown';
   }
   if (registry.support === 'no') return null;
+  // Remembered from an earlier page load of this Home Assistant at this version: every calendar
+  // subscribes at once, rather than one first and the rest a round trip later.
+  if (registry.support === 'unknown' && remembersSupport(registry.identity)) {
+    registry.support = 'yes';
+  }
 
   const key = keyOf(entityId, window);
   let subscription = registry.subscriptions.get(key);

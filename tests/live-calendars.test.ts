@@ -22,7 +22,10 @@ interface FakeSub {
  * A connection that answers `calendar/event/subscribe` the way `answer` says; `never` models the
  * websocket library that never sends, nor settles, a command made while the socket was down.
  */
-function connection(answer: 'accept' | 'unknown_command' | 'not_found' | 'never' = 'accept') {
+function connection(
+  answer: 'accept' | 'unknown_command' | 'not_found' | 'never' = 'accept',
+  identity: { version?: string; url?: string } = {},
+) {
   const subs: FakeSub[] = [];
   const ready = new Set<() => void>();
   const conn = {
@@ -44,8 +47,9 @@ function connection(answer: 'accept' | 'unknown_command' | 'not_found' | 'never'
   };
   const hass = {
     states: {},
-    config: { time_zone: 'Europe/Berlin' },
+    config: { time_zone: 'Europe/Berlin', version: identity.version },
     connection: conn,
+    ...(identity.url !== undefined && { auth: { data: { hassUrl: identity.url } } }),
   } as unknown as Types.Hass;
   return {
     hass,
@@ -398,6 +402,58 @@ describe('a reconnect', () => {
     c.push('calendar.anna', [SWIM]);
     await vi.advanceTimersByTimeAsync(0);
     expect(c.subs[0].unsubscribed).toBe(true);
+  });
+});
+
+describe('support remembered across page loads', () => {
+  // Each `connection()` is a page load of its own: a new connection, so a new registry, sharing
+  // the browser's storage with the loads before it.
+  const HA = { version: '2026.11.2', url: 'http://homeassistant.local:8123' };
+
+  afterEach(() => localStorage.clear());
+
+  /** Two calendars loaded at once, and how many subscriptions went out before any answer. */
+  function loadTwo(c: ReturnType<typeof connection>): number {
+    void Live.load(c.hass, 'calendar.anna', WINDOW);
+    void Live.load(c.hass, 'calendar.ben', WINDOW);
+    return c.calendarSubscribes();
+  }
+
+  it('sends every subscription at once on the next load of the same Home Assistant', async () => {
+    const first = connection('accept', HA);
+    // Nothing remembered yet: one probe, the other waits for its answer.
+    expect(loadTwo(first)).toBe(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.calendarSubscribes()).toBe(2);
+
+    expect(loadTwo(connection('accept', HA))).toBe(2);
+  });
+
+  it('probes again after an upgrade, and for another Home Assistant', async () => {
+    loadTwo(connection('accept', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(loadTwo(connection('accept', { ...HA, version: '2026.12.0' }))).toBe(1);
+    expect(loadTwo(connection('accept', { ...HA, url: 'http://192.168.1.40:8123' }))).toBe(1);
+  });
+
+  it('forgets it once Home Assistant does not know the command', async () => {
+    loadTwo(connection('accept', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const restarting = connection('unknown_command', HA);
+    expect(loadTwo(restarting)).toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(loadTwo(connection('accept', HA))).toBe(1);
+  });
+
+  it('remembers nothing for a Home Assistant that names no version', async () => {
+    loadTwo(connection('accept', { url: HA.url }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBeNull();
+    expect(loadTwo(connection('accept', { url: HA.url }))).toBe(1);
   });
 });
 
