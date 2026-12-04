@@ -2780,6 +2780,8 @@ class CalendarCardPro extends LitElement {
   /** Watches the rows pinned over a scrolling events area, and the area (`_syncHeadPin`). */
   private _headPinObserver: ResizeObserver | null = null;
   private _headPinWatched: HeadPinParts | null = null;
+  /** The day headers a column view's pin also watches, while a day draws an overdue entry. */
+  private _headPinHeaders = new Set<Element>();
   private _gridDisclosureObserver: ResizeObserver | null = null;
   private _gridDisclosureRaf: number | null = null;
   private _gridDisclosureReleaseRaf: number | null = null;
@@ -5858,6 +5860,7 @@ class CalendarCardPro extends LitElement {
       watched.grid === parts.grid &&
       watched.area === parts.area
     ) {
+      this._watchEntryHeaders(parts);
       return;
     }
 
@@ -5869,6 +5872,35 @@ class CalendarCardPro extends LitElement {
     });
     for (const target of new Set([parts.head, parts.band, parts.grid, parts.area])) {
       if (target) this._headPinObserver.observe(target);
+    }
+    this._watchEntryHeaders(parts);
+  }
+
+  /**
+   * Watches a column view's day headers while a day draws an overdue entry. The entry takes a
+   * second line under its date, or goes back up to it, by the padding its header keeps, which
+   * changes the header's border box and no content box a resize observer reports by default, and
+   * which the grid's own size need not follow where another day is taller. A card without an
+   * entry watches none, so it observes what it always did.
+   *
+   * @param parts - The rows and the area
+   */
+  private _watchEntryHeaders(parts: HeadPinParts): void {
+    const observer = this._headPinObserver;
+    if (!observer) return;
+    const wanted =
+      parts.kind === 'column' && parts.grid.querySelector(':scope > .day-column > .todo-entry-date')
+        ? new Set(parts.grid.querySelectorAll(':scope > .day-column > .column-day-header'))
+        : new Set<Element>();
+    for (const header of this._headPinHeaders) {
+      if (wanted.has(header)) continue;
+      observer.unobserve(header);
+      this._headPinHeaders.delete(header);
+    }
+    for (const header of wanted) {
+      if (this._headPinHeaders.has(header)) continue;
+      observer.observe(header, { box: 'border-box' });
+      this._headPinHeaders.add(header);
     }
   }
 
@@ -5915,6 +5947,7 @@ class CalendarCardPro extends LitElement {
   private _stopHeadPinObserver(): void {
     this._headPinObserver?.disconnect();
     this._headPinObserver = null;
+    this._headPinHeaders.clear();
     this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
     this._headPinWatched = null;
   }

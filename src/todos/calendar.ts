@@ -16,6 +16,7 @@ import type { TemplateResult } from 'lit';
 import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
+import { createColumnEntry } from './column-entry';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
@@ -1230,6 +1231,8 @@ export function createCalendar(
     laneOf: (session, listId) => session.laneOf(listId),
   });
 
+  const columnEntry = createColumnEntry();
+
   const leaves: TodoLeaves = {
     grid: grid.leaf,
     inLane: (todos, lane, lanes) => {
@@ -1583,6 +1586,7 @@ export function createCalendar(
       const session = sessionOf(host);
       if (!session) return;
       grid.measure(session);
+      columnEntry.measure(session);
       const was = focused.get(session);
       focused.delete(session);
       const active = activeIn(host.root());

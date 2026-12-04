@@ -19,13 +19,12 @@ export interface DensityGrowth {
 }
 
 /**
- * Each density's growth in full. `default` opens from rows of 32 px to 40, two-line rows from 38 to
- * 48, headers from 32 to 44 and the gap between blocks from 6 to 12; `compact` from 28 to 36, 32 to
- * 44, 32 to 40 and 6 to 10.
+ * Each density's maximum growth. Inside each block, keep the heading
+ * close to its first item and the rows close to each other; keep more of the gap between blocks.
  */
 export const SIDEBAR_GROWTH: Readonly<Record<Types.TodoSidebarDensity, DensityGrowth>> = {
-  default: { row: 8, row2: 10, head: 12, gap: 6, foot: 4 },
-  compact: { row: 8, row2: 12, head: 8, gap: 4, foot: 4 },
+  default: { row: 2, row2: 4, head: 4, gap: 4, foot: 2 },
+  compact: { row: 2, row2: 4, head: 2, gap: 2, foot: 2 },
 };
 
 /**

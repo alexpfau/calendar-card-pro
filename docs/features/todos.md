@@ -260,8 +260,9 @@ todos:
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
   shown after the date until Home Assistant has the change.
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
-  **⊙ 2** on today's date in List, under the date, and in Columns, beside it in the day's header,
-  where the day's weather gives way to it, or **2 overdue** at the top of today in Month and Grid.
+  **⊙ 2** on today's date in List, under the date, and in Columns, after the date's month and its
+  weather, which gives way to it, or under the date where a narrow column leaves it no room there,
+  or **2 overdue** at the top of today in Month and Grid.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
@@ -533,9 +534,9 @@ todos:
   row. **Compact** draws titles and due words at 90%, list names at 13.5 px, rows from 28 px and
   its Today and Lists tabs smaller, on the same cards without that inner padding. A keyword size
   such as `large`, or a `var()`, is drawn as written.
-- With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
-  in `compact`, and the room left stays under the last list. With more, the spacing shrinks back
-  toward the least sizes before any list is cut to **+N more**.
+- Rows, headings, and gaps can grow when there is room. Each has a fixed limit for its density,
+  so adding to-dos or making the card shorter does not raise those limits. Any room beyond
+  them stays under the last list. The number of rows shown is based on the minimum sizes.
 - The sizes and colors take any CSS length or color; a bare number is pixels. Each one set
   replaces its one part of either density.
 - `sidebar_row_height` fixes the rows at that height whatever the room, and Today mode's two-line

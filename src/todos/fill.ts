@@ -198,56 +198,28 @@ export interface Growth {
   readonly foot: number;
 }
 
-/** What a sidebar's rows, headers and gaps grow by. */
-export interface Fit {
-  /** Each part's growth, in whole pixels. */
-  readonly give: Growth;
-  /** Whether every part grew in full, leaving room under the last block, which the next fit's
-      margin reads. */
-  readonly fitted: boolean;
-}
-
 /** Nothing grows: the sidebar before it is measured. */
-export const NO_FIT: Fit = Object.freeze({
-  give: Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 }),
-  fitted: false,
-});
-
-/**
- * The least room every part grown in full leaves under the last block: this, or
- * {@link FIT_SHARE} of the sidebar's height where that is more. Less than this reads as a strip
- * left over rather than as a short list, so the parts take the room exactly instead.
- */
-export const FIT_MIN = 80;
-export const FIT_SHARE = 0.15;
-/** How far past that line the room must go before the fit changes, either way. */
-export const FIT_MARGIN = 8;
-/** The most a part grows where it takes the room exactly: this many times its growth. */
-export const FIT_MOST = 2;
+export const NO_FIT: Growth = Object.freeze({ row: 0, head: 0, gap: 0, foot: 0 });
 
 /**
  * The room the fill left, shared out (backlog item 605). The fill counts rows at their least
  * height, so the room it leaves never shows one more; it goes to the rows, headers and gaps
- * instead, which grow together, each by the same share of its growth. Where even every part grown
- * in full would leave the line's room or more, each grows in full and the room is left under the
- * last block, so a short list reads as a short list rather than as an overgrown one; the panel
- * reaches the foot either way (backlog item 662). Otherwise the parts take the room exactly, up to
- * {@link FIT_MOST} times their growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
- * and a pixel is kept back, so the blocks never overflow the room their probes measured.
+ * instead. Each part takes the same share of its growth budget, up to the budget itself, so
+ * reducing spare room never switches to a larger budget. Extra room stays below the last block
+ * while the panel still reaches the foot. Each growth is rounded down to whole pixels, and a
+ * pixel is kept back so the blocks never overflow the measured room.
  *
  * Rounding each part down leaves a few pixels where the parts take the room, a strip under the
  * last block of up to a pixel for every part drawn (backlog item 623). What it leaves is shared out
  * again, evenly, to each block's foot and header, half to the foot and the rest to the header,
- * each up to its most, so the strip under the last block is less than a pixel a block unless the
- * headers have grown to their most.
+ * each up to its whole-pixel cap. Once the caps are reached, the remaining space stays below.
  *
  * @param height - The scroller's height
  * @param used - What the drawn blocks take at their least: headers, rows, status rows and lines
  * @param blocks - How many blocks are drawn
  * @param rows - How many item rows are drawn, across every block
  * @param growth - Each part's growth in full
- * @param fitted - Whether every part grew in full last time
- * @returns The fit
+ * @returns Each part's growth, in whole pixels
  */
 export function fit(
   height: number,
@@ -255,27 +227,21 @@ export function fit(
   blocks: number,
   rows: number,
   growth: Growth,
-  fitted: boolean,
-): Fit {
+): Growth {
   const whole = blocks * (growth.head + growth.gap + growth.foot) + rows * growth.row;
   const spare = height - used - 1;
   if (blocks === 0 || whole <= 0 || spare <= 0) return NO_FIT;
-  const line = Math.max(FIT_MIN, FIT_SHARE * height) + (fitted ? -FIT_MARGIN : FIT_MARGIN);
-  const ends = spare - whole >= line;
-  const share = ends ? 1 : Math.min(FIT_MOST, spare / whole);
-  let give: Growth = {
+  if (spare >= whole) return growth;
+  const share = spare / whole;
+  const give: Growth = {
     row: Math.floor(share * growth.row),
     head: Math.floor(share * growth.head),
     gap: Math.floor(share * growth.gap),
     foot: Math.floor(share * growth.foot),
   };
-  let grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
-  if (!ends) {
-    const each = Math.floor((spare - grown) / blocks);
-    const foot = Math.max(0, Math.min(Math.ceil(each / 2), FIT_MOST * growth.foot - give.foot));
-    const head = Math.max(0, Math.min(each - foot, FIT_MOST * growth.head - give.head));
-    give = { ...give, foot: give.foot + foot, head: give.head + head };
-    grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
-  }
-  return { give, fitted: ends };
+  const grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
+  const each = Math.floor((spare - grown) / blocks);
+  const foot = Math.min(Math.ceil(each / 2), growth.foot - give.foot);
+  const head = Math.min(each - foot, growth.head - give.head);
+  return { ...give, foot: give.foot + foot, head: give.head + head };
 }
