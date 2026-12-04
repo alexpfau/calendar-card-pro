@@ -153,13 +153,8 @@ describe('Quick Setup', () => {
   });
 
   it('names the calendar a fresh card was started with, and opens it to change it', async () => {
-    const fresh = (calendar: string) => ({
-      type: 'custom:calendar-card-pro',
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [calendar],
-      days_to_show: 3,
-    });
-    const { editor } = await mount(fresh('calendar.anna'));
+    const fresh = Config.getStubConfig({ states: PICKER_STATES });
+    const { editor } = await mount(fresh);
     const line = () => root(editor).querySelector<HTMLElement>('[data-started-with]');
     expect(line()!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
       'Home Assistant started this card with calendar.anna. Change Calendar',
@@ -172,11 +167,9 @@ describe('Quick Setup', () => {
     );
 
     // Once the card holds a calendar someone chose, nothing is said.
-    editor.setConfig({ ...fresh('calendar.anna'), entities: ['calendar.anna', 'calendar.ben'] });
+    editor.setConfig({ ...fresh, entities: ['calendar.ben'] });
     await goOverview(editor);
     expect(line()).toBeNull();
-    const chosen = await mount(fresh('calendar.ben'));
-    expect(root(chosen.editor).querySelector('[data-started-with]')).toBeNull();
   });
 
   it('offers no banner on a card that already stores settings', async () => {
@@ -553,7 +546,10 @@ describe('Quick Setup', () => {
 
   it('starts a fresh card with no calendar chosen, rather than the one it was started with', async () => {
     const fresh = Config.getStubConfig({ states: PICKER_STATES });
-    const { editor } = await mount(fresh);
+    // By the time the editor opens, a different calendar could be the picker’s first choice.
+    const editor = await mountEditor(fresh, {
+      hass: fakeHass({ states: { 'calendar.ben': { state: 'off' }, 'calendar.anna': {} } }),
+    });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
     await click(editor, '[data-quick-setup-next]');
@@ -564,6 +560,29 @@ describe('Quick Setup', () => {
     expect(root(editor).querySelector('.quick-setup-note')!.textContent!.trim()).toBe(
       'Choose at least one calendar to go on.',
     );
+  });
+
+  it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
+    const hass = fakeHass({ states: PICKER_STATES });
+    const plain = Config.getEntitySuggestion(hass, 'calendar.anna')!.find(({ label }) => !label)!;
+    expect(plain.config.entities).toEqual(Config.getStubConfig(hass).entities);
+    const { editor } = await mount(plain.config);
+    expect(root(editor).querySelector('[data-started-with]')).toBeNull();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    await click(editor, '[data-quick-setup-next]');
+    expect(step(editor)).toBe('calendars');
+    expect(root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled).toBe(
+      false,
+    );
+  });
+
+  it('drops the picker metadata when the editor writes an edit', async () => {
+    const fresh = Config.getStubConfig({ states: PICKER_STATES });
+    const { editor } = await mount(fresh);
+    await changeField(editor, 'card:title', 'Family');
+    expect(lastConfig(editor)).toMatchObject({ title: 'Family', entities: ['calendar.anna'] });
+    expect(lastConfig(editor)).not.toHaveProperty(Config.PICKER_CALENDAR_KEY);
   });
 
   it('marks its progress and the example picked, and asks step 4 with Home Assistant’s own switches', async () => {

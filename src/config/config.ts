@@ -24,6 +24,9 @@ export const CURRENT_CONFIG_VERSION = 6;
 /** The first format with layout blocks: a card at this version or later needs no list migration. */
 export const LAYERED_CONFIG_VERSION = 5;
 
+/** Internal metadata recording the calendar prefilled by the By card stub, not a card option. */
+export const PICKER_CALENDAR_KEY = '_ccp_picker_calendar';
+
 export const DEFAULT_CONFIG: Types.Config = {
   config_version: undefined,
   entities: [],
@@ -1997,7 +2000,7 @@ export function hasConfigChanged(
  * @param timeZone - The home's time zone, or the browser's if absent
  * @returns The best available calendar, or undefined
  */
-export function findPickerCalendar(states: unknown, timeZone?: string): string | undefined {
+function findPickerCalendar(states: unknown, timeZone?: string): string | undefined {
   if (!Helpers.isConfigBlock(states)) return undefined;
 
   // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
@@ -2014,11 +2017,7 @@ export function findPickerCalendar(states: unknown, timeZone?: string): string |
     const { start_time: start, end_time: end } = entity.attributes;
     if (typeof start !== 'string' || typeof end !== 'string') continue;
     if (!timestamp.test(start) || !timestamp.test(end) || start >= end) continue;
-    now ??= new Date().toLocaleString('sv-SE', {
-      dateStyle: 'short',
-      timeStyle: 'medium',
-      timeZone,
-    });
+    now ??= pickerWallTime(timeZone);
     if (end <= now) continue;
     if (earliest === undefined || start < earliest) {
       earliest = start;
@@ -2027,6 +2026,19 @@ export function findPickerCalendar(states: unknown, timeZone?: string): string |
   }
 
   return chosen ?? first;
+}
+
+function pickerWallTime(timeZone?: string): string {
+  const now = new Date();
+  const format = (zone?: string): string =>
+    now.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: zone });
+  try {
+    return format(timeZone);
+  } catch (error) {
+    if (!(error instanceof RangeError) || timeZone === undefined) throw error;
+    Logger.debug('Picker time zone is not supported; using the browser time zone', timeZone);
+    return format();
+  }
 }
 
 /**
@@ -2163,9 +2175,12 @@ export function getStubConfig(hass: unknown): Record<string, unknown> {
   );
   return {
     ...buildDefaultCardConfig(calendarEntity ? [calendarEntity] : []),
-    _description: !calendarEntity
-      ? 'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.'
-      : undefined,
+    ...(calendarEntity
+      ? { [PICKER_CALENDAR_KEY]: calendarEntity }
+      : {
+          _description:
+            'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
+        }),
   };
 }
 

@@ -95,4 +95,24 @@ describe('the By card stub', () => {
       _description: expect.stringContaining('Add a calendar integration'),
     });
   });
+
+  it('compares in the browser zone when it does not recognize the Home Assistant zone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T11:00:00Z'));
+    try {
+      const stub = getStubConfig({
+        config: { time_zone: 'Bogus/Zone' },
+        states: {
+          'calendar.empty': { state: 'off' },
+          'calendar.anna': {
+            state: 'off',
+            attributes: { start_time: '2026-12-04 11:15:00', end_time: '2026-12-04 12:00:00' },
+          },
+        },
+      });
+      expect(stub.entities).toEqual(['calendar.anna']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
