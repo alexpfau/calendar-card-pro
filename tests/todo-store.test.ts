@@ -277,6 +277,23 @@ describe('leases', () => {
   });
 });
 
+describe('a list another consumer holds already', () => {
+  it('is told to a consumer taking it up, which has nothing new to wait for', async () => {
+    const { fake, store } = setup();
+    await settle();
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+
+    const told: TodoChange[] = [];
+    const later = store.consume((change) => told.push(change));
+    later.update(fake.hass, [CHORES]);
+    expect(told).toEqual([{ listId: CHORES, added: [], changed: [], removed: [] }]);
+    expect(later.list(CHORES)).toMatchObject({ status: 'ready', fresh: true });
+    // Held already, it is not told again.
+    later.update(fake.hass, [CHORES]);
+    expect(told).toHaveLength(1);
+  });
+});
+
 describe('availability and freshness', () => {
   it('is loading until the subscription delivers, and a fresh [] is ready and empty', async () => {
     const { fake, card } = setup();

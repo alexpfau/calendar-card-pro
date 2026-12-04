@@ -303,8 +303,9 @@ pressed before it, refused as loading, clears with it. A list Home Assistant doe
 state when a page first reads it, whose state goes, or refused as not found, is forgotten: its
 items and its kept snapshot, so an entity made again under the same id starts afresh. A list the
 viewer's visibility conditions hide is not subscribed by that card, and so nothing of it is kept;
-one that shows again, as a time or a screen condition turns, is subscribed again from what was kept
-while it last showed. `todos.js` keeps its own copy of the two cache constants, since it
+one that shows again, as a time or a screen condition turns, is taken up before the card draws it
+(`Session.model` syncs first), from its live subscription where the page still holds one, for
+another card or within `LINGER`, else subscribed again from what was kept while it last showed. `todos.js` keeps its own copy of the two cache constants, since it
 imports nothing of the card; `tests/todo-store.test.ts` holds them equal.
 
 `todos/version.ts` holds two floors: `READS_FROM`, 2023.12, when `todo/item/subscribe` arrived, and

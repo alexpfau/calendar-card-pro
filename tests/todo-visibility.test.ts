@@ -14,6 +14,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { LINGER } from '../src/todos/store';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -259,6 +260,103 @@ describe('a list under visibility conditions (671)', () => {
     // Its to-dos too, not only the lane's head: the lane was the configuration's all along.
     const cells = $$(card, '.lane-cell[data-lane="Errands"]').map((cell) => cell.textContent!);
     expect(cells.some((cell) => cell.includes('Milk'))).toBe(true);
+  });
+
+  it('draws a list shown again within its linger, not loading', async () => {
+    const at = home('u-ben');
+    const card = await mount(
+      {
+        view: 'list',
+        lanes: true,
+        todo_lists: [CHORES, { entity: SHOPPING, lane: 'Errands', visibility: BEN_ONLY }],
+      },
+      at,
+    );
+    const errands = () =>
+      $$(card, '.lane-cell[data-lane="Errands"]')
+        .map((cell) => cell.textContent!)
+        .join(' ');
+    expect(errands()).toContain('Milk');
+    await signIn(card, at, 'u-anna');
+    expect(errands()).not.toContain('Milk');
+    // Shown again before the page let the list go: its subscription is live and pushes nothing.
+    vi.advanceTimersByTime(LINGER - 1000);
+    // In the very draw that shows it again, not one after.
+    const drawn: string[] = [];
+    const updated = (card as unknown as { updated(c: Map<string, unknown>): void }).updated.bind(
+      card,
+    );
+    (card as unknown as { updated(c: Map<string, unknown>): void }).updated = (changed) => {
+      drawn.push(errands());
+      updated(changed);
+    };
+    await signIn(card, at, 'u-ben');
+    expect(drawn[0]).toContain('Milk');
+    expect(errands()).toContain('Milk');
+    expect(at.fake.of(SHOPPING)).toHaveLength(1);
+  });
+
+  it('draws a list shown again that another card holds, not loading', async () => {
+    const at = home('u-anna');
+    const config = (visibility?: unknown) => ({
+      view: 'list',
+      lanes: true,
+      todo_lists: [
+        CHORES,
+        { entity: SHOPPING, lane: 'Errands', ...(visibility ? { visibility } : {}) },
+      ],
+    });
+    const other = await mount(config(), at);
+    const card = await mount(config(BEN_ONLY), at);
+    const errands = (of: Card) =>
+      $$(of, '.lane-cell[data-lane="Errands"]')
+        .map((cell) => cell.textContent!)
+        .join(' ');
+    expect(errands(other)).toContain('Milk');
+    expect(errands(card)).not.toContain('Milk');
+
+    await signIn(card, at, 'u-ben');
+    expect(errands(card)).toContain('Milk');
+    expect(at.fake.of(SHOPPING)).toHaveLength(1);
+  });
+
+  it('takes up a list a condition shows between a late todos.js and the card’s next draw', async () => {
+    const at = home('u-anna');
+    // Hidden until 10:30, which comes while todos.js is still on its way, the hold long over.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const load = vi.mocked(Loader.loadTodos);
+    const real = load.getMockImplementation()!;
+    load.mockImplementationOnce((url: string) => gate.then(() => real(url)) as never);
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      view: 'list',
+      lanes: true,
+      todo_lists: [
+        CHORES,
+        { entity: SHOPPING, lane: 'Errands', visibility: [{ condition: 'time', after: '10:30' }] },
+      ],
+    });
+    card.hass = at.hass;
+    document.body.appendChild(card);
+    await settle([]);
+    vi.advanceTimersByTime(Constants.TIMING.TODOS_FIRST_PAINT_HOLD);
+    await settle([card]);
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    vi.setSystemTime(new Date('2026-11-20T10:31:00Z'));
+    release();
+    await Promise.allSettled(load.mock.results.map((result) => result.value));
+    await settle([card]);
+
+    expect(at.fake.of(SHOPPING)).toHaveLength(1);
+    at.fake.push(SHOPPING, SHOPPING_ITEMS);
+    await settle([card]);
+    const errands = $$(card, '.lane-cell[data-lane="Errands"]').map((cell) => cell.textContent!);
+    expect(errands.join(' ')).toContain('Milk');
   });
 
   it('tells an open add form a list the viewer’s conditions now hide', async () => {

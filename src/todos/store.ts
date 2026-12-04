@@ -897,12 +897,18 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           }
           registry.hass = hass;
           const wanted = new Set(listIds);
-          for (const listId of consumer.lists) {
+          const held = consumer.lists;
+          for (const listId of held) {
             if (!wanted.has(listId)) releaseList(consumer, registry, listId);
           }
           consumer.lists = wanted;
           for (const listId of wanted) {
+            // A list this card takes up that the page holds already, for another card or within
+            // its linger, has nothing new to push: the card is told of it, or it would read the
+            // list as loading until something about the list next changed.
+            const known = !held.has(listId) && registry.lists.get(listId)?.seenState === true;
             observe(registry, acquire(consumer, registry, listId), hass?.states?.[listId]);
+            if (known) onChange({ listId, ...NO_CHANGE });
           }
           armBoundary();
         },
