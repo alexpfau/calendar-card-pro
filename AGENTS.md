@@ -1556,26 +1556,36 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   a regression. The regex survives verbatim as the oracle in
   `tests/strip-html-tags.test.ts`, applied through `matchAll` rather than `replace`, and CodeQL
   may flag it there; read that file's docblock on it before acting on an alert that names it.
-- **Two Dependabot alerts are dismissed rather than fixed**: 31 (`deepmerge`, low) and 33
-  (`minimatch`, moderate, GHSA-g3hv-75wg-m249), both transitive and dev-only. 33 replaced 32,
-  which GitHub withdrew. Neither reaches `dist/`, and only this repository's own lint globs
-  and Rollup options reach them. The lockfile refresh above changes nothing for either.
-  `deepmerge` has no patched release at all, while `@rollup/plugin-node-resolve` still depends
-  on it. `minimatch` is patched only from 11.0.1, and in November 2026 the latest `eslint`
-  (10.14.0), `@eslint/config-array` (0.23.5) and `@typescript-eslint/typescript-estree`
-  (8.72.2) still require `^10`; `eslint-plugin-import-x` accepts 11 from 4.18.1, which also
-  stopped using the `makeRe` 11 removed. `@eslint/eslintrc` keeps a `minimatch` 3 of its own,
-  outside the advisory's range. Two `overrides` entries were tried on a scratch copy. One
-  forcing `minimatch` 11 everywhere stops ESLint loading its config: `@eslint/eslintrc`, which
-  `eslint.config.mjs` imports for `FlatCompat`, imports a default export 11 removed. One scoped
-  to the four packages above, with `eslint-plugin-import-x` at 4.18.1, lints exactly as 4.18.1
-  does without it (whose own `import-x/order` changes add warnings) and clears the advisory, but
-  holds `eslint`, `@eslint/config-array` and `typescript-estree` outside the `minimatch` range
-  they declare, so the alert stays dismissed. Several packages hold `minimatch` back, so ask npm
-  rather than any one of them: today the audit below offers only `npm audit fix --force` for
-  both, which for `minimatch` would install `eslint` 9.39.5. Revisit when it offers a fix for
-  either without `--force`. The lockfile refresh above then clears it, or Dependabot's monthly
-  tooling bump carries it:
+- **The `minimatch` alerts are cleared by the lockfile, and one is still dismissed on GitHub.**
+  Alert 33 (`minimatch`, GHSA-g3hv-75wg-m249, patched from 11.0.1) was dismissed while
+  `eslint-plugin-import-x` 4.17.1 carried a nested `minimatch` 10.2.6. Alert 35
+  (GHSA-c859-jr93-m5j4, patched from 11.0.8) was open against the same copy. Both are
+  dev-only and neither reaches `dist/`. `eslint-plugin-import-x` 4.19.0 nests `minimatch`
+  11.0.10, so no copy in the lockfile is inside either range any more: `eslint`,
+  `@eslint/config-array` and `@typescript-eslint/typescript-estree` already resolved 11.0.9,
+  and `@eslint/eslintrc` keeps a `minimatch` 3 of its own, outside both ranges. Alert 33 stays
+  dismissed on GitHub, which is harmless, and alert 35 closes once the lockfile reaches
+  `main`. Alert 31 (`deepmerge`) was withdrawn by GitHub; `@rollup/plugin-node-resolve` still
+  depends on `deepmerge` 4.3.1, and the audit no longer reports it.
+
+  `eslint-plugin-import-x` 4.18 and later compares `../x` and `./x` as whole strings in
+  `alphabetize`, which puts parent imports before sibling ones in a `['sibling', 'parent']`
+  group, the reverse of this repository's order. Left alone, that is hundreds of
+  `import-x/order` warnings, and `npm run lint` (which runs `--fix`) would rewrite hundreds
+  of files. `eslint.config.mjs` therefore pins the order: a shared `PARENT_AFTER_SIBLING`
+  path group ranks every `../` import just after the sibling group, so siblings first, each
+  group alphabetized, stays valid. Twelve files do not fit that order, in two blocks. Six
+  (five schemas and `views/quick-setup.ts`) put every parent before any sibling: their block
+  ranks `./` imports just after the parents, so `alphabetize` still checks them, externals
+  included, and none of their imports moves. The other six (`schemas/card.ts`,
+  `schemas/separators.ts` and four tests) mix parents and siblings, so no single sorted order
+  accepts them; their block keeps group order and the blank lines between groups but drops
+  `alphabetize`. Reordering those six and deleting that block is the cleaner end state. The
+  shared path group is a brace list of five `../` depths, because a bare `../**` pattern left
+  121 warnings.
+
+  Check the audit with npm itself, on the npm the docs build uses; a transitive advisory is
+  refreshed in the lockfile alone, never with `--force`:
 
   ```bash
   npx npm@11 audit --package-lock-only
