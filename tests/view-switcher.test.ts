@@ -89,6 +89,7 @@ interface CardUnderTest extends HTMLElement {
   isInitialLoad: boolean;
   preview: boolean;
   editMode: boolean;
+  requestUpdate(): void;
   updateEvents(): Promise<void>;
   readonly effectiveView: Types.EffectiveView;
   readonly effectiveConfig: Types.Config;
@@ -188,6 +189,53 @@ describe('layout trial in the paired editor preview', () => {
     expect(
       card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
     ).not.toContain('does not fit');
+  });
+
+  it.each(['preview', 'editMode'] as const)(
+    'retires pairing when the %s flag clears',
+    async (flag) => {
+      const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+      card.editMode = true;
+      card.setLayoutPreviewControls(controls);
+      await measure(card, WIDE);
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('column');
+
+      card[flag] = false;
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('list');
+      expect(card.shadowRoot!.querySelector('.layout-preview-note')).toBeNull();
+      card[flag] = true;
+      await card.updateComplete;
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('list'); // The flags alone do not grant the capability back.
+
+      card.preview = card.editMode = false;
+      await card.updateComplete;
+      const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+      expect(add.getAttribute('aria-label')).toBe('Add event');
+      expect(add.hasAttribute('aria-disabled')).toBe(false);
+      const opened = vi.fn();
+      card.addEventListener('show-dialog', opened);
+      add.click();
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the collapsed layout menu open through an ordinary preview redraw', async () => {
+    const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+    card.editMode = true;
+    card.setLayoutPreviewControls(controls);
+    await measure(card, 200);
+    const root = card.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.editMode = false;
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).toBeNull();
   });
 });
 

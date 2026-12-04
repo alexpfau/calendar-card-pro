@@ -2049,7 +2049,9 @@ class CalendarCardPro extends LitElement {
     if (!this._isBeingEdited) {
       return this._todosShown && (this._listsShown || this._todoSetup.kind !== 'mixed');
     }
-    if (this.preview && this._previewChoice !== undefined) return this._previewChoice === 'todos';
+    if (this._livePreviewControls && this._previewChoice !== undefined) {
+      return this._previewChoice === 'todos';
+    }
     const setup = this._todoSetup;
     return setup.kind === 'todo-only' || setup.startsOnTodos;
   }
@@ -2570,6 +2572,10 @@ class CalendarCardPro extends LitElement {
     this._previewControls = controls;
     if (!controls?.layouts) this._setPreviewChoice(undefined);
     this.requestUpdate();
+  }
+
+  private get _livePreviewControls(): LayoutPreviewControls | undefined {
+    return this.preview && this.editMode ? this._previewControls : undefined;
   }
 
   private get _previewStart(): Types.SwitcherEntry {
@@ -3896,9 +3902,10 @@ class CalendarCardPro extends LitElement {
    * card can add one (spec §7.10, §8.5, §10.3), named as + is (`_addName`).
    */
   private _todoAddButton(): Toolbar.AddEventButton {
+    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: this._previewControls?.addUnavailable ?? this._addName(true),
-      unavailable: this._previewControls !== undefined,
+      label: unavailable ?? this._addName(true),
+      ...(unavailable !== undefined && { unavailable: true }),
       onActivate: (button, pressed) => {
         if (pressed) this._releasePressFocus();
         this._todos?.add?.(this._todoHost, button);
@@ -4169,7 +4176,7 @@ class CalendarCardPro extends LitElement {
    */
   get effectiveView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      return (this.preview && this._previewFit?.view) || this.config.view;
+      return (this._livePreviewControls && this._previewFit?.view) || this.config.view;
     }
 
     return this._effectiveView;
@@ -4183,7 +4190,7 @@ class CalendarCardPro extends LitElement {
    * hysteresis, and the dashboard's own fit is left untouched for when editing ends.
    */
   private get _shownColumnCount(): number {
-    if (this.preview && this._previewFit) return this._previewFit.columns;
+    if (this._livePreviewControls && this._previewFit) return this._previewFit.columns;
     if (!this._isBeingEdited || this.requestedView === this.config.view) {
       return this._columnCount;
     }
@@ -4276,7 +4283,7 @@ class CalendarCardPro extends LitElement {
     let effective = ViewConfig.resolveEffectiveConfig(config, view);
     if (
       view === 'list' &&
-      this.preview &&
+      this._livePreviewControls &&
       this._previewFit?.view === 'list' &&
       this._previewLayout !== view
     ) {
@@ -7632,6 +7639,11 @@ class CalendarCardPro extends LitElement {
 
   /** Resolve language before rendering so the current update uses the new strings. */
   protected willUpdate(changedProps: PropertyValues): void {
+    if (this._previewControls && !this._livePreviewControls) {
+      // Home Assistant can change the flags without replacing the element.
+      Menu.closeMenus(this.renderRoot, 'layout');
+      this.setLayoutPreviewControls(undefined);
+    }
     // First, so the menus, the legend and everything drawn below read this update's answer.
     this._refreshVisibility();
 
@@ -12460,13 +12472,12 @@ class CalendarCardPro extends LitElement {
     }
     this._toolbarLabelMinWidthPx = this._toolbarLabelMinWidth(controls);
 
+    const preview = controls.viewSwitcher && this._livePreviewControls?.layouts;
     return {
       labeled: this._toolbarLabeledFor(controls),
       large: Config.resolveToolbar(this.config).size === 'large',
       ...controls,
-      ...(controls.viewSwitcher && this.preview && this._previewControls?.layouts
-        ? { preview: this._layoutPreviewNote(this._previewControls.layouts) }
-        : undefined),
+      ...(preview && { preview: this._layoutPreviewNote(preview) }),
     };
   }
 
@@ -12477,7 +12488,7 @@ class CalendarCardPro extends LitElement {
       fallback:
         this._previewFit && this._previewFit.view !== layout ? words.fallback(layout) : undefined,
       startingLayout: words.startingLayout,
-      openStartingLayout: words.openStartingLayout,
+      openStartingLayout: () => this._livePreviewControls?.layouts?.openStartingLayout(),
       reset: this._previewChoice === undefined ? undefined : words.reset,
       onReset: (event: MouseEvent) => {
         this._setPreviewChoice(undefined);
@@ -12785,9 +12796,10 @@ class CalendarCardPro extends LitElement {
     const todos = this._listsTakeTodos;
     if (this._writableCalendars.length === 0 && !todos) return undefined;
 
+    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: this._previewControls?.addUnavailable ?? this._addName(todos),
-      unavailable: this._previewControls !== undefined,
+      label: unavailable ?? this._addName(todos),
+      ...(unavailable !== undefined && { unavailable: true }),
       onActivate: (button, pressed) => {
         // A press leaves no focus behind for Home Assistant to ring when the dialog closes;
         // see `_releasePressFocus`. A key keeps it.
@@ -14994,12 +15006,11 @@ class CalendarCardPro extends LitElement {
   /**
    * Whether an open menu of the collapsed switcher still has its button after the coming render.
    *
-   * @returns False where the switcher draws its segments again or goes, the card is being edited,
-   *   or hidden, and where the pill beside To-dos turns to returning to the layout, which opens no
-   *   menu
+   * @returns False where the switcher draws its segments again or goes, the card is hidden or
+   *   editing makes the switcher inert, and where the pill beside To-dos returns to the layout
    */
   private _layoutMenuMayStayOpen(): boolean {
-    if (this._isBeingEdited || this.hidden) return false;
+    if (this.hidden || (this._isBeingEdited && !this._livePreviewControls?.layouts)) return false;
     const switcher = this._headerToolbar().viewSwitcher;
     return switcher?.collapsed === true && switcher.selected !== 'todos';
   }
@@ -15065,7 +15076,7 @@ class CalendarCardPro extends LitElement {
       label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
     }));
 
-    const preview = this.preview ? this._previewControls?.layouts : undefined;
+    const preview = this._livePreviewControls?.layouts;
     const layout = this._isBeingEdited ? this._previewLayout : this.requestedView;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
@@ -15077,7 +15088,7 @@ class CalendarCardPro extends LitElement {
       inert: this._isBeingEdited && !preview,
       onSelect: preview
         ? (view) => {
-            if (!this.preview || !this._previewControls?.layouts) return;
+            if (!this._livePreviewControls?.layouts) return;
             if (this._switcherEntries.includes(view)) {
               this._setPreviewChoice(view === this._previewStart ? undefined : view);
             }

@@ -45,7 +45,6 @@ export interface ScopePreviewWant {
 export class ScopePreview {
   private _want?: ScopePreviewWant;
   private _controls?: LayoutPreviewControls;
-  private _bound?: LayoutPreviewControls;
   /** The card last configured, and with what, so a render that changes nothing does nothing. */
   private _card?: ConfigurableCard;
   private _shown?: ScopePreviewWant;
@@ -83,7 +82,7 @@ export class ScopePreview {
     const card = this._card;
     const shown = this._shown;
     this._watch?.disconnect();
-    this._watch = this._card = this._shown = this._bound = undefined;
+    this._watch = this._card = this._shown = undefined;
     this._roots = [];
     // A card Home Assistant has already replaced is gone, and its replacement was never touched.
     // As written, not as laid under the layout: that may have left out the view switcher.
@@ -117,10 +116,7 @@ export class ScopePreview {
     ) {
       card.setConfig({ ...want.config, view: want.start ?? want.view });
     }
-    if (!sameCard || this._controls !== this._bound) {
-      card.setLayoutPreviewControls?.(this._controls);
-      this._bound = this._controls;
-    }
+    card.setLayoutPreviewControls?.(this._controls);
     this._card = card;
     this._shown = want;
   };
