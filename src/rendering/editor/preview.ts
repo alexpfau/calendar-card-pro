@@ -1,12 +1,23 @@
 /**
- * A preview transaction: configurations the editor sends Home Assistant so the card beside it
- * shows a change before it is made, and the configuration to put back when it is not.
- * Quick Setup previews its story this way, and Split This Calendar its two parts.
+ * A preview transaction: what the card beside the editor shows of a change before it is made, and
+ * the configuration to put back when it is not. Quick Setup previews its story this way, and Split
+ * This Calendar its two parts.
  *
- * 🚨 A transaction, not a cursor. Every preview is rebuilt from `opening`, never from a
- * configuration Home Assistant echoed back, and `previews` holds every one sent, so that an echo
- * of an earlier preview arriving after a later one is still known for what it is. Cancel sends
- * `opening` back, with the authorship it was opened with.
+ * 🚨 Two channels, chosen once as the run opens (`onCard`), and the first is the rule.
+ *
+ * - **On the card.** Where the editor finds the card's preview beside it, in Home Assistant's card
+ *   dialog, the preview is handed to that card alone (`views/scope-preview.ts`) and nothing is
+ *   sent to Home Assistant. Its configuration, and so the code editor's YAML and Save, hold only
+ *   what is applied. A preview sent through `config-changed` could not be taken back once the user
+ *   switched to the code editor: Home Assistant ignores the event outside its visual editor
+ *   (`hui-element-editor.ts` › `_handleUIConfigChanged`, `if (!this.GUImode) return`), so the YAML
+ *   kept the preview and Save stored it.
+ * - **Through Home Assistant.** Where no preview is found beside the editor, as in a stack or grid
+ *   card's editor, whose preview draws every card of the stack, each preview is a real write, and
+ *   that limitation stays there. Every preview is then rebuilt from `opening`, never from a
+ *   configuration Home Assistant echoed back, and `previews` holds every one sent, so that an echo
+ *   of an earlier preview arriving after a later one is still known for what it is. Cancel sends
+ *   `opening` back, with the authorship it was opened with.
  *
  * DOM-free.
  */
@@ -18,8 +29,12 @@ export interface PreviewSession {
   /** The configuration as the YAML held it when the preview opened. */
   readonly opening: Readonly<Record<string, unknown>>;
   readonly openingAuthoredRootKeys: ReadonlySet<string>;
-  /** Every preview sent, in order. */
+  /** Whether the card beside the editor draws the previews, which Home Assistant then never sees. */
+  readonly onCard: boolean;
+  /** Every preview sent to Home Assistant, in order; none while `onCard`. */
   readonly previews: ReadonlyArray<Record<string, unknown>>;
+  /** The preview the card draws, while `onCard` and one differs from `opening`. */
+  readonly drawn?: Record<string, unknown>;
 }
 
 /**
@@ -40,18 +55,42 @@ export function isPreviewEcho(
 }
 
 /**
- * The session with one more preview, where it differs from the one shown now.
+ * What Home Assistant holds while a run is open: its last preview sent, or the configuration it
+ * opened on.
+ *
+ * @param session - The run
+ * @returns The configuration
+ */
+export function heldByHost(session: PreviewSession): Readonly<Record<string, unknown>> {
+  return session.previews[session.previews.length - 1] ?? session.opening;
+}
+
+/**
+ * What the card shows while a run is open.
+ *
+ * @param session - The run
+ * @returns The configuration
+ */
+export function shownBy(session: PreviewSession): Readonly<Record<string, unknown>> {
+  return session.onCard ? (session.drawn ?? session.opening) : heldByHost(session);
+}
+
+/**
+ * The session with one more preview, where it differs from the one shown now: drawn on the card,
+ * or one more to send Home Assistant.
  *
  * @param session - The run
  * @param preview - The configuration to show
  * @returns The session, the same one where the preview is what is shown already
  */
-export function withPreview(
-  session: PreviewSession,
+export function withPreview<S extends PreviewSession>(
+  session: S,
   preview: Record<string, unknown>,
-): PreviewSession {
-  const shown = session.previews[session.previews.length - 1] ?? session.opening;
-  return equalConfigs(preview, shown)
-    ? session
-    : { ...session, previews: [...session.previews, preview] };
+): S {
+  if (equalConfigs(preview, shownBy(session))) return session;
+  if (!session.onCard) return { ...session, previews: [...session.previews, preview] };
+  // Back to what it opened on, the card draws the configuration as written again.
+  return equalConfigs(preview, session.opening)
+    ? { ...session, drawn: undefined }
+    : { ...session, drawn: preview };
 }

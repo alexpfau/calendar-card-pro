@@ -714,8 +714,9 @@ export class CalendarCardProEditor extends LitElement {
     this._endPick(false);
     clearTimeout(this._pickRetry);
     this._pickRetry = undefined;
-    // The code editor keeps the preview, which goes back to the layout the card opens in.
-    this._scopePreview.sync(undefined);
+    // The code editor keeps the preview, which goes back to the card as written: the layout it
+    // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
+    this._scopePreview.sync(undefined, false, this._rawConfig);
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
     if (this._registryHeld) EntityColors.releaseEntityColors(this._registryChanged);
@@ -1494,8 +1495,9 @@ export class CalendarCardProEditor extends LitElement {
    * The layout the preview draws other than the one the card opens in: the layout being edited.
    * That is the scope, on the overview and on every page; on Stored Settings, the layout of
    * the line being edited in place, and the card as it opens while none is. Quick Setup and Split
-   * preview their own answers, and All Layouts is no layout of its own, so it previews the card as
-   * it opens, with every layout's own values. Full-Size Settings previews the card as full size
+   * preview their own answers, drawn as they are where the card draws them (`preview.ts`), and All
+   * Layouts is no layout of its own, so it previews the card as it opens, with every layout's own
+   * values. Full-Size Settings previews the card as full size
    * opens it, while that page is open and only then: a search's results, a page reached from them
    * and every other place show the card as it opens.
    *
@@ -1503,7 +1505,13 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _previewedScope(): ScopePreviewWant | undefined {
     if (!this._config) return undefined;
-    if (this._quickSetup !== undefined || this._split !== undefined) return undefined;
+    const session = this._quickSetup ?? this._split;
+    if (session !== undefined) {
+      // Home Assistant holds the card as written, and only the card shows the answers.
+      return session.onCard && session.drawn !== undefined
+        ? { config: session.drawn, authored: this._rawConfig }
+        : undefined;
+    }
     const route = this._nav.route;
     if (route.kind === 'page' && FULL_SIZE_PAGES.has(route.page)) {
       const { view, config, start } = FullSize.fullSizePreview(this._rawConfig);
@@ -1615,6 +1623,7 @@ export class CalendarCardProEditor extends LitElement {
     const rawConfig = config as unknown as Record<string, unknown>;
 
     // Split previews on the card alone; the editor keeps what it opened on until Split writes.
+    // Where the card draws the preview, Home Assistant never sees one to echo.
     if (Preview.isPreviewEcho(this._split, rawConfig)) return;
     const session = this._quickSetup;
     const isPreviewEcho = Preview.isPreviewEcho(session, rawConfig);
@@ -2503,7 +2512,7 @@ export class CalendarCardProEditor extends LitElement {
         this._split === undefined &&
         named === undefined;
       const dialogCard = card as (HTMLElement & { editMode?: boolean }) | undefined;
-      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false);
+      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false, this._rawConfig);
     }
     if ((card !== undefined) !== this._canPick) this._canPick = card !== undefined;
     // One look waits at a time, and none while the editor is closed, so none outlives it.
@@ -10873,6 +10882,7 @@ export class CalendarCardProEditor extends LitElement {
       this._split = {
         opening: structuredClone(this._rawConfig),
         openingAuthoredRootKeys: new Set(this._authoredRootKeys),
+        onCard: this._previewsOnCard(),
         previews: [],
         key,
         newKey: this._mintEntryKey(),
@@ -10905,8 +10915,9 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Split This Calendar and, where it previewed, sends the card the configuration it opened
-   * on, so the card shows the entry as it was.
+   * Closes Split This Calendar and, where it previewed through Home Assistant, sends the
+   * configuration it opened on, so the card shows the entry as it was. A preview the card drew
+   * alone goes as the editor next draws (`_syncPick`), or as it leaves.
    *
    * @param focus - Whether focus returns to the row that opens it
    */
@@ -10955,7 +10966,7 @@ export class CalendarCardProEditor extends LitElement {
     const index = keys.indexOf(session.key);
     const preview =
       session.step === 0 || pair === undefined || index < 0
-        ? session.previews.length > 0
+        ? session.previews.length > 0 || session.drawn !== undefined
           ? structuredClone(session.opening)
           : undefined
         : {
@@ -10965,8 +10976,10 @@ export class CalendarCardProEditor extends LitElement {
     if (preview !== undefined) {
       const next = Preview.withPreview(session, preview as Record<string, unknown>);
       if (next !== session) {
-        session = { ...session, ...next };
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: preview } }));
+        session = next;
+        if (!session.onCard) {
+          this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: preview } }));
+        }
       }
     }
     this._split = session;
@@ -13174,6 +13187,16 @@ export class CalendarCardProEditor extends LitElement {
     return [setting, `${word(line.value)} → ${to}`];
   }
 
+  /**
+   * Whether a preview opened now is drawn by the card beside the editor alone, which is where the
+   * editor finds that card: Home Assistant's card dialog (`preview.ts`).
+   *
+   * @returns True where the card is found
+   */
+  private _previewsOnCard(): boolean {
+    return PickView.findPreviewCard(this) !== undefined;
+  }
+
   /** Opens Quick Setup on the card as it is now. */
   private _openQuickSetup = (): void => {
     this._cancelSplit(false);
@@ -13182,6 +13205,7 @@ export class CalendarCardProEditor extends LitElement {
       openingAuthoredRootKeys: new Set(this._authoredRootKeys),
       openingSnapshot: this._snapshot(),
       step: 'story',
+      onCard: this._previewsOnCard(),
       previews: [],
     };
     this._keepFocusInQuickSetup();
@@ -13260,7 +13284,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * Records new answers and shows them in the preview.
    *
-   * The preview is a real write, rebuilt from the configuration Quick Setup opened on and kept
+   * The preview is rebuilt from the configuration Quick Setup opened on. The card beside the
+   * editor draws it alone, where it is found (`preview.ts`); anywhere else it is a real write, kept
    * in the session, so its echo is recognized and Cancel can undo it.
    *
    * @param answers - What Quick Setup has now been told
@@ -13273,8 +13298,8 @@ export class CalendarCardProEditor extends LitElement {
     // Compared with Quick Setup's own last write, not `_lastDispatched`: an echo recomputes that
     // under the authorship Quick Setup opened with, so it no longer reads as the preview.
     const next = Preview.withPreview(session, preview);
-    this._quickSetup = { ...session, ...next, answers };
-    if (next === session) return;
+    this._quickSetup = { ...next, answers };
+    if (next === session || next.onCard) return;
 
     this._send(preview);
   }
@@ -13284,6 +13309,8 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
     this._quickSetup = undefined;
+    // A preview the card drew alone goes as the editor next draws (`_syncPick`): Home Assistant
+    // and the editor still hold the card as Quick Setup opened on it.
     if (session.previews.length === 0) return;
 
     const opening = structuredClone(session.opening) as Record<string, unknown>;
@@ -13331,7 +13358,7 @@ export class CalendarCardProEditor extends LitElement {
     if (session.answers === undefined) return;
 
     const stored = QuickSetup.buildQuickSetupConfig(session.opening, session.answers);
-    const shown = session.previews[session.previews.length - 1] ?? session.opening;
+    const shown = Preview.heldByHost(session);
     this._quickSetup = undefined;
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
@@ -13343,7 +13370,8 @@ export class CalendarCardProEditor extends LitElement {
     this._gridReconciliation = [];
     this._gridResetKeys.clear();
 
-    // The last preview already is the result, unless an answer changed without one.
+    // The last preview sent already is the result, unless an answer changed without one, or the
+    // card drew the previews and Home Assistant still holds the card as Quick Setup opened on it.
     this._lastDispatched = stored;
     if (Value.equalConfigs(stored, shown)) return;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));
