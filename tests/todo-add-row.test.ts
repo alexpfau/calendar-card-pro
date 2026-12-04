@@ -2413,9 +2413,12 @@ describe('Today in sections (backlog item 546)', () => {
       button.click();
       await settle([card]);
       expect(overdueTitles(card)).toHaveLength(6);
-      // The same button, still focused, now collapses.
+      // Focus moves to the first row it brought, which is drawn above the button.
+      expect(card.shadowRoot!.activeElement?.closest<HTMLElement>('.todo-row')?.dataset.key).toBe(
+        `uid\n${CHORES}\no14`,
+      );
+      // The same button now collapses.
       expect(toggle(card)).toBe(button);
-      expect(card.shadowRoot!.activeElement).toBe(button);
       expect(button.getAttribute('aria-expanded')).toBe('true');
       expect(text(button)).toBe('Show less');
 
@@ -2425,10 +2428,13 @@ describe('Today in sections (backlog item 546)', () => {
       expect(toggle(card)!.getAttribute('aria-expanded')).toBe('true');
       expect(overdueTitles(card)).toHaveLength(6);
 
+      button.focus();
       button.click();
       await settle([card]);
       expect(overdueTitles(card)).toEqual(['Overdue 11', 'Overdue 12', 'Overdue 13']);
       expect(button.getAttribute('aria-expanded')).toBe('false');
+      // Folding keeps focus on the button.
+      expect(card.shadowRoot!.activeElement).toBe(button);
     });
 
     it('keeps the viewer’s choice while on Today, and folds again once they come back', async () => {

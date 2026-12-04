@@ -971,9 +971,12 @@ export function createView(
           aria-expanded=${folded ? 'false' : 'true'}
           @click=${(ev: Event) => {
             const button = ev.currentTarget as HTMLElement;
+            // Unfolding draws the rest above the button, so focus on it moves to the first row it
+            // brought, as a "+N more" line's does; folding moves the button up under the rows it
+            // keeps, where it stays in view and focused.
+            if (folded && deepActive() === button) focusPaged = sections.overdue[OVERDUE_ROWS]?.key;
             overdueFolded = !folded;
             host.requestUpdate();
-            // Folding moves the button up under the rows it keeps; it stays in view and focused.
             if (!folded) requestAnimationFrame(() => button.scrollIntoView?.({ block: 'nearest' }));
           }}
         >

@@ -623,7 +623,7 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
 - Where today holds to-dos of its own, Overdue starts with its first three and **Show N more
   overdue**, so the day's own sections are on the first screen; **Show less** folds it again. It
   stays as you left it while you work on Today, whatever you check off. With nothing due today,
-  or opened from the sidebar's Overdue, it starts with every overdue to-do.
+  or opened from the sidebar's Overdue, it starts unfolded.
 - A to-do timed earlier today stays in its part of the day, marked **Overdue** with its time, and
   moves to Overdue at midnight. Under Overdue, a to-do shows its day alone, such as **Mon 23**,
   or its month and day from another month, such as **Nov 25**.
