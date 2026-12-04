@@ -448,17 +448,91 @@ describe('support remembered across page loads', () => {
     expect(loadTwo(connection('accept', HA))).toBe(1);
   });
 
-  it('remembers a yes under the version the connection came back with', async () => {
-    const before = connection('never', HA);
-    loadTwo(before);
-    // Upgraded and back on the same connection: the next subscription names the new version.
-    (before.hass.config as { version: string }).version = '2026.12.0';
-    before.reconnect();
-    before.conn.subscribeMessage.mockImplementation(() => Promise.resolve(() => undefined));
-    void Live.load(before.hass, 'calendar.leo', WINDOW);
+  it('remembers a yes answered as an error other than unknown_command', async () => {
+    loadTwo(connection('not_found', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(loadTwo(connection('accept', HA))).toBe(2);
+  });
+
+  it('remembers no yes once the connection came back, whatever version it names later', async () => {
+    const page = connection('accept', HA);
+    loadTwo(page);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBe(`${HA.url}|${HA.version}`);
+
+    // Upgraded while the connection was down. The card subscribes as soon as it is told, before
+    // Home Assistant's frontend hands it a `hass` naming the new version.
+    page.reconnect();
+    const before = page.calendarSubscribes();
+    void Live.load(page.hass, 'calendar.leo', WINDOW);
+    void Live.load(page.hass, 'calendar.mia', WINDOW);
+    // Probed again: nothing remembered stands in once the connection came back.
+    expect(page.calendarSubscribes() - before).toBe(1);
+    await vi.advanceTimersByTimeAsync(0);
+    (page.hass.config as { version: string }).version = '2026.12.0';
+    void Live.load(page.hass, 'calendar.zoe', WINDOW);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The yes answered on the upgraded Home Assistant is kept under no version.
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBe(`${HA.url}|${HA.version}`);
+    expect(loadTwo(connection('accept', { ...HA, version: '2026.12.0' }))).toBe(1);
+  });
+
+  it('remembers no yes first answered after the connection came back', async () => {
+    // Nothing answered before the connection dropped, so nothing was remembered then.
+    const page = connection('never', HA);
+    loadTwo(page);
+    page.reconnect();
+    page.conn.subscribeMessage.mockImplementation(() => Promise.resolve(() => undefined));
+    void Live.load(page.hass, 'calendar.leo', WINDOW);
     await vi.advanceTimersByTimeAsync(Live.ANSWER_TIMEOUT);
 
-    expect(loadTwo(connection('accept', { ...HA, version: '2026.12.0' }))).toBe(2);
+    // Answered by whatever Home Assistant it reaches now, under a version the card may not know.
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBeNull();
+    expect(loadTwo(connection('accept', HA))).toBe(1);
+  });
+
+  it('forgets a yes remembered for another version of the same Home Assistant', async () => {
+    loadTwo(connection('accept', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    loadTwo(connection('unknown_command', { ...HA, version: '2026.10.0' }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBeNull();
+  });
+
+  it('keeps a yes remembered for another Home Assistant', async () => {
+    loadTwo(connection('accept', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    loadTwo(connection('unknown_command', { ...HA, url: 'http://cabin.local:8123' }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBe(`${HA.url}|${HA.version}`);
+  });
+
+  it('forgets what it remembers once a downgraded Home Assistant does not know the command', async () => {
+    loadTwo(connection('accept', HA));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const page = connection('accept', HA);
+    expect(loadTwo(page)).toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Downgraded while the connection was down, the `hass` still naming the version before.
+    page.conn.subscribeMessage.mockImplementation(() =>
+      Promise.reject({ code: 'unknown_command', message: 'unknown_command' }),
+    );
+    page.reconnect();
+    const before = page.calendarSubscribes();
+    void Live.load(page.hass, 'calendar.leo', WINDOW);
+    void Live.load(page.hass, 'calendar.mia', WINDOW);
+    expect(page.calendarSubscribes() - before).toBe(1);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(localStorage.getItem(Live.LIVE_SUPPORT_STORAGE_KEY)).toBeNull();
     expect(loadTwo(connection('accept', HA))).toBe(1);
   });
 

@@ -86,16 +86,19 @@ function shows(card: Card) {
   return {
     drawn: count('ha-card') > 0,
     events: count('.event-title'),
-    todos: [...root.querySelectorAll('.todo-sb .todo-row .todo-title')].map(
-      (each) => each.textContent,
-    ),
+    todos: [...root.querySelectorAll('.todo-sb .todo-title')]
+      .filter((each) => !each.closest('.todo-sb-probes'))
+      .map((each) => each.textContent),
     sidebar: count('.todo-sb'),
     button: count('.todos-button'),
   };
 }
 
 /** A card that records what it shows after each of its updates. */
-function recorded(at: ReturnType<typeof home>): { card: Card; frames: ReturnType<typeof shows>[] } {
+function recorded(
+  at: ReturnType<typeof home>,
+  withHass = true,
+): { card: Card; frames: ReturnType<typeof shows>[] } {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   const frames: ReturnType<typeof shows>[] = [];
   const updated = card.updated.bind(card);
@@ -104,7 +107,7 @@ function recorded(at: ReturnType<typeof home>): { card: Card; frames: ReturnType
     frames.push(shows(card));
   };
   card.setConfig(CARD);
-  card.hass = at.hass;
+  if (withHass) card.hass = at.hass;
   // Laid out before its first draw, as Home Assistant lays a card out.
   card.style.width = '1200px';
   return { card, frames };
@@ -303,6 +306,97 @@ describe('a card with lists, on a page after one that showed them', () => {
     await settle([card]);
     expect(frames[0]).toMatchObject({ drawn: true, sidebar: 0, button: 0 });
     await release();
+  });
+
+  it('keeps one hold when its configuration is set again, and ends it with the lists', async () => {
+    const at = home();
+    const first = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    // Set again with its lists, as Lovelace and the editor set a configuration again.
+    const second = heldLoad();
+    card.setConfig(CARD);
+    await settle([]);
+    expect(frames).toEqual([]);
+
+    card.setConfig({ ...CARD, todo_lists: undefined });
+    await settle([card]);
+    expect(frames[0]).toMatchObject({ drawn: true, sidebar: 0 });
+    await Promise.all([first(), second()]);
+  });
+
+  it('ends the hold when installing todos.js throws, rather than wait it out', async () => {
+    const at = home();
+    const load = vi.mocked(Loader.loadTodos);
+    const real = load.getMockImplementation()!;
+    load.mockImplementationOnce((url: string) =>
+      (real(url) as Promise<TodoRuntime>).then((runtime) => {
+        const attach = runtime.attachStyles;
+        runtime.attachStyles = () => {
+          runtime.attachStyles = attach;
+          throw new Error('attachStyles');
+        };
+        return runtime;
+      }),
+    );
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await Promise.allSettled(load.mock.results.map((each) => each.value));
+    await settle([card]);
+    expect(frames[0]).toMatchObject({ drawn: true });
+  });
+
+  it('draws at once when it is removed during the hold, and waits for nothing after', async () => {
+    const at = home();
+    const release = heldLoad();
+    const { card } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    let complete = false;
+    void card.updateComplete.then(() => (complete = true));
+    card.remove();
+    await settle([]);
+    expect(complete).toBe(true);
+    await release();
+  });
+
+  it('reads its kept to-dos with a hass that arrives as todos.js installs', async () => {
+    const at = home();
+    await earlierPage(at);
+    // Installed before the card has a hass, which arrives before the hold's update runs.
+    const load = vi.mocked(Loader.loadTodos);
+    const real = load.getMockImplementation()!;
+    let card!: Card;
+    load.mockImplementationOnce((url: string) => {
+      const runtime = real(url) as Promise<TodoRuntime>;
+      void runtime.then(() => undefined).then(() => (card.hass = at.hass));
+      return runtime;
+    });
+    const made = recorded(at, false);
+    card = made.card;
+    document.body.appendChild(card);
+    await Promise.allSettled(load.mock.results.map((each) => each.value));
+    await settle([card]);
+    expect(made.frames[0]?.todos.length).toBeGreaterThan(0);
+  });
+
+  it('decides its dock from the width it has as it draws, not a width reported before', async () => {
+    const at = home();
+    await earlierPage(at);
+    const release = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    // A width the observer reported while Home Assistant still laid the card out, waiting out
+    // `WIDTH_SETTLE_DELAY`: too narrow to dock.
+    deliverWidth(card, 500);
+    await release();
+    await settle([card]);
+    expect(frames[0]).toMatchObject({ sidebar: 1 });
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(shows(card)).toMatchObject({ sidebar: 1, button: 1 });
   });
 
   it('draws without todos.js once the hold has passed, its to-dos following', async () => {

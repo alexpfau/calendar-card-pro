@@ -86,18 +86,18 @@ A card-level change to an option in `PROCESSING_TIME_KEYS` reprocesses like a pe
 
 Each store has one owner and one scope. Only the `localStorage` stores outlive a reload.
 
-| Store         | Where                                      | Holds                                         | Kept                                                              |
-| ------------- | ------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
-| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines   | due after `refresh_interval`; drawn until 24 h old                |
-| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                | as the event cache; expired by any later write                    |
-| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                        | dropped on read if fetched before a write                         |
-| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                  | see [Search](/architecture-interaction#search)                    |
-| Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars     | until the configuration changes; pruned past `MAX_VIEW_CHOICES`   |
-| To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists    | until the configuration changes; the newest `MAX_TODO_CHOICES`    |
-| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection     | while a card holds the list, then `LINGER`                        |
-| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, for the next page  | rewritten at every snapshot; drawn until 24 h old                 |
-| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes | until its URL or version changes, or it answers `unknown_command` |
-| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                      | 30 days, a miss 7 days, a failure an hour; 300 names              |
+| Store         | Where                                      | Holds                                            | Kept                                                              |
+| ------------- | ------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------- |
+| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines      | due after `refresh_interval`; drawn until 24 h old                |
+| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                   | as the event cache; expired by any later write                    |
+| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                           | dropped on read if fetched before a write                         |
+| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                     | see [Search](/architecture-interaction#search)                    |
+| Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars        | until the configuration changes; pruned past `MAX_VIEW_CHOICES`   |
+| To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists       | until the configuration changes; the newest `MAX_TODO_CHOICES`    |
+| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection        | while a card holds the list, then `LINGER`                        |
+| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user | rewritten at every snapshot; drawn until 24 h old                 |
+| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes    | until its URL or version changes, or it answers `unknown_command` |
+| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
 
 No Home Assistant calendar searches text, or limits how many days it is asked for, so the search
 load asks for its whole window, one request per calendar, and the card searches the events itself.
@@ -205,7 +205,11 @@ On Home Assistant 2026.5 and later every calendar shown is subscribed to over
   its answer, a round trip later. A yes is remembered in the browser (`LIVE_SUPPORT_STORAGE_KEY`),
   keyed by the URL the frontend signed in to and Home Assistant's version, read once per
   connection, so the next page of the same instance at the same version sends every subscription
-  at once. Another instance, an upgrade or a downgrade probes again; `unknown_command` forgets it.
+  at once. Another instance, an upgrade or a downgrade probes again; `unknown_command` forgets what
+  is held for that URL at any version. Once a connection comes back, support is unknown again
+  whatever it was: the next subscription probes, nothing remembered stands in, and no yes is
+  remembered on that connection, since the `hass` naming a new version can reach the card after
+  its first subscriptions.
 - **Change counts.** A push saying the same as the last (`fingerprintEvents`) notifies nobody.
   `changeCount` counts every change, first pushes included; `eventChanges` counts real changes only,
   and is what search reads. Such pushes are common: Home Assistant sends a calendar's events again
@@ -288,13 +292,19 @@ when the connection comes back.
 
 A list new to the page starts from the snapshot the last page kept (`todos/cache.ts`), so a card
 draws its to-dos with its events. The cache follows the event cache's rules: one entry per list
-under `cache_todos_`, the entity id and the card version; nothing older than `MAX_STALE_HOURS`
+under `cache_todos_`, the Home Assistant's URL, the signed-in user's id, the entity id and the card
+version, the first two because to-dos are personal and an origin may serve two instances; nothing older than `MAX_STALE_HOURS`
 drawn; a malformed entry removed; a write counted only when read back, and the entry before a
 refused write removed, so the next page never draws a snapshot older than one already shown. It holds the items as Home
 Assistant sent them, read through `normalizeItems` as a push is. Such a list is `ready` but not
 `fresh`, so every write waits for its subscription's first push (`listGate`, `itemGate`), and that
-push, a baseline over the kept items, tells the cards only what changed meanwhile. A list refused
-as not found is forgotten. `todos.js` keeps its own copy of the two cache constants, since it
+push, a baseline over the kept items, tells the cards only what changed meanwhile; a check-off
+pressed before it, refused as loading, clears with it. A list Home Assistant does not have, with no
+state when a page first reads it, whose state goes, or refused as not found, is forgotten: its
+items and its kept snapshot, so an entity made again under the same id starts afresh. A list the
+viewer's visibility conditions hide is not subscribed by that card, and so nothing of it is kept;
+one that shows again, as a time or a screen condition turns, is subscribed again from what was kept
+while it last showed. `todos.js` keeps its own copy of the two cache constants, since it
 imports nothing of the card; `tests/todo-store.test.ts` holds them equal.
 
 `todos/version.ts` holds two floors: `READS_FROM`, 2023.12, when `todo/item/subscribe` arrived, and

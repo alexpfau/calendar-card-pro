@@ -92,6 +92,11 @@ interface Live extends Intent {
   stopWatching?: () => void;
   /** The item's due as the write went out, which a repeating list's rollover moves forward. */
   dueAtSend?: Due;
+  /**
+   * Refused unsent because its list had no snapshot of its own yet, as one drawn from what an
+   * earlier page kept (`cache.ts`): it says so until the list's first snapshot arrives.
+   */
+  loading?: boolean;
 }
 
 /**
@@ -280,7 +285,9 @@ export class Checkoffs {
 
   /**
    * A snapshot of a list: a held intent whose item is gone, or already shows its target, ends
-   * quietly with nothing sent; a failed or uncertain one clears once its item changes.
+   * quietly with nothing sent; a failed or uncertain one clears once its item changes, and one
+   * refused because the list was still loading clears with the snapshot that loads it, which says
+   * nothing changed where it only confirms what the row showed.
    *
    * @param listId - The list
    * @param items - The snapshot
@@ -292,6 +299,8 @@ export class Checkoffs {
       if (live.state === 'held') {
         const item = items.find((each) => each.uid === live.uid);
         if (!item || item.state === live.target) live.op?.cancel();
+      } else if (live.state === 'failed' && live.loading) {
+        this.drop(live);
       } else if (
         (live.state === 'failed' || live.state === 'unconfirmed' || live.state === 'unknown') &&
         changed.has(live.uid)
@@ -419,6 +428,7 @@ export class Checkoffs {
           this.drop(live);
           return;
         }
+        live.loading = op.reason === 'lease';
         this.settle(live, 'failed', op.reason);
         break;
       case 'rejected':

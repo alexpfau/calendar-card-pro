@@ -248,8 +248,14 @@ describe('a list under visibility conditions (671)', () => {
     );
     const lanes = () => [...new Set($$(card, '[data-lane]').map((lane) => lane.dataset.lane))];
     expect(lanes()).not.toContain('Errands');
+    // Nothing draws it, so it is not subscribed, and nothing of it is kept for the next page.
+    expect(at.fake.of(SHOPPING)).toHaveLength(0);
     await signIn(card, at, 'u-ben');
     expect(lanes()).toContain('Errands');
+    // Shown, it is subscribed, and draws what Home Assistant sends.
+    expect(at.fake.of(SHOPPING)).toHaveLength(1);
+    at.fake.push(SHOPPING, SHOPPING_ITEMS);
+    await settle([card]);
     // Its to-dos too, not only the lane's head: the lane was the configuration's all along.
     const cells = $$(card, '.lane-cell[data-lane="Errands"]').map((cell) => cell.textContent!);
     expect(cells.some((cell) => cell.includes('Milk'))).toBe(true);

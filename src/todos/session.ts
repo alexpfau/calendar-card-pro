@@ -101,15 +101,29 @@ export class Session {
    * host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
-    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}`;
+    const gone = [...this.gone()].join('\n');
+    const key = `${this.host.hiddenLists().join('\n')}\u0000${gone}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
+    const goneChanged = this.filterKey !== undefined && !this.filterKey.endsWith(`\u0000${gone}`);
     this.filterKey = key;
+    // A list the viewer's conditions hide, or show again, is let go of or subscribed.
+    if (goneChanged) this.sync();
     if (changed) for (const watcher of [...this.filterWatchers]) watcher();
   }
 
-  /** Reconciles the host's leases with its lists and `hass`. */
+  /**
+   * Reconciles the host's leases with its lists and `hass`, without those the viewer's visibility
+   * conditions hide (backlog item 671): nothing draws them, so nothing is subscribed for them, and
+   * nothing of them is kept for the next page. One that shows again, a time or a screen condition
+   * turning, is subscribed again, starting from what was kept while it last showed.
+   */
   sync(): void {
-    this.consumer.update(this.host.hass(), this.host.setup().lists);
+    const gone = this.gone();
+    const lists = this.host.setup().lists;
+    this.consumer.update(
+      this.host.hass(),
+      gone.size === 0 ? lists : lists.filter((listId) => !gone.has(listId)),
+    );
   }
 
   /** The lists as configured, normalized, and the `todos:` block; the overlay's are its opener's. */

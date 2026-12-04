@@ -1931,7 +1931,12 @@ class CalendarCardPro extends LitElement {
         const lists = new Set(this._todoSetup.lists);
         return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
       },
-      goneLists: () => this._visibility.lists,
+      // Judged now where the card has not drawn yet: `todos.js` subscribes the lists it is told
+      // of as it installs, and that comes before the first update judges them.
+      goneLists: () => {
+        if (!this.hasUpdated && this.config) this._refreshVisibility();
+        return this._visibility.lists;
+      },
       openTodos: (destination) => this._showTodos(true, { destination }),
       openSearchSidebar: () => {
         if (!this._drawsSidebar && this._drawsTodosButton) this._toggleLeft();
@@ -4831,20 +4836,27 @@ class CalendarCardPro extends LitElement {
         if (this.isConnected) this.requestUpdate();
       },
     );
-    // Settled once the runtime is installed or refused above. A hold of 0 holds nothing.
+    // Settled once the runtime is installed or refused above, or its handler threw. A hold of 0
+    // holds nothing. One hold per first draw: a load asked again before it, as a configuration
+    // set twice asks, ends the hold that is there, and one already ended is not begun again.
     const hold = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
-    if (hold > 0 && !this.hasUpdated && this._todos === undefined) {
-      this._firstPaintHold = new Promise<void>((resolve) => {
-        const release = () => {
-          clearTimeout(timer);
-          this._releaseFirstPaint = undefined;
-          resolve();
-        };
-        const timer = setTimeout(release, hold);
-        this._releaseFirstPaint = release;
-        void installed.then(release);
-      });
+    if (hold <= 0 || this.hasUpdated || this._todos !== undefined) return;
+    const active = this._releaseFirstPaint;
+    if (active) {
+      void installed.then(active, active);
+      return;
     }
+    if (this._firstPaintHold) return;
+    this._firstPaintHold = new Promise<void>((resolve) => {
+      const release = () => {
+        clearTimeout(timer);
+        if (this._releaseFirstPaint === release) this._releaseFirstPaint = undefined;
+        resolve();
+      };
+      const timer = setTimeout(release, hold);
+      this._releaseFirstPaint = release;
+      void installed.then(release, release);
+    });
   }
 
   /**
@@ -4867,7 +4879,7 @@ class CalendarCardPro extends LitElement {
       return super.scheduleUpdate();
     }
     return hold.then(() => {
-      this._firstPaintHold = undefined;
+      if (this._firstPaintHold === hold) this._firstPaintHold = undefined;
       this._beforeFirstPaint();
       super.scheduleUpdate();
     });
@@ -4952,6 +4964,9 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    // A card removed before it drew waits for nothing: the update it holds runs now, its timer
+    // ends, and Lit is free to schedule the next.
+    this._releaseFirstPaint?.();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 

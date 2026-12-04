@@ -176,6 +176,11 @@ interface Entry {
 }
 
 interface Registry {
+  /**
+   * Whose snapshots the to-do cache keeps for this connection: the Home Assistant it reaches, by
+   * the URL its frontend signed in to, and the user signed in (`cache.ts`).
+   */
+  readonly scope: string;
   readonly connection: Connection;
   generation: number;
   hass: Hass | undefined;
@@ -380,7 +385,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
    * the first time the connection is seen
    * @returns Its registry
    */
-  function registryOf(connection: Connection, server: () => string | undefined): Registry {
+  function registryOf(
+    connection: Connection,
+    server: () => string | undefined,
+    user: () => string | undefined,
+  ): Registry {
     const known = registries.get(connection);
     if (known) {
       listen(known);
@@ -418,6 +427,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
         : [ledgers.get('')].filter((each): each is AddLedger => each !== undefined);
     const ops = new TodoOps(host, ledger, overlap);
     const registry: Registry = {
+      scope: `${url}|${user() ?? ''}`,
       connection,
       generation: (generations += 1),
       hass: undefined,
@@ -608,7 +618,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           ? 'notFound'
           : 'failed';
     // A list Home Assistant no longer has is not drawn from the cache on the next page either.
-    if (entry.failure === 'notFound') removeTodoCache(entry.listId);
+    if (entry.failure === 'notFound') forget(registry, entry);
     notify(entry);
   }
 
@@ -642,8 +652,8 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     entry.fresh = true;
     entry.cached = false;
     // Where storage refuses it, the snapshot before it is not left to be drawn next time.
-    if (!writeTodoCache(entry.listId, (payload as { items: unknown[] }).items)) {
-      removeTodoCache(entry.listId);
+    if (!writeTodoCache(registry.scope, entry.listId, (payload as { items: unknown[] }).items)) {
+      removeTodoCache(registry.scope, entry.listId);
     }
     entry.pushedAt = Date.now();
     if (!baseline) registry.ops.snapshot(entry.listId, items, entry.seq, entry.sub?.lease ?? 0);
@@ -715,6 +725,19 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   }
 
   /**
+   * Lets go of what a list Home Assistant does not have held: its items, and the snapshot kept for
+   * the next page, so an entity made again under the same id never starts from the one removed.
+   *
+   * @param registry - Its registry
+   * @param entry - The list
+   */
+  function forget(registry: Registry, entry: Entry): void {
+    removeTodoCache(registry.scope, entry.listId);
+    entry.cached = false;
+    entry.items = [];
+  }
+
+  /**
    * Reads a list's state from a new `hass`: availability, a state appearing, and the reload rule.
    *
    * An integration reload silences the old subscription with no error, and its `unavailable`
@@ -731,12 +754,16 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     if (!entry.seenState) {
       entry.seenState = true;
       if (state && !entry.sub && !entry.failure) open(registry, entry);
-      else if (!state) notify(entry);
+      else if (!state) {
+        forget(registry, entry);
+        notify(entry);
+      }
       return;
     }
     if (before === state) return;
     if (!state) {
       close(registry, entry);
+      forget(registry, entry);
       // Gone from Home Assistant: what waited on it, a reconnect's first push among it, ends.
       registry.ops.endList(entry.listId);
       registry.ops.refused(entry.listId);
@@ -771,9 +798,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     if (!entry) {
       // The snapshot an earlier page kept, so the list draws at once; its subscription's first
       // push is a baseline over it, telling only what changed meanwhile (`accept`).
-      const kept = readTodoCache(listId);
+      const kept = readTodoCache(registry.scope, listId);
       const items = kept && normalizeItems(listId, kept, 0);
-      if (kept && !items) removeTodoCache(listId);
+      if (kept && !items) removeTodoCache(registry.scope, listId);
       entry = {
         listId,
         holders: new Set(),
@@ -837,7 +864,11 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
           const connection = hass?.connection;
           const registry =
             connection && typeof connection.subscribeMessage === 'function'
-              ? registryOf(connection, () => serverOf(hass))
+              ? registryOf(
+                  connection,
+                  () => serverOf(hass),
+                  () => hass.user?.id,
+                )
               : null;
           const previous = consumer.registry;
           if (registry !== previous) {
