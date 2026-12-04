@@ -9,6 +9,7 @@ import * as ViewConfig from '../src/config/view';
 import { preselectedCalendarId } from '../src/interaction/add-event';
 import { laneAt } from '../src/rendering/activation';
 import * as LaneRender from '../src/rendering/lanes';
+import { cardStyles } from '../src/rendering/styles';
 import { listLane } from '../src/todos/config';
 import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
@@ -640,7 +641,7 @@ describe('duplicates while a grid draws lanes', () => {
   });
 });
 
-describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => {
+describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)', () => {
   const todoDays = { dayLine: { list: true, column: true } };
   const room = (extra: Record<string, unknown>, view: Types.EffectiveView = 'list') =>
     ViewConfig.laneStartRoomPx(
@@ -648,20 +649,37 @@ describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => 
       view,
     );
 
-  it('is half a ring past the bar’s own half on the day line, and past its check cell’s middle without', () => {
-    // A ring is 1.15em of the event font, 16.1px at the default 14px, centered on the bar's axis.
-    expect(room({ _todoDays: todoDays })).toBeCloseTo(7.05, 10);
-    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBeCloseTo(6.05, 10);
-    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(10.5, 10);
-    // A tinted event holds its bar 4px in.
-    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBeCloseTo(3.05, 10);
+  it('is what a ring needs beyond the events’ 8px to keep 1.5px from the line (backlog item 699)', () => {
+    // A ring is 1.15em of the event font, 16.1px at the default 14px, centered on the bar's axis,
+    // so it reaches 7.05px past an untinted bar's edge on the day line: 8 - 7.05 = 0.95px short of
+    // the line, 0.55px short of the 1.5px it keeps.
+    expect(room({ _todoDays: todoDays })).toBeCloseTo(0.55, 10);
+    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBe(0);
+    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(4, 10);
+    // A tinted event holds its bar 4px in, which is room enough.
+    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBe(0);
     // Without the line, the ring stands in the middle of a 26px check cell that starts 8px early.
     const noLine = { dayLine: { list: false, column: false } };
-    expect(room({ _todoDays: noLine })).toBeCloseTo(3.05, 10);
-    expect(room({ _todoDays: noLine }, 'column')).toBeCloseTo(3.05, 10);
+    expect(room({ _todoDays: noLine })).toBe(0);
+    expect(room({ _todoDays: noLine, event_font_size: '40px' }, 'column')).toBeCloseTo(11.5, 10);
     // A size the fits cannot read as pixels is read at the shipped one, as every fit does.
-    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(7.05, 10);
+    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(0.55, 10);
   });
+
+  /** A length in the stylesheet's own arithmetic, with the given custom properties substituted. */
+  const evaluate = (value: string, sizes: Record<string, string>) => {
+    let text = value;
+    for (const [name, size] of Object.entries(sizes)) {
+      text = text.replace(new RegExp(`var\\(\\s*${name}\\s*(?:,[^)]+)?\\)`, 'g'), size);
+    }
+    const arithmetic = text
+      .replace(/px/g, '')
+      .replace(/calc\(/g, '(')
+      .replace(/max\(/g, 'Math.max(');
+    // Nothing but numbers and arithmetic is left to run.
+    expect(arithmetic.replace(/Math\.max/g, '')).toMatch(/^[\d\s.+\-*/(),]+$/);
+    return Function(`return ${arithmetic}`)() as number;
+  };
 
   it('is none where no to-do stands in a lane: a card that never stamps it, and Grid and Month', () => {
     expect(room({})).toBe(0);
@@ -673,16 +691,16 @@ describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => 
     const lanes = buildConfig({ lanes: true, entities: [ANNA, BEN] });
     const stamped = { ...lanes, _todoDays: todoDays } as Types.Config;
     expect(ViewConfig.laneFit(lanes, 'list')).toEqual({ count: 2, width: 112 });
-    expect(ViewConfig.laneFit(stamped, 'list')!.width).toBeCloseTo(119.05, 10);
+    expect(ViewConfig.laneFit(stamped, 'list')!.width).toBeCloseTo(112.55, 10);
     expect(
       ViewConfig.listLaneThresholdPx(stamped, ViewConfig.laneFit(stamped, 'list')!, 40) -
         ViewConfig.listLaneThresholdPx(lanes, ViewConfig.laneFit(lanes, 'list')!, 40),
-    ).toBeCloseTo(2 * 7.05, 10);
+    ).toBeCloseTo(2 * 0.55, 10);
     // Grid's slices take no room: its lanes are labeled blocks, with no line or ring beside them.
     expect(ViewConfig.laneFit(stamped, 'grid')).toEqual(ViewConfig.laneFit(lanes, 'grid'));
     const columns = (config: Types.Config) =>
       ViewConfig.computeColumnThresholdPxFor(config, 3, 'column');
-    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 7.05, 10);
+    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 0.55, 10);
     const plain = buildConfig({ entities: [ANNA, BEN] });
     expect(columns({ ...plain, _todoDays: todoDays } as Types.Config)).toBe(columns(plain));
   });
@@ -695,19 +713,6 @@ describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => 
     );
     const formula = (selector: string) =>
       sheet.find((decl) => decl.selectors.includes(selector))!.value;
-    const evaluate = (value: string, sizes: Record<string, string>) => {
-      let text = value;
-      for (const [name, size] of Object.entries(sizes)) {
-        text = text.replace(new RegExp(`var\\(\\s*${name}\\s*(?:,[^)]+)?\\)`, 'g'), size);
-      }
-      const arithmetic = text
-        .replace(/px/g, '')
-        .replace(/calc\(/g, '(')
-        .replace(/max\(/g, 'Math.max(');
-      // Nothing but numbers and arithmetic is left to run.
-      expect(arithmetic.replace(/Math\.max/g, '')).toMatch(/^[\d\s.+\-*/(),]+$/);
-      return Function(`return ${arithmetic}`)() as number;
-    };
     for (const [event, bar, tint] of [
       ['14px', '2px', 0],
       ['20px', '4px', 0],
@@ -737,5 +742,90 @@ describe('the room a lane keeps for a to-do’s ring (backlog item 619)', () => 
     expect(formula('.todo-days.day-line .column-grid.with-lanes')).toBe(
       formula('.todo-days.day-line .lane-matrix'),
     );
+  });
+
+  it('keeps a lane’s events as far from the line before it as from the line after it (backlog item 699)', () => {
+    // The padding the card's own sheet gives a lane's cell in List, and a day's in Columns, with
+    // the room the to-do sheet sets substituted. The line stands in the middle of the gap, 1px
+    // wide, so an event is `padding + (gap - 1) / 2` from the line's edge on either side.
+    const layout = declarations(cardStyles.cssText);
+    const padding = (selector: string) => {
+      const value = layout.find(
+        (decl) =>
+          decl.property === 'padding-inline' &&
+          decl.selectors.some((entry) => entry.startsWith(selector)) &&
+          decl.value.includes('--calendar-card-lane-start-room'),
+      )!.value;
+      // Two top-level lengths: the start's and the end's.
+      const parts: string[] = [];
+      let depth = 0;
+      let from = 0;
+      for (let i = 0; i < value.length; i++) {
+        if (value[i] === '(') depth++;
+        else if (value[i] === ')') depth--;
+        else if (value[i] === ' ' && depth === 0) {
+          parts.push(value.slice(from, i));
+          from = i + 1;
+        }
+      }
+      parts.push(value.slice(from));
+      return parts;
+    };
+    const sheet = declarations(todoStyles(css).cssText).filter(
+      (decl) => decl.property === '--calendar-card-lane-start-room',
+    );
+    const roomFormula = (dayLine: boolean) =>
+      sheet.find((decl) =>
+        decl.selectors.includes(
+          dayLine ? '.todo-days.day-line .lane-matrix' : '.todo-days .lane-matrix',
+        ),
+      )!.value;
+    const layouts = [
+      { name: 'List', selector: '.lane-matrix > .lane-day > .lane-cell', gap: 'lane-gap' },
+      {
+        name: 'Columns',
+        selector: '.column-grid.with-lanes > .day-column > .column-lanes',
+        gap: 'column-gap',
+      },
+    ];
+    for (const { name, selector, gap } of layouts) {
+      const [start, end] = padding(selector);
+      // The lane gap is 12px and the day gap 24px by default; read both at the larger as well.
+      for (const gapPx of ['12px', '24px']) {
+        for (const [event, bar, tint, dayLine] of [
+          ['14px', '2px', 0, true],
+          ['14px', '4px', 0, true],
+          ['14px', '3px', 15, true],
+          ['16px', '2px', 15, true],
+          ['14px', '2px', 0, false],
+          ['16px', '2px', 0, false],
+        ] as const) {
+          const label = `${name} gap ${gapPx} font ${event} bar ${bar} tint ${tint} line ${dayLine}`;
+          const inset = tint ? '4px' : '0px';
+          const sizes = {
+            '--todo-day-event-size': event,
+            '--calendar-card-line-width-vertical': bar,
+            '--calendar-card-event-accent-bar-inset': inset,
+          };
+          const room = evaluate(roomFormula(dayLine), sizes);
+          const vars = {
+            ...sizes,
+            '--calendar-card-lane-start-room': `${room}px`,
+            [`--calendar-card-${gap}`]: gapPx,
+          };
+          const half = (parseFloat(gapPx) - 1) / 2;
+          const before = evaluate(start, vars) + half;
+          const after = evaluate(end, vars) + half;
+          // The events' two gaps agree to within a pixel...
+          expect(Math.abs(before - after), label).toBeLessThanOrEqual(1);
+          // ...and the ring, which reaches past the bar by half its size less the bar's own half
+          // and its inset (without the day line, less the 5px its check cell's middle stands past
+          // the bar), keeps its clearance from the line.
+          const ring = 0.575 * parseFloat(event);
+          const reach = dayLine ? ring - parseFloat(inset) - parseFloat(bar) / 2 : ring - 5;
+          expect(before - Math.max(0, reach), label).toBeGreaterThanOrEqual(1.5 - 1e-9);
+        }
+      }
+    }
   });
 });

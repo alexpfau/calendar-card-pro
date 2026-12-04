@@ -3711,11 +3711,14 @@ export function laneFit(
 }
 
 /**
- * How much later a lane starts on a card whose lists put to-dos on its days (backlog item 619),
- * in List and Columns: a to-do's ring stands on the axis its row shares with an event's accent
- * bar, and reaches past the bar by half a ring, 0.575 of the event font, less the bar's own half
- * and its inset in a tinted event, or without the day line less the 5px its check cell's middle
- * stands past the bar. So the ring keeps from the line before a lane the 8px an event keeps.
+ * How much later a lane starts on a card whose lists put to-dos on its days (backlog items 619
+ * and 699), in List and Columns: a to-do's ring stands on the axis its row shares with an event's
+ * accent bar, and reaches past the bar by half a ring, 0.575 of the event font, less the bar's own
+ * half and its inset in a tinted event, or without the day line less the 5px its check cell's
+ * middle stands past the bar. The events keep 8px from the line before a lane, as they keep from
+ * the line after it, so the lane starts later only by what the ring needs beyond that to keep
+ * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default size in a tinted event or
+ * without the day line, and 0.55px in an untinted one.
  *
  * The to-do stylesheet sets the room itself, from the event font as a length
  * (`--calendar-card-lane-start-room`); this is the same room in pixels for the fits, which read a
@@ -3729,10 +3732,11 @@ export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView)
   const days = config._todoDays;
   if (!days || (view !== 'list' && view !== 'column')) return 0;
   const ring = 0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX);
-  if (!days.dayLine[view]) return Math.max(0, ring - 5);
+  if (!days.dayLine[view])
+    return Math.max(0, ring - 5 - LANE_EVENT_GAP_PX + LANE_RING_CLEARANCE_PX);
   const inset = config.event_background_opacity > 0 ? 4 : 0;
   const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
-  return Math.max(0, ring - inset - bar / 2);
+  return Math.max(0, ring - inset - bar / 2 - LANE_EVENT_GAP_PX + LANE_RING_CLEARANCE_PX);
 }
 
 /**
@@ -3757,6 +3761,12 @@ const LANE_DATE_COLUMN_ROOM_PX = 16 + Math.max(0, 8 - (UI.LANE_GAP - 1) / 2) + U
 
 /** The day number a list's date column is sized from, when it is not given in pixels. */
 const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
+
+/** What an event keeps from the line on either side of its lane. */
+const LANE_EVENT_GAP_PX = 8;
+
+/** What a to-do's ring keeps from the line before its lane at the least. */
+const LANE_RING_CLEARANCE_PX = 1.5;
 
 /** The event font a to-do's ring is sized from, when it is not given in pixels. */
 const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);

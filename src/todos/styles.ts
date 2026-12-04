@@ -3717,18 +3717,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
-       Columns' lanes, is 8px from the bar: the ring would reach within a pixel of it. So on a card
-       whose lists put to-dos on its days, every lane and every day starts later by what a ring
-       reaches past the bar, half a ring (0.575 of the event font, .todo-check) less the bar's own
-       half, or without the line less the 5px its check cell's middle stands past the bar, and the
-       ring keeps the 8px an event keeps. Every lane alike, whether it holds a to-do or not, so the
-       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog item
-       619). The card reads it in the ledger (--calendar-card-lane-start-room). */
+       Columns' lanes, is 8px from the bar: the ring would reach into it, or within a pixel of it.
+       The events keep 8px from the line on either side, so a lane's start moves only by what the
+       ring needs beyond that to keep 1.5px from the line, which is nothing at the default event
+       size in a tinted event, whose bar stands 4px in, or without the day line, and a little over
+       half a pixel in an untinted one. The ring and its title stand left of the events' box, as
+       far as the box's gap leaves them, and a title still starts where an event's does, since both
+       are placed from the box. Every lane alike, whether it holds a to-do or not, so the lanes
+       and the titles in them line up, and a page without to-dos moves nothing (backlog items 619
+       and 699). The card reads it in the ledger (--calendar-card-lane-start-room). The fits count
+       the same room (ViewConfig.laneStartRoomPx). */
     .todo-days .lane-matrix,
     .todo-days .column-grid.with-lanes {
       --calendar-card-lane-start-room: max(
         0px,
-        calc(0.575 * var(--todo-day-event-size, 14px) - 5px)
+        calc(0.575 * var(--todo-day-event-size, 14px) - 5px - 6.5px)
       );
     }
 
@@ -3742,7 +3745,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
               --calendar-card-event-accent-bar-inset,
               0px
             ) - var(--calendar-card-line-width-vertical) /
-            2
+            2 - 6.5px
         )
       );
     }
