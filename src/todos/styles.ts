@@ -3226,8 +3226,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
        out of sight and in its name: on today's date in List and Columns (backlog item 493), under
-       the date in List's date column, at the end of a Columns day's header on its date's line, the
-       header keeping room for it; beside the day's title in the Day Panel and the Day List
+       the date in List's date column, after the date's line in a Columns day's header, as Grid's is,
+       the header keeping room for it; beside the day's title in the Day Panel and the Day List
        (backlog item 553). */
     .todo-entry {
       position: relative;
@@ -3326,33 +3326,30 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline: auto;
     }
 
-    /* A Columns day narrower than 140px has no room beside its date, so the entry goes under it,
-       in room the header keeps below its date. The width is read by percentages, which every
-       rule here resolves against the day's own width, each a step clamped from a slope so steep
-       that all three turn over between 139.999px and 140px, less than a layout unit apart. No
-       container query: the day column would have to be the container, and container-type brings
-       layout containment with it in Chromium, which ends a subgrid. A laned day column is one,
-       so today's lanes took rows of their own and fell out of line with every other day's
-       (backlog item 508). */
+    /* A Columns day's overdue entry stands after its date's line, as Grid's does (backlog item
+       632): the card reads where the line ends and writes the entry's offset from its day's start
+       as --calendar-card-todo-entry-inline, the line's distance above its header's bottom as
+       --calendar-card-todo-entry-block, and the place it took as data-todo-place (column-entry.ts).
+       It is drawn over the last 24px of the header's content, above the gap the header keeps below
+       it, and the day's date keeps room for it at its end, so its weather truncates there. Where
+       the line leaves no room, or until the card has measured it, the entry stands under the date
+       instead, in room the header keeps for it. The line is the card's to read: no query here could,
+       and a container query would make the day column a container, whose layout containment ends
+       a subgrid in Chromium, so today's lanes took rows of their own and fell out of line with every
+       other day's (backlog item 508). */
     .day-column > .todo-entry-date {
       box-sizing: border-box;
       align-self: flex-start;
       block-size: 24px;
-      margin-block: calc(-24px - var(--calendar-card-column-header-gap, 8px))
-        var(--calendar-card-column-header-gap, 8px);
-      /* At the end where the day is 140px wide or more; at the start under it, its end margin
-         then wider than the room, which leaves the auto start margin none. */
-      margin-inline: auto clamp(0px, (140px - 100%) * 1000000, 100%);
+      margin-block: calc(
+          -24px - var(--calendar-card-todo-entry-block, var(--calendar-card-column-header-gap, 8px))
+        )
+        var(--calendar-card-todo-entry-block, var(--calendar-card-column-header-gap, 8px));
+      margin-inline: var(--calendar-card-todo-entry-inline, 0px) 0;
     }
 
-    .day-column:has(> .todo-entry-date) .column-date-content {
-      padding-inline-end: clamp(0px, (100% - 139.999px) * 56000, 56px);
-    }
-
-    .day-column:has(> .todo-entry-date) > .column-day-header {
-      padding-block-end: calc(
-        var(--calendar-card-column-header-gap, 8px) + clamp(0px, (140px - 100%) * 28000, 28px)
-      );
+    .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header {
+      padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
     }
 
     /* A date that keeps room for the overdue entry holds its weather to the weather's own track, so
@@ -3369,7 +3366,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       position: sticky;
       top: calc(
         var(--calendar-card-pinned-head-height, 0px) -
-          24px - var(--calendar-card-column-header-gap, 8px)
+          24px - var(--calendar-card-todo-entry-block, var(--calendar-card-column-header-gap, 8px))
       );
     }
 
@@ -3385,14 +3382,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       grid-area: 1 / 1;
     }
 
-    /* As a grid item it takes no auto margin, which WebKit leaves negative where there is less
-       than no room, drawing the entry outside its day. At the end, safely: its end margin wider
-       than the room below 140px overflows the end, and safe alignment then puts it at the start. */
+    /* As a grid item it stands at its own offset from its day's start, at the bottom of the row. */
     .column-grid.with-lanes > .day-column > .todo-entry-date {
-      justify-self: safe end;
+      justify-self: start;
       align-self: end;
-      margin-block: 0 var(--calendar-card-column-header-gap, 8px);
-      margin-inline-start: 0;
+      margin-block: 0
+        var(--calendar-card-todo-entry-block, var(--calendar-card-column-header-gap, 8px));
     }
 
     /* ===== The day line (backlog item 493) =====
