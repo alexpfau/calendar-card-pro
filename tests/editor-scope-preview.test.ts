@@ -7,15 +7,13 @@
 
 import { describe, expect, it } from 'vitest';
 
-import type { LayoutPreviewControls } from '../src/config/layout-preview';
-import { renderLayoutPreviewNote } from '../src/rendering/editor/views/layout-preview';
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 
 type FakeCard = HTMLElement & {
   setConfig: (config: unknown) => void;
   calls: unknown[];
-  setLayoutPreviewControls: (controls?: LayoutPreviewControls) => void;
-  controls?: LayoutPreviewControls;
+  setLayoutPreviewSwitching: (enabled: boolean) => void;
+  switching: boolean;
 };
 
 /**
@@ -27,8 +25,9 @@ function fakeCard(): FakeCard {
   const card = document.createElement('div') as unknown as FakeCard;
   card.calls = [];
   card.setConfig = (config) => card.calls.push(config);
-  card.setLayoutPreviewControls = (controls) => {
-    card.controls = controls;
+  card.switching = false;
+  card.setLayoutPreviewSwitching = (enabled) => {
+    card.switching = enabled;
   };
   return card;
 }
@@ -110,25 +109,28 @@ describe('the preview of the layout being edited', () => {
     const { editor, build, find } = dialog();
     const first = build();
     const preview = new ScopePreview(find, editor);
-    const controls = { addUnavailable: 'Add unavailable', renderNote: renderLayoutPreviewNote };
-    preview.sync({ view: 'column', config: written, authored: written }, controls);
+    preview.sync(undefined, true);
+    expect(first.switching).toBe(true);
+    preview.sync({ view: 'column', config: written, authored: written });
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
-    expect(first.controls).toBe(controls);
+    expect(first.switching).toBe(false);
 
     // A sections dashboard builds the element around the card anew too, so its parent is gone.
     const second = build();
     await settle();
     expect(second.calls).toEqual([written, { ...written, view: 'column' }]);
-    expect(first.controls).toBeUndefined();
-    expect(second.controls).toBe(controls);
+    expect(first.switching).toBe(false);
+    expect(second.switching).toBe(false);
 
     // Released after the rebuild: the new card goes back to the YAML, the old one is gone.
-    preview.sync(undefined);
+    preview.sync(undefined, true);
     expect(second.calls[second.calls.length - 1]).toEqual(written);
-    expect(second.controls).toBeUndefined();
+    expect(second.switching).toBe(true);
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
 
     // Released, a rebuild is Home Assistant's alone.
+    preview.sync(undefined);
+    expect(second.switching).toBe(false);
     const third = build();
     await settle();
     expect(third.calls).toEqual([written]);

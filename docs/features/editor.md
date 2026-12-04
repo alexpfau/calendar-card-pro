@@ -305,21 +305,20 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   The detailed ones, such as the day colors and the card's Accent Color, stay on the topics,
   marked **Whole Card**, so a change in one layout is a change in every layout.
 
-The preview shows the layout you are editing, whatever its width would make it fall back to. When
-that is not the layout the card opens in, a line says so, as in **Preview shows Grid · The card
-opens in Month**, and for a layout the switcher does not offer the preview draws no switcher.
-In the overview and on Whole Card's pages, use the card's **Layout** switcher to try its configured
-layouts without changing your YAML or this device's dashboard layout. **Reset preview** returns
-to the configured start, and **Change Starting Layout** takes you to the existing setting. If a
-temporary Columns or Grid layout cannot fit every day, the preview shows those days in List and
-explains why. Paging, event details, and adding or editing items are unavailable in the preview.
-The card picker stays static.
+In the overview and on Whole Card's pages, the preview starts in the card's configured layout.
+Use the card's **Layout** switcher to try another layout without changing your YAML or this
+device's dashboard layout. The same width rules apply before and after a switch: Columns and Grid
+can show fewer days, or fall back to List, depending on their settings and the preview's width.
+Changing the card's configuration returns the preview to the configured start. Paging, event
+details, and adding or editing items are unavailable in the preview. The card picker stays static.
 
 A layout-specific page or a line edited in place under [Stored Settings](#stored-settings)
-takes over the preview. Layout Defaults previews the configured start until you switch.
-Quick Setup and Split This Calendar keep their own previews. To edit a List-only
-option used by a responsive fallback, open List. [Search](#search) finds the settings only
-another layout offers.
+takes over the preview and shows the layout you are editing, even if the dashboard would fall
+back at that width. The editor notes when this differs from the starting layout, as in
+**Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
+offer the layout being edited. Layout Defaults previews the configured start until you switch.
+Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
+a responsive fallback, open List. [Search](#search) finds the settings only another layout offers.
 
 Hiding a control does not delete its stored value. For example, these empty-day options remain
 available to the List fallback, even though Grid's pages leave out their controls:
