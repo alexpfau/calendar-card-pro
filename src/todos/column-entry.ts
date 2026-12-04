@@ -7,12 +7,12 @@
  * header's date line is read off the page after each update, as Grid's is (`date-line.ts`): the
  * entry goes a gap after the line's last part, the day's weather, where one is drawn, giving way
  * to it, else on a second line under the date, which the header keeps room for (todo styles). The
- * entry takes its offsets as `--calendar-card-todo-entry-inline` and `--calendar-card-todo-entry-block`
+ * entry takes its offsets as `--calendar-card-todo-entry-inline` and `--calendar-card-todo-entry-rise`
  * and says which place it took in `data-todo-place`. Until it is measured it stands under the
  * date, where it overlaps nothing.
  */
 
-import { MARK_GAP, layoutScale, onDateLine } from './date-line';
+import { DATE_LINE_FIXED, MARK_GAP, layoutScale, onDateLine } from './date-line';
 import type { Session } from './session';
 
 /** The entries Columns draws on its days' headers. */
@@ -68,12 +68,34 @@ export function createColumnEntry(): ColumnEntryParts {
     giveBack(state, new Set());
   };
 
+  /** Keeps a date's room at its end for the entry; nothing is written that is already there. */
+  const hold = (date: HTMLElement, room: string) => {
+    if (date.style.getPropertyValue('padding-inline-end') !== room) {
+      date.style.setProperty('padding-inline-end', room);
+    }
+    if (!date.hasAttribute('data-todo-room')) date.setAttribute('data-todo-room', '');
+  };
+
+  /** Takes a date's room back; nothing is written that is already gone. */
+  const release = (date: HTMLElement) => {
+    if (date.style.getPropertyValue('padding-inline-end') !== '') {
+      date.style.removeProperty('padding-inline-end');
+    }
+    if (date.hasAttribute('data-todo-room')) date.removeAttribute('data-todo-room');
+  };
+
+  /** Writes an entry's property, or takes it away for an empty value, only where it differs. */
+  const write = (entry: HTMLElement, name: string, value: string) => {
+    if (entry.style.getPropertyValue(name) === value) return;
+    if (value === '') entry.style.removeProperty(name);
+    else entry.style.setProperty(name, value);
+  };
+
   /** Takes the room kept for the entry from every date but these. */
   const giveBack = (state: ColumnEntryState, keep: ReadonlySet<HTMLElement>) => {
     for (const date of state.roomed) {
       if (keep.has(date)) continue;
-      date.style.removeProperty('padding-inline-end');
-      date.removeAttribute('data-todo-room');
+      release(date);
       state.roomed.delete(date);
     }
   };
@@ -175,41 +197,42 @@ export function createColumnEntry(): ColumnEntryParts {
       }
       // Its width on one line, which a font or a theme can change with nothing redrawn.
       const width = Math.max(laid(entry.getBoundingClientRect()).width, entry.scrollWidth);
-      // Its width and a gap on either side, clear of the weather and of the next day: which holds
-      // the weather to its track (todo styles), so it truncates there.
-      const room = `${Math.ceil(width + 2 * MARK_GAP)}px`;
-      if (date.style.getPropertyValue('padding-inline-end') !== room) {
-        date.style.setProperty('padding-inline-end', room);
+      const rtl = getComputedStyle(header).direction === 'rtl';
+      // The number and the month alone say whether the entry has room: the weather gives way to
+      // it. A date with none is left as it is, so an update that finds it still short of room
+      // writes nothing, and one without a weather needs no room kept.
+      let found = onDateLine(cell, date, width, rtl, laid, DATE_LINE_FIXED);
+      let held = false;
+      if (found.place === 'date' && date.querySelector(':scope > .weather')) {
+        // Its width and a gap on either side, clear of the weather and of the next day: which
+        // holds the weather to its track (todo styles), so it truncates there.
+        hold(date, `${Math.ceil(width + 2 * MARK_GAP)}px`);
+        found = onDateLine(cell, date, width, rtl, laid);
+        held = found.place === 'date';
       }
-      date.toggleAttribute('data-todo-room', true);
-      const found = onDateLine(
-        cell,
-        date,
-        width,
-        getComputedStyle(header).direction === 'rtl',
-        laid,
-      );
       watched.push(...found.parts);
-      if (found.place === 'date') {
+      if (held) {
         roomed.add(date);
         state.roomed.add(date);
       } else {
-        // Off the date's line, which keeps no room for it then.
-        date.style.removeProperty('padding-inline-end');
-        date.removeAttribute('data-todo-room');
+        // Nothing to hold a weather for, or off the date's line, which keeps no room then.
+        release(date);
       }
-      entry.setAttribute('data-todo-place', found.place);
       // Under the date, at the line's start, but never past the room its day has for the entry.
       const inline =
         found.place === 'date'
           ? found.inline
           : Math.min(found.inline, Math.max(0, cell.width - width));
-      entry.style.setProperty('--calendar-card-todo-entry-inline', `${inline}px`);
-      // On the line, at the line's own bottom, whatever room the header keeps below it.
-      if (found.place === 'date') {
-        entry.style.setProperty('--calendar-card-todo-entry-block', `${found.block}px`);
-      } else {
-        entry.style.removeProperty('--calendar-card-todo-entry-block');
+      write(entry, '--calendar-card-todo-entry-inline', `${inline}px`);
+      // On the line, how far its bottom stands above the date's, which the header's padding, that
+      // the place just below changes, does not move.
+      write(
+        entry,
+        '--calendar-card-todo-entry-rise',
+        found.place === 'date' ? `${found.rise}px` : '',
+      );
+      if (entry.getAttribute('data-todo-place') !== found.place) {
+        entry.setAttribute('data-todo-place', found.place);
       }
     }
     giveBack(state, roomed);

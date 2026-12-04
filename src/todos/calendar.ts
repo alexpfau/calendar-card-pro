@@ -1598,9 +1598,7 @@ export function createCalendar(
     },
     previewed(host) {
       const session = sessionOf(host);
-      if (!session) return;
-      grid.measure(session);
-      columnEntry.measure(session);
+      if (session) grid.measure(session);
     },
     panelClosed(host, lost) {
       const session = sessionOf(host);

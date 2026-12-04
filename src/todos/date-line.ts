@@ -9,6 +9,9 @@
 /** The gap between the date's line and the overdue entry after it, and after the entry. */
 export const MARK_GAP = 4;
 
+/** What draws on a date's line before its weather, which gives way to an entry: number, month. */
+export const DATE_LINE_FIXED = '.column-date-content > .day, .column-date-content > .month';
+
 /** What draws on a day header's date line: its number, its month and its weather. */
 export const DATE_LINE =
   '.column-date-content > .day, .column-date-content > .month, .column-date-content > .weather';
@@ -58,6 +61,11 @@ export interface DateLinePlace {
   readonly inline: number;
   /** On the line, how far the line's lowest part stands above the header's bottom; else 0. */
   readonly block: number;
+  /**
+   * On the line, how far the line's lowest part stands above the date's own bottom, which no
+   * padding of the header moves; else 0.
+   */
+  readonly rise: number;
   /** The parts of the line, which a font or a theme can widen with nothing redrawn. */
   readonly parts: readonly Element[];
 }
@@ -74,6 +82,7 @@ export interface DateLinePlace {
  * @param width - The entry's width on one line
  * @param rtl - Whether the header runs right to left
  * @param laid - Takes a box read off the page to layout pixels ({@link layoutScale})
+ * @param selector - What counts as the line, {@link DATE_LINE} unless told
  * @returns Where the entry goes
  */
 export function onDateLine(
@@ -82,8 +91,9 @@ export function onDateLine(
   width: number,
   rtl: boolean,
   laid: (box: DOMRect) => DOMRect,
+  selector: string = DATE_LINE,
 ): DateLinePlace {
-  const parts = [...date.querySelectorAll(DATE_LINE)];
+  const parts = [...date.querySelectorAll(selector)];
   const boxes = parts
     .map((part) => inkBox(part, laid))
     .filter((box) => box.width > 0 && box.height > 0);
@@ -95,12 +105,14 @@ export function onDateLine(
     ? cell.right - Math.max(...line.map((box) => box.right))
     : Math.min(...line.map((box) => box.left)) - cell.left;
   if (cell.width - edge >= width + 2 * MARK_GAP) {
+    const bottom = Math.max(...line.map((box) => box.bottom));
     return {
       place: 'date',
       inline: Math.round(edge + MARK_GAP),
-      block: Math.max(0, Math.round(cell.bottom - Math.max(...line.map((box) => box.bottom)))),
+      block: Math.max(0, Math.round(cell.bottom - bottom)),
+      rise: Math.max(0, Math.round(laid(date.getBoundingClientRect()).bottom - bottom)),
       parts,
     };
   }
-  return { place: 'below', inline: Math.max(0, Math.round(lead)), block: 0, parts };
+  return { place: 'below', inline: Math.max(0, Math.round(lead)), block: 0, rise: 0, parts };
 }
