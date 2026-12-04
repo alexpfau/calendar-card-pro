@@ -149,6 +149,15 @@ describe('Pick From Preview', () => {
     await press(card, 'month');
     expect(card.effectiveView).toBe('month');
 
+    $(editor, '[data-focus="nav:full_size"]')!.click();
+    await settle(editor, card);
+    expect(card.effectiveView).toBe('grid');
+    expect(card.shadowRoot!.querySelector('.layout-preview-note button')).toBeNull();
+    $(editor, '[data-focus="back-top"]')!.click();
+    await settle(editor, card);
+
+    await press(card, 'month');
+    expect(card.effectiveView).toBe('month');
     // Even the authored layout's page has precedence over a temporary choice.
     $(editor, '[data-focus="layout:list"]')!.click();
     await settle(editor, card);

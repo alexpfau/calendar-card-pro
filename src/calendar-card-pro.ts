@@ -2604,7 +2604,8 @@ class CalendarCardPro extends LitElement {
         (view === 'column' || view === 'grid') &&
         fit.columns < ViewConfig.resolveEffectiveConfig(this.config, view).days_to_show
       ) {
-        // The dashboard can page to days that did not fit; the preview cannot.
+        // Only a temporary preview pick needs every day on this page: paging is disabled here.
+        // The authored layout and the dashboard's width fit keep their own rules.
         fit = { view: 'list', columns: 0 };
       }
     }
@@ -12443,13 +12444,13 @@ class CalendarCardPro extends LitElement {
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
+    const switcher = this._viewSwitcher();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
       legend,
       viewSwitcher:
-        this._viewSwitcher() ??
-        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
+        switcher ?? (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
@@ -12472,12 +12473,16 @@ class CalendarCardPro extends LitElement {
     }
     this._toolbarLabelMinWidthPx = this._toolbarLabelMinWidth(controls);
 
-    const preview = controls.viewSwitcher && this._livePreviewControls?.layouts;
+    const preview = this._livePreviewControls;
+    const layouts = switcher && preview?.layouts;
     return {
       labeled: this._toolbarLabeledFor(controls),
       large: Config.resolveToolbar(this.config).size === 'large',
       ...controls,
-      ...(preview && { preview: this._layoutPreviewNote(preview) }),
+      ...(preview && {
+        previewNote: preview.renderNote,
+        ...(layouts && { previewLayout: this._layoutPreviewNote(layouts) }),
+      }),
     };
   }
 

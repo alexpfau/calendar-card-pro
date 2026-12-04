@@ -147,6 +147,7 @@ import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
 import { icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
+import { renderLayoutPreviewNote } from './views/layout-preview';
 import * as MenuView from './views/menu';
 import * as Overview from './views/overview';
 import * as PageView from './views/page';
@@ -1109,6 +1110,7 @@ export class CalendarCardProEditor extends LitElement {
     const label = (view: Types.SwitcherEntry) => t(`view.option.${view}.label`);
     return {
       addUnavailable: t('layout_preview.add_unavailable'),
+      renderNote: renderLayoutPreviewNote,
       layouts: unlocked
         ? {
             status: (start: Types.SwitcherEntry) =>

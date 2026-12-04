@@ -52,6 +52,7 @@ import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChip
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
+import type { LayoutPreviewNote, LayoutPreviewNoteRenderer } from '../config/layout-preview';
 import * as Types from '../config/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
 import type { MonthHeadingText } from '../utils/paging';
@@ -350,14 +351,8 @@ export interface HeaderToolbar {
   /** The view switcher, in the middle of the action row. */
   viewSwitcher?: ViewSwitcher;
   /** The paired editor's read-only preview note and its local actions. */
-  preview?: {
-    status: string;
-    fallback?: string;
-    reset?: string;
-    startingLayout: string;
-    onReset: (event: MouseEvent) => void;
-    openStartingLayout: () => void;
-  };
+  previewNote?: LayoutPreviewNoteRenderer;
+  previewLayout?: LayoutPreviewNote;
   /** `◧`, the to-do sidebar's button, first in the action row. */
   todos?: TodosButton;
   /**
@@ -1787,69 +1782,11 @@ function renderActionRow(
       ${toolbar.close ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
-  const preview = toolbar.preview;
+  if (!toolbar.previewNote) return row;
   const add = addButtonOf(toolbar);
   const unavailable = add?.unavailable ? add.label : undefined;
-  return preview || unavailable
-    ? html`${row}<style>
-          .layout-preview-note {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: baseline;
-            gap: 4px 12px;
-            margin-block-end: 10px;
-            font-size: 0.875rem;
-            overflow-wrap: anywhere;
-          }
-          .layout-preview-note button {
-            padding: 4px 0;
-            border: 0;
-            background: none;
-            color: inherit;
-            font: inherit;
-            text-decoration: underline;
-            cursor: pointer;
-          }
-          .add-event-button[aria-disabled='true'] {
-            cursor: default;
-            color: var(--secondary-text-color);
-          }
-        </style>
-        <div class="layout-preview-note">
-          ${
-            preview
-              ? html`<span role="status">${preview.status} ${preview.fallback ?? nothing}</span>`
-              : nothing
-          }
-          ${
-            preview?.reset
-              ? html`<button
-                  type="button"
-                  @click=${(event: MouseEvent) => {
-                    event.stopPropagation();
-                    preview.onReset(event);
-                  }}
-                >
-                  ${preview.reset}
-                </button>`
-              : nothing
-          }
-          ${
-            preview
-              ? html`<button
-                  type="button"
-                  @click=${(event: MouseEvent) => {
-                    event.stopPropagation();
-                    preview.openStartingLayout();
-                  }}
-                >
-                  ${preview.startingLayout}
-                </button>`
-              : nothing
-          }
-          ${unavailable ? html`<span>${unavailable}</span>` : nothing}
-        </div>`
-    : row;
+  if (!toolbar.previewLayout && !unavailable) return row;
+  return html`${row}${toolbar.previewNote(toolbar.previewLayout, unavailable, stopCardGesture)}`;
 }
 
 /**
