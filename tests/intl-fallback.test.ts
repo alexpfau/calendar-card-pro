@@ -425,6 +425,8 @@ function supportQuestions(file: string, source: string): string[] {
  * shows.
  */
 const OUTSIDE_THE_FALLBACK: IntlSite[] = [
+  // Matches Home Assistant's calendar state timestamps for comparison; writes nothing.
+  { file: 'src/config/config.ts', call: 'toLocaleString', locales: "'sv-SE'" },
   // Maps a country to the language spoken there, to choose how a place name is looked up.
   { file: 'src/interaction/event-map.ts', call: 'Intl.Locale', locales: '`und-${country}`' },
   // Reads a language's weekend, for the add row's This Weekend chip; writes nothing.

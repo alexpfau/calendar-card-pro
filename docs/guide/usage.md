@@ -12,14 +12,14 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
 3. **Add Calendar Card Pro**
    - Click the ➕ **Add Card** button
    - Switch to the **By card** tab, and search for `"Calendar"` or scroll to find `"Calendar Card Pro"`
-   - Select the card, and its [visual editor](/features/editor) opens
+   - Select the card to open its [visual editor](/features/editor). The preview starts with one available calendar, favoring one with a current or upcoming event
 4. **Configure with the Visual Editor**
    - Choose **Quick Setup** in the banner at the top of the editor to start from an [example card](/features/editor#quick-setup) on your own calendars. Where there is no banner, use **More → Start From an Example**
    - **Apply** sets the card up in the editor without saving it. Press Home Assistant's **Save** to put it on the dashboard, then **Done** to leave the dashboard's edit mode
    - To change the card later, edit the dashboard again and choose the card's **Edit**
 
 ::: tip Shortcut (Home Assistant 2026.6+)
-In the card picker, stay on the **By entity** tab and pick any `calendar.*` entity. Calendar Card Pro is offered under **Community**, already pointed at that calendar and previewed with its real events. Picking one puts it straight on the dashboard; choose the card's **Edit** to continue with step 4, where the card's **Calendars** list adds your other calendars, or **More → Start From an Example** builds an [Example Story](/reference/examples) on them. Nothing needs to be enabled for this. Five starting points are offered, each on the one calendar you picked:
+For layout presets, use **By entity** instead of **By card** and pick a `calendar.*` entity. Calendar Card Pro is offered under **Community**, already pointed at that calendar and previewed with its real events. Picking one puts it straight on the dashboard; choose the card's **Edit** to continue with step 4, where the card's **Calendars** list adds your other calendars, or **More → Start From an Example** builds an [Example Story](/reference/examples) on them. Nothing needs to be enabled for this. Five starting points are offered, each on the one calendar you picked:
 
 - **Calendar Card Pro - Interactive List**: the list layout, ready to page, open and add events
 - **Calendar Card Pro - Interactive Time Grid**: the same in the grid layout

@@ -794,8 +794,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.chose': 'Chose {name}. Add puts it on the card and opens its page.',
   'calendars.already': '{name} is already on the card.',
   'calendars.open': 'Open {name}',
-  'calendars.started_with':
-    'Home Assistant started this card with {name}, the first calendar it lists.',
+  'calendars.started_with': 'Home Assistant started this card with {name}.',
   'calendars.change': 'Change Calendar',
   'calendars.empty': 'No Calendars Yet',
   'calendars.empty_note': 'Add the calendars this card shows.',

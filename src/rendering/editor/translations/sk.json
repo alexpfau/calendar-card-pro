@@ -472,7 +472,7 @@
   "calendars.position": "položka {position} z {total}",
   "calendars.actions": "Akcie pre {name}",
   "calendars.add": "Pridať kalendár",
-  "calendars.started_with": "Home Assistant vytvoril túto kartu s kalendárom {name}, prvým vo svojom zozname.",
+  "calendars.started_with": "Home Assistant vytvoril túto kartu s kalendárom {name}.",
   "calendars.change": "Zmeniť kalendár",
   "calendars.pick": "Kalendár",
   "calendars.pick.helper": "Vyberte kalendár a stlačte Pridať: pridá sa na kartu a otvorí sa jeho stránka.",

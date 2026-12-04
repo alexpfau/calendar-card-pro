@@ -1074,12 +1074,6 @@ export class CalendarCardProEditor extends LitElement {
   @state() private _reviewAll = false;
   /** A card whose root options v5 split arrived, so the editor upgrades it once attached. */
   private _pendingUpgrade = false;
-  /**
-   * The calendar Home Assistant's card picker starts a new card with, the first it lists, as it
-   * was when the configuration arrived (`quick-setup.ts` › `startedWith`).
-   */
-  private _pickerCalendar?: string;
-
   @state() private _quickSetup?: QuickSetupSession;
 
   /** Split This Calendar, while it is open on an entry's page. */
@@ -1721,9 +1715,6 @@ export class CalendarCardProEditor extends LitElement {
         ((this._migration.kind === 'automatic' || this._migration.kind === 'stamp') &&
           HiddenDetails.hiddenDetails(rawConfig).length > 0);
     }
-    // Found once, where the walk over every state is not part of a render the key could skip.
-    if (!isEcho) this._pickerCalendar = QuickSetup.firstCalendar(this.hass?.states);
-
     if (!isEcho) {
       // A configuration the editor did not send ends what Undo could reach, and a grab or a drag
       // whose list it may have reordered.
@@ -9435,7 +9426,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The line, or nothing
    */
   private _renderStartedWith(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const calendar = QuickSetup.startedWith(this._rawConfig, this._pickerCalendar);
+    const calendar = QuickSetup.startedWith(this._rawConfig);
     if (calendar === undefined) return nothing;
     const [key] = this._entryKeysFor(1);
     return html`<div class="started-with" data-started-with>

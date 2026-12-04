@@ -478,7 +478,7 @@
   "calendars.position": "Eintrag {position} von {total}",
   "calendars.actions": "Aktionen für {name}",
   "calendars.add": "Kalender hinzufügen",
-  "calendars.started_with": "Home Assistant hat diese Karte mit {name} angelegt, dem ersten Kalender in seiner Liste.",
+  "calendars.started_with": "Home Assistant hat diese Karte mit {name} angelegt.",
   "calendars.change": "Kalender ändern",
   "calendars.pick": "Kalender auswählen",
   "calendars.pick.helper": "Wähle einen Kalender und tippe dann auf „Hinzufügen“: Er kommt auf die Karte, und seine Seite öffnet sich.",

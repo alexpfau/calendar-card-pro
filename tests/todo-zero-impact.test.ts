@@ -20,7 +20,9 @@
  * approved difference: the editor's comparison leaves out exactly that element, the button whose
  * `data-focus` is `add-todo-list` and what it holds, before comparing (`withoutAddTodoList`), and
  * a plant below proves any other element added beside it still fails. The records were not
- * rewritten for it. The editor's switcher line is pinned function by function in
+ * rewritten for it. The editor activity record drops one `states` read and one key enumeration
+ * per variant: the card picker's calendar is no longer looked up for an already-configured card.
+ * The editor's switcher line is pinned function by function in
  * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
  * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
  * its block at the end of this file says what it differed in on the tree before.
