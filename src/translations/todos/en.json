@@ -9,6 +9,11 @@
     "one": "{count} overdue",
     "other": "{count} overdue"
   },
+  "overdueShowMore": {
+    "one": "Show {count} more overdue",
+    "other": "Show {count} more overdue"
+  },
+  "overdueShowLess": "Show less",
   "todoCount": {
     "one": "{count} to-do",
     "other": "{count} to-dos"

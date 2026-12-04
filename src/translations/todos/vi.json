@@ -8,6 +8,10 @@
   "overdueCount": {
     "other": "{count} quá hạn"
   },
+  "overdueShowMore": {
+    "other": "Hiện thêm {count} việc quá hạn"
+  },
+  "overdueShowLess": "Thu gọn",
   "todoCount": {
     "other": "{count} việc cần làm"
   },

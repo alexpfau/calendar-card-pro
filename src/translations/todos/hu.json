@@ -9,6 +9,11 @@
     "one": "{count} lejárt",
     "other": "{count} lejárt"
   },
+  "overdueShowMore": {
+    "one": "{count} további lejárt megjelenítése",
+    "other": "{count} további lejárt megjelenítése"
+  },
+  "overdueShowLess": "Kevesebb megjelenítése",
   "todoCount": {
     "one": "{count} teendő",
     "other": "{count} teendő"

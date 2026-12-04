@@ -10,6 +10,12 @@
     "two": "{count} באיחור",
     "other": "{count} באיחור"
   },
+  "overdueShowMore": {
+    "one": "הצג עוד {count} באיחור",
+    "two": "הצג עוד {count} באיחור",
+    "other": "הצג עוד {count} באיחור"
+  },
+  "overdueShowLess": "הצג פחות",
   "todoCount": {
     "one": "{count} משימה",
     "two": "{count} משימות",

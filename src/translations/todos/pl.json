@@ -11,6 +11,13 @@
     "many": "{count} zaległych",
     "other": "{count} zaległego"
   },
+  "overdueShowMore": {
+    "one": "Pokaż jeszcze {count} zaległe",
+    "few": "Pokaż jeszcze {count} zaległe",
+    "many": "Pokaż jeszcze {count} zaległych",
+    "other": "Pokaż jeszcze {count} zaległego"
+  },
+  "overdueShowLess": "Pokaż mniej",
   "todoCount": {
     "one": "{count} zadanie",
     "few": "{count} zadania",

@@ -9,6 +9,11 @@
     "one": "{count} achterstallig",
     "other": "{count} achterstallig"
   },
+  "overdueShowMore": {
+    "one": "Nog {count} achterstallige taak tonen",
+    "other": "Nog {count} achterstallige taken tonen"
+  },
+  "overdueShowLess": "Minder tonen",
   "todoCount": {
     "one": "{count} taak",
     "other": "{count} taken"

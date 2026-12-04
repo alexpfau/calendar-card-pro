@@ -10,6 +10,12 @@
     "few": "{count} pradelstos",
     "other": "{count} pradelstų"
   },
+  "overdueShowMore": {
+    "one": "Rodyti dar {count} pradelstą",
+    "few": "Rodyti dar {count} pradelstas",
+    "other": "Rodyti dar {count} pradelstų"
+  },
+  "overdueShowLess": "Rodyti mažiau",
   "todoCount": {
     "one": "{count} užduotis",
     "few": "{count} užduotys",

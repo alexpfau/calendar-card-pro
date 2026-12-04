@@ -10,6 +10,12 @@
     "few": "{count} po termíne",
     "other": "{count} po termíne"
   },
+  "overdueShowMore": {
+    "one": "Zobraziť ďalšiu {count} po termíne",
+    "few": "Zobraziť ďalšie {count} po termíne",
+    "other": "Zobraziť ďalších {count} po termíne"
+  },
+  "overdueShowLess": "Zobraziť menej",
   "todoCount": {
     "one": "{count} úloha",
     "few": "{count} úlohy",
