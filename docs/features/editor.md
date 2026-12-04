@@ -259,12 +259,15 @@ list:
   Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
-- A new card from the **By card** picker starts with one available calendar, favoring one with
-  an event to preview. Quick Setup starts such a card with no calendar chosen, and the overview
-  names the suggested calendar under **Calendars**, with **Change Calendar** to pick another.
-  If you save without editing, the YAML may include `_ccp_picker_calendar`. It records the
-  calendar the picker suggested. You can delete the key without changing what the card shows;
-  Quick Setup will then keep that calendar selected.
+- A new card from **By card** starts with a three-day List, the toolbar, and up to three
+  color-coded calendars with current or upcoming events. If none report an event in that
+  window, the picker suggests one available calendar. Use **Change Calendar** or **Change
+  Calendars** under **Calendars** to make your own choices, or **Start From an Example**
+  to start without the suggested calendars.
+  Saving without editing may leave `_ccp_picker_calendar` in the YAML. It records which
+  calendars the picker suggested. Removing it does not change the card, but Quick Setup
+  then treats those calendars as your choices. It also keeps them selected if you add
+  `todo_lists` or `todos` in YAML, even if the marker is still there.
 
 :::
 

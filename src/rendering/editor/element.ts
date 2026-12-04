@@ -9383,17 +9383,30 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * On a fresh card, the line naming the calendar Home Assistant started it with, which nobody
-   * chose (`quick-setup.ts` › `startedWith`), with Change Calendar, which opens its entry's page
-   * at its Calendar field.
+   * On a fresh card, point to the calendars Home Assistant selected. A single one opens its
+   * Calendar field; several move focus to the list so the user can choose which to change.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
    */
   private _renderStartedWith(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const calendar = QuickSetup.startedWith(this._rawConfig);
+    const calendars = QuickSetup.startedWith(this._rawConfig);
+    const [calendar] = calendars;
     if (calendar === undefined) return nothing;
-    const [key] = this._entryKeysFor(1);
+    const [key] = this._entryKeysFor(calendars.length);
+    if (calendars.length > 1) {
+      return html`<div class="started-with" data-started-with>
+        <span>${this._string(ctx, 'calendars.started_with_multiple')}</span>
+        <button
+          type="button"
+          class="text-button"
+          data-focus="started-with"
+          @click=${() => this._focusSoon([Focus.byFocusKey(`row:${key}`)])}
+        >
+          ${this._string(ctx, 'calendars.change_multiple')}
+        </button>
+      </div>`;
+    }
     return html`<div class="started-with" data-started-with>
       <span
         >${this._string(ctx, 'calendars.started_with', { name: this._calendarName(calendar) })}</span

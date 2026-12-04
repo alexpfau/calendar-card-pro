@@ -6,14 +6,16 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
 import {
   type QuickSetupAnswers,
   answersForStory,
   buildQuickSetupConfig,
   carryTodoChoices,
   initialAnswers,
+  isFreshCard,
   opensFullSize,
+  startedWith,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
@@ -39,6 +41,29 @@ const OPENING: Record<string, unknown> = {
 const ONE_WEATHER = { 'weather.home': {}, 'calendar.anna': {} };
 
 describe('buildQuickSetupConfig', () => {
+  it('uses the story’s colors when a user chooses calendars that the picker suggested', () => {
+    const opening = pickerStarter(['calendar.anna', 'calendar.ben']);
+    const answers = initialAnswers(opening, 'family_hub', {});
+    expect(answers.calendars).toEqual([]);
+    expect(
+      buildQuickSetupConfig(opening, { ...answers, calendars: ['calendar.anna'] }).entities,
+    ).toEqual([{ entity: 'calendar.anna', accent_color: '#ff6c92' }]);
+  });
+
+  it.each([
+    ['todo_lists', ['todo.chores']],
+    ['todos', { sidebar: 'open' }],
+  ])('keeps the picker calendars after %s is added in YAML', (key, value) => {
+    const opening = { ...pickerStarter(['calendar.anna', 'calendar.ben']), [key]: value };
+    const answers = initialAnswers(opening, 'simple_agenda', {});
+    expect(isFreshCard(opening)).toBe(false);
+    expect(startedWith(opening)).toEqual([]);
+    expect(answers.calendars).toEqual(['calendar.anna', 'calendar.ben']);
+    const built = buildQuickSetupConfig(opening, answers);
+    expect(built.entities).toEqual(opening.entities);
+    expect(built[key]).toEqual(value);
+  });
+
   it('builds the Family Hub on this card’s calendars, keeping what the card does not own', () => {
     const answers = initialAnswers(OPENING, 'family_hub', ONE_WEATHER);
 
