@@ -387,7 +387,8 @@ describe('the To-dos view', () => {
     expect(tile('all')).toBe('6');
     expect(tile('completed')).toBe('');
     expect($$(card, '.todo-rail-row .todo-count').map(text)).toEqual(['4', '2']);
-
+    // A row with an overdue count puts a dot between the two (backlog item 627).
+    expect($$(card, '.todo-rail-row .todo-counts').map(text)).toEqual(['⊙ 1·4', '2']);
     await press(card, '.todo-tile[data-at="today"]');
     expect(uids(card, 'today:overdue')).toEqual(['w1']);
     expect(uids(card, 'today:anyTime')).toEqual(['b1']);

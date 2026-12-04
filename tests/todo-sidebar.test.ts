@@ -390,9 +390,11 @@ describe('the sidebar', () => {
     const route = $(card, `[data-block-key="list:${CHORES}"] h3 .todo-route`)!;
     expect(route.getAttribute('aria-label')).toBe('Chores, 6 to-dos, 1 overdue');
     expect(text(route.querySelector('.todo-list-name'))).toBe('Chores');
-    // The counts are chips after the route, not in it: the route's label already says them.
+    // The counts are chips after the route, not in it: the route's label already says them. A dot
+    // between them, so "⊙ 1 6" never reads as 16 (backlog item 627).
     const chips = $(card, `[data-block-key="list:${CHORES}"] h3 > .todo-counts`)!;
-    expect([...chips.children].map(text)).toEqual(['⊙ 1', '6']);
+    expect([...chips.children].map(text)).toEqual(['⊙ 1', '·', '6']);
+    expect(chips.querySelector('.todo-count-sep')?.getAttribute('aria-hidden')).toBe('true');
     expect(chips.getAttribute('aria-hidden')).toBe('true');
     expect(route.querySelector('.todo-counts, .todo-badge, .todo-count')).toBeNull();
     expect(
@@ -477,8 +479,8 @@ describe('the sidebar', () => {
   it('draws nothing visible until it is measured, then each list at its share', async () => {
     const card = await mount(CARD, home());
     expect($(card, '.todo-sb.unmeasured')).not.toBeNull();
-    // At its minimum until measured.
-    expect(drawn(card, `list:${CHORES}`)).toHaveLength(2);
+    // At its minimum until measured, one row by default.
+    expect(drawn(card, `list:${CHORES}`)).toHaveLength(1);
     // 400 px less two 45 px headers leaves 7 rows of 44 px, for 11; both lists are cut, and
     // their two 28 px "+N more" lines leave 5: Chores 3, Shopping 2.
     await measure(card, { height: 400 });
@@ -491,6 +493,22 @@ describe('the sidebar', () => {
     await measure(card, { height: 600 });
     expect(drawn(card, `list:${SHOPPING}`)).toHaveLength(5);
     expect($(card, '.todo-sb-block[data-block-key] .todo-sb-more')).toBeNull();
+  });
+
+  it('shows a lone hidden row in place of "+1 more", from a list that stays cut short (625)', async () => {
+    const card = await mount(CARD, home());
+    // 542 px less two 45 px headers: the fill draws Chores 5 of 6 and Shopping 4 of 5, each with
+    // "+1 more", leaving no room. Shopping gives Chores a row, whose 44 px take Chores' line and
+    // 16 px of it: Chores whole, Shopping "+2 more", the same rows with one line fewer.
+    await measure(card, { height: 542 });
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1', 'p1', 'd1']);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk', 'eggs', 'bread']);
+    expect($(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`)).toBeNull();
+    expect(text($(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`))).toBe('+2 more');
+    // Where the row is no taller than the line, under a finger, it takes the line's place.
+    await measure(card, { height: 542, more: 44 });
+    expect($$(card, '.todo-sb-block[data-block-key] .todo-sb-more')).toHaveLength(1);
+    expect($$(card, '.todo-sb-more').map(text)).not.toContain('+1 more');
   });
 
   it('says under a list cut short how many more it holds, and opens its peek from there', async () => {
@@ -1341,7 +1359,10 @@ describe('◧ and the sidebar’s life', () => {
 
   it('holds the plan its first reading made, where that reading is the one it was made with', async () => {
     const at = home();
-    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, at);
+    const card = await mount(
+      { ...CARD, view: 'list', days_to_show: 7, todos: { sidebar_min_rows: 2 } },
+      at,
+    );
     await press(card, '.todo-sb-segment[data-mode="today"]');
     await measure(card);
     await press(card, '.todos-button');
@@ -1894,6 +1915,7 @@ describe('the sidebar’s slots and geometry', () => {
     expect(counts.getAttribute('aria-hidden')).toBe('true');
     expect([...counts.children].map((child) => child.className)).toEqual([
       'todo-badge',
+      'todo-count-sep',
       'todo-count',
     ]);
     expect(board.lastElementChild?.className).toBe('todo-add-to');
@@ -2103,7 +2125,7 @@ describe('the sidebar’s slots and geometry', () => {
     // Shopping holds nothing overdue: one chip, never an empty one.
     const chips = (block: string) =>
       $$(card, `[data-block-key="${block}"] .todo-counts > *`).map((chip) => chip.className);
-    expect(chips(`list:${CHORES}`)).toEqual(['todo-badge', 'todo-count']);
+    expect(chips(`list:${CHORES}`)).toEqual(['todo-badge', 'todo-count-sep', 'todo-count']);
     expect(chips(`list:${SHOPPING}`)).toEqual(['todo-count']);
     // No chip is a button or sits in one, and none takes a pointer.
     const counts = $(card, `${head} .todo-counts`)!;
@@ -2734,9 +2756,13 @@ describe('a sidebar block’s peek', () => {
 
   it('stays open as its last hidden to-do is checked off in it, focus back on "+N more"', async () => {
     const at = home();
-    // Four to-dos, three drawn: "+1 more".
-    const card = await mount(CARD, at, 1200, { chores: CHORE_ITEMS.slice(2) });
-    await measure(card, { height: 400 });
+    // Four to-dos, three drawn: "+1 more", the fourth's 44 px row 16 px more than its line and
+    // Shopping, cut short nowhere, with no row to give it (backlog item 625).
+    const card = await mount(CARD, at, 1200, {
+      chores: CHORE_ITEMS.slice(2),
+      shopping: SHOPPING_ITEMS.slice(0, 2),
+    });
+    await measure(card, { height: 340 });
     expect(text(more(card))).toBe('+1 more');
     const anchor = more(card)!;
     const panel = await peek(card, at, `list:${CHORES}`);

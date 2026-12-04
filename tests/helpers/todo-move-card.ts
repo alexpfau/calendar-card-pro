@@ -82,10 +82,12 @@ export function home(entities: Record<string, unknown> = {}) {
 
 export type Home = ReturnType<typeof home>;
 
+/** Two rows a list at the least, which the sidebar tests here were measured for. */
 export const LIST_CARD = {
   todo_lists: [CHORES, SHOPPING, ERRANDS, REPAIRS, INBOX],
   view: 'month',
   toolbar: { show: true },
+  todos: { sidebar_min_rows: 2 },
 };
 
 let recorder: Recorder;

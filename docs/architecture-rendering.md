@@ -321,9 +321,12 @@ the card's whole body.
   a status row where a block has nothing to draw.
 - **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
   header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
-  Lists mode shares it max-min fairly, each list keeping at least `todos.sidebar_min_rows`
-  (`fillLists`); Today mode fills by priority, Overdue and Today never cut and Coming Up taking what
-  is left (`fillToday`). Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+  Both modes share it max-min fairly, each list or Today section keeping at least
+  `todos.sidebar_min_rows` (`fillLists`) and each cut short taking a "+N more" line out of the room
+  (`fillWithMore`); where the minimums do not fit, it scrolls. A block a "+1 more" would cut by one
+  row draws that row instead where the room, or a row from a block that stays cut short, holds it
+  (`showLoneRows`).
+  Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
   `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares
   what is left out to the rows, headers and gaps it drew, in whole pixels

@@ -210,7 +210,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await pressReset(editor, 'card:todos.allow_edit');
     await pressReset(editor, 'card:todos.sidebar_min_rows');
     expect(lastConfig(editor)).not.toHaveProperty('todos');
-    expect(valueOf(editor, 'card:todos.sidebar_min_rows')).toBe(2);
+    expect(valueOf(editor, 'card:todos.sidebar_min_rows')).toBe(1);
   });
 
   it('writes the sidebar’s density and text under todos:, folding each one unset to what applies (backlog item 605)', async () => {

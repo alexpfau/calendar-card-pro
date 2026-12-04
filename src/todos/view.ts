@@ -1104,11 +1104,16 @@ export function createView(
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
         </button>
         ${
-          // Its counts at the inline end beside its +, as the sidebar's headers draw them; the
-          // route's label says them, and a zero draws nothing.
+          // Its counts at the inline end beside its +, as the sidebar's headers draw them, a dot
+          // between the two (backlog item 627); the route's label says them, and a zero draws
+          // nothing.
           list.overdueCount || (list.available && list.openCount)
             ? html`<span class="todo-counts" aria-hidden="true"
                 >${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}${
+                  list.overdueCount && list.available && list.openCount
+                    ? html`<span class="todo-count-sep" aria-hidden="true">·</span>`
+                    : nothing
+                }${
                   list.available && list.openCount
                     ? html`<span class="todo-count">${list.openCount}</span>`
                     : nothing
@@ -1617,7 +1622,7 @@ export function createView(
           ${session.mark(list)}
           <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
           <span class="todo-counts" aria-hidden="true"
-            >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}<span
+            >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
               class="todo-count"
               >${list.available ? list.openCount : s.unavailable}</span
             ></span

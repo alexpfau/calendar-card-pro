@@ -89,8 +89,9 @@ export function peekWords(session: Session): PeekWords {
 
   /**
    * A header's counts, plain text at its inline end beside its +, opening nothing of their own:
-   * the overdue count in the overdue ink, then the total; none for a zero. A route's label already
-   * says them, so they are hidden from assistive technology where the header is one.
+   * the overdue count in the overdue ink, then the total, a dot between them so the two never read
+   * as one number, "⊙ 1 · 16" (backlog item 627); none for a zero. A route's label already says
+   * them, so they are hidden from assistive technology where the header is one.
    *
    * @param overdue - Its overdue to-dos
    * @param count - Its open to-dos
@@ -101,8 +102,10 @@ export function peekWords(session: Session): PeekWords {
     overdue || count
       ? html`<span class="todo-counts" aria-hidden=${reachable ? 'true' : nothing}
           >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
-            count ? html`<span class="todo-count">${count}</span>` : nothing
-          }</span
+            overdue && count
+              ? html`<span class="todo-count-sep" aria-hidden="true">·</span>`
+              : nothing
+          }${count ? html`<span class="todo-count">${count}</span>` : nothing}</span
         >`
       : nothing;
 
