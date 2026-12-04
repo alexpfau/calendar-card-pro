@@ -902,6 +902,9 @@ export const PAGES: ReadonlyArray<PageDef> = [
           // they mirror the two above (spec §18.4).
           ['card:todos.allow_edit', 'reference'],
           ['card:todos.allow_delete', 'reference'],
+          // Finest last: not what a press opens or what it may change, but how a time moves in the
+          // forms it opens, an event's and a to-do's.
+          ['actions:minute_step', A],
         ],
       },
       {

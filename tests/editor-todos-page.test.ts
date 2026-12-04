@@ -670,11 +670,12 @@ describe('Card & Header on a card with lists', () => {
   it('names the to-do lock under Taps, after the events’ own', async () => {
     const editor = await mountEditor(mixed());
     await goPage(editor, 'taps_refresh');
-    expect(drawn(group(editor, 'heading.taps')).slice(-4)).toEqual([
+    expect(drawn(group(editor, 'heading.taps')).slice(-5)).toEqual([
       'actions:allow_event_edit',
       'actions:allow_event_delete',
       '→ card:todos.allow_edit',
       '→ card:todos.allow_delete',
+      'actions:minute_step',
     ]);
   });
 
@@ -1024,11 +1025,12 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
       'Appears once the card has a calendar: Day Tap Action, Event Tap Action, Event Hold Action, Open Links in Events, Allow Editing Events, Allow Deleting Events.',
       'Appears once the card has a calendar: Refresh.',
     ]);
+    // Minute Steps stays: its to-dos' due times step by it.
     expect(
       [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-setting^="actions:"]')].map(
         (each) => each.dataset.setting,
       ),
-    ).toEqual(['actions:tap_action', 'actions:hold_action']);
+    ).toEqual(['actions:tap_action', 'actions:hold_action', 'actions:minute_step']);
 
     await goPage(editor, 'full_size');
     expect(gateLines(editor)[0]).toBe('Appears once the card has a calendar: Opens With.');

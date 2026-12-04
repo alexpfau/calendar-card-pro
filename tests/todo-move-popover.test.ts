@@ -24,6 +24,7 @@ import {
   adds,
   details,
   key,
+  lastPopoverParams,
   lines,
   removes,
   text,
@@ -99,6 +100,28 @@ describe('before Save', () => {
     await pick(CHORES);
     expect(root.querySelector('.todo-move-line')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('Twice a week');
+  });
+
+  // A step held while a time field has focus belongs to its popover (issue #1123): one ended while
+  // its field had focus, which sends no blur, must not hand its step to the next on the card.
+  it('lets a popover’s held time step go with it, so the next one steps its own time', async () => {
+    const OFF_STEP = pushed('w9', 'Feed the cat', { due: '2026-11-21T18:47:00+00:00' });
+    const { card, element, root, draw } = await details('w1', {
+      chores: [...CHORE_ITEMS, OFF_STEP],
+    });
+    const time = () => root.querySelector<HTMLInputElement>('.todo-due input[type="time"]');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:30', '300']);
+    time()!.dispatchEvent(new Event('focus'));
+    // The next to-do opened in the same popover ends this one's session; the field had no blur.
+    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-body`)!.click();
+    await draw();
+    (element as unknown as { showDialog(params: unknown): void }).showDialog(lastPopoverParams());
+    await draw();
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:47', '60']);
   });
 
   it('keeps a timed due’s day on a list of dates', async () => {

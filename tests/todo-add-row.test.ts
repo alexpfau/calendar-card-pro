@@ -635,6 +635,42 @@ describe('sending', () => {
     ]);
   });
 
+  it.each([
+    [{}, '300'],
+    [{ minute_step: 30 }, '1800'],
+  ])('steps Pick a Time…’s minutes by minute_step %j (issue #1123)', async (config, step) => {
+    const at = home();
+    const card = await onList(CHORES, at, config);
+    await open(card);
+    await choose(card, 'date', 'Tomorrow');
+    await choose(card, 'time', 'Pick a Time…');
+    expect($<HTMLInputElement>(card, '.todo-add-time')!.getAttribute('step')).toBe(step);
+    await choose(card, 'date', 'Pick a Date…');
+    expect($<HTMLInputElement>(card, '.todo-add-date')!.hasAttribute('step')).toBe(false);
+  });
+
+  it('opens Pick a Time… again on a time off the step with single-minute steps (issue #1123)', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await choose(card, 'date', 'Tomorrow');
+    await choose(card, 'time', 'Pick a Time…');
+    const time = $<HTMLInputElement>(card, '.todo-add-time')!;
+    await typeKeys(card, time, [
+      ['0', '00:00'],
+      ['9', '09:00'],
+      ['0', '09:00'],
+      ['7', '09:07'],
+    ]);
+    // Held at the step it opened with while it is typed in.
+    expect(time.getAttribute('step')).toBe('300');
+    await key(card, time, 'Enter');
+    expect(pickers(card)).toEqual(['Tomorrow', '9:07']);
+    await choose(card, 'time', 'Pick a Time…');
+    const again = $<HTMLInputElement>(card, '.todo-add-time')!;
+    expect([again.value, again.getAttribute('step')]).toEqual(['09:07', '60']);
+  });
+
   it('keeps a time typed key by key in its field until Return, never taking a part of it', async () => {
     const at = home();
     const card = await onList(CHORES, at);

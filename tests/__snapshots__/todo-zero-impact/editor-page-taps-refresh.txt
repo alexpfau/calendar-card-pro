@@ -525,6 +525,63 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "Offers Delete in an event's details, on calendars that support it."
               #text "\n            "
             #comment ""
+            #comment ""
+            <div class="setting" data-setting="actions:minute_step">
+              #text "\n              "
+              #comment "?lit$#$"
+              <div class="setting-head folds">
+                #text "\n    "
+                #comment "?lit$#$"
+                <button type="button" class="setting-text setting-toggle" data-focus="fold:actions:minute_step" data-field="actions:minute_step" aria-expanded="false" aria-label="Minute Steps, 5 minutes">
+                  #text "\n            "
+                  #comment "?lit$#$"
+                  <span class="setting-name">
+                    <span class="setting-label" lang="en">
+                      #comment "?lit$#$"
+                      #text "Minute Steps"
+                  #comment "?lit$#$"
+                  <bdi class="setting-value">
+                    #comment "?lit$#$"
+                    #text "5 minutes"
+                  #comment "?"
+                  #text "\n          "
+                #text "\n    "
+                <span class="setting-tools">
+                  #text "\n      "
+                  <span class="setting-end" aria-hidden="true">
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
+                      #text "\n  "
+                  #text "\n      "
+                  #comment "?lit$#$"
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-actions_minute_step" aria-label="About Minute Steps">
+                    #text "\n              "
+                    #comment "?lit$#$"
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                      #text "\n    "
+                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                      #text "\n  "
+                    #text "\n            "
+                  #text "\n    "
+                #text "\n    "
+                #comment "?lit$#$"
+                #text "\n    "
+                #comment "?lit$#$"
+                <span class="setting-state visually-hidden">
+                  #comment "?lit$#$"
+                  #text "Default"
+                #text "\n  "
+              #text "\n              "
+              #comment "?lit$#$"
+              #text "\n              "
+              #comment "?lit$#$"
+              <p class="hint setting-help" id="help-actions_minute_step" hidden="">
+                #comment "?lit$#$"
+                #text "The minutes a time picker offers when adding or changing events and to-dos. Any minute can still be typed."
+              #text "\n            "
+            #comment ""
             #text " "
             #comment "?lit$#$"
             #text " "

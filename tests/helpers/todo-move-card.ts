@@ -254,5 +254,8 @@ export async function details(
   return { at, card, element, root, draw, pick, press, button, type, listState };
 }
 
+/** What the card handed the last popover it asked for. */
+export const lastPopoverParams = (): unknown => requests[requests.length - 1].dialogParams;
+
 /** The lines under the List row. */
 export const lines = (root: ShadowRoot) => text(root.querySelector('.todo-move-line'));
