@@ -5,6 +5,8 @@
  * lists never asks for it.
  */
 
+import { resolve } from 'node:path';
+
 import { css, html, nothing, svg } from 'lit';
 import { Directive, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -69,26 +71,43 @@ let url = 0;
 /** A URL no other test has loaded, since loads are kept for the page. */
 const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url += 1)}`;
 
+const REPO = resolve(__dirname, '..');
+
 /**
  * The kit's contract, by kit version: every declaration `src/todos/kit.ts` holds or reaches
  * through a type of this repository's own, as the type checker reads it (`helpers/kit-shape.ts`).
  * A change to it is a new kit version, so that a card and a `todos.js` built on either side of it
  * refuse each other rather than one calling what the other lacks (backlog item 675): raise
  * `KIT_VERSION` and add its entry here.
+ *
+ * An entry holds the readings of its contract, each the hash a reader of it produced, and a
+ * reading is only ever appended: a written one never changes, so that a contract that changed
+ * under a version cannot be hidden by rewriting its entry (backlog item 677). A new reading is
+ * for a new reader, not a new contract: the TypeScript the repository builds with, or a change to
+ * how `helpers/kit-shape.ts` reads. `node scripts/kit-shape.mjs <base>` reads the contract of an
+ * earlier commit with the reader in this tree, so that the two can be compared and the new
+ * reading recorded as one of the same contract. A reading no reader produces any more stays as
+ * the record of what it was.
  */
-const KIT_SHAPES: Readonly<Record<number, string>> = {
-  32: '6264cb4f2989ec10',
-  33: '7cc1514290b720f8',
+const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
+  32: ['6264cb4f2989ec10'],
+  // The first is the printer's text of each declaration, hashed, as 32's is; the second is each
+  // declaration's tree. The kit was the same at v7.0.0-beta.1 under both.
+  33: ['7cc1514290b720f8', 'e433ee4b954fffd6'],
 };
 
 describe('the kit version', () => {
   it('is raised with every change to the kit’s contract, each version’s shape its own', () => {
+    const shape = kitShape(REPO);
     expect(
       KIT_SHAPES[KIT_VERSION],
-      `The kit's contract changed under KIT_VERSION ${KIT_VERSION}. Raise KIT_VERSION and add ` +
-        'its shape to KIT_SHAPES; never change an entry already written.',
-    ).toBe(kitShape());
-    const shapes = Object.values(KIT_SHAPES);
+      `The kit's contract reads ${shape} under KIT_VERSION ${KIT_VERSION}. If it changed, raise ` +
+        'KIT_VERSION and add its entry to KIT_SHAPES. If it did not, and only how it is read ' +
+        'did (TypeScript, or helpers/kit-shape.ts), read the commit before with `node ' +
+        'scripts/kit-shape.mjs <base>`: where that reads the same, append this reading to the ' +
+        'version’s entry. Never change a reading already written.',
+    ).toContain(shape);
+    const shapes = Object.values(KIT_SHAPES).flat();
     expect(new Set(shapes).size).toBe(shapes.length);
   });
 });

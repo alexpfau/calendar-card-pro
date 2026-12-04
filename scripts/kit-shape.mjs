@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+/**
+ * Reads the kit's contract of an earlier commit with the reader in this tree, so a change of
+ * toolchain can be told from a change of contract (backlog item 677).
+ *
+ * `tests/todos-bundle.test.ts` records the hash of the contract `src/todos/kit.ts` promises, per
+ * kit version, and never changes a hash once it is written. The hash is the reader's: it moves
+ * with TypeScript, or with `tests/helpers/kit-shape.ts`, as well as with the contract. Where a
+ * change of either moves it, this reads the contract at a base commit the same way, so the two
+ * hashes are comparable. The same hash means the toolchain moved and the contract did not, and the
+ * new hash is appended to the version's entry as one more reading; a different one lists the
+ * declarations that differ, and the contract changed, which is a new kit version.
+ *
+ * Run with `node scripts/kit-shape.mjs [<base>]`: a commit, branch or tag. With none, it prints
+ * this tree's hash alone. Exits 1 where the base reads differently.
+ */
+
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { build } from 'esbuild';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * Bundles the reader and returns it, TypeScript left as the repository's own.
+ *
+ * @returns The reader's `kitContract` and `kitShape`
+ */
+async function loadReader() {
+  const result = await build({
+    entryPoints: [join(root, 'tests/helpers/kit-shape.ts')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'es2022',
+    external: ['typescript'],
+    logLevel: 'silent',
+  });
+  // Beside the repository's modules, so that `typescript` resolves from its own `node_modules`.
+  const cache = join(root, 'node_modules/.cache/kit-shape');
+  mkdirSync(cache, { recursive: true });
+  const file = join(cache, `reader-${process.pid}.mjs`);
+  writeFileSync(file, result.outputFiles[0].text);
+  try {
+    return await import(pathToFileURL(file).href);
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
+
+/**
+ * Extracts the sources of a commit into a folder of its own, with this tree's `node_modules`.
+ *
+ * @param ref - The commit, branch or tag
+ * @returns The folder
+ */
+function checkout(ref) {
+  const archive = execFileSync('git', ['archive', ref, 'src', 'tsconfig.json'], {
+    cwd: root,
+    maxBuffer: 1 << 28,
+  });
+  const folder = mkdtempSync(join(tmpdir(), 'kit-shape-'));
+  execFileSync('tar', ['-x', '-C', folder], { input: archive });
+  symlinkSync(join(root, 'node_modules'), join(folder, 'node_modules'));
+  return folder;
+}
+
+const digest = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+
+const reader = await loadReader();
+const base = process.argv[2];
+const here = reader.kitShape(root);
+console.log(`this tree  ${here}`);
+if (base) {
+  let folder;
+  try {
+    folder = checkout(base);
+    const there = reader.kitShape(folder);
+    console.log(`${base}  ${there}`);
+    if (there === here) {
+      console.log(
+        'The same contract under this reader. If the recorded hash moved, append\n' +
+          `'${here}' to its entry in KIT_SHAPES in tests/todos-bundle.test.ts.`,
+      );
+    } else {
+      const ours = new Map(reader.kitContract(root));
+      const theirs = new Map(reader.kitContract(folder));
+      console.log('A different contract. The declarations that differ:');
+      for (const key of [...new Set([...ours.keys(), ...theirs.keys()])].sort()) {
+        if (!theirs.has(key)) console.log(`  added    ${key}`);
+        else if (!ours.has(key)) console.log(`  removed  ${key}`);
+        else if (digest(ours.get(key)) !== digest(theirs.get(key)))
+          console.log(`  changed  ${key}`);
+      }
+      process.exitCode = 1;
+    }
+  } finally {
+    if (folder) rmSync(folder, { recursive: true, force: true });
+  }
+}

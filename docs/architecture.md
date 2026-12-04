@@ -398,7 +398,11 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   raises `KIT_VERSION`: `tests/todos-bundle.test.ts` records, for each version (`KIT_SHAPES`), the
   declarations `todos/kit.ts` holds or reaches through a type of the repository's own, as the type
   checker reads them (`tests/helpers/kit-shape.ts`), and fails where they changed under the same
-  number. It stops at the types each side takes from outside, the YAML as written and Home
+  number. What it hashes is each declaration's tree, its node kinds and names, and not TypeScript's
+  printed text of it, so a new TypeScript moves nothing unless it reads a type differently. An
+  entry holds readings, each only ever appended: where the toolchain moves the hash with no change
+  to the contract, `node scripts/kit-shape.mjs <base>` reads an earlier commit with this tree's
+  reader, and the same hash there means a new reading to append. It stops at the types each side takes from outside, the YAML as written and Home
   Assistant's objects (`OUT_OF_CONTRACT`), so a new option raises nothing. Comments, bodies,
   import order, quote style and the words of a strings file are not part of it either.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists

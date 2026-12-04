@@ -1,10 +1,17 @@
 /**
  * The kit's contract as the type checker sees it (backlog item 675): every declaration in
  * `src/todos/kit.ts`, and every declaration of this repository's own that one reaches through a
- * type, written or inferred, printed without comments, bodies, initializers or private members,
+ * type, written or inferred, stripped of comments, bodies, initializers and private members,
  * sorted by file and name, and hashed. The walk stops at the types each side takes from outside
  * (`OUT_OF_CONTRACT`), except for the members a `Pick` or an indexed access takes from one, which
  * are in it alone. Lit's and the standard library's own types are not followed.
+ *
+ * What is hashed is the stripped declaration as a tree, its node kinds and names (`treeOf`), and
+ * never TypeScript's printed text of it, so a new printer, or another quote or line break, moves
+ * nothing (backlog item 677). What can still move it is the checker's own reading: the text of an
+ * inferred type, and the declarations it reaches. When a toolchain change does move it, the
+ * contract has not changed, and `scripts/kit-shape.mjs` proves that rather than assumes it; see
+ * `KIT_SHAPES` in `tests/todos-bundle.test.ts` for what to record.
  */
 
 import { createHash } from 'node:crypto';
@@ -12,8 +19,8 @@ import { relative, resolve } from 'node:path';
 
 import ts from 'typescript';
 
-const ROOT = resolve(__dirname, '../..');
-const KIT = resolve(ROOT, 'src/todos/kit.ts');
+/** The repository the walk reads: its `src/`, `tsconfig.json` and, for the kit, `src/todos/kit.ts`. */
+let root = '';
 
 /**
  * Types each bundle takes from outside rather than from the other: the configuration as the user
@@ -38,13 +45,13 @@ export const OUT_OF_CONTRACT: ReadonlySet<string> = new Set([
 /** Whether a declaration is the repository's own, and so part of the contract. */
 function ours(node: ts.Node): boolean {
   const file = node.getSourceFile().fileName;
-  return file.startsWith(resolve(ROOT, 'src')) && !file.includes('node_modules');
+  return file.startsWith(resolve(root, 'src')) && !file.includes('node_modules');
 }
 
 /** The name a declaration is sorted by: its file, then its own name. */
 function keyOf(node: ts.Declaration): string {
   const name = ts.getNameOfDeclaration(node);
-  const file = relative(ROOT, node.getSourceFile().fileName).split('\\').join('/');
+  const file = relative(root, node.getSourceFile().fileName).split('\\').join('/');
   // A member, reached alone through a `Pick` of a type outside the contract, by its type's name.
   const owner =
     ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)
@@ -91,10 +98,12 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
     );
   }
   if (ts.isVariableDeclaration(node)) {
-    const type = checker.typeToString(
-      checker.getTypeAtLocation(node.name),
-      undefined,
-      ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
+    const type = typeText(
+      checker.typeToString(
+        checker.getTypeAtLocation(node.name),
+        undefined,
+        ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
+      ),
     );
     return f.createTypeAliasDeclaration(
       undefined,
@@ -151,10 +160,12 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
           const type =
             member.type ??
             f.createTypeReferenceNode(
-              checker.typeToString(
-                checker.getTypeAtLocation(member),
-                undefined,
-                ts.TypeFormatFlags.NoTruncation,
+              typeText(
+                checker.typeToString(
+                  checker.getTypeAtLocation(member),
+                  undefined,
+                  ts.TypeFormatFlags.NoTruncation,
+                ),
               ),
             );
           return f.updatePropertyDeclaration(
@@ -187,7 +198,7 @@ function jsonShape(node: ts.Node | undefined): string {
   if (ts.isObjectLiteralExpression(node)) {
     const members = node.properties.map((property) =>
       ts.isPropertyAssignment(property)
-        ? `${property.name.getText().replace(/"/g, "'")}: ${jsonShape(property.initializer)}`
+        ? `${ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? property.name.text : property.name.getText()}: ${jsonShape(property.initializer)}`
         : '?',
     );
     return `{ ${members.join('; ')} }`;
@@ -317,21 +328,68 @@ function reachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
   return found;
 }
 
+/** A type as the checker writes it, with the spacing the checker chooses taken out. */
+function typeText(text: string): string {
+  return text.replace(/\s+/g, ' ').replace(/ ?([^\w$ ]) ?/g, '$1');
+}
+
+/** The name of each node kind, by number: not a marker such as `FirstTypeNode` that shares one. */
+const KIND_NAMES: ReadonlyMap<number, string> = new Map(
+  Object.entries(ts.SyntaxKind)
+    .filter(([name, kind]) => typeof kind === 'number' && !/^(First|Last|Count)/.test(name))
+    .map(([name, kind]): [number, string] => [kind as number, name])
+    .reverse(),
+);
+
 /**
- * The kit's contract: each declaration reached, printed as it promises, by key.
- *
- * @returns The printed declarations, sorted by file and name
+ * A node as the tree it is: each node's kind, the text of an identifier or a literal, and its
+ * children, and nothing a printer decides, such as a quote, a line break or a separator.
  */
-export function kitContract(): Array<[string, string]> {
+function treeOf(node: ts.Node): string {
+  const children: string[] = [];
+  ts.forEachChild(node, (child) => {
+    if (!KIND_NAMES.get(child.kind)?.startsWith('JSDoc')) children.push(treeOf(child));
+  });
+  // Every node that carries text: names, literals, and the parts of a template, such as a
+  // template literal type's `a-` in `a-${string}`. A source file is not a declaration's part.
+  const own = (node as { text?: unknown }).text;
+  const text = typeof own === 'string' && !ts.isSourceFile(node) ? JSON.stringify(own) : '';
+  // What a node says without a child to say it: `keyof` or `readonly` before a type, `typeof`
+  // before an import type, a type-only import, `const` against `let`, a prefix operator.
+  const says: string[] = [];
+  const scalar = node as unknown as {
+    operator?: unknown;
+    isTypeOf?: unknown;
+    isTypeOnly?: unknown;
+  };
+  if (typeof scalar.operator === 'number') says.push(KIND_NAMES.get(scalar.operator) ?? '');
+  if (scalar.isTypeOf) says.push('typeof');
+  if (scalar.isTypeOnly) says.push('type');
+  if (ts.isVariableDeclarationList(node)) {
+    says.push(
+      node.flags & ts.NodeFlags.Const ? 'const' : node.flags & ts.NodeFlags.Let ? 'let' : 'var',
+    );
+  }
+  return `${KIND_NAMES.get(node.kind) ?? node.kind}${says.length ? `<${says.join(' ')}>` : ''}${text}${children.length ? `[${children.join(',')}]` : ''}`;
+}
+
+/**
+ * The kit's contract: each declaration reached, as the tree of what it promises, by key.
+ *
+ * @param from - The repository to read: its `src/`, and `tsconfig.json` beside it
+ * @returns The declarations' trees, sorted by file and name
+ */
+export function kitContract(from: string): Array<[string, string]> {
+  root = resolve(from);
+  const kitFile = resolve(root, 'src/todos/kit.ts');
   const config = ts.getParsedCommandLineOfConfigFile(
-    resolve(ROOT, 'tsconfig.json'),
+    resolve(root, 'tsconfig.json'),
     {},
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
   );
-  const program = ts.createProgram([KIT], { ...config!.options, noEmit: true });
+  const program = ts.createProgram([kitFile], { ...config!.options, noEmit: true });
   const checker = program.getTypeChecker();
-  const kit = program.getSourceFile(KIT)!;
-  const printer = ts.createPrinter({ removeComments: true });
+  const kit = program.getSourceFile(kitFile)!;
 
   const seen = new Set<ts.Node>();
   const queue: ts.Node[] = [];
@@ -346,21 +404,17 @@ export function kitContract(): Array<[string, string]> {
       );
     } else queue.push(statement);
   }
-  const printed = new Map<string, string[]>();
+  const trees = new Map<string, string[]>();
   while (queue.length) {
     const node = queue.shift()!;
     if (seen.has(node)) continue;
     seen.add(node);
     if (OUT_OF_CONTRACT.has(keyOf(node as ts.Declaration))) continue;
-    const text = printer
-      .printNode(ts.EmitHint.Unspecified, signatureOf(node, checker), node.getSourceFile())
-      // A quote is a style, not a contract.
-      .replace(/"([^"'\\\n]*)"/g, "'$1'");
     const key = keyOf(node as ts.Declaration);
-    printed.set(key, [...(printed.get(key) ?? []), text]);
+    trees.set(key, [...(trees.get(key) ?? []), treeOf(signatureOf(node, checker))]);
     queue.push(...reachedFrom(node, checker));
   }
-  return [...printed]
+  return [...trees]
     .map(([key, texts]): [string, string] => [key, texts.sort().join('\n')])
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -368,10 +422,11 @@ export function kitContract(): Array<[string, string]> {
 /**
  * The kit's contract, hashed.
  *
+ * @param from - The repository to read
  * @returns The first 16 hex digits of its SHA-256
  */
-export function kitShape(): string {
-  const text = kitContract()
+export function kitShape(from: string): string {
+  const text = kitContract(from)
     .map(([key, body]) => `${key}\n${body}`)
     .join('\n\n');
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
