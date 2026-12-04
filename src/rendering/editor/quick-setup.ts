@@ -95,17 +95,18 @@ const TODO_KEYS: ReadonlyArray<string> = ['todo_lists', 'todos'];
 const STUB_DAYS = Config.getStubConfig({}).days_to_show;
 
 /**
- * Whether a card is fresh, so the overview offers Quick Setup's banner: at most one calendar,
- * no layout block, no to-do list or to-do setting, and nothing stored beyond what the card
- * picker's stub writes (`type`, `entities`, `days_to_show`, `config_version`, and its
- * metadata), besides keys the card does not own, which Home Assistant or the user add
- * (`grid_options`, `visibility`).
- * A day count other than the stub's was chosen by someone, so that card is theirs.
+ * Whether the overview offers Quick Setup's banner: the intact picker starter, or a plain
+ * card with at most one calendar and no saved choices beyond the default day count.
  *
  * @param raw - Configuration as the YAML holds it
  * @returns `true` for a fresh card
  */
 export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
+  if (Array.isArray(raw[Config.PICKER_CALENDAR_KEY])) return pickerCalendars(raw).length > 0;
+  return isPlainFreshCard(raw);
+}
+
+function isPlainFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
   if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== STUB_DAYS) return false;
@@ -116,21 +117,47 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
 }
 
 /**
- * The calendar Home Assistant's card picker started a fresh card with, while that is all the card
+ * The calendars Home Assistant's card picker started a fresh card with, while that is all the card
  * holds: the picker's stub (`getStubConfig`) chooses a calendar so the card's preview has
  * something to draw. Only the By card stub records the choice; a By entity suggestion or
  * handwritten config can have the same calendar but the user chose it. The recorded choice
  * stays stable as events come and go.
  *
  * @param raw - Configuration as the YAML holds it
- * @returns The calendar's entity id, or `undefined`
+ * @returns The picker-selected entity IDs, or an empty list for user selections
  */
-export function startedWith(raw: Readonly<Record<string, unknown>>): string | undefined {
-  if (!isFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
-    return undefined;
+export function startedWith(raw: Readonly<Record<string, unknown>>): readonly string[] {
+  if (Array.isArray(raw[Config.PICKER_CALENDAR_KEY])) return pickerCalendars(raw);
+  if (!isPlainFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
+    return [];
   }
   const [only] = raw.entities as unknown[];
-  return typeof only === 'string' && only === raw[Config.PICKER_CALENDAR_KEY] ? only : undefined;
+  return typeof only === 'string' && only === raw[Config.PICKER_CALENDAR_KEY] ? [only] : [];
+}
+
+function pickerCalendars(raw: Readonly<Record<string, unknown>>): readonly string[] {
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return [];
+  const ids = raw[Config.PICKER_CALENDAR_KEY];
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 3 ||
+    !ids.every((id): id is string => typeof id === 'string' && /^calendar\.[^.]+$/.test(id)) ||
+    new Set(ids).size !== ids.length
+  ) {
+    return [];
+  }
+  const expected = Config.pickerStarter(ids);
+  if (
+    !Object.keys(expected).every(
+      (key) =>
+        key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
+    ) ||
+    !Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key))
+  ) {
+    return [];
+  }
+  return ids;
 }
 
 /**
@@ -150,7 +177,7 @@ export function calendarsOf(config: Readonly<Record<string, unknown>>): string[]
 /**
  * A story's starting answers for a card.
  *
- * The title and calendars come from the card, except the calendar a fresh card was started with
+ * The title and calendars come from the card, except the calendars a fresh card was started with
  * (`startedWith`), which nobody chose and is left for the user to choose. The weather entity is
  * the card's own, else for a story that shows weather the home's only one, else none. The
  * toolbar and the taps come from the story.
@@ -173,7 +200,7 @@ export function initialAnswers(
   return {
     story: storyId,
     title: textOf(opening.title) || textOf(shell.title),
-    calendars: startedWith(opening) === undefined ? calendarsOf(opening) : [],
+    calendars: startedWith(opening).length ? [] : calendarsOf(opening),
     weather: textOf(ownWeather) || (storyWeather ? (Config.findWeatherEntity(states) ?? '') : ''),
     toolbar: Helpers.isConfigBlock(shell.toolbar) && shell.toolbar.show === true,
     // A story that names no event tap opens events, as every card does by default.
@@ -433,6 +460,7 @@ function blocksOf(
   config: Readonly<Record<string, unknown>>,
   calendar: string,
 ): Array<string | Types.EntityConfig> {
+  if (startedWith(config).includes(calendar)) return [];
   const entries = Array.isArray(config.entities) ? config.entities : [];
   return (entries as Array<string | Types.EntityConfig>).filter(
     (entry) => Synthetic.entityIdOf(entry) === calendar,

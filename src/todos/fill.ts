@@ -1,7 +1,9 @@
 /**
  * How many rows each block of the sidebar draws (spec §6.6, R2-2): no fixed cap, the rows filling
- * the room the sidebar has. Both modes share the room max-min fairly with a minimum per block, so
+ * the room the sidebar has. Both modes share the room max-min fairly with a floor per block, so
  * a short list or section takes only what it holds and the rest goes to those that hold more.
+ * Lists mode's floor and Overdue's and Coming Up's in Today mode are `sidebar_min_rows`; Today
+ * keeps every row it holds (`todayFloors`, backlog item 595).
  *
  * Pure: the sidebar measures the room and hands it here, never measuring the rows being planned.
  */
@@ -60,26 +62,73 @@ export function fillLists(
   fits: number,
   over: boolean,
 ): Fill {
+  return fillFloors(
+    held,
+    held.map((count) => Math.min(minimum, count)),
+    fits,
+    over,
+  );
+}
+
+/**
+ * Today mode's floors (backlog item 595): Today keeps every row, so no height ever cuts it, and
+ * comes first; Overdue and Coming Up each keep `sidebar_min_rows`, as a list does in Lists mode.
+ * Each keeps no more than it holds.
+ *
+ * @param keys - Each block's key, in order: `overdue`, `today`, `coming`
+ * @param held - Each block's item rows, in order
+ * @param minimum - `todos.sidebar_min_rows`
+ * @returns Each block's floor
+ */
+export function todayFloors(
+  keys: ReadonlyArray<string>,
+  held: ReadonlyArray<number>,
+  minimum: number,
+): number[] {
+  return keys.map((key, at) => (key === 'today' ? held[at] : Math.min(held[at], minimum)));
+}
+
+/**
+ * The max-min fair share above a floor per block: every block keeps its floor or all it holds, the
+ * rows left raise the blocks below a common level to it, as evenly as whole rows allow, and
+ * leftovers go to the earliest block at that level. A block whose floor is above the level keeps
+ * its floor and takes nothing more. Everything fitting, every block draws everything; the floors
+ * not fitting, every block draws its floor, nothing more, and the sidebar scrolls.
+ *
+ * @param held - Each block's item rows, in order
+ * @param floors - Each block's floor, no more than it holds
+ * @param fits - The item rows that fit
+ * @param over - Whether the fixed chrome alone overflows
+ * @returns Each block's rows
+ */
+export function fillFloors(
+  held: ReadonlyArray<number>,
+  floors: ReadonlyArray<number>,
+  fits: number,
+  over: boolean,
+): Fill {
   if (held.length === 0) return { rows: [], scrolls: over };
   const total = held.reduce((sum, count) => sum + count, 0);
   if (total <= fits) return { rows: [...held], scrolls: over };
-  const floors = held.map((count) => Math.min(minimum, count));
-  if (floors.reduce((sum, count) => sum + count, 0) > fits) return { rows: floors, scrolls: true };
-  const share = (level: number) => held.reduce((sum, count) => sum + Math.min(count, level), 0);
+  if (floors.reduce((sum, count) => sum + count, 0) > fits)
+    return { rows: [...floors], scrolls: true };
+  const at = (level: number) =>
+    held.map((count, block) => Math.max(floors[block], Math.min(count, level)));
+  const share = (level: number) => at(level).reduce((sum, count) => sum + count, 0);
   // The largest level the room allows. It exists and is below the largest block, since the floors
   // fit and everything does not.
-  let low = minimum;
+  let low = 0;
   let high = Math.max(...held);
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
     if (share(middle) <= fits) low = middle;
     else high = middle - 1;
   }
-  const rows = held.map((count) => Math.min(count, low));
+  const rows = at(low);
   let spare = fits - share(low);
-  for (let at = 0; at < rows.length && spare > 0; at += 1) {
-    if (held[at] > rows[at]) {
-      rows[at] += 1;
+  for (let block = 0; block < rows.length && spare > 0; block += 1) {
+    if (rows[block] === low && held[block] > low) {
+      rows[block] += 1;
       spare -= 1;
     }
   }
@@ -130,7 +179,8 @@ export function fillWithMore(
  * @param spare - The room the fill left, its "+N more" lines already taken out
  * @param row - An item row's height
  * @param line - A "+N more" line's height
- * @param least - The rows a block keeps at the least, where it holds them
+ * @param least - The rows a block keeps at the least, where it holds them: one for every block, or
+ *   each block's own, as Today mode's floors (backlog item 595)
  * @returns Each block's rows
  */
 export function showLoneRows(
@@ -139,8 +189,9 @@ export function showLoneRows(
   spare: number,
   row: number,
   line: number,
-  least: number,
+  least: number | ReadonlyArray<number>,
 ): number[] {
+  const floor = (at: number) => (typeof least === 'number' ? least : least[at]);
   const shown = [...rows];
   let left = spare;
   const lone = (at: number) => held[at] - shown[at] === 1;
@@ -156,7 +207,7 @@ export function showLoneRows(
         // by two, so those come last.
         let donor = -1;
         for (let other = shown.length - 1; other >= 0; other -= 1) {
-          if (other === at || shown[other] <= least || shown[other] >= held[other]) continue;
+          if (other === at || shown[other] <= floor(other) || shown[other] >= held[other]) continue;
           const hidden = held[other] - shown[other];
           if (donor < 0 || hidden > held[donor] - shown[donor]) donor = other;
         }

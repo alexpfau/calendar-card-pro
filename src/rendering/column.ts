@@ -112,6 +112,17 @@ function resolveSeparator(
 }
 
 /**
+ * The widest line a lane's start can stand beside, as a CSS length (`ViewConfig.columnRuleWidths`).
+ *
+ * @param config - Card configuration, already resolved for the column view
+ * @returns The length
+ */
+function columnRuleWidth(config: Types.Config): string {
+  const widths = [...new Set(ViewConfig.columnRuleWidths(config))];
+  return widths.length === 1 ? widths[0] : `max(${widths.join(', ')})`;
+}
+
+/**
  * Render one vertical rule, centered in the gutter to the inline-start of a column.
  *
  * The separator overlays the column's grid cell and is pulled into the gutter, so
@@ -597,7 +608,15 @@ export function renderColumnGroupedEvents(
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
         ...(lanes
-          ? { '--calendar-card-column-gap': gutter, ...LaneRender.laneRuleProperties(config) }
+          ? {
+              '--calendar-card-column-gap': gutter,
+              ...LaneRender.laneRuleProperties(config),
+              // The widest line a lane's start can stand beside, which the to-do stylesheet keeps
+              // a ring clear of (`ViewConfig.columnRuleWidths`).
+              ...(config._todoDays && {
+                '--todo-day-rule-width': columnRuleWidth(config),
+              }),
+            }
           : {}),
       })}
       .calendarCardDaySlot=${Activation.COLUMNS_AMONG_CHILDREN}

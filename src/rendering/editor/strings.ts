@@ -181,12 +181,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // On a layout's page and its topics while the preview draws another layout than the card opens
   // in. Nothing is saved by it.
   'settings_for.preview': 'Preview shows {layout} · The card opens in {displayed}',
-  'layout_preview.add_unavailable': 'Add is unavailable in preview',
-  'layout_preview.start_stays': 'Starting layout stays {layout}.',
-  'layout_preview.fallback':
-    '{layout} cannot show every day in this preview. List keeps all days visible.',
-  'layout_preview.reset': 'Reset preview',
-  'layout_preview.starting_layout': 'Change Starting Layout',
   // The overview: Whole Card's frame, then Layouts.
   'overview.whole_card': 'Whole Card',
   'overview.whole_card.hint': 'The same in every layout.',
@@ -796,7 +790,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.already': '{name} is already on the card.',
   'calendars.open': 'Open {name}',
   'calendars.started_with': 'Home Assistant started this card with {name}.',
+  'calendars.started_with_multiple': 'Home Assistant selected the calendars below.',
   'calendars.change': 'Change Calendar',
+  'calendars.change_multiple': 'Change Calendars',
   'calendars.empty': 'No Calendars Yet',
   'calendars.empty_note': 'Add the calendars this card shows.',
   'calendars.filter': 'Filter Calendars',

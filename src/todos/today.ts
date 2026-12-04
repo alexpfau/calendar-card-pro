@@ -11,6 +11,12 @@
 
 import { type Kept, type Model, type RowModel, todayRows } from './model';
 
+/**
+ * The overdue rows Today's Overdue starts folded to while today holds to-dos of its own (backlog
+ * item 595), so the day's own sections reach the first screen.
+ */
+export const OVERDUE_ROWS = 3;
+
 /** A part of today. */
 export type Period = 'morning' | 'afternoon' | 'tonight';
 

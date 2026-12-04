@@ -160,6 +160,11 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
    👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js)
    and [editor.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/editor.js)
 
+   If your card or Home Assistant is in any language but English, also download the card's file
+   for that language from the
+   [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
+   `calendar-card-pro-de.js` for German. Without it, the card is in English.
+
    If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
    Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
@@ -172,11 +177,12 @@ On Home Assistant 2026.10 or earlier, install the card through **[HACS (Home Ass
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
    Assistant once; it serves that folder only if it was there at startup.
 
-   The card is `calendar-card-pro.js`, and its visual editor is `editor.js`, plus a file per
-   editor language; to-do lists are `todos.js`. All of them must sit in the same folder, and
-   `calendar-card-pro.js` is the only one you name as a resource — the card loads the editor
-   itself, when you open it, the editor loads its language, and a card with to-do lists loads
-   `todos.js`. Without a language's file the editor opens in English.
+   The card is `calendar-card-pro.js`, plus a file per card language, and its visual editor is
+   `editor.js`, plus a file per editor language; to-do lists are `todos.js`. All of them must sit
+   in the same folder, and `calendar-card-pro.js` is the only one you name as a resource — the
+   card loads its language and, when you open it, the editor itself, the editor loads its
+   language, and a card with to-do lists loads `todos.js`. Without a language's file the card
+   draws in English and the editor opens in English.
    Use a subfolder rather than `/config/www/` directly: that folder is shared by every
    hand-installed card, and `editor.js` is a common enough name that another file can take
    it. The Marketplace and HACS do all of this for you, which is why they are the recommended route.

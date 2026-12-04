@@ -8,6 +8,10 @@
   "overdueCount": {
     "other": "เลยกำหนด {count} รายการ"
   },
+  "overdueShowMore": {
+    "other": "แสดงรายการเลยกำหนดอีก {count} รายการ"
+  },
+  "overdueShowLess": "แสดงน้อยลง",
   "todoCount": {
     "other": "สิ่งที่ต้องทำ {count} รายการ"
   },

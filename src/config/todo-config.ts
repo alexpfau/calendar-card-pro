@@ -147,6 +147,50 @@ export function listsOnCalendarDays(value: unknown): boolean {
 }
 
 /**
+ * The largest scale a to-do is drawn at on the calendar days: the `text_scale` of the first entry of
+ * the calendar each list that shows there links (`link_calendar`), 1 for a list that links none.
+ * A ring is drawn at its list's scale, so the largest one is what a lane reserves room for
+ * (`ViewConfig.laneStartRoomPx`).
+ *
+ * @param value - `todo_lists` as written, or a full-size card's opener's lists, resolved
+ * @param entities - The card's calendars, normalized
+ * @param resolved - Whether `value` is resolved lists, which link as the opener read them
+ *   (`linked`) rather than as written (`link_calendar`)
+ * @returns The scale, 1 where no list is scaled
+ */
+export function calendarDayScale(
+  value: unknown,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+  resolved = false,
+): number {
+  const seen = new Set<string>();
+  let largest = 0;
+  for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
+    const id: unknown = isConfigBlock(item) ? item.entity : item;
+    if (!isTodoListId(id) || seen.has(id)) continue;
+    seen.add(id);
+    if (isConfigBlock(item) && item.show_in_calendar === false) continue;
+    const written = isConfigBlock(item) ? item[resolved ? 'linked' : 'link_calendar'] : undefined;
+    const link = resolved
+      ? isConfigBlock(written) && typeof written.entity === 'string'
+        ? written.entity
+        : ''
+      : typeof written === 'string'
+        ? written.trim()
+        : '';
+    const entry = CALENDAR_ID.test(link)
+      ? (entities ?? []).find((each) => (typeof each === 'string' ? each : each?.entity) === link)
+      : undefined;
+    const scale = typeof entry === 'object' ? entry?.text_scale : undefined;
+    largest = Math.max(
+      largest,
+      typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1,
+    );
+  }
+  return largest || 1;
+}
+
+/**
  * The one record every to-do reader uses, once per configuration.
  *
  * Whether the YAML writes `toolbar.view_switcher_layouts` cannot be read from the merged

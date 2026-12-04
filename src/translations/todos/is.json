@@ -9,6 +9,11 @@
     "one": "{count} á eftir áætlun",
     "other": "{count} á eftir áætlun"
   },
+  "overdueShowMore": {
+    "one": "Sýna {count} í viðbót á eftir áætlun",
+    "other": "Sýna {count} í viðbót á eftir áætlun"
+  },
+  "overdueShowLess": "Sýna færri",
   "todoCount": {
     "one": "{count} verkefni",
     "other": "{count} verkefni"

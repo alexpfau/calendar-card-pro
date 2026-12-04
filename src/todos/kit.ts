@@ -78,6 +78,14 @@ export interface TodoKit {
   /** The card's own strings in a language (`translations/localize.ts` › `getTranslations`). */
   translations(language: string): Translations;
   /**
+   * A loaded language's to-do table, unread, from the card's language file
+   * (`translations/card-language-files.ts` › `todoLanguageTable`): `todos.js` checks it against its
+   * own keys (`todos/strings.ts`). `undefined` in English, and while none has loaded.
+   */
+  todoLanguage(language: string): { readonly k: unknown; readonly s: unknown } | undefined;
+  /** The fingerprint the build stamps a language file's keys with (`language-file.ts`). */
+  keyFingerprint(keys: ReadonlyArray<string>): string;
+  /**
    * Notes as text and links, through the card's guarded link path (`utils/links.ts` ›
    * `linkText`), so a to-do's notes link as an event's description does.
    */

@@ -129,7 +129,7 @@ afterEach(() => {
 });
 
 describe('Pick From Preview', () => {
-  it('pairs temporary switching, yields to scoped editing and the picker, and focuses the authored layout', async () => {
+  it('pairs temporary switching and yields to scoped editing and the picker', async () => {
     const config = {
       ...CONFIG,
       config_version: 6,
@@ -152,7 +152,6 @@ describe('Pick From Preview', () => {
     $(editor, '[data-focus="nav:full_size"]')!.click();
     await settle(editor, card);
     expect(card.effectiveView).toBe('grid');
-    expect(card.shadowRoot!.querySelector('.layout-preview-note button')).toBeNull();
     $(editor, '[data-focus="back-top"]')!.click();
     await settle(editor, card);
 
@@ -162,25 +161,19 @@ describe('Pick From Preview', () => {
     $(editor, '[data-focus="layout:list"]')!.click();
     await settle(editor, card);
     expect(card.effectiveView).toBe('list');
-    expect(card.shadowRoot!.querySelector('.layout-preview-note button')).toBeNull();
     $(editor, '[data-focus="back-top"]')!.click();
     await settle(editor, card);
 
     await press(card, 'month');
     expect(card.effectiveView).toBe('month');
-    const link = [
-      ...card.shadowRoot!.querySelectorAll<HTMLButtonElement>('.layout-preview-note button'),
-    ].find((button) => button.textContent?.trim() === 'Change Starting Layout')!;
-    link.click();
-    await settle(editor, card);
-    expect(editor.shadowRoot!.activeElement).toBe($(editor, '[data-focus="view:list"]'));
-    expect(card.effectiveView).toBe('month');
-
     const replacement = await makeCard(config);
     replacement.editMode = true;
     wrap.replaceChildren(replacement);
     await settle(editor, replacement);
     expect(replacement.effectiveView).toBe('list');
+    await press(replacement, 'month');
+    expect(replacement.effectiveView).toBe('month');
+    await press(replacement, 'list');
     pickButton(editor)!.click();
     await settle(editor, replacement);
     const switcher = replacement.shadowRoot!.querySelector<HTMLElement>(

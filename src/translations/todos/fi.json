@@ -9,6 +9,11 @@
     "one": "{count} myöhässä",
     "other": "{count} myöhässä"
   },
+  "overdueShowMore": {
+    "one": "Näytä {count} myöhässä oleva lisää",
+    "other": "Näytä {count} myöhässä olevaa lisää"
+  },
+  "overdueShowLess": "Näytä vähemmän",
   "todoCount": {
     "one": "{count} tehtävä",
     "other": "{count} tehtävää"

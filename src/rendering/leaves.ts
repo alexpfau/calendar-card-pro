@@ -9,6 +9,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
@@ -632,13 +633,12 @@ export function renderLabel(
   }
 
   if (type === 'image') {
-    return html`<img
-      src="${label}"
-      class="label-image"
-      alt=${alt}
-      @error=${markPictureFailed}
-      @load=${markPictureLoaded}
-    />`;
+    return renderPicture(label, {
+      className: 'label-image',
+      alt,
+      onError: markPictureFailed,
+      onLoad: markPictureLoaded,
+    });
   }
 
   const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
@@ -722,11 +722,10 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
     }
     if (type === 'image') {
       return [
-        html`<img
-          src=${entry.value}
-          class="label-image pill-label-picture"
-          alt=${entry.alt ?? ''}
-        />`,
+        renderPicture(entry.value, {
+          className: 'label-image pill-label-picture',
+          alt: entry.alt ?? '',
+        }),
       ];
     }
     const glyphClass = isGlyphLabel(entry.value) ? ' label-emoji' : '';
@@ -1933,12 +1932,11 @@ function renderIndicatorByType(
       break;
     case 'image':
       if (typeof value === 'string') {
-        return html` <img
-          src="${value}"
-          class="today-indicator image"
-          style=${styleMap(positionStyles)}
-          alt="Today"
-        />`;
+        return html` ${renderPicture(value, {
+          className: 'today-indicator image',
+          style: styleMap(positionStyles),
+          alt: 'Today',
+        })}`;
       }
       return nothing;
     case 'emoji':

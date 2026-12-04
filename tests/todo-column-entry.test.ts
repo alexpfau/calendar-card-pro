@@ -23,6 +23,7 @@ import {
   setDrawnScale,
   setEntryWidth,
   setLineDrop,
+  setLineEndInset,
   setLineLead,
 } from './helpers/column-geometry';
 import { declarations } from './helpers/css-declarations';
@@ -264,6 +265,36 @@ describe.each([
       rise: '0px',
       held: true,
     });
+  });
+
+  it('keeps the full weather when the header’s end inset already makes room for the badge', async () => {
+    setColumnWidth(150);
+    setLineLead(10);
+    setLineEndInset(6);
+    setColumnWeatherWidth(25);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX });
+    const today = $(card, '.day-column > .todo-entry-date')!.parentElement!;
+    const weather = today.querySelector('.column-date-content > .weather')!;
+    expect(weather.getBoundingClientRect().width).toBe(25);
+    // The full line ends at 111px, with 39px left for the badge and its two gaps.
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '115px' });
+
+    today.querySelector<HTMLElement>('.column-day-header')!.style.direction = 'rtl';
+    card.requestUpdate();
+    await play(card, 100);
+    expect(weather.getBoundingClientRect().width).toBe(25);
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '115px' });
+  });
+
+  it('keeps the badge inline when a fractional inset could round the padding down', async () => {
+    setColumnWidth(150);
+    setLineLead(10);
+    setLineEndInset(6.01);
+    setColumnWeatherWidth(60);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '116px' });
   });
 
   it('takes a second line under the date, at its start, where the line leaves it no room', async () => {

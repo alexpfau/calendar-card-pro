@@ -35,7 +35,6 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
-import type { LayoutPreviewControls } from './config/layout-preview';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -76,6 +75,7 @@ import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -1848,13 +1848,29 @@ class CalendarCardPro extends LitElement {
   private _todos?: TodoRuntime | null;
 
   /**
-   * Settles once `todos.js` has loaded or been refused, or `TODOS_FIRST_PAINT_HOLD` has passed:
-   * what a card with lists waits for before it draws for the first time (`scheduleUpdate`).
-   * Undefined once it is drawn, and on a card without lists, which never waits.
+   * Settles once every part the first draw waits for is in or refused, or `FIRST_PAINT_HOLD` has
+   * passed: `todos.js` on a card with lists, and the language's file on a card in any language
+   * the card does not hold (`scheduleUpdate`). Undefined once it is drawn, and on a card that
+   * waits for nothing.
    */
   private _firstPaintHold?: Promise<void>;
-  /** Ends `_firstPaintHold` at once: the configuration lost its lists before the card drew. */
+  /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
+  /** The parts `_firstPaintHold` still waits for. */
+  private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  /**
+   * When the first hold began plus `FIRST_PAINT_HOLD`: a hold begun again before the first draw,
+   * for a language only a late `hass` named, waits no longer than the first would have.
+   */
+  private _firstPaintDeadline?: number;
+  /** The language whose file the card last asked for, so it asks once per language. */
+  private _languageAsked = '';
+  /** The language whose file's arrival already redraws the card, so it is listened for once. */
+  private _languageAwaited = '';
+  /** True while the card keeps drawing in its last language until the next one's file is in. */
+  private _languagePending = false;
+  /** The language `_wantedLanguage` last resolved, and from which `hass` and `language:`. */
+  private _wanted?: { hass?: Types.Hass; option?: string; language: string };
 
   /** What the card's to-do lists ask for (`TodoConfig.resolveTodoSetup`); none without lists. */
   private _todoSetup: TodoConfig.TodoSetup = TodoConfig.NO_TODOS;
@@ -2067,7 +2083,7 @@ class CalendarCardPro extends LitElement {
     if (!this._isBeingEdited) {
       return this._todosShown && (this._listsShown || this._todoSetup.kind !== 'mixed');
     }
-    if (this._livePreviewControls && this._previewChoice !== undefined) {
+    if (this._previewCanSwitch && this._previewChoice !== undefined) {
       return this._previewChoice === 'todos';
     }
     const setup = this._todoSetup;
@@ -2574,30 +2590,24 @@ class CalendarCardPro extends LitElement {
 
   private _effectiveView: Types.EffectiveView = 'list';
 
-  private _previewControls?: LayoutPreviewControls;
+  private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
   private _previewFit?: ViewConfig.ColumnFit;
 
   /**
-   * Grants controls to this editor preview only. Home Assistant's edit flags alone
-   * never grant a dashboard card or picker tile any action.
+   * Enables temporary layout switching only in the paired editor preview.
    *
-   * @param controls - The paired editor's controls, or undefined when it lets go
+   * @param enabled - Whether the paired editor allows switching
    */
-  setLayoutPreviewControls(controls?: LayoutPreviewControls): void {
-    if ((controls && !(this.preview && this.editMode)) || this._previewControls === controls)
-      return;
-    this._previewControls = controls;
-    if (!controls?.layouts) this._setPreviewChoice(undefined);
+  setLayoutPreviewSwitching(enabled: boolean): void {
+    if ((enabled && !(this.preview && this.editMode)) || this._previewSwitching === enabled) return;
+    this._previewSwitching = enabled;
+    if (!enabled) this._setPreviewChoice(undefined);
     this.requestUpdate();
   }
 
-  private get _livePreviewControls(): LayoutPreviewControls | undefined {
-    return this.preview && this.editMode ? this._previewControls : undefined;
-  }
-
-  private get _previewStart(): Types.SwitcherEntry {
-    return this._todoSetup.startsOnTodos ? 'todos' : this.config.view;
+  private get _previewCanSwitch(): boolean {
+    return this.preview && this.editMode && this._previewSwitching;
   }
 
   private get _previewLayout(): Types.EffectiveView {
@@ -2608,28 +2618,12 @@ class CalendarCardPro extends LitElement {
   private _setPreviewChoice(choice: Types.SwitcherEntry | undefined): void {
     if (choice === this._previewChoice) return;
     this._previewChoice = choice;
-    this._syncPreviewFit();
+    this._previewFit =
+      choice && choice !== 'todos'
+        ? ViewConfig.resolveColumnFitIfPicked(choice, this._fitConfig, this._measuredWidthPx)
+        : undefined;
     this._effectiveConfigCache = undefined;
-    this.requestUpdate();
-  }
-
-  private _syncPreviewFit(): void {
-    const view = this._previewChoice;
-    let fit: ViewConfig.ColumnFit | undefined;
-    if (view && view !== 'todos') {
-      fit = ViewConfig.resolveColumnFitIfPicked(view, this._fitConfig, this._measuredWidthPx);
-      if (
-        (view === 'column' || view === 'grid') &&
-        fit.columns < ViewConfig.resolveEffectiveConfig(this.config, view).days_to_show
-      ) {
-        // Only a temporary preview pick needs every day on this page: paging is disabled here.
-        // The authored layout and the dashboard's width fit keep their own rules.
-        fit = { view: 'list', columns: 0 };
-      }
-    }
-    if (fit?.view === this._previewFit?.view && fit?.columns === this._previewFit?.columns) return;
-    this._previewFit = fit;
-    this._effectiveConfigCache = undefined;
+    this._reconcileDock();
     this.requestUpdate();
   }
 
@@ -3777,6 +3771,8 @@ class CalendarCardPro extends LitElement {
       style[DayLine.DAY_AXIS_EVENT_SIZE] = DayLine.eventSizeLength(
         this.effectiveConfig.event_font_size,
       );
+      const ringScale = this.effectiveConfig._todoDays?.scale ?? 1;
+      if (ringScale !== 1) style[DayLine.DAY_AXIS_RING_SCALE] = String(ringScale);
     }
     return {
       style,
@@ -3927,11 +3923,10 @@ class CalendarCardPro extends LitElement {
    * card can add one (spec §7.10, §8.5, §10.3), named as + is (`_addName`).
    */
   private _todoAddButton(): Toolbar.AddEventButton {
-    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: unavailable ?? this._addName(true),
-      ...(unavailable !== undefined && { unavailable: true }),
+      label: this._addName(true),
       onActivate: (button, pressed) => {
+        if (this._isBeingEdited) return;
         if (pressed) this._releasePressFocus();
         this._todos?.add?.(this._todoHost, button);
       },
@@ -4039,7 +4034,7 @@ class CalendarCardPro extends LitElement {
       setup.kind === 'todo-only'
         ? 'list'
         : this._isBeingEdited
-          ? this.config.view
+          ? this._previewLayout
           : this.requestedView;
     this._docked =
       docks &&
@@ -4201,7 +4196,20 @@ class CalendarCardPro extends LitElement {
    */
   get effectiveView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      return (this._livePreviewControls && this._previewFit?.view) || this.config.view;
+      if (this._previewCanSwitch) {
+        return (
+          this._previewFit?.view ??
+          (this.requestedView === this.config.view
+            ? this._effectiveView
+            : ViewConfig.resolveColumnFit(
+                this.config.view,
+                this._fitConfig,
+                this._measuredWidthPx,
+                null,
+              ).view)
+        );
+      }
+      return this.config.view;
     }
 
     return this._effectiveView;
@@ -4215,7 +4223,7 @@ class CalendarCardPro extends LitElement {
    * hysteresis, and the dashboard's own fit is left untouched for when editing ends.
    */
   private get _shownColumnCount(): number {
-    if (this._livePreviewControls && this._previewFit) return this._previewFit.columns;
+    if (this._previewCanSwitch && this._previewFit) return this._previewFit.columns;
     if (!this._isBeingEdited || this.requestedView === this.config.view) {
       return this._columnCount;
     }
@@ -4305,20 +4313,7 @@ class CalendarCardPro extends LitElement {
     now: Date = new Date(),
   ): Types.Config {
     const config = this._configForPage(page);
-    let effective = ViewConfig.resolveEffectiveConfig(config, view);
-    if (
-      view === 'list' &&
-      this._livePreviewControls &&
-      this._previewFit?.view === 'list' &&
-      this._previewLayout !== view
-    ) {
-      const days = ViewConfig.resolveEffectiveConfig(config, this._previewLayout).days_to_show;
-      effective = {
-        ...effective,
-        days_to_show: days,
-        list: { ...effective.list, days_to_show: days },
-      };
-    }
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
     const resolved = DayLine.drawsDayLine(this._rawConfig, view, this._todoSetup)
       ? DayLine.withDayLine(effective, this._rawConfig, view)
       : effective;
@@ -4845,35 +4840,97 @@ class CalendarCardPro extends LitElement {
         if (this.isConnected) this.requestUpdate();
       },
     );
-    // Settled once the runtime is installed or refused above, or its handler threw. A hold of 0
-    // holds nothing. One hold per first draw: a load asked again before it, as a configuration
-    // set twice asks, ends the hold that is there, and one already ended is not begun again.
-    const hold = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
-    if (hold <= 0 || this.hasUpdated || this._todos !== undefined) return;
-    const active = this._releaseFirstPaint;
-    if (active) {
-      void installed.then(active, active);
-      return;
-    }
-    if (this._firstPaintHold) return;
-    this._firstPaintHold = new Promise<void>((resolve) => {
-      const release = () => {
-        clearTimeout(timer);
-        if (this._releaseFirstPaint === release) this._releaseFirstPaint = undefined;
-        resolve();
-      };
-      const timer = setTimeout(release, hold);
-      this._releaseFirstPaint = release;
-      void installed.then(release, release);
-    });
+    // Settled once the runtime is installed or refused above, or its handler threw. A runtime
+    // already here, or refused, holds nothing.
+    if (this._todos === undefined) this._holdFirstPaint('todos', installed);
   }
 
   /**
-   * Holds a card with lists from drawing for the first time until `todos.js` is in, or
-   * `TODOS_FIRST_PAINT_HOLD` has passed, so the card appears once: its events and, from the
-   * to-do cache, its to-dos in the same frame, with its sidebar and `◧` where they dock. Drawn
-   * first and filled in, it grew as each part landed, since the file evaluates only once the
-   * dashboard's own work leaves the main thread free, its own first draw included.
+   * Holds the card's first draw until `settles` settles, or `FIRST_PAINT_HOLD` has passed since
+   * the first hold began, whichever is first: one timeout, however many parts join. A hold of 0
+   * holds nothing. A part asked for again joins the hold as a second chance to end it, as a
+   * configuration set twice asks. A part asked for after the hold ended, as a language a late
+   * `hass` names once `todos.js` is in, begins a hold again, for what is left of that timeout.
+   *
+   * @param part - What is waited for
+   * @param settles - Settles once that part is in or refused
+   */
+  private _holdFirstPaint(
+    part: 'todos' | 'language',
+    settles: Promise<unknown>,
+    current: () => boolean = () => true,
+  ): void {
+    const cap = Constants.TIMING.FIRST_PAINT_HOLD;
+    if (cap <= 0 || this.hasUpdated) return;
+    if (!this._releaseFirstPaint) {
+      this._firstPaintDeadline ??= Date.now() + cap;
+      const wait = this._firstPaintDeadline - Date.now();
+      if (wait <= 0) return;
+      // Ended at once, not once `scheduleUpdate` next looks: a part asked for in between begins a
+      // hold of its own, which that look then waits for.
+      const hold: Promise<void> = new Promise<void>((resolve) => {
+        const release = () => {
+          clearTimeout(timer);
+          if (this._releaseFirstPaint === release) {
+            this._releaseFirstPaint = undefined;
+            this._firstPaintWaits.clear();
+          }
+          if (this._firstPaintHold === hold) this._firstPaintHold = undefined;
+          resolve();
+        };
+        const timer = setTimeout(release, wait);
+        this._releaseFirstPaint = release;
+      });
+      this._firstPaintHold = hold;
+    }
+    const release = this._releaseFirstPaint!;
+    this._firstPaintWaits.add(part);
+    // A request the card has since moved on from ends nothing: the part's newer request does.
+    const done = () => current() && this._endFirstPaintWait(part, release);
+    void settles.then(done, done);
+  }
+
+  /**
+   * Stops the first draw waiting for one part, ending the hold once it waits for nothing.
+   *
+   * @param part - The part no longer waited for
+   * @param release - The hold the part joined; a later hold is left alone
+   */
+  private _endFirstPaintWait(part: 'todos' | 'language', release = this._releaseFirstPaint): void {
+    if (!release || release !== this._releaseFirstPaint) return;
+    this._firstPaintWaits.delete(part);
+    if (this._firstPaintWaits.size === 0) release();
+  }
+
+  /**
+   * Asks for the file of the language the card is to draw in, as soon as that language is known:
+   * from `language:` in `setConfig`, else from the first `hass`. Its first draw waits for it
+   * (`_holdFirstPaint`), and once it is in the card draws again, in it (`_adoptLanguage`). English,
+   * and a language already here, ask for nothing, and end a wait for a language asked for before.
+   */
+  private _askLanguage(): void {
+    if (!this.hass && !this.config.language) return;
+    const language = this._wantedLanguage();
+    if (language === this._languageAsked) return;
+    this._languageAsked = language;
+    if (CardLanguageFiles.cardLanguageReady(language)) {
+      this._endFirstPaintWait('language');
+      return;
+    }
+    const load = CardLanguageFiles.loadCardLanguage(language);
+    this._holdFirstPaint('language', load, () => this._languageAsked === language);
+    if (this._languageAwaited === language) return;
+    this._languageAwaited = language;
+    void load.then(() => this.requestUpdate());
+  }
+
+  /**
+   * Holds the card from drawing for the first time until what it waits for is in, or
+   * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
+   * card appears once, in its language, its events and, from the to-do cache, its to-dos in the
+   * same frame, with its sidebar and `◧` where they dock. Drawn first and filled in, it drew in
+   * English and grew as each part landed, since a file evaluates only once the dashboard's own work
+   * leaves the main thread free, its own first draw included.
    *
    * Lit's own hook for deferring an update: what changes meanwhile is kept for the update the hold
    * releases, and every later update is scheduled as Lit schedules it.
@@ -4881,16 +4938,18 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (this.hasUpdated || this._todoSetup.kind === 'none') return super.scheduleUpdate();
+    if (this.hasUpdated || !this.isConnected) return super.scheduleUpdate();
+    this._askLanguage();
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
       return super.scheduleUpdate();
     }
+    // Asked again once the hold ends: a `hass` set meanwhile can name a language still to load,
+    // which holds the draw for what is left of the same timeout.
     return hold.then(() => {
       if (this._firstPaintHold === hold) this._firstPaintHold = undefined;
-      this._beforeFirstPaint();
-      super.scheduleUpdate();
+      return this.scheduleUpdate();
     });
   }
 
@@ -4929,6 +4988,12 @@ class CalendarCardPro extends LitElement {
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
+
+    // Before the first load below, so it starts at once rather than after the hold. Asked afresh
+    // here rather than when removed, so a card off the page begins no hold of its own: one put
+    // back before it drew waits again for a language still loading.
+    if (!this.hasUpdated) this._languageAsked = '';
+    this._askLanguage();
 
     // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
     const calendars = this._todoSetup.kind !== 'todo-only';
@@ -4974,7 +5039,10 @@ class CalendarCardPro extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     // A card removed before it drew waits for nothing: the update it holds runs now, its timer
-    // ends, and Lit is free to schedule the next.
+    // ends, and Lit is free to schedule the next (`scheduleUpdate` holds no card off the page).
+    // Put back before it drew, as a dashboard moving its cards does, it asks for its language
+    // again when it connects (`connectedCallback`), under a hold for what is left of the one
+    // timeout: the deadline stays.
     this._releaseFirstPaint?.();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
@@ -5729,7 +5797,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Counts every bare update request except a repaint in place (see `_bareUpdateRequests`), and
-   * marks any bare request as pending for `shouldUpdate`.
+   * marks any bare request as pending for `shouldUpdate`. A `hass` set before the first draw asks
+   * for the language's file at once, so a card whose draw already waits, for `todos.js`, waits for
+   * its language under the same hold.
    *
    * Lit calls this from its own constructor, before the counter's initializer has run, hence
    * the `?? 0`.
@@ -5742,6 +5812,7 @@ class CalendarCardPro extends LitElement {
       }
     }
     super.requestUpdate(...args);
+    if (args[0] === 'hass' && !this.hasUpdated) this._askLanguage();
   }
 
   /**
@@ -7731,8 +7802,25 @@ class CalendarCardPro extends LitElement {
     const swipeBefore = this._swipeAvailable;
     const lanesBefore = this._listLaneMode;
 
+    const previousWidth = this._measuredWidthPx;
     this._measuredWidthPx = widthPx;
-    if (this._previewFit) this._syncPreviewFit();
+    if (this._previewCanSwitch && this._previewFit) {
+      const layout = this._previewLayout;
+      const fit =
+        previousWidth === null
+          ? ViewConfig.resolveColumnFitIfPicked(layout, this._fitConfig, widthPx)
+          : ViewConfig.resolveColumnFitOnMeasurement(
+              layout,
+              this._fitConfig,
+              previousWidth,
+              widthPx,
+              this._previewFit,
+            );
+      if (fit.view !== this._previewFit.view || fit.columns !== this._previewFit.columns) {
+        this._previewFit = fit;
+        this.requestUpdate();
+      }
+    }
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
       const lanesNow = this._listLaneMode;
@@ -7767,10 +7855,10 @@ class CalendarCardPro extends LitElement {
 
   /** Resolve language before rendering so the current update uses the new strings. */
   protected willUpdate(changedProps: PropertyValues): void {
-    if (this._previewControls && !this._livePreviewControls) {
+    if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
-      this.setLayoutPreviewControls(undefined);
+      this.setLayoutPreviewSwitching(false);
     }
     // First, so the menus, the legend and everything drawn below read this update's answer.
     this._refreshVisibility();
@@ -7822,13 +7910,54 @@ class CalendarCardPro extends LitElement {
       ? { part: listPart, day: this._monthListDrawn?.day ?? null }
       : null;
 
+    const drawnIn = this._language;
     if (
+      this._languagePending ||
       changedProps.has('hass') ||
       (changedProps.has('config') && changedProps.get('config')?.language !== this.config.language)
     ) {
-      this._language = Localize.getEffectiveLanguage(this.config.language, this.hass?.locale);
+      this._adoptLanguage();
     }
-    if (changedProps.has('hass') || changedProps.has('config')) this._loadIntlLocaleData();
+    // Also when a language is taken on an update of its own, once its file is in.
+    if (changedProps.has('hass') || changedProps.has('config') || this._language !== drawnIn) {
+      this._loadIntlLocaleData();
+    }
+  }
+
+  /**
+   * The language the configuration and Home Assistant name, resolved once per `hass` and
+   * `language:`, so asking for it early reads Home Assistant no more often than drawing did.
+   *
+   * @returns An effective language code
+   */
+  private _wantedLanguage(): string {
+    const wanted = this._wanted;
+    if (wanted && wanted.hass === this.hass && wanted.option === this.config.language) {
+      return wanted.language;
+    }
+    const language = Localize.getEffectiveLanguage(this.config.language, this.hass?.locale);
+    this._wanted = { hass: this.hass, option: this.config.language, language };
+    return language;
+  }
+
+  /**
+   * Takes the language the configuration and Home Assistant name, once the card holds it. A card
+   * already drawn keeps drawing in its last language while the next one's file loads, and draws
+   * once more when it is in, so a language changed in Home Assistant's profile or in `language:`
+   * never shows English first. The first draw takes it at once: it waited for the file already.
+   */
+  private _adoptLanguage(): void {
+    const next = this._wantedLanguage();
+    this._languagePending = false;
+    if (next === this._language) return;
+    if (!this.hasUpdated || !this._language || CardLanguageFiles.cardLanguageReady(next)) {
+      this._language = next;
+      // A first draw the hold could no longer keep waiting still gets its language once it lands.
+      this._askLanguage();
+      return;
+    }
+    this._languagePending = true;
+    this._askLanguage();
   }
 
   /**
@@ -11318,7 +11447,7 @@ class CalendarCardPro extends LitElement {
     // longer waits for them to draw.
     if (dropsTodos) {
       this._deactivateTodos();
-      this._releaseFirstPaint?.();
+      this._endFirstPaintWait('todos');
     }
     // The full-size card of a card with lists reads its own `view` as one of the layouts, else
     // Grid, before the rule below: the opener's body decides whether it starts on To-dos
@@ -11338,6 +11467,8 @@ class CalendarCardPro extends LitElement {
       if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
       this._loadTodos();
     }
+    // In parallel with both, where `language:` or Home Assistant already names it.
+    this._askLanguage();
     Config.normalizeNumericOptions(this.config);
     // What the day line brings where nothing is written, as the editor shows it (`DayLine`).
     Object.assign(this.config, DayLine.rootDefaults(config, this.config, todos));
@@ -11351,6 +11482,10 @@ class CalendarCardPro extends LitElement {
             list: DayLine.drawsDayLine(config, 'list', todos),
             column: DayLine.drawsDayLine(config, 'column', todos),
           },
+          // A full-size card draws its opener's lists, whatever its own `todo_lists` says.
+          scale: this.overlayFrame?.todos?.lists
+            ? TodoConfig.calendarDayScale(this.overlayFrame.todos.lists, this.config.entities, true)
+            : TodoConfig.calendarDayScale(this.config.todo_lists, this.config.entities),
         },
       });
     }
@@ -11839,8 +11974,8 @@ class CalendarCardPro extends LitElement {
 
     try {
       this.isLoading = true;
-      // Drawn loading first, except while the first draw waits for `todos.js`: the request starts
-      // at once then, rather than after the hold (`scheduleUpdate`).
+      // Drawn loading first, except while the first draw waits for its language's file or
+      // `todos.js`: the request starts at once then, rather than after the hold (`scheduleUpdate`).
       if (this.hasUpdated || !this._firstPaintHold) await this.updateComplete;
       else await Promise.resolve();
 
@@ -12638,13 +12773,13 @@ class CalendarCardPro extends LitElement {
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
-    const switcher = this._viewSwitcher();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
       legend,
       viewSwitcher:
-        switcher ?? (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
+        this._viewSwitcher() ??
+        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
@@ -12667,40 +12802,10 @@ class CalendarCardPro extends LitElement {
     }
     this._toolbarLabelMinWidthPx = this._toolbarLabelMinWidth(controls);
 
-    const preview = this._livePreviewControls;
-    const layouts = switcher && preview?.layouts;
     return {
       labeled: this._toolbarLabeledFor(controls),
       large: Config.resolveToolbar(this.config).size === 'large',
       ...controls,
-      ...(preview && {
-        previewNote: preview.renderNote,
-        ...(layouts && { previewLayout: this._layoutPreviewNote(layouts) }),
-      }),
-    };
-  }
-
-  private _layoutPreviewNote(words: NonNullable<LayoutPreviewControls['layouts']>) {
-    const layout = this._previewLayout;
-    return {
-      status: words.status(this._previewStart),
-      fallback:
-        this._previewFit && this._previewFit.view !== layout ? words.fallback(layout) : undefined,
-      startingLayout: words.startingLayout,
-      openStartingLayout: () => this._livePreviewControls?.layouts?.openStartingLayout(),
-      reset: this._previewChoice === undefined ? undefined : words.reset,
-      onReset: (event: MouseEvent) => {
-        this._setPreviewChoice(undefined);
-        if (event.detail === 0) {
-          void this.updateComplete.then(() =>
-            this.renderRoot
-              .querySelector<HTMLElement>(
-                '.view-switcher-segment[aria-pressed="true"], .view-switcher-pill',
-              )
-              ?.focus({ preventScroll: true }),
-          );
-        }
-      },
     };
   }
 
@@ -12995,11 +13100,10 @@ class CalendarCardPro extends LitElement {
     const todos = this._listsTakeTodos;
     if (this._writableCalendars.length === 0 && !todos) return undefined;
 
-    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: unavailable ?? this._addName(todos),
-      ...(unavailable !== undefined && { unavailable: true }),
+      label: this._addName(todos),
       onActivate: (button, pressed) => {
+        if (this._isBeingEdited) return;
         // A press leaves no focus behind for Home Assistant to ring when the dialog closes;
         // see `_releasePressFocus`. A key keeps it.
         if (pressed) this._releasePressFocus();
@@ -15209,7 +15313,7 @@ class CalendarCardPro extends LitElement {
    *   editing makes the switcher inert, and where the pill beside To-dos returns to the layout
    */
   private _layoutMenuMayStayOpen(): boolean {
-    if (this.hidden || (this._isBeingEdited && !this._livePreviewControls?.layouts)) return false;
+    if (this.hidden || (this._isBeingEdited && !this._previewCanSwitch)) return false;
     const switcher = this._headerToolbar().viewSwitcher;
     return switcher?.collapsed === true && switcher.selected !== 'todos';
   }
@@ -15262,7 +15366,7 @@ class CalendarCardPro extends LitElement {
    * card is too narrow for stays marked while the list draws in its place, so the switcher never
    * hides a layout and never strands one that fits: a card offering Columns and Month alone still
    * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks `view`, the layout the dashboard opens with; pressing one does nothing.
+   * marks `view` unless the paired editor preview has picked a layout of its own.
    *
    * @returns Switcher description for the wrapper, or undefined for none
    */
@@ -15275,7 +15379,6 @@ class CalendarCardPro extends LitElement {
       label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
     }));
 
-    const preview = this._livePreviewControls?.layouts;
     const layout = this._isBeingEdited ? this._previewLayout : this.requestedView;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
@@ -15284,15 +15387,8 @@ class CalendarCardPro extends LitElement {
       layout,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
-      inert: this._isBeingEdited && !preview,
-      onSelect: preview
-        ? (view) => {
-            if (!this._livePreviewControls?.layouts) return;
-            if (this._switcherEntries.includes(view)) {
-              this._setPreviewChoice(view === this._previewStart ? undefined : view);
-            }
-          }
-        : (view, side) => this._chooseView(view, side),
+      inert: this._isBeingEdited && !this._previewCanSwitch,
+      onSelect: (view, side) => this._chooseView(view, side),
     };
   }
 
@@ -15315,6 +15411,10 @@ class CalendarCardPro extends LitElement {
    */
   private _chooseView(view: Types.SwitcherEntry, side?: SwitchSide): void {
     if (this._isBeingEdited) {
+      if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
+        this._setPreviewChoice(view);
+        return;
+      }
       Logger.debug('Not switching views while the card is being edited');
       return;
     }

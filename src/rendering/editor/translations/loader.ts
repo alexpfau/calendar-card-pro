@@ -13,26 +13,14 @@
  * English and one console line saying why.
  */
 
-import { EDITOR_LANGUAGE_FILES, keyFingerprint, languageFileUrl } from './files';
+import { EDITOR_LANGUAGE_FILES, languageFileUrl } from './files';
 import { EDITOR_HELD_STRINGS } from './held';
+import { importLanguageFile, stampedValues } from '../../../translations/language-file';
 import * as Logger from '../../../utils/logger';
 import { EDITOR_STRINGS } from '../strings';
 import { EDITOR_VERSION } from '../version';
 
-/** How long a language file may take before the editor carries on in English. */
-export const LANGUAGE_FILE_TIMEOUT = 10_000;
-
-/** What a language file holds: its version, its key fingerprint and one value per key. */
-interface LanguageFile {
-  readonly v: string;
-  readonly k: string;
-  readonly s: ReadonlyArray<string | null>;
-}
-
-type Importer = (url: string) => Promise<unknown>;
-
-/** A stand-in for `import()`, set only by tests (`setLanguageImporter`). */
-let importer: Importer | undefined;
+export { LANGUAGE_FILE_TIMEOUT, setLanguageImporter } from '../../../translations/language-file';
 
 /** Languages whose file has been dealt with, loaded or not. */
 const settled = new Set<string>();
@@ -98,28 +86,15 @@ export function loadEditorLanguage(
 /**
  * Imports a language's file and holds its strings, or reports why it could not.
  *
- * Imported by a URL computed here and nowhere else, which is the one dynamic import outside the
- * card that the build's Day.js source guard admits (`validateDayjsUsage`).
- *
  * @param code - Lowercase language code
  * @param editorUrl - The editor module's own URL
  * @returns Settles when done, never rejecting
  */
 async function fetchLanguage(code: string, editorUrl: string): Promise<void> {
   const url = languageFileUrl(code, editorUrl);
-  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`no answer within ${LANGUAGE_FILE_TIMEOUT / 1000} s`)),
-        LANGUAGE_FILE_TIMEOUT,
-      );
-    });
-    const loaded = await Promise.race([
-      importer ? importer(url) : import(/* @vite-ignore */ languageFileUrl(code, editorUrl)),
-      timeout,
-    ]);
-    EDITOR_HELD_STRINGS[code] = decodeLanguageFile(loaded, Object.keys(EDITOR_STRINGS));
+    const file = await importLanguageFile(url);
+    EDITOR_HELD_STRINGS[code] = decodeLanguageFile({ default: file }, Object.keys(EDITOR_STRINGS));
   } catch (error) {
     failed.add(code);
     const detail = error instanceof Error ? error.message : String(error);
@@ -127,8 +102,6 @@ async function fetchLanguage(code: string, editorUrl: string): Promise<void> {
       `The editor's '${code}' strings could not be used (${detail}), so it ` +
         `shows English. Reinstalling the card in HACS restores ${url.split('?')[0]}`,
     );
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -145,38 +118,18 @@ export function decodeLanguageFile(
   keys: ReadonlyArray<string>,
   version: string = EDITOR_VERSION,
 ): Record<string, string> {
-  const file = (loaded as { default?: Partial<LanguageFile> } | null)?.default;
+  const file = (loaded as { default?: unknown } | null)?.default;
   if (file === null || typeof file !== 'object') {
     throw new Error('the file holds no strings');
   }
-  if (file.v !== version) {
-    throw new Error(`the file is from version ${String(file.v)}, the editor from ${version}`);
-  }
-  if (file.k !== keyFingerprint(keys)) {
-    throw new Error('the file was built for a different set of editor strings');
-  }
-  if (!Array.isArray(file.s) || file.s.length !== keys.length) {
-    throw new Error('the file holds the wrong number of strings');
-  }
+  const values = stampedValues(file, version, keys, 'the editor');
 
   const strings: Record<string, string> = {};
-  file.s.forEach((value, i) => {
+  values.forEach((value, i) => {
     if (typeof value === 'string') strings[keys[i]] = value;
     else if (value !== null) throw new Error('the file holds a value that is not a string');
   });
   return strings;
-}
-
-/**
- * Swaps how language files are imported. For tests: a test environment cannot import a URL.
- *
- * @param next - The importer to use, or `undefined` for `import()` itself
- * @returns The importer it replaced
- */
-export function setLanguageImporter(next: Importer | undefined): Importer | undefined {
-  const previous = importer;
-  importer = next;
-  return previous;
 }
 
 /**

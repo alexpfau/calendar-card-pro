@@ -38,6 +38,7 @@ import {
   type TodoModule,
   type TodoRuntime,
 } from '../todos/kit';
+import { keyFingerprint, todoLanguageTable } from '../translations/card-language-files';
 import { intlLocales } from '../translations/intl-locales';
 import { getTranslations } from '../translations/localize';
 
@@ -133,6 +134,8 @@ const cardKit = (): TodoKit => ({
   switchSide,
   languageMark,
   translations: getTranslations,
+  todoLanguage: todoLanguageTable,
+  keyFingerprint,
   linkText,
   intlLocales,
   formatTime,

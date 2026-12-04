@@ -8,6 +8,10 @@
   "overdueCount": {
     "other": "{count} 項已逾期"
   },
+  "overdueShowMore": {
+    "other": "再顯示 {count} 項逾期"
+  },
+  "overdueShowLess": "收合",
   "todoCount": {
     "other": "{count} 項待辦"
   },

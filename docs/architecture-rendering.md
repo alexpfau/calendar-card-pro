@@ -106,6 +106,19 @@ reading the snapshot diff and committing it, never `vitest -u`.
   `dayLabelId`), so identical events on different days are announced apart.
 - **Grid names.** `grid-accessibility.ts` names timed events independently of visual clipping and
   hides the visual subtree from the accessibility tree.
+- **Pictures** (backlog item 698). Every `<img>` the card and its editor draw comes from
+  `picture.ts` › `renderPicture`: labels, lane heads, to-do list labels, the all-day pill, a
+  picture today indicator, an event's map tiles, and the editor's rows and layout pictures. Each
+  one carries `decoding="sync"`. Left to choose, WebKit may decode a still picture over 500 KB
+  decoded (a 512 × 512 person picture is 1 MB) asynchronously and paint nothing in its place
+  meanwhile. One route there is a new `<img>` first painted into a compositing layer's first
+  paint, which a fade or slide can create. In Safari, a lane's face painted blank that way for 40
+  to 85 ms on each layout switch while its ring and name painted at once. The attribute makes the
+  browser decode as it paints; Chromium decodes while rastering and is unchanged by it.
+  `tests/picture-surfaces.test.ts` fails on an `<img>`, `createElement('img')` or `new Image()`
+  anywhere else in `src/`. A clone of a drawn picture keeps the attribute. A transition that keeps
+  a picture in place should leave it out of what it fades or moves, as the To-dos view's headings
+  are (`STILL_PARTS`).
 
 ::: warning Grid Structure Observers
 The card's mutation observers take any element added to or removed from the card for a change in

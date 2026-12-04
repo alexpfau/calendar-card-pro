@@ -261,8 +261,8 @@ todos:
   shown after the date until Home Assistant has the change.
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
   **⊙ 2** on today's date in List, under the date, and in Columns, after the date's month and its
-  weather, which gives way to it, or under the date where a narrow column leaves it no room there,
-  or **2 overdue** at the top of today in Month and Grid.
+  weather. The weather is shortened only if the two cannot fit side by side; on a narrower column,
+  the count moves below the date. Month and Grid show **2 overdue** at the top of today.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
@@ -444,12 +444,12 @@ todos:
   sidebar: open
 ```
 
-| Option                     | Type    | Default | Description                                                                                |
-| -------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------ |
-| `todos → sidebar`          | string  | `auto`  | How it starts where it fits: `auto`, `open` or `closed`                                    |
-| `todos → sidebar_mode`     | string  | `lists` | The mode it starts in: `lists` or `today`                                                  |
-| `todos → sidebar_min_rows` | number  | `1`     | The fewest rows each list or Today section keeps before the sidebar scrolls, from 1 to 10  |
-| `toolbar → todos`          | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer |
+| Option                     | Type    | Default | Description                                                                                         |
+| -------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `todos → sidebar`          | string  | `auto`  | How it starts where it fits: `auto`, `open` or `closed`                                             |
+| `todos → sidebar_mode`     | string  | `lists` | The mode it starts in: `lists` or `today`                                                           |
+| `todos → sidebar_min_rows` | number  | `1`     | The fewest rows each list, or Overdue and Coming Up, keeps before the sidebar scrolls, from 1 to 10 |
+| `toolbar → todos`          | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer          |
 
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
 opens it, except on a Month card under about 1,000 px; authors can choose Open or Closed instead. A
@@ -471,11 +471,15 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
   its first list, or Today's first section, just under them. Its shaded panel always runs on to
   the bottom of the card.
-- Rows fill the room the sidebar has, with no fixed number: each list, or each of Today's
-  sections, keeps at least `sidebar_min_rows` of them, a short one takes only what it holds, and the
-  longer ones share the rest. One that shows fewer than it holds says **+N more** under its rows,
-  and a list's header counts its overdue and open to-dos, **⊙ 1 · 6**. Where a **+1 more** would
-  hide only one to-do, the to-do shows instead wherever it fits.
+- Rows fill the room the sidebar has, with no fixed number. In Lists mode each list keeps at least
+  `sidebar_min_rows` of them, a short one takes only what it holds, and the longer ones share the
+  rest. In Today mode, **Today** always shows every to-do due today, however short the card;
+  **Overdue** and **Coming Up** each keep at least `sidebar_min_rows` and share the rest. One that
+  shows fewer than it holds says **+N more** under its rows, and a list's header counts its overdue
+  and open to-dos, **⊙ 1 · 6**. Where a **+1 more** would hide only one to-do, the to-do shows
+  instead wherever it fits.
+- The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
+  so on a short card Today may then sit below it, a scroll away.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
   day's **+N more** opens its day: check one off there, or press it for its details. A to-do
   checked off there leaves the panel and the sidebar together once Home Assistant has saved it,
@@ -616,6 +620,10 @@ Today splits the day: **Overdue** for to-dos from earlier days, **Any Time** for
 with no time, then **Morning**, **Afternoon** from 12:00 and **Tonight** from 17:00. Each section
 but Overdue ends with **Add item**, so a to-do lands in the part of the day you add it to.
 
+- Where today holds to-dos of its own, Overdue starts with its first three and **Show N more
+  overdue**, so the day's own sections are on the first screen; **Show less** folds it again. It
+  stays as you left it while you work on Today, whatever you check off. With nothing due today,
+  or opened from the sidebar's Overdue, it starts unfolded.
 - A to-do timed earlier today stays in its part of the day, marked **Overdue** with its time, and
   moves to Overdue at midnight. Under Overdue, a to-do shows its day alone, such as **Mon 23**,
   or its month and day from another month, such as **Nov 25**.

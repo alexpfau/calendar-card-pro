@@ -219,7 +219,10 @@ describe('the events area’s top is the band’s', () => {
 describe('a card whose lists put to-dos on its days', () => {
   it('is stamped for the fits, the day line read per layout, and only then', async () => {
     const stamped = await mount({ ...LANES, view: 'list', list: { day_line: false } });
-    expect(stamped.config._todoDays).toEqual({ dayLine: { list: false, column: true } });
+    expect(stamped.config._todoDays).toEqual({
+      dayLine: { list: false, column: true },
+      scale: 1,
+    });
     expect($(stamped, 'ha-card')!.classList.contains('todo-days')).toBe(true);
     expect($(stamped, 'ha-card')!.style.getPropertyValue('--todo-day-event-size')).toBe('14px');
     document.body.replaceChildren();

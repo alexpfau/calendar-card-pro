@@ -37,7 +37,17 @@ export function searchTodos(session: Session): TodoSearch {
   const hidden = host.hiddenLists().join('\n');
   const checked = host.setup().reachable || session.todos().show_completed;
   // The clock is the layout's on screen, which a switch changes and the model does not see.
-  const key = [model, hidden, checked, host.language(), host.hour24(), host.twoDigitHours()];
+  // The strings too, not only the language: a card that drew before its language file came in
+  // reads that language in English until then, and must not keep those words after.
+  const key = [
+    model,
+    hidden,
+    checked,
+    host.language(),
+    session.strings(),
+    host.hour24(),
+    host.twoDigitHours(),
+  ];
   const memo = answers.get(session);
   if (memo && memo.key.every((part, index) => part === key[index])) return memo.search;
 
