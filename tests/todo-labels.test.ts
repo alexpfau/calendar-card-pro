@@ -205,8 +205,12 @@ async function mount(config: Record<string, unknown> = {}, width = 1400): Promis
     todo_lists: LABELED,
     view: 'list',
     days_to_show: 3,
-    todos: { sidebar: 'closed' },
     ...config,
+    // Two rows a list, as the sidebar draws before it is measured, which these tests never do.
+    todos: {
+      sidebar_min_rows: 2,
+      ...((config.todos as object | undefined) ?? { sidebar: 'closed' }),
+    },
   });
   card.hass = fakeHass();
   document.body.appendChild(card);

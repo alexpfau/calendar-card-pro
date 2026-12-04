@@ -27,7 +27,15 @@ import type { TemplateResult } from 'lit';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { NO_DUE } from './due';
-import { type Fit, NO_FIT, fillLists, fillWithMore, fit as fitRoom, room } from './fill';
+import {
+  type Fit,
+  NO_FIT,
+  fillLists,
+  fillWithMore,
+  fit as fitRoom,
+  room,
+  showLoneRows,
+} from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -623,7 +631,8 @@ export function createSidebar(
    * How many item rows each block draws: at each list's minimum until the sidebar is measured,
    * then the fill, one rule in both modes: Today's sections share the room as Lists' lists do,
    * each keeping its minimum and the longer ones the rest, so either mode fits without scrolling
-   * and every section cut short says "+N more" (backlog item 559).
+   * and every section cut short says "+N more" (backlog item 559). A block a "+1 more" would
+   * cut by one row draws that row in its place where it fits (backlog item 625).
    *
    * @param blocks - The blocks
    * @param mode - The mode
@@ -634,18 +643,29 @@ export function createSidebar(
     if (!readings) return blocks.map((block) => Math.min(minimum, block.rows.length));
     const measured = readings;
     const counts = blocks.map((block) => block.rows.length);
+    const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
+    const statuses = blocks.filter((block) => block.status).length;
     const fit = (taken: number): number[] => {
       const space = room(
         measured.height - taken,
         blocks.map(() => measured.header),
-        blocks.filter((block) => block.status).length,
-        mode === 'today' || twoLine ? measured.row2 : measured.row,
+        statuses,
+        rowPx,
         measured.status,
       );
       return [...fillLists(counts, minimum, space.rows, space.over).rows];
     };
     // Every block cut short draws "+N more" under its rows, which the room has to hold too.
-    return fillWithMore(counts, fit, measured.more);
+    const rows = fillWithMore(counts, fit, measured.more);
+    const drawn = rows.reduce((sum, count) => sum + count, 0);
+    const cut = rows.filter((count, block) => count < counts[block]).length;
+    const spare =
+      measured.height -
+      blocks.length * measured.header -
+      statuses * measured.status -
+      drawn * rowPx -
+      cut * measured.more;
+    return showLoneRows(counts, rows, spare, rowPx, measured.more, minimum);
   };
 
   /**
@@ -1059,6 +1079,16 @@ export function createSidebar(
   };
 
   /**
+   * A header's counts in words, read with its heading and never seen, where the header is no
+   * route whose label says them (backlog item 627).
+   *
+   * @param said - Each count in words
+   * @returns The words
+   */
+  const spoken = (said: readonly string[]) =>
+    html`<span class="todo-visually-hidden">${session.inDirection(`, ${said.join(', ')}`)}</span>`;
+
+  /**
    * A list block's header (spec §6.4): its route into the list, then its +.
    *
    * @param list - The list
@@ -1088,6 +1118,12 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
+    // What the counts say, for a header that is no route and so has no label to say them.
+    const said = [
+      countText(s.todoCount, language, count),
+      list.overdueCount ? countText(s.overdueCount, language, list.overdueCount) : '',
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
     const inside = html`${session.mark(list)}<span
         class="todo-list-name todo-list-heading"
         style=${ring}
@@ -1108,7 +1144,7 @@ export function createSidebar(
                 ${inside}${chevron('todo-list-heading')}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countsOf(list.overdueCount, count, reachable)}
+        }${countsOf(list.overdueCount, count)}${reachable ? nothing : spoken(said)}
       </h3>
       ${
         list.can.add
@@ -1158,6 +1194,10 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
+    const said = [
+      countText(s.todoCount, language, count),
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
     const inside = html`<span class=${`todo-list-name todo-sb-section-${key}${sectionInk(key)}`}
       >${word}</span
     >`;
@@ -1174,7 +1214,7 @@ export function createSidebar(
                 ${inside}${chevron(sectionInk(key).trim())}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countsOf(0, count, reachable)}
+        }${countsOf(0, count)}${reachable ? nothing : spoken(said)}
       </h3>
     </div>`;
   };

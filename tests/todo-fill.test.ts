@@ -16,6 +16,7 @@ import {
   fillWithMore,
   fit,
   room,
+  showLoneRows,
 } from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
@@ -172,6 +173,70 @@ describe('the fill with "+N more" lines', () => {
     expect(fill(0)).toEqual([4, 3]);
     expect(fill(28)).toEqual([3, 3]);
     expect(fillWithMore([4, 4], fill, 28)).toEqual([3, 2]);
+  });
+});
+
+describe('a lone row under "+1 more" (backlog item 625)', () => {
+  it('shows the row where the room the fill left holds the difference', () => {
+    // 32 px rows over 28 px lines: 4 px a row, 8 px for both.
+    expect(showLoneRows([6, 5], [5, 4], 8, 32, 28, 2)).toEqual([6, 5]);
+    expect(showLoneRows([6, 5], [5, 4], 5, 32, 28, 2)).toEqual([6, 4]);
+  });
+
+  it('shows the row for nothing where it is no taller than the line', () => {
+    expect(showLoneRows([3, 3], [2, 2], 0, 44, 44, 2)).toEqual([3, 3]);
+    expect(showLoneRows([3, 3], [2, 2], -10, 32, 44, 2)).toEqual([3, 3]);
+    // Even where the sidebar overflows by more than a line: each swap frees 12 px.
+    expect(showLoneRows([10, 2, 2], [1, 1, 1], -60, 32, 44, 1)).toEqual([1, 2, 2]);
+  });
+
+  it('hands the room a shorter row frees to the blocks still cut short', () => {
+    // Under a finger in Compact: 28 px rows, 44 px lines. Showing the first block's last row
+    // frees 16 px, 38 with the 22 left, which holds a row for the second block, leaving it lone:
+    // its last row then frees its line too.
+    expect(showLoneRows([4, 4, 10], [3, 2, 2], 22, 28, 44, 1)).toEqual([4, 4, 2]);
+  });
+
+  it('takes the row from a block that stays cut short, the one hiding most, else the latest', () => {
+    // Three lists cut by one at 760 px: the third gives a row, and two lines go.
+    expect(showLoneRows([6, 5, 5], [5, 4, 4], 3, 32, 28, 2)).toEqual([6, 5, 3]);
+    expect(showLoneRows([6, 9, 5], [5, 4, 4], 0, 32, 28, 2)).toEqual([6, 3, 5]);
+  });
+
+  it('never takes a block under its minimum, nor one with nothing hidden', () => {
+    expect(showLoneRows([3, 3], [2, 2], 0, 32, 28, 2)).toEqual([2, 2]);
+    expect(showLoneRows([3, 2], [2, 2], 0, 32, 28, 1)).toEqual([2, 2]);
+  });
+
+  it('holds its rules for any blocks and any room', () => {
+    const next = random(0x625);
+    for (let run = 0; run < 4000; run += 1) {
+      const held = Array.from({ length: 1 + Math.floor(next() * 6) }, () =>
+        Math.floor(next() * 10),
+      );
+      const least = Math.floor(next() * 4);
+      const rows = held.map((count) =>
+        Math.min(count, Math.min(least, count) + Math.floor(next() * 4)),
+      );
+      const row = 24 + Math.floor(next() * 40);
+      const line = 24 + Math.floor(next() * 24);
+      const spare = Math.floor(next() * 200) - 120;
+      const shown = showLoneRows(held, rows, spare, row, line, least);
+      const where = `held ${held} rows ${rows} spare ${spare} row ${row} line ${line} least ${least}`;
+      const lines = (counts: number[]) => counts.filter((count, at) => count < held[at]).length;
+      const left = spare - (sum(shown) - sum(rows)) * row + (lines(rows) - lines(shown)) * line;
+      // It spends no room it does not have, and never shows fewer rows.
+      expect(left, where).toBeGreaterThanOrEqual(Math.min(spare, 0));
+      expect(sum(shown), where).toBeGreaterThanOrEqual(sum(rows));
+      shown.forEach((count, at) => {
+        expect(count, where).toBeLessThanOrEqual(held[at]);
+        expect(count, where).toBeGreaterThanOrEqual(Math.min(rows[at], Math.max(least, 0)));
+        // A "+1 more" stays only where its row would not fit, and a block stays cut short only
+        // where not one more row fits.
+        if (held[at] - count === 1) expect(left, where).toBeLessThan(row - line);
+        if (held[at] - count > 1) expect(left, where).toBeLessThan(row);
+      });
+    }
   });
 });
 

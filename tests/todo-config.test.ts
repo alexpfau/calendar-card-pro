@@ -109,7 +109,7 @@ describe('resolveTodos', () => {
       show_completed: true,
       sidebar: 'auto',
       sidebar_mode: 'lists',
-      sidebar_min_rows: 2,
+      sidebar_min_rows: 1,
       sidebar_density: 'default',
       sidebar_list_name_font_size: undefined,
       sidebar_list_name_color: undefined,
@@ -186,8 +186,8 @@ describe('resolveTodos', () => {
     [0, 1],
     [14, 10],
     [-3, 1],
-    ['3', 2],
-    [Number.NaN, 2],
+    ['3', 1],
+    [Number.NaN, 1],
   ])('reads sidebar_min_rows %s as %s, with a warning where it changes', (value, read) => {
     expect(resolveTodos({ sidebar_min_rows: value }, warn).sidebar_min_rows).toBe(read);
     expect(warn).toHaveBeenCalledTimes(1);

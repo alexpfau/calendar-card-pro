@@ -28,7 +28,7 @@ export const TODO_DEFAULTS = {
     show_completed: true,
     sidebar: 'auto',
     sidebar_mode: 'lists',
-    sidebar_min_rows: 2,
+    sidebar_min_rows: 1,
     sidebar_density: 'default',
     sidebar_list_name_font_size: undefined,
     sidebar_list_name_color: undefined,

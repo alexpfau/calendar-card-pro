@@ -584,7 +584,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--todo-sb-meta-size);
     }
 
-    .todo-rail .todo-rail-row .todo-count {
+    .todo-rail .todo-rail-row .todo-count,
+    .todo-rail .todo-rail-row .todo-count-sep {
       color: var(--todo-sb-meta-color, var(--secondary-text-color));
     }
 
@@ -622,6 +623,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-count,
+    .todo-count-sep,
     .todo-tag {
       color: var(--secondary-text-color);
       font-weight: 400;
@@ -2482,7 +2484,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--todo-sb-meta-size);
     }
 
-    .todo-sb-head .todo-count {
+    .todo-sb-head .todo-count,
+    .todo-sb-head .todo-count-sep {
       color: var(--todo-sb-meta-color, var(--secondary-text-color));
     }
 
