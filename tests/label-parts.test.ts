@@ -68,7 +68,10 @@ function labels(container: HTMLElement): string[] {
 
 /** The markup of the first row, the label run and title included. */
 const rowMarkup = (container: HTMLElement): string =>
-  container.querySelector('.summary-row')!.outerHTML.replace(/<!--[^>]*-->/g, '');
+  container
+    .querySelector('.summary-row')!
+    .outerHTML.replace(/<!--\?lit\$[0-9]+\$-->/g, '')
+    .replace(/<!---->/g, '');
 
 describe('a label of several parts', () => {
   beforeEach(() => {
