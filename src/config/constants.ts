@@ -250,6 +250,14 @@ export const TIMING = {
   RESET_FADE: 200,
 
   /**
+   * The longest a card with to-do lists waits for `todos.js` before it draws for the first time
+   * (`scheduleUpdate`), so it appears once, its to-dos from the cache with its events, rather than
+   * drawing its events and growing as its to-dos land. The file is in memory well before this on
+   * any load measured; a load slower than this draws without it, as before, its to-dos following.
+   */
+  TODOS_FIRST_PAINT_HOLD: 1500,
+
+  /**
    * Trailing delay, in milliseconds, between the last width measurement and acting on it.
    *
    * Home Assistant's sections grid lays a card out at its unconstrained width for at

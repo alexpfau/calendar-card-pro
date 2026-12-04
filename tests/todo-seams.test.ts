@@ -6,7 +6,17 @@
  */
 
 import { css, html, nothing } from 'lit';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
@@ -44,6 +54,16 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/utils/todos-loader')>()),
   loadTodos: () => new Promise(() => {}),
 }));
+
+// Nor does a card wait for that load before it first draws (`TODOS_FIRST_PAINT_HOLD`), which here
+// would be a wait of the whole hold on every mount: these tests hand the card its runtime.
+const HOLD = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
+beforeAll(() => {
+  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = 0;
+});
+afterAll(() => {
+  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = HOLD;
+});
 
 const ANNA = 'calendar.anna';
 const CHORES = 'todo.chores';

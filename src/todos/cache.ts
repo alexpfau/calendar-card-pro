@@ -4,9 +4,9 @@
  * while the list's subscription brings them up to date (spec §3.1).
  *
  * Kept by the rules of the event cache (`utils/events.ts`), not a scheme of its own: one entry per
- * list under a prefix (`CACHE.TODO_CACHE_KEY_PREFIX`), the list's entity id and the card version,
+ * list under a prefix (`TODO_CACHE_KEY_PREFIX`), the list's entity id and the card version,
  * so an entry another version wrote is never read; a timestamp, and nothing older than
- * `CACHE.MAX_STALE_HOURS` drawn, an older entry removed as it is read; a malformed entry removed
+ * `MAX_STALE_HOURS` drawn, an older entry removed as it is read; a malformed entry removed
  * rather than drawn; and a write counted only where what is read back is what was written.
  *
  * What is kept is the list's items as Home Assistant sent them, and they are read through the
@@ -19,7 +19,20 @@
  * a list another card adds reads only its own entry.
  */
 
-import { CACHE, VERSION } from '../config/constants';
+/**
+ * The card's cache rules, as `config/constants.ts` writes them; `todos.js` imports nothing from
+ * outside `src/todos/` at run time, so they are kept here, and `tests/todo-store.test.ts` holds
+ * them equal.
+ */
+export const CACHE = {
+  /** `CACHE.TODO_CACHE_KEY_PREFIX`. */
+  TODO_CACHE_KEY_PREFIX: 'cache_todos_',
+  /** `CACHE.MAX_STALE_HOURS`. */
+  MAX_STALE_HOURS: 24,
+};
+
+/** Rewritten to the package version by the build, as `constants.ts` and `index.ts` are. */
+const VERSION = { CURRENT: 'vPLACEHOLDER' };
 
 /** A list's entry, as stored. */
 interface TodoCacheEntry {
@@ -66,7 +79,7 @@ export function removeTodoCache(listId: string): void {
 
 /**
  * A list's last snapshot, as Home Assistant sent its items: none where nothing is kept, the entry
- * is malformed, or it is older than `CACHE.MAX_STALE_HOURS`, the last two removed.
+ * is malformed, or it is older than `MAX_STALE_HOURS`, the last two removed.
  *
  * @param listId - The list
  * @param now - The moment

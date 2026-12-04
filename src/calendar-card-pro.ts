@@ -1843,6 +1843,13 @@ class CalendarCardPro extends LitElement {
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
   private _todos?: TodoRuntime | null;
 
+  /**
+   * Settles once `todos.js` has loaded or been refused, or `TODOS_FIRST_PAINT_HOLD` has passed:
+   * what a card with lists waits for before it draws for the first time (`scheduleUpdate`).
+   * Undefined once it is drawn, and on a card without lists, which never waits.
+   */
+  private _firstPaintHold?: Promise<void>;
+
   /** What the card's to-do lists ask for (`TodoConfig.resolveTodoSetup`); none without lists. */
   private _todoSetup: TodoConfig.TodoSetup = TodoConfig.NO_TODOS;
 
@@ -4804,7 +4811,7 @@ class CalendarCardPro extends LitElement {
   private _loadTodos(): void {
     // Asked again after a refusal, it is pending once more; a runtime already here stays drawn.
     if (this._todos === null) this._todos = undefined;
-    TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
+    const installed = TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
       (runtime) => {
         this._todos = runtime;
         setTodoLeaves(runtime.leaves);
@@ -4821,6 +4828,63 @@ class CalendarCardPro extends LitElement {
         if (this.isConnected) this.requestUpdate();
       },
     );
+    // Settled once the runtime is installed or refused above. A hold of 0 holds nothing.
+    const hold = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
+    if (hold > 0 && !this.hasUpdated && this._todos === undefined) {
+      this._firstPaintHold = new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, hold);
+        void installed.then(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+  }
+
+  /**
+   * Holds a card with lists from drawing for the first time until `todos.js` is in, or
+   * `TODOS_FIRST_PAINT_HOLD` has passed, so the card appears once: its events and, from the
+   * to-do cache, its to-dos in the same frame, with its sidebar and `◧` where they dock. Drawn
+   * first and filled in, it grew as each part landed, since the file evaluates only once the
+   * dashboard's own work leaves the main thread free, its own first draw included.
+   *
+   * Lit's own hook for deferring an update: what changes meanwhile is kept for the update the hold
+   * releases, and every later update is scheduled as Lit schedules it.
+   *
+   * @returns What Lit waits for before the update, if anything
+   */
+  protected override scheduleUpdate(): void | Promise<unknown> {
+    if (this.hasUpdated || this._todoSetup.kind === 'none') return super.scheduleUpdate();
+    const hold = this._firstPaintHold;
+    if (!hold) {
+      this._beforeFirstPaint();
+      return super.scheduleUpdate();
+    }
+    return hold.then(() => {
+      this._firstPaintHold = undefined;
+      this._beforeFirstPaint();
+      super.scheduleUpdate();
+    });
+  }
+
+  /**
+   * Readies a card with lists for its first draw: its to-dos read from the store, the cache with
+   * them, whatever `hass` it has by now; and its width taken at once rather than after
+   * `WIDTH_SETTLE_DELAY`, so the dock, and with it `◧` and the sidebar, is decided in the frame
+   * that first draws the card (spec §6.2). A width that moves later is handled as it always was.
+   */
+  private _beforeFirstPaint(): void {
+    if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+    if (this.hass) this._todos?.sync?.(this._todoHost);
+    if (this._cardWidthPx !== null) return;
+    const width = Number.parseFloat(getComputedStyle(this).width);
+    if (!(width > 0)) return;
+    if (this._widthSettleTimerId !== null) {
+      clearTimeout(this._widthSettleTimerId);
+      this._widthSettleTimerId = null;
+    }
+    this._syncToolbarLabels(width);
+    this._handleWidthMeasured(width);
   }
 
   connectedCallback() {

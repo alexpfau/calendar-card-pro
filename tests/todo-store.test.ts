@@ -8,8 +8,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTodoHass, listState, pushed } from './helpers/todo-fakes';
-import { VERSION } from '../src/config/constants';
-import { todoCacheKey } from '../src/todos/cache';
+import { CACHE, VERSION } from '../src/config/constants';
+import { CACHE as TODO_CACHE, todoCacheKey } from '../src/todos/cache';
 import { NO_DUE } from '../src/todos/due';
 import {
   FALLBACK_READ,
@@ -361,9 +361,16 @@ describe('the snapshots an earlier page kept', () => {
     expect(card.list(CHORES)).toMatchObject({ status: 'ready', items: [] });
   });
 
+  it('keeps the event cache’s rules, which todos.js holds a copy of', () => {
+    expect(TODO_CACHE).toEqual({
+      TODO_CACHE_KEY_PREFIX: CACHE.TODO_CACHE_KEY_PREFIX,
+      MAX_STALE_HOURS: CACHE.MAX_STALE_HOURS,
+    });
+    expect(todoCacheKey(CHORES)).toBe(`${CACHE.TODO_CACHE_KEY_PREFIX}${CHORES}_${VERSION.CURRENT}`);
+  });
+
   it('draws nothing kept by another version, too old or malformed, and removes the last two', () => {
     const key = todoCacheKey(CHORES);
-    expect(key.endsWith(VERSION.CURRENT)).toBe(true);
     const day = 24 * 60 * 60 * 1000;
     const entry = (timestamp: number, items: unknown) => JSON.stringify({ timestamp, items });
     const entries = [
