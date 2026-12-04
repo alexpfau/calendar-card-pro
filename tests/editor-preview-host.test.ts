@@ -76,7 +76,12 @@ class Dialog {
   private readonly _holder: ShadowRoot;
   private readonly _preview = document.createElement('div');
 
-  constructor(config: Raw, preview = true) {
+  /** Rebuilds the preview a task later, as `hui-card` does in its own update, not at once. */
+  private readonly _late: boolean;
+
+  constructor(config: Raw, options: { preview?: boolean; late?: boolean } = {}) {
+    const preview = options.preview ?? true;
+    this._late = options.late ?? false;
     this.value = structuredClone(config);
     const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
@@ -127,8 +132,33 @@ class Dialog {
     if (equalConfigs(config, this.value)) return;
     this.value = config;
     this.taken.push(structuredClone(config));
-    this._preview.replaceChildren(buildCard(config));
+    this._rebuild();
     void Promise.resolve().then(() => this.editor.setConfig(this.value as unknown as Types.Config));
+  }
+
+  /** The preview's `hui-card` building a new card from the value. */
+  private _rebuild(): void {
+    const build = () => this._preview.replaceChildren(buildCard(this.value));
+    if (this._late) setTimeout(build, 0);
+    else build();
+  }
+
+  /** `_handleYAMLChanged`: an edit in the code editor, which reaches the detached editor too. */
+  editYaml(config: Raw): void {
+    this.value = config;
+    this._rebuild();
+    void Promise.resolve().then(() => this.editor.setConfig(this.value as unknown as Types.Config));
+  }
+
+  /** Takes the preview's card away, or puts a new one back. */
+  showCard(shown: boolean): void {
+    if (shown) this._rebuild();
+    else this._preview.replaceChildren();
+  }
+
+  /** The element the card sits in, where `hui-card` would listen. */
+  get wrapper(): HTMLElement {
+    return this._preview;
   }
 
   /** `toggleMode`: the code editor detaches the visual editor, which it puts back on return. */
@@ -159,8 +189,11 @@ async function press(editor: Editor, selector: string): Promise<void> {
   await settle(editor);
 }
 
-async function open(config: Raw = OPENING, preview = true): Promise<Dialog> {
-  const dialog = new Dialog(config, preview);
+async function open(
+  config: Raw = OPENING,
+  options: { preview?: boolean; late?: boolean } = {},
+): Promise<Dialog> {
+  const dialog = new Dialog(config, options);
   await settle(dialog.editor);
   return dialog;
 }
@@ -304,12 +337,65 @@ describe('a preview on the card, with Home Assistant’s editor beside it', () =
 
   it('previews through Home Assistant where no preview is found beside the editor', async () => {
     // A stack's editor: as before, each preview is a write, and Cancel writes the card back.
-    const dialog = await open(OPENING, false);
+    const dialog = await open(OPENING, { preview: false });
     await quickSetup(dialog);
     expect(dialog.taken).toHaveLength(1);
     expect(dialog.yaml).toMatchObject({ view: 'grid' });
 
     await press(dialog.editor, '[data-quick-setup-cancel]');
     expect(dialog.yaml).toEqual(OPENING);
+  });
+
+  it('hands a card Home Assistant has not rebuilt yet what Apply wrote, not what it opened on', async () => {
+    const dialog = await open(OPENING, { late: true });
+    await quickSetup(dialog);
+    for (let i = 0; i < 4; i++) await press(dialog.editor, '[data-quick-setup-next]');
+    const card = dialog.card;
+
+    dialog.editor.shadowRoot!.querySelector<HTMLElement>('[data-quick-setup-apply]')!.click();
+    await dialog.editor.updateComplete;
+
+    // The editor lets go of the card before Home Assistant replaces it.
+    expect(dialog.card).toBe(card);
+    expect(shown.get(card)).toMatchObject({ view: 'grid' });
+  });
+
+  it('draws on the card once it is found, though it was not as Quick Setup opened', async () => {
+    const dialog = await open();
+    dialog.showCard(false);
+    await press(dialog.editor, '[data-quick-setup-open]');
+    dialog.showCard(true);
+    await press(dialog.editor, '[data-story="family_hub"]');
+
+    expect(dialog.taken).toEqual([]);
+    expect(dialog.drawn).toMatchObject({ view: 'grid' });
+  });
+
+  it('closes Quick Setup on an edit in the code editor, even one that matches the editor’s own write', async () => {
+    // The editor writes a card from before v3.0.0's removals without the removed option; an edit
+    // that removes it by hand is still the user's, and Apply must not bring it back.
+    const old = { ...OPENING, row_spacing: '4px' };
+    const dialog = await open(old);
+    await quickSetup(dialog);
+    await dialog.toggleMode();
+    const edited = { ...OPENING };
+    dialog.editYaml(edited);
+    await settle(dialog.editor);
+    await dialog.toggleMode();
+
+    expect(dialog.editor.shadowRoot!.querySelector('[data-quick-setup]')).toBeNull();
+    expect(dialog.yaml).toEqual(edited);
+    expect(dialog.taken).toEqual([]);
+  });
+
+  it('tells the section to size the card again as a preview is drawn and taken back', async () => {
+    const dialog = await open();
+    let updated = 0;
+    dialog.wrapper.addEventListener('card-updated', () => updated++);
+
+    await quickSetup(dialog);
+    expect(updated).toBe(1);
+    await press(dialog.editor, '[data-quick-setup-cancel]');
+    expect(updated).toBe(2);
   });
 });

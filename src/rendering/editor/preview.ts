@@ -3,7 +3,8 @@
  * the configuration to put back when it is not. Quick Setup previews its story this way, and Split
  * This Calendar its two parts.
  *
- * 🚨 Two channels, chosen once as the run opens (`onCard`), and the first is the rule.
+ * 🚨 Two channels (`onCard`), and the first is the rule. The run takes the card's once the card is
+ * found, as it opens or at any preview before one was sent to Home Assistant, and keeps it.
  *
  * - **On the card.** Where the editor finds the card's preview beside it, in Home Assistant's card
  *   dialog, the preview is handed to that card alone (`views/scope-preview.ts`) and nothing is
@@ -55,6 +56,21 @@ export function isPreviewEcho(
 }
 
 /**
+ * Whether a configuration Home Assistant sent changed it under a run that draws its previews on
+ * the card, which sends Home Assistant nothing: anything but what the run opened on.
+ *
+ * @param session - The run, if one is open
+ * @param raw - The configuration Home Assistant sent
+ * @returns True where the run has nothing left to apply over
+ */
+export function changedUnder(
+  session: PreviewSession | undefined,
+  raw: Readonly<Record<string, unknown>>,
+): boolean {
+  return session?.onCard === true && !equalConfigs(raw, session.opening);
+}
+
+/**
  * What Home Assistant holds while a run is open: its last preview sent, or the configuration it
  * opened on.
  *
@@ -73,6 +89,22 @@ export function heldByHost(session: PreviewSession): Readonly<Record<string, unk
  */
 export function shownBy(session: PreviewSession): Readonly<Record<string, unknown>> {
   return session.onCard ? (session.drawn ?? session.opening) : heldByHost(session);
+}
+
+/**
+ * The session on the card's channel where the card is found now and nothing was sent to Home
+ * Assistant yet: a preview the card can draw is never written, even where the card was not yet
+ * drawn as the run opened. Once on the card, a run stays there; once a preview was sent, it keeps
+ * sending, so Cancel and Apply have one channel to undo.
+ *
+ * @param session - The run
+ * @param found - Whether the card's preview is found beside the editor now
+ * @returns The session, the same one where its channel stays
+ */
+export function withChannel<S extends PreviewSession>(session: S, found: boolean): S {
+  return session.onCard || session.previews.length > 0 || !found
+    ? session
+    : { ...session, onCard: true };
 }
 
 /**

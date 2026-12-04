@@ -1640,6 +1640,11 @@ export class CalendarCardProEditor extends LitElement {
 
     // Anything else means the YAML changed under Quick Setup, which then has nothing to restore.
     if (session !== undefined && !isEcho) this._quickSetup = undefined;
+    // Nothing is sent for a preview the card draws, so any configuration but the one a run opened
+    // on is a change from outside, such as an edit in the code editor, even one the editor's own
+    // write would also have made: the run would otherwise apply over it from what it opened on.
+    if (Preview.changedUnder(this._quickSetup, rawConfig)) this._quickSetup = undefined;
+    if (Preview.changedUnder(this._split, rawConfig)) this._split = undefined;
 
     // An echo of the editor's own write holds the entries and buttons its keys were moved with, or
     // a Quick Setup preview, which rebuilds the entries a calendar at a time. A change from outside
@@ -10959,7 +10964,10 @@ export class CalendarCardProEditor extends LitElement {
   private _splitChange(patch: Partial<SplitSession>): void {
     const current = this._split;
     if (current === undefined) return;
-    let session: SplitSession = { ...current, ...patch };
+    let session: SplitSession = Preview.withChannel(
+      { ...current, ...patch },
+      this._previewsOnCard(),
+    );
     const pair = this._splitPair(session);
     const entities = (session.opening.entities ?? []) as Array<string | Types.EntityConfig>;
     const keys = this._entryKeysFor(entities.length);
@@ -13297,7 +13305,7 @@ export class CalendarCardProEditor extends LitElement {
     const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers);
     // Compared with Quick Setup's own last write, not `_lastDispatched`: an echo recomputes that
     // under the authorship Quick Setup opened with, so it no longer reads as the preview.
-    const next = Preview.withPreview(session, preview);
+    const next = Preview.withPreview(Preview.withChannel(session, this._previewsOnCard()), preview);
     this._quickSetup = { ...next, answers };
     if (next === session || next.onCard) return;
 

@@ -15,7 +15,10 @@
  * already replaced it.
  *
  * Quick Setup and Split This Calendar preview their answers the same way (`preview.ts`): a want
- * with no `view` hands the card its configuration as it is.
+ * with no `view` hands the card its configuration as it is. Such a preview can change the card's
+ * size on a sections dashboard, so the card then tells `hui-card` it was configured anew, as
+ * `hui-card` itself does after `setConfig` (`card-updated`), and the section sizes its slot again.
+ * A layout previewed keeps the slot the card has on the dashboard, as a switch there does.
  *
  * The same pairing grants read-only layout controls to the preview, never to a dashboard or
  * picker tile.
@@ -100,6 +103,7 @@ export class ScopePreview {
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) {
       card.setConfig?.(this._written ?? shown.authored);
+      if (shown.view === undefined) resized(card);
     }
     card?.setLayoutPreviewSwitching?.(false);
   }
@@ -121,7 +125,10 @@ export class ScopePreview {
     if (!sameCard) this._card?.setLayoutPreviewSwitching?.(false);
     const shown = sameCard ? this._shown : undefined;
     if (want === undefined) {
-      if (shown !== undefined) card.setConfig(this._written ?? shown.authored);
+      if (shown !== undefined) {
+        card.setConfig(this._written ?? shown.authored);
+        if (shown.view === undefined) resized(card);
+      }
     } else if (
       shown === undefined ||
       shown.view !== want.view ||
@@ -132,11 +139,25 @@ export class ScopePreview {
       card.setConfig(
         want.view === undefined ? want.config : { ...want.config, view: want.start ?? want.view },
       );
+      if (want.view === undefined || (shown !== undefined && shown.view === undefined)) {
+        resized(card);
+      }
     }
     card.setLayoutPreviewSwitching?.(this._switching);
     this._card = card;
     this._shown = want;
   };
+}
+
+/**
+ * Tells what holds the card that it was configured anew: Home Assistant's section listens for
+ * `card-updated` on `hui-card`, the card's parent, and sizes the card's slot again. Not composed,
+ * so it leaves no shadow root; where nothing listens, as around a masonry preview, it does nothing.
+ *
+ * @param card - The card
+ */
+function resized(card: HTMLElement): void {
+  card.dispatchEvent(new Event('card-updated', { bubbles: true }));
 }
 
 /**
