@@ -303,9 +303,16 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
 The preview shows the layout you are editing, whatever its width would make it fall back to. When
 that is not the layout the card opens in, a line says so, as in **Preview shows Grid · The card
 opens in Month**, and for a layout the switcher does not offer the preview draws no switcher.
-Layout Defaults and Whole Card's pages preview the card as it opens. Quick Setup and Split This
-Calendar show their own previews while they are open, and a line edited in place under
-[Stored Settings](#stored-settings) previews its own layout. To edit a List-only
+In the overview and on Whole Card's pages, use the card's **Layout** switcher to try its configured
+layouts without changing your YAML or this device's dashboard layout. **Reset preview** returns
+to the configured start, and **Change Starting Layout** takes you to the existing setting. If a
+temporary Columns or Grid layout cannot fit every day, the preview shows those days in List and
+explains why. Paging, event details, and adding or editing items are unavailable in the preview.
+The card picker stays static.
+
+A layout-specific page or a line edited in place under [Stored Settings](#stored-settings)
+takes over the preview. Layout Defaults previews the configured start until you switch.
+Quick Setup and Split This Calendar keep their own previews. To edit a List-only
 option used by a responsive fallback, open List. [Search](#search) finds the settings only
 another layout offers.
 
@@ -1025,7 +1032,7 @@ The button appears only where the editor can find the card's preview beside it, 
 Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Anywhere else the
 editor opens, it draws no button, and the section rows and **Search** reach every setting there as
 before.
-Keyboard and screen reader users keep those too: the preview needs no new tab stops.
+Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.
 
 :::
 

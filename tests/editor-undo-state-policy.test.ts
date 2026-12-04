@@ -165,6 +165,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_onKeydown',
     '_openSwitcher',
     '_previewConfig',
+    '_previewControls',
+    '_openPreviewStartingLayout',
     '_ctxMemos',
     '_describe',
     '_addButton',

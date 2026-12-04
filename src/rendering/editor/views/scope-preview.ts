@@ -14,14 +14,18 @@
  * opens in again, it hands the card the configuration as written, unless Home Assistant has
  * already replaced it.
  *
- * The card itself is unchanged: on a dashboard nothing calls it this way, so it costs the card
- * nothing.
+ * The same pairing grants read-only layout controls to the preview, never to a dashboard or
+ * picker tile.
  */
 
+import type { LayoutPreviewControls } from '../../../config/layout-preview';
 import type * as Types from '../../../config/types';
 
 /** A card that takes a configuration. */
-type ConfigurableCard = HTMLElement & { setConfig?: (config: unknown) => void };
+type ConfigurableCard = HTMLElement & {
+  setConfig?: (config: unknown) => void;
+  setLayoutPreviewControls?: (controls?: LayoutPreviewControls) => void;
+};
 
 /** What the preview should show other than the card as written. */
 export interface ScopePreviewWant {
@@ -40,6 +44,8 @@ export interface ScopePreviewWant {
 /** Keeps the preview's card in the layout asked for. */
 export class ScopePreview {
   private _want?: ScopePreviewWant;
+  private _controls?: LayoutPreviewControls;
+  private _bound?: LayoutPreviewControls;
   /** The card last configured, and with what, so a render that changes nothing does nothing. */
   private _card?: ConfigurableCard;
   private _shown?: ScopePreviewWant;
@@ -60,10 +66,12 @@ export class ScopePreview {
    * Shows the preview in a layout, or as Home Assistant configured it.
    *
    * @param want - The layout and configuration, or `undefined` for the card as written
+   * @param controls - The actions allowed on the paired card
    */
-  sync(want: ScopePreviewWant | undefined): void {
+  sync(want: ScopePreviewWant | undefined, controls?: LayoutPreviewControls): void {
     this._want = want;
-    if (want === undefined) {
+    this._controls = controls;
+    if (want === undefined && controls === undefined) {
       this._release();
       return;
     }
@@ -75,17 +83,18 @@ export class ScopePreview {
     const card = this._card;
     const shown = this._shown;
     this._watch?.disconnect();
-    this._watch = this._card = this._shown = undefined;
+    this._watch = this._card = this._shown = this._bound = undefined;
     this._roots = [];
     // A card Home Assistant has already replaced is gone, and its replacement was never touched.
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) card.setConfig?.(shown.authored);
+    card?.setLayoutPreviewControls?.();
   }
 
   /** Configures the card found now, where it is not already showing what is wanted. */
   private _apply = (): void => {
     const want = this._want;
-    if (want === undefined) return;
+    if (want === undefined && this._controls === undefined) return;
     const card = this._find() as ConfigurableCard | undefined;
     if (card === undefined || typeof card.setConfig !== 'function') return;
     const roots = shadowRoots(card, this._editor);
@@ -95,17 +104,25 @@ export class ScopePreview {
       this._watch = new MutationObserver(this._apply);
       for (const root of roots) this._watch.observe(root, { childList: true, subtree: true });
     }
-    if (
-      card === this._card &&
-      this._shown?.view === want.view &&
-      this._shown.config === want.config &&
-      this._shown.authored === want.authored
+    const sameCard = card === this._card;
+    if (!sameCard) this._card?.setLayoutPreviewControls?.();
+    const shown = sameCard ? this._shown : undefined;
+    if (want === undefined) {
+      if (shown !== undefined) card.setConfig(shown.authored);
+    } else if (
+      shown?.view !== want.view ||
+      shown.config !== want.config ||
+      shown.authored !== want.authored ||
+      shown.start !== want.start
     ) {
-      return;
+      card.setConfig({ ...want.config, view: want.start ?? want.view });
+    }
+    if (!sameCard || this._controls !== this._bound) {
+      card.setLayoutPreviewControls?.(this._controls);
+      this._bound = this._controls;
     }
     this._card = card;
     this._shown = want;
-    card.setConfig({ ...want.config, view: want.start ?? want.view });
   };
 }
 

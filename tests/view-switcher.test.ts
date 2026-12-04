@@ -19,6 +19,7 @@ import { computeColumnThresholdPx } from './helpers/view-oracle';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
+import type { LayoutPreviewControls } from '../src/config/layout-preview';
 import type * as Types from '../src/config/types';
 import {
   computeColumnThresholdPxFor,
@@ -83,15 +84,112 @@ const WIDE = 1400;
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;
+  setLayoutPreviewControls(controls?: LayoutPreviewControls): void;
   hass?: unknown;
   isInitialLoad: boolean;
   preview: boolean;
   editMode: boolean;
+  updateEvents(): Promise<void>;
   readonly effectiveView: Types.EffectiveView;
+  readonly effectiveConfig: Types.Config;
   readonly requestedView: Types.EffectiveView;
   _columnCount: number;
   readonly updateComplete: Promise<boolean>;
 }
+
+describe('layout trial in the paired editor preview', () => {
+  const controls: LayoutPreviewControls = {
+    addUnavailable: 'Add is unavailable in preview',
+    layouts: {
+      status: (start) => `Starting layout stays ${start}.`,
+      fallback: (layout) => `${layout} does not fit here.`,
+      reset: 'Reset preview',
+      startingLayout: 'Change Starting Layout',
+      openStartingLayout: vi.fn(),
+    },
+  };
+
+  it('keeps a temporary choice out of storage and YAML, and resets it with the preview', async () => {
+    const raw = configFor({
+      toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'column'] },
+    });
+    const card = await mount(raw, { flag: 'preview' });
+    card.editMode = true;
+    await measure(card, WIDE);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('list'); // Unpaired picker preview, even with both flags.
+
+    card.setLayoutPreviewControls(controls);
+    await card.updateEvents();
+    callApi.mockClear();
+    const storage = vi.spyOn(Storage.prototype, 'setItem');
+    const removeStorage = vi.spyOn(Storage.prototype, 'removeItem');
+    const configure = vi.spyOn(card, 'setConfig');
+    const emitted = vi.fn();
+    card.addEventListener('config-changed', emitted);
+    card.addEventListener('show-dialog', emitted);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('column');
+    expect(card.requestedView).toBe('list');
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).toContain('Starting layout stays list.');
+    const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+    expect(add.getAttribute('aria-label')).toBe('Add is unavailable in preview');
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    add.click();
+    const reset = [...card.shadowRoot!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Reset preview',
+    )!;
+    reset.focus();
+    reset.click();
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+    expect(card.shadowRoot!.activeElement).toBe(segment(card, 'list'));
+    expect(storage).not.toHaveBeenCalled();
+    expect(removeStorage).not.toHaveBeenCalled();
+    expect(configure).not.toHaveBeenCalled();
+    expect(emitted).not.toHaveBeenCalled();
+    expect(handleAction).not.toHaveBeenCalled();
+    expect(callApi).not.toHaveBeenCalled();
+
+    await press(card, 'column');
+    card.setConfig(raw);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+
+    await press(card, 'column');
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+  });
+
+  it('uses the real fit, but does not strand a third day behind disabled paging', async () => {
+    const raw = configFor({
+      days_to_show: 3,
+      list: { days_to_show: 1 },
+      column: { min_days_to_show: 2 },
+      toolbar: { ...SWITCHER_ONLY, navigation: true, view_switcher_layouts: ['list', 'column'] },
+    });
+    expect(resolveColumnFitIfPicked('column', raw, NARROW)).toEqual({ view: 'column', columns: 2 });
+    const card = await mount(raw, { flag: 'preview' });
+    card.editMode = true;
+    card.setLayoutPreviewControls(controls);
+    await measure(card, NARROW);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('list');
+    expect(card.effectiveConfig.days_to_show).toBe(3);
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).toContain('column does not fit here.');
+    await measure(card, WIDE);
+    expect(drawnView(card)).toBe('column');
+    expect(
+      card.shadowRoot!.querySelector('.layout-preview-note [role="status"]')!.textContent,
+    ).not.toContain('does not fit');
+  });
+});
 
 /** Records what the card asks of `ResizeObserver`, and hands back its callback. */
 class RecordingResizeObserver {

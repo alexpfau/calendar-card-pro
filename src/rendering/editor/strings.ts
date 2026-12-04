@@ -181,6 +181,11 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // On a layout's page and its topics while the preview draws another layout than the card opens
   // in. Nothing is saved by it.
   'settings_for.preview': 'Preview shows {layout} · The card opens in {displayed}',
+  'layout_preview.add_unavailable': 'Add is unavailable in preview',
+  'layout_preview.start_stays': 'Starting layout stays {layout}.',
+  'layout_preview.fallback': '{layout} does not fit here. List keeps all days visible.',
+  'layout_preview.reset': 'Reset preview',
+  'layout_preview.starting_layout': 'Change Starting Layout',
   // The overview: Whole Card's frame, then Layouts.
   'overview.whole_card': 'Whole Card',
   'overview.whole_card.hint': 'The same in every layout.',

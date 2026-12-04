@@ -73,6 +73,8 @@ export interface ButtonPress {
 export interface AddEventButton {
   /** Home Assistant's own words for the button, or undefined when it offers none. */
   label: string | undefined;
+  /** Preview explains Add without opening a form. */
+  unavailable?: boolean;
   /**
    * Runs on activation, handed the button, and for a pointer's press where it was and the kind
    * of pointer (`mouse`, `touch`, `pen`); undefined for a key.
@@ -347,6 +349,15 @@ export interface HeaderToolbar {
   legend?: CalendarLegend;
   /** The view switcher, in the middle of the action row. */
   viewSwitcher?: ViewSwitcher;
+  /** The paired editor's read-only preview note and its local actions. */
+  preview?: {
+    status: string;
+    fallback?: string;
+    reset?: string;
+    startingLayout: string;
+    onReset: (event: MouseEvent) => void;
+    openStartingLayout: () => void;
+  };
   /** `◧`, the to-do sidebar's button, first in the action row. */
   todos?: TodosButton;
   /**
@@ -601,13 +612,14 @@ function pressOf(ev: MouseEvent): ButtonPress | undefined {
 function renderAddEventButton(button: AddEventButton): TemplateResult {
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
-    button.onActivate(ev.currentTarget as HTMLElement, pressOf(ev));
+    if (!button.unavailable) button.onActivate(ev.currentTarget as HTMLElement, pressOf(ev));
   };
 
   return html`<button
     type="button"
     class="toolbar-button add-event-button"
     aria-label=${button.label ?? UNLOCALIZED_ADD_EVENT_NAME}
+    aria-disabled=${button.unavailable ? 'true' : nothing}
     title=${button.label ?? nothing}
     @pointerdown=${stopCardGesture}
     @click=${onClick}
@@ -1764,7 +1776,7 @@ function renderActionRow(
     !toolbar.overlay &&
     !toolbar.close;
 
-  return html`<div class="card-toolbar toolbar-actions">
+  const row = html`<div class="card-toolbar toolbar-actions">
     <div class="toolbar-start">${renderStartGroup(toolbar)}</div>
     ${toolbar.viewSwitcher ? renderViewSwitcher(toolbar.viewSwitcher, labeled) : nothing}
     <div class="toolbar-end">
@@ -1775,6 +1787,69 @@ function renderActionRow(
       ${toolbar.close ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
+  const preview = toolbar.preview;
+  const add = addButtonOf(toolbar);
+  const unavailable = add?.unavailable ? add.label : undefined;
+  return preview || unavailable
+    ? html`${row}<style>
+          .layout-preview-note {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px 12px;
+            margin-block-end: 10px;
+            font-size: 0.875rem;
+            overflow-wrap: anywhere;
+          }
+          .layout-preview-note button {
+            padding: 4px 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+          }
+          .add-event-button[aria-disabled='true'] {
+            cursor: default;
+            color: var(--secondary-text-color);
+          }
+        </style>
+        <div class="layout-preview-note">
+          ${
+            preview
+              ? html`<span role="status">${preview.status} ${preview.fallback ?? nothing}</span>`
+              : nothing
+          }
+          ${
+            preview?.reset
+              ? html`<button
+                  type="button"
+                  @click=${(event: MouseEvent) => {
+                    event.stopPropagation();
+                    preview.onReset(event);
+                  }}
+                >
+                  ${preview.reset}
+                </button>`
+              : nothing
+          }
+          ${
+            preview
+              ? html`<button
+                  type="button"
+                  @click=${(event: MouseEvent) => {
+                    event.stopPropagation();
+                    preview.openStartingLayout();
+                  }}
+                >
+                  ${preview.startingLayout}
+                </button>`
+              : nothing
+          }
+          ${unavailable ? html`<span>${unavailable}</span>` : nothing}
+        </div>`
+    : row;
 }
 
 /**
