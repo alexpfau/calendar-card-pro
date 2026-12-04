@@ -1987,21 +1987,46 @@ export function hasConfigChanged(
 // INITIALIZATION HELPERS
 //-----------------------------------------------------------------------------
 
-// Finds a calendar entity in common Home Assistant state shapes.
-export function findCalendarEntity(hass: Record<string, { state: string }>): string | null {
-  if (!hass || typeof hass !== 'object') {
-    return null;
-  }
+/**
+ * Pick one available calendar for the By card stub. Home Assistant publishes the current or next
+ * event's bounds in the home's wall time; no calendar requests are needed to rank these hints.
+ * The nearest event is most likely to appear in the stub's three-day window. Where no state has
+ * an event to show, keep an available calendar so the user starts with something to configure.
+ *
+ * @param states - Home Assistant's state map
+ * @param timeZone - The home's time zone, or the browser's if absent
+ * @returns The best available calendar, or undefined
+ */
+export function findPickerCalendar(states: unknown, timeZone?: string): string | undefined {
+  if (!Helpers.isConfigBlock(states)) return undefined;
 
-  if ('states' in hass && typeof hass.states === 'object') {
-    const stateKeys = Object.keys(hass.states);
-    const calendarInStates = stateKeys.find((key) => key.startsWith('calendar.'));
-    if (calendarInStates) {
-      return calendarInStates;
+  // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
+  const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/;
+  let now: string | undefined;
+  let first: string | undefined;
+  let earliest: string | undefined;
+  let chosen: string | undefined;
+  for (const [id, entity] of Object.entries(states)) {
+    if (!id.startsWith('calendar.') || !Helpers.isConfigBlock(entity)) continue;
+    if (entity.state !== 'on' && entity.state !== 'off') continue;
+    first ??= id;
+    if (!Helpers.isConfigBlock(entity.attributes)) continue;
+    const { start_time: start, end_time: end } = entity.attributes;
+    if (typeof start !== 'string' || typeof end !== 'string') continue;
+    if (!timestamp.test(start) || !timestamp.test(end) || start >= end) continue;
+    now ??= new Date().toLocaleString('sv-SE', {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZone,
+    });
+    if (end <= now) continue;
+    if (earliest === undefined || start < earliest) {
+      earliest = start;
+      chosen = id;
     }
   }
 
-  return Object.keys(hass).find((entityId) => entityId.startsWith('calendar.')) || null;
+  return chosen ?? first;
 }
 
 /**
@@ -2128,9 +2153,14 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
   };
 }
 
-/** Generates a stub configuration for the card editor. */
-export function getStubConfig(hass: Record<string, { state: string }>): Record<string, unknown> {
-  const calendarEntity = findCalendarEntity(hass);
+/** Generate the By card picker's preview and the configuration it opens in the editor. */
+export function getStubConfig(hass: unknown): Record<string, unknown> {
+  const input = Helpers.isConfigBlock(hass) ? hass : {};
+  const timeZone = Helpers.isConfigBlock(input.config) ? input.config.time_zone : undefined;
+  const calendarEntity = findPickerCalendar(
+    input.states ?? input,
+    typeof timeZone === 'string' ? timeZone : undefined,
+  );
   return {
     ...buildDefaultCardConfig(calendarEntity ? [calendarEntity] : []),
     _description: !calendarEntity

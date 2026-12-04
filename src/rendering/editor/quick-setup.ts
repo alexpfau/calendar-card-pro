@@ -117,36 +117,24 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
 
 /**
  * The calendar Home Assistant's card picker started a fresh card with, while that is all the card
- * holds: the picker's stub (`getStubConfig`) takes the first calendar Home Assistant lists, so the
- * card's preview has something to draw, and nobody chose it. A calendar given as a bare id and
- * equal to that first one is read as the stub's; once it is changed, another is added or the card
- * stores anything else of its own, it is the user's.
+ * holds: the picker's stub (`getStubConfig`) chooses a calendar so the card's preview has
+ * something to draw. A calendar given as a bare id and equal to the picker calendar is read as
+ * the stub's. Once it is changed, another is added or the card stores anything else of its own,
+ * it is the user's.
  *
  * @param raw - Configuration as the YAML holds it
- * @param first - The first calendar Home Assistant lists (`firstCalendar`)
+ * @param pickerCalendar - The calendar selected by `findPickerCalendar`
  * @returns The calendar's entity id, or `undefined`
  */
 export function startedWith(
   raw: Readonly<Record<string, unknown>>,
-  first: string | undefined,
+  pickerCalendar: string | undefined,
 ): string | undefined {
   if (!isFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
     return undefined;
   }
   const [only] = raw.entities as unknown[];
-  return typeof only === 'string' && only === first ? only : undefined;
-}
-
-/**
- * The first calendar Home Assistant lists, which its card picker starts a new card with
- * (`getStubConfig` › `findCalendarEntity`). It walks every state, so it is read outside a render.
- *
- * @param states - Home Assistant's `hass.states`
- * @returns Its entity id, or `undefined`
- */
-export function firstCalendar(states: unknown): string | undefined {
-  if (states === null || typeof states !== 'object') return undefined;
-  return Config.findCalendarEntity({ states } as never) ?? undefined;
+  return typeof only === 'string' && only === pickerCalendar ? only : undefined;
 }
 
 /**
@@ -174,12 +162,14 @@ export function calendarsOf(config: Readonly<Record<string, unknown>>): string[]
  * @param opening - The configuration as Quick Setup found it
  * @param storyId - The story picked
  * @param states - Home Assistant's `hass.states`, for the home's weather entity
+ * @param pickerCalendar - The editor's picker calendar, captured when it adopted the config
  * @returns The answers to start from
  */
 export function initialAnswers(
   opening: Readonly<Record<string, unknown>>,
   storyId: StoryId,
   states: unknown,
+  pickerCalendar?: string,
 ): QuickSetupAnswers {
   const story = storyById(storyId);
   const shell = story.shell();
@@ -189,8 +179,7 @@ export function initialAnswers(
   return {
     story: storyId,
     title: textOf(opening.title) || textOf(shell.title),
-    calendars:
-      startedWith(opening, firstCalendar(states)) === undefined ? calendarsOf(opening) : [],
+    calendars: startedWith(opening, pickerCalendar) === undefined ? calendarsOf(opening) : [],
     weather: textOf(ownWeather) || (storyWeather ? (Config.findWeatherEntity(states) ?? '') : ''),
     toolbar: Helpers.isConfigBlock(shell.toolbar) && shell.toolbar.show === true,
     // A story that names no event tap opens events, as every card does by default.
@@ -212,6 +201,7 @@ export function initialAnswers(
  * @param storyId - The story now picked
  * @param opening - The configuration as Quick Setup found it
  * @param states - Home Assistant's `hass.states`
+ * @param pickerCalendar - The editor's picker calendar, captured when it adopted the config
  * @returns The answers for the new story
  */
 export function answersForStory(
@@ -219,11 +209,12 @@ export function answersForStory(
   storyId: StoryId,
   opening: Readonly<Record<string, unknown>>,
   states: unknown,
+  pickerCalendar?: string,
 ): QuickSetupAnswers {
-  const fresh = initialAnswers(opening, storyId, states);
+  const fresh = initialAnswers(opening, storyId, states, pickerCalendar);
   if (previous === undefined) return fresh;
 
-  const previousStory = initialAnswers(opening, previous.story, states);
+  const previousStory = initialAnswers(opening, previous.story, states, pickerCalendar);
   return {
     ...fresh,
     // A title the user typed stays; one that only came from the previous story follows the story.

@@ -48,9 +48,18 @@ const OPENING = {
   grid_options: { columns: 'full', rows: 'auto' },
 };
 
+const PICKER_STATES = {
+  'calendar.ben': { state: 'off' },
+  'calendar.anna': {
+    state: 'off',
+    attributes: { start_time: '2099-12-04 12:00:00', end_time: '2099-12-04 13:00:00' },
+  },
+  'weather.home': {},
+};
+
 async function mount(config: Record<string, unknown> = OPENING, echo = true) {
   const editor = await mountEditor(structuredClone(config), {
-    hass: fakeHass({ states: { 'calendar.anna': {}, 'calendar.ben': {}, 'weather.home': {} } }),
+    hass: fakeHass({ states: PICKER_STATES }),
   });
   const reports: Record<string, unknown>[] = [];
   editor.addEventListener('config-changed', (event) => {
@@ -153,8 +162,7 @@ describe('Quick Setup', () => {
     const { editor } = await mount(fresh('calendar.anna'));
     const line = () => root(editor).querySelector<HTMLElement>('[data-started-with]');
     expect(line()!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Home Assistant started this card with calendar.anna, the first calendar it lists. ' +
-        'Change Calendar',
+      'Home Assistant started this card with calendar.anna. Change Calendar',
     );
 
     await click(editor, '[data-focus="started-with"]');
@@ -544,12 +552,7 @@ describe('Quick Setup', () => {
   });
 
   it('starts a fresh card with no calendar chosen, rather than the one it was started with', async () => {
-    const fresh = {
-      type: 'custom:calendar-card-pro',
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      days_to_show: 3,
-    };
+    const fresh = Config.getStubConfig({ states: PICKER_STATES });
     const { editor } = await mount(fresh);
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');

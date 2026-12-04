@@ -473,7 +473,7 @@
   "calendars.position": "post {position} av {total}",
   "calendars.actions": "Åtgärder för {name}",
   "calendars.add": "Lägg till kalender",
-  "calendars.started_with": "Home Assistant startade det här kortet med {name}, den första kalendern i sin lista.",
+  "calendars.started_with": "Home Assistant startade det här kortet med {name}.",
   "calendars.change": "Byt kalender",
   "calendars.pick": "Kalender",
   "calendars.pick.helper": "Välj en kalender och tryck sedan på ”Lägg till”: den läggs till på kortet och dess sida öppnas.",

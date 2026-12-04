@@ -1692,8 +1692,16 @@ export class CalendarCardProEditor extends LitElement {
         ((this._migration.kind === 'automatic' || this._migration.kind === 'stamp') &&
           HiddenDetails.hiddenDetails(rawConfig).length > 0);
     }
-    // Found once, where the walk over every state is not part of a render the key could skip.
-    if (!isEcho) this._pickerCalendar = QuickSetup.firstCalendar(this.hass?.states);
+    // Only a fresh card with a calendar can hold the picker's choice. Walk the states at adoption,
+    // not in a render the hass key could skip.
+    if (!isEcho) {
+      this._pickerCalendar =
+        Array.isArray(rawConfig.entities) &&
+        rawConfig.entities.length === 1 &&
+        QuickSetup.isFreshCard(rawConfig)
+          ? Config.findPickerCalendar(this.hass?.states, this.hass?.config?.time_zone)
+          : undefined;
+    }
 
     if (!isEcho) {
       // A configuration the editor did not send ends what Undo could reach, and a grab or a drag
@@ -13219,7 +13227,13 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
     this._quickSetupAnswer(
-      QuickSetup.answersForStory(session.answers, id, session.opening, this.hass?.states),
+      QuickSetup.answersForStory(
+        session.answers,
+        id,
+        session.opening,
+        this.hass?.states,
+        this._pickerCalendar,
+      ),
     );
   }
 

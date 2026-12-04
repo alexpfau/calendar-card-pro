@@ -11,9 +11,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { getEntitySuggestion } from '../src/config/config';
+import { getEntitySuggestion, getStubConfig } from '../src/config/config';
 import '../src/calendar-card-pro';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,5 +47,52 @@ describe('the window.customCards entry', () => {
 
   it('offers the card for calendar entities through getEntitySuggestion', () => {
     expect(entry?.getEntitySuggestion).toBe(getEntitySuggestion);
+  });
+});
+
+describe('the By card stub', () => {
+  it('prefers the nearest current or upcoming event over empty, ended, or unavailable calendars', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T11:00:00Z'));
+    try {
+      const event = (start: string, end: string, state = 'off') => ({
+        state,
+        attributes: { start_time: `2026-12-04 ${start}:00`, end_time: `2026-12-04 ${end}:00` },
+      });
+      const states = {
+        'calendar.empty': { state: 'off', attributes: {} },
+        'calendar.ended': event('10:00', '11:30'),
+        'calendar.unavailable': event('11:00', '13:00', 'unavailable'),
+        'calendar.later': event('18:00', '19:00'),
+        'calendar.soon': event('12:30', '13:30'),
+      };
+      const hass = { config: { time_zone: 'Europe/Berlin' }, states };
+      expect(getStubConfig(hass).entities).toEqual(['calendar.soon']);
+      expect(
+        getStubConfig({
+          ...hass,
+          states: { ...states, 'calendar.now': event('11:45', '12:30', 'on') },
+        }).entities,
+      ).toEqual(['calendar.now']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to an available calendar, or gives a setup hint if there is none', () => {
+    const unavailable = { state: 'unavailable' };
+    expect(
+      getStubConfig({
+        states: { 'calendar.offline': unavailable, 'calendar.anna': { state: 'off' } },
+      }).entities,
+    ).toEqual(['calendar.anna']);
+    expect(
+      getStubConfig({
+        states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
+      }),
+    ).toMatchObject({
+      entities: [],
+      _description: expect.stringContaining('Add a calendar integration'),
+    });
   });
 });
