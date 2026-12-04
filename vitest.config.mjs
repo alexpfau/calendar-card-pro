@@ -30,10 +30,14 @@ export default defineConfig({
     // setting this once avoids per-file environment annotations later.
     environment: 'happy-dom',
 
-    // Every editor language held from the start, as the built editor holds one once its file
-    // has loaded; and whatever the resolver remembers frozen, so no code may change it. See the
-    // modules.
-    setupFiles: ['tests/setup/editor-languages.ts', 'tests/setup/freeze-remembered.ts'],
+    // Every editor and card language held from the start, as the built editor and card hold one
+    // once its file has loaded; and whatever the resolver remembers frozen, so no code may change
+    // it. See the modules.
+    setupFiles: [
+      'tests/setup/editor-languages.ts',
+      'tests/setup/card-languages.ts',
+      'tests/setup/freeze-remembered.ts',
+    ],
 
     // Several worktrees often run the suite at once, so each run takes a share of the
     // machine beside the other runs testing on it. See the module for how.

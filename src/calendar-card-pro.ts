@@ -76,6 +76,7 @@ import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
@@ -1845,13 +1846,22 @@ class CalendarCardPro extends LitElement {
   private _todos?: TodoRuntime | null;
 
   /**
-   * Settles once `todos.js` has loaded or been refused, or `TODOS_FIRST_PAINT_HOLD` has passed:
-   * what a card with lists waits for before it draws for the first time (`scheduleUpdate`).
-   * Undefined once it is drawn, and on a card without lists, which never waits.
+   * Settles once every part the first draw waits for is in or refused, or `FIRST_PAINT_HOLD` has
+   * passed: `todos.js` on a card with lists, and the language's file on a card in any language
+   * the card does not hold (`scheduleUpdate`). Undefined once it is drawn, and on a card that
+   * waits for nothing.
    */
   private _firstPaintHold?: Promise<void>;
-  /** Ends `_firstPaintHold` at once: the configuration lost its lists before the card drew. */
+  /** Ends `_firstPaintHold` at once, whatever it still waits for. */
   private _releaseFirstPaint?: () => void;
+  /** The parts `_firstPaintHold` still waits for. */
+  private readonly _firstPaintWaits = new Set<'todos' | 'language'>();
+  /** The language whose file the card last asked for, so it asks once per language. */
+  private _languageAsked = '';
+  /** True while the card keeps drawing in its last language until the next one's file is in. */
+  private _languagePending = false;
+  /** The language `_wantedLanguage` last resolved, and from which `hass` and `language:`. */
+  private _wanted?: { hass?: Types.Hass; option?: string; language: string };
 
   /** What the card's to-do lists ask for (`TodoConfig.resolveTodoSetup`); none without lists. */
   private _todoSetup: TodoConfig.TodoSetup = TodoConfig.NO_TODOS;
@@ -4838,35 +4848,79 @@ class CalendarCardPro extends LitElement {
         if (this.isConnected) this.requestUpdate();
       },
     );
-    // Settled once the runtime is installed or refused above, or its handler threw. A hold of 0
-    // holds nothing. One hold per first draw: a load asked again before it, as a configuration
-    // set twice asks, ends the hold that is there, and one already ended is not begun again.
-    const hold = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
-    if (hold <= 0 || this.hasUpdated || this._todos !== undefined) return;
-    const active = this._releaseFirstPaint;
-    if (active) {
-      void installed.then(active, active);
-      return;
-    }
-    if (this._firstPaintHold) return;
-    this._firstPaintHold = new Promise<void>((resolve) => {
-      const release = () => {
-        clearTimeout(timer);
-        if (this._releaseFirstPaint === release) this._releaseFirstPaint = undefined;
-        resolve();
-      };
-      const timer = setTimeout(release, hold);
-      this._releaseFirstPaint = release;
-      void installed.then(release, release);
-    });
+    // Settled once the runtime is installed or refused above, or its handler threw. A runtime
+    // already here, or refused, holds nothing.
+    if (this._todos === undefined) this._holdFirstPaint('todos', installed);
   }
 
   /**
-   * Holds a card with lists from drawing for the first time until `todos.js` is in, or
-   * `TODOS_FIRST_PAINT_HOLD` has passed, so the card appears once: its events and, from the
-   * to-do cache, its to-dos in the same frame, with its sidebar and `◧` where they dock. Drawn
-   * first and filled in, it grew as each part landed, since the file evaluates only once the
-   * dashboard's own work leaves the main thread free, its own first draw included.
+   * Holds the card's first draw until `settles` settles, or `FIRST_PAINT_HOLD` has passed since
+   * the hold began, whichever is first: one hold and one timeout, however many parts join it. A
+   * hold of 0 holds nothing. A part asked for again joins the hold as a second chance to end it, as
+   * a configuration set twice asks; a hold already ended is not begun again before the card draws.
+   *
+   * @param part - What is waited for
+   * @param settles - Settles once that part is in or refused
+   */
+  private _holdFirstPaint(part: 'todos' | 'language', settles: Promise<unknown>): void {
+    const cap = Constants.TIMING.FIRST_PAINT_HOLD;
+    if (cap <= 0 || this.hasUpdated) return;
+    if (!this._releaseFirstPaint) {
+      if (this._firstPaintHold) return;
+      this._firstPaintHold = new Promise<void>((resolve) => {
+        const release = () => {
+          clearTimeout(timer);
+          if (this._releaseFirstPaint === release) {
+            this._releaseFirstPaint = undefined;
+            this._firstPaintWaits.clear();
+          }
+          resolve();
+        };
+        const timer = setTimeout(release, cap);
+        this._releaseFirstPaint = release;
+      });
+    }
+    const release = this._releaseFirstPaint!;
+    this._firstPaintWaits.add(part);
+    const done = () => this._endFirstPaintWait(part, release);
+    void settles.then(done, done);
+  }
+
+  /**
+   * Stops the first draw waiting for one part, ending the hold once it waits for nothing.
+   *
+   * @param part - The part no longer waited for
+   * @param release - The hold the part joined; a later hold is left alone
+   */
+  private _endFirstPaintWait(part: 'todos' | 'language', release = this._releaseFirstPaint): void {
+    if (!release || release !== this._releaseFirstPaint) return;
+    this._firstPaintWaits.delete(part);
+    if (this._firstPaintWaits.size === 0) release();
+  }
+
+  /**
+   * Asks for the file of the language the card is to draw in, as soon as that language is known:
+   * from `language:` in `setConfig`, else from the first `hass`. Its first draw waits for it
+   * (`_holdFirstPaint`), and once it is in the card draws again, in it (`_adoptLanguage`). English,
+   * and a language already here, ask for nothing.
+   */
+  private _askLanguage(): void {
+    if (!this.hass && !this.config.language) return;
+    const language = this._wantedLanguage();
+    if (CardLanguageFiles.cardLanguageReady(language) || language === this._languageAsked) return;
+    this._languageAsked = language;
+    const load = CardLanguageFiles.loadCardLanguage(language);
+    this._holdFirstPaint('language', load);
+    void load.then(() => this.requestUpdate());
+  }
+
+  /**
+   * Holds the card from drawing for the first time until what it waits for is in, or
+   * `FIRST_PAINT_HOLD` has passed: its language's file, and `todos.js` on a card with lists. So the
+   * card appears once, in its language, its events and, from the to-do cache, its to-dos in the
+   * same frame, with its sidebar and `◧` where they dock. Drawn first and filled in, it drew in
+   * English and grew as each part landed, since a file evaluates only once the dashboard's own work
+   * leaves the main thread free, its own first draw included.
    *
    * Lit's own hook for deferring an update: what changes meanwhile is kept for the update the hold
    * releases, and every later update is scheduled as Lit schedules it.
@@ -4874,7 +4928,8 @@ class CalendarCardPro extends LitElement {
    * @returns What Lit waits for before the update, if anything
    */
   protected override scheduleUpdate(): void | Promise<unknown> {
-    if (this.hasUpdated || this._todoSetup.kind === 'none') return super.scheduleUpdate();
+    if (this.hasUpdated) return super.scheduleUpdate();
+    this._askLanguage();
     const hold = this._firstPaintHold;
     if (!hold) {
       this._beforeFirstPaint();
@@ -4922,6 +4977,9 @@ class CalendarCardPro extends LitElement {
       // Disconnecting disposed its surfaces, and nothing else draws them afresh.
       this.requestUpdate();
     }
+
+    // Before the first load below, so it starts at once rather than after the hold.
+    this._askLanguage();
 
     // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
     const calendars = this._todoSetup.kind !== 'todo-only';
@@ -7815,12 +7873,47 @@ class CalendarCardPro extends LitElement {
       : null;
 
     if (
+      this._languagePending ||
       changedProps.has('hass') ||
       (changedProps.has('config') && changedProps.get('config')?.language !== this.config.language)
     ) {
-      this._language = Localize.getEffectiveLanguage(this.config.language, this.hass?.locale);
+      this._adoptLanguage();
     }
     if (changedProps.has('hass') || changedProps.has('config')) this._loadIntlLocaleData();
+  }
+
+  /**
+   * The language the configuration and Home Assistant name, resolved once per `hass` and
+   * `language:`, so asking for it early reads Home Assistant no more often than drawing did.
+   *
+   * @returns An effective language code
+   */
+  private _wantedLanguage(): string {
+    const wanted = this._wanted;
+    if (wanted && wanted.hass === this.hass && wanted.option === this.config.language) {
+      return wanted.language;
+    }
+    const language = Localize.getEffectiveLanguage(this.config.language, this.hass?.locale);
+    this._wanted = { hass: this.hass, option: this.config.language, language };
+    return language;
+  }
+
+  /**
+   * Takes the language the configuration and Home Assistant name, once the card holds it. A card
+   * already drawn keeps drawing in its last language while the next one's file loads, and draws
+   * once more when it is in, so a language changed in Home Assistant's profile or in `language:`
+   * never shows English first. The first draw takes it at once: it waited for the file already.
+   */
+  private _adoptLanguage(): void {
+    const next = this._wantedLanguage();
+    this._languagePending = false;
+    if (next === this._language) return;
+    if (!this.hasUpdated || !this._language || CardLanguageFiles.cardLanguageReady(next)) {
+      this._language = next;
+      return;
+    }
+    this._languagePending = true;
+    this._askLanguage();
   }
 
   /**
@@ -11250,7 +11343,7 @@ class CalendarCardPro extends LitElement {
     // longer waits for them to draw.
     if (dropsTodos) {
       this._deactivateTodos();
-      this._releaseFirstPaint?.();
+      this._endFirstPaintWait('todos');
     }
     // The full-size card of a card with lists reads its own `view` as one of the layouts, else
     // Grid, before the rule below: the opener's body decides whether it starts on To-dos
@@ -11270,6 +11363,8 @@ class CalendarCardPro extends LitElement {
       if (this.shadowRoot) adoptTodoSeams(this.shadowRoot);
       this._loadTodos();
     }
+    // In parallel with both, where `language:` or Home Assistant already names it.
+    this._askLanguage();
     Config.normalizeNumericOptions(this.config);
     // What the day line brings where nothing is written, as the editor shows it (`DayLine`).
     Object.assign(this.config, DayLine.rootDefaults(config, this.config, todos));
@@ -11771,8 +11866,8 @@ class CalendarCardPro extends LitElement {
 
     try {
       this.isLoading = true;
-      // Drawn loading first, except while the first draw waits for `todos.js`: the request starts
-      // at once then, rather than after the hold (`scheduleUpdate`).
+      // Drawn loading first, except while the first draw waits for its language's file or
+      // `todos.js`: the request starts at once then, rather than after the hold (`scheduleUpdate`).
       if (this.hasUpdated || !this._firstPaintHold) await this.updateComplete;
       else await Promise.resolve();
 

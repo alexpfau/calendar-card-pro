@@ -250,12 +250,14 @@ export const TIMING = {
   RESET_FADE: 200,
 
   /**
-   * The longest a card with to-do lists waits for `todos.js` before it draws for the first time
-   * (`scheduleUpdate`), so it appears once, its to-dos from the cache with its events, rather than
-   * drawing its events and growing as its to-dos land. The file is in memory well before this on
-   * any load measured; a load slower than this draws without it, as before, its to-dos following.
+   * The longest a card waits before it draws for the first time (`scheduleUpdate`) for what its
+   * configuration needs and the card does not hold: `todos.js` for a card with to-do lists, and its
+   * language's file for a card in any language but English. One hold and one timeout for both, so
+   * the card appears once, in its language, its to-dos from the cache with its events, rather than
+   * drawing in English and growing as each part lands. Every file is in well before this on any
+   * load measured; a load slower than this draws without it, as before, the part following.
    */
-  TODOS_FIRST_PAINT_HOLD: 1500,
+  FIRST_PAINT_HOLD: 1500,
 
   /**
    * Trailing delay, in milliseconds, between the last width measurement and acting on it.

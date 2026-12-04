@@ -1,49 +1,14 @@
 /**
- * The to-do strings, in every card language, inside `todos.js` alone (spec §19.2): a card with
- * lists downloads all of them once, and a card without lists none. Each file holds every key of
- * `en.json`; until the strings are translated, every language holds the English, and
- * `check:i18n` holds the set of files to the card's languages.
+ * The to-do strings (spec §19.2). `todos.js` holds English, and British English with it, since the
+ * two are the same; every other language arrives in the card's language file, which holds the
+ * card's strings and the to-do strings together (backlog item 686). The card loads that file before
+ * it first draws and hands its to-do table over through the kit (`useTodoLanguages`), so a card
+ * with lists asks for nothing more than a card without them. Read and checked here on first use: a
+ * table built for other to-do keys is refused, said once, and the language shows its to-dos in
+ * English. `src/translations/todos/registry.ts` holds every language, for the tests and the gates.
  */
 
-import bg from '../translations/todos/bg.json';
-import ca from '../translations/todos/ca.json';
-import cs from '../translations/todos/cs.json';
-import da from '../translations/todos/da.json';
-import de from '../translations/todos/de.json';
-import el from '../translations/todos/el.json';
-import enGB from '../translations/todos/en-GB.json';
 import en from '../translations/todos/en.json';
-import es from '../translations/todos/es.json';
-import et from '../translations/todos/et.json';
-import fi from '../translations/todos/fi.json';
-import fr from '../translations/todos/fr.json';
-import he from '../translations/todos/he.json';
-import hr from '../translations/todos/hr.json';
-import hu from '../translations/todos/hu.json';
-import is from '../translations/todos/is.json';
-import it from '../translations/todos/it.json';
-import ja from '../translations/todos/ja.json';
-import ko from '../translations/todos/ko.json';
-import lt from '../translations/todos/lt.json';
-import lv from '../translations/todos/lv.json';
-import nb from '../translations/todos/nb.json';
-import nl from '../translations/todos/nl.json';
-import nn from '../translations/todos/nn.json';
-import pl from '../translations/todos/pl.json';
-import pt from '../translations/todos/pt.json';
-import ro from '../translations/todos/ro.json';
-import ru from '../translations/todos/ru.json';
-import sk from '../translations/todos/sk.json';
-import sl from '../translations/todos/sl.json';
-import srLatn from '../translations/todos/sr-Latn.json';
-import sr from '../translations/todos/sr.json';
-import sv from '../translations/todos/sv.json';
-import th from '../translations/todos/th.json';
-import tr from '../translations/todos/tr.json';
-import uk from '../translations/todos/uk.json';
-import vi from '../translations/todos/vi.json';
-import zhCN from '../translations/todos/zh-CN.json';
-import zhTW from '../translations/todos/zh-TW.json';
 
 /** The to-do strings of one language; a plural set holds the categories its language reaches. */
 export type TodoStrings = {
@@ -52,48 +17,91 @@ export type TodoStrings = {
     : Readonly<Record<string, string>>;
 };
 
-/** Every language's strings, by the lowercase code `localize.ts` registers the card's under. */
-export const TODO_STRINGS: Readonly<Record<string, TodoStrings>> = {
-  bg: bg,
-  ca: ca,
-  cs: cs,
-  da: da,
-  de: de,
-  el: el,
-  'en-gb': enGB,
-  en: en,
-  es: es,
-  et: et,
-  fi: fi,
-  fr: fr,
-  he: he,
-  hr: hr,
-  hu: hu,
-  is: is,
-  it: it,
-  ja: ja,
-  ko: ko,
-  lt: lt,
-  lv: lv,
-  nb: nb,
-  nl: nl,
-  nn: nn,
-  pl: pl,
-  pt: pt,
-  ro: ro,
-  ru: ru,
-  sk: sk,
-  sl: sl,
-  'sr-latn': srLatn,
-  sr: sr,
-  sv: sv,
-  th: th,
-  tr: tr,
-  uk: uk,
-  vi: vi,
-  'zh-cn': zhCN,
-  'zh-tw': zhTW,
-};
+/** The to-do keys, in the order a language file's to-do table follows. */
+const KEYS = Object.keys(en) as ReadonlyArray<keyof TodoStrings>;
+
+/** Each language's strings `todos.js` holds now, by the lowercase code the card's languages use. */
+export const TODO_STRINGS: Record<string, TodoStrings> = { en, 'en-gb': en };
+
+/** Where a language's to-do table comes from: the card, through the kit. */
+export interface TodoLanguageSource {
+  /** A loaded language's to-do table, as its file holds it, or `undefined` while none has loaded. */
+  table(language: string): { readonly k: unknown; readonly s: unknown } | undefined;
+  /** The fingerprint the build stamps a table's keys with. */
+  fingerprint(keys: ReadonlyArray<string>): string;
+  /** Says once why a table could not be used. */
+  error(message: string): void;
+}
+
+let source: TodoLanguageSource | undefined;
+
+/** Languages whose table was refused, which show their to-dos in English. */
+const refused = new Set<string>();
+
+/**
+ * Reads languages from the card's language files from now on (`install`).
+ *
+ * @param next - The card's source, or `undefined` for none
+ */
+export function useTodoLanguages(next: TodoLanguageSource | undefined): void {
+  source = next;
+}
+
+/**
+ * Whether a value fits the shape English gives its key: a string, or a plural set of strings.
+ *
+ * @param value - The file's value
+ * @param english - English's value
+ * @returns True where it fits
+ */
+function fits(value: unknown, english: unknown): boolean {
+  if (typeof english === 'string') return typeof value === 'string';
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof (value as Record<string, unknown>).other === 'string' &&
+    Object.values(value).every((each) => typeof each === 'string')
+  );
+}
+
+/**
+ * A language's strings read from its file's to-do table, held from then on. A value the file
+ * leaves out (`null`) is English's.
+ *
+ * @param code - Lowercase card language code
+ * @returns The strings, or `undefined` where no table has loaded or it was refused
+ */
+function fromFile(code: string): TodoStrings | undefined {
+  if (!source || refused.has(code)) return undefined;
+  const table = source.table(code);
+  if (!table) return undefined;
+  try {
+    if (table.k !== source.fingerprint(KEYS)) {
+      throw new Error('the file was built for a different set of strings than todos.js holds');
+    }
+    const values = table.s;
+    if (!Array.isArray(values) || values.length !== KEYS.length) {
+      throw new Error('the file holds the wrong number of to-do strings');
+    }
+    const strings: Record<string, unknown> = { ...en };
+    values.forEach((value: unknown, i) => {
+      if (value === null) return;
+      if (!fits(value, en[KEYS[i]])) {
+        throw new Error(`the file's value for ${KEYS[i]} is not shaped like English's`);
+      }
+      strings[KEYS[i]] = value;
+    });
+    return (TODO_STRINGS[code] = strings as TodoStrings);
+  } catch (error) {
+    refused.add(code);
+    const detail = error instanceof Error ? error.message : String(error);
+    source.error(
+      `The to-do strings in '${code}' could not be used (${detail}), so they show in English.`,
+    );
+    return undefined;
+  }
+}
 
 /**
  * The to-do strings in a card language: its own, else its base language's, else English.
@@ -103,5 +111,6 @@ export const TODO_STRINGS: Readonly<Record<string, TodoStrings>> = {
  */
 export function todoStrings(language: string): TodoStrings {
   const code = language.toLowerCase();
-  return TODO_STRINGS[code] ?? TODO_STRINGS[code.split('-')[0]] ?? en;
+  const base = code.split('-')[0];
+  return TODO_STRINGS[code] ?? fromFile(code) ?? TODO_STRINGS[base] ?? fromFile(base) ?? en;
 }

@@ -8,11 +8,13 @@ import { readdirSync, readFileSync, rmSync } from 'fs';
 import { join, resolve as resolvePath, sep } from 'path';
 import ts from 'typescript';
 import {
+  BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
   collapseTemplateWhitespace,
   compactDayjsLocales,
   compactEditorStrings,
   EDITOR_TRANSLATION_GLOB,
+  emitCardLanguages,
   emitEditorLanguages,
   preTextViolations,
   sourceWhiteSpacePreRules,
@@ -33,17 +35,27 @@ const todosFile = `todos${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
+// Each card language but English ships as a file of its own beside the card,
+// `calendar-card-pro-de.js` and so on, holding the card's and the to-do strings
+// (`emitCardLanguages`); the card builds their URLs from this prefix.
+const cardLanguagePrefix = `calendar-card-pro${suffix}-`;
 
 /**
- * The language files this build emits, read from the translations on disk when asked.
+ * The language files this build emits, the editor's and the card's, read from the translations
+ * on disk when asked.
  *
  * @returns File names
  */
 function languageFiles() {
-  return readdirSync('src/rendering/editor/translations')
-    .filter((file) => file.endsWith('.json'))
-    .filter((file) => !BUILT_IN_EDITOR_LANGUAGES.includes(file.slice(0, -5)))
-    .map((file) => `${languagePrefix}${file.slice(0, -5).toLowerCase()}.js`);
+  const files = (dir, builtIn, prefix) =>
+    readdirSync(dir)
+      .filter((file) => file.endsWith('.json'))
+      .filter((file) => !builtIn.includes(file.slice(0, -5)))
+      .map((file) => `${prefix}${file.slice(0, -5).toLowerCase()}.js`);
+  return [
+    ...files('src/rendering/editor/translations', BUILT_IN_EDITOR_LANGUAGES, languagePrefix),
+    ...files('src/translations/languages', BUILT_IN_CARD_LANGUAGES, cardLanguagePrefix),
+  ];
 }
 
 // Get version from package.json reliably
@@ -675,7 +687,7 @@ const cleanDist = {
 
 /**
  * Every file this build writes into `dist/`, which `cleanDist` keeps: the card, the editor, each
- * editor language and `todos.js`. A file left out would be deleted by every card-only rebuild of
+ * editor and card language and `todos.js`. A file left out would be deleted by every card-only rebuild of
  * a watch, since the watcher rebuilds only the configuration whose inputs moved.
  *
  * @returns File names
@@ -779,7 +791,11 @@ export default [
     input: 'src/calendar-card-pro.ts',
     output: output(cardFile),
     onwarn: failOnCycle,
-    plugins: [cleanDist, ...createBuildPlugins()],
+    plugins: [
+      cleanDist,
+      ...createBuildPlugins(),
+      emitCardLanguages({ version, prefix: cardLanguagePrefix }),
+    ],
   },
   {
     input: 'src/rendering/editor/index.ts',

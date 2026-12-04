@@ -107,8 +107,9 @@ repeated here:
 
 That guide covers both namespaces:
 
-- **Card translations** — `src/translations/languages/*.json`. Every language is loaded
-  eagerly, so each new one also needs wiring in `localize.ts`, `language-codes.ts` and `dayjs.ts`. These files
+- **Card translations** — `src/translations/languages/*.json`. Each language but English ships
+  as a file of its own, which a card loads only when drawn in it; each new one also needs wiring
+  in `registry.ts`, `language-codes.ts` and `dayjs.ts`. These files
   must **not** contain an `editor` section; `npm run check:i18n` rejects one.
 - **[Editor translations](https://calendar-card-pro.alexpfau.com/contributing#translating-the-editor)**
   — `src/rendering/editor/translations/*.json`, loaded only when the editor is opened.

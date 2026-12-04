@@ -229,8 +229,9 @@ jobs:
           fi
           echo "Every file carries ${BETA_VERSION}."
 
-      # Assets are deliberately just the .js files the build emits (the card, the editor and
-      # one file per editor language), and this is a constraint rather than a preference:
+      # Assets are deliberately just the .js files the build emits (the card and one file per
+      # card language, the editor and one file per editor language, and the to-do file), and
+      # this is a constraint rather than a preference:
       # HACS downloads *every* asset attached to a release. Its
       # gather_files_to_download() appends the whole asset list and returns before any
       # filtering — `filename` in hacs.json only selects which of them becomes the
@@ -258,7 +259,8 @@ jobs:
       #
       # dist/*.js deliberately, not dist/* — the glob does not match *.js.map, so the
       # sourcemap decision (still off, see rollup.config.mjs) is unaffected by this. It
-      # matches exactly the card, the editor and its language files, and the to-do file, and
+      # matches exactly the card and its language files, the editor and its language files, and
+      # the to-do file, and
       # `check:bundle` above has already asserted that set.
       - name: Release
         if: steps.tag.outputs.kind == 'stable'
@@ -270,8 +272,8 @@ jobs:
             dist/*.js
 
       # The same assets as a draft marked prerelease, the card, the editor and the to-do file
-      # named so a missing one fails the job, and the language files by the glob `check:bundle`
-      # checked. The
+      # named so a missing one fails the job, and the card's and the editor's language files by
+      # the globs `check:bundle` checked. The
       # Marketplace never shows a draft, and shows a published prerelease only to users who
       # included pre-releases for this repository; `make_latest: false` keeps
       # releases/latest, which the installation docs link, on the stable release.
@@ -286,6 +288,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/calendar-card-pro.js
+            dist/calendar-card-pro-*.js
             dist/editor.js
             dist/editor-*.js
             dist/todos.js

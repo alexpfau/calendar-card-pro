@@ -48,6 +48,8 @@ const kit = (): TodoKit => ({
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
   languageMark: () => '',
   translations: () => ({}) as never,
+  todoLanguage: () => undefined,
+  keyFingerprint: () => '',
   linkText: () => [],
   intlLocales,
   formatTime: () => '',
@@ -94,6 +96,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The printer's text, declaration trees, and the trees with resolved references and inference.
   // The kit was the same at v7.0.0-beta.1 under all three readers.
   33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b', '0360c7ebf625b90c'],
+  // The to-do strings arrive in the card's language file, handed over unread (backlog item 686).
+  34: ['1bbad1ff45ffa6b7'],
 };
 
 describe('the kit version', () => {
