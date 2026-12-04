@@ -72,7 +72,9 @@ export function open(host: Host): boolean {
 }
 `;
 
-describe('the kit’s shape', () => {
+// Each test parses the kit through the TypeScript compiler; the longest parse it
+// about fifteen times, which took 5.0 to 5.2 s on a loaded CI runner against 0.9 s here.
+describe('the kit’s shape', { timeout: 30_000 }, () => {
   it('is the same where only the text changes', () => {
     const shape = shapeOf(KIT);
     expect(shapeOf(KIT.replace(/;\n/g, ';\n\n').replace("'a b'", '"a b"'))).toBe(shape);
