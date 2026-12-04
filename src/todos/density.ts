@@ -19,7 +19,7 @@ export interface DensityGrowth {
 }
 
 /**
- * Each density's growth with room left below the last block. Inside each block, keep the heading
+ * Each density's maximum growth. Inside each block, keep the heading
  * close to its first item and the rows close to each other; keep more of the gap between blocks.
  */
 export const SIDEBAR_GROWTH: Readonly<Record<Types.TodoSidebarDensity, DensityGrowth>> = {

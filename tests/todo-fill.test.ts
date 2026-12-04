@@ -7,17 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SIDEBAR_GROWTH } from '../src/todos/density';
-import {
-  FIT_MARGIN,
-  FIT_MIN,
-  FIT_MOST,
-  NO_FIT,
-  fillLists,
-  fillWithMore,
-  fit,
-  room,
-  showLoneRows,
-} from '../src/todos/fill';
+import { NO_FIT, fillLists, fillWithMore, fit, room, showLoneRows } from '../src/todos/fill';
 
 /** A seeded generator, so a failing case can be run again (mulberry32). */
 function random(seed: number): () => number {
@@ -241,85 +231,50 @@ describe('a lone row under "+1 more" (backlog item 625)', () => {
 });
 
 /**
- * The room the fill leaves, shared out (backlog item 605). Default's growth for one-line rows
- * throughout: rows 8 px, headers 12, gaps 6, feet 4.
+ * The room the fill leaves, shared out (backlog item 605). The large test budgets exercise
+ * rounding independently of the sidebar's actual densities.
  */
 describe('fit', () => {
   const growth = { row: 8, head: 12, gap: 6, foot: 4 };
 
   it('grows nothing with no blocks, no growth or no room', () => {
-    expect(fit(600, 200, 0, 0, growth, false)).toBe(NO_FIT);
-    expect(fit(600, 200, 2, 6, { row: 0, head: 0, gap: 0, foot: 0 }, false)).toBe(NO_FIT);
-    expect(fit(600, 599, 2, 6, growth, false)).toBe(NO_FIT);
-    expect(fit(600, 640, 2, 6, growth, false)).toBe(NO_FIT);
+    expect(fit(600, 200, 0, 0, growth)).toBe(NO_FIT);
+    expect(fit(600, 200, 2, 6, { row: 0, head: 0, gap: 0, foot: 0 })).toBe(NO_FIT);
+    expect(fit(600, 599, 2, 6, growth)).toBe(NO_FIT);
+    expect(fit(600, 640, 2, 6, growth)).toBe(NO_FIT);
   });
 
   it('shares a cut sidebar’s room out exactly, in whole pixels', () => {
     // Three lists of three rows on the phone: 138 px of growth, 99 px to spare. A 0.72 share,
     // rounded down, grows rows 5, headers 8, gaps 4 and feet 2, 87 px; the 12 px rounding left are
     // 4 a block, 2 to each foot and 2 to each header (backlog item 623).
-    expect(fit(600, 500, 3, 9, growth, false)).toEqual({
-      give: { row: 5, head: 10, gap: 4, foot: 4 },
-      fitted: false,
-    });
+    expect(fit(600, 500, 3, 9, growth)).toEqual({ row: 5, head: 10, gap: 4, foot: 4 });
   });
 
   it('shares what rounding left to each block’s foot and header without exceeding whole-pixel caps', () => {
     // One list of four rows: 54 px of growth, 50 px to spare, a 0.93 share: rows 7, header 11,
-    // gap 5 and foot 3, 47 px. The 3 px left go to this block alone, 2 to its foot, 1 to its header.
-    expect(fit(400, 349, 1, 4, growth, false).give).toEqual({ row: 7, head: 12, gap: 5, foot: 5 });
-    // At the ceiling, odd budgets still produce whole pixels, even after sharing out rounding.
-    expect(fit(400, 336, 1, 20, { row: 1, head: 11, gap: 0, foot: 1 }, false).give).toEqual({
-      row: 1,
-      head: 16,
-      gap: 0,
-      foot: 1,
-    });
-    // A short list grows each part in full and nothing more.
-    expect(fit(667, 200, 1, 3, growth, false).give).toEqual(growth);
+    // gap 5 and foot 3, 47 px. Both foot and header can take only 1 px more.
+    expect(fit(400, 349, 1, 4, growth)).toEqual({ row: 7, head: 12, gap: 5, foot: 4 });
   });
 
-  it('grows every part in full, and nothing more, where a list is short', () => {
-    // One list of three rows on the phone's 667 px: 46 px of growth, 466 to spare, 421 of them
-    // left under the list, where the panel runs on to the foot (backlog item 662).
-    expect(fit(667, 200, 1, 3, growth, false)).toEqual({
-      give: { row: 8, head: 12, gap: 6, foot: 4 },
-      fitted: true,
-    });
-  });
-
-  it('leaves room below the last block once the parts reach their near-fill caps', () => {
-    // 30 px of growth, 110 px to spare: under the line for sparse lists, but beyond the 45 px cap.
-    const read = fit(400, 289, 1, 1, growth, false);
-    expect(read.give).toEqual({
-      row: 12,
-      head: 18,
-      gap: 9,
-      foot: 6,
-    });
-    expect(read.fitted).toBe(false);
-  });
-
-  it('keeps the fit as it was until the room passes the line by the margin, either way', () => {
-    // 80 px would be left under the last block: the line itself, inside the margin either side.
-    expect(fit(400, 289, 1, 1, growth, false).fitted).toBe(false);
-    expect(fit(400, 289, 1, 1, growth, true)).toEqual({
-      give: { row: 8, head: 12, gap: 6, foot: 4 },
-      fitted: true,
-    });
-    // Past the margin, the fit changes whatever it did last.
-    expect(fit(400, 289 - FIT_MARGIN - 1, 1, 1, growth, false).fitted).toBe(true);
-    expect(fit(400, 289 + FIT_MARGIN + 1, 1, 1, growth, true).fitted).toBe(false);
-  });
-
-  it('draws the line at the larger of its least and its share of the height', () => {
-    // On 1000 px the line is 150 px, not 80: 140 px left under the last block is too little.
-    const growthOne = { row: 0, head: 10, gap: 0, foot: 0 };
-    expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, false).fitted).toBe(false);
-    expect(fit(1000, 1000 - 1 - 10 - 140, 1, 0, growthOne, true).fitted).toBe(false);
-    expect(fit(1000, 1000 - 1 - 10 - 160, 1, 0, growthOne, false).fitted).toBe(true);
-    // On 400 px it is the least.
-    expect(fit(400, 400 - 1 - 10 - FIT_MIN - FIT_MARGIN, 1, 0, growthOne, false).fitted).toBe(true);
+  it('does not widen the gaps when rows are added or the card gets shorter', () => {
+    const { row, row2, head, gap, foot } = SIDEBAR_GROWTH.default;
+    for (const rows of [4, 5, 6, 7]) {
+      expect(fit(400, 45 + rows * 44, 1, rows, { row, head, gap, foot })).toEqual({
+        row,
+        head,
+        gap,
+        foot,
+      });
+    }
+    for (const height of [560, 580, 600, 620]) {
+      expect(fit(height, 3 * 45 + 7 * 44, 3, 7, { row: row2, head, gap, foot })).toEqual({
+        row: row2,
+        head,
+        gap,
+        foot,
+      });
+    }
   });
 
   it('never grows the blocks past the room their probes measured, for any sidebar', () => {
@@ -329,38 +284,17 @@ describe('fit', () => {
       const blocks = 1 + Math.floor(next() * 5);
       const rows = Math.floor(next() * 30);
       const used = Math.floor(next() * height * 1.2);
-      const density = next() < 0.5 ? SIDEBAR_GROWTH.default : SIDEBAR_GROWTH.compact;
-      const grows = { ...density, row: next() < 0.5 ? density.row : density.row2 };
-      const fitted = next() < 0.5;
-      const read = fit(height, used, blocks, rows, grows, fitted);
-      const grown =
-        blocks * (read.give.head + read.give.gap + read.give.foot) + rows * read.give.row;
-      const label = JSON.stringify({ height, used, blocks, rows, fitted });
+      const { row, row2, head, gap, foot } =
+        next() < 0.5 ? SIDEBAR_GROWTH.default : SIDEBAR_GROWTH.compact;
+      const grows = { row: next() < 0.5 ? row : row2, head, gap, foot };
+      const read = fit(height, used, blocks, rows, grows);
+      const grown = blocks * (read.head + read.gap + read.foot) + rows * read.row;
+      const label = JSON.stringify({ height, used, blocks, rows, grows });
       expect(used + grown, label).toBeLessThanOrEqual(Math.max(height, used));
       for (const part of ['row', 'head', 'gap', 'foot'] as const) {
-        expect(Number.isInteger(read.give[part]), label).toBe(true);
-        expect(read.give[part], label).toBeLessThanOrEqual(FIT_MOST * grows[part]);
-        expect(read.give[part], label).toBeGreaterThanOrEqual(0);
-      }
-      if (read.fitted) {
-        expect(read.give, label).toEqual({
-          row: grows.row,
-          head: grows.head,
-          gap: grows.gap,
-          foot: grows.foot,
-        });
-        expect(height - 1 - used - grown, label).toBeGreaterThanOrEqual(
-          Math.max(FIT_MIN, 0.15 * height) - FIT_MARGIN,
-        );
-      }
-      // Where the parts take the room, what rounding left is shared out until it is under a
-      // pixel a block, unless the headers have grown to their most (backlog item 623).
-      if (read !== NO_FIT && !read.fitted) {
-        const strip = height - 1 - used - grown;
-        expect(
-          strip < blocks || read.give.head === FIT_MOST * grows.head,
-          `${label} leaves ${strip}`,
-        ).toBe(true);
+        expect(Number.isInteger(read[part]), label).toBe(true);
+        expect(read[part], label).toBeLessThanOrEqual(grows[part]);
+        expect(read[part], label).toBeGreaterThanOrEqual(0);
       }
     }
   });

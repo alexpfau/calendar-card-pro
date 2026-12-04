@@ -28,7 +28,7 @@ import { type PressResult, deepActive, inClosedDialog, modality } from './checko
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
 import { NO_DUE } from './due';
 import {
-  type Fit,
+  type Growth,
   NO_FIT,
   fillLists,
   fillWithMore,
@@ -114,11 +114,8 @@ const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolea
  * @param b - The other
  * @returns `true` where every growth is the same
  */
-const sameFit = (a: Fit, b: Fit): boolean =>
-  a.give.row === b.give.row &&
-  a.give.head === b.give.head &&
-  a.give.gap === b.give.gap &&
-  a.give.foot === b.give.foot;
+const sameFit = (a: Growth, b: Growth): boolean =>
+  a.row === b.row && a.head === b.head && a.gap === b.gap && a.foot === b.foot;
 
 /** A block as last planned: its rows by key, kept while the sidebar is held. */
 interface PlannedBlock {
@@ -145,7 +142,7 @@ interface Plan {
   readonly one: boolean;
   readonly rowPx?: number;
   /** What its rows, headers and gaps grow by: held with it (605). */
-  readonly fit: Fit;
+  readonly fit: Growth;
   /** The reading it was made from, so a fit that changed with the to-dos eases and one a new
       measurement changed does not. */
   readonly measuredBy?: Readings;
@@ -677,15 +674,13 @@ export function createSidebar(
    * @param blocks - The blocks drawn
    * @param counts - The rows each draws
    * @param one - Whether its rows are one line each
-   * @param fitted - Whether every part grew in full last time
    * @returns The fit
    */
   const fitOf = (
     blocks: readonly SidebarBlock[],
     counts: readonly number[],
     one: boolean,
-    fitted: boolean,
-  ): Fit => {
+  ): Growth => {
     if (!readings || !measuredHere || blocks.length === 0) return NO_FIT;
     const todos = session.todos();
     const growth = SIDEBAR_GROWTH[densityOf(todos)];
@@ -696,19 +691,12 @@ export function createSidebar(
       rows * rowPx +
       blocks.filter((block) => block.status).length * readings.status +
       counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
-    return fitRoom(
-      readings.height,
-      used,
-      blocks.length,
-      rows,
-      {
-        row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
-        head: growth.head,
-        gap: growth.gap,
-        foot: growth.foot,
-      },
-      fitted,
-    );
+    return fitRoom(readings.height, used, blocks.length, rows, {
+      row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
+      head: growth.head,
+      gap: growth.gap,
+      foot: growth.foot,
+    });
   };
 
   /** A mode's blocks as they are now, each with every row it holds, before any plan. */
@@ -754,7 +742,7 @@ export function createSidebar(
     if (!plan || plan.provisional || !held(model)) {
       const counts = share(fresh, mode);
       const one = mode === 'lists' && !twoLine;
-      const next = fitOf(fresh, counts, one, plan?.fit.fitted ?? false);
+      const next = fitOf(fresh, counts, one);
       easeFit =
         !!plan && !plan.provisional && plan.measuredBy === readings && !sameFit(plan.fit, next);
       goneHeights.clear();
@@ -1527,7 +1515,7 @@ export function createSidebar(
       const one = plan ? plan.one : mode === 'lists' && !twoLine;
       const rowPx = plan ? plan.rowPx : readings && (one ? readings.row : readings.row2);
       // What the room left gives each part, held with the plan (605).
-      const { give } = plan ? plan.fit : NO_FIT;
+      const give = plan?.fit ?? NO_FIT;
       const todos = session.todos();
       const px = (value: number) => (value ? `${value}px` : undefined);
       // Every due word Lists mode could draw, measured apart from the rows (spec §6.4).

@@ -1581,19 +1581,19 @@ describe('the sidebar’s slots and geometry', () => {
 
   it('shares a cut sidebar’s spare room, its "+N more" lines counted, and keeps its panel full', async () => {
     const card = await mount(CARD, home());
-    // 2 headers of 45, 6 rows of 44 and 2 lines of 28 use 410 of 450 px: 39 to share out.
-    await measure(card, { height: 450 });
+    // 2 headers of 45, 6 rows of 44 and 2 lines of 28 use 410 of 437 px: 26 to share out.
+    await measure(card, { height: 437 });
     expect([drawn(card, `list:${CHORES}`).length, drawn(card, `list:${SHOPPING}`).length]).toEqual([
       3, 3,
     ]);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toHaveLength(2);
-    // 39 px of spare room for 32 px of growth. Rounding leaves 7 px, then each block takes 1 more
-    // for the foot (its cap) and 2 for the header, leaving 1 px below both.
+    // Rounding leaves 6 of those 26 px, but each block can take only 1 more for the foot and
+    // 1 more for the header before both reach their budgets.
     expect(fitOf(card)).toEqual({
-      'give-row': '2px',
-      'give-head': '6px',
-      'give-gap': '4px',
-      'give-foot': '3px',
+      'give-row': '1px',
+      'give-head': '4px',
+      'give-gap': '3px',
+      'give-foot': '2px',
       'panel-end': '',
     });
   });
@@ -1736,13 +1736,13 @@ describe('the sidebar’s slots and geometry', () => {
   it('keeps its fit while held, takes the new one on release, and eases only what the lists changed', async () => {
     const at = home();
     const card = await mount(CARD, at, 1200, FEW);
-    // The 77 px left after two headers and three rows exceeds the near-fill ceiling.
-    await measure(card, { height: 300 });
+    // The 63 px left after two headers and three rows exceeds the growth budget.
+    await measure(card, { height: 286 });
     const first = {
-      'give-row': '3px',
-      'give-head': '6px',
-      'give-gap': '6px',
-      'give-foot': '3px',
+      'give-row': '2px',
+      'give-head': '4px',
+      'give-gap': '4px',
+      'give-foot': '2px',
     };
     expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
     hold(card);
@@ -1750,12 +1750,12 @@ describe('the sidebar’s slots and geometry', () => {
     await settle([card]);
     expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
     await letGo(card);
-    // One row more takes 44 px, leaving 33 px to share over 28 px of growth.
+    // One row more takes 44 px, leaving 19 px to share over 28 px of growth.
     expect(fitOf(card)).toEqual({
-      'give-row': '2px',
-      'give-head': '5px',
-      'give-gap': '4px',
-      'give-foot': '3px',
+      'give-row': '1px',
+      'give-head': '3px',
+      'give-gap': '2px',
+      'give-foot': '2px',
       'panel-end': '',
     });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(true);
