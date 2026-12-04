@@ -249,9 +249,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 
 ::: tip Trying Layouts in the Editor
 The visual editor's preview lets you try the configured layout switcher without saving your
-choice. **Reset preview** returns to the configured start, and **Change Starting Layout** takes
-you to the setting. If a temporary Columns or Grid choice cannot show every configured day at the
-preview's width, it shows those days in List instead, since the preview cannot page to them.
+choice. Columns and Grid fit the preview's width using the same rules as on the dashboard.
+Changing the configuration restores the starting layout.
 [Layout-specific pages](/features/editor#options-for-the-selected-view) still preview the layout
 you are editing.
 

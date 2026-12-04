@@ -307,11 +307,10 @@ The preview shows the layout you are editing, whatever its width would make it f
 that is not the layout the card opens in, a line says so, as in **Preview shows Grid · The card
 opens in Month**, and for a layout the switcher does not offer the preview draws no switcher.
 In the overview and on Whole Card's pages, use the card's **Layout** switcher to try its configured
-layouts without changing your YAML or this device's dashboard layout. **Reset preview** returns
-to the configured start, and **Change Starting Layout** takes you to the existing setting. If a
-temporary Columns or Grid layout cannot fit every day, the preview shows those days in List and
-explains why. Paging, event details, and adding or editing items are unavailable in the preview.
-The card picker stays static.
+layouts without changing your YAML or this device's dashboard layout. The preview uses the same
+width rules as the dashboard, so Columns and Grid may show fewer days at the preview's width.
+Changing the card's configuration restores the starting layout. Paging, event details, and adding
+or editing items are unavailable in the preview. The card picker stays static.
 
 A layout-specific page or a line edited in place under [Stored Settings](#stored-settings)
 takes over the preview. Layout Defaults previews the configured start until you switch.

@@ -18,13 +18,12 @@
  * picker tile.
  */
 
-import type { LayoutPreviewControls } from '../../../config/layout-preview';
 import type * as Types from '../../../config/types';
 
 /** A card that takes a configuration. */
 type ConfigurableCard = HTMLElement & {
   setConfig?: (config: unknown) => void;
-  setLayoutPreviewControls?: (controls?: LayoutPreviewControls) => void;
+  setLayoutPreviewSwitching?: (enabled: boolean) => void;
 };
 
 /** What the preview should show other than the card as written. */
@@ -44,7 +43,7 @@ export interface ScopePreviewWant {
 /** Keeps the preview's card in the layout asked for. */
 export class ScopePreview {
   private _want?: ScopePreviewWant;
-  private _controls?: LayoutPreviewControls;
+  private _switching = false;
   /** The card last configured, and with what, so a render that changes nothing does nothing. */
   private _card?: ConfigurableCard;
   private _shown?: ScopePreviewWant;
@@ -65,12 +64,12 @@ export class ScopePreview {
    * Shows the preview in a layout, or as Home Assistant configured it.
    *
    * @param want - The layout and configuration, or `undefined` for the card as written
-   * @param controls - The actions allowed on the paired card
+   * @param switching - Whether the paired card may try layouts
    */
-  sync(want: ScopePreviewWant | undefined, controls?: LayoutPreviewControls): void {
+  sync(want: ScopePreviewWant | undefined, switching = false): void {
     this._want = want;
-    this._controls = controls;
-    if (want === undefined && controls === undefined) {
+    this._switching = switching;
+    if (want === undefined && !switching) {
       this._release();
       return;
     }
@@ -87,13 +86,13 @@ export class ScopePreview {
     // A card Home Assistant has already replaced is gone, and its replacement was never touched.
     // As written, not as laid under the layout: that may have left out the view switcher.
     if (card?.isConnected && shown !== undefined) card.setConfig?.(shown.authored);
-    card?.setLayoutPreviewControls?.();
+    card?.setLayoutPreviewSwitching?.(false);
   }
 
   /** Configures the card found now, where it is not already showing what is wanted. */
   private _apply = (): void => {
     const want = this._want;
-    if (want === undefined && this._controls === undefined) return;
+    if (want === undefined && !this._switching) return;
     const card = this._find() as ConfigurableCard | undefined;
     if (card === undefined || typeof card.setConfig !== 'function') return;
     const roots = shadowRoots(card, this._editor);
@@ -104,7 +103,7 @@ export class ScopePreview {
       for (const root of roots) this._watch.observe(root, { childList: true, subtree: true });
     }
     const sameCard = card === this._card;
-    if (!sameCard) this._card?.setLayoutPreviewControls?.();
+    if (!sameCard) this._card?.setLayoutPreviewSwitching?.(false);
     const shown = sameCard ? this._shown : undefined;
     if (want === undefined) {
       if (shown !== undefined) card.setConfig(shown.authored);
@@ -116,7 +115,7 @@ export class ScopePreview {
     ) {
       card.setConfig({ ...want.config, view: want.start ?? want.view });
     }
-    card.setLayoutPreviewControls?.(this._controls);
+    card.setLayoutPreviewSwitching?.(this._switching);
     this._card = card;
     this._shown = want;
   };
