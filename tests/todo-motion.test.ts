@@ -498,9 +498,19 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     await settle([card]);
     played.length = 0;
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    // No row slides across: the mode's blocks rise and fade in, as a layout picked does.
+    // The old rows move out in an inert shadow. The live sidebar holds only the new rows.
     expect($(card, '[data-motion]')).toBeNull();
-    const targets = played.map((each) => each.target);
+    const ghost = $(card, '[data-switch-exit]')!;
+    expect(ghost.inert).toBe(true);
+    expect(ghost.getAttribute('aria-hidden')).toBe('true');
+    const [exit, ...arrivals] = played;
+    expect(exit.keyframes).toEqual([
+      { transform: 'translateX(0px)', opacity: 1 },
+      { transform: 'translateX(7px)', opacity: 0 },
+    ]);
+    expect(exit.options.duration).toBe(100);
+    const slides = arrivals.filter((each) => 'transform' in each.keyframes[0]);
+    const targets = slides.map((each) => each.target);
     expect(targets.length).toBeGreaterThan(0);
     // Each block's rows, in the order drawn, and Today's among them.
     expect(targets).toEqual(
@@ -516,22 +526,33 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
       expect(target.closest('.todo-sb-mode, .todo-sb-probes, .todo-sb-head')).toBeNull();
       expect(target.querySelector('.todo-sb-head')).toBeNull();
     }
-    for (const each of played) {
+    for (const each of slides) {
       expect(each.keyframes).toEqual([
-        { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
-        { opacity: 1, transform: 'translateY(0px)' },
+        { transform: 'translateX(-20px)' },
+        { transform: 'translateX(0px)' },
       ]);
-      expect(each.options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+      expect(each.options).toMatchObject({ delay: 70, duration: 240 });
     }
+    expect(arrivals.filter((each) => 'opacity' in each.keyframes[0])).toHaveLength(slides.length);
+
+    // Reverse while the first transition is playing. Old animations and their copy go at once.
+    played.length = 0;
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
+    expect(ghost.isConnected).toBe(false);
+    expect(arrivals.every((each) => each.canceled)).toBe(true);
+    expect(played.some((each) => each.keyframes[0].transform === 'translateX(20px)')).toBe(true);
+    played[0].finish();
+    await settle([card]);
+    expect($(card, '[data-switch-exit]')).toBeNull();
 
     // The same mode again fades nothing, nor does a mode chosen where less motion is asked for.
     played.length = 0;
-    await press(card, '.todo-sb-segment[data-mode="today"]');
-    expect(played).toEqual([]);
-    reduce = true;
     await press(card, '.todo-sb-segment[data-mode="lists"]');
     expect(played).toEqual([]);
-    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
+    reduce = true;
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    expect(played).toEqual([]);
+    expect($(card, '.todo-sb-segment[data-mode="today"]')?.getAttribute('aria-pressed')).toBe(
       'true',
     );
   });

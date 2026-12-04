@@ -32,10 +32,11 @@ import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
+import type { createSwitchMotion, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 33;
+export const KIT_VERSION = 36;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -66,6 +67,9 @@ export interface TodoKit {
     closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
   };
+  /** The calendar switcher's motion and direction, shared with the sidebar. */
+  readonly createSwitchMotion: typeof createSwitchMotion;
+  readonly switchSide: typeof switchSide;
   /**
    * The mark the card's own text is drawn between where the dashboard runs the other way
    * (`utils/text-direction.ts` › `languageMark`).

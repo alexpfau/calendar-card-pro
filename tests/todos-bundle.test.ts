@@ -22,6 +22,7 @@ import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
 import { intlLocales } from '../src/translations/intl-locales';
+import { createSwitchMotion, switchSide } from '../src/utils/switch-motion';
 import * as Loader from '../src/utils/todos-loader';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
@@ -46,6 +47,8 @@ const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  createSwitchMotion,
+  switchSide,
   languageMark: () => '',
   translations: () => ({}) as never,
   linkText: () => [],
@@ -94,6 +97,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The printer's text, declaration trees, and the trees with resolved references and inference.
   // The kit was the same at v7.0.0-beta.1 under all three readers.
   33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b', '0360c7ebf625b90c'],
+  36: ['870fd0e6ec7629b2'],
 };
 
 describe('the kit version', () => {

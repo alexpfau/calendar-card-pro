@@ -279,6 +279,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: none;
       inline-size: var(--todo-rail-size, clamp(256px, 29%, 320px));
       box-sizing: border-box;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 8px;
       border-radius: var(--ha-card-border-radius, 12px);
@@ -385,6 +386,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-pane-body {
       flex: 1 1 auto;
       min-block-size: 0;
+      overflow-x: hidden;
       overflow-y: auto;
     }
 
@@ -2390,6 +2392,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       position: relative;
       flex: 1 1 0;
       min-block-size: 0;
+      overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
     }

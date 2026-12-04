@@ -465,9 +465,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   week, such as **Tomorrow, 15:00**. In Default, an overdue to-do says its day too, **Overdue, Wed 2**,
   under its title where rows take two lines, and beside it where the title keeps its room; a
   sidebar too narrow for that keeps **Overdue** alone, and so does Compact.
-- Switching between Today and Lists fades the new mode's to-dos in, as picking a layout fades it
-  in, with its tabs and headings staying put; nothing fades where the system asks for less motion,
-  or where a search's pick opens a list on its to-do.
+- Switching between Today and Lists slides the new rows in from the side of the tab you chose and
+  sends the old rows the other way. The tabs and headings stay put. Nothing moves when the system
+  asks for less motion or when you open a to-do from a search result.
 - Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
   its first list, or Today's first section, just under them. Its shaded panel always runs on to
   the bottom of the card.
