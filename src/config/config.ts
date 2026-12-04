@@ -1996,24 +1996,20 @@ export function hasConfigChanged(
 //-----------------------------------------------------------------------------
 
 /**
- * Pick one available calendar for the By card stub. Home Assistant publishes the current or next
- * event's bounds in the home's wall time; no calendar requests are needed to rank these hints.
- * The nearest event is most likely to appear in the stub's three-day window. Where no state has
- * an event to show, keep an available calendar so the user starts with something to configure.
- *
- * @param states - Home Assistant's state map
- * @param timeZone - The home's time zone, or the browser's if absent
- * @returns The best available calendar, or undefined
+ * Rank up to three available calendars by their current or next event in the starter's window.
+ * The states already carry these hints in the home's wall time, so the picker need not fetch.
  */
-function findPickerCalendar(states: unknown, timeZone?: string): string | undefined {
-  if (!Helpers.isConfigBlock(states)) return undefined;
+function findPickerCalendars(states: unknown, timeZone?: string): string[] {
+  if (!Helpers.isConfigBlock(states)) return [];
 
   // Home Assistant formats both bounds as YYYY-MM-DD HH:mm:ss, with no offset.
   const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/;
-  let now: string | undefined;
+  const now = pickerWallTime(timeZone);
+  const windowEnd = new Date(`${now.slice(0, 10)}T00:00:00Z`);
+  windowEnd.setUTCDate(windowEnd.getUTCDate() + PICKER_DAYS);
+  const exclusiveEnd = `${windowEnd.toISOString().slice(0, 10)} 00:00:00`;
   let first: string | undefined;
-  let earliest: string | undefined;
-  let chosen: string | undefined;
+  const ranked: { id: string; start: string }[] = [];
   for (const [id, entity] of Object.entries(states)) {
     if (!id.startsWith('calendar.') || !Helpers.isConfigBlock(entity)) continue;
     if (entity.state !== 'on' && entity.state !== 'off') continue;
@@ -2022,15 +2018,16 @@ function findPickerCalendar(states: unknown, timeZone?: string): string | undefi
     const { start_time: start, end_time: end } = entity.attributes;
     if (typeof start !== 'string' || typeof end !== 'string') continue;
     if (!timestamp.test(start) || !timestamp.test(end) || start >= end) continue;
-    now ??= pickerWallTime(timeZone);
-    if (end <= now) continue;
-    if (earliest === undefined || start < earliest) {
-      earliest = start;
-      chosen = id;
-    }
+    if (end <= now || start >= exclusiveEnd) continue;
+    ranked.push({ id, start });
   }
 
-  return chosen ?? first;
+  ranked.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  return ranked.length
+    ? ranked.slice(0, PICKER_ACCENTS.length).map(({ id }) => id)
+    : first
+      ? [first]
+      : [];
 }
 
 function pickerWallTime(timeZone?: string): string {
@@ -2150,10 +2147,8 @@ function interactiveOptions(weatherEntity: string | undefined): Record<string, u
 /**
  * Build the opinionated starting configuration for a set of calendar entities.
  *
- * Shared by the card picker preview (`getStubConfig`) and the entity suggestion so
- * the two recipes cannot drift apart. Entities are emitted in the simplest valid
- * form — a plain array of entity IDs — rather than the object form used for
- * per-calendar styling.
+ * Shared by the card picker and the entity suggestion. An entity suggestion keeps the
+ * selected calendar in the simplest valid form, an entity ID.
  *
  * The `-dev` suffix must stay a plain string literal; the build rewrites that exact
  * literal to the production element name.
@@ -2166,7 +2161,34 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
     type: 'custom:calendar-card-pro-dev',
     config_version: CURRENT_CONFIG_VERSION,
     entities: [...entities],
-    days_to_show: 3,
+    days_to_show: PICKER_DAYS,
+  };
+}
+
+const PICKER_DAYS = 3;
+const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
+
+/** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */
+export function pickerStarter(calendars: readonly string[]): Record<string, unknown> {
+  const plain = buildDefaultCardConfig(calendars);
+  if (!calendars.length) {
+    return {
+      ...plain,
+      _description:
+        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
+    };
+  }
+  return {
+    ...plain,
+    entities: calendars.map((entity, index) => ({ entity, accent_color: PICKER_ACCENTS[index] })),
+    toolbar: { show: true, refresh: false },
+    event_gap: '3px',
+    event_spacing: '3px',
+    event_background_opacity: 12,
+    vertical_line_width: '3px',
+    show_location: false,
+    day_font_size: '24px',
+    [PICKER_CALENDAR_KEY]: [...calendars],
   };
 }
 
@@ -2174,19 +2196,9 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
 export function getStubConfig(hass: unknown): Record<string, unknown> {
   const input = Helpers.isConfigBlock(hass) ? hass : {};
   const timeZone = Helpers.isConfigBlock(input.config) ? input.config.time_zone : undefined;
-  const calendarEntity = findPickerCalendar(
-    input.states ?? input,
-    typeof timeZone === 'string' ? timeZone : undefined,
+  return pickerStarter(
+    findPickerCalendars(input.states ?? input, typeof timeZone === 'string' ? timeZone : undefined),
   );
-  return {
-    ...buildDefaultCardConfig(calendarEntity ? [calendarEntity] : []),
-    ...(calendarEntity
-      ? { [PICKER_CALENDAR_KEY]: calendarEntity }
-      : {
-          _description:
-            'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
-        }),
-  };
 }
 
 /**

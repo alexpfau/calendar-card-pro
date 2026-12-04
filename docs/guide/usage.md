@@ -12,7 +12,7 @@ Once **Calendar Card Pro** is [installed](/guide/installation), this page takes 
 3. **Add Calendar Card Pro**
    - Click the ➕ **Add Card** button
    - Switch to the **By card** tab, and search for `"Calendar"` or scroll to find `"Calendar Card Pro"`
-   - Select the card to open its [visual editor](/features/editor). The preview starts with one available calendar, favoring one with a current or upcoming event
+   - Select the card to open its [visual editor](/features/editor). The preview shows a three-day List with the toolbar and up to three calendars with current or upcoming events
 4. **Configure with the Visual Editor**
    - Choose **Quick Setup** in the banner at the top of the editor to start from an [example card](/features/editor#quick-setup) on your own calendars. Where there is no banner, use **More → Start From an Example**
    - **Apply** sets the card up in the editor without saving it. Press Home Assistant's **Save** to put it on the dashboard, then **Done** to leave the dashboard's edit mode

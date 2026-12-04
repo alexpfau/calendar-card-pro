@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { getEntitySuggestion, getStubConfig } from '../src/config/config';
+import { PICKER_CALENDAR_KEY, getEntitySuggestion, getStubConfig } from '../src/config/config';
 import '../src/calendar-card-pro';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,7 +51,7 @@ describe('the window.customCards entry', () => {
 });
 
 describe('the By card stub', () => {
-  it('prefers the nearest current or upcoming event over empty, ended, or unavailable calendars', () => {
+  it('takes at most three calendars in event order, within the home’s three local days', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-04T11:00:00Z'));
     try {
@@ -65,15 +65,28 @@ describe('the By card stub', () => {
         'calendar.unavailable': event('11:00', '13:00', 'unavailable'),
         'calendar.later': event('18:00', '19:00'),
         'calendar.soon': event('12:30', '13:30'),
+        'calendar.latest': event('20:00', '21:00'),
+        'calendar.outside': {
+          state: 'off',
+          attributes: { start_time: '2026-12-07 00:00:00', end_time: '2026-12-07 01:00:00' },
+        },
       };
       const hass = { config: { time_zone: 'Europe/Berlin' }, states };
-      expect(getStubConfig(hass).entities).toEqual(['calendar.soon']);
+      expect(getStubConfig(hass)).toMatchObject({
+        entities: [
+          { entity: 'calendar.soon', accent_color: '#1e88e5' },
+          { entity: 'calendar.later', accent_color: '#f4511e' },
+          { entity: 'calendar.latest', accent_color: '#0b8f6a' },
+        ],
+        toolbar: { show: true, refresh: false },
+        [PICKER_CALENDAR_KEY]: ['calendar.soon', 'calendar.later', 'calendar.latest'],
+      });
       expect(
         getStubConfig({
           ...hass,
           states: { ...states, 'calendar.now': event('11:45', '12:30', 'on') },
-        }).entities,
-      ).toEqual(['calendar.now']);
+        })[PICKER_CALENDAR_KEY],
+      ).toEqual(['calendar.now', 'calendar.soon', 'calendar.later']);
     } finally {
       vi.useRealTimers();
     }
@@ -85,7 +98,7 @@ describe('the By card stub', () => {
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'calendar.anna': { state: 'off' } },
       }).entities,
-    ).toEqual(['calendar.anna']);
+    ).toEqual([{ entity: 'calendar.anna', accent_color: '#1e88e5' }]);
     expect(
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
@@ -94,6 +107,30 @@ describe('the By card stub', () => {
       entities: [],
       _description: expect.stringContaining('Add a calendar integration'),
     });
+  });
+
+  it('does not fill unused slots with ended events or ones starting outside the window', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T23:30:00Z'));
+    try {
+      const event = (start_time: string, end_time: string) => ({
+        state: 'off',
+        attributes: { start_time, end_time },
+      });
+      expect(
+        getStubConfig({
+          config: { time_zone: 'Europe/Berlin' },
+          states: {
+            'calendar.empty': { state: 'off' },
+            'calendar.ended': event('2026-12-04 23:00:00', '2026-12-05 00:30:00'),
+            'calendar.inside': event('2026-12-07 23:45:00', '2026-12-08 01:00:00'),
+            'calendar.outside': event('2026-12-08 00:00:00', '2026-12-08 01:00:00'),
+          },
+        })[PICKER_CALENDAR_KEY],
+      ).toEqual(['calendar.inside']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('compares in the browser zone when it does not recognize the Home Assistant zone', () => {
@@ -110,7 +147,7 @@ describe('the By card stub', () => {
           },
         },
       });
-      expect(stub.entities).toEqual(['calendar.anna']);
+      expect(stub[PICKER_CALENDAR_KEY]).toEqual(['calendar.anna']);
     } finally {
       vi.useRealTimers();
     }
