@@ -6938,11 +6938,10 @@ class CalendarCardPro extends LitElement {
         scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
           const ring = this._searchRing;
-          const month = config();
           const eligibility =
             this._dayPanelOrigin?.view === 'grid'
-              ? { ...month, show_past_events: this.effectiveConfig.show_past_events }
-              : month;
+              ? { ...config(), show_past_events: this.effectiveConfig.show_past_events }
+              : config();
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
             eligibility,
@@ -6959,7 +6958,7 @@ class CalendarCardPro extends LitElement {
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
               : events,
-            month,
+            config(),
             this.effectiveLanguage,
             this.safeHass,
             this._eventsActivatable,
