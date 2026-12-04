@@ -301,6 +301,13 @@ export function oneLine(box: HTMLTextAreaElement): string {
   return flat;
 }
 
+/**
+ * The `step` a session's due time had as it took focus, which it keeps until it is left
+ * (`timeFieldStep`): a step changed under Chromium's two-digit entry starts the minutes over, so
+ * "4" then "7" from 19:05 made 19:07, by way of 19:04, off the step.
+ */
+const heldSteps = new WeakMap<Session, number>();
+
 /** What a session draws its rows with. */
 interface Parts {
   readonly session: Session;
@@ -389,14 +396,23 @@ function dueEditor(
                   (draft.timeOn && list.keeps.time) || needsTime
                     ? html`<input
                         type="time"
-                        step=${timeFieldStep(draft.time, parts.session.host.config().minute_step)}
+                        step=${
+                          heldSteps.get(parts.session) ??
+                          timeFieldStep(draft.time, parts.session.host.config().minute_step)
+                        }
                         class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}
                         .value=${draft.time}
+                        @focus=${(ev: Event) =>
+                          heldSteps.set(
+                            parts.session,
+                            Number((ev.target as HTMLInputElement).step),
+                          )}
                         @input=${setTime}
                         @change=${setTime}
                         @blur=${(ev: Event) => {
+                          heldSteps.delete(parts.session);
                           // A time a clock change skips shows as it resolves once the field is
                           // left, before it is added. Given back while the field was still being
                           // typed in, the next key went into the hour it moved to: "2" then "P"
@@ -404,6 +420,7 @@ function dueEditor(
                           const shown = resolve((ev.target as HTMLInputElement).value);
                           if (shown !== draft.time) set({ ...draft, time: shown });
                           if (!draft.time) touched();
+                          parts.update();
                         }}
                       />`
                     : nothing

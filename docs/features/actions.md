@@ -495,12 +495,14 @@ The card's `language` reaches only the card's own words. Wherever the card uses 
 minute_step: 15
 ```
 
-| Option        | Type   | Default | Description                                                                       |
-| ------------- | ------ | ------- | --------------------------------------------------------------------------------- |
-| `minute_step` | number | `5`     | Minutes per step of every time field the card draws: `1`, `5`, `10`, `15` or `30` |
+| Option        | Type   | Default | Description                                                                                                |
+| ------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `minute_step` | number | `5`     | Minutes per step of the time fields in the event popover and the to-do forms: `1`, `5`, `10`, `15` or `30` |
 
 - Any minute can still be typed. A time off the step, such as an event already at 18:47, keeps its
-  field to single minutes until it is back on a step, so it shows and saves as it is.
+  field to single minutes until it is back on a step, so it shows and saves as it is. A field keeps
+  the step it had while you type in it, and takes the new one once you leave it.
+- It does not reach the editor's own time settings, such as a calendar's `starts_after`.
 - On a computer, the time pickers of Firefox, and of Chrome and Edge from version 156, follow it.
   In Chrome and Edge the arrow keys move the minutes by a step too, in older versions as well, so
   a kiosk browser built on an older Chrome steps by it only with the arrow keys.

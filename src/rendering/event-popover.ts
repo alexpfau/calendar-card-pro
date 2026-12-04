@@ -187,6 +187,12 @@ export class EventPopover extends Shell.PopoverShell {
    * day 31" rather than "last Thursday".
    */
   private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
+  /**
+   * The `step` a time field had as it took focus, which it keeps until it is left (`fieldStep`).
+   * A step changed under Chromium's two-digit entry starts the minutes over: from 19:05, "4" made
+   * 19:04, off the step, and the "7" after it 19:07 rather than 19:47.
+   */
+  private _stepHeld?: { bound: 'start' | 'end'; step: number };
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
@@ -240,6 +246,7 @@ export class EventPopover extends Shell.PopoverShell {
     this._original = undefined;
     this._timedBefore = undefined;
     this._startHeld = undefined;
+    this._stepHeld = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -301,6 +308,7 @@ export class EventPopover extends Shell.PopoverShell {
       params.mode === 'event' && params.moved ? Model.moveDraft(draft, params.moved) : draft;
     this._timedBefore = undefined;
     this._startHeld = undefined;
+    this._stepHeld = undefined;
     this._onClosed = params.closed;
     // Nothing is being edited when it opens. A new event opened by mouse or key starts in its
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
@@ -1461,13 +1469,29 @@ export class EventPopover extends Shell.PopoverShell {
     const startDateLeft = (): void => {
       this._startHeld = undefined;
     };
+    // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
+    // it shows and saves as it is (`fieldStep`). A field keeps the step it took focus with until it
+    // is left (`_stepHeld`).
+    const step = (bound: 'start' | 'end'): number =>
+      this._stepHeld?.bound === bound
+        ? this._stepHeld.step
+        : fieldStep(Times.timeValue(times[bound]), this._params?.minuteStep);
+    const holdStep = (bound: 'start' | 'end') => (ev: Event) => {
+      this._stepHeld = { bound, step: Number((ev.target as HTMLInputElement).step) };
+    };
+    const letStepGo = (): void => {
+      this._stepHeld = undefined;
+      this.requestUpdate();
+    };
     const startTimeLeft = (ev: Event): void => {
       startTime(ev);
       this._startHeld = undefined;
+      letStepGo();
     };
-    // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
-    // it shows and saves as it is (`fieldStep`).
-    const step = (at: Date): number => fieldStep(Times.timeValue(at), this._params?.minuteStep);
+    const endTimeLeft = (ev: Event): void => {
+      endTime(ev);
+      letStepGo();
+    };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
         <span class="key">${this._t('allDay')}</span>
@@ -1496,10 +1520,13 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
-                  step=${step(times.start)}
+                  step=${step('start')}
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
-                  @focus=${this._holdStart}
+                  @focus=${(ev: Event) => {
+                    this._holdStart();
+                    holdStep('start')(ev);
+                  }}
                   @input=${startTime}
                   @change=${startTime}
                   @blur=${startTimeLeft}
@@ -1522,12 +1549,13 @@ export class EventPopover extends Shell.PopoverShell {
               ? nothing
               : html`<input
                   type="time"
-                  step=${step(times.end)}
+                  step=${step('end')}
                   aria-label=${this._t('end')}
                   .value=${Times.timeValue(times.end)}
+                  @focus=${holdStep('end')}
                   @input=${endTime}
                   @change=${endTime}
-                  @blur=${endTime}
+                  @blur=${endTimeLeft}
                 />`
           }
         </span>

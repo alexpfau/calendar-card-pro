@@ -602,6 +602,25 @@ describe('saving and closing', () => {
     });
   });
 
+  it('keeps a time field’s step while it has focus, and steps it anew once left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const endTime = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'))[1];
+    endTime().dispatchEvent(new Event('focus'));
+    // Chromium sends each digit of the minutes as a value: "4" then "7" from 17:05. A step changed
+    // at 17:04 would start its two-digit entry over, and the "7" would make 17:07.
+    for (const value of ['17:04', '17:47']) {
+      endTime().value = value;
+      endTime().dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([endTime().value, endTime().getAttribute('step')]).toEqual([value, '300']);
+    }
+    endTime().dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect([endTime().value, endTime().getAttribute('step')]).toEqual(['17:47', '60']);
+  });
+
   it('takes a time typed off the step as typed (issue #1123)', async () => {
     const { el, root, writes, press } = await open({ minuteStep: 15 });
     await press(root.querySelector('button.time')!);

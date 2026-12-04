@@ -8,7 +8,9 @@
  * as an event's at 18:47 under 5-minute steps, steps by single minutes instead (`fieldStep`), so it
  * shows and saves its time as it is. Given the coarse step, the field would match `:invalid`, and a
  * picker offering only the step's minutes would hold no place for its own time, which a confirm
- * without a pick could replace.
+ * without a pick could replace. A field keeps the step it took focus with until it is left: a step
+ * changed under Chromium's two-digit entry starts the minutes over. The editor's own time settings
+ * are Home Assistant's selectors, which take no step, and are not reached.
  *
  * `todos.js` imports nothing outside `src/todos/` at run time, so its fields read the card's
  * configuration, which `normalizeNumericOptions` has already put through {@link toMinuteStep}, and
