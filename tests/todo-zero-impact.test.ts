@@ -29,6 +29,9 @@
  * taken again later: Taps & Refresh gained Minute Steps (`minute_step`, issue #1123), which steps
  * the event popover's time fields on every card, and the page differs from before in that setting's
  * row alone, inserted whole after Allow Deleting Events.
+ * The card-wide Grid gap and Columns phrase fixes (backlog items 684 and 632) update only the
+ * adopted eager stylesheet fingerprint in these records. Their DOM and activity remain exact;
+ * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

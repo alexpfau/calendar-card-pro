@@ -268,7 +268,9 @@ fits (`railButton`).
   filter after it, which the menu has no row for, never folds away. The add button comes after the
   filter, in both bodies. The group draws each control by a key of its own (`renderStartGroup`),
   so ◧ coming or going as the card crosses `DOCK_MIN_WIDTH` leaves the controls after it, and focus
-  on them, where they were.
+  on them, where they were. + turning into its room, where a body has nothing to add to, keeps +'s
+  place, empty, and adds the room at the end. Were + and its room to trade places, Lit would move
+  a lone button of the configuration's own to make the swap, and a moved element loses focus.
 - **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.

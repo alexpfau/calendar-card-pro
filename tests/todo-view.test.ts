@@ -1090,6 +1090,34 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement).toBe(button);
   });
 
+  it('keeps a button of the configuration’s own where it is when + turns into its room and back (678)', async () => {
+    // One button after + is the case a list drawn by key moves: the button and + swap places with
+    // the room, and a moved element loses focus in a browser.
+    const card = await mount(
+      { ...LIST_CARD, toolbar: { show: true, buttons: [{ icon: 'mdi:lightbulb', name: 'Hall' }] } },
+      home(),
+    );
+    await press(card, '[data-view="todos"]');
+    const own = $(card, '.toolbar-start > .custom-button')!;
+    expect($(card, '.toolbar-start > .add-event-button')).not.toBeNull();
+    own.focus();
+    // No list takes a to-do: the To-dos body keeps +'s room at the group's end.
+    let takes = false;
+    Object.defineProperty(card, '_listsTakeTodos', { get: () => takes, configurable: true });
+    for (const [drawn, room] of [
+      [false, true],
+      [true, false],
+    ]) {
+      takes = drawn;
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle([card]);
+      expect(!!$(card, '.toolbar-start > .add-event-button')).toBe(drawn);
+      expect(!!$(card, '.toolbar-start > .todos-slot')).toBe(room);
+      expect($(card, '.toolbar-start > .custom-button')).toBe(own);
+      expect(card.shadowRoot!.activeElement).toBe(own);
+    }
+  });
+
   it('hands focus to the title menu’s button when the last focused row leaves in one pane', async () => {
     // In one pane the heading wraps the title menu's button, so a selector list naming both found
     // the heading first, and the tabindex written on it sent later handoffs there too.

@@ -218,30 +218,93 @@ export function rowOf(element: Element): Element {
 }
 
 /**
- * An element's parent, past the shadow root it is drawn in.
+ * An element's rendered parent, through its slot or past the shadow root it is drawn in.
  *
  * @param node - The node
- * @returns Its parent element, or the host of its shadow root, or null at the top
+ * @returns Its slot, parent element or shadow host, or null at the top
  */
 function parentAcross(node: Node): Element | null {
+  if (node instanceof Element && node.assignedSlot) return node.assignedSlot;
   const parent = node.parentNode;
   if (parent instanceof ShadowRoot) return parent.host;
   return parent instanceof Element ? parent : null;
 }
 
+/** Properties whose non-none value makes fixed descendants local rather than viewport-fixed. */
+const FIXED_BLOCK_PROPERTIES = [
+  'transform',
+  'translate',
+  'rotate',
+  'scale',
+  'perspective',
+  'filter',
+  'backdrop-filter',
+];
+
+/** Top-layer elements escape even transformed ancestors. */
+const inTopLayer = (node: Element) =>
+  [':modal', ':popover-open', ':fullscreen'].some(
+    (selector) => CSS.supports(`selector(${selector})`) && node.matches(selector),
+  );
+
+/** The containing block of a fixed element, or null where it belongs to the viewport. */
+function fixedParent(node: Element, until?: Element): Element | null {
+  if (inTopLayer(node)) return null;
+  for (let at = parentAcross(node); at; at = parentAcross(at)) {
+    const style = getComputedStyle(at);
+    if (
+      FIXED_BLOCK_PROPERTIES.some((property) => {
+        const value = style.getPropertyValue(property);
+        return value && value !== 'none';
+      }) ||
+      /(?:^|\s)(?:layout|paint|strict|content)(?:\s|$)/.test(style.contain) ||
+      style.contentVisibility === 'auto' ||
+      style.contentVisibility === 'hidden' ||
+      style.willChange
+        .split(',')
+        .some((property) => FIXED_BLOCK_PROPERTIES.includes(property.trim()))
+    )
+      return at;
+    if (at === until || inTopLayer(at)) break;
+  }
+  return null;
+}
+
+/**
+ * The offset border box, including classic scrollbar gutters. Computed lengths recover its
+ * rounded fractions only where they agree with that box; a content-box size can omit a gutter.
+ */
+function borderLength(
+  style: CSSStyleDeclaration,
+  axis: 'width' | 'height',
+  offset: number,
+): number {
+  let length = parseFloat(style[axis]);
+  if (style.boxSizing !== 'border-box') {
+    length = (axis === 'width' ? ['left', 'right'] : ['top', 'bottom']).reduce(
+      (total, side) =>
+        total +
+        (parseFloat(style.getPropertyValue(`padding-${side}`)) || 0) +
+        (parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0),
+      length,
+    );
+  }
+  return Math.abs(length - offset) <= 0.5 ? length : offset;
+}
+
+/** Computed styles round fractional pixels when serialized; that is not a transform. */
+const viewportScale = (drawn: number, length: number) =>
+  length && Math.abs(drawn - length) > 0.001 ? drawn / length : 1;
+
 /**
  * The part of a box left in sight by the elements around it that clip what overflows them, a
- * scrolling list above all, from `from` outward: up to `until` where it is given, else up to the
- * first element fixed in place, which nothing around it clips, such as a panel's dialog, and the
- * viewport. An element with no box of its own, inline or not laid out, clips nothing. The card's
- * events area clips below the rows pinned at its top (`PINNED_HEAD_HEIGHT_PROPERTY`), which cover
- * what scrolls under them, unless the box is in those rows, which stick.
- *
- * Its limits, which no layout of the card reaches: an element fixed in place ends the walk even
- * where a transform around it makes it scroll with the page; an element scaled by a transform is
- * read in its own unscaled pixels, as `clientWidth` gives them; and an element slotted into
- * another's shadow tree is walked through its light tree, past any clipping wrapper around the
- * slot.
+ * scrolling list above all, from `from` outward: up to `until` where it is given, else to the
+ * viewport. A fixed element escapes the clips before its containing block, or all outer clips
+ * where it belongs to the viewport, such as a panel's dialog. An element with no box of its own,
+ * inline or not laid out, clips nothing. The card's events area clips below the rows pinned at
+ * its top (`PINNED_HEAD_HEIGHT_PROPERTY`), which cover what scrolls under them, unless the box is
+ * in those rows, which stick. Client lengths, borders and pinned heights are scaled into the
+ * viewport coordinates of the box.
  *
  * @param box - The box
  * @param from - The innermost element that may clip it
@@ -251,24 +314,32 @@ function parentAcross(node: Node): Element | null {
 function inSight(box: Rect, from: Element | null, until?: Element): Rect {
   let { left, top, right, bottom } = box;
   let sticks = false;
-  for (let at = from; at; at = parentAcross(at)) {
+  for (let at = from; at;) {
     const style = getComputedStyle(at);
     const clipsX = style.overflowX !== 'visible';
     const clipsY = style.overflowY !== 'visible';
     if ((clipsX || clipsY) && (at.clientWidth > 0 || at.clientHeight > 0)) {
       const outer = at.getBoundingClientRect();
-      const x = outer.left + at.clientLeft;
+      const width = borderLength(style, 'width', (at as HTMLElement).offsetWidth);
+      const height = borderLength(style, 'height', (at as HTMLElement).offsetHeight);
+      const scaleX = viewportScale(outer.width, width);
+      const scaleY = viewportScale(outer.height, height);
+      const x = outer.left + at.clientLeft * scaleX;
       const pinned = sticks
         ? 0
         : parseFloat((at as HTMLElement).style?.getPropertyValue(PINNED_HEAD_HEIGHT_PROPERTY)) || 0;
-      const y = outer.top + at.clientTop;
-      if (clipsX) [left, right] = [Math.max(left, x), Math.min(right, x + at.clientWidth)];
+      const y = outer.top + at.clientTop * scaleY;
+      if (clipsX) [left, right] = [Math.max(left, x), Math.min(right, x + at.clientWidth * scaleX)];
       if (clipsY)
-        [top, bottom] = [Math.max(top, y + pinned), Math.min(bottom, y + at.clientHeight)];
+        [top, bottom] = [
+          Math.max(top, y + pinned * scaleY),
+          Math.min(bottom, y + at.clientHeight * scaleY),
+        ];
     }
     if (at === until) return { left, top, right, bottom };
-    if (style.position === 'fixed') break;
     if (style.position === 'sticky') sticks = true;
+    // Overflow between a fixed element and its containing block cannot clip that element.
+    at = style.position === 'fixed' ? fixedParent(at, until) : parentAcross(at);
   }
   if (until) return { left, top, right, bottom };
   return {

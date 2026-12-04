@@ -1339,6 +1339,8 @@ export interface EventContentOptions {
    * `'text'` folds it into the time text.
    */
   countdownPlacement?: 'trailing' | 'text';
+  /** Move a folded countdown to the next line whole whenever the phrase fits there. */
+  keepCountdownTogether?: boolean;
   /**
    * Home Assistant instance, used only to localize the condition text the own-row weather placement can carry. Absent for the title placement, which has no words.
    */
@@ -1417,6 +1419,7 @@ export function renderEventContent(
     weatherPlacement = 'title',
     progressPlacement: requestedProgressPlacement = 'inline',
     countdownPlacement: requestedCountdownPlacement = 'trailing',
+    keepCountdownTogether = false,
     hass,
     splitTimeEnd = false,
     titleWords = false,
@@ -1578,11 +1581,10 @@ export function renderEventContent(
       >`
     : nothing;
 
-  // Beside the title the countdown's words are a box of their own, so the phrase moves to the
-  // next line whole, after the dot, rather than break inside itself while it fits a line: "Day" /
-  // "12 of 45" read as two things. Below the title it wraps as it always has.
+  // Keep the phrase whole after the dot where requested, as beside the title: "Day" / "12 of 45"
+  // and "in" / "2 days" read as separate things even when the phrase fits a line of its own.
   const countdownWords =
-    besideTitle && countdownText !== null
+    (besideTitle || keepCountdownTogether) && countdownText !== null
       ? html`<span class="time-countdown-words">${countdownText}</span>`
       : countdownText;
 

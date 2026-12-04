@@ -836,7 +836,10 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  *
  * Each control is drawn by its key rather than its place, so a control that comes or goes before
  * another, as `◧` does once the card is wide enough to dock its sidebar, leaves the others'
- * elements in place, and focus on them with it (backlog item 675).
+ * elements in place, and focus on them with it (backlog item 675). A control that turns into its
+ * room keeps its place, empty, and the room is added at the end, so that the two never trade
+ * places: a keyed list moves a lone button of the configuration's own to make the swap, and a
+ * moved element loses focus (backlog item 678).
  *
  * @param toolbar - The controls the card wants
  * @returns The controls
@@ -862,8 +865,11 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (rendered === SLOT && control.kind !== 'todos') rooms.push([`room:${key}`, rendered]);
-    else drawn.push([key, rendered]);
+    if (rendered === SLOT && control.kind !== 'todos') {
+      // The control keeps its place, empty, beside its room's at the end.
+      drawn.push([key, nothing]);
+      rooms.push([`room:${key}`, rendered]);
+    } else drawn.push([key, rendered]);
   }
   const menu: Keyed[] = folded ? [['menu', renderStartMenu(toolbar, fold)]] : [];
   return repeat(
