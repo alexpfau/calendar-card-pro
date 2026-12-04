@@ -163,15 +163,21 @@ To add a new language:
    The file must contain **every top-level** key present in `en.json`, and nothing else:
    the editor's strings go in [their own file](#translating-the-editor).
 3. **Create its to-do strings** in `src/translations/todos/[lang-code].json`, with every key of
-   `todos/en.json`, and register them in `src/todos/strings.ts`: an `import` and an entry in
-   `TODO_STRINGS`, under the same lowercase key. See [Translating the To-dos](#translating-the-to-dos).
-4. **Register it in `src/translations/localize.ts` and `language-codes.ts`** — three edits:
+   `todos/en.json`, and register them in `src/translations/todos/registry.ts`: an `import` and
+   an entry in `TODO_LANGUAGE_STRINGS`, under the same lowercase key. See
+   [Translating the To-dos](#translating-the-to-dos).
+4. **Register it in `src/translations/registry.ts` and `language-codes.ts`** — three edits:
    - add the `import` for your JSON file
-   - add an entry to the `TRANSLATIONS` map. **The key must be lowercase**
+   - add an entry to the `CARD_LANGUAGE_STRINGS` map. **The key must be lowercase**
      (e.g. `'en-gb'`, `'zh-cn'`).
    - add the same lowercase code to `CARD_LANGUAGES` in
      `src/translations/language-codes.ts`. `npm run check:i18n` fails if the list and the
      files disagree.
+
+   The build writes the language's card and to-do strings into a file of their own,
+   `calendar-card-pro-[lang-code].js`, which a card loads only when it is drawn in that
+   language. The registry is what the tests read; the card never imports it.
+
 5. **Register it in `src/translations/dayjs.ts`** — this is **two** edits, and both
    are required. Without the second, the language works everywhere except relative times,
    which quietly fall back to English.
@@ -293,8 +299,9 @@ and `saat`, which reads "bitiş: yarın saat 0:30".
 1. Create `src/translations/languages/de.json`
 2. Copy the structure from `en.json` and translate all values (not keys)
 3. Create `src/translations/todos/de.json` the same way from `todos/en.json`, and add
-   `import de from '../translations/todos/de.json';` and `de: de,` in `src/todos/strings.ts`
-4. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in `localize.ts`,
+   `import de from './de.json';` and `de: de,` in `src/translations/todos/registry.ts`
+4. Add `import deTranslations from './languages/de.json';` and `de: deTranslations,` in
+   `src/translations/registry.ts`,
    and `'de',` to `CARD_LANGUAGES` in `language-codes.ts`
 5. Add `import 'dayjs/locale/de';` **and** `'de',` to `supportedLocales` in `dayjs.ts`
 6. Add a ``- **German** (`de`)`` entry to the list above

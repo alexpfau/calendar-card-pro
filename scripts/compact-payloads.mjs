@@ -213,13 +213,39 @@ export function editorLanguageFileSource(version, keys, values) {
 }
 
 /**
- * Emits every editor translation but the built-in ones as a file of its own beside the editor,
- * named `<prefix><code>.js` with a lowercase code. Each holds one value per English key, in the
- * sorted order the editor's own decoder rebuilds its keys in (`compactEditorStrings`), so a file
- * is read by position and the fingerprint proves the positions agree.
+ * A Rollup plugin that writes one language file per language beside its bundle, named
+ * `<prefix><code>.js` with a lowercase code, from sources it watches by hand: the bundle imports
+ * none of them, so a `--watch` rebuild must rewrite a language when its source or the English
+ * keys change. Shared by the editor's language files and the card's.
  *
- * The editor imports none of these, so the JSON files and `strings.ts` are watched by hand:
- * a `--watch` rebuild must rewrite a language when its JSON or the English keys change.
+ * @param options - `name` of the plugin; `prefix` of each file name; `watched()` the paths to
+ *   watch; `languages()` the codes to emit, as their source files spell them; `source(code)` the
+ *   file's contents
+ * @returns The plugin
+ */
+function emitLanguages({ name, prefix, watched, languages, source }) {
+  return {
+    name,
+    buildStart() {
+      for (const file of watched()) this.addWatchFile(file);
+    },
+    generateBundle() {
+      for (const code of languages()) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${prefix}${code.toLowerCase()}.js`,
+          source: source(code),
+        });
+      }
+    },
+  };
+}
+
+/**
+ * Emits every editor translation but the built-in ones as a file of its own beside the editor.
+ * Each holds one value per English key, in the sorted order the editor's own decoder rebuilds its
+ * keys in (`compactEditorStrings`), so a file is read by position and the fingerprint proves the
+ * positions agree.
  *
  * @param options - `version` stamped into each file, `prefix` of each file name
  * @returns The plugin
@@ -228,30 +254,125 @@ export function emitEditorLanguages({ version, prefix, root = process.cwd() }) {
   const absoluteRoot = path.resolve(root);
   const stringsPath = path.join(absoluteRoot, 'src/rendering/editor/strings.ts');
   const translationsPath = path.join(absoluteRoot, 'src/rendering/editor/translations');
-  const files = () =>
+  const languages = () =>
     readdirSync(translationsPath)
       .filter((file) => file.endsWith('.json'))
-      .filter((file) => !BUILT_IN_EDITOR_LANGUAGES.includes(file.slice(0, -5)))
+      .map((file) => file.slice(0, -5))
+      .filter((code) => !BUILT_IN_EDITOR_LANGUAGES.includes(code))
       .sort();
-  return {
+  return emitLanguages({
     name: 'emit-editor-languages',
-    buildStart() {
-      this.addWatchFile(stringsPath);
-      for (const file of files()) this.addWatchFile(path.join(translationsPath, file));
-    },
-    generateBundle() {
+    prefix,
+    languages,
+    watched: () => [
+      stringsPath,
+      ...languages().map((code) => path.join(translationsPath, `${code}.json`)),
+    ],
+    source(code) {
       const { keys } = parseEnglishStrings(readFileSync(stringsPath, 'utf8'), stringsPath);
-      for (const file of files()) {
-        const id = path.join(translationsPath, file);
-        const values = parseEditorTranslation(readFileSync(id, 'utf8'), keys, id);
-        this.emitFile({
-          type: 'asset',
-          fileName: `${prefix}${file.slice(0, -5).toLowerCase()}.js`,
-          source: editorLanguageFileSource(version, keys, values),
-        });
-      }
+      const id = path.join(translationsPath, `${code}.json`);
+      const values = parseEditorTranslation(readFileSync(id, 'utf8'), keys, id);
+      return editorLanguageFileSource(version, keys, values);
     },
+  });
+}
+
+/**
+ * Card languages the card holds itself, as their files are spelled: English, and British English,
+ * whose tables are the same (`src/translations/card-language-files.ts` › `BUILT_IN_CARD_LANGUAGES`).
+ */
+export const BUILT_IN_CARD_LANGUAGES = ['en', 'en-GB'];
+
+/**
+ * One language's table, by English's keys: each value the language gives a key, or `null` where it
+ * gives none or the same value as English, which the reader fills in from its own English.
+ *
+ * @param english - The English table
+ * @param translated - The language's table
+ * @param id - The language's file, for a failure
+ * @returns The values, in English's key order
+ */
+export function cardTableValues(english, translated, id) {
+  for (const key of Object.keys(translated)) {
+    if (!Object.hasOwn(english, key)) fail(id, 'Unknown key', key);
+  }
+  return Object.keys(english).map((key) =>
+    !Object.hasOwn(translated, key) ||
+    JSON.stringify(translated[key]) === JSON.stringify(english[key])
+      ? null
+      : translated[key],
+  );
+}
+
+/**
+ * One card language file: its version, then the card's table (`k`, `s`) and the to-do table
+ * (`t`, `d`), each a key fingerprint and a value vector. Imports nothing.
+ *
+ * @param version - Stamped into the file
+ * @param card - The card's English keys and the language's values
+ * @param todos - The to-do English keys and the language's values
+ * @returns The file's source
+ */
+export function cardLanguageFileSource(version, card, todos) {
+  return (
+    `export default{v:${JSON.stringify(version)},` +
+    `k:${JSON.stringify(editorKeyFingerprint(card.keys))},s:${JSON.stringify(card.values)},` +
+    `t:${JSON.stringify(editorKeyFingerprint(todos.keys))},d:${JSON.stringify(todos.values)}};\n`
+  );
+}
+
+/**
+ * Emits every card language but the built-in ones as a file of its own beside the card, holding
+ * the card's strings and the to-do strings together (backlog item 686). Read from the JSON on
+ * disk, so a new language needs no registration for the build: `src/translations/languages/` and
+ * `src/translations/todos/` hold the same set of files, which `check:i18n` keeps.
+ *
+ * @param options - `version` stamped into each file, `prefix` of each file name
+ * @returns The plugin
+ */
+export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
+  const absoluteRoot = path.resolve(root);
+  const cardPath = path.join(absoluteRoot, 'src/translations/languages');
+  const todosPath = path.join(absoluteRoot, 'src/translations/todos');
+  const read = (dir, code) => {
+    const id = path.join(dir, `${code}.json`);
+    try {
+      return JSON.parse(readFileSync(id, 'utf8'));
+    } catch (error) {
+      fail(id, `Unreadable language file: ${error.message}`);
+    }
   };
+  const languages = () =>
+    readdirSync(cardPath)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -5))
+      .filter((code) => !BUILT_IN_CARD_LANGUAGES.includes(code))
+      .sort();
+  return emitLanguages({
+    name: 'emit-card-languages',
+    prefix,
+    languages,
+    watched: () =>
+      ['en', ...languages()].flatMap((code) => [
+        path.join(cardPath, `${code}.json`),
+        path.join(todosPath, `${code}.json`),
+      ]),
+    source(code) {
+      const card = read(cardPath, 'en');
+      const todos = read(todosPath, 'en');
+      return cardLanguageFileSource(
+        version,
+        {
+          keys: Object.keys(card),
+          values: cardTableValues(card, read(cardPath, code), `languages/${code}.json`),
+        },
+        {
+          keys: Object.keys(todos),
+          values: cardTableValues(todos, read(todosPath, code), `todos/${code}.json`),
+        },
+      );
+    },
+  });
 }
 
 /** Compact emitted payloads only; the on-disk English and JSON remain authoring sources. */
@@ -397,13 +518,13 @@ export function validateDayjsUsage(code, id = 'source.ts') {
           node.arguments[0].arguments.length === 1 &&
           node.arguments[0].arguments[0].getText(ast) === 'import.meta.url'
         ) &&
-        // The editor's language files, by the URL `translations/files.ts` builds for one.
+        // A language file, the card's or the editor's, by the URL its loader builds for one and
+        // hands `importLanguageFile` as `href`; it is a bare table, which imports nothing.
         !(
-          id.replace(/\\/g, '/').endsWith('/src/rendering/editor/translations/loader.ts') &&
+          id.replace(/\\/g, '/').endsWith('/src/translations/language-file.ts') &&
           node.arguments.length === 1 &&
-          ts.isCallExpression(node.arguments[0]) &&
-          node.arguments[0].expression.getText(ast) === 'languageFileUrl' &&
-          node.arguments[0].arguments.length === 2
+          ts.isIdentifier(node.arguments[0]) &&
+          node.arguments[0].text === 'href'
         ) &&
         // `todos.js`, by the URL `todosModuleUrl` builds beside the card, which its loader is
         // handed as `href`; it is our own bundle, which imports no Day.js.

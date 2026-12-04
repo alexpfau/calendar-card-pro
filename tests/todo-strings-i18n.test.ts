@@ -16,7 +16,7 @@ import { checkTodoStrings } from '../scripts/check-i18n.mjs';
 const ROOT = join(__dirname, '..');
 const LANGUAGES = join(ROOT, 'src/translations/languages');
 const TODOS = join(ROOT, 'src/translations/todos');
-const WIRING = readFileSync(join(ROOT, 'src/todos/strings.ts'), 'utf8');
+const WIRING = readFileSync(join(ROOT, 'src/translations/todos/registry.ts'), 'utf8');
 
 /** The card's languages, as the gate reads them. */
 function cardLanguages(edit?: (code: string, data: Record<string, unknown>) => void) {
@@ -45,7 +45,8 @@ function run(
 ): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'todo-strings-'));
   copies.push(dir);
-  cpSync(TODOS, dir, { recursive: true });
+  // The strings alone: the registry beside them is read as `wiring`.
+  cpSync(TODOS, dir, { recursive: true, filter: (from) => !from.endsWith('.ts') });
   change(dir);
   const found: string[] = [];
   checkTodoStrings(options.languages ?? cardLanguages(), {
@@ -77,13 +78,14 @@ describe('the to-do strings', () => {
     );
   });
 
-  it('need every file imported and registered by todos/strings.ts', () => {
-    const unimported = WIRING.replace("import de from '../translations/todos/de.json';\n", '');
+  it('need every file imported and registered by translations/todos/registry.ts', () => {
+    const unimported = WIRING.replace("import de from './de.json';\n", '');
+    expect(unimported).not.toBe(WIRING);
     expect(run(undefined, { wiring: unimported })).toContain(
-      'src/todos/strings.ts: never imports translations/todos/de.json',
+      'src/translations/todos/registry.ts: never imports translations/todos/de.json',
     );
     expect(run(undefined, { wiring: WIRING.replace('  de: de,\n', '') })).toContain(
-      "src/todos/strings.ts: imports de.json but registers it under no 'de' key",
+      "src/translations/todos/registry.ts: imports de.json but registers it under no 'de' key",
     );
   });
 

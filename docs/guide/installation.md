@@ -44,6 +44,11 @@ repositories, so there is no custom repository to add.
    👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js) and
    [editor.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/editor.js)
 
+   If your card or Home Assistant is in any language but English, also download the card's file
+   for that language from the
+   [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
+   `calendar-card-pro-de.js` for German, or all of them.
+
    If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
    Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
@@ -75,7 +80,8 @@ but cannot be configured: opening the visual editor reports that a file is missi
 subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
 its place and stop the editor from opening.
 
-A language file goes beside them too. Without it, the visual editor opens in English.
+A language file goes beside them too: the card's, without which the card draws in English, and
+the editor's, without which the visual editor opens in English.
 
 So does `todos.js`, which only a card with to-do lists loads. Without it, those lists say they
 couldn't load, and the rest of the card works.
@@ -84,8 +90,9 @@ couldn't load, and the rest of the card works.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 870 KB, the editor at 651 KB, a language file at up to 76 KB and the to-do file at 462 KB, once
-per version before the browser caches them.
+size of about 835 KB, its language file at up to 6 KB, the editor at 654 KB, an editor language
+file at up to 76 KB and the to-do file at 331 KB, once per version before the browser caches
+them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
 
@@ -93,8 +100,8 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 250 KB, the editor to 187 KB, a language file to at most 19 KB and the
-to-do file to 135 KB. Delete or regenerate the `.gz`
+That brings the card to about 237 KB, its language file to at most 2 KB, the editor to 188 KB, an
+editor language file to at most 19 KB and the to-do file to 96 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 

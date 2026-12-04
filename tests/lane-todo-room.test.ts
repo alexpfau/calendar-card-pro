@@ -74,15 +74,15 @@ describe('the largest scale a to-do is drawn at on the calendar days', () => {
   });
 });
 
-const HOLD = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
+const HOLD = Constants.TIMING.FIRST_PAINT_HOLD;
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(FROZEN_NOW);
-  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = 0;
+  Constants.TIMING.FIRST_PAINT_HOLD = 0;
   localStorage.clear();
 });
 afterEach(() => {
-  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = HOLD;
+  Constants.TIMING.FIRST_PAINT_HOLD = HOLD;
   document.body.innerHTML = '';
   vi.useRealTimers();
 });
