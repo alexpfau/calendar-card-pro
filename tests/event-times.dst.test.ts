@@ -96,6 +96,36 @@ describe('timed spans across a clock change', () => {
 });
 
 describe('times given back after all day, across a clock change', () => {
+  it('keeps the later instance of a repeated hour when the dates were not moved', () => {
+    const fall = clockChanges().find(
+      (date) =>
+        new Date(2026, date.getMonth(), date.getDate() + 1).getTime() - date.getTime() > 86_400_000,
+    )!;
+    let end = new Date(fall);
+    while (end.getTimezoneOffset() === fall.getTimezoneOffset()) {
+      end = new Date(end.getTime() + 60_000);
+    }
+    const start = new Date(end.getTime() + 15 * 60_000);
+    end = new Date(end.getTime() + 45 * 60_000);
+    const before = { allDay: false, start, end };
+    expect(restoreTimes(setAllDay(before, true, 0), before)).toEqual(before);
+  });
+
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Atlantic/Azores')(
+    'does not count a day with no midnight when a timed event ends at its first instant',
+    () => {
+      const before = {
+        allDay: false,
+        start: new Date('2026-03-28T23:00:00Z'),
+        end: new Date('2026-03-29T01:00:00Z'),
+      };
+      expect(writeTimes(setAllDay(before, true, 0))).toEqual({
+        dtstart: '2026-03-28',
+        dtend: '2026-03-29',
+      });
+    },
+  );
+
   it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'keeps the wall-clock times of a span moved across %s',
     (date) => {

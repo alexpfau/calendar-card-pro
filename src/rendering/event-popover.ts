@@ -1741,7 +1741,7 @@ export class EventPopover extends Shell.PopoverShell {
     const text = this._displayed('location');
     // A private event's place is not looked up on a map either, nor a list of several places.
     const pin =
-      text && !this._map && !this._params?.private && !this._params?.severalPlaces
+      text && !this._mapForLocation(text) && !this._params?.private && !this._params?.severalPlaces
         ? html`<a
             class="pin"
             href=${EventMap.mapsSearchUrl(text)}
@@ -1861,8 +1861,14 @@ export class EventPopover extends Shell.PopoverShell {
     )}`;
   }
 
-  private _renderMap(): TemplateResult | typeof nothing {
+  /** The map loaded on open, while it still matches the displayed location. */
+  private _mapForLocation(location: string) {
     const map = this._map;
+    return map?.label === location.trim() ? map : undefined;
+  }
+
+  private _renderMap(): TemplateResult | typeof nothing {
+    const map = this._mapForLocation(this._displayed('location'));
     if (!map || this._editing === 'location') return nothing;
     // The credit is a sibling of the map's link, not inside it: a link may not hold links, and
     // both sources ask for one (OpenStreetMap's copyright page, Open-Meteo's site).

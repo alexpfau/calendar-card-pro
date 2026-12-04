@@ -3254,7 +3254,7 @@ export class CalendarCardProEditor extends LitElement {
         this._gridResetKeys.delete(key);
       }
     }
-    if (this._viewForConfig(previousConfig) !== this._viewForConfig(applied.config)) {
+    if (previousConfig.view !== applied.config.view) {
       this._gridReconciliation =
         applied.config.view === 'grid'
           ? Value.gridReconciliationKeys(

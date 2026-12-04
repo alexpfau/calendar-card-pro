@@ -5,6 +5,7 @@ import { EventPopover } from '../src/rendering/event-popover';
 import { cellStyles, shellStyles } from '../src/rendering/popover-shell';
 import { SearchPanel } from '../src/rendering/search-panel';
 import { cardStyles } from '../src/rendering/styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 
 /**
  * Safari before 16.2 has no color-mix(). A declaration holding one is dropped there, or, where
@@ -80,10 +81,13 @@ const parses = (f: Declaration): boolean =>
  * by whether it has a fallback. Keyed without the sheet, since the popover and the search panel
  * both embed the cell styles.
  */
-function partition(): { covered: string[]; uncovered: string[] } {
+function partition(sheets: Readonly<Record<string, string>> = SHEETS): {
+  covered: string[];
+  uncovered: string[];
+} {
   const covered = new Set<string>();
   const uncovered = new Set<string>();
-  for (const css of Object.values(SHEETS)) {
+  for (const css of Object.values(sheets)) {
     const all = declarations(css);
     const fallbacks = all.filter((d) => d.at.includes(FALLBACK) && !MIX.test(d.value) && parses(d));
     for (const d of all) {
@@ -107,6 +111,16 @@ function partition(): { covered: string[]; uncovered: string[] } {
 
 describe('color-mix() where Safari before 16.2 has none', () => {
   const { covered, uncovered } = partition();
+
+  it('keeps the pressed to-do button and sidebar fills on browsers without color mixing', () => {
+    const seams = partition({ todos: todoSeamStyles.cssText });
+    expect(seams.covered).toEqual(
+      expect.arrayContaining([
+        '.todo-sidebar { background }',
+        '.todos-button.pressed { background }',
+      ]),
+    );
+  });
 
   it('reads the stylesheets, so the lists below are not vacuous', () => {
     expect(Object.values(SHEETS).every((css) => css.length > 1000)).toBe(true);

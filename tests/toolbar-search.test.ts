@@ -30,6 +30,11 @@ import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
 import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
+import {
+  VIEW_CHOICE_STORAGE_KEY,
+  configFingerprint,
+  writeHiddenCalendars,
+} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -910,6 +915,30 @@ describe('what a term finds', () => {
 
     expect(found('piano')).toEqual([]);
     expect(found('dentist')).toHaveLength(2);
+  });
+
+  it('updates the displayed results when another tab hides a calendar without refetching', async () => {
+    const config = configFor({}, { ...SEARCH_ON, legend: 'chips' });
+    const card = await mount(config);
+    const panel = await openSearch(card);
+    const input = await typeTerm('piano');
+    expect(drawnResults()).toHaveLength(1);
+    const before = wideRequests();
+
+    writeHiddenCalendars(configFingerprint(config), [BEN], localStorage);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: VIEW_CHOICE_STORAGE_KEY,
+        newValue: localStorage.getItem(VIEW_CHOICE_STORAGE_KEY),
+        storageArea: localStorage,
+      }),
+    );
+    await settle(card);
+    await panel.updateComplete;
+
+    expect(input.value).toBe('piano');
+    expect(drawnResults()).toEqual([]);
+    expect(wideRequests()).toEqual(before);
   });
 
   it('finds an event two calendars share once, as filter_duplicates draws it', async () => {

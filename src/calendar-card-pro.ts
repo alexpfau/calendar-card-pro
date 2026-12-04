@@ -1355,7 +1355,9 @@ class CalendarCardPro extends LitElement {
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
     const calendars = new Set(this._filterIds);
     const shown = hidden.filter((id) => calendars.has(id));
+    if (sameCalendars(this._hiddenCalendars, shown)) return;
     this._hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
+    this._search?.visibilityChanged();
     this.requestUpdate();
   }
 
@@ -6933,11 +6935,17 @@ class CalendarCardPro extends LitElement {
         : this._drawnConfig(this._pageShown, 'month');
     const params: DayPanel.DayPanelParams = {
       source: {
+        scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
           const ring = this._searchRing;
+          const month = config();
+          const eligibility =
+            this._dayPanelOrigin?.view === 'grid'
+              ? { ...month, show_past_events: this.effectiveConfig.show_past_events }
+              : month;
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
-            config(),
+            eligibility,
             day,
             this.effectiveLanguage,
             this.hass,
@@ -6951,7 +6959,7 @@ class CalendarCardPro extends LitElement {
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
               : events,
-            config(),
+            month,
             this.effectiveLanguage,
             this.safeHass,
             this._eventsActivatable,
@@ -11820,6 +11828,13 @@ class CalendarCardPro extends LitElement {
     }
 
     const hass = this.safeHass;
+    if (this.config.entities.length === 0) {
+      this._releaseLive();
+      if (this._refreshTimerId !== undefined) {
+        clearTimeout(this._refreshTimerId);
+        this._refreshTimerId = undefined;
+      }
+    }
     if (!hass || !this.config.entities.length) {
       this.isLoading = false;
       if (!hass) {
@@ -14460,7 +14475,7 @@ class CalendarCardPro extends LitElement {
     }
     if (!this._wantsLegend) return;
 
-    this._hiddenCalendars = next.size > 0 ? next : NO_HIDDEN_CALENDARS;
+    this._adoptHiddenCalendars([...next]);
     if (this._configFingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
@@ -14480,7 +14495,6 @@ class CalendarCardPro extends LitElement {
     }
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
-    this.requestUpdate();
   }
 
   /**
