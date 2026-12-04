@@ -264,17 +264,16 @@ describe('fit', () => {
     });
   });
 
-  it('shares what rounding left to each block’s foot and header, so no strip is left under the last block', () => {
+  it('shares what rounding left to each block’s foot and header without exceeding whole-pixel caps', () => {
     // One list of four rows: 54 px of growth, 50 px to spare, a 0.93 share: rows 7, header 11,
     // gap 5 and foot 3, 47 px. The 3 px left go to this block alone, 2 to its foot, 1 to its header.
     expect(fit(400, 349, 1, 4, growth, false).give).toEqual({ row: 7, head: 12, gap: 5, foot: 5 });
-    // Each part's most still holds: twenty rows of 1 px growth at a 1.91 share leave 20 px, and the
-    // foot and the header each stop at twice their growth.
-    expect(fit(400, 336, 1, 20, { row: 1, head: 12, gap: 0, foot: 1 }, false).give).toEqual({
+    // At the ceiling, odd budgets still produce whole pixels, even after sharing out rounding.
+    expect(fit(400, 336, 1, 20, { row: 1, head: 11, gap: 0, foot: 1 }, false).give).toEqual({
       row: 1,
-      head: FIT_MOST * 12,
+      head: 16,
       gap: 0,
-      foot: FIT_MOST * 1,
+      foot: 1,
     });
     // A short list grows each part in full and nothing more.
     expect(fit(667, 200, 1, 3, growth, false).give).toEqual(growth);
@@ -289,14 +288,14 @@ describe('fit', () => {
     });
   });
 
-  it('grows a part at most twice in full, so a sidebar just short of fitting has no strip', () => {
-    // 30 px of growth, 110 px to spare: under the line, so the parts take the room.
+  it('leaves room below the last block once the parts reach their near-fill caps', () => {
+    // 30 px of growth, 110 px to spare: under the line for sparse lists, but beyond the 45 px cap.
     const read = fit(400, 289, 1, 1, growth, false);
     expect(read.give).toEqual({
-      row: FIT_MOST * 8,
-      head: FIT_MOST * 12,
-      gap: FIT_MOST * 6,
-      foot: FIT_MOST * 4,
+      row: 12,
+      head: 18,
+      gap: 9,
+      foot: 6,
     });
     expect(read.fitted).toBe(false);
   });

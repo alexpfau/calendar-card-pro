@@ -216,14 +216,14 @@ export const NO_FIT: Fit = Object.freeze({
 /**
  * The least room every part grown in full leaves under the last block: this, or
  * {@link FIT_SHARE} of the sidebar's height where that is more. Less than this reads as a strip
- * left over rather than as a short list, so the parts take the room exactly instead.
+ * left over rather than as a short list, so the parts can grow more, up to their caps.
  */
 export const FIT_MIN = 80;
 export const FIT_SHARE = 0.15;
 /** How far past that line the room must go before the fit changes, either way. */
 export const FIT_MARGIN = 8;
-/** The most a part grows where it takes the room exactly: this many times its growth. */
-export const FIT_MOST = 2;
+/** The most a part grows when filling spare room: this many times its growth. */
+export const FIT_MOST = 1.5;
 
 /**
  * The room the fill left, shared out (backlog item 605). The fill counts rows at their least
@@ -231,15 +231,15 @@ export const FIT_MOST = 2;
  * instead, which grow together, each by the same share of its growth. Where even every part grown
  * in full would leave the line's room or more, each grows in full and the room is left under the
  * last block, so a short list reads as a short list rather than as an overgrown one; the panel
- * reaches the foot either way (backlog item 662). Otherwise the parts take the room exactly, up to
- * {@link FIT_MOST} times their growth, so no strip is left under the last block. Every growth is whole pixels, rounded down,
- * and a pixel is kept back, so the blocks never overflow the room their probes measured.
+ * reaches the foot either way (backlog item 662). Otherwise the parts share the spare room, up to
+ * {@link FIT_MOST} times their growth. Any room beyond the cap stays below the last block.
+ * Every growth is whole pixels, rounded down, and a pixel is kept back so the blocks never
+ * overflow the room their probes measured.
  *
  * Rounding each part down leaves a few pixels where the parts take the room, a strip under the
  * last block of up to a pixel for every part drawn (backlog item 623). What it leaves is shared out
  * again, evenly, to each block's foot and header, half to the foot and the rest to the header,
- * each up to its most, so the strip under the last block is less than a pixel a block unless the
- * headers have grown to their most.
+ * each up to its whole-pixel cap. Once the caps are reached, the remaining space stays below.
  *
  * @param height - The scroller's height
  * @param used - What the drawn blocks take at their least: headers, rows, status rows and lines
@@ -269,13 +269,15 @@ export function fit(
     gap: Math.floor(share * growth.gap),
     foot: Math.floor(share * growth.foot),
   };
-  let grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
   if (!ends) {
+    const grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
     const each = Math.floor((spare - grown) / blocks);
-    const foot = Math.max(0, Math.min(Math.ceil(each / 2), FIT_MOST * growth.foot - give.foot));
-    const head = Math.max(0, Math.min(each - foot, FIT_MOST * growth.head - give.head));
+    const foot = Math.max(
+      0,
+      Math.min(Math.ceil(each / 2), Math.floor(FIT_MOST * growth.foot) - give.foot),
+    );
+    const head = Math.max(0, Math.min(each - foot, Math.floor(FIT_MOST * growth.head) - give.head));
     give = { ...give, foot: give.foot + foot, head: give.head + head };
-    grown = blocks * (give.head + give.gap + give.foot) + rows * give.row;
   }
   return { give, fitted: ends };
 }

@@ -533,9 +533,9 @@ todos:
   row. **Compact** draws titles and due words at 90%, list names at 13.5 px, rows from 28 px and
   its Today and Lists tabs smaller, on the same cards without that inner padding. A keyword size
   such as `large`, or a `var()`, is drawn as written.
-- With only a few to-dos, every row, header and gap grows to its most, up to rows of 40 px, or 36
-  in `compact`, and the room left stays under the last list. With more, the spacing shrinks back
-  toward the least sizes before any list is cut to **+N more**.
+- With only a few to-dos, the sidebar adds a little room to rows, headings, and gaps. Once those
+  reach their caps, any extra room stays under the last list. With more to-dos, the spacing
+  shrinks toward the minimum before any list is cut to **+N more**.
 - The sizes and colors take any CSS length or color; a bare number is pixels. Each one set
   replaces its one part of either density.
 - `sidebar_row_height` fixes the rows at that height whatever the room, and Today mode's two-line
