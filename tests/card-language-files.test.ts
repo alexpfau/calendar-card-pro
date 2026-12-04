@@ -629,7 +629,10 @@ describe('a card in a language it loads', () => {
     void card.updateComplete.then(() => (done = true));
     for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
     expect(done).toBe(true);
-    // Its hold's timer is gone, and no hold took its place.
+    // Its hold is gone, and no hold took its place: not the promise, not its release, not a timer.
+    const held = card as unknown as { _firstPaintHold?: unknown; _releaseFirstPaint?: unknown };
+    expect(held._firstPaintHold).toBeUndefined();
+    expect(held._releaseFirstPaint).toBeUndefined();
     expect(vi.getTimerCount()).toBeLessThan(timers);
   });
 

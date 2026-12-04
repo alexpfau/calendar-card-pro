@@ -4982,7 +4982,10 @@ class CalendarCardPro extends LitElement {
       this.requestUpdate();
     }
 
-    // Before the first load below, so it starts at once rather than after the hold.
+    // Before the first load below, so it starts at once rather than after the hold. Asked afresh
+    // here rather than when removed, so a card off the page begins no hold of its own: one put
+    // back before it drew waits again for a language still loading.
+    if (!this.hasUpdated) this._languageAsked = '';
     this._askLanguage();
 
     // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
@@ -5031,9 +5034,9 @@ class CalendarCardPro extends LitElement {
     // A card removed before it drew waits for nothing: the update it holds runs now, its timer
     // ends, and Lit is free to schedule the next (`scheduleUpdate` holds no card off the page).
     // Put back before it drew, as a dashboard moving its cards does, it asks for its language
-    // again, under a hold for what is left of the one timeout: the deadline stays.
+    // again when it connects (`connectedCallback`), under a hold for what is left of the one
+    // timeout: the deadline stays.
     this._releaseFirstPaint?.();
-    if (!this.hasUpdated) this._languageAsked = '';
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
