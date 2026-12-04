@@ -96,7 +96,7 @@
   "settings_for.preview": "Die Vorschau zeigt „{layout}“ · Die Karte startet mit „{displayed}“",
   "layout_preview.add_unavailable": "Hinzufügen ist in der Vorschau nicht verfügbar",
   "layout_preview.start_stays": "Das Startlayout bleibt „{layout}“.",
-  "layout_preview.fallback": "Für „{layout}“ ist hier nicht genug Platz. Die Liste zeigt weiterhin alle Tage.",
+  "layout_preview.fallback": "„{layout}“ kann in dieser Vorschau nicht alle Tage anzeigen. Die Liste zeigt weiterhin alle Tage.",
   "layout_preview.reset": "Vorschau zurücksetzen",
   "layout_preview.starting_layout": "Startlayout ändern",
   "overview.whole_card": "Ganze Karte",

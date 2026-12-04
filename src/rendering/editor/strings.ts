@@ -183,7 +183,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'settings_for.preview': 'Preview shows {layout} · The card opens in {displayed}',
   'layout_preview.add_unavailable': 'Add is unavailable in preview',
   'layout_preview.start_stays': 'Starting layout stays {layout}.',
-  'layout_preview.fallback': '{layout} does not fit here. List keeps all days visible.',
+  'layout_preview.fallback':
+    '{layout} cannot show every day in this preview. List keeps all days visible.',
   'layout_preview.reset': 'Reset preview',
   'layout_preview.starting_layout': 'Change Starting Layout',
   // The overview: Whole Card's frame, then Layouts.

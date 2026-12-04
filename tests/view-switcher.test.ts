@@ -241,13 +241,12 @@ describe('layout trial in the paired editor preview', () => {
   });
 
   it('does not advertise a layout trial for the minimal To-dos switcher', async () => {
-    const card = await mount(
-      {
-        todo_lists: ['todo.chores'],
-        toolbar: { show: true, view_switcher: false, view_switcher_layouts: ['list', 'todos'] },
-      },
-      { flag: 'preview' },
-    );
+    const card = await mount({}, { flag: 'preview' });
+    card.setConfig({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      toolbar: { show: true, view_switcher: false },
+    });
     card.editMode = true;
     card.setLayoutPreviewControls(previewControls);
     await measure(card, WIDE);
