@@ -21,6 +21,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { icon } from './icon';
+import { renderPicture } from '../../picture';
 
 /** One action of a strip. */
 export interface StripAction {
@@ -137,7 +138,7 @@ export function rowLabel(
   if (!slot && label === undefined) return nothing;
   let drawn: TemplateResult | typeof nothing = nothing;
   if (label?.type === 'text') drawn = html`${label.value}`;
-  else if (label?.type === 'image') drawn = html`<img src=${label.value} alt="" />`;
+  else if (label?.type === 'image') drawn = renderPicture(label.value, { alt: '' });
   else if (label?.type === 'icon' && customElements.get('ha-icon') !== undefined) {
     drawn = html`<ha-icon
       .icon=${label.value}

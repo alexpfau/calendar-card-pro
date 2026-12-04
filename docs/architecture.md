@@ -138,6 +138,7 @@ src/
 │   ├── grid-accessibility.ts     # Full configured names for timed Grid events
 │   ├── month.ts                  # The month view: six week rows, bars, lines and "+N more"
 │   ├── leaves.ts                 # Leaf renderers shared across the views
+│   ├── picture.ts                # Every <img> the card draws, decoded before it paints
 │   ├── presentation.ts           # Layout-independent per-event presentation models
 │   ├── accent-text.ts            # The `accent` text sentinel's fields and properties; CSS-free
 │   ├── todo-seam.ts              # Where the layouts hand a day's to-dos to `todos.js`

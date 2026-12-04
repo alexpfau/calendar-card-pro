@@ -15,6 +15,7 @@ import { mdiMapMarkerOutline } from '@mdi/js';
 import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { renderPicture } from './picture';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { fieldStep } from '../config/minute-step';
@@ -1875,14 +1876,12 @@ export class EventPopover extends Shell.PopoverShell {
         rel="noopener noreferrer"
         aria-label=${`${this._t('location')}: ${map.label}`}
       >
-        ${map.tiles.map(
-          (tile) =>
-            html`<img
-              alt=""
-              src=${tile.url}
-              draggable="false"
-              style="left:${tile.left}px;top:${tile.top}px;width:${map.tileSize}px;height:${map.tileSize}px"
-            />`,
+        ${map.tiles.map((tile) =>
+          renderPicture(tile.url, {
+            alt: '',
+            draggable: false,
+            style: `left:${tile.left}px;top:${tile.top}px;width:${map.tileSize}px;height:${map.tileSize}px`,
+          }),
         )}
         <span class="marker" aria-hidden="true"></span>
       </a>
