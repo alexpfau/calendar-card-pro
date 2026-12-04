@@ -295,6 +295,14 @@ a failed calendar. Unless the test is about live updates, answer it as Home Assi
 2026.5 does, with `Promise.reject({ code: 'unknown_command' })`; `tests/live-updates.test.ts`
 has a fake that pushes.
 
+🚨 **A card with to-do lists waits for `todos.js` before it first draws, and its lists remember
+their last snapshot.** The wait is `TODOS_FIRST_PAINT_HOLD` (`scheduleUpdate`), so a test whose
+`loadTodos` never settles waits that much fake time on every mount and its `updateComplete` never
+resolves; set the hold to 0 for the file, as `tests/todo-seams.test.ts` does. The snapshots live in
+`localStorage` (`src/todos/cache.ts`), so a list a later test in the same file holds starts `ready`
+with an earlier test's items unless the file clears storage between tests, as
+`tests/todo-store.test.ts` does.
+
 The card also subscribes with `subscribe_condition` for each visibility condition only Home
 Assistant can judge (`src/utils/core-conditions.ts`). A fake that resolves it and never pushes is
 harmless there, as such a calendar stays hidden until an answer comes, which is what a test of

@@ -405,6 +405,12 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   reader, and the same hash there means a new reading to append. It stops at the types each side takes from outside, the YAML as written and Home
   Assistant's objects (`OUT_OF_CONTRACT`), so a new option raises nothing. Comments, bodies,
   import order, quote style and the words of a strings file are not part of it either.
+- **One first draw.** A card with lists waits for the file before it first draws, for at most
+  `TODOS_FIRST_PAINT_HOLD` (`scheduleUpdate`), so it appears once: its events, its to-dos from the
+  to-do cache, and its sidebar and ◧ where they dock, the dock decided from the width the card has
+  then (`_beforeFirstPaint`). The file evaluates only once the dashboard's work leaves the main
+  thread free, which used to include this card's own first draw, so its lists subscribe before
+  the card draws. A card without lists never waits.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
   that loaded it shares what it returns (`TodoRuntime`): the store, the surfaces, the leaves the
   layouts draw a day's to-dos with, and the stylesheet, adopted into each root that draws them. A

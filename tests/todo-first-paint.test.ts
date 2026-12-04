@@ -14,8 +14,8 @@ import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
-import { LINGER } from '../src/todos/store';
 import type { TodoRuntime } from '../src/todos/kit';
+import { LINGER } from '../src/todos/store';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
