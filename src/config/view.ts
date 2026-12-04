@@ -3711,20 +3711,40 @@ export function laneFit(
 }
 
 /**
- * How much later a lane starts on a card whose lists put to-dos on its days (backlog items 619
- * and 699), in List and Columns: a to-do's ring stands on the axis its row shares with an event's
- * accent bar, and reaches past the bar by half a ring, 0.575 of the event font, less the bar's own
- * half and its inset in a tinted event, or without the day line less the 5px its check cell's
- * middle stands past the bar. The events keep 8px from the line before a lane, as they keep from
- * the line after it, so the lane starts later only by what the ring needs beyond that to keep
- * `LANE_RING_CLEARANCE_PX` from the line: nothing at the default size in a tinted event or
- * without the day line, and 0.55px in an untinted one. A List line wider than 1px, which stands
- * in the middle of the gap, takes half its excess from that clearance, so the lane starts that
- * much later.
+ * The widths of the lines a Columns lane's start can stand beside, as CSS lengths: the lane rail,
+ * and each rule between two days, weeks or months the card draws. A lane's room (`laneStartRoomPx`)
+ * is reserved for the widest, at every day alike.
  *
- * The to-do stylesheet sets the room itself, from the event font as a length
- * (`--calendar-card-lane-start-room`); this is the same room in pixels for the fits, which read a
- * size given in anything but pixels at the shipped one, as every fit here does.
+ * @param config - Configuration resolved for Columns
+ * @returns The widths, the rail's first
+ */
+export function columnRuleWidths(config: Types.Config): string[] {
+  const widths = ['1px'];
+  const day = daySeparatorRule(config, true);
+  if (day) widths.push(day.width);
+  for (const width of [config.week_separator_width, config.month_separator_width]) {
+    if (width.trim() !== '' && !isZeroLength(width)) widths.push(width);
+  }
+  return widths;
+}
+
+/**
+ * How much later a lane starts on a card whose lists put to-dos on its days (backlog items 619
+ * and 699), in List and Columns. A to-do's ring stands on the axis its row shares with an event's
+ * accent bar, and reaches past the bar by half a ring, 0.575 of the event font at the largest scale
+ * a linked calendar draws its to-dos at, less the bar's own half and its inset in a tinted event,
+ * or without the day line less the 5px its check cell's middle stands past the bar.
+ *
+ * Events keep `max((gap - rule) / 2, 8 - (rule - 1) / 2)` from the line before a lane, as they keep
+ * it from the line after, the line standing in the middle of the gap, so the lane starts later only
+ * by what the ring needs beyond that to keep `LANE_RING_CLEARANCE_PX` from the line: nothing at the
+ * default size in a tinted event or without the day line, and 0.55px in an untinted one. A wider
+ * line, and a bigger ring, take their share.
+ *
+ * The to-do stylesheet sets the room itself, from the same sizes as lengths
+ * (`--calendar-card-lane-start-room`), and a scrolling List's tracks take that value directly. This
+ * is the same room in pixels for the fits, which read a size given in anything but pixels (or
+ * `calc()` of one) at the shipped one, as every fit here does.
  *
  * @param config - Configuration resolved for the layout
  * @param view - The layout
@@ -3733,18 +3753,24 @@ export function laneFit(
 export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView): number {
   const days = config._todoDays;
   if (!days || (view !== 'list' && view !== 'column')) return 0;
-  const ring = 0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX);
-  // List's line between two lanes is centered in the gap whatever its width, and the lanes' padding
-  // counts it as 1px; Columns' lines are the days' own and take nothing.
+  const ring =
+    0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX) * days.scale;
+  let reach = ring - 5;
+  if (days.dayLine[view]) {
+    const inset = config.event_background_opacity > 0 ? 4 : 0;
+    const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
+    reach = ring - inset - bar / 2;
+  }
+  // The rail before the first lane stays 1px wide where the rule between lanes is none.
   const rule =
     view === 'list'
-      ? (parsePixelLength(String(config.lane_separator_width), LANE_RULE_WIDTH_PX) - 1) / 2
-      : 0;
-  const clearance = LANE_RING_CLEARANCE_PX - LANE_EVENT_GAP_PX + rule;
-  if (!days.dayLine[view]) return Math.max(0, ring - 5 + clearance);
-  const inset = config.event_background_opacity > 0 ? 4 : 0;
-  const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
-  return Math.max(0, ring - inset - bar / 2 + clearance);
+      ? Math.max(1, parseRulePx(config.lane_separator_width, LANE_RULE_WIDTH_PX))
+      : Math.max(
+          ...columnRuleWidths(config).map((width) => parseRulePx(width, LANE_RULE_WIDTH_PX)),
+        );
+  const gap = view === 'list' ? UI.LANE_GAP : parsePx(config.day_spacing, DEFAULT_DAY_GAP_PX);
+  const away = Math.max((gap - rule) / 2, LANE_EVENT_GAP_PX - (rule - 1) / 2);
+  return Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
 }
 
 /**
@@ -3781,6 +3807,15 @@ const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);
 
 /** The line between two lanes' width, when it is not given in pixels. */
 const LANE_RULE_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.lane_separator_width, 1);
+
+/** A line's width in pixels, `calc()` of a pixel length read as that length. */
+function parseRulePx(value: string, fallback: number): number {
+  let text = value.trim();
+  for (let match = /^calc\((.*)\)$/i.exec(text); match; match = /^calc\((.*)\)$/i.exec(text)) {
+    text = match[1].trim();
+  }
+  return parsePixelLength(text, fallback);
+}
 
 /** An accent bar's width, when it is not given in pixels. */
 const LANE_BAR_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.vertical_line_width, 2);

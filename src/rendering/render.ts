@@ -1421,9 +1421,15 @@ function renderLaneMatrix(
   lanes: ListLanes,
   config: Types.Config,
 ): TemplateResult {
-  const narrowest = lanes.scrolls
-    ? `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`
-    : '0';
+  // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
+  // whatever length the lane rule is written in. A size or a width that reads a custom property
+  // has no length the room's arithmetic can rely on, and would drop the tracks with it, so the
+  // fit's pixels stand there.
+  const narrowest = !lanes.scrolls
+    ? '0'
+    : config._todoDays && !/var\(/i.test(`${config.event_font_size}${config.lane_separator_width}`)
+      ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
+      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
 
   return html`<div
     class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}

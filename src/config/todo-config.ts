@@ -147,6 +147,43 @@ export function listsOnCalendarDays(value: unknown): boolean {
 }
 
 /**
+ * The largest scale a to-do is drawn at on the calendar days: the `text_scale` of the first entry of
+ * the calendar each list that shows there links (`link_calendar`), 1 for a list that links none.
+ * A ring is drawn at its list's scale, so the largest one is what a lane reserves room for
+ * (`ViewConfig.laneStartRoomPx`).
+ *
+ * @param value - `todo_lists` as written
+ * @param entities - The card's calendars, normalized
+ * @returns The scale, 1 where no list is scaled
+ */
+export function calendarDayScale(
+  value: unknown,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+): number {
+  const seen = new Set<string>();
+  let largest = 0;
+  for (const item of typeof value === 'string' ? [value] : Array.isArray(value) ? value : []) {
+    const id: unknown = isConfigBlock(item) ? item.entity : item;
+    if (!isTodoListId(id) || seen.has(id)) continue;
+    seen.add(id);
+    if (isConfigBlock(item) && item.show_in_calendar === false) continue;
+    const link =
+      isConfigBlock(item) && typeof item.link_calendar === 'string'
+        ? item.link_calendar.trim()
+        : '';
+    const entry = CALENDAR_ID.test(link)
+      ? (entities ?? []).find((each) => (typeof each === 'string' ? each : each?.entity) === link)
+      : undefined;
+    const scale = typeof entry === 'object' ? entry?.text_scale : undefined;
+    largest = Math.max(
+      largest,
+      typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1,
+    );
+  }
+  return largest || 1;
+}
+
+/**
  * The one record every to-do reader uses, once per configuration.
  *
  * Whether the YAML writes `toolbar.view_switcher_layouts` cannot be read from the merged
