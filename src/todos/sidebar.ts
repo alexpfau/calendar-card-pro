@@ -1079,6 +1079,16 @@ export function createSidebar(
   };
 
   /**
+   * A header's counts in words, read with its heading and never seen, where the header is no
+   * route whose label says them (backlog item 627).
+   *
+   * @param said - Each count in words
+   * @returns The words
+   */
+  const spoken = (said: readonly string[]) =>
+    html`<span class="todo-visually-hidden">${session.inDirection(`, ${said.join(', ')}`)}</span>`;
+
+  /**
    * A list block's header (spec §6.4): its route into the list, then its +.
    *
    * @param list - The list
@@ -1108,6 +1118,12 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
+    // What the counts say, for a header that is no route and so has no label to say them.
+    const said = [
+      countText(s.todoCount, language, count),
+      list.overdueCount ? countText(s.overdueCount, language, list.overdueCount) : '',
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
     const inside = html`${session.mark(list)}<span
         class="todo-list-name todo-list-heading"
         style=${ring}
@@ -1128,7 +1144,7 @@ export function createSidebar(
                 ${inside}${chevron('todo-list-heading')}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countsOf(list.overdueCount, count, reachable)}
+        }${countsOf(list.overdueCount, count)}${reachable ? nothing : spoken(said)}
       </h3>
       ${
         list.can.add
@@ -1178,6 +1194,10 @@ export function createSidebar(
     ]
       .filter(Boolean)
       .join(', ');
+    const said = [
+      countText(s.todoCount, language, count),
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
     const inside = html`<span class=${`todo-list-name todo-sb-section-${key}${sectionInk(key)}`}
       >${word}</span
     >`;
@@ -1194,7 +1214,7 @@ export function createSidebar(
                 ${inside}${chevron(sectionInk(key).trim())}
               </button>`
             : html`<span class="todo-route todo-sb-plain">${inside}</span>`
-        }${countsOf(0, count, reachable)}
+        }${countsOf(0, count)}${reachable ? nothing : spoken(said)}
       </h3>
     </div>`;
   };

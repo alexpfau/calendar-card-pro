@@ -51,7 +51,7 @@ export interface PeekWords {
   /** A Today-mode section's word: Overdue, Today, and Coming Up, or Tomorrow. */
   sectionWord(key: string, tomorrow: boolean): string;
   /** A header's counts: the overdue count in its ink, then the total; none for a zero. */
-  countsOf(overdue: number, count: number, reachable: boolean): unknown;
+  countsOf(overdue: number, count: number): unknown;
   /** The line under a Today-mode row's title: its list, and what its heading does not say. */
   todayMeta(model: Model, row: RowModel, key: string, tomorrow: boolean): TemplateResult;
 }
@@ -90,17 +90,17 @@ export function peekWords(session: Session): PeekWords {
   /**
    * A header's counts, plain text at its inline end beside its +, opening nothing of their own:
    * the overdue count in the overdue ink, then the total, a dot between them so the two never read
-   * as one number, "⊙ 1 · 16" (backlog item 627); none for a zero. A route's label already says
-   * them, so they are hidden from assistive technology where the header is one.
+   * as one number, "⊙ 1 · 16" (backlog item 627); none for a zero. Hidden from assistive
+   * technology wherever they are drawn, so the glyph and two numbers are never read run together:
+   * a route's label says them, and a header that is no route says them in words of its own.
    *
    * @param overdue - Its overdue to-dos
    * @param count - Its open to-dos
-   * @param reachable - Whether the header is a route
    * @returns The counts
    */
-  const countsOf = (overdue: number, count: number, reachable: boolean) =>
+  const countsOf = (overdue: number, count: number) =>
     overdue || count
-      ? html`<span class="todo-counts" aria-hidden=${reachable ? 'true' : nothing}
+      ? html`<span class="todo-counts" aria-hidden="true"
           >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span>` : nothing}${
             overdue && count
               ? html`<span class="todo-count-sep" aria-hidden="true">·</span>`
@@ -295,7 +295,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         countText(s.todoCount, language, count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
       ].filter(Boolean);
-      return html`${countsOf(overdue, count, true)}<span class="todo-visually-hidden"
+      return html`${countsOf(overdue, count)}<span class="todo-visually-hidden"
           >${session.inDirection(said.join(', '))}</span
         >`;
     },

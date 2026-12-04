@@ -511,6 +511,30 @@ describe('the sidebar', () => {
     expect($$(card, '.todo-sb-more').map(text)).not.toContain('+1 more');
   });
 
+  it('counts Today’s two-line rows and its status row as it decides a lone row (625)', async () => {
+    // Four overdue to-dos, nothing today ("Nothing due today", a 44 px status row) and five coming
+    // up. 609 px less three 45 px headers and the status row leaves 430 px: seven 60 px rows, so
+    // Overdue 3 and Coming Up 3, both cut, and their two 28 px lines leave six, at 3 and 3, with
+    // 14 px over. Overdue's last row needs 32 px more than its line, so Coming Up gives one.
+    const chores = [
+      ...[15, 16, 17, 18].map((day) =>
+        pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
+      ),
+      ...[21, 22, 23, 24, 25].map((day) =>
+        pushed(`c${day}`, `Errand ${day}`, { due: `2026-11-${day}` }),
+      ),
+    ];
+    const card = await mount(CARD, home(), 1200, { chores, shopping: [] });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 609 });
+    expect($(card, '[data-block-key="today"] .todo-sb-status')).not.toBeNull();
+    const line = (key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
+    expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17', 'o18']);
+    expect(line('overdue')).toBeNull();
+    expect(drawn(card, 'coming')).toEqual(['c21', 'c22']);
+    expect(text(line('coming'))).toBe('+3 more');
+  });
+
   it('says under a list cut short how many more it holds, and opens its peek from there', async () => {
     const card = await mount(CARD, home());
     await measure(card, { height: 400 });
@@ -666,10 +690,13 @@ describe('the sidebar', () => {
     const params = requests.find((each) => each.dialogTag === DAY_PANEL_TAG)
       ?.dialogParams as DayPanelParams;
     expect(params.source.dayButton).toBeUndefined();
-    // Its chips are read with its heading here, where no route's label says them.
-    expect(
-      $(card, `[data-block-key="list:${CHORES}"] .todo-counts`)?.hasAttribute('aria-hidden'),
-    ).toBe(false);
+    // No route's label says its counts here, so its heading says them in words, never the chips,
+    // whose glyph and two numbers would read as one, "⊙ 16" (backlog item 627).
+    const heading = $(card, `[data-block-key="list:${CHORES}"] h3`)!;
+    expect(heading.querySelector('.todo-counts')?.getAttribute('aria-hidden')).toBe('true');
+    expect(text(heading.querySelector('.todo-visually-hidden'))).toBe(
+      ', 6 to-dos, 1 overdue, 3 shown',
+    );
   });
 
   it('measures probes built as its rows and headers are, buttons where they hold one', async () => {
@@ -1869,8 +1896,13 @@ describe('the sidebar’s slots and geometry', () => {
     const overdue = ['0.75em', '400', 'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))'];
     // The sidebar's Today segment.
     expect(look($(card, '.todo-sb-segment[data-mode="today"] .todo-count'))).toEqual(secondary);
+    // The dot between a list's counts takes its count's ink, here and on the rail (627).
+    const meta = 'var(--todo-sb-meta-color, var(--secondary-text-color))';
+    const sep = `[data-block-key="list:${CHORES}"] .todo-sb-head .todo-count-sep`;
+    expect(winning($(card, sep)!, 'color')).toBe(meta);
     // All's list cards.
     await press(card, '.view-switcher-segment[data-view="todos"]');
+    expect(winning($(card, '.todo-rail-row .todo-count-sep')!, 'color')).toBe(meta);
     await press(card, '.todo-tile[data-at="all"]');
     // There the counts take their size from .todo-counts, as the sidebar headers' do, and set
     // none of their own, which would compound to 0.56em.
@@ -1879,6 +1911,8 @@ describe('the sidebar’s slots and geometry', () => {
     expect(winning($(card, `${head} .todo-counts`)!, 'font-weight')).toBe('400');
     expect(look($(card, `${head} .todo-count`))).toEqual([undefined, ...secondary.slice(1)]);
     expect(look($(card, `${head} .todo-badge`))).toEqual([undefined, undefined, overdue[2]]);
+    // The dot between them takes the count's ink, not the heading's (backlog item 627).
+    expect(look($(card, `${head} .todo-count-sep`))).toEqual([undefined, ...secondary.slice(1)]);
     // A list's Completed fold.
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     expect(look($(card, '.todo-fold .todo-count'))).toEqual(secondary);

@@ -190,6 +190,13 @@ describe('a lone row under "+1 more" (backlog item 625)', () => {
     expect(showLoneRows([10, 2, 2], [1, 1, 1], -60, 32, 44, 1)).toEqual([1, 2, 2]);
   });
 
+  it('hands the room a shorter row frees to the blocks still cut short', () => {
+    // Under a finger in Compact: 28 px rows, 44 px lines. Showing the first block's last row
+    // frees 16 px, 38 with the 22 left, which holds a row for the second block, leaving it lone:
+    // its last row then frees its line too.
+    expect(showLoneRows([4, 4, 10], [3, 2, 2], 22, 28, 44, 1)).toEqual([4, 4, 2]);
+  });
+
   it('takes the row from a block that stays cut short, the one hiding most, else the latest', () => {
     // Three lists cut by one at 760 px: the third gives a row, and two lines go.
     expect(showLoneRows([6, 5, 5], [5, 4, 4], 3, 32, 28, 2)).toEqual([6, 5, 3]);
@@ -213,7 +220,7 @@ describe('a lone row under "+1 more" (backlog item 625)', () => {
       );
       const row = 24 + Math.floor(next() * 40);
       const line = 24 + Math.floor(next() * 24);
-      const spare = Math.floor(next() * 80) - 20;
+      const spare = Math.floor(next() * 200) - 120;
       const shown = showLoneRows(held, rows, spare, row, line, least);
       const where = `held ${held} rows ${rows} spare ${spare} row ${row} line ${line} least ${least}`;
       const lines = (counts: number[]) => counts.filter((count, at) => count < held[at]).length;
@@ -224,8 +231,10 @@ describe('a lone row under "+1 more" (backlog item 625)', () => {
       shown.forEach((count, at) => {
         expect(count, where).toBeLessThanOrEqual(held[at]);
         expect(count, where).toBeGreaterThanOrEqual(Math.min(rows[at], Math.max(least, 0)));
-        // A "+1 more" stays only where its row would not fit.
+        // A "+1 more" stays only where its row would not fit, and a block stays cut short only
+        // where not one more row fits.
         if (held[at] - count === 1) expect(left, where).toBeLessThan(row - line);
+        if (held[at] - count > 1) expect(left, where).toBeLessThan(row);
       });
     }
   });
