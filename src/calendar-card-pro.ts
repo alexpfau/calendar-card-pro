@@ -35,7 +35,6 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
-import type { LayoutPreviewControls } from './config/layout-preview';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -2064,7 +2063,7 @@ class CalendarCardPro extends LitElement {
     if (!this._isBeingEdited) {
       return this._todosShown && (this._listsShown || this._todoSetup.kind !== 'mixed');
     }
-    if (this._livePreviewControls && this._previewChoice !== undefined) {
+    if (this._previewCanSwitch && this._previewChoice !== undefined) {
       return this._previewChoice === 'todos';
     }
     const setup = this._todoSetup;
@@ -2571,30 +2570,24 @@ class CalendarCardPro extends LitElement {
 
   private _effectiveView: Types.EffectiveView = 'list';
 
-  private _previewControls?: LayoutPreviewControls;
+  private _previewSwitching = false;
   private _previewChoice?: Types.SwitcherEntry;
   private _previewFit?: ViewConfig.ColumnFit;
 
   /**
-   * Grants controls to this editor preview only. Home Assistant's edit flags alone
-   * never grant a dashboard card or picker tile any action.
+   * Enables temporary layout switching only in the paired editor preview.
    *
-   * @param controls - The paired editor's controls, or undefined when it lets go
+   * @param enabled - Whether the paired editor allows switching
    */
-  setLayoutPreviewControls(controls?: LayoutPreviewControls): void {
-    if ((controls && !(this.preview && this.editMode)) || this._previewControls === controls)
-      return;
-    this._previewControls = controls;
-    if (!controls?.layouts) this._setPreviewChoice(undefined);
+  setLayoutPreviewSwitching(enabled: boolean): void {
+    if ((enabled && !(this.preview && this.editMode)) || this._previewSwitching === enabled) return;
+    this._previewSwitching = enabled;
+    if (!enabled) this._setPreviewChoice(undefined);
     this.requestUpdate();
   }
 
-  private get _livePreviewControls(): LayoutPreviewControls | undefined {
-    return this.preview && this.editMode ? this._previewControls : undefined;
-  }
-
-  private get _previewStart(): Types.SwitcherEntry {
-    return this._todoSetup.startsOnTodos ? 'todos' : this.config.view;
+  private get _previewCanSwitch(): boolean {
+    return this.preview && this.editMode && this._previewSwitching;
   }
 
   private get _previewLayout(): Types.EffectiveView {
@@ -2605,28 +2598,12 @@ class CalendarCardPro extends LitElement {
   private _setPreviewChoice(choice: Types.SwitcherEntry | undefined): void {
     if (choice === this._previewChoice) return;
     this._previewChoice = choice;
-    this._syncPreviewFit();
+    this._previewFit =
+      choice && choice !== 'todos'
+        ? ViewConfig.resolveColumnFitIfPicked(choice, this._fitConfig, this._measuredWidthPx)
+        : undefined;
     this._effectiveConfigCache = undefined;
-    this.requestUpdate();
-  }
-
-  private _syncPreviewFit(): void {
-    const view = this._previewChoice;
-    let fit: ViewConfig.ColumnFit | undefined;
-    if (view && view !== 'todos') {
-      fit = ViewConfig.resolveColumnFitIfPicked(view, this._fitConfig, this._measuredWidthPx);
-      if (
-        (view === 'column' || view === 'grid') &&
-        fit.columns < ViewConfig.resolveEffectiveConfig(this.config, view).days_to_show
-      ) {
-        // Only a temporary preview pick needs every day on this page: paging is disabled here.
-        // The authored layout and the dashboard's width fit keep their own rules.
-        fit = { view: 'list', columns: 0 };
-      }
-    }
-    if (fit?.view === this._previewFit?.view && fit?.columns === this._previewFit?.columns) return;
-    this._previewFit = fit;
-    this._effectiveConfigCache = undefined;
+    this._reconcileDock();
     this.requestUpdate();
   }
 
@@ -3920,11 +3897,10 @@ class CalendarCardPro extends LitElement {
    * card can add one (spec §7.10, §8.5, §10.3), named as + is (`_addName`).
    */
   private _todoAddButton(): Toolbar.AddEventButton {
-    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: unavailable ?? this._addName(true),
-      ...(unavailable !== undefined && { unavailable: true }),
+      label: this._addName(true),
       onActivate: (button, pressed) => {
+        if (this._isBeingEdited) return;
         if (pressed) this._releasePressFocus();
         this._todos?.add?.(this._todoHost, button);
       },
@@ -4032,7 +4008,7 @@ class CalendarCardPro extends LitElement {
       setup.kind === 'todo-only'
         ? 'list'
         : this._isBeingEdited
-          ? this.config.view
+          ? this._previewLayout
           : this.requestedView;
     this._docked =
       docks &&
@@ -4194,7 +4170,20 @@ class CalendarCardPro extends LitElement {
    */
   get effectiveView(): Types.EffectiveView {
     if (this._isBeingEdited) {
-      return (this._livePreviewControls && this._previewFit?.view) || this.config.view;
+      if (this._previewCanSwitch) {
+        return (
+          this._previewFit?.view ??
+          (this.requestedView === this.config.view
+            ? this._effectiveView
+            : ViewConfig.resolveColumnFit(
+                this.config.view,
+                this._fitConfig,
+                this._measuredWidthPx,
+                null,
+              ).view)
+        );
+      }
+      return this.config.view;
     }
 
     return this._effectiveView;
@@ -4208,7 +4197,7 @@ class CalendarCardPro extends LitElement {
    * hysteresis, and the dashboard's own fit is left untouched for when editing ends.
    */
   private get _shownColumnCount(): number {
-    if (this._livePreviewControls && this._previewFit) return this._previewFit.columns;
+    if (this._previewCanSwitch && this._previewFit) return this._previewFit.columns;
     if (!this._isBeingEdited || this.requestedView === this.config.view) {
       return this._columnCount;
     }
@@ -4298,20 +4287,7 @@ class CalendarCardPro extends LitElement {
     now: Date = new Date(),
   ): Types.Config {
     const config = this._configForPage(page);
-    let effective = ViewConfig.resolveEffectiveConfig(config, view);
-    if (
-      view === 'list' &&
-      this._livePreviewControls &&
-      this._previewFit?.view === 'list' &&
-      this._previewLayout !== view
-    ) {
-      const days = ViewConfig.resolveEffectiveConfig(config, this._previewLayout).days_to_show;
-      effective = {
-        ...effective,
-        days_to_show: days,
-        list: { ...effective.list, days_to_show: days },
-      };
-    }
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
     const resolved = DayLine.drawsDayLine(this._rawConfig, view, this._todoSetup)
       ? DayLine.withDayLine(effective, this._rawConfig, view)
       : effective;
@@ -7723,8 +7699,25 @@ class CalendarCardPro extends LitElement {
     const swipeBefore = this._swipeAvailable;
     const lanesBefore = this._listLaneMode;
 
+    const previousWidth = this._measuredWidthPx;
     this._measuredWidthPx = widthPx;
-    if (this._previewFit) this._syncPreviewFit();
+    if (this._previewCanSwitch && this._previewFit) {
+      const layout = this._previewLayout;
+      const fit =
+        previousWidth === null
+          ? ViewConfig.resolveColumnFitIfPicked(layout, this._fitConfig, widthPx)
+          : ViewConfig.resolveColumnFitOnMeasurement(
+              layout,
+              this._fitConfig,
+              previousWidth,
+              widthPx,
+              this._previewFit,
+            );
+      if (fit.view !== this._previewFit.view || fit.columns !== this._previewFit.columns) {
+        this._previewFit = fit;
+        this.requestUpdate();
+      }
+    }
 
     if (next.view === this._effectiveView && next.columns === this._columnCount) {
       const lanesNow = this._listLaneMode;
@@ -7759,10 +7752,10 @@ class CalendarCardPro extends LitElement {
 
   /** Resolve language before rendering so the current update uses the new strings. */
   protected willUpdate(changedProps: PropertyValues): void {
-    if (this._previewControls && !this._livePreviewControls) {
+    if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
-      this.setLayoutPreviewControls(undefined);
+      this.setLayoutPreviewSwitching(false);
     }
     // First, so the menus, the legend and everything drawn below read this update's answer.
     this._refreshVisibility();
@@ -12570,13 +12563,13 @@ class CalendarCardPro extends LitElement {
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     const legend = todoOnly ? undefined : this._legend();
-    const switcher = this._viewSwitcher();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
       legend,
       viewSwitcher:
-        switcher ?? (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
+        this._viewSwitcher() ??
+        (Config.resolveToolbar(this.config).show ? this._minimalSwitcher() : undefined),
       todos: this._todosButton(),
       ...(this._reservesTodosSlot && { todosSlot: true }),
       reset: this._resetButton(),
@@ -12599,40 +12592,10 @@ class CalendarCardPro extends LitElement {
     }
     this._toolbarLabelMinWidthPx = this._toolbarLabelMinWidth(controls);
 
-    const preview = this._livePreviewControls;
-    const layouts = switcher && preview?.layouts;
     return {
       labeled: this._toolbarLabeledFor(controls),
       large: Config.resolveToolbar(this.config).size === 'large',
       ...controls,
-      ...(preview && {
-        previewNote: preview.renderNote,
-        ...(layouts && { previewLayout: this._layoutPreviewNote(layouts) }),
-      }),
-    };
-  }
-
-  private _layoutPreviewNote(words: NonNullable<LayoutPreviewControls['layouts']>) {
-    const layout = this._previewLayout;
-    return {
-      status: words.status(this._previewStart),
-      fallback:
-        this._previewFit && this._previewFit.view !== layout ? words.fallback(layout) : undefined,
-      startingLayout: words.startingLayout,
-      openStartingLayout: () => this._livePreviewControls?.layouts?.openStartingLayout(),
-      reset: this._previewChoice === undefined ? undefined : words.reset,
-      onReset: (event: MouseEvent) => {
-        this._setPreviewChoice(undefined);
-        if (event.detail === 0) {
-          void this.updateComplete.then(() =>
-            this.renderRoot
-              .querySelector<HTMLElement>(
-                '.view-switcher-segment[aria-pressed="true"], .view-switcher-pill',
-              )
-              ?.focus({ preventScroll: true }),
-          );
-        }
-      },
     };
   }
 
@@ -12927,11 +12890,10 @@ class CalendarCardPro extends LitElement {
     const todos = this._listsTakeTodos;
     if (this._writableCalendars.length === 0 && !todos) return undefined;
 
-    const unavailable = this._livePreviewControls?.addUnavailable;
     return {
-      label: unavailable ?? this._addName(todos),
-      ...(unavailable !== undefined && { unavailable: true }),
+      label: this._addName(todos),
       onActivate: (button, pressed) => {
+        if (this._isBeingEdited) return;
         // A press leaves no focus behind for Home Assistant to ring when the dialog closes;
         // see `_releasePressFocus`. A key keeps it.
         if (pressed) this._releasePressFocus();
@@ -15141,7 +15103,7 @@ class CalendarCardPro extends LitElement {
    *   editing makes the switcher inert, and where the pill beside To-dos returns to the layout
    */
   private _layoutMenuMayStayOpen(): boolean {
-    if (this.hidden || (this._isBeingEdited && !this._livePreviewControls?.layouts)) return false;
+    if (this.hidden || (this._isBeingEdited && !this._previewCanSwitch)) return false;
     const switcher = this._headerToolbar().viewSwitcher;
     return switcher?.collapsed === true && switcher.selected !== 'todos';
   }
@@ -15194,7 +15156,7 @@ class CalendarCardPro extends LitElement {
    * card is too narrow for stays marked while the list draws in its place, so the switcher never
    * hides a layout and never strands one that fits: a card offering Columns and Month alone still
    * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks `view`, the layout the dashboard opens with; pressing one does nothing.
+   * marks `view` unless the paired editor preview has picked a layout of its own.
    *
    * @returns Switcher description for the wrapper, or undefined for none
    */
@@ -15207,7 +15169,6 @@ class CalendarCardPro extends LitElement {
       label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
     }));
 
-    const preview = this._livePreviewControls?.layouts;
     const layout = this._isBeingEdited ? this._previewLayout : this.requestedView;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
@@ -15216,15 +15177,8 @@ class CalendarCardPro extends LitElement {
       layout,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
-      inert: this._isBeingEdited && !preview,
-      onSelect: preview
-        ? (view) => {
-            if (!this._livePreviewControls?.layouts) return;
-            if (this._switcherEntries.includes(view)) {
-              this._setPreviewChoice(view === this._previewStart ? undefined : view);
-            }
-          }
-        : (view) => this._chooseView(view),
+      inert: this._isBeingEdited && !this._previewCanSwitch,
+      onSelect: (view) => this._chooseView(view),
     };
   }
 
@@ -15246,6 +15200,10 @@ class CalendarCardPro extends LitElement {
    */
   private _chooseView(view: Types.SwitcherEntry): void {
     if (this._isBeingEdited) {
+      if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
+        this._setPreviewChoice(view);
+        return;
+      }
       Logger.debug('Not switching views while the card is being edited');
       return;
     }

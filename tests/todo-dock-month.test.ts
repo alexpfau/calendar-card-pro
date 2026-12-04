@@ -15,7 +15,7 @@ import { setImmediate as nodeImmediate } from 'node:timers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
-import { fakeTodoHass } from './helpers/todo-fakes';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
@@ -33,7 +33,10 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
+  setLayoutPreviewSwitching(enabled: boolean): void;
   hass?: Types.Hass;
+  preview: boolean;
+  editMode: boolean;
   effectiveView: string;
   updateComplete: Promise<unknown>;
 };
@@ -129,12 +132,18 @@ function home(): Types.Hass {
 }
 
 /** Mounts a card, unmeasured. */
-async function mount(config: Record<string, unknown>, hass: Types.Hass): Promise<Card> {
+async function mount(
+  config: Record<string, unknown>,
+  hass: Types.Hass,
+  preview = false,
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
+  if (preview) card.preview = card.editMode = true;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
   card.hass = hass;
   document.body.appendChild(card);
   await settle([card]);
+  if (preview) card.setLayoutPreviewSwitching(true);
   return card;
 }
 
@@ -194,6 +203,74 @@ function sweep(from: number, to: number): number[] {
 }
 
 describe('Month beside the sidebar (backlog item 607)', () => {
+  it('matches dashboard events, navigation, and to-do dock when switching a Columns preview', async () => {
+    const config = {
+      view: 'column',
+      days_to_show: 7,
+      show_empty_days: true,
+      column: { min_days_to_show: 5 },
+      event_tap_action: { action: 'none' },
+      event_hold_action: { action: 'none' },
+      todo_lists: [CHORES],
+      todos: { sidebar: 'open' },
+      toolbar: { show: true, navigation: true, view_switcher_layouts: ['column', 'list'] },
+    };
+    const events = [
+      { summary: 'Dentist', start: { date: '2026-11-20' }, end: { date: '2026-11-21' } },
+    ];
+    const cards: Card[] = [];
+    for (const preview of [false, true]) {
+      const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+      const base = home();
+      const hass: Types.Hass = {
+        ...base,
+        ...fake.hass,
+        states: { ...base.states, ...fake.hass.states },
+        language: 'en',
+        locale: base.locale,
+        callApi: async () => events,
+      };
+      const card = await mount(config, hass, preview);
+      cards.push(card);
+      await widen([card], 800);
+      expect(fake.live(CHORES)).toHaveLength(1);
+      fake.push(CHORES, [pushed('1', 'Buy milk')]);
+      await settle([card]);
+    }
+
+    const [dashboard, preview] = cards;
+    const markup = (card: Card) => {
+      const root = card.shadowRoot!.cloneNode(true) as ShadowRoot;
+      // These switches suppress interactions while editing, not visible or labeled content.
+      root.querySelector('ha-card')!.classList.remove('swipe-paging');
+      root.querySelector('.todo-sidebar > .todo-surface')?.removeAttribute('inert');
+      return root.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><');
+    };
+    for (const [view, docked] of [
+      ['column', false],
+      ['list', true],
+      ['column', false],
+    ] as const) {
+      for (const card of cards) {
+        $(card, `.view-switcher-segment[data-view="${view}"]`)!.click();
+        await settle([card]);
+        expect(drawn(card)).toMatchObject({ view, sidebar: docked });
+        expect($(card, '.content-container')!.textContent).toContain('Dentist');
+        expect($(card, '.date-navigation-segment')).not.toBeNull();
+        if (docked) expect($(card, '.todo-sidebar')!.textContent).toContain('Buy milk');
+      }
+      if (docked) {
+        expect($(dashboard, '.todo-sidebar > .todo-surface')!.hasAttribute('inert')).toBe(false);
+        expect($(preview, '.todo-sidebar > .todo-surface')!.hasAttribute('inert')).toBe(true);
+      }
+      expect(markup(preview)).toBe(markup(dashboard));
+    }
+    const before = markup(preview);
+    $(preview, '.date-navigation-segment:last-child')!.click();
+    await settle([preview]);
+    expect(markup(preview)).toBe(before);
+  });
+
   it.each([
     ['without week numbers', MONTH],
     ['with week numbers', WEEKS],
