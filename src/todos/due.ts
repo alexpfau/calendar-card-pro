@@ -156,6 +156,11 @@ export function nextBoundary(dues: Iterable<Due>, now: number): number {
  * `config/minute-step.ts` › `fieldStep`, which `todos.js` may not import; `tests/minute-step.test.ts`
  * holds the two equal.
  *
+ * It reads `minuteStep` as given, unlike its twin, which validates it: the card's configuration has
+ * been through `normalizeNumericOptions` before `todos.js` reads it, so it is always one of
+ * `MINUTE_STEPS`. `tests/minute-step.test.ts` holds the two equal for written values of any kind,
+ * this one fed what normalization makes of them.
+ *
  * @param value - What the field holds, `HH:mm`, or empty
  * @param minuteStep - The card's `minute_step`, already validated
  * @returns The step in seconds

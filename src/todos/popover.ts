@@ -302,16 +302,22 @@ export function oneLine(box: HTMLTextAreaElement): string {
 }
 
 /**
- * The `step` a session's due time had as it took focus, which it keeps until it is left
+ * The `step` a popover's due time had as it took focus, which it keeps until it is left
  * (`timeFieldStep`): a step changed under Chromium's two-digit entry starts the minutes over, so
- * "4" then "7" from 19:05 made 19:07, by way of 19:04, off the step.
+ * "4" then "7" from 19:05 made 19:07, by way of 19:04, off the step. Each popover holds its own,
+ * which `dispose` lets go, and it holds only while the field it was taken from is on the page: a
+ * field removed while it has focus sends no `blur`.
  */
-const heldSteps = new WeakMap<Session, number>();
+interface HeldStep {
+  input?: HTMLInputElement;
+  step?: number;
+}
 
 /** What a session draws its rows with. */
 interface Parts {
   readonly session: Session;
   readonly update: () => void;
+  readonly held: HeldStep;
 }
 
 /**
@@ -337,6 +343,12 @@ function dueEditor(
   const { html, nothing } = parts.session.kit.lit;
   const label = parts.session.ha('ui.components.todo.item.due', 'Due date');
   const needsTime = requiresTime(list);
+  const timeShown = draft.on && ((draft.timeOn && list.keeps.time) || needsTime);
+  // A field that left the page, or a time no longer drawn, lets its step go.
+  if (!timeShown || !parts.held.input?.isConnected) {
+    parts.held.input = undefined;
+    parts.held.step = undefined;
+  }
   const strings = parts.session.strings();
   const resolve = (time: string) => {
     // The field shows a time a clock change moved, before it is added. Anything but a whole time,
@@ -397,22 +409,25 @@ function dueEditor(
                     ? html`<input
                         type="time"
                         step=${
-                          heldSteps.get(parts.session) ??
+                          parts.held.step ??
                           timeFieldStep(draft.time, parts.session.host.config().minute_step)
                         }
                         class=${blank(draft.time)}
                         aria-label=${strings.time}
                         aria-required=${needsTime ? 'true' : nothing}
                         .value=${draft.time}
-                        @focus=${(ev: Event) =>
-                          heldSteps.set(
-                            parts.session,
-                            Number((ev.target as HTMLInputElement).step),
-                          )}
+                        @focus=${(ev: Event) => {
+                          parts.held.input = ev.target as HTMLInputElement;
+                          parts.held.step = timeFieldStep(
+                            draft.time,
+                            parts.session.host.config().minute_step,
+                          );
+                        }}
                         @input=${setTime}
                         @change=${setTime}
                         @blur=${(ev: Event) => {
-                          heldSteps.delete(parts.session);
+                          parts.held.input = undefined;
+                          parts.held.step = undefined;
                           // A time a clock change skips shows as it resolves once the field is
                           // left, before it is added. Given back while the field was still being
                           // typed in, the next key went into the hour it moved to: "2" then "P"
@@ -496,6 +511,7 @@ export function itemSession(
   moveTo?: string,
 ): TodoPopoverSession {
   let update = () => {};
+  const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   /**
@@ -791,6 +807,8 @@ export function itemSession(
       session.filterWatchers.delete(watch);
       update = () => {};
       open = false;
+      held.input = undefined;
+      held.step = undefined;
     },
     render(closeIt) {
       const { html, nothing } = session.kit.lit;
@@ -957,7 +975,7 @@ export function itemSession(
                 ? nothing
                 : canDue && dueOpen
                   ? dueEditor(
-                      { session, update },
+                      { session, update, held },
                       shape,
                       dueDraft,
                       (next) => {
@@ -1240,6 +1258,7 @@ export function addSession(
   added?: (add: AddOperation) => void,
 ): TodoPopoverSession {
   let update = () => {};
+  const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
   let drawnIn: ShadowRoot | undefined;
   let listId = seed.listId;
@@ -1373,6 +1392,8 @@ export function addSession(
       session.watchers.delete(watch);
       session.filterWatchers.delete(watch);
       update = () => {};
+      held.input = undefined;
+      held.step = undefined;
     },
     render(closeIt) {
       const { html, nothing } = session.kit.lit;
@@ -1429,7 +1450,7 @@ export function addSession(
             ${
               list?.keeps.date
                 ? dueEditor(
-                    { session, update },
+                    { session, update, held },
                     list,
                     due,
                     (next) => {

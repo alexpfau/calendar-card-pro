@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import * as Config from '../src/config/config';
 import { MINUTE_STEPS, fieldStep, toMinuteStep } from '../src/config/minute-step';
+import type * as Types from '../src/config/types';
 import { timeFieldStep } from '../src/todos/due';
 
 /**
@@ -47,4 +49,20 @@ describe('minute_step', () => {
     }
     expect(disagree).toEqual([]);
   });
+
+  // The twin takes the step unvalidated, as normalization hands it the card's: fed what
+  // normalization makes of any written value, it agrees with the card's, which validates its own.
+  it.each([5, 7, 0, -5, '15', ' 30 ', 'x', null, undefined, [1], { toString: 1 }, true, 2.5])(
+    'agrees with the card’s step for minute_step %j, once normalized',
+    (written) => {
+      const normalized = Config.normalizeNumericOptions({
+        ...Config.DEFAULT_CONFIG,
+        minute_step: written,
+      } as unknown as Types.Config).minute_step;
+      expect(MINUTE_STEPS).toContain(normalized);
+      for (const value of ['', '09:00', '09:07', '09:15', '09:30', '09:47']) {
+        expect(timeFieldStep(value, normalized), value).toBe(fieldStep(value, written));
+      }
+    },
+  );
 });

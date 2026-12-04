@@ -270,6 +270,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (params.todo) {
       this._todo = params.todo;
       this._params = params;
+      this._stepHeld = undefined;
       this._draft = undefined;
       this._original = undefined;
       this._onClosed = params.closed;
@@ -910,6 +911,7 @@ export class EventPopover extends Shell.PopoverShell {
   /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
   private _closeTime(): void {
     this._editing = undefined;
+    this._stepHeld = undefined;
     void this.updateComplete.then(() => {
       if (this._editing !== undefined) return;
       this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
@@ -1001,6 +1003,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _setAllDay(allDay: boolean): void {
     const draft = this._draft;
     if (!draft) return;
+    this._stepHeld = undefined;
     if (allDay && !draft.times.allDay) this._timedBefore = draft.times;
     const before = this._timedBefore;
     this._setTimes(
@@ -1315,6 +1318,7 @@ export class EventPopover extends Shell.PopoverShell {
     const shared = this._params?.shared;
     const draft = this._draft;
     if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
+    this._stepHeld = undefined;
     const carry = shared.todo.carry;
     // The day only where the viewer moved the event since the halves last agreed on it, as the
     // form opened or as To-do last handed it over: each half keeps its own seed otherwise, and a
@@ -1476,8 +1480,15 @@ export class EventPopover extends Shell.PopoverShell {
       this._stepHeld?.bound === bound
         ? this._stepHeld.step
         : fieldStep(Times.timeValue(times[bound]), this._params?.minuteStep);
-    const holdStep = (bound: 'start' | 'end') => (ev: Event) => {
-      this._stepHeld = { bound, step: Number((ev.target as HTMLInputElement).step) };
+    // Read from the draft, not the field: a time a clock change skips is taken as the start is
+    // left, which moves the end, and the end takes focus before Lit draws the step that follows.
+    const holdStep = (bound: 'start' | 'end') => (): void => {
+      const draft = this._draft;
+      if (!draft) return;
+      this._stepHeld = {
+        bound,
+        step: fieldStep(Times.timeValue(draft.times[bound]), this._params?.minuteStep),
+      };
     };
     const letStepGo = (): void => {
       this._stepHeld = undefined;
@@ -1523,9 +1534,9 @@ export class EventPopover extends Shell.PopoverShell {
                   step=${step('start')}
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
-                  @focus=${(ev: Event) => {
+                  @focus=${() => {
                     this._holdStart();
-                    holdStep('start')(ev);
+                    holdStep('start')();
                   }}
                   @input=${startTime}
                   @change=${startTime}

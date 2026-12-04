@@ -621,6 +621,24 @@ describe('saving and closing', () => {
     expect([endTime().value, endTime().getAttribute('step')]).toEqual(['17:47', '60']);
   });
 
+  it('keeps the start’s step while it has focus too, and moves the end’s once it is left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const times = () => Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    times()[0].dispatchEvent(new Event('focus'));
+    for (const value of ['16:04', '16:47']) {
+      times()[0].value = value;
+      times()[0].dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([times()[0].value, times()[0].getAttribute('step')]).toEqual([value, '300']);
+    }
+    // The end moved with the start, and is not the field being typed in.
+    expect([times()[1].value, times()[1].getAttribute('step')]).toEqual(['17:47', '60']);
+    times()[0].dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(times().map((each) => each.getAttribute('step'))).toEqual(['60', '60']);
+  });
+
   it('takes a time typed off the step as typed (issue #1123)', async () => {
     const { el, root, writes, press } = await open({ minuteStep: 15 });
     await press(root.querySelector('button.time')!);
