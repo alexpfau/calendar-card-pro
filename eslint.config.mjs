@@ -112,12 +112,32 @@ export default [
     },
   },
   {
-    // These files import parents before siblings, the reverse of the convention above, and
-    // no single alphabetical order accepts both. Group order and blank lines between groups
-    // are still checked; the order within the relative group is not.
+    // These six files import every parent before any sibling, the reverse of the convention
+    // above. The pathGroup ranks siblings just after the parent group, so alphabetize still
+    // checks them, externals included, without moving an import.
     files: [
-      'src/rendering/editor/schemas/{actions,card,content,day-header,entity,events,separators}.ts',
+      'src/rendering/editor/schemas/{actions,content,day-header,entity,events}.ts',
       'src/rendering/editor/views/quick-setup.ts',
+    ],
+    rules: {
+      'import-x/order': [
+        'warn',
+        {
+          groups: ['builtin', 'external', 'internal', ['sibling', 'parent'], 'index', 'unknown'],
+          'newlines-between': 'always',
+          alphabetize: { order: 'asc', caseInsensitive: true },
+          pathGroups: [{ pattern: './**', group: 'parent', position: 'after' }],
+          distinctGroup: false,
+        },
+      ],
+    },
+  },
+  {
+    // These six files mix parents and siblings, so no single alphabetical order accepts
+    // them. Group order and blank lines between groups are still checked; the order within
+    // the relative group, and among the externals, is not.
+    files: [
+      'src/rendering/editor/schemas/{card,separators}.ts',
       'tests/{accent-bar,editor-language-files,event-gap,view-scope-inert}.test.ts',
     ],
     rules: {

@@ -1574,11 +1574,15 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   `import-x/order` warnings, and `npm run lint` (which runs `--fix`) would rewrite hundreds
   of files. `eslint.config.mjs` therefore pins the order: a shared `PARENT_AFTER_SIBLING`
   path group ranks every `../` import just after the sibling group, so siblings first, each
-  group alphabetized, stays valid. Thirteen files order parents before siblings, which no
-  single sorted order accepts alongside the rest; a scoped block lists them and keeps group
-  order and the blank lines between groups but drops `alphabetize`. Reordering those files
-  and deleting the block is the cleaner end state. The shared path group is a brace list of
-  five `../` depths, because a bare `../**` pattern left 121 warnings.
+  group alphabetized, stays valid. Twelve files do not fit that order, in two blocks. Six
+  (five schemas and `views/quick-setup.ts`) put every parent before any sibling: their block
+  ranks `./` imports just after the parents, so `alphabetize` still checks them, externals
+  included, and none of their imports moves. The other six (`schemas/card.ts`,
+  `schemas/separators.ts` and four tests) mix parents and siblings, so no single sorted order
+  accepts them; their block keeps group order and the blank lines between groups but drops
+  `alphabetize`. Reordering those six and deleting that block is the cleaner end state. The
+  shared path group is a brace list of five `../` depths, because a bare `../**` pattern left
+  121 warnings.
 
   Check the audit with npm itself, on the npm the docs build uses; a transitive advisory is
   refreshed in the lockfile alone, never with `--force`:
