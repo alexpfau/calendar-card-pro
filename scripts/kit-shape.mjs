@@ -12,19 +12,74 @@
  * declarations that differ, and the contract changed, which is a new kit version.
  *
  * Run with `node scripts/kit-shape.mjs [<base>]`: a commit, branch or tag. With none, it prints
- * this tree's hash alone. Exits 1 where the base reads differently.
+ * this tree's hash alone. Exits 1 where the base reads differently. `--check-history <base>`
+ * checks the recorded readings against the base without loading or running code from it.
  */
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { build } from 'esbuild';
+import ts from 'typescript';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const recordsPath = 'tests/todos-bundle.test.ts';
+
+/** Read the literal history table, never evaluate the source that contains it. */
+function recordedShapes(text) {
+  const file = ts.createSourceFile(recordsPath, text, ts.ScriptTarget.Latest);
+  const table = file.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find(
+      (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === 'KIT_SHAPES',
+    )?.initializer;
+  if (!table || !ts.isObjectLiteralExpression(table))
+    throw new Error(`Missing literal KIT_SHAPES in ${recordsPath}`);
+  const entries = new Map();
+  for (const entry of table.properties) {
+    if (!ts.isPropertyAssignment(entry) || !ts.isNumericLiteral(entry.name))
+      throw new Error('KIT_SHAPES versions must be numeric literals');
+    const version = Number(entry.name.text);
+    const hashes = ts.isArrayLiteralExpression(entry.initializer)
+      ? entry.initializer.elements
+      : [entry.initializer];
+    if (
+      entries.has(version) ||
+      !hashes.length ||
+      hashes.some((hash) => !ts.isStringLiteral(hash) || !/^[0-9a-f]{16}$/.test(hash.text))
+    )
+      throw new Error(`Invalid KIT_SHAPES entry for version ${version}`);
+    entries.set(
+      version,
+      hashes.map((hash) => hash.text),
+    );
+  }
+  return entries;
+}
+
+/** A base's recorded readings must be an unchanged prefix of each entry in this checkout. */
+function checkHistory(ref) {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`);
+  const current = recordedShapes(readFileSync(join(root, recordsPath), 'utf8'));
+  if (!git('ls-tree', '--name-only', commit, '--', recordsPath)) {
+    console.log(`No kit history at ${commit}; the checked-out kit history is new.`);
+    return;
+  }
+  const base = recordedShapes(git('show', `${commit}:${recordsPath}`));
+  for (const [version, hashes] of base) {
+    if (hashes.some((hash, at) => current.get(version)?.[at] !== hash))
+      throw new Error(
+        `KIT_SHAPES version ${version} rewrites readings from ${commit}; only append.`,
+      );
+  }
+  console.log(`KIT_SHAPES preserves every reading from ${commit}.`);
+}
 
 /**
  * Bundles the reader and returns it, TypeScript left as the repository's own.
@@ -78,11 +133,11 @@ function checkout(ref) {
 
 const digest = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
-const reader = await loadReader();
-const base = process.argv[2];
-const here = reader.kitShape(root);
-console.log(`this tree  ${here}`);
-if (base) {
+async function compare(base) {
+  const reader = await loadReader();
+  const here = reader.kitShape(root);
+  console.log(`this tree  ${here}`);
+  if (!base) return;
   let folder;
   try {
     folder = checkout(base);
@@ -103,9 +158,16 @@ if (base) {
         else if (digest(ours.get(key)) !== digest(theirs.get(key)))
           console.log(`  changed  ${key}`);
       }
+
       process.exitCode = 1;
     }
   } finally {
     if (folder) rmSync(folder, { recursive: true, force: true });
   }
 }
+
+const [mode, base] = process.argv.slice(2);
+if (mode === '--check-history') {
+  if (!base) throw new Error('--check-history requires a base commit');
+  checkHistory(base);
+} else await compare(mode);

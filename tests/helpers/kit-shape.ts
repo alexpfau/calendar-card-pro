@@ -8,8 +8,8 @@
  *
  * What is hashed is the stripped declaration as a tree, its node kinds and names (`treeOf`), and
  * never TypeScript's printed text of it, so a new printer, or another quote or line break, moves
- * nothing (backlog item 677). What can still move it is the checker's own reading: the text of an
- * inferred type, and the declarations it reaches. When a toolchain change does move it, the
+ * nothing (backlog item 677). What can still move it is the checker's own reading: the structure of
+ * an inferred type and the declarations it reaches. When a toolchain change does move it, the
  * contract has not changed, and `scripts/kit-shape.mjs` proves that rather than assumes it; see
  * `KIT_SHAPES` in `tests/todos-bundle.test.ts` for what to record.
  */
@@ -30,12 +30,11 @@ let root = '';
  * members or `CalendarEventData`, is the card's and stays in the contract.
  */
 export const OUT_OF_CONTRACT: ReadonlySet<string> = new Set([
-  // The card's YAML: the whole card, a calendar's entry, the `todos:` block, a list's entry, and a
-  // visibility condition as written.
+  // The card's YAML: the whole card, a calendar's entry, the `todos:` block, and a visibility
+  // condition as written. TodoListConfig is already normalized and crosses as ResolvedTodoList.
   'src/config/types.ts#Config',
   'src/config/types.ts#EntityConfig',
   'src/config/types.ts#TodosConfig',
-  'src/config/types.ts#TodoListConfig',
   'src/utils/visibility.ts#VisibilityCondition',
   // Home Assistant's: its `hass` object, and an event as its calendar sends it.
   'src/config/types.ts#Hass',
@@ -51,7 +50,7 @@ function ours(node: ts.Node): boolean {
 /** The name a declaration is sorted by: its file, then its own name. */
 function keyOf(node: ts.Declaration): string {
   const name = ts.getNameOfDeclaration(node);
-  const file = relative(root, node.getSourceFile().fileName).split('\\').join('/');
+  const file = slashPath(relative(root, node.getSourceFile().fileName));
   // A member, reached alone through a `Pick` of a type outside the contract, by its type's name.
   const owner =
     ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)
@@ -59,6 +58,8 @@ function keyOf(node: ts.Declaration): string {
       : undefined;
   return `${file}#${owner ? `${owner}.` : ''}${name ? name.getText() : ts.SyntaxKind[node.kind]}`;
 }
+
+const slashPath = (path: string): string => path.replace(/\\/g, '/');
 
 /** Whether a class member is private, and so outside the contract. */
 function isPrivate(member: ts.ClassElement): boolean {
@@ -71,6 +72,45 @@ function isPrivate(member: ts.ClassElement): boolean {
         modifier.kind === ts.SyntaxKind.ProtectedKeyword,
     )
   );
+}
+
+/** An inferred value or return type, never the initializer or body that gave it that type. */
+function inferredType(node: ts.Node, checker: ts.TypeChecker): ts.Type | undefined {
+  if ((ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) && !node.type)
+    return checker.getTypeAtLocation(node);
+  if (
+    (ts.isFunctionDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isGetAccessorDeclaration(node)) &&
+    !node.type
+  ) {
+    const signature = checker.getSignatureFromDeclaration(node);
+    if (signature) return checker.getReturnTypeOfSignature(signature);
+  }
+  return undefined;
+}
+
+/** Whether this signature is only how the overloads are implemented, never called. */
+function overloadBody(node: ts.Node, checker: ts.TypeChecker): boolean {
+  return (
+    (ts.isFunctionDeclaration(node) ||
+      ts.isMethodDeclaration(node) ||
+      ts.isConstructorDeclaration(node)) &&
+    checker.isImplementationOfOverload(node) === true
+  );
+}
+
+/** TypeScript builds inferred types as syntax too, including nested template literal parts. */
+function inferredNode(node: ts.Node, checker: ts.TypeChecker): ts.TypeNode | undefined {
+  const type = inferredType(node, checker);
+  if (!type) return undefined;
+  const read = checker.typeToTypeNode(
+    type,
+    undefined,
+    ts.NodeBuilderFlags.NoTruncation | ts.NodeBuilderFlags.UseFullyQualifiedType,
+  );
+  if (!read) throw new Error(`Cannot read the inferred kit type at ${node.getText()}`);
+  return read;
 }
 
 /** A declaration with no bodies, initializers or private members: what it promises, not does. */
@@ -93,28 +133,21 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
       node.name,
       node.typeParameters,
       node.parameters,
-      node.type,
+      node.type ?? inferredNode(node, checker),
       undefined,
     );
   }
   if (ts.isVariableDeclaration(node)) {
-    const type = typeText(
-      checker.typeToString(
-        checker.getTypeAtLocation(node.name),
-        undefined,
-        ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
-      ),
-    );
     return f.createTypeAliasDeclaration(
       undefined,
       `typeof ${node.name.getText()}`,
       undefined,
-      f.createTypeReferenceNode(type),
+      node.type ?? inferredNode(node, checker)!,
     );
   }
   if (ts.isClassDeclaration(node)) {
     const members = node.members
-      .filter((member) => !isPrivate(member))
+      .filter((member) => !isPrivate(member) && !overloadBody(member, checker))
       .map((member) => {
         if (ts.isMethodDeclaration(member)) {
           return f.updateMethodDeclaration(
@@ -125,7 +158,7 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
             member.questionToken,
             member.typeParameters,
             member.parameters,
-            member.type,
+            member.type ?? inferredNode(member, checker),
             undefined,
           );
         }
@@ -143,7 +176,7 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
             member.modifiers,
             member.name,
             member.parameters,
-            member.type,
+            member.type ?? inferredNode(member, checker),
             undefined,
           );
         }
@@ -157,23 +190,12 @@ function signatureOf(node: ts.Node, checker: ts.TypeChecker): ts.Node {
           );
         }
         if (ts.isPropertyDeclaration(member)) {
-          const type =
-            member.type ??
-            f.createTypeReferenceNode(
-              typeText(
-                checker.typeToString(
-                  checker.getTypeAtLocation(member),
-                  undefined,
-                  ts.TypeFormatFlags.NoTruncation,
-                ),
-              ),
-            );
           return f.updatePropertyDeclaration(
             member,
             member.modifiers,
             member.name,
             member.questionToken,
-            type,
+            member.type ?? inferredNode(member, checker),
             undefined,
           );
         }
@@ -220,7 +242,15 @@ function declarationsOfType(
   const found: ts.Declaration[] = [];
   for (const symbol of [type.aliasSymbol, type.getSymbol()]) {
     for (const declaration of symbol?.declarations ?? []) {
-      if (ours(declaration) && !ts.isTypeLiteralNode(declaration)) found.push(declaration);
+      if (
+        ours(declaration) &&
+        !ts.isTypeLiteralNode(declaration) &&
+        !ts.isFunctionTypeNode(declaration) &&
+        !ts.isObjectLiteralExpression(declaration) &&
+        !ts.isFunctionExpression(declaration) &&
+        !ts.isArrowFunction(declaration)
+      )
+        found.push(declaration);
     }
   }
   const parts = [
@@ -231,50 +261,112 @@ function declarationsOfType(
       ? checker.getTypeArguments(type as ts.TypeReference)
       : []),
   ];
+  // An inferred object or function can carry a named type inside it without naming it at the
+  // boundary in source. Follow its structural pieces rather than following its implementation.
+  if (
+    type.flags & ts.TypeFlags.Object &&
+    (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Anonymous
+  ) {
+    const typeOf = (symbol: ts.Symbol) => {
+      const declaration = symbol.valueDeclaration ?? symbol.declarations?.[0];
+      if (declaration) parts.push(checker.getTypeOfSymbolAtLocation(symbol, declaration));
+    };
+    for (const member of type.getProperties()) typeOf(member);
+    for (const signature of [...type.getCallSignatures(), ...type.getConstructSignatures()]) {
+      parts.push(signature.getReturnType());
+      for (const parameter of signature.parameters) typeOf(parameter);
+    }
+  }
   for (const part of parts) found.push(...declarationsOfType(part, checker, seen));
   return found;
 }
 
-/** Whether a type node names a declaration outside the contract. */
-function outsideContract(node: ts.TypeNode, checker: ts.TypeChecker): boolean {
-  if (!ts.isTypeReferenceNode(node)) return false;
-  const name = ts.isQualifiedName(node.typeName) ? node.typeName.right : node.typeName;
-  let symbol = checker.getSymbolAtLocation(name);
+/** The actual symbol named by a written reference, including through an import alias. */
+function referenceSymbol(node: ts.Node, checker: ts.TypeChecker): ts.Symbol | undefined {
+  if (node.pos < 0) return undefined;
+  let name: ts.Node | undefined;
+  if (ts.isTypeReferenceNode(node)) name = node.typeName;
+  else if (ts.isExpressionWithTypeArguments(node)) name = node.expression;
+  else if (ts.isTypeQueryNode(node)) name = node.exprName;
+  else if (ts.isImportTypeNode(node)) name = node.qualifier;
+  if (!name) return undefined;
+  const right = ts.isQualifiedName(name)
+    ? name.right
+    : ts.isPropertyAccessExpression(name)
+      ? name.name
+      : name;
+  let symbol = checker.getSymbolAtLocation(right);
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-  return (symbol?.declarations ?? []).some(
-    (declaration) => ours(declaration) && OUT_OF_CONTRACT.has(keyOf(declaration)),
-  );
+  return symbol;
 }
 
-/** The string literals a key type names: `'a'`, or `'a' | 'b'`. */
-function literalKeys(node: ts.TypeNode): string[] {
-  if (ts.isUnionTypeNode(node)) return node.types.flatMap(literalKeys);
-  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) return [node.literal.text];
-  return [];
+function referenceDeclarations(node: ts.Node, checker: ts.TypeChecker): readonly ts.Declaration[] {
+  const symbol = referenceSymbol(node, checker);
+  return symbol && !(symbol.flags & ts.SymbolFlags.TypeParameter)
+    ? (symbol.declarations ?? []).filter(ours)
+    : [];
+}
+
+/** Follow transparent aliases to the built-in Pick, without treating Omit as a Pick. */
+function isPick(symbol: ts.Symbol | undefined, program: ts.Program): boolean {
+  const checker = program.getTypeChecker();
+  const seen = new Set<ts.Symbol>();
+  while (symbol && !seen.has(symbol)) {
+    seen.add(symbol);
+    const alias = symbol.declarations?.find(ts.isTypeAliasDeclaration);
+    if (!alias) return false;
+    if (!ours(alias))
+      return (
+        alias.name.text === 'Pick' && program.isSourceFileDefaultLibrary(alias.getSourceFile())
+      );
+    let node = alias.type;
+    while (ts.isParenthesizedTypeNode(node)) node = node.type;
+    symbol = referenceSymbol(node, checker);
+  }
+  return false;
+}
+
+/** The checker retains the selected properties on each instantiated Pick in an intersection. */
+function pickedFromType(type: ts.Type, program: ts.Program): ts.Declaration[] {
+  if (type.isIntersection()) return type.types.flatMap((part) => pickedFromType(part, program));
+  return isPick(type.aliasSymbol, program)
+    ? outsideMembers(program.getTypeChecker().getPropertiesOfType(type))
+    : [];
+}
+
+/** The property declarations of an otherwise excluded type that are selected individually. */
+function outsideMembers(symbols: readonly ts.Symbol[]): ts.Declaration[] {
+  return symbols.flatMap((symbol) =>
+    (symbol.declarations ?? []).filter(
+      (member) =>
+        ours(member) &&
+        (ts.isPropertySignature(member) || ts.isPropertyDeclaration(member)) &&
+        OUT_OF_CONTRACT.has(keyOf(member.parent as ts.Declaration)),
+    ),
+  );
 }
 
 /**
  * The member declarations a `Pick<T, …>` or a `T['…']` takes from a type outside the contract: the
  * contract holds what it picks, whatever the rest of that type does.
  */
-function pickedMembers(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
-  let from: ts.TypeNode | undefined;
-  let keys: ts.TypeNode | undefined;
+function pickedMembers(node: ts.Node, program: ts.Program): ts.Declaration[] {
+  const checker = program.getTypeChecker();
   if (ts.isIndexedAccessTypeNode(node)) {
-    from = node.objectType;
-    keys = node.indexType;
-  } else if (
-    ts.isTypeReferenceNode(node) &&
-    node.typeName.getText() === 'Pick' &&
-    node.typeArguments?.length === 2
-  ) {
-    [from, keys] = node.typeArguments;
+    const type = checker.getTypeFromTypeNode(node.objectType);
+    const keys = checker.getTypeFromTypeNode(node.indexType);
+    return outsideMembers(
+      (keys.isUnion() ? keys.types : [keys]).flatMap((key) => {
+        const member = key.isLiteral()
+          ? checker.getPropertyOfType(type, String(key.value))
+          : undefined;
+        return member ? [member] : [];
+      }),
+    );
   }
-  if (!from || !keys || !outsideContract(from, checker)) return [];
-  const type = checker.getTypeFromTypeNode(from);
-  return literalKeys(keys).flatMap((key) =>
-    (checker.getPropertyOfType(type, key)?.declarations ?? []).filter(ours),
-  );
+  if (ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node))
+    return pickedFromType(checker.getTypeFromTypeNode(node), program);
+  return [];
 }
 
 /** Whether a node is where a declaration does its work rather than states its type. */
@@ -292,51 +384,22 @@ function isBody(node: ts.Node): boolean {
 }
 
 /** The declarations of this repository's own a node names through its types. */
-function reachedFrom(node: ts.Node, checker: ts.TypeChecker): ts.Declaration[] {
+function reachedFrom(node: ts.Node, program: ts.Program): ts.Declaration[] {
+  const checker = program.getTypeChecker();
   const found: ts.Declaration[] = [];
   const visit = (each: ts.Node): void => {
-    if (isBody(each)) return;
+    if (isBody(each) || overloadBody(each, checker)) return;
     if (ts.isClassElement(each) && isPrivate(each)) return;
     // A type only inferred is followed through what the checker infers, as a written one is.
-    if ((ts.isPropertyDeclaration(each) || ts.isVariableDeclaration(each)) && !each.type) {
-      found.push(...declarationsOfType(checker.getTypeAtLocation(each), checker));
-    }
+    const inferred = inferredType(each, checker);
+    if (inferred) found.push(...declarationsOfType(inferred, checker));
     // Members picked from a type outside the contract are in it, each alone.
-    found.push(...pickedMembers(each, checker));
-    let name: ts.Node | undefined;
-    if (ts.isTypeReferenceNode(each)) name = each.typeName;
-    else if (ts.isExpressionWithTypeArguments(each)) name = each.expression;
-    else if (ts.isTypeQueryNode(each)) name = each.exprName;
-    else if (ts.isImportTypeNode(each)) name = each.qualifier;
-    if (name) {
-      const right = ts.isQualifiedName(name)
-        ? name.right
-        : ts.isPropertyAccessExpression(name)
-          ? name.name
-          : name;
-      let symbol = checker.getSymbolAtLocation(right);
-      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-      if (symbol && !(symbol.flags & ts.SymbolFlags.TypeParameter)) {
-        for (const declaration of symbol.declarations ?? []) {
-          if (ours(declaration)) found.push(declaration);
-        }
-      }
-    }
+    found.push(...pickedMembers(each, program));
+    found.push(...referenceDeclarations(each, checker));
     ts.forEachChild(each, visit);
   };
   visit(node);
   return found;
-}
-
-/**
- * A type as the checker writes it, with the spacing the checker chooses taken out. A quoted
- * literal or a template is kept as it is: its spaces are the type.
- */
-function typeText(text: string): string {
-  return text
-    .split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)/)
-    .map((part, at) => (at % 2 ? part : part.replace(/\s+/g, ' ').replace(/ ?([^\w$ ]) ?/g, '$1')))
-    .join('');
 }
 
 /** The name of each node kind, by number: not a marker such as `FirstTypeNode` that shares one. */
@@ -351,7 +414,7 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map(
  * A node as the tree it is: each node's kind, the text of an identifier or a literal, and its
  * children, and nothing a printer decides, such as a quote, a line break or a separator.
  */
-function treeOf(node: ts.Node): string {
+function treeOf(node: ts.Node, checker: ts.TypeChecker, importPath = false): string {
   const children: string[] = [];
   ts.forEachChild(node, (child) => {
     if (KIND_NAMES.get(child.kind)?.startsWith('JSDoc')) return;
@@ -363,15 +426,28 @@ function treeOf(node: ts.Node): string {
         : ts.isTypeParameterDeclaration(node) && child === node.default
           ? 'default:'
           : '';
-    children.push(slot + treeOf(child));
+    children.push(
+      slot +
+        treeOf(
+          child,
+          checker,
+          importPath || (ts.isImportTypeNode(node) && child === node.argument),
+        ),
+    );
   });
   // Every node that carries text: names, literals, and the parts of a template, such as a
   // template literal type's `a-` in `a-${string}`. A source file is not a declaration's part.
   const own = (node as { text?: unknown }).text;
-  const text = typeof own === 'string' && !ts.isSourceFile(node) ? JSON.stringify(own) : '';
+  // The compiler can spell an inferred import with an absolute path. Its checkout is not a type.
+  const prefix = `${slashPath(root)}/`;
+  const path = importPath && typeof own === 'string' ? slashPath(own) : undefined;
+  const value = path?.startsWith(prefix) ? path.slice(prefix.length) : own;
+  const text = typeof value === 'string' && !ts.isSourceFile(node) ? JSON.stringify(value) : '';
   // What a node says without a child to say it: `keyof` or `readonly` before a type, `typeof`
   // before an import type, a type-only import, `const` against `let`, a prefix operator.
   const says: string[] = [];
+  const targets = [...new Set(referenceDeclarations(node, checker).map(keyOf))].sort();
+  if (targets.length) says.push(`ref:${JSON.stringify(targets)}`);
   const scalar = node as unknown as {
     operator?: unknown;
     token?: unknown;
@@ -424,18 +500,27 @@ export function kitContract(from: string): Array<[string, string]> {
       );
     } else queue.push(statement);
   }
-  const trees = new Map<string, string[]>();
+  const trees = new Map<string, Array<{ pos: number; text: string }>>();
   while (queue.length) {
     const node = queue.shift()!;
     if (seen.has(node)) continue;
     seen.add(node);
-    if (OUT_OF_CONTRACT.has(keyOf(node as ts.Declaration))) continue;
+    if (overloadBody(node, checker) || OUT_OF_CONTRACT.has(keyOf(node as ts.Declaration))) continue;
     const key = keyOf(node as ts.Declaration);
-    trees.set(key, [...(trees.get(key) ?? []), treeOf(signatureOf(node, checker))]);
-    queue.push(...reachedFrom(node, checker));
+    trees.set(key, [
+      ...(trees.get(key) ?? []),
+      { pos: node.pos, text: treeOf(signatureOf(node, checker), checker) },
+    ]);
+    queue.push(...reachedFrom(node, program));
   }
   return [...trees]
-    .map(([key, texts]): [string, string] => [key, texts.sort().join('\n')])
+    .map(([key, signatures]): [string, string] => [
+      key,
+      signatures
+        .sort((a, b) => a.pos - b.pos)
+        .map(({ text }) => text)
+        .join('\n'),
+    ])
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 

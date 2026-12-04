@@ -85,6 +85,24 @@ describe('the List row', () => {
 });
 
 describe('before Save', () => {
+  it('keeps a move’s selected target while it is unavailable and when it returns', async () => {
+    const { at, root, pick, listState, draw, button, press } = await details('d1');
+    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    await pick(SHOPPING);
+    await listState(SHOPPING, 'unavailable');
+    expect(select.value).toBe(SHOPPING);
+    expect(text(select.selectedOptions[0])).toBe('Shopping · Unavailable');
+    expect(button('Save')!.disabled).toBe(true);
+    await listState(SHOPPING, '2');
+    at.fake.push(SHOPPING, []);
+    await draw();
+    expect(root.querySelector('select')).toBe(select);
+    expect(select.value).toBe(SHOPPING);
+    expect(text(select.selectedOptions[0])).toBe('Shopping');
+    await press('Save');
+    expect(adds(at)[0]?.message.target).toEqual({ entity_id: SHOPPING });
+  });
+
   it('says what the list chosen cannot keep, and what a move is, hiding what it drops', async () => {
     const { root, pick } = await details('w1');
     expect(root.querySelector('textarea.notes')).not.toBeNull();

@@ -333,9 +333,10 @@ the card's whole body.
   written as custom properties (`--todo-sb-give-*`). Only drawn blocks and rows read them, never a
   probe, and the scroller's height does not depend on its content, so a fit can never change the
   reading it was made from. Every part takes the same share of its density's growth budget,
-  rounded down to whole pixels. Each block's foot and header take some of the rounding remainder
-  without exceeding their budgets. The budgets never increase when space runs short. Any room
-  beyond them stays below the last block, and the panel (`.todo-sb::before`) still reaches the foot.
+  rounded down to whole pixels. The rounding remainder stays below the last block, so a part
+  never loses growth as the same rows gain room. The last block's bottom margin keeps the pixels
+  formerly added to headers and feet, preserving the scroll extent on fractional measurements.
+  The panel (`.todo-sb::before`) still reaches the foot.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
   same reading.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
