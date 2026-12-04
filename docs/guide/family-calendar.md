@@ -14,7 +14,7 @@ Tap the zoo trip to see where it is on a map, draw an event into Tuesday afterno
 
 The wall in grid view. Anna is pink, Ben is blue and Leo is green, each face in front of its events, and anything on more than one of their calendars is gold.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="The same wall tablet switched to Columns: a row for each of Anna, Ben and Leo across the week under their faces, and a Home row for the grandparents' visit, Grandma's birthday and the collection days, tinted boxes in each person's color, the morning's finished events faded, the switcher set to Columns and a Reset button beside refresh"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="The same wall tablet switched to Columns: a row for each of Anna, Ben and Leo across the week under their faces, ruled apart by light lines under a band of dates, and a Home row for the grandparents' visit, Grandma's birthday and the collection days, tinted boxes in each person's color, the morning's finished events faded, the switcher set to Columns and a Reset button beside refresh"><br>
 
 Switched to Columns on the toolbar: a row per person across the week, the household's own plans in the Home row, the morning's finished events faded, and Reset ready to undo the switch.
 
@@ -81,6 +81,7 @@ column:
   event_background_opacity: 15
   lanes: true
   show_location: false
+  event_spacing: 2px
   weather:
     position: date
 time_grid:
@@ -117,7 +118,7 @@ Grid sheds days one at a time as the card narrows, always keeping today, so the 
 
 [`lanes: true`](/features/lanes) in the `column:` and `list:` blocks gives each person a place of their own: a row across the week in Columns, and a column beside the dates in the wall's List. `lane: Home` on the Family and Trash pickup calendars puts the household's own plans in one lane of their own, under its initial. Where List's four lanes do not fit, as on a phone or in a dashboard section, `lanes_fallback: list` draws the plain list instead, which is what a phone wants. Grid keeps its days whole, since a slice per person in seven days leaves no room for a title. See [Calendar Lanes](/features/lanes).
 
-`event_background_opacity: 15` in the `list:` and `column:` blocks tints each event in its calendar's color, so List and Columns read in the same colors as Grid. The rest of the `column:` block styles Columns alone: `show_past_events: true` keeps today's finished events, and `past_event_opacity: 40` fades them. `show_location: false` keeps the week inside the wall's 800px; a tap still shows where an event is. Columns drops days on a narrower screen, always keeping today, and `min_days_to_show: 3` keeps at least three, rather than the two it would keep unset; where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
+`event_background_opacity: 15` in the `list:` and `column:` blocks tints each event in its calendar's color, so List and Columns read in the same colors as Grid. The rest of the `column:` block styles Columns alone: `show_past_events: true` keeps today's finished events, and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. Columns drops days on a narrower screen, always keeping today, and `min_days_to_show: 3` keeps at least three, rather than the two it would keep unset; where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
 `event_gap: 4px` gives each event its own rounded box and accent bar in List and Columns, and the `month:` block gives a day's list in Month the same 4px, which would otherwise start from Month's own 6px. Grid ignores it.
 
