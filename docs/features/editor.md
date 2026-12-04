@@ -262,6 +262,9 @@ list:
 - A new card from the **By card** picker starts with one available calendar, favoring one with
   an event to preview. Quick Setup starts such a card with no calendar chosen, and the overview
   names the suggested calendar under **Calendars**, with **Change Calendar** to pick another.
+  If you save without editing, the YAML may include `_ccp_picker_calendar`. It records the
+  calendar the picker suggested. You can delete the key without changing what the card shows;
+  Quick Setup will then keep that calendar selected.
 
 :::
 
