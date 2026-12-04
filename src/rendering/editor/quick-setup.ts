@@ -136,6 +136,7 @@ export function startedWith(raw: Readonly<Record<string, unknown>>): readonly st
 }
 
 function pickerCalendars(raw: Readonly<Record<string, unknown>>): readonly string[] {
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return [];
   const ids = raw[Config.PICKER_CALENDAR_KEY];
   if (
     !Array.isArray(ids) ||

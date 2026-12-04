@@ -266,7 +266,8 @@ list:
   to start without the suggested calendars.
   Saving without editing may leave `_ccp_picker_calendar` in the YAML. It records which
   calendars the picker suggested. Removing it does not change the card, but Quick Setup
-  then treats those calendars as your choices.
+  then treats those calendars as your choices. It also keeps them selected if you add
+  `todo_lists` or `todos` in YAML, even if the marker is still there.
 
 :::
 

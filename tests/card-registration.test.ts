@@ -13,7 +13,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { PICKER_CALENDAR_KEY, getEntitySuggestion, getStubConfig } from '../src/config/config';
+import {
+  CURRENT_CONFIG_VERSION,
+  PICKER_CALENDAR_KEY,
+  getEntitySuggestion,
+  getStubConfig,
+} from '../src/config/config';
 import '../src/calendar-card-pro';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -72,13 +77,22 @@ describe('the By card stub', () => {
         },
       };
       const hass = { config: { time_zone: 'Europe/Berlin' }, states };
-      expect(getStubConfig(hass)).toMatchObject({
+      expect(getStubConfig(hass)).toEqual({
+        type: 'custom:calendar-card-pro-dev',
+        config_version: CURRENT_CONFIG_VERSION,
         entities: [
           { entity: 'calendar.soon', accent_color: '#1e88e5' },
           { entity: 'calendar.later', accent_color: '#f4511e' },
           { entity: 'calendar.latest', accent_color: '#0b8f6a' },
         ],
+        days_to_show: 3,
         toolbar: { show: true, refresh: false },
+        event_gap: '3px',
+        event_spacing: '3px',
+        event_background_opacity: 12,
+        vertical_line_width: '3px',
+        show_location: false,
+        day_font_size: '24px',
         [PICKER_CALENDAR_KEY]: ['calendar.soon', 'calendar.later', 'calendar.latest'],
       });
       expect(
@@ -103,9 +117,13 @@ describe('the By card stub', () => {
       getStubConfig({
         states: { 'calendar.offline': unavailable, 'light.kitchen': { state: 'on' } },
       }),
-    ).toMatchObject({
+    ).toEqual({
+      type: 'custom:calendar-card-pro-dev',
+      config_version: CURRENT_CONFIG_VERSION,
+      days_to_show: 3,
       entities: [],
-      _description: expect.stringContaining('Add a calendar integration'),
+      _description:
+        'A calendar card that displays events from multiple calendars with individual styling. Add a calendar integration to Home Assistant to use this card.',
     });
   });
 

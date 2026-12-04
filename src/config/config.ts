@@ -8,6 +8,7 @@ import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';
 import { VIEWS } from './views';
+import { isTodoListId } from '../todos/id';
 import * as Helpers from '../utils/helpers';
 import * as Logger from '../utils/logger';
 import { normalizeVisibility } from '../utils/visibility';
@@ -2075,9 +2076,7 @@ const SUGGESTION_GRID_OPTIONS = {
 function suggestionLists(states: Types.Hass['states']): string[] {
   const withItems: string[] = [];
   const empty: string[] = [];
-  for (const id of Object.keys(states)
-    .filter((key) => key.startsWith('todo.'))
-    .sort()) {
+  for (const id of Object.keys(states).filter(isTodoListId).sort()) {
     const state = states[id]?.state;
     if (typeof state !== 'string' || !/^\d+$/.test(state)) continue;
     (Number(state) > 0 ? withItems : empty).push(id);
@@ -2094,7 +2093,13 @@ function todayTomorrowOptions(weatherEntity: string | undefined): Record<string,
     day_tap_action: { action: Constants.ADD_EVENT_ACTION },
     show_progress_bar: true,
     time_grid: { ...todayTomorrowGrid(), ...(weatherEntity ? { weather: forecast() } : {}) },
-    ...(weatherEntity ? { weather_entity: weatherEntity, list: { weather: forecast() } } : {}),
+    ...(weatherEntity
+      ? {
+          weather_entity: weatherEntity,
+          list: { weather: forecast() },
+          column: { weather: forecast() },
+        }
+      : {}),
   };
 }
 

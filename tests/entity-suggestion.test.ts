@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { getEntitySuggestion, resolveToolbar, switcherOffers } from '../src/config/config';
+import {
+  CURRENT_CONFIG_VERSION,
+  getEntitySuggestion,
+  resolveToolbar,
+  switcherOffers,
+} from '../src/config/config';
 import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveEffectiveConfig } from '../src/config/view';
@@ -13,6 +18,58 @@ const hass = (states: Record<string, unknown> = {}) =>
     states: { [calendar]: { state: 'off', attributes: {} }, ...states },
   }) as unknown as Types.Hass;
 const starters = (states?: Record<string, unknown>) => getEntitySuggestion(hass(states), calendar)!;
+
+const baseRecipe = {
+  type: 'custom:calendar-card-pro-dev',
+  config_version: CURRENT_CONFIG_VERSION,
+  entities: [calendar],
+  grid_options: { columns: 'full', rows: 'auto' },
+};
+const agenda = {
+  label: 'Simple Agenda',
+  config: {
+    ...baseRecipe,
+    days_to_show: 3,
+    show_location: false,
+    show_month: false,
+    tap_action: { action: 'overlay' },
+  },
+};
+const tomorrow = {
+  label: 'Today & Tomorrow',
+  config: {
+    ...baseRecipe,
+    view: 'grid',
+    days_to_show: 2,
+    toolbar: { show: true, overlay: true },
+    day_tap_action: { action: 'add-event' },
+    show_progress_bar: true,
+    time_grid: {
+      start_time: '07:00',
+      end_time: '21:00',
+      hour_height: '56px',
+      slot_minutes: 30,
+      event_font_size: '13px',
+    },
+  },
+};
+const everything = {
+  label: 'Everything',
+  config: {
+    ...baseRecipe,
+    view: 'month',
+    days_to_show: 7,
+    filter_duplicates: true,
+    show_week_numbers: 'iso',
+    show_progress_bar: true,
+    day_tap_action: { action: 'add-event' },
+    toolbar: { show: true, legend: 'chips', refresh: false, overlay: true },
+    list: { lanes: true, event_background_opacity: 14 },
+    column: { lanes: true, event_background_opacity: 15 },
+    time_grid: { lanes: true },
+    month: { narrow_card_max_height: '520px', weekday_font_size: '14px' },
+  },
+};
 
 describe('getEntitySuggestion', () => {
   it('only offers recipes for a calendar present in the state machine', () => {
@@ -34,37 +91,46 @@ describe('getEntitySuggestion', () => {
     expect(getEntitySuggestion(hass(), undefined as unknown as string)).toBeNull();
   });
 
-  it('offers exactly three distinct dashboard starters on the selected calendar', () => {
+  it('offers three complete dashboard starters without weather or to-do lists', () => {
     const suggestions = starters();
+    expect(suggestions).toEqual([agenda, tomorrow, everything]);
+    expect(suggestions[0].config).toMatchObject(storyById('simple_agenda').shell());
+  });
+
+  it('offers the complete dashboard starters with weather and to-do lists available', () => {
+    const forecast = { position: 'both', event: { show_conditions: false } };
+    const dateForecast = { position: 'date' };
     expect(
-      suggestions.map(({ label, config }) => [label, config.view ?? 'list', config.days_to_show]),
+      starters({
+        'weather.home': {},
+        'todo.chores': { state: '1' },
+        'todo.books': { state: '0' },
+      }),
     ).toEqual([
-      ['Simple Agenda', 'list', 3],
-      ['Today & Tomorrow', 'grid', 2],
-      ['Everything', 'month', 7],
-    ]);
-    for (const { config } of suggestions) {
-      expect(config).toMatchObject({
-        type: 'custom:calendar-card-pro-dev',
-        entities: [calendar],
-        grid_options: { columns: 'full', rows: 'auto' },
-      });
-    }
-    const [simple, tomorrow] = suggestions;
-    expect(simple.config).toMatchObject(storyById('simple_agenda').shell());
-    expect(simple.config.toolbar).toBeUndefined();
-    expect(tomorrow.config).toMatchObject({
-      toolbar: { show: true, overlay: true },
-      day_tap_action: { action: 'add-event' },
-      show_progress_bar: true,
-      time_grid: {
-        start_time: '07:00',
-        end_time: '21:00',
-        hour_height: '56px',
-        slot_minutes: 30,
-        event_font_size: '13px',
+      agenda,
+      {
+        ...tomorrow,
+        config: {
+          ...tomorrow.config,
+          weather_entity: 'weather.home',
+          list: { weather: forecast },
+          column: { weather: forecast },
+          time_grid: { ...tomorrow.config.time_grid, weather: forecast },
+        },
       },
-    });
+      {
+        ...everything,
+        config: {
+          ...everything.config,
+          weather_entity: 'weather.home',
+          list: { ...everything.config.list, weather: dateForecast },
+          column: { ...everything.config.column, weather: dateForecast },
+          time_grid: { ...everything.config.time_grid, weather: dateForecast },
+          todo_lists: ['todo.chores', 'todo.books'],
+          todos: { sidebar: 'open' },
+        },
+      },
+    ]);
   });
 
   it('opens Everything with the useful toolbar actions, all layouts, and lanes on their own layouts', () => {
@@ -98,6 +164,8 @@ describe('getEntitySuggestion', () => {
       'todo.bad': { state: 'unknown' },
       'todo.books': { state: '1' },
       'todo.chores': { state: '1' },
+      'todo.': { state: '9' },
+      'todo.bad.extra': { state: '9' },
       todo: { state: '2' },
     });
     expect(result.map(({ config }) => config.todo_lists)).toEqual([
@@ -113,19 +181,12 @@ describe('getEntitySuggestion', () => {
     expect(starters({ 'todo.empty': { state: '0' } })[2].config.todo_lists).toEqual(['todo.empty']);
   });
 
-  it('adds a forecast only where the choice of provider is unambiguous', () => {
-    const home = 'weather.home';
-    const one = starters({ [home]: {} });
-    expect(one.map(({ config }) => config.weather_entity)).toEqual([undefined, home, home]);
-    expect(one[1].config.time_grid).toMatchObject({ weather: { position: 'both' } });
-    expect(one[2].config.time_grid).toEqual({ lanes: true, weather: { position: 'date' } });
-    for (const states of [{}, { [home]: {}, 'weather.cabin': {} }]) {
-      expect(starters(states).map(({ config }) => config.weather_entity)).toEqual([
-        undefined,
-        undefined,
-        undefined,
-      ]);
-    }
+  it('leaves out the forecast when there is more than one weather entity', () => {
+    expect(starters({ 'weather.home': {}, 'weather.cabin': {} })).toEqual([
+      agenda,
+      tomorrow,
+      everything,
+    ]);
   });
 
   it('does not share editable data between recipes or calls', () => {
@@ -138,6 +199,7 @@ describe('getEntitySuggestion', () => {
       'toolbar',
       'day_tap_action',
       'list',
+      'column',
       'time_grid',
       'todo_lists',
     ]) {
