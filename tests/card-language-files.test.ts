@@ -44,8 +44,8 @@ import englishCard from '../src/translations/languages/en.json';
 import { TRANSLATIONS, getTranslations } from '../src/translations/localize';
 import { CARD_LANGUAGE_STRINGS } from '../src/translations/registry';
 import englishTodos from '../src/translations/todos/en.json';
-import * as TodosLoader from '../src/utils/todos-loader';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
+import * as TodosLoader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
