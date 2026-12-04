@@ -681,7 +681,7 @@ list to name. `npm test` with neither set, as anywhere but CI, runs and reports 
 
 ### `scripts/`
 
-Fifteen files, and only three are reachable through `package.json`, so the rest are easy to
+Sixteen files, and only three are reachable through `package.json`, so the rest are easy to
 mistake for leftovers. They are not. What each one is:
 
 | Script                      | Kind           | How it runs                          |
@@ -693,6 +693,7 @@ mistake for leftovers. They are not. What each one is:
 | `compact-payloads.mjs`      | build library  | imported by `rollup.config.mjs`      |
 | `extract-release-notes.mjs` | release        | `release.yml`, stdout → release body |
 | `generate-en-gb.mjs`        | generator      | by hand — see below                  |
+| `kit-shape.mjs`             | proof          | by hand — see below                  |
 | `editor-glossary.mjs`       | data           | imported by the i18n gate            |
 | `en-gb.mjs`                 | data           | imported by gate + generator         |
 | `load-editor-schema.mjs`    | library        | imported by the i18n gate            |
@@ -766,6 +767,24 @@ hand and why neither has an npm script. `l10n-oracle.mjs` gathers the evidence a
 decision cites; `l10n-handoff.mjs` writes per-language starting files for editor translation
 work into a gitignored `l10n-handoff/`. Absence from `package.json` is the design, not an
 oversight — do not "fix" it by wiring them into the gates.
+
+**`kit-shape.mjs` is how a toolchain change is told from a contract change.**
+`tests/todos-bundle.test.ts` records the hash of the contract `src/todos/kit.ts` promises, per kit
+version, and an entry already written never changes. The hash is a reader's, and the reader is
+TypeScript plus `tests/helpers/kit-shape.ts`, so it can move with a toolchain change that leaves the
+contract alone. The reader hashes each declaration as a tree of node kinds and names, never as the
+printer's text, so a new printer, quote or line break moves nothing; TypeScript 5.9.3 and 6.0.3 read
+the kit identically. When a Dependabot bump or a change to the helper still moves it:
+
+```bash
+node scripts/kit-shape.mjs <base>   # a commit, branch or tag from before the change
+```
+
+It reads the base's kit with this tree's reader. The same hash means the toolchain moved and the
+contract did not: **append** the printed hash to the version's entry in `KIT_SHAPES`, never change
+a reading already there. A different one lists the declarations that differ, and that is a new kit
+version instead. Do not use this to wave through a contract change made in the same PR: the base
+is the commit before it, so such a PR reads differently and the script says so.
 
 ## Branch model
 
