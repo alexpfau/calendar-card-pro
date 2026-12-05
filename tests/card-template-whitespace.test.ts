@@ -22,7 +22,7 @@ function sources(directory: string): string[] {
   });
 }
 
-/** The static text of every `html` template in `code`, in source order. */
+/** The static text of every `html` template in `code`, cooked as Lit receives it, in source order. */
 function templates(code: string, id: string): string[][] {
   const ast = ts.createSourceFile(id, code, ts.ScriptTarget.Latest, true);
   const out: string[][] = [];
@@ -35,11 +35,8 @@ function templates(code: string, id: string): string[][] {
       const template = node.template;
       out.push(
         ts.isNoSubstitutionTemplateLiteral(template)
-          ? [template.rawText ?? '']
-          : [
-              template.head.rawText ?? '',
-              ...template.templateSpans.map((span) => span.literal.rawText ?? ''),
-            ],
+          ? [template.text]
+          : [template.head.text, ...template.templateSpans.map((span) => span.literal.text)],
       );
     }
     ts.forEachChild(node, visit);
@@ -109,5 +106,15 @@ describe('the card build collapses only the inside of its html tags', () => {
     expect(tags).toBe('html`<p class="a" id=x>\n  one\n  two</p>`');
     expect(parsed(templates(tags!, 'probe.ts')[0])).toBe(parsed(strings));
     expect(parsed(templates(text!, 'probe.ts')[0])).not.toBe(parsed(strings));
+  });
+
+  it('leaves a template alone where an escape or a raw-text element could mislead the scan', () => {
+    // Cooked, `\u0022` opens the title's quotes, so its line break is the title's own text.
+    for (const source of [
+      'html`<p title=\\u0022one\n  two\\u0022\n  id=x>z</p>`',
+      'html`<textarea\n  id=x>a<b\n  c</textarea>`',
+    ]) {
+      expect(collapseTemplateWhitespace(source, 'probe.ts', { html: 'tags' }), source).toBeNull();
+    }
   });
 });

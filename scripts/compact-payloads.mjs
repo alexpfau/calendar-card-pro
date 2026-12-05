@@ -395,7 +395,7 @@ export function britishDerivationSource(entries, stringsPath, id) {
     .sort((a, b) => b[0].length - a[0].length)
     .filter(([us]) => values.some((value) => new RegExp(`\\b${us}\\b`, 'i').test(value)));
   const derive =
-    `s=>{const r=${JSON.stringify(rules)},o={};for(const k in s){let v=s[k];` +
+    `s=>{const r=${JSON.stringify(rules)},o={};for(const k of Object.keys(s)){let v=s[k];` +
     'for(const[u,b]of r)v=v.replace(RegExp("\\\\b"+u+"\\\\b","gi"),m=>m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
     'if(v!==s[k])o[k]=v}return o}';
   const strings = Object.fromEntries(entries);
@@ -970,6 +970,10 @@ export function compactDayjsLocales(root = process.cwd()) {
 // HTML and CSS whitespace only: a no-break space is text, and collapsing one would change it.
 const ASCII_SPACE = /[ \t\n\f\r]/;
 
+/** A backslash escape, or an element whose text a `<` cannot end (`collapseTemplateWhitespace`). */
+const UNSURE_FOR_TAGS =
+  /\\|<(?:iframe|noembed|noframes|noscript|plaintext|script|style|textarea|title|xmp)\b/i;
+
 /**
  * The static text of a template literal, as `[start, end)` ranges of `code` between its
  * backticks and interpolations.
@@ -1017,6 +1021,12 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
     }
     if (!html) return;
     const chunks = templateChunks(node.template, ast);
+    // The scan reads the source, and Lit the cooked strings: an escape can open a quote the scan
+    // does not see (`\u0022`), and inside a raw-text element a `<` opens no tag. Tags-only mode
+    // leaves such a template as written rather than guess.
+    if (tagsOnly && chunks.some(([start, end]) => UNSURE_FOR_TAGS.test(code.slice(start, end)))) {
+      return;
+    }
     let state = 'text';
     for (const [start, end] of chunks) {
       for (let i = start; i < end; i++) {
