@@ -333,7 +333,8 @@ export function install(kit: TodoKit): TodoRuntime {
         }
         return;
       }
-      const focus = row?.matches('[role="button"][tabindex]')
+      // A row's body takes focus; a wide month's line, or Grid's pill or marker, is its own button.
+      const focus = row?.matches('button, [role="button"][tabindex]')
         ? row
         : row?.querySelector<HTMLElement>('.todo-body');
       if (!row || !focus) return;
