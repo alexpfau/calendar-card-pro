@@ -550,6 +550,60 @@ describe('saving and closing', () => {
     expect(closed).not.toHaveBeenCalled();
   });
 
+  it('does not offer to send Add again when its acknowledgment was lost', async () => {
+    const unconfirmed = vi.fn(() => undefined);
+    const added = vi.fn();
+    const renderTodo = vi.fn(() => html`<p>New to-do</p>`);
+    const { el, root, type, button, writes, updated, closed } = await open(
+      {
+        mode: 'new',
+        entry: undefined,
+        times: {
+          allDay: false,
+          start: new Date('2026-11-03T16:00Z'),
+          end: new Date('2026-11-03T17:00Z'),
+        },
+        unconfirmed,
+        shared: {
+          mode: 'event',
+          todo: { render: renderTodo, dispose: vi.fn() },
+          renderSwitch: (_mode, choose, busy) =>
+            html`<button ?disabled=${busy} @click=${() => choose('todo')}>To-do</button>`,
+          added,
+        },
+      },
+      {
+        write: async () =>
+          Promise.reject({
+            type: 'result',
+            success: false,
+            error: { code: 3, message: 'Connection lost' },
+          }),
+      },
+    );
+    await type('textarea.title', 'Swim lesson');
+    const switcher = button('To-do');
+    button('Add').click();
+    const close = () => root.querySelector<HTMLButtonElement>('.foot button');
+    await vi.waitFor(() => {
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe('Not confirmed yet');
+      expect(close()?.textContent?.trim()).toBe('Close');
+      expect(root.activeElement).toBe(close());
+    });
+    expect(writes().map(({ type }) => type)).toEqual(['calendar/event/create']);
+    expect(updated).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
+    expect(unconfirmed).toHaveBeenCalledExactlyOnceWith(BEN.id);
+    expect(root.querySelectorAll('.foot button')).toHaveLength(1);
+    expect(root.contains(switcher)).toBe(false);
+    switcher.click();
+    await el.updateComplete;
+    expect(renderTodo).not.toHaveBeenCalled();
+    close()?.click();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toHaveLength(1);
+  });
+
   it('refuses an end before the start without writing', async () => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);

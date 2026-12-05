@@ -6,12 +6,12 @@ import { getTranslations } from '../src/translations/localize';
 /**
  * An event a drag moves in a grid, on the days the clocks change (`grid-move.ts`).
  *
- * Runs under every DST project (Berlin, Sydney, New York). A drag moves an event to a day by
+ * Runs under the four general DST projects. A drag moves an event to a day by
  * calendar days and to a time by wall-clock quarter hours, and keeps its length in time. The
  * obvious "simplification", moving by the pointer's distance in milliseconds, lands the event an
  * hour off from wherever a change lies between where it was and where it went. The oracle is
  * `Intl.DateTimeFormat` in the zone under test, not the `Date` getters the code is built from.
- * No zone is uniquely required: each has two days the clocks change, and any of the three
+ * No zone is uniquely required: each has two days the clocks change, and any of the four
  * catches either mistake.
  */
 
@@ -73,6 +73,8 @@ describe(`a moved event on the days the clocks change, in ${ZONE}`, () => {
         { timestamp: before.getTime(), minute: 630 },
         { timestamp: after.getTime(), minute: 630 },
       );
+      expect(moved).toBeDefined();
+      if (!moved) continue;
       expect(wallClock(moved.start)).toBe(`${wallClock(after).slice(0, 10)} 10:00`);
       expect(moved.end.getTime() - moved.start.getTime()).toBe(HOUR);
     }
@@ -90,9 +92,38 @@ describe(`a moved event on the days the clocks change, in ${ZONE}`, () => {
         { timestamp: midnight, minute: 500 },
         { timestamp: midnight, minute: 680 },
       );
+      expect(moved).toBeDefined();
+      if (!moved) continue;
       expect(wallClock(moved.start)).toBe(`${day} 11:00`);
       expect(moved.end.getTime() - moved.start.getTime()).toBe(2 * HOUR);
     }
+  });
+
+  it('refuses a 24-hour event on the short day but accepts an exact fit', () => {
+    const short = changeDays().find((time) => {
+      const day = new Date(time);
+      return (
+        new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() - time ===
+        23 * HOUR
+      );
+    })!;
+    const spring = new Date(short);
+    const previous = new Date(spring.getFullYear(), spring.getMonth(), spring.getDate() - 1);
+    const start = new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() - 1);
+    const grab = { timestamp: start.getTime(), minute: 0 };
+    const destination = { timestamp: short, minute: 0 };
+    const move = (hours: number) =>
+      GridMove.movedTimes(
+        { allDay: false, start, end: new Date(start.getTime() + hours * HOUR) },
+        grab,
+        destination,
+      );
+    expect(move(24)).toBeUndefined();
+    expect(move(23)).toEqual({
+      allDay: false,
+      start: spring,
+      end: new Date(spring.getFullYear(), spring.getMonth(), spring.getDate() + 1),
+    });
   });
 });
 
@@ -135,6 +166,7 @@ describe(`a moved event in the hour the clocks pass twice, in ${ZONE}`, () => {
       { timestamp: start.getTime(), minute },
       { timestamp: start.getTime(), minute: minute + by },
     );
+    if (!moved) throw new Error('The quarter-hour event should fit');
     // `Date` reads a wall-clock time the clocks pass twice as its first passing, so a move down
     // from the second passing would otherwise land three quarters of an hour earlier.
     expect(moved.start.getTime() - start.getTime()).toBe(by * 60_000);

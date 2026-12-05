@@ -13,7 +13,7 @@ import * as Times from './event-times';
 import { atMinute, dayOf } from './grid-draft';
 import * as Constants from '../config/constants';
 import type { Translations } from '../config/types';
-import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
+import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import { formatTime } from '../utils/format';
 
 /** Where a pointer is in a grid's time area: a day, and how far into it, unrounded. */
@@ -74,9 +74,13 @@ export function movableTimes(entry: DetailEntry): EventTimes | undefined {
  * @param times - The event's span, from `movableTimes`
  * @param grab - Where the pointer grabbed it
  * @param at - Where the pointer is now
- * @returns The span it would have
+ * @returns The span it would have, or undefined if it cannot fit on the destination day
  */
-export function movedTimes(times: EventTimes, grab: MovePoint, at: MovePoint): EventTimes {
+export function movedTimes(
+  times: EventTimes,
+  grab: MovePoint,
+  at: MovePoint,
+): EventTimes | undefined {
   const step = Constants.UI.ADD_SLOT_MINUTES;
   const start = times.start;
   const length = times.end.getTime() - start.getTime();
@@ -92,9 +96,11 @@ export function movedTimes(times: EventTimes, grab: MovePoint, at: MovePoint): E
       Math.floor((24 * 60 - startMin - lengthMin) / step),
     ),
   );
-  let steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
+  const steps = Math.min(highest, Math.max(lowest, Math.round((at.minute - grab.minute) / step)));
   const days = getCalendarDayDiff(new Date(dayOf(grab.timestamp)), new Date(dayOf(at.timestamp)));
-  const day = addDaysKeepingTime(new Date(dayOf(start.getTime())), days);
+  const day = addDays(start, days);
+  const nextDay = addDays(day, 1).getTime();
+  if (length > nextDay - day.getTime()) return undefined;
   const place = (count: number) => {
     const wall = atMinute(day.getTime(), startMin + count * step);
     wall.setSeconds(start.getSeconds(), start.getMilliseconds());
@@ -105,15 +111,15 @@ export function movedTimes(times: EventTimes, grab: MovePoint, at: MovePoint): E
     const again = new Date(wall.getTime() + shift);
     return shift !== 0 && sameWallClock(again, wall) ? again : wall;
   };
-  let newStart = place(steps);
-  // A day the clocks change on can still carry the end past midnight; one quarter less at a time.
-  for (let tries = 0; tries < 8 && steps > lowest; tries++) {
+  // On a clock-change day, the nominal last fitting quarter can still end after midnight.
+  for (let count = steps; count >= lowest; count--) {
+    const newStart = place(count);
     const end = newStart.getTime() + length;
-    if (dayOf(Math.max(newStart.getTime(), end - 1)) === dayOf(newStart.getTime())) break;
-    steps -= 1;
-    newStart = place(steps);
+    if (newStart.getTime() < nextDay && end <= nextDay) {
+      return { allDay: false, start: newStart, end: new Date(end) };
+    }
   }
-  return { allDay: false, start: newStart, end: new Date(newStart.getTime() + length) };
+  return undefined;
 }
 
 /**

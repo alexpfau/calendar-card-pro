@@ -168,3 +168,12 @@ export function writeErrorMessage(error: unknown): string | undefined {
   const message = (error as { message?: unknown } | null)?.message;
   return typeof message === 'string' && message ? message : undefined;
 }
+
+/** Home Assistant's calendar duration refusal, shared by the popover and Grid drops. */
+export function invalidDurationMessage(hass: Types.Hass | null | undefined): string {
+  const key = 'ui.components.calendar.event.invalid_duration';
+  const text = hass?.localize?.(key);
+  return text && text !== key
+    ? text
+    : 'The duration of the event is not valid. Please check start and end date.';
+}

@@ -112,12 +112,23 @@ export default defineConfig({
           test: {
             name: `dst-${timeZone.split('/')[1].toLowerCase()}`,
             include: ['tests/**/*.dst.test.ts'],
+            exclude: ['tests/list-repeated-evening.dst.test.ts'],
             env: {
               TZ: timeZone,
             },
           },
         }),
       ),
+      // Unlike the four general DST projects, Santiago repeats 23:xx before midnight.
+      // Only that transition can invert the List splitter's first timed segment.
+      {
+        extends: true,
+        test: {
+          name: 'dst-santiago',
+          include: ['tests/list-repeated-evening.dst.test.ts'],
+          env: { TZ: 'America/Santiago' },
+        },
+      },
     ],
   },
 });

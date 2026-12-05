@@ -1826,6 +1826,10 @@ export interface EventFetchResult {
   lastSuccess: Record<string, number>;
   /** When this payload was retrieved from Home Assistant, in epoch milliseconds. */
   fetchedAt: number;
+  /** The write generation observed by this network request; absent for stored snapshots. */
+  writeGeneration?: number;
+  /** Calendars that answered this network request, including those that answered empty. */
+  answeredCalendars?: string[];
   /**
    * When the longest-unrefreshed calendar among `events` last loaded successfully. Equal to
    * `fetchedAt` unless the events include a failing calendar's kept ones.
@@ -1833,8 +1837,7 @@ export interface EventFetchResult {
   loadedAt: number;
   /**
    * When the card should next ask Home Assistant for this payload, in epoch
-   * milliseconds: one refresh interval after `fetchedAt`, or the retry deadline while a
-   * calendar is failing.
+   * milliseconds: the earliest of the calendars' own refresh or retry deadlines.
    */
   nextAttemptAt: number;
   /**
@@ -2008,6 +2011,7 @@ export interface Hass {
     subscribeMessage: <T = WeatherForecastMessage>(
       callback: (message: T) => void,
       options: SubscribeMessageOptions,
+      subscription?: { resubscribe?: boolean },
     ) => Promise<() => void>;
     /** One-shot WebSocket request; not every custom-card `hass` also has `callWS`. */
     sendMessagePromise?: <T = unknown>(message: WebSocketMessage) => Promise<T>;
