@@ -673,17 +673,20 @@ another list unless you choose it. A time you pick yourself is yours, even one a
 ### Scheduled & Completed in Sections
 
 Scheduled shows each of the next seven days on its own, then the rest of the month, each month and,
-beyond next year, each year. Completed does the same looking back, by when each to-do was checked
-off, so what you finished this week reads day by day and older work by month.
+beyond next year, each year. Completed shows what you checked off, newest first: today's, then the
+previous 7 days, the previous 30 days, each month and each year.
 
-- A day of the coming or past week is headed by its name and its date, such as **Today Dec 5**,
+- In Scheduled, a day of the coming week is headed by its name and its date, such as **Today Dec 5**,
   **Tomorrow Dec 6** or **Monday Dec 7**, and a day with nothing on it is left out.
-- After the week, **Later This Month** in Scheduled and **Earlier This Month** in Completed hold the
-  rest of the current month. Where the week already runs into the next month, the rest goes under
-  that month instead. Months follow, such as **December** or **January 2027**, through next year
-  ahead or since last year back, then a section per year.
-- Inside those sections each day has a small heading, such as **Wed, Dec 16**, so a to-do says only
-  its list and, where it has one, its time.
+- After the week, **Later This Month** holds the rest of the current month. Where the week already
+  runs into the next month, the rest goes under that month instead. Months follow, such as
+  **December** or **January 2027**, through next year, then a section per year.
+- In Completed, **Today Dec 5** holds what you checked off today. **Previous 7 Days** holds the seven
+  days before it and **Previous 30 Days** the days before those, back to 30 days ago, so a day is
+  only ever in one of them. Months follow, such as **October** or **December 2025**, since last
+  year, then a section per year.
+- Inside every section but a single day's, each day has a small heading, such as **Wed, Dec 16**, so
+  a to-do says only its list and, where it has one, its time.
 - Many to-do services don't say when something was checked off. Local To-do, Google Tasks, iCloud
   and CalDAV do, on recent Home Assistant versions; Todoist, Shopping List, Bring and others don't.
   Completed puts what has no time last, under **No Completion Date**. Where no list says when, it

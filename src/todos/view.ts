@@ -1574,9 +1574,9 @@ export function createView(
 
   /**
    * Completed (spec §7.4, backlog item 720): by when each to-do was completed, newest first, in
-   * sections as Scheduled's run ahead (`renderSection`): a day's through six days back, Earlier
-   * This Month, each month since last year and each year before; then No Completion Date, for
-   * to-dos their provider gave no time, by list. Where no list gives a time at all, as many
+   * Reminders' sections (`completedSection`, drawn by `renderSection`): today's, Previous 7 Days,
+   * Previous 30 Days, each month since last year and each year before, each but today's with a
+   * small heading per day; then No Completion Date, for to-dos their provider gave no time, by list. Where no list gives a time at all, as many
    * providers never do, a group per list as before, each with its own Remove Completed Items.
    */
   const renderCompleted = (model: Model): TemplateResult => {
@@ -1636,9 +1636,11 @@ export function createView(
           key,
           key === 'none'
             ? s.noCompletionDate
-            : key.startsWith('rest:')
-              ? s.earlierThisMonth
-              : sectionHeading(key, clock),
+            : key === 'previous7'
+              ? s.previous7Days
+              : key === 'previous30'
+                ? s.previous30Days
+                : sectionHeading(key, clock),
           [...days],
           meta,
           'done',

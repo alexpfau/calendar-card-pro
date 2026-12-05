@@ -192,16 +192,33 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
       },
     );
 
+    /**
+     * Completed's section a civil date `days` back falls in, from today's date alone, as Reminders
+     * sections it: today's own, Previous 7 Days, Previous 30 Days, then months and years.
+     */
+    const back = (days: number) => {
+      if (days <= 0) return `day:${date}`;
+      if (days <= 7) return 'previous7';
+      if (days <= 30) return 'previous30';
+      const day = plusDays(date, -days);
+      const years = Number(date.slice(0, 4)) - Number(day.slice(0, 4));
+      return years <= 1 ? `month:${day.slice(0, 7)}` : `year:${day.slice(0, 4)}`;
+    };
+
     it.each(moments)(
-      'sections Completed by the day back, and keeps a time ahead as today, at %s',
+      'sections Completed today, then by 7 and 30 days back, then by month and year, at %s',
       (_, now) => {
-        // A completion at local noon of a day some days back, and at that day's first moment.
+        // A completion at local noon of a day some days back, and at that day's first moment and
+        // last minute: across each zone's clock change, a count in 24-hour spans moves a day over
+        // the 7/8 or the 30/31 line.
         const noon = (days: number) => firstMoment(plusDays(date, -days)) + 12 * 3_600_000;
-        for (const days of [0, 1, 6, 7, 13, 40, 400, 800]) {
-          expect(completedSection(noon(days), now)).toBe(section(-days));
-          expect(completedSection(firstMoment(plusDays(date, -days)), now)).toBe(section(-days));
+        for (const days of [0, 1, 7, 8, 30, 31, 40, 400, 800]) {
+          expect(completedSection(noon(days), now)).toBe(back(days));
+          expect(completedSection(firstMoment(plusDays(date, -days)), now)).toBe(back(days));
+          expect(completedSection(lastMinute(plusDays(date, -days)), now)).toBe(back(days));
           expect(completedDay(noon(days), now)).toBe(`day:${plusDays(date, -days)}`);
         }
+        // A time ahead of the device's clock counts as today.
         expect(completedSection(now + 86_400_000, now)).toBe(`day:${date}`);
         expect(completedDay(now + 86_400_000, now)).toBe(`day:${date}`);
       },

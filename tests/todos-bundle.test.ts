@@ -121,7 +121,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The sidebar uses the calendar pager's touch thresholds (backlog item 710).
   41: ['8c08a4c953c88b83'],
   // Scheduled's and Completed's section strings (backlog item 720).
-  42: ['2cf1f5ffd10c9d11'],
+  42: ['1c3b6b47312260fd'],
 };
 
 describe('the kit version', () => {

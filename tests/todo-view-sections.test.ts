@@ -294,8 +294,8 @@ describe('Completed by date', () => {
     const card = await mount(home(), 'completed');
     expect(outline(card)).toEqual([
       ['Today Nov 20'],
-      ['Wednesday Nov 18'],
-      ['Earlier This Month', 'Thu, Nov 5'],
+      ['Previous 7 Days', 'Wed, Nov 18'],
+      ['Previous 30 Days', 'Thu, Nov 5'],
       ['October', 'Thu, Oct 1'],
       ['2024', 'Sat, Jun 1'],
       ['No Completion Date'],
@@ -310,6 +310,30 @@ describe('Completed by date', () => {
       ),
     ).toEqual(['Sort the photos', 'Butter', 'Coffee']);
     expect(text(none.querySelector('.todo-meta'))).toBe('Chores');
+  });
+
+  it('keeps seven days back in Previous 7 Days and thirty in Previous 30 Days', async () => {
+    const done = (uid: string, completed: string) =>
+      pushed(uid, uid, { status: 'completed', completed });
+    const card = await mount(home(), 'completed', {
+      chores: [
+        done('d1', '2026-11-19T09:00:00Z'),
+        done('d7', '2026-11-13T09:00:00Z'),
+        done('d8', '2026-11-12T09:00:00Z'),
+        done('d30', '2026-10-21T09:00:00Z'),
+        done('d31', '2026-10-20T09:00:00Z'),
+        done('y1', '2025-12-31T09:00:00Z'),
+        done('y2', '2024-12-31T09:00:00Z'),
+      ],
+      shopping: [],
+    });
+    expect(outline(card)).toEqual([
+      ['Previous 7 Days', 'Thu, Nov 19', 'Fri, Nov 13'],
+      ['Previous 30 Days', 'Thu, Nov 12', 'Wed, Oct 21'],
+      ['October', 'Tue, Oct 20'],
+      ['December 2025', 'Wed, Dec 31'],
+      ['2024', 'Tue, Dec 31'],
+    ]);
   });
 
   it('groups by list as before where no list gives a time', async () => {

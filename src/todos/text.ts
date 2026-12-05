@@ -410,8 +410,8 @@ function keyDay(key: string): Date {
 }
 
 /**
- * The section a day falls in, seen from today, ahead for Scheduled or back for Completed (backlog
- * item 720): a section of its own through six days away; then the rest of this month, where the
+ * The section a day falls in, seen from today, ahead for Scheduled or back for Completed beyond its
+ * thirty days (backlog item 720): a section of its own through six days away; then the rest of this month, where the
  * week has not left it; then a section per month, through next year ahead or since last year
  * back; and a section per year beyond. A week that runs into the next month leaves no "rest":
  * its later days go under that month.
@@ -448,16 +448,23 @@ export function scheduledSection(due: Due, now: number): string {
 }
 
 /**
- * The section of Completed a completion time falls in (backlog item 720): {@link sectionOf}'s,
- * looking back. A time ahead of the device's clock counts as today.
+ * The section of Completed a completion time falls in (backlog item 720), as Reminders sections
+ * its Completed: today's own; Previous 7 Days, one to seven days back; Previous 30 Days, eight to
+ * thirty, so the two never share a day; then {@link sectionOf}'s months and years, looking back.
+ * A time ahead of the device's clock counts as today.
  *
  * @param at - When it was completed, epoch milliseconds
  * @param now - The moment
- * @returns A section's key
+ * @returns `day:YYYY-MM-DD` for today, `previous7`, `previous30`, `month:YYYY-MM` or `year:YYYY`
  */
 export function completedSection(at: number, now: number): string {
   const when = new Date(Math.min(at, now));
-  return sectionOf(new Date(when.getFullYear(), when.getMonth(), when.getDate(), 12), now, true);
+  const day = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 12);
+  const back = -daysFrom(day, now);
+  if (back <= 0) return dayKey(day);
+  if (back <= 7) return 'previous7';
+  if (back <= 30) return 'previous30';
+  return sectionOf(day, now, true);
 }
 
 /**
