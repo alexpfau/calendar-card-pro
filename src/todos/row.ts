@@ -51,6 +51,11 @@ export interface RowOptions {
    * button as `aria-keyshortcuts`; absent where it keeps its place.
    */
   readonly keys?: string;
+  /**
+   * Whether its notes show under its title, before the line under it (backlog item 720): up to
+   * eight lines, the eighth ending "…" where they run on. Read as part of its description.
+   */
+  readonly notes?: boolean;
 }
 
 /**
@@ -89,7 +94,9 @@ export function rowTemplate(
   const about = html`<span hidden id=${`${id}-about`}
     >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
   >`;
-  const described = statusId ? `${id}-about ${statusId}` : `${id}-about`;
+  const notes = options.notes ? (item.description?.trim() ?? '') : '';
+  const notesId = notes ? `${id}-notes` : undefined;
+  const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
   const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
   const classes = [
     'todo-row',
@@ -120,10 +127,15 @@ export function rowTemplate(
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
   const tail = info === nothing ? about : html`${info}${about}`;
   const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
+  const line = meta
+    ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`
+    : nothing;
+  // The notes join the line's one binding rather than taking one of their own, so a row without
+  // them keeps the markup it always had.
   const body = html`<span class="todo-title" dir="auto"
       >${label === nothing || inMeta ? item.summary : html`${label}${item.summary}`}</span
     >
-    ${meta ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>` : nothing}
+    ${notes ? html`<span class="todo-notes" id=${notesId!} dir="auto">${notes}</span>${line}` : line}
     ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
   // row too narrow for its check draws before its title, which once drew in the primary color.

@@ -41,6 +41,7 @@ import {
   type Model,
   type RowModel,
   boardRows,
+  completedAt,
   completedRows,
   defaultList,
   offersDates,
@@ -63,14 +64,20 @@ import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
 import {
+  completedDay,
+  completedSection,
+  countNumber,
   countText,
+  dayHeading,
+  dayKey,
   dueDay,
   dueText,
   fill,
+  headingDate,
   monthDay,
   relativeDay,
-  scheduledGroup,
-  scheduledHeading,
+  scheduledSection,
+  sectionHeading,
   timeText,
   weekdayDay,
 } from './text';
@@ -151,8 +158,10 @@ const uncertain = (progress: ClearProgress) =>
   progress.unknown !== undefined || progress.unconfirmed.length > 0;
 
 /**
- * The heading of Scheduled's first group after today, which a handoff from Coming Up brings into
- * view: the first day group past today or the first month group, never Overdue nor today's own.
+ * The heading of Scheduled's first section after today, which a handoff from Coming Up brings
+ * into view: the section of the first day past today, never Overdue nor today's own. Every row
+ * group is a day's (`day:YYYY-MM-DD`), a near day's alone in its section and a later day's under
+ * its small heading in a longer one (backlog item 720), so the section's own heading is the one.
  *
  * @param surface - The view's drawn surface
  * @param now - The moment
@@ -164,8 +173,7 @@ export function firstFutureHeading(surface: ParentNode, now: number): HTMLElemen
   const today = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   for (const rows of surface.querySelectorAll<HTMLElement>('.todo-pane-body [data-group]')) {
     const key = (rows.dataset.group ?? '').replace(/^scheduled:/, '');
-    const future = key.startsWith('month:') || (key.startsWith('day:') && key.slice(4) > today);
-    if (future) {
+    if (key.startsWith('day:') && key.slice(4) > today) {
       return rows.closest('section')?.querySelector<HTMLElement>(':scope > h3') ?? null;
     }
   }
@@ -231,6 +239,10 @@ export function createView(
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
   let railStop: Destination | undefined;
   let confirming: { listId: string; uids: string[] } | undefined;
+  /** Whether Completed draws its to-dos by date, and so names each row's list (backlog item 720). */
+  let completedByDate = false;
+  /** Whether Completed's Remove Completed Items fold is open, where it draws by date. */
+  let clearMenuOpen = false;
   let focusMemo: { key: string; group: string; order: string[] } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
@@ -750,14 +762,19 @@ export function createView(
         prefix: 'todo',
         info: true,
         keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-        // Today and Scheduled gather every list's rows, so each names its list, its label beside
-        // its name under the title; a list's own page, a card on the board and Completed's groups
-        // are one list's.
+        // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
+        // its label beside its name under the title; a list's own page, a card on the board and
+        // Completed's groups by list are one list's.
         label:
-          destination === 'today' || destination === 'scheduled'
+          destination === 'today' ||
+          destination === 'scheduled' ||
+          (destination === 'completed' && completedByDate)
             ? session.label(model.lists.find((each) => each.id === row.listId)!)
             : undefined,
         labelInMeta: true,
+        // A to-do's notes under its title (backlog item 720), wherever a destination draws it but
+        // on the board, whose cards plan their rows' heights by their lines.
+        notes: destination !== 'all' && session.todos().show_notes,
       },
     );
 
@@ -1066,8 +1083,84 @@ export function createView(
   };
 
   /**
-   * Scheduled (spec §7.4): Overdue, for earlier days, as Today heads them (backlog item 559); then
-   * a group per day through 13 days ahead, then per month.
+   * A section of Scheduled or Completed by date (backlog item 720): a near day's, its name with
+   * its date beside it in quieter type, holding that day's rows; or a longer one's, its heading
+   * over a small heading per day. Every row group is a day's, so paging, focus and Coming Up's
+   * handoff find a day wherever it is drawn.
+   *
+   * @param model - The model
+   * @param prefix - `scheduled` or `completed`, the groups' keys' start
+   * @param key - The section's key
+   * @param heading - Its heading
+   * @param days - Its days' rows, in order
+   * @param meta - A row's line under its title
+   * @param side - Open or completed rows
+   * @returns The section
+   */
+  const renderSection = (
+    model: Model,
+    prefix: string,
+    key: string,
+    heading: string,
+    days: ReadonlyArray<readonly [string, readonly RowModel[]]>,
+    meta: (row: RowModel) => TemplateResult | string,
+    side: 'open' | 'done' = 'open',
+  ): TemplateResult => {
+    const language = host.language();
+    if (key.startsWith('day:')) {
+      return html`<section class="todo-group">
+        <h3 class="todo-group-heading">
+          ${heading} <span class="todo-group-date">${headingDate(key, language)}</span>
+        </h3>
+        ${renderRows(model, days[0][1], `${prefix}:${key}`, meta, side)}
+      </section>`;
+    }
+    if (days.length === 1 && days[0][0] === key) {
+      return html`<section class="todo-group">
+        <h3 class="todo-group-heading">${heading}</h3>
+        ${renderRows(model, days[0][1], `${prefix}:${key}`, meta, side)}
+      </section>`;
+    }
+    return html`<section class="todo-group">
+      <h3 class="todo-group-heading">${heading}</h3>
+      ${repeat(
+        days,
+        ([day]) => day,
+        ([day, rows]) =>
+          html`<div class="todo-day">
+            <h4 class="todo-day-heading">${dayHeading(day, language)}</h4>
+            ${renderRows(model, rows, `${prefix}:${day}`, meta, side)}
+          </div>`,
+      )}
+    </section>`;
+  };
+
+  /**
+   * Rows gathered into sections, each into its days, in the order the rows come.
+   *
+   * @param rows - The rows, in order
+   * @param place - A row's section and day
+   * @returns The sections
+   */
+  const sectionsOf = (
+    rows: readonly RowModel[],
+    place: (row: RowModel) => readonly [string, string],
+  ): Map<string, Map<string, RowModel[]>> => {
+    const sections = new Map<string, Map<string, RowModel[]>>();
+    for (const row of rows) {
+      const [section, day] = place(row);
+      const days = sections.get(section) ?? new Map<string, RowModel[]>();
+      sections.set(section, days);
+      days.set(day, [...(days.get(day) ?? []), row]);
+    }
+    return sections;
+  };
+
+  /**
+   * Scheduled (spec §7.4, backlog item 720): Overdue, for earlier days, as Today heads them
+   * (backlog item 559); a section per day through six days ahead, each heading with its date;
+   * then Later This Month, each month through next year and each year beyond, each with a small
+   * heading per day. A week that runs into next month draws no Later This Month.
    */
   const renderScheduled = (model: Model): TemplateResult => {
     const s = strings();
@@ -1076,41 +1169,43 @@ export function createView(
     const rows = scheduledRows(model, kept);
     if (!rows.length) return html`<p class="todo-empty">${s.nothingScheduled}</p>`;
     const clock = session.clock();
-    const groups = new Map<string, RowModel[]>();
-    for (const row of rows) {
-      const key = scheduledGroup(row.item.due, model.now);
-      groups.set(key, [...(groups.get(key) ?? []), row]);
-    }
-    // Keyed by group, so a group coming or going leaves the others' sections, and the list
-    // pictures their rows draw, where they are (backlog item 547), and plays out in its own place
-    // (backlog item 459).
+    const sections = sectionsOf(rows, (row) => {
+      const section = scheduledSection(row.item.due, model.now);
+      return [section, section === 'overdue' ? section : dayKey(dueDay(row.item.due)!)];
+    });
+    // The day is the heading's, so a row says its list and, where it has one, its time.
+    const meta = (row: RowModel) =>
+      listMeta(
+        model,
+        row,
+        row.due.timePassed || row.due.overdue
+          ? dueMeta(row)
+          : row.item.due.kind === 'datetime'
+            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            : '',
+      );
+    // Keyed by section, and each section's days by day, so one coming or going leaves the others,
+    // and the list pictures their rows draw, where they are (backlog item 547), and plays out in
+    // its own place (backlog item 459).
     return html`${repeat(
-      [...groups],
+      [...sections],
       ([key]) => key,
-      ([key, members]) =>
+      ([key, days]) =>
         key === 'overdue'
           ? html`<section class="todo-group">
               <h3 class="todo-group-heading todo-overdue-heading">${s.overdue}</h3>
-              ${renderRows(model, members, `scheduled:${key}`, (row) => overdueDayMeta(model, row))}
-            </section>`
-          : html`<section class="todo-group">
-              <h3 class="todo-group-heading">${scheduledHeading(key, clock)}</h3>
-              ${renderRows(model, members, `scheduled:${key}`, (row) =>
-                listMeta(
-                  model,
-                  row,
-                  row.due.timePassed || row.due.overdue
-                    ? dueMeta(row)
-                    : key.startsWith('month:')
-                      ? html`<bdi
-                          >${monthDay(row.item.due, host.language())}${row.item.due.kind === 'datetime' ? ` ${timeText(row.item.due.at, clock)}` : ''}</bdi
-                        >`
-                      : row.item.due.kind === 'datetime'
-                        ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
-                        : '',
-                ),
+              ${renderRows(model, days.get(key)!, `scheduled:${key}`, (row) =>
+                overdueDayMeta(model, row),
               )}
-            </section>`,
+            </section>`
+          : renderSection(
+              model,
+              'scheduled',
+              key,
+              key.startsWith('rest:') ? s.laterThisMonth : sectionHeading(key, clock),
+              [...days],
+              meta,
+            ),
     )}`;
   };
 
@@ -1473,20 +1568,134 @@ export function createView(
           })}</bdi
         >`;
 
-  /** Completed (spec §7.4): a group per list, each with its own Remove Completed Items. */
+  /**
+   * Completed (spec §7.4, backlog item 720): by when each to-do was completed, newest first, in
+   * sections as Scheduled's run ahead (`renderSection`): a day's through six days back, Earlier
+   * This Month, each month since last year and each year before; then No Completion Date, for
+   * to-dos their provider gave no time, by list. Where no list gives a time at all, as many
+   * providers never do, a group per list as before, each with its own Remove Completed Items.
+   */
   const renderCompleted = (model: Model): TemplateResult => {
     const s = strings();
     const groups = model.lists
       .map((list) => ({ list, rows: completedRows(list, kept) }))
       .filter(({ rows }) => rows.length);
+    completedByDate = false;
     if (!groups.length) {
       return model.lists.some((list) => list.status === 'loading')
         ? spinner()
         : html`<p class="todo-empty">${s.noCompleted}</p>`;
     }
+    const all = groups.flatMap(({ rows }) => rows);
+    if (all.every((row) => completedAt(row, kept) === undefined)) {
+      return renderCompletedByList(model, groups);
+    }
+    completedByDate = true;
+    const clock = session.clock();
+    const now = model.now;
+    // Newest first; one time shared keeps the lists' order and each list's own.
+    const timed = all
+      .filter((row) => completedAt(row, kept) !== undefined)
+      .sort((a, b) => completedAt(b, kept)! - completedAt(a, kept)!);
+    const sections = sectionsOf(
+      [...timed, ...all.filter((row) => completedAt(row, kept) === undefined)],
+      (row) => {
+        const at = completedAt(row, kept);
+        return at === undefined
+          ? ['none', 'none']
+          : [completedSection(at, now), completedDay(at, now)];
+      },
+    );
+    const meta = (row: RowModel) => {
+      const at = completedAt(row, kept);
+      return listMeta(model, row, at === undefined ? '' : html`<bdi>${timeText(at, clock)}</bdi>`);
+    };
+    return html`${renderClearMenu(groups)}
+    ${repeat(
+      [...sections],
+      ([key]) => key,
+      ([key, days]) =>
+        renderSection(
+          model,
+          'completed',
+          key,
+          key === 'none'
+            ? s.noCompletionDate
+            : key.startsWith('rest:')
+              ? s.earlierThisMonth
+              : sectionHeading(key, clock),
+          [...days],
+          meta,
+          'done',
+        ),
+    )}`;
+  };
+
+  /**
+   * Completed's Remove Completed Items where its to-dos are drawn by date (backlog item 720): a
+   * fold naming each list that can remove, with its count and its own Clear, which asks for the
+   * list's whole completed group whatever section each sits in. Open while a list's confirmation
+   * or run shows.
+   *
+   * @param groups - Each list's completed rows
+   * @returns The fold, or nothing where no list can remove its completed to-dos
+   */
+  const renderClearMenu = (
+    groups: ReadonlyArray<{ list: ListModel; rows: RowModel[] }>,
+  ): TemplateResult | typeof nothing => {
+    const shown = groups.filter(({ list }) => list.can.delete || clears.has(list.id));
+    if (!shown.length) return nothing;
+    const open =
+      clearMenuOpen ||
+      shown.some(({ list }) => confirming?.listId === list.id || clears.has(list.id));
+    return html`<section class="todo-group todo-clear-menu">
+      <div class="todo-fold-row">
+        <button
+          type="button"
+          class="todo-fold"
+          aria-expanded=${open ? 'true' : 'false'}
+          @click=${() => {
+            clearMenuOpen = !open;
+            host.requestUpdate();
+          }}
+        >
+          ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+          <span
+            >${session.ha('ui.panel.lovelace.cards.todo-list.clear_items', 'Remove completed items')}</span
+          >
+        </button>
+      </div>
+      ${
+        open
+          ? shown.map(
+              ({ list, rows }) =>
+                html`<div class="todo-group-head" data-list=${list.id}>
+                    <span
+                      class="todo-group-heading todo-list-heading"
+                      style="--calendar-card-todo-ring:${list.color}"
+                      dir="auto"
+                      >${completedName(list)}
+                      <span class="todo-count"
+                        >${countNumber(host.language(), rows.length)}</span
+                      ></span
+                    >
+                    ${renderClearButton(list, rows, true)}
+                  </div>
+                  ${renderClear(list, rows)}`,
+            )
+          : nothing
+      }
+    </section>`;
+  };
+
+  /** Completed by list, where no list gives a completion time: each with its own Clear. */
+  const renderCompletedByList = (
+    model: Model,
+    groups: ReadonlyArray<{ list: ListModel; rows: RowModel[] }>,
+  ): TemplateResult =>
     // Keyed by list: by place, a list leaving the page handed its heading, picture and all, to the
     // next list's, its picture loaded again (backlog item 547).
-    return html`${repeat(
+    html`${repeat(
       groups,
       ({ list }) => list.id,
       ({ list, rows }) =>
@@ -1505,7 +1714,6 @@ export function createView(
           ${renderRows(model, rows, `completed:${list.id}`, completedMeta, 'done')}
         </section>`,
     )}`;
-  };
 
   /** A list (spec §7.6): its add row, its open items, and its Completed fold. */
   const renderList = (model: Model, list: ListModel): TemplateResult => {

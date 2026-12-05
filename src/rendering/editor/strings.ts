@@ -1768,6 +1768,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.show_notes': 'Show Notes',
+  'todos.show_notes.helper':
+    'A to-do’s notes show under its title in the To-dos view, up to eight lines.',
+  'todos.show_notes.aliases': 'description, details',
   'todos.allow_edit': 'Allow Editing To-dos',
   'todos.allow_edit.helper':
     'Lets you rename, date, note or move a to-do in its details, on lists that support it.',

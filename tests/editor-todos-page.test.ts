@@ -264,7 +264,10 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const editor = await mountEditor(mixed());
     await goPage(editor, 'todos');
     await unfoldAll(editor);
-    expect(drawn(group(editor, 'heading.todos_view'))).toEqual(['card:todos.view_in']);
+    expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
+      'card:todos.view_in',
+      'card:todos.show_notes',
+    ]);
     expect(valueOf(editor, 'card:todos.view_in')).toBe('card');
     await changeField(editor, 'card:todos.view_in', 'full_size');
     expect(lastConfig(editor)?.todos).toEqual({ view_in: 'full_size' });
@@ -329,14 +332,15 @@ describe('the To-dos page on a card with lists alone', () => {
     expect(row?.textContent).toContain('To-dos');
 
     await goPage(editor, 'todos');
-    // Sidebar and To-dos View give way to one line naming them, and In the Calendar to another;
-    // Text & Spacing keeps what the list rail draws, the sidebar's own three each saying when it
-    // appears. The Sidebar Button's row goes under Text & Spacing, the next heading drawn, after
-    // its settings.
-    expect(headings(editor)).toEqual(['Text & Spacing', 'Changing To-dos']);
+    // Sidebar gives way to one line naming it, and In the Calendar to another; To-dos View keeps
+    // Show Notes, which the view draws on a card of lists alone too (backlog item 720), and takes
+    // the Sidebar Button's row, the next heading drawn, after its settings: here the button shows
+    // or hides the view's rail. Text & Spacing keeps what the list rail draws, the sidebar's own
+    // three each saying when it appears.
+    expect(headings(editor)).toEqual(['To-dos View', 'Text & Spacing', 'Changing To-dos']);
     const withheld = [...root.querySelectorAll('.withheld-group')];
     expect(withheld.map((each) => each.textContent?.trim())).toEqual([
-      'Appears once the card has a calendar: Sidebar, To-dos View.',
+      'Appears once the card has a calendar: Sidebar.',
       'Appears once the card has a calendar: In the Calendar.',
     ]);
     expect(
@@ -355,6 +359,9 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_list_name_color',
       'card:todos.sidebar_secondary_font_size',
       'card:todos.sidebar_secondary_color',
+    ]);
+    expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
+      'card:todos.show_notes',
       '→ card:toolbar.todos',
     ]);
     expect(drawn(group(editor, 'heading.todos_changing'))).toEqual([
@@ -366,7 +373,12 @@ describe('the To-dos page on a card with lists alone', () => {
   it('draws a Sidebar setting stored all the same, with its line and Reset', async () => {
     const editor = await mountEditor(todoOnly({ todos: { sidebar: 'open' } }));
     await goPage(editor, 'todos');
-    expect(headings(editor)).toEqual(['Sidebar', 'Text & Spacing', 'Changing To-dos']);
+    expect(headings(editor)).toEqual([
+      'Sidebar',
+      'To-dos View',
+      'Text & Spacing',
+      'Changing To-dos',
+    ]);
     const line = group(editor, 'heading.todos_sidebar')!.querySelector('.inactive-line');
     expect(line?.textContent).toContain('Sidebar');
     const writes = reportsOf(editor).length;

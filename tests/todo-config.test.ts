@@ -107,6 +107,7 @@ describe('resolveTodos', () => {
   it('reads an absent block as the defaults, silently', () => {
     expect(resolveTodos(undefined, warn)).toEqual({
       show_completed: true,
+      show_notes: true,
       sidebar: 'auto',
       sidebar_mode: 'lists',
       sidebar_min_rows: 1,
@@ -128,6 +129,7 @@ describe('resolveTodos', () => {
   it('keeps what is written where it is valid, silently', () => {
     const written = {
       show_completed: false,
+      show_notes: false,
       sidebar: 'closed',
       sidebar_mode: 'today',
       sidebar_min_rows: 5,

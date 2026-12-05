@@ -3286,11 +3286,12 @@ describe('the To-dos view’s groups', () => {
     };
     expect(before.picture.getAttribute('src')).toBe('/local/anna.png');
     const sections = () => $$(card, '.todo-pane section.todo-group');
-    // An earlier day's to-do under Overdue (backlog item 559), today's under Today.
+    // An earlier day's to-do under Overdue (backlog item 559), today's under Today, each near day
+    // with its date beside it (backlog item 720).
     expect(sections().map((each) => text(each.querySelector('h3')))).toEqual([
       'Overdue',
-      'Today',
-      'Tuesday',
+      'Today Nov 20',
+      'Tuesday Nov 24',
     ]);
     const place = sections().indexOf(before.section);
     expect(place).toBe(2);
@@ -3300,7 +3301,7 @@ describe('the To-dos view’s groups', () => {
       CHORE_ITEMS.filter((item) => item.uid !== 'w1' && item.uid !== 'b1'),
     );
     await settle([card]);
-    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Tuesday']);
+    expect(sections().map((each) => text(each.querySelector('h3')))).toEqual(['Tuesday Nov 24']);
     expect(sections().indexOf(row().closest('section')!)).toBe(0);
     expect(row().closest('section')).toBe(before.section);
     expect(row()).toBe(before.row);

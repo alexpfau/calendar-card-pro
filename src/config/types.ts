@@ -1480,6 +1480,8 @@ export type ResolvedTodosConfig = Readonly<
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
   show_completed?: boolean;
+  /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
+  show_notes?: boolean;
   /** How the sidebar starts where it fits, the same with or without a toolbar. */
   sidebar?: TodoSidebarPolicy;
   /** The mode the sidebar starts in. */

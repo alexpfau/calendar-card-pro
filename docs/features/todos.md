@@ -594,10 +594,11 @@ view: todos
 ```
 
 - **Today** shows what is overdue and what is due today, [in sections](#today-in-sections),
-  **Scheduled** every dated to-do by day, those from earlier days first under **Overdue**, **All**
-  each list as a card of its next to-dos, and
-  **Completed** what was checked off, by list. A list under **My Lists** opens on its own, with
+  **Scheduled** every dated to-do [by day, then by month](#scheduled-completed-in-sections), those
+  from earlier days first under **Overdue**, **All** each list as a card of its next to-dos, and
+  **Completed** what was checked off, newest first. A list under **My Lists** opens on its own, with
   [a field at the top](#adding-from-a-list) to add to it.
+- A to-do's [notes](#notes-under-the-title) show under its title, everywhere but All.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
   and **+N more** opens the list for the rest. Where the card has a height of its own, such as a
   `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
@@ -668,6 +669,53 @@ What you typed stays. If the time it starts at passes, or its list stops keeping
 says so and **Add** asks you to choose a time or a list first: nothing is added at a past time or to
 another list unless you choose it. A time you pick yourself is yours, even one already passed.
 :::
+
+### Scheduled & Completed in Sections
+
+Scheduled shows each of the next seven days on its own, then the rest of the month, each month and,
+beyond next year, each year. Completed does the same looking back, by when each to-do was checked
+off, so what you finished this week reads day by day and older work by month.
+
+- A day of the coming or past week is headed by its name and its date, such as **Today Dec 5**,
+  **Tomorrow Dec 6** or **Monday Dec 7**, and a day with nothing on it is left out.
+- After the week, **Later This Month** in Scheduled and **Earlier This Month** in Completed hold the
+  rest of the current month. Where the week already runs into the next month, the rest goes under
+  that month instead. Months follow, such as **December** or **January 2027**, through next year
+  ahead or since last year back, then a section per year.
+- Inside those sections each day has a small heading, such as **Wed, Dec 16**, so a to-do says only
+  its list and, where it has one, its time.
+- Many to-do services don't say when something was checked off. Local To-do, Google Tasks, iCloud
+  and CalDAV do, on recent Home Assistant versions; Todoist, Shopping List, Bring and others don't.
+  Completed puts what has no time last, under **No Completion Date**. Where no list says when, it
+  shows a group per list, as it always has, each with its own **Clear**.
+- **Remove completed items** at the top of Completed opens one line per list, with how many it
+  holds and its **Clear**. Clear removes every completed to-do of that list, whatever section each
+  is in, after you confirm.
+
+### Notes Under the Title
+
+A to-do's notes show under its title in the To-dos view, in the same small text as its list and
+due, which follow on the next line. Line breaks are kept, so a short checklist in the notes reads as
+one.
+
+```yaml
+type: custom:calendar-card-pro
+todo_lists:
+  - todo.chores
+view: todos
+todos:
+  show_notes: false
+```
+
+| Option               | Type    | Default | Description                                                     |
+| -------------------- | ------- | ------- | --------------------------------------------------------------- |
+| `todos → show_notes` | boolean | `true`  | Whether a to-do's notes show under its title, up to eight lines |
+
+- Notes longer than eight lines end in **…** on the eighth. Press the to-do to read them whole in its
+  details, where links work.
+- They show on Today, Scheduled, Completed and each list's own page. The sidebar, All's list cards
+  and calendar days keep to one line per to-do, so they fit as many as they do now.
+- On a shared wall tablet, `show_notes: false` keeps notes in each to-do's details, out of view.
 
 ### Adding From a List
 

@@ -629,7 +629,7 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
-  ['To-dos', 'To-dos View', '', ['card:todos.view_in A']],
+  ['To-dos', 'To-dos View', '', ['card:todos.view_in A', 'card:todos.show_notes A']],
   [
     'To-dos',
     'Text & Spacing',
@@ -802,8 +802,9 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, the line between two lanes, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
-    // Then the twenty-six only a card with to-do lists builds: the Sidebar Button, the full-size
-    // card's (backlog item 608), the Day Line and the To-dos page's, Text & Spacing's eight among
+    // Then the twenty-seven only a card with to-do lists builds: the Sidebar Button, the full-size
+    // card's (backlog item 608), the Day Line and the To-dos page's, Show Notes (backlog item 720)
+    // and Text & Spacing's eight among
     // them (backlog item 605), and a list's page's eleven: its name, its Linked Calendar, its color, its
     // label's five (as a calendar's, less Image Size), Show on Calendar Days, its Lane and its
     // conditions (backlog item 671). Then Minute Steps, on Taps & Refresh (issue #1123). Then
@@ -813,8 +814,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(300);
-    expect(PLACED).toHaveLength(300);
+    expect(BUILT.size).toBe(301);
+    expect(PLACED).toHaveLength(301);
   });
 
   it('has no field built but unplaced', () => {

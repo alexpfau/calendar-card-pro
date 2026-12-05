@@ -1263,7 +1263,7 @@ describe('the sidebar', () => {
     await settle([card]);
 
     const headings = $$(card, '.todo-pane-body h3.todo-group-heading');
-    expect(headings.map(text).slice(0, 3)).toEqual(['Overdue', 'Today', 'Tomorrow']);
+    expect(headings.map(text).slice(0, 3)).toEqual(['Overdue', 'Today Nov 20', 'Tomorrow Nov 21']);
     // Past Overdue and Today's own: Tomorrow, 400px down the pane, with focus on it.
     expect($(card, '.todo-pane-body')!.scrollTop).toBe(400);
     expect(card.shadowRoot!.activeElement).toBe(headings[2]);
@@ -1275,6 +1275,25 @@ describe('the sidebar', () => {
     await press(card, '[data-block-key="today"] h3 .todo-route');
     expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
     expect($(card, '.todo-pane-body')!.scrollTop).toBe(0);
+  });
+
+  it('opens Scheduled at Later This Month from Coming Up, where its only to-do is a week away', async () => {
+    // A week from Friday, November 20 is in Coming Up and past Scheduled's near days, under the
+    // section of the rest of the month and its day's small heading (backlog item 720).
+    const card = await mount(CARD, home(), 1200, {
+      chores: [
+        pushed('b1', 'Bins out', { due: '2026-11-20' }),
+        pushed('l1', 'Later', { due: '2026-11-27' }),
+      ],
+    });
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 600 });
+    await press(card, '[data-block-key="coming"] h3 .todo-route');
+    await settle([card]);
+    const focused = card.shadowRoot!.activeElement as HTMLElement;
+    expect(focused.tagName).toBe('H3');
+    expect(text(focused)).toBe('Later This Month');
+    expect(text(focused.closest('section')!.querySelector('h4')!)).toBe('Fri, Nov 27');
   });
 
   it('draws no route where the To-dos view is not reachable', async () => {

@@ -118,6 +118,7 @@ export const TODO_FIELDS: Readonly<Record<FieldId, 'apply' | 'mixed'>> = {
   'card:todos.sidebar_min_rows': 'mixed',
   'card:todos.view_in': 'mixed',
   'card:todos.show_completed': 'mixed',
+  'card:todos.show_notes': 'apply',
   // The rail draws the density, the list names and the secondary text on every card with a list;
   // a to-do's title and its row are the sidebar's, beside a calendar.
   'card:todos.sidebar_density': 'apply',

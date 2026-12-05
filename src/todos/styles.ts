@@ -1265,6 +1265,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--secondary-text-color);
     }
 
+    /* A to-do's notes under its title (backlog item 720), before the line under it: the meta
+       line's size and ink, the writer's own line breaks kept, eight lines at most, the eighth
+       ending in an ellipsis where they run on. A word or an address too long for the row breaks
+       rather than widening it. */
+    .todo-notes {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 8;
+      line-clamp: 8;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
     .todo-line-status,
     .todo-error,
     .todo-danger {
@@ -1306,6 +1322,27 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-rail-heading {
       margin-block-start: 8px;
+    }
+
+    /* A near day's date beside its name, in quieter type: "Today  Dec 5" (backlog item 720). */
+    .todo-group-date {
+      margin-inline-start: 0.5em;
+      font-weight: 400;
+    }
+
+    /* A day's small heading inside a longer section, Later This Month's, a month's or a year's:
+       the group heading's start and ink, smaller, and as tall as a line. */
+    .todo-day-heading {
+      margin: 0;
+      padding-block: 4px 0;
+      padding-inline-start: var(--todo-edge);
+      color: var(--secondary-text-color);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .todo-day + .todo-day {
+      margin-block-start: 4px;
     }
 
     .todo-group + .todo-group,
