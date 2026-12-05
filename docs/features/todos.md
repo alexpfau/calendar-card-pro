@@ -270,11 +270,14 @@ todos:
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
-  off there, or press it for its details. The count stays where it is until the panel closes, and
-  the panel's name opens Today in the [To-dos view](#the-to-dos-view), where the card offers it.
+  off there, or press it for its details. The badge keeps counting a checked to-do until Home
+  Assistant confirms it. If the last overdue to-do is checked off, the badge stays in place until
+  the panel closes. The panel's name opens Today in the [To-dos view](#the-to-dos-view), where the
+  card offers it.
   In the day's panel, the count turns that panel to the overdue to-dos, and **Back** above them,
-  Escape or Home Assistant's Back returns to the day. A to-do timed earlier today is marked overdue
-  on its own row, on today, and is not in the count.
+  Escape or Home Assistant's Back returns to the day. A to-do timed earlier today stays on today,
+  with **9:00 has passed** instead of an overdue mark. The narrow lines in Wide Month and Grid use
+  a clock icon for that status. Open the row to read the full wording in its details.
 - On a folded compact List, `compact_events_to_show` counts a day's to-do rows with its events, in
   the order they are drawn, and `compact_days_to_show` counts a day of to-dos alone as a day; see
   [Compact Mode & Event Limits](/features/list-view#compact-mode-event-limits).
@@ -464,7 +467,7 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 
 - **Today** shows what is **Overdue** from earlier days, what is due **Today**, and what is
   **Coming Up** in the week ahead, or **Tomorrow** when that is all it holds. A to-do timed earlier
-  today stays under Today, marked **Overdue** with its time, as in the To-dos view. It is offered
+  today stays under Today with **9:00 has passed**, as in the To-dos view. Today mode is offered
   once a list keeps due dates or holds a dated to-do.
 - **Lists** shows a block for each list, overdue to-dos first, then by due date, then the undated
   ones in the list's own order, each with a short due word such as **Fri**, and its time within the
@@ -637,9 +640,10 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   overdue**, so the day's own sections are on the first screen; **Show less** folds it again. It
   stays as you left it while you work on Today, whatever you check off. With nothing due today,
   or opened from the sidebar's Overdue, it starts unfolded.
-- A to-do timed earlier today stays in its part of the day, marked **Overdue** with its time, and
-  moves to Overdue at midnight. Under Overdue, a to-do shows its day alone, such as **Mon 23**,
-  or its month and day from another month, such as **Nov 25**.
+- A to-do timed earlier today stays in time order in its part of the day, with **9:00 has passed**.
+  It counts as overdue only from the start of the next local day, just like a date-only to-do.
+  Under Overdue, a to-do shows its day alone, such as **Mon 23**, or its month and day from another
+  month, such as **Nov 25**.
 - From about 1,150 px of room beside the rail, Overdue and Any Time share the first column and each
   part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
   the day show on every width, empty or not, each with its **Add item**, wherever a list can add

@@ -237,6 +237,22 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(opened.params.source.find('shopping').total).toBe(0);
   });
 
+  it('names a passed time without giving the result overdue status', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS,
+      pushed('t9', 'Take out the bins', { due: '2026-11-20T09:00:00Z' }),
+    ]);
+    await settle([card]);
+    const opened = await openSearch(card);
+    expect(found(opened, 'bins')).toEqual([
+      ['November 2026', [['Take out the bins', '9:00 has passed.|Chores']]],
+    ]);
+    const hit = opened.params.source.find('bins').groups[0].hits[0];
+    expect(hit.row.todo?.overdue).toBe(false);
+  });
+
   it('reads its words afresh once the language’s to-do strings arrive, not as it read them before', async () => {
     // A card that drew before its language file came in reads its to-dos in English until then.
     delete TODO_STRINGS.de;

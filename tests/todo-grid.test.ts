@@ -731,6 +731,19 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['1/1 +1 more']);
   });
 
+  it('names the first passed time without naming one list for a collapsed group', async () => {
+    vi.setSystemTime(new Date('2026-06-17T10:35:00Z'));
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [pushed('early', 'Feed the cat', { due: '2026-06-17T10:30:00Z' })],
+      [SHOPPING]: [pushed('later', 'Buy bread', { due: '2026-06-17T10:40:00Z' })],
+    };
+    const card = await mount();
+    const label = $(card, '.todo-grid-group')!.getAttribute('aria-label');
+    expect(label).toMatch(/^Feed the cat · 10:30 has passed\. · \+1 more/);
+    expect(label).not.toMatch(/Chores|Shopping/);
+  });
+
   it('opens a marker’s details, and the Day Panel from a collapsed marker or the mark', async () => {
     unlayOut = layOutGrid();
     const card = await mount();
@@ -1331,8 +1344,7 @@ describe('a press on a Grid pill or marker', () => {
 
   it('asks no band row for an entry a reopen brings until it is confirmed, so nothing moves', async () => {
     unlayOut = layOutGrid();
-    // Yesterday's, on a grid that starts then, so the entry on today counts it: a time passed
-    // today is overdue on its own marker and in no entry (backlog item 559).
+    // Yesterday's, on a grid that starts then, so the entry on today counts it once confirmed.
     const wipe = pushed('w', 'Wipe the counters', {
       due: '2026-06-16T08:30:00Z',
       status: 'completed',
@@ -1367,6 +1379,37 @@ describe('a press on a Grid pill or marker', () => {
     expect({ band: band(), top: topOf(marker()) }).toEqual(before);
     await push(card, CHORES, [{ ...wipe, status: 'needs_action' }, swim]);
     expect(pills(card)).toEqual(['3/1 1 overdue', '4/1 Pack the swim bag']);
+  });
+
+  it('marks a passed time in place without adding an overdue entry or toolbar dot', async () => {
+    vi.setSystemTime(new Date('2026-06-17T08:59:00Z'));
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [
+        pushed('early', 'Feed the cat', { due: '2026-06-17T09:00:00Z' }),
+        pushed('late', 'Walk the dog', { due: '2026-06-17T14:00:00Z' }),
+      ],
+      [SHOPPING]: [],
+    };
+    const card = await mount();
+    const markers = () => $$(card, '.todo-grid-marker');
+    const positions = () =>
+      markers().map((marker) => [text(marker.querySelector('.todo-grid-title')), topOf(marker)]);
+    const before = positions();
+    expect(before.map(([title]) => title)).toEqual(['Feed the cat', 'Walk the dog']);
+    expect($(card, '.todo-line-clock')).toBeNull();
+
+    vi.advanceTimersByTime(60_000);
+    await play(card, 100);
+
+    expect(positions()).toEqual(before);
+    const [early, late] = markers();
+    expect(early.getAttribute('aria-label')).toContain('9:00 has passed');
+    expect(early.querySelector('svg.todo-line-clock path')).not.toBeNull();
+    expect(early.classList.contains('todo-overdue')).toBe(false);
+    expect(late.querySelector('.todo-line-clock')).toBeNull();
+    expect(pills(card)).toEqual([]);
+    expect($(card, '.todos-button.overdue')).toBeNull();
   });
 
   it('holds the overdue part of today’s mark, unseen, until the check-off of its last one is confirmed', async () => {

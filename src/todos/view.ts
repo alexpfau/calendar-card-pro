@@ -845,7 +845,7 @@ export function createView(
     row.item.due.kind === 'none'
       ? ''
       : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
-          >${dueText(row.item.due, row.due, session.clock(), strings().overdue)}</bdi
+          >${dueText(row.item.due, row.due, session.clock(), strings())}</bdi
         >`;
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
@@ -874,11 +874,11 @@ export function createView(
   /**
    * Today (spec §7.4, backlog item 546), in sections (`today.ts`): Overdue, for earlier days; Any
    * Time, today's with no time; then Morning, Afternoon and Tonight, where a to-do timed earlier
-   * today stays, overdue there. Every section but Overdue ends with an add row wherever a list
-   * takes its to-dos: Any Time's with no time, a period's at its next time, or asking for one once
-   * it has no full hour left. A section is drawn with its rows or its add row, empty or not, in one
-   * column as in a column per period from a wide pane (`styles.ts`), so no section comes or goes
-   * as the clock passes 12:00 and 17:00 (backlog item 575).
+   * today stays, with its passed time noted. Every section but Overdue ends with an add row
+   * wherever a list takes its to-dos: Any Time's with no time, a period's at its next time, or
+   * asking for one once it has no full hour left. A section is drawn with its rows or its add row,
+   * empty or not, in one column as in a column per period from a wide pane (`styles.ts`), so no
+   * section comes or goes as the clock passes 12:00 and 17:00 (backlog item 575).
    */
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
@@ -935,7 +935,7 @@ export function createView(
       listMeta(
         model,
         row,
-        row.due.overdue && !row.done
+        row.due.timePassed || row.due.overdue
           ? dueMeta(row)
           : row.item.due.kind === 'datetime'
             ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
@@ -1099,7 +1099,7 @@ export function createView(
                 listMeta(
                   model,
                   row,
-                  row.due.overdue && !row.done
+                  row.due.timePassed || row.due.overdue
                     ? dueMeta(row)
                     : key.startsWith('month:')
                       ? html`<bdi

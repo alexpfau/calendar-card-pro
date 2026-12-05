@@ -15,9 +15,8 @@
  * comes before, and after every other.
  */
 
-import { type Due, dueState } from './due';
+import { dueState } from './due';
 import type { ListModel, Model, RowModel } from './model';
-import { daysFrom, dueDay } from './text';
 import type { CalendarEventData, TodoListConfig } from '../config/types';
 
 /** One to-do on a calendar day. */
@@ -67,7 +66,7 @@ export function dayKey(date: Date): string {
  * @param input - The model and the filter
  * @returns The lists
  */
-function shownLists(input: ProjectionInput): ListModel[] {
+function shownLists(input: Pick<ProjectionInput, 'model' | 'hidden'>): ListModel[] {
   return input.model.lists.filter((list) => list.available && !input.hidden.has(list.id));
 }
 
@@ -137,33 +136,19 @@ export function projectTodos(input: ProjectionInput): Map<string, DayTodo[]> {
 }
 
 /**
- * Whether an open to-do is overdue from an earlier day: what "Overdue" means on every to-do
- * surface (backlog item 559). One timed earlier today is overdue on its own row, on today, and is
- * none of the overdue entry's, whose peek is the sidebar's Overdue section, holding earlier days.
- *
- * @param due - Its due
- * @param now - The moment
- * @returns Whether it is
- */
-function overdueBefore(due: Due, now: number): boolean {
-  const day = dueDay(due);
-  return !!day && dueState(due, true, now).overdue && daysFrom(day, now) < 0;
-}
-
-/**
- * The overdue entry's number: open to-dos overdue from an earlier day in the shown lists, whether
+ * The overdue entry's rows: open to-dos due on earlier days in the shown lists, whether
  * or not their list shows on calendar days (spec §3.6, §4.1).
  *
  * @param input - The model and the filter
- * @returns The number
+ * @returns The rows, before sorting for display
  */
+export function overdueRows(input: Pick<ProjectionInput, 'model' | 'hidden'>): RowModel[] {
+  return shownLists(input).flatMap((list) => list.rows.filter((row) => row.due.overdue));
+}
+
+/** The calendar badge counts exactly the rows its panel opens. */
 export function overdueCount(input: ProjectionInput): number {
-  const { now } = input.model;
-  return shownLists(input).reduce(
-    (sum, list) =>
-      sum + list.rows.filter((row) => !row.done && overdueBefore(row.item.due, now)).length,
-    0,
-  );
+  return overdueRows(input).length;
 }
 
 /**
@@ -178,7 +163,7 @@ export function settledOverdueCount(input: ProjectionInput): number {
   return shownLists(input).reduce(
     (sum, list) =>
       sum +
-      list.rows.filter((row) => row.item.state !== 'completed' && overdueBefore(row.item.due, now))
+      list.rows.filter((row) => dueState(row.item.due, row.item.state !== 'completed', now).overdue)
         .length,
     0,
   );

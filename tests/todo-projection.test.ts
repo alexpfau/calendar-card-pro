@@ -890,7 +890,7 @@ describe('a timed to-do’s time on a List or Columns day', () => {
   beforeEach(() => {
     lists[CHORES] = [
       ...CHORE_ITEMS,
-      // Overdue since 08:00 today.
+      // Its time passed today without putting it in Overdue.
       pushed('late', 'Feed the cat', { due: '2026-06-17T08:00:00Z' }),
     ];
   });
@@ -902,14 +902,14 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(
         metaOf(card, 'Take out the recycling')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
       ).not.toBeNull();
-      // time_two_digit_hours is off, as events write "8:00". Overdue, the overdue mark takes the
-      // clock's place, and the word is the row's name's (backlog item 553).
-      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00');
-      expect(metaOf(card, 'Feed the cat')!.querySelector('ha-icon')).toBeNull();
+      expect(text(metaOf(card, 'Feed the cat'))).toBe('8:00 has passed.');
+      expect(
+        metaOf(card, 'Feed the cat')!.querySelector('ha-icon[icon="mdi:clock-outline"]'),
+      ).not.toBeNull();
       card.remove();
     }
     const padded = await mount({ view: 'list', days_to_show: 2, time_two_digit_hours: true });
-    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00');
+    expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
     expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('6:00 PM');
@@ -927,20 +927,9 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       )!;
       // Its .time and what it holds, down to the time's text, as the event's (backlog item 520).
       expect(timeShape(metaOf(card, 'Take out the recycling'))).toEqual(timeShape(football));
-      // Overdue, the overdue mark where the event's clock is, or before its time where the time
-      // is beside the title and the event draws no clock (backlog item 553).
-      const shape = timeShape(football);
-      const clock = shape.findIndex((line) => line.trim().startsWith('ha-icon'));
-      const mark = ['    svg.todo-overdue-glyph', '      path'];
-      expect(timeShape(metaOf(card, 'Feed the cat'))).toEqual(
-        clock < 0
-          ? [...shape.slice(0, 2), ...mark, ...shape.slice(2)]
-          : [...shape.slice(0, clock), ...mark, ...shape.slice(clock + 1)],
-      );
       const late = metaOf(card, 'Feed the cat')!;
-      expect(late.querySelector('.todo-overdue-glyph')!.getAttribute('aria-hidden')).toBe('true');
-      // The row is the box's only child, as an event's is its time-location's first.
-      expect([...late.children].map((child) => child.className)).toEqual(['time']);
+      expect(timeShape(late)).toEqual(timeShape(football));
+      expect(late.querySelector('.todo-overdue-glyph')).toBeNull();
       card.remove();
     }
   });
@@ -955,15 +944,16 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(detailsOf(card, 'Call the dentist').querySelector('.todo-meta')).toBeNull();
   });
 
-  it('shows no time under show_time: false, as events show none, and keeps the overdue mark', async () => {
+  it('hides a passed time with show_time: false, retaining the status in the description', async () => {
     const card = await mount({ view: 'list', days_to_show: 2, show_time: false });
     expect(metaOf(card, 'Take out the recycling')).toBeNull();
-    expect(text(metaOf(card, 'Feed the cat'))).toBe('');
-    expect(metaOf(card, 'Feed the cat')!.querySelector('.todo-overdue-glyph')).not.toBeNull();
-    expect(metaOf(card, 'Feed the cat')!.querySelector('ha-icon')).toBeNull();
-    // The word is the check's name's.
+    expect(metaOf(card, 'Feed the cat')).toBeNull();
     const cell = detailsOf(card, 'Feed the cat').closest('.todo-cell')!;
-    expect(cell.querySelector('[aria-label="Feed the cat, Overdue"]')).not.toBeNull();
+    expect(cell.querySelector('[aria-label="Feed the cat, Overdue"]')).toBeNull();
+    const passed = detailsOf(card, 'Feed the cat').getAttribute('aria-describedby')!;
+    expect(text(card.shadowRoot!.getElementById(passed.split(' ')[1])!)).toContain(
+      '8:00 has passed',
+    );
     // Its description still says when it is due.
     const about = detailsOf(card, 'Take out the recycling').getAttribute('aria-describedby')!;
     expect(text(card.shadowRoot!.getElementById(about.split(' ')[1])!)).toContain('18:00');
@@ -1006,9 +996,15 @@ describe('a timed to-do’s time on a List or Columns day', () => {
       expect(placeOf(card, 'Call the dentist')).toEqual([]);
       card.remove();
     }
-    // No time shown, a timed one's line is the mark alone too; done, it has none.
-    const hidden = await mount({ view: 'list', days_to_show: 2, show_time: false });
-    expect(placeOf(hidden, 'Feed the cat')).toEqual(alone);
+    const hidden = await mount({
+      view: 'list',
+      start_date: '2026-06-16',
+      days_to_show: 3,
+      show_past_events: true,
+      show_time: false,
+    });
+    expect(placeOf(hidden, 'Water the plants')).toEqual(alone);
+    expect(placeOf(hidden, 'Feed the cat')).toEqual([]);
     expect(placeOf(hidden, 'Empty the dishwasher')).toEqual([]);
     hidden.remove();
     // Where times sit beside the title, a time with the mark is not the mark alone.
@@ -1090,16 +1086,19 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     expect(placeOf(tuesday, 'Water the plants')).toEqual(alone);
     wide.remove();
     document.body.replaceChildren();
-    // Today's Day List, and the staged copy it is fitted from: a time shown beside the title with
-    // its mark, and the mark alone where no time is shown.
-    for (const [config, late] of [
-      [{}, ['todo-time-beside']],
-      [{ show_time: false }, alone],
+    // Today's Day List and the staged copy it fits from: the passed time stays beside the title,
+    // but hiding the time leaves no overdue mark behind.
+    for (const [config, meta] of [
+      [{}, '8:00 has passed.'],
+      [{ show_time: false }, ''],
     ] as const) {
       const narrow = await mount({ view: 'month', ...config }, 375);
       for (const list of ['.month-day-list', '.month-day-list-probe']) {
-        expect(placeOf($(narrow, list)!, 'Feed the cat')).toEqual(late);
-        expect(placeOf($(narrow, list)!, 'Take out the recycling')).not.toContain('todo-mark-only');
+        const root = $(narrow, list)!;
+        const feed = cellOf(root, 'Feed the cat');
+        expect(placeOf(root, 'Feed the cat')).toEqual(['todo-time-beside']);
+        expect(text(feed.querySelector('.todo-meta'))).toBe(meta);
+        expect(placeOf(root, 'Take out the recycling')).not.toContain('todo-mark-only');
       }
       narrow.remove();
       document.body.replaceChildren();
@@ -2300,8 +2299,7 @@ describe('a wide month’s lines as a status changes', () => {
     await play(card);
     return card;
   };
-  // Yesterday's, so the entry on today counts it: a time passed today is overdue on its own row and
-  // in no entry (backlog item 559). Its line is Tuesday's.
+  // Yesterday's, so the entry on today counts it. Its line is Tuesday's.
   const FEED = pushed('x', 'Feed the cat', { due: '2026-06-16T09:00:00Z' });
   /** Pushes a snapshot and lets the card draw it, within a window still open. */
   const pushNow = async (card: Card, items: unknown[]) => {
@@ -2471,8 +2469,7 @@ describe('a wide month’s lines as a status changes', () => {
   });
 
   it('gives the entry midnight brings a track, as time’s always has (559)', async () => {
-    // A to-do due today becomes yesterday's at midnight, the one way time brings an entry now:
-    // one timed earlier today is overdue on its own line and in no entry.
+    // Both the date-only and the timed to-do become overdue at the start of the next day.
     vi.setSystemTime(new Date('2026-06-17T23:00:00Z'));
     const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17' }), WALK]);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
@@ -2482,13 +2479,22 @@ describe('a wide month’s lines as a status changes', () => {
     expect(linesOn(card, '2026-06-18')).toEqual(['2 overdue@7']);
   });
 
-  it('brings no entry for a to-do that falls due today, only its own overdue line (559)', async () => {
-    const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17T10:30:00Z' }), WALK]);
+  it('adds a clock and its wording at 9:00 without moving the line or changing any count', async () => {
+    vi.setSystemTime(new Date('2026-06-17T08:59:00Z'));
+    const card = await setUp([pushed('x', 'Feed the cat', { due: '2026-06-17T09:00:00Z' }), WALK]);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
-    vi.advanceTimersByTime(45 * 60_000);
+    expect(lineOf(card, 'Feed the cat').querySelector('.todo-line-clock')).toBeNull();
+    expect($(card, '.todos-button.overdue')).toBeNull();
+    await vi.advanceTimersByTimeAsync(new Date('2026-06-17T09:00:00Z').getTime() - Date.now());
     await play(card);
     expect(today(card)).toEqual(['Feed the cat@5', 'Walk the dog@6']);
-    expect(lineOf(card, 'Feed the cat').classList.contains('todo-overdue')).toBe(true);
+    const line = lineOf(card, 'Feed the cat');
+    const clock = line.querySelector('.todo-line-ring + svg.todo-line-clock');
+    expect(clock?.getAttribute('aria-hidden')).toBe('true');
+    expect(clock?.querySelector('path')?.getAttribute('d')).toBeTruthy();
+    expect(line.getAttribute('aria-label')).toContain('9:00 has passed');
+    expect(line.classList.contains('todo-overdue')).toBe(false);
+    expect($(card, '.todos-button.overdue')).toBeNull();
   });
 });
 
@@ -2675,9 +2681,6 @@ describe('the overdue entry', () => {
   });
 
   it('counts only earlier days, as Overdue means on every to-do surface (559)', async () => {
-    // A to-do timed earlier today is overdue on its own row, on today, and the entry, whose peek
-    // is the sidebar's Overdue section, holding earlier days alone, does not count it: it would
-    // open on a row that is not there.
     lists = {
       [CHORES]: [pushed('c8', 'Feed the cat', { due: '2026-06-17T08:00:00Z' })],
       [SHOPPING]: [],
@@ -2687,13 +2690,22 @@ describe('the overdue entry', () => {
       1200,
     );
     expect($(card, '.todo-entry')).toBeNull();
-    expect($(card, '.todo-cell .todo-row.todo-overdue')).not.toBeNull();
-    // An earlier day's to-do brings it back, counting that one alone.
+    expect(text($(card, '.todo-cell .todo-meta'))).toContain('8:00 has passed');
+    expect($(card, '.todo-cell .todo-row.todo-overdue')).toBeNull();
+    expect($(card, '.todos-button.overdue')).toBeNull();
+    // Earlier days bring the badge back, and it opens exactly the two rows it counts.
     await push(card, CHORES, [
       pushed('c8', 'Feed the cat', { due: '2026-06-17T08:00:00Z' }),
       pushed('c4', 'Water the plants', { due: '2026-06-16' }),
+      pushed('c5', 'Return the books', { due: '2026-06-16T18:00:00Z' }),
+      pushed('c9', 'Pick up Ben', { due: '2026-06-17T15:00:00Z' }),
     ]);
-    expect(text($(card, '.todo-entry-words'))).toBe('1 overdue');
+    expect(text($(card, '.todo-entry-words'))).toBe('2 overdue');
+    expect($(card, '.todos-button')?.getAttribute('aria-label')).toContain('2 overdue');
+    await press(card);
+    expect(peekRows()).toEqual(['Water the plants', 'Return the books']);
+    expect(text(panelRoot()!.querySelector('#day-panel-day'))).toBe('Overdue');
+    expect(text(panelRoot()!.querySelector('.todo-visually-hidden'))).toContain('2 to-dos');
   });
 
   it('opens the same peek from Month’s mark and the Day List’s entry (602)', async () => {
@@ -2713,6 +2725,37 @@ describe('the overdue entry', () => {
       card.remove();
       document.body.replaceChildren();
     }
+  });
+
+  it('keeps the badge at two while its peek still holds a checked row', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 }, 1200);
+    vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS').mockImplementation(
+      (message) =>
+        (message as { service?: string }).service === 'update_item'
+          ? Promise.resolve(null)
+          : new Promise(() => {}),
+    );
+    await press(card);
+    const count = () => text($(card, '.todo-entry-words'));
+    const heading = () => text(panelRoot()!.querySelector('.todo-visually-hidden'));
+    const ring = panelRoot()!.querySelector<HTMLInputElement>('.todo-peek input.todo-ring')!;
+    expect([count(), heading()]).toEqual(['2 overdue', '2 to-dos']);
+
+    ring.focus();
+    ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+    ring.click();
+    await play(card);
+
+    expect(ring.checked).toBe(true);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    expect([count(), heading()]).toEqual(['2 overdue', '2 to-dos']);
+
+    ring.blur();
+    await play(card, TODO_GRACE_MS + 100);
+    await push(card, SHOPPING, [pushed('s1', 'Milk', { due: '2026-06-15', status: 'completed' })]);
+
+    expect(peekRows()).toEqual(['Water the plants']);
+    expect([count(), heading()]).toEqual(['1 overdue', '1 to-do']);
   });
 
   it.each([

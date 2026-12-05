@@ -135,6 +135,13 @@ language when no country is set. The betas took it from the card's language, so 
 disagree, as in an Israeli home running Home Assistant in German, it now picks another day. Set
 the country under **Settings → System → Home information** if your weekend comes out wrong.
 
+### Overdue Counts Earlier Days Only
+
+If you tried a v7 beta: a [to-do](/features/todos#today-in-sections) due earlier today no longer
+lights the sidebar button's overdue dot or adds to overdue counts. It stays in Today with
+**9:00 has passed** and becomes overdue at the start of the next local day. v6.2 did not show
+to-dos.
+
 ### Going Back to v6.2
 
 v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for

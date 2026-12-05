@@ -25,9 +25,11 @@ export const NO_DUE: Due = Object.freeze({ kind: 'none' });
 export interface DueState {
   /** The local day it falls on, as `YYYY-MM-DD`; absent when undated. */
   readonly dayKey?: string;
-  /** Open, and past its day (a date) or its instant (a datetime). */
+  /** Open, and due on an earlier local day. */
   readonly overdue: boolean;
-  /** Open, on today's date, and not overdue. */
+  /** Open, timed today, and at or past its due instant. */
+  readonly timePassed: boolean;
+  /** Open, on today's date. */
   readonly dueToday: boolean;
   /** Open, on one of the seven days after today. */
   readonly dueSoon: boolean;
@@ -106,10 +108,8 @@ function dueDate(due: Due): readonly [number, number, number] | null {
 }
 
 /**
- * What a due means at a moment (spec §3.2): a date-only due is overdue from the local midnight
- * after its day, or that day's first moment where it has no midnight; a timed one from its
- * instant, earlier today included. Due today is today's date and not overdue; due soon is one of
- * the next seven days. A completed item is none of the three.
+ * An open due is overdue from the first moment of the day after its local date, timed or not.
+ * A time passed today stays due today. Due soon is one of the next seven days.
  *
  * @param due - The due
  * @param open - Whether the item is open; a "no status" item counts as open
@@ -118,16 +118,20 @@ function dueDate(due: Due): readonly [number, number, number] | null {
  */
 export function dueState(due: Due, open: boolean, now: number): DueState {
   const date = dueDate(due);
-  if (!date) return { overdue: false, dueToday: false, dueSoon: false };
+  if (!date) return { overdue: false, timePassed: false, dueToday: false, dueSoon: false };
   const [y, m, d] = date;
   const dayKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  if (!open) return { dayKey, overdue: false, dueToday: false, dueSoon: false };
-  const overdue =
-    due.kind === 'datetime' ? now >= due.at : now >= new Date(y, m - 1, d + 1).getTime();
+  if (!open) return { dayKey, overdue: false, timePassed: false, dueToday: false, dueSoon: false };
   const today = new Date(now);
   const days =
     civilDay(y, m, d) - civilDay(today.getFullYear(), today.getMonth() + 1, today.getDate());
-  return { dayKey, overdue, dueToday: days === 0 && !overdue, dueSoon: days >= 1 && days <= 7 };
+  return {
+    dayKey,
+    overdue: days < 0,
+    timePassed: days === 0 && due.kind === 'datetime' && now >= due.at,
+    dueToday: days === 0,
+    dueSoon: days >= 1 && days <= 7,
+  };
 }
 
 /** The longest delay `setTimeout` keeps; a longer one fires at once. */

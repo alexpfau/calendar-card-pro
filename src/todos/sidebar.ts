@@ -1329,7 +1329,7 @@ export function createSidebar(
       row.item.due,
       row.due,
       session.clock(),
-      strings().overdue,
+      strings(),
       !!readings && readings.width < COMPACT_BELOW,
       withDate,
     );

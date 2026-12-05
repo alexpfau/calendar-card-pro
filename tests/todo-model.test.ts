@@ -144,8 +144,8 @@ describe('the rail’s counts', () => {
     expect(counts).toEqual({
       today: 3,
       overdue: true,
-      overdueCount: 2,
-      dueToday: 1,
+      overdueCount: 1,
+      dueToday: 2,
       scheduled: 4,
       all: 5,
     });

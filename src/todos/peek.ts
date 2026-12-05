@@ -133,17 +133,11 @@ export function peekWords(session: Session): PeekWords {
         >${day ? weekdayDay(day, clock.language, clock.now) : ''}</bdi
       >`;
     } else if (key === 'today' || tomorrow) {
-      // A time passed today says so under Today, in the overdue ink, as a period of the To-dos
-      // view's Today says it: "Overdue, 14:00" (backlog item 559). Not by ink alone.
-      word = row.due.overdue
-        ? html`<bdi class="todo-overdue-word"
-            >${dueText(due, row.due, clock, strings().overdue)}</bdi
-          >`
-        : time
-          ? html`<bdi>${time}</bdi>`
-          : '';
+      word = time
+        ? html`<bdi>${key === 'today' ? dueText(due, row.due, clock, strings()) : time}</bdi>`
+        : '';
     } else {
-      word = html`<bdi>${dueText(due, row.due, clock, strings().overdue)}</bdi>`;
+      word = html`<bdi>${dueText(due, row.due, clock, strings())}</bdi>`;
     }
     return word
       ? html`<bdi dir="auto">${name}</bdi> · ${word}`
@@ -267,6 +261,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   };
   // The lists the filter shows, which the peek's rows and counts follow (backlog item 670).
   const live = () => (list ? session.shown().lists.find((each) => each.id === list.id) : undefined);
+  const currentRows = (model: Model) => keys.map((each) => findRow(model, each));
   const route = spec.route;
   return {
     title: () => live()?.name ?? (list ? list.name : sectionWord(key, tomorrow)),
@@ -295,7 +290,9 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         ? at.available
           ? at.openCount
           : 0
-        : (todayBlocks(now.lists, now.now).find((each) => each.key === key)?.count ?? 0);
+        : key === 'overdue'
+          ? currentRows(now).filter((row) => !leftPeek(row)).length
+          : (todayBlocks(now.lists, now.now).find((each) => each.key === key)?.count ?? 0);
       const said = [
         countText(s.todoCount, language, count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
@@ -311,7 +308,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       // A row completed here leaves once Home Assistant's list shows it done; one completed
       // elsewhere leaves at once, and a deleted one is gone (`leftPeek`). One whose list the filter
       // hides leaves too (backlog item 670).
-      const found = keys.map((each) => findRow(now, each));
+      const found = currentRows(now);
       for (const row of found) if (row) listOf.set(row.key, row.listId);
       const rows = found.filter((row): row is RowModel => !leftPeek(row));
       // Every row it still held hidden, by the filter or by the viewer's conditions, which take its
@@ -334,7 +331,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
           ? row.item.due.kind === 'none'
             ? ''
             : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
-                >${dueText(row.item.due, row.due, clock, strings().overdue)}</bdi
+                >${dueText(row.item.due, row.due, clock, strings())}</bdi
               >`
           : todayMeta(now, row, key, tomorrow);
       return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>

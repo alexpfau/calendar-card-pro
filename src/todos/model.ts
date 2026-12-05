@@ -228,8 +228,6 @@ export function byDue(a: RowModel, b: RowModel): number {
  */
 function compareDue(a: RowModel, aDue: DueState, b: RowModel, bDue: DueState): number {
   const [x, y] = [dueRank(a), dueRank(b)];
-  // Overdue before anything that is not, so a time already passed today comes before the day's
-  // date-only to-dos (spec §6.4).
   const late = Number(bDue.overdue) - Number(aDue.overdue);
   return (
     late || x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex

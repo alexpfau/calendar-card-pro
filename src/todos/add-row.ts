@@ -628,7 +628,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const clock = session.clock();
     const state = dueState(due, true, clock.now);
     if (state.overdue) {
-      return { text: dueText(due, state, clock, session.strings().overdue), overdue: true };
+      return { text: dueText(due, state, clock, session.strings()), overdue: true };
     }
     const day = new Date(y, m - 1, d);
     const days = daysFrom(day, clock.now);
@@ -1228,7 +1228,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             rowKey,
             'time',
             time
-              ? `todo-picker is-set${stale === 'time' ? ' todo-overdue' : ''}`
+              ? `todo-picker is-set${stale === 'time' ? ' is-error' : ''}`
               : error
                 ? 'todo-picker is-error'
                 : 'todo-picker',
@@ -1359,7 +1359,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
       };
     }
     const due = dueFrom(draft.due, list);
-    if (due?.kind !== 'datetime' || draft.timeChosen || !dueState(due, true, clock.now).overdue) {
+    if (
+      due?.kind !== 'datetime' ||
+      draft.timeChosen ||
+      !dueState(due, true, clock.now).timePassed
+    ) {
       return undefined;
     }
     return { kind: 'time', text: fill(s.timePassed, { when: timeText(due.at, clock) }) };
@@ -1374,7 +1378,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ? (() => {
             const clock = session.clock();
             const state = dueState(due, true, clock.now);
-            return { text: dueText(due, state, clock, s.overdue), overdue: state.overdue };
+            return { text: dueText(due, state, clock, s), overdue: state.overdue };
           })()
         : undefined;
     const status =

@@ -131,17 +131,38 @@ describe(`due under ${ZONE}`, () => {
       expect([text, parseDue(text)]).toEqual([text, { kind: 'datetime', at }]);
   });
 
-  it('makes a timed due overdue from its instant, earlier today included', () => {
+  it('marks a missed time at its instant but waits until the next local day to count it overdue', () => {
     const at = Date.UTC(2026, 10, 26, 8);
     const due = parseDue('2026-11-26T09:00:00+01:00');
-    expect(dueState(due, true, at - 1)).toMatchObject({ dayKey: local(at).date, overdue: false });
-    expect(dueState(due, true, at)).toMatchObject({ overdue: true, dueToday: false });
+    expect(dueState(due, true, at - 1)).toMatchObject({
+      dayKey: local(at).date,
+      overdue: false,
+      timePassed: false,
+      dueToday: true,
+    });
+    expect(dueState(due, true, at)).toMatchObject({
+      overdue: false,
+      timePassed: true,
+      dueToday: true,
+    });
+  });
+
+  it.each(DAYS)('turns a missed time on %s into a carryover at the next local day', (date) => {
+    const due = parseDue(`${date}T09:00`);
+    const next = firstMoment(plusDays(date, 1));
+    expect(dueState(due, true, next - 1)).toMatchObject({ overdue: false, timePassed: true });
+    expect(dueState(due, true, next)).toMatchObject({
+      overdue: true,
+      timePassed: false,
+      dueToday: false,
+    });
   });
 
   it('gives a completed item its day and no flag', () => {
     expect(dueState(parseDue('2026-11-20'), false, firstMoment('2026-11-25'))).toEqual({
       dayKey: '2026-11-20',
       overdue: false,
+      timePassed: false,
       dueToday: false,
       dueSoon: false,
     });

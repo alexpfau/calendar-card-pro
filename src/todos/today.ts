@@ -5,8 +5,8 @@
  *
  * The periods are the wall clock's: Morning before 12:00, Afternoon from 12:00, Tonight from 17:00,
  * read from a due's local hour, so a day with a clock change keeps them. Overdue holds earlier
- * days alone: a to-do timed earlier today stays in its period, overdue there by `due.ts`, and
- * moves to Overdue at midnight with the rest of the day.
+ * days alone: a to-do timed earlier today stays in its period and moves to Overdue when the next
+ * local day begins.
  */
 
 import { type Kept, type Model, type RowModel, todayRows } from './model';
@@ -109,8 +109,7 @@ export function untilNextHour(now: number): number {
 
 /**
  * Today's rows by section (backlog item 546): Today's rows (`todayRows`), those of an earlier day
- * under Overdue, today's with no time under Any Time, and today's timed ones in their period,
- * overdue or not.
+ * under Overdue, today's with no time under Any Time, and today's timed ones in their period.
  *
  * @param model - The model
  * @param kept - Rows kept in place
@@ -118,20 +117,16 @@ export function untilNextHour(now: number): number {
  */
 export function todaySections(model: Model, kept: Kept): TodaySections {
   const { overdue, today } = todayRows(model, kept);
-  const now = new Date(model.now);
-  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const sections: TodaySections = {
-    overdue: [],
+    overdue,
     anyTime: [],
     morning: [],
     afternoon: [],
     tonight: [],
   };
-  // Overdue rows first, so a period holds those whose time passed before the rest, in time order.
-  for (const row of [...overdue, ...today]) {
+  for (const row of today) {
     const due = row.item.due;
-    if (!row.due.dayKey || row.due.dayKey < todayKey) sections.overdue.push(row);
-    else if (due.kind === 'datetime') sections[periodOf(due.at)].push(row);
+    if (due.kind === 'datetime') sections[periodOf(due.at)].push(row);
     else sections.anyTime.push(row);
   }
   return sections;

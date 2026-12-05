@@ -14,7 +14,7 @@ import type { ChildPart } from 'lit/directive.js';
 
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
-import { type Due, NO_DUE, timeFieldStep } from './due';
+import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import type { TodoKit } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import {
@@ -29,7 +29,7 @@ import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedText, dueLong, fill } from './text';
+import { completedText, dueLong, fill, relativeDay, timePassedText } from './text';
 import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -1042,12 +1042,17 @@ export function itemSession(
               datetime: completedText(item.completedAt, clock),
             })
           : strings.completed;
-      const dueWords =
-        (settledMove && submitted
-          ? dueLong(submitted.due, clock)
+      const shownDue =
+        settledMove && submitted
+          ? submitted.due
           : target
-            ? dueLong(moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE, clock)
-            : dueLong(item.due, clock)) || strings.noDate;
+            ? (moveDue ?? dueFrom({ ...dueDraft, timeOn: false }, target) ?? NO_DUE)
+            : item.due;
+      const shownState = dueState(shownDue, !row.done, clock.now);
+      const passed = timePassedText(shownDue, shownState, clock, strings.timePassed);
+      const dueWords = passed
+        ? `${relativeDay(clock.language, 0)} · ${passed}`
+        : dueLong(shownDue, clock) || strings.noDate;
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
@@ -1130,13 +1135,13 @@ export function itemSession(
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}</span
                         >
-                        <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
                       </button>`
                     : html`<div class="cell todo-due-summary">
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
                         >
-                        <span class=${row.due.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
                       </div>`
             }
           </div>
