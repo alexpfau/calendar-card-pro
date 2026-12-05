@@ -750,7 +750,9 @@ All three builds also collapse the indentation in every `css` template in `src/`
 (`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
 constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
 a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
-are not touched, because whitespace beside a text node there is part of its snapshots. One
+lose only the indentation inside their tags, between attributes and outside quotes, which never
+reaches the DOM; whitespace beside a text node there is part of its snapshots and is kept.
+`tests/card-template-whitespace.test.ts` parses every template in `src/` both ways. One
 thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
 `cssText` in a built card reads as one line where the source has several.
 

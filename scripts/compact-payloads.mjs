@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { SUBSTITUTIONS, deriveEnGb } from './en-gb.mjs';
+
 export const EDITOR_TRANSLATION_GLOB = '**/src/rendering/editor/translations/*.json';
 const DECODER_ID = '\0compact-editor-strings:decoder';
 const RELATIVE_KEYS = [
@@ -375,6 +377,35 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
   });
 }
 
+/**
+ * British English as the editor build emits it: the en-GB derivation run over the English strings
+ * the editor already holds, rather than a vector with a slot for every key. Only the substitutions
+ * that change one of today's strings are written, longest first as `britishise` applies them, and
+ * the build fails unless that reproduces `deriveEnGb` over the whole list. `en-GB.json` stays the
+ * authoring record, which `check:i18n` holds to the same derivation.
+ *
+ * @param entries - The English strings, by key
+ * @param stringsPath - `strings.ts`, which the emitted module imports `EDITOR_STRINGS` from
+ * @param id - The JSON file, for a failure
+ * @returns The module's source
+ */
+export function britishDerivationSource(entries, stringsPath, id) {
+  const values = [...entries.values()];
+  const rules = [...SUBSTITUTIONS]
+    .sort((a, b) => b[0].length - a[0].length)
+    .filter(([us]) => values.some((value) => new RegExp(`\\b${us}\\b`, 'i').test(value)));
+  const derive =
+    `s=>{const r=${JSON.stringify(rules)},o={};for(const k in s){let v=s[k];` +
+    'for(const[u,b]of r)v=v.replace(RegExp("\\\\b"+u+"\\\\b","gi"),m=>m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
+    'if(v!==s[k])o[k]=v}return o}';
+  const strings = Object.fromEntries(entries);
+  const emitted = new Function(`return ${derive}`)()(strings);
+  if (JSON.stringify(emitted) !== JSON.stringify(deriveEnGb(strings))) {
+    fail(id, 'The emitted British derivation differs from deriveEnGb');
+  }
+  return `import{EDITOR_STRINGS as s}from${JSON.stringify(stringsPath)};export default(${derive})(s);`;
+}
+
 /** Compact emitted payloads only; the on-disk English and JSON remain authoring sources. */
 export function compactEditorStrings(root = process.cwd()) {
   const absoluteRoot = path.resolve(root);
@@ -422,6 +453,10 @@ export function compactEditorStrings(root = process.cwd()) {
             code.slice(current.object.end),
           map: null,
         };
+      }
+      if (BUILT_IN_EDITOR_LANGUAGES.includes(path.basename(id, '.json'))) {
+        parseEditorTranslation(code, english.keys, id);
+        return { code: britishDerivationSource(english.entries, stringsPath, id), map: null };
       }
       return {
         code: `${prefix}export default ${binding}(${JSON.stringify(parseEditorTranslation(code, english.keys, id))});`,

@@ -365,7 +365,8 @@ was given, and the card finds its language file and `todos.js` the same way
 ### Editor Languages
 
 US English lives in `strings.ts` and British English, a delta of a few dozen spellings, is built
-into the editor (`translations/held.ts`). Every other translation is written by the build into a
+into the editor (`translations/held.ts`), as the substitutions from `scripts/en-gb.mjs` that change
+a string today, run over the English strings when the editor loads (`britishDerivationSource`). Every other translation is written by the build into a
 file of its own (`emitEditorLanguages`): the version, a fingerprint of the English keys and one
 value per key, in the order the editor rebuilds its keys in. The editor reads it by position and
 refuses a file from another version or for other keys. Opening the editor in German downloads the
@@ -487,8 +488,9 @@ authored translations, browser requirements and the two-file layout unchanged.
   inside the editor; every other language's vector is its own file (see _Editor Languages_).
 - **Editor and to-do templates.** In files under `src/rendering/editor/` and `src/todos/` only, a
   run of ASCII whitespace spanning a line break in an `html` template becomes one space, outside
-  quoted attributes and comments. The card's `html` templates keep their whitespace, which its
-  list-view snapshots depend on. The one place the collapse would change what is drawn, such a
+  quoted attributes and comments. The card's `html` templates keep the whitespace beside their
+  text, which its list-view snapshots depend on, and lose only a run inside a tag, between its
+  attributes, which never reaches the DOM. The one place the collapse would change what is drawn, such a
   run inside an element a stylesheet in `src/` draws under a preserving `white-space`, or a
   `<textarea>` or `<pre>`, fails the build.
 - **Stylesheets.** In every `css` template in `src/`, in all three builds, such a run goes beside a
