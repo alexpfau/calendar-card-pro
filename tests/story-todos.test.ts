@@ -56,44 +56,47 @@ it('keeps story calendars, to-do lists, and display options in their own blocks'
   });
 });
 
-it('mounts a story with calendar events and subscribed to-dos in their lanes', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(FROZEN_NOW);
-  const { config } = parseGuideCard(YAML, 'Family Hub test fixture');
-  const requests: string[] = [];
-  const card = await mountStory(config, {
-    payload: {
-      'calendar.anna': [
-        {
-          summary: 'School concert',
-          start: { dateTime: '2026-06-17T18:00:00Z' },
-          end: { dateTime: '2026-06-17T19:00:00Z' },
-        },
-      ],
-    },
-    todoItems: {
-      'todo.anna': [pushed('a1', 'Pack the music folder', { due: '2026-06-17' })],
-      'todo.ben': [pushed('b1', 'Bring the camera', { due: '2026-06-17' })],
-      'todo.household': [
-        pushed('h1', 'Water the plants', { due: '2026-06-17' }),
-        pushed('h2', 'Fold the towels', { due: '2026-06-17', status: 'completed' }),
-      ],
-      'todo.shopping': [pushed('s1', 'Buy apples', { due: '2026-06-17' })],
-    },
-    requests,
-  });
+it(
+  'mounts a story with calendar events and subscribed to-dos in their lanes',
+  { timeout: 10_000 },
+  async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(FROZEN_NOW);
+    const { config } = parseGuideCard(YAML, 'Family Hub test fixture');
+    const requests: string[] = [];
+    const card = await mountStory(config, {
+      payload: {
+        'calendar.anna': [
+          {
+            summary: 'School concert',
+            start: { dateTime: '2026-06-17T18:00:00Z' },
+            end: { dateTime: '2026-06-17T19:00:00Z' },
+          },
+        ],
+      },
+      todoItems: {
+        'todo.anna': [pushed('a1', 'Pack the music folder', { due: '2026-06-17' })],
+        'todo.ben': [pushed('b1', 'Bring the camera', { due: '2026-06-17' })],
+        'todo.household': [
+          pushed('h1', 'Water the plants', { due: '2026-06-17' }),
+          pushed('h2', 'Fold the towels', { due: '2026-06-17', status: 'completed' }),
+        ],
+        'todo.shopping': [pushed('s1', 'Buy apples', { due: '2026-06-17' })],
+      },
+      requests,
+    });
 
-  const root = shadow(card);
-  expect(requests.some((path) => path.startsWith('calendars/calendar.anna?'))).toBe(true);
-  expect(text(root.querySelector('.event-title'))).toBe('School concert');
-  const tasks = [...root.querySelectorAll('.todo-cell .todo-title')].map((title) => ({
-    title: text(title),
-    lane: title.closest('.lane-cell')?.getAttribute('data-lane'),
-    day: title.closest('.lane-day')?.querySelector('[id^="calendar-card-day-"]')?.id,
-  }));
-  expect(tasks).toHaveLength(3);
-  expect(tasks).toEqual(
-    expect.arrayContaining([
+    const root = shadow(card);
+    expect(requests.some((path) => path.startsWith('calendars/calendar.anna?'))).toBe(true);
+    expect(text(root.querySelector('.event-title'))).toBe('School concert');
+    // The first paint can finish before the to-do module loads and the lists push their snapshots.
+    const readTasks = () =>
+      [...root.querySelectorAll('.todo-cell .todo-title')].map((title) => ({
+        title: text(title),
+        lane: title.closest('.lane-cell')?.getAttribute('data-lane'),
+        day: title.closest('.lane-day')?.querySelector('[id^="calendar-card-day-"]')?.id,
+      }));
+    const expected = expect.arrayContaining([
       {
         title: 'Pack the music folder',
         lane: 'calendar.anna',
@@ -105,6 +108,15 @@ it('mounts a story with calendar events and subscribed to-dos in their lanes', a
         day: 'calendar-card-day-2026-06-17',
       },
       { title: 'Water the plants', lane: 'Home', day: 'calendar-card-day-2026-06-17' },
-    ]),
-  );
-});
+    ]);
+    const tasks = await vi.waitFor(
+      () => {
+        const rendered = readTasks();
+        expect(rendered).toEqual(expected);
+        return rendered;
+      },
+      { timeout: 5_000 },
+    );
+    expect(tasks).toHaveLength(3);
+  },
+);
