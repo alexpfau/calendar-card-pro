@@ -171,9 +171,11 @@ dims a finished event reads:
 - Backgrounds and accent bars do not dim, and `.past-event` stays on a finished event even at
   `100`.
 - A Month line's time in the default `time_color` reads
-  `min(1, var(--calendar-card-past-event-opacity) / 0.7)`, so it dims less than its title; with a
-  `time_color` set, the card writes `--calendar-card-past-time-opacity` and it dims as the title
-  does.
+  `min(1, var(--calendar-card-past-event-opacity) / 0.7)`, so it dims less than its title, and
+  `/ 0.68` on a day the weekend or today shading tints, where the line also carries `.on-tint`.
+  With a `time_color` set, the line carries `.own-time-color` and its time reads
+  `var(--calendar-card-past-event-opacity)` as the title does, so setting the property on a line
+  or its time reaches the time too.
 - `100` turns off the card's own dimming only: colors and badge fills keep their own
   translucency, so it is no contrast guarantee. `0` makes the content transparent without
   hiding the event.

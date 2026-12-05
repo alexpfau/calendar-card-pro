@@ -1108,7 +1108,8 @@ time_grid:
   the dimming, see [Past Event Opacity](/features/theming#past-event-opacity).
 - In a month's days a time in its default color is already a step back, so it dims less than its
   title: by the value divided by 0.7, so `60` draws it at 86%, `30` at 43%, and `70` or more
-  leaves it whole. A `time_color` you set dims with the title.
+  leaves it whole. On a day the weekend or today shading tints, it is divided by 0.68, so `60`
+  draws it at 88% and it stays readable on the tint. A `time_color` you set dims with the title.
 - An event becomes past after its displayed end, not when it starts. Today's all-day events
   stay at full strength until the next local midnight.
 - In list and column view an empty-day notice dims too, once its whole local date has ended:

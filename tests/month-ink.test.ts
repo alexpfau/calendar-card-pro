@@ -12,7 +12,8 @@ import { describe, expect, it } from 'vitest';
 import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
-import { pastTimeProperties } from '../src/rendering/month';
+import * as ViewConfig from '../src/config/view';
+import { ownTimeColor } from '../src/rendering/month';
 import { cardStyles } from '../src/rendering/styles';
 
 type Rgb = readonly [number, number, number];
@@ -62,17 +63,44 @@ describe('Month’s dimmed dates and times (RV3 20)', () => {
   });
 
   it('fades a past time in the default ink less than its title, at 4.5:1 and still below it', () => {
-    const opacity = value('.month-line.past-event > .month-line-time', 'opacity');
-    expect(opacity).toBe(
-      'var( --calendar-card-past-time-opacity, min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7)) )',
-    );
-    const divisor = Number(/\/ ([\d.]+)\)/.exec(opacity ?? '')?.[1]);
     const fade = Config.DEFAULT_CONFIG.past_event_opacity / 100;
-    for (const { text, secondary, card } of THEMES) {
-      const time = contrast(over(secondary, Math.min(1, fade / divisor), card), card);
-      expect(time).toBeGreaterThanOrEqual(4.5);
-      expect(time).toBeLessThan(contrast(over(text, fade, card), card));
+    // The weekend's default tint, a share of the text color over the card.
+    const share = Number(
+      /(\d+)%/.exec(ViewConfig.MONTH_DEFAULTS.weekend_background_color)?.[1] ?? NaN,
+    );
+    expect(share).toBe(4);
+    const cases: ReadonlyArray<[string, (theme: (typeof THEMES)[number]) => Rgb]> = [
+      ['.month-line.past-event > .month-line-time', ({ card }) => card],
+      [
+        '.month-line.past-event.on-tint > .month-line-time',
+        ({ text, card }) => over(text, share / 100, card),
+      ],
+    ];
+    for (const [selector, ground] of cases) {
+      const opacity = value(selector, 'opacity');
+      const divisor =
+        /^min\(1, calc\(var\(--calendar-card-past-event-opacity, 0\.6\) \/ ([\d.]+)\)\)$/.exec(
+          opacity ?? '',
+        )?.[1];
+      expect(divisor, `${selector}: ${opacity}`).toBeDefined();
+      for (const theme of THEMES) {
+        const under = ground(theme);
+        const time = contrast(
+          over(theme.secondary, Math.min(1, fade / Number(divisor)), under),
+          under,
+        );
+        expect(time, `${selector} ${theme.name}`).toBeGreaterThanOrEqual(4.5);
+        expect(time, `${selector} ${theme.name}`).toBeLessThan(
+          contrast(over(theme.text, fade, under), under),
+        );
+      }
     }
+    // The tinted share on a plain day would lift the time above its title: why the two differ.
+    const tinted = Number(/\/ ([\d.]+)\)/.exec(value(cases[1][0], 'opacity')!)?.[1]);
+    const [light] = THEMES;
+    expect(contrast(over(light.secondary, fade / tinted, light.card), light.card)).toBeGreaterThan(
+      contrast(over(light.text, fade, light.card), light.card),
+    );
   });
 
   it('keeps today whole among another month’s days, its filled tile with it', () => {
@@ -80,12 +108,14 @@ describe('Month’s dimmed dates and times (RV3 20)', () => {
     expect(value('.month-narrow .month-day.other-month.today > .month-date', 'opacity')).toBe('1');
   });
 
-  it('fades a time in a color the card sets as the title, by writing that on the wide month', () => {
-    const written = (time_color?: string) =>
-      pastTimeProperties(buildConfig(time_color ? { time_color } : {}))[
-        '--calendar-card-past-time-opacity'
-      ];
-    expect(written()).toBeUndefined();
-    expect(written('#ff0000')).toBe('var(--calendar-card-past-event-opacity)');
+  it('fades a time in a color the card sets as the title, reading the fade on the time itself', () => {
+    expect(ownTimeColor(buildConfig())).toBe(false);
+    expect(ownTimeColor(buildConfig({ time_color: '#ff0000' }))).toBe(true);
+    // The fade read where the time is, so a rule setting it on a line or its time reaches it.
+    expect(value('.month-line.past-event.own-time-color > .month-line-time', 'opacity')).toBe(
+      'var(--calendar-card-past-event-opacity, 0.6)',
+    );
+    expect(SHEET.filter((d) => d.property === '--calendar-card-past-time-opacity')).toEqual([]);
+    expect(cardStyles.cssText).not.toContain('--calendar-card-past-time-opacity');
   });
 });

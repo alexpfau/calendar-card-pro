@@ -279,7 +279,9 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(308_000);
+    expect(saved).toBeLessThan(310_000);
+    // The contrast notes of backlog item 596, on Month's dimmed dates and times, move it to
+    // 310,000: the tip read 308,140 with them.
     // Grid's time-font separation and Columns' phrase-fitting notes move the ceiling to 308,000.
     // The lanes' ledger moved it before that, from 296,000 to 306,000 (backlog item 619):
     // feature/v6.2's notes on the band, the lines and the rail each standing in the middle of its

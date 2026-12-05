@@ -10371,14 +10371,24 @@ export const cardStyles = css`
      steps back, and the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark
      one. So it takes the fade divided by 0.7: the default 60% draws it at 86%, 4.6:1 and 4.9:1,
      still a step below the faded title (4.8:1 and 5.5:1), and a stronger fade takes it down with
-     the title, 30% drawing it at 43%; from 70% up it is whole. A time in a color the card sets is
-     faded as the title is (--calendar-card-past-time-opacity, which the wide month writes with that
-     color). */
+     the title, 30% drawing it at 43%; from 70% up it is whole. */
   .month-line.past-event > .month-line-time {
-    opacity: var(
-      --calendar-card-past-time-opacity,
-      min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7))
-    );
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7));
+  }
+
+  /* On a day a tint shades, the weekend's 4% by default, the same time read 4.3:1 on the light card:
+     divided by 0.68 there, it draws at 88%, 4.6:1 light and 4.7:1 dark, still below the title on
+     that tint (4.7:1 and 5.2:1). One share cannot do both: at 88% on a plain day the time would
+     read above its title. The renderer marks only a past line on a tinted day (on-tint). Where the
+     card sets the times' color, the rule after this one wins over both, by one class more. */
+  .month-line.past-event.on-tint > .month-line-time {
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.68));
+  }
+
+  /* A time in a color the card sets fades as the title does, reading the fade on the time itself,
+     so a rule that sets it on a line or its time reaches the time too. */
+  .month-line.past-event.own-time-color > .month-line-time {
+    opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
 
   /* "+N more", on a day's last line: plain secondary text in the titles' size, starting where

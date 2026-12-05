@@ -660,7 +660,8 @@ function isOtherMonth(date: Date, headerMonth: Date | null): boolean {
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param cell - Its events counted, whether it is the tab stop, and the ids of what it owns
- * @param hass - Home Assistant, whose country or language decides the weekend
+ * @param isWeekendDay - Whether it is a weekend day, which the week asks once (`renderWeek`)
+ * @param hass - Home Assistant instance
  * @param dayLabelId - The date's id, given while the day's events are tap targets
  * @returns The cell and the date
  */
@@ -671,11 +672,11 @@ function renderDay(
   config: Types.Config,
   language: string,
   cell: { count: number; focused: boolean; owns: readonly string[]; todos?: string },
+  isWeekendDay: boolean,
   hass?: Types.Hass | null,
   dayLabelId?: string,
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
-  const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
   const todayTile = isToday && Leaves.isTileIndicator(config);
   const own = Leaves.ownDateColors(config, isWeekendDay, isToday, todayTile);
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
@@ -820,6 +821,7 @@ function lineTime(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether the line is a tap target of its own
  * @param dayLabelId - The id of its day's date, which describes a tappable line
+ * @param onTint - Whether its day is tinted, today's or the weekend's (`tintedDays`)
  * @returns The line
  */
 function renderLine(
@@ -832,6 +834,7 @@ function renderLine(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  onTint = false,
 ): TemplateResult {
   const { event, placement } = item;
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
@@ -856,6 +859,10 @@ function renderLine(
         event: true,
         'month-line': true,
         'past-event': presentation.isPastEvent,
+        // Only where they change something, a past line's time: on a tinted day, and in a color
+        // the card sets.
+        'on-tint': onTint && presentation.isPastEvent,
+        'own-time-color': presentation.isPastEvent && ownTimeColor(config),
         'event-now': presentation.isNow,
         'event-interactive': tap !== undefined,
         'search-ring': event._searchRing === true,
@@ -983,6 +990,9 @@ function renderWeek(
     eventsTappable ? Activation.dayLabelId(start.getTime()) : undefined,
   );
   const bars = barConfig(config);
+  // Each day's weekend asked once, for its cell and for the tint its past lines' times sit on.
+  const weekend = week.starts.map((start) => FormatUtils.isWeekendDate(start, hass));
+  const tinted = tintedDays(week.starts, weekend, config);
   const weekNumber = monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
   // A day's to-dos, on the tracks its events leave free (spec §4.5); the events laid out first.
@@ -1036,6 +1046,7 @@ function renderWeek(
             owns: owns[column],
             todos: todos[column]?.name,
           },
+          weekend[column],
           hass,
           dayLabelIds[column],
         );
@@ -1070,6 +1081,7 @@ function renderWeek(
               hass,
               eventsTappable,
               dayLabelIds[item.placement.columnIndex],
+              tinted[item.placement.columnIndex],
             );
       })}
       ${[
@@ -1219,17 +1231,43 @@ function cellStyle(config: Types.Config): Readonly<Record<string, string>> {
 }
 
 /**
- * How a past line's time fades, written on the wide month only where the card sets the times' color:
- * then it fades as the title does. In the default ink, already a step back, the stylesheet fades it
- * only past the default fade (".month-line-time"), so it is dimmed once.
+ * Which of a week's days a tint shades, today's or the weekend's, each only where it paints, as
+ * the stylesheet shades them (`tintProperties`). A past line's time on one fades less, so it holds
+ * its contrast over the tint (".month-line-time").
+ *
+ * @param starts - The week's days
+ * @param weekend - Whether each is a weekend day, by column
+ * @param config - Card configuration, resolved for month
+ * @returns Whether each day is tinted, by column
+ */
+export function tintedDays(
+  starts: readonly Date[],
+  weekend: readonly boolean[],
+  config: Types.Config,
+): boolean[] {
+  const weekendTint = ColorMix.paintsSomething(
+    ViewConfig.resolveMonthOption(config, 'weekend_background_color'),
+  );
+  const todayTint = ColorMix.paintsSomething(
+    ViewConfig.resolveMonthOption(config, 'today_background_color'),
+  );
+  return starts.map(
+    (start, column) =>
+      (todayTint && Leaves.classifyDay(start.getTime()).isToday) ||
+      (weekendTint && weekend[column] === true),
+  );
+}
+
+/**
+ * Whether the card sets the times' own color, so a past line's time fades as its title does
+ * rather than less (".month-line-time"). Marked on the line, so the rule reads the fade on the
+ * time itself, where a rule on a line or its time can set it.
  *
  * @param config - Card configuration, resolved for month
- * @returns The property to write on the month, or none
+ * @returns Whether the times take a color of the card's
  */
-export function pastTimeProperties(config: Types.Config): Record<string, string> {
-  return config.time_color === DEFAULT_CONFIG.time_color
-    ? {}
-    : { '--calendar-card-past-time-opacity': 'var(--calendar-card-past-event-opacity)' };
+export function ownTimeColor(config: Types.Config): boolean {
+  return config.time_color !== DEFAULT_CONFIG.time_color;
 }
 
 /**
@@ -1361,12 +1399,7 @@ export function renderMonthGroupedEvents(
       role="grid"
       lang=${language}
       aria-label=${page.name}
-      style=${styleMap({
-        ...tintProperties(config),
-        ...pastTimeProperties(config),
-        ...cellStyle(config),
-        ...page.style,
-      })}
+      style=${styleMap({ ...tintProperties(config), ...cellStyle(config), ...page.style })}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
       ${weeks.map((week, index) =>
