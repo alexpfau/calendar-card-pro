@@ -1423,7 +1423,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.show_now_line': 'Now Line',
   'time_grid.show_now_line.helper': 'Hidden when now falls outside the hours shown.',
   'time_grid.allday_band_max_rows': 'Most All-Day Rows',
-  'time_grid.allday_band_max_rows.helper': 'Banners past this many rows are dropped.',
+  'time_grid.allday_band_max_rows.helper':
+    'A day with more banners than rows gives its last row to “+N more”.',
   // Not "Overlapping Events", the heading it sits under: a heading repeating its first field reads
   // as a stutter.
   'time_grid.overlap_layout': 'Arrangement',

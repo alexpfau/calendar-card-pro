@@ -815,7 +815,7 @@
   "time_grid.show_now_line": "Praeguse aja joon",
   "time_grid.show_now_line.helper": "Peidetakse, kui praegune aeg jääb näidatavatest tundidest välja.",
   "time_grid.allday_band_max_rows": "Kõige rohkem terve päeva ridu",
-  "time_grid.allday_band_max_rows.helper": "Sellest arvust üle jäävad ribad jäetakse välja.",
+  "time_grid.allday_band_max_rows.helper": "Kui päeval on ribasid rohkem kui ridu, saab viimasest reast „Veel +N“.",
   "time_grid.overlap_layout": "Kuvamisviis",
   "time_grid.overlap_layout.helper": "„Virnastatud“ joonistab sündmuse pikema sündmuse peale, mille sees see algab; „Kõrvuti“ jagab veeru.",
   "time_grid.overlap_layout.option.cascade.label": "Virnastatud",

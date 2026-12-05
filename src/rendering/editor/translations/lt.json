@@ -815,7 +815,7 @@
   "time_grid.show_now_line": "Dabarties linija",
   "time_grid.show_now_line.helper": "Paslepiama, kai dabartinis laikas nepatenka į rodomas valandas.",
   "time_grid.allday_band_max_rows": "Daugiausia visos dienos eilučių",
-  "time_grid.allday_band_max_rows.helper": "Už šio eilučių skaičiaus esantys baneriai praleidžiami.",
+  "time_grid.allday_band_max_rows.helper": "Jei dieną banerių daugiau nei eilučių, paskutinė eilutė tampa „Dar +N“.",
   "time_grid.overlap_layout": "Rodymo būdas",
   "time_grid.overlap_layout.helper": "„Sukrauti“ rodo įvykį ant ilgesnio įvykio, kurio metu jis prasideda; „Greta“ padalija stulpelį.",
   "time_grid.overlap_layout.option.cascade.label": "Sukrauti",

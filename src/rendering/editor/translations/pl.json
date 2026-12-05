@@ -814,7 +814,7 @@
   "time_grid.show_now_line": "Linia bieżącego czasu",
   "time_grid.show_now_line.helper": "Ukrywana, gdy bieżący czas wypada poza wyświetlanymi godzinami.",
   "time_grid.allday_band_max_rows": "Najwięcej wierszy całodniowych",
-  "time_grid.allday_band_max_rows.helper": "Banery powyżej tej liczby wierszy są pomijane.",
+  "time_grid.allday_band_max_rows.helper": "Gdy dzień ma więcej banerów niż wierszy, ostatni wiersz zmienia się w „+N więcej”.",
   "time_grid.overlap_layout": "Rozmieszczenie",
   "time_grid.overlap_layout.helper": "„Warstwowo” rysuje wydarzenie na dłuższym, w którym się zaczyna; „Obok siebie” dzieli kolumnę.",
   "time_grid.overlap_layout.option.cascade.label": "Warstwowo",
