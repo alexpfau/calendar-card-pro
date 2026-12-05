@@ -166,7 +166,7 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
       expect(group(13, 'T23:30')).toBe(`day:${plusDays(date, 13)}`);
       expect(group(14, 'T00:30')).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
       // An earlier day's sit under Overdue, wherever their own day was (backlog item 559); one
-      // timed earlier today stays in today's group, overdue there.
+      // timed earlier today stays in today's group.
       expect(group(-3)).toBe('overdue');
       expect(group(-1, 'T23:30')).toBe('overdue');
       expect(group(0, 'T00:00')).toBe(`day:${date}`);
@@ -215,22 +215,23 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
   it.each(DAYS)('says a due as a row does on %s', (date) => {
     const late = lastMinute(date);
     const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now: late };
-    const say = (due: Due) => dueText(due, dueState(due, true, late), clock, 'Overdue');
+    const words = { overdue: 'Overdue', timePassed: '{when} has passed' };
+    const say = (due: Due) => dueText(due, dueState(due, true, late), clock, words);
     expect(say(parseDue(date))).toBe('Today');
     const yesterday = plusDays(date, -1);
     const { short, monthDay } = names(yesterday);
     expect(say(parseDue(yesterday))).toBe(
       `Overdue, ${yesterday.slice(0, 7) === date.slice(0, 7) ? short : monthDay}`,
     );
-    // A timed due earlier today is overdue at its time, which `Intl` reads in this zone.
+    // The missed time, which Intl reads in this zone, is not called overdue.
     const morning = parseDue(`${date}T08:00`);
-    expect(say(morning)).toBe(`Overdue, ${local((morning as { at: number }).at).time}`);
+    expect(say(morning)).toBe(`${local((morning as { at: number }).at).time} has passed`);
     expect(say(parseDue(`${plusDays(date, 1)}T09:15`))).toBe('Tomorrow, 09:15');
     const inThree = plusDays(date, 3);
     expect(say(parseDue(inThree))).toBe(names(inThree).abbreviated);
     const early = firstMoment(date);
     const later = parseDue(`${date}T23:45`);
-    expect(dueText(later, dueState(later, true, early), { ...clock, now: early }, 'Overdue')).toBe(
+    expect(dueText(later, dueState(later, true, early), { ...clock, now: early }, words)).toBe(
       '23:45',
     );
   });

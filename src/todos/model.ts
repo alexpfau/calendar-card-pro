@@ -226,11 +226,17 @@ export function byDue(a: RowModel, b: RowModel): number {
  * @param bDue - Its due flags
  * @returns Their order
  */
-function compareDue(a: RowModel, aDue: DueState, b: RowModel, bDue: DueState): number {
+function compareDue(
+  a: RowModel,
+  aDue: DueState,
+  b: RowModel,
+  bDue: DueState,
+  passedFirst = false,
+): number {
   const [x, y] = [dueRank(a), dueRank(b)];
-  // Overdue before anything that is not, so a time already passed today comes before the day's
-  // date-only to-dos (spec §6.4).
-  const late = Number(bDue.overdue) - Number(aDue.overdue);
+  // A list's own rows surface a missed time before today's date-only rows (spec §6.4).
+  const rank = (due: DueState) => (due.overdue ? 2 : Number(passedFirst && due.timePassed));
+  const late = rank(bDue) - rank(aDue);
   return (
     late || x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.item.providerIndex - b.item.providerIndex
   );
@@ -244,9 +250,9 @@ function compareDue(a: RowModel, aDue: DueState, b: RowModel, bDue: DueState): n
  * @returns The comparator
  */
 const byDueKept =
-  (kept: Kept) =>
+  (kept: Kept, passedFirst = false) =>
   (a: RowModel, b: RowModel): number =>
-    compareDue(a, kept.get(a.key)?.due ?? a.due, b, kept.get(b.key)?.due ?? b.due);
+    compareDue(a, kept.get(a.key)?.due ?? a.due, b, kept.get(b.key)?.due ?? b.due, passedFirst);
 
 //-----------------------------------------------------------------------------
 // DESTINATIONS
@@ -350,7 +356,7 @@ export function scheduledRows(model: Model, kept: Kept): RowModel[] {
  * @returns The rows
  */
 export function openRows(list: ListModel, kept: Kept): RowModel[] {
-  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDueKept(kept));
+  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDueKept(kept, true));
 }
 
 /**

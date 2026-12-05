@@ -183,7 +183,7 @@ function rowOf(
     day: '',
     monthKey: row.done ? 'checked' : (month ?? 'undated'),
     month: row.done ? strings.completed : day ? monthHeading(day, language) : strings.noDate,
-    dayText: dueText(due, row.due, clock, strings.overdue),
+    dayText: dueText(due, row.due, clock, strings),
     timeText: '',
     color: list.color,
     calendar: list.name,

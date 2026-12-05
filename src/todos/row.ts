@@ -85,8 +85,7 @@ export function rowTemplate(
   const statusId = status ? `${id}-status` : undefined;
   // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as the
   // row shows them, and read only as the description the controls point at.
-  const due =
-    item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s.overdue);
+  const due = item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s);
   const about = html`<span hidden id=${`${id}-about`}
     >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
   >`;

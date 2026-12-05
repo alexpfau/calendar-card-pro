@@ -1044,16 +1044,15 @@ describe('the sidebar', () => {
     expect(heading('coming')).toBe('Tomorrow, 1 to-do');
     expect(meta('coming')).toEqual(['Chores']);
 
-    // Past 18:00 the recycling is overdue, and stays under Today, saying so in words and ink, as
-    // a period of the To-dos view's Today does: Overdue holds earlier days alone (backlog item 559).
+    // At 18:00 only the due wording changes. Today's membership, order and counts stay put.
     await vi.advanceTimersByTimeAsync(9 * 3_600_000);
     await settle([card]);
     expect(drawn(card, 'overdue')).toEqual(['w1']);
-    expect(drawn(card, 'today')).toEqual(['t1', 'b1']);
-    expect(meta('today')).toEqual(['Chores · Overdue, 18:00', 'Chores']);
-    expect($(card, `[data-block-key="today"] .todo-meta .todo-overdue-word`)?.textContent).toBe(
-      'Overdue, 18:00',
-    );
+    expect(drawn(card, 'today')).toEqual(['b1', 't1']);
+    expect(meta('today')).toEqual(['Chores', 'Chores · 18:00 has passed.']);
+    expect(heading('today')).toBe('Today, 2 to-dos');
+    expect(heading('overdue')).toBe('Overdue, 1 to-do');
+    expect($(card, '[data-block-key="today"] .todo-overdue-word')).toBeNull();
   });
 
   it('keeps Today with "Nothing due today", and leaves out an empty Overdue and Coming Up', async () => {

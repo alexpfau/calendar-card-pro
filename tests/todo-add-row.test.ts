@@ -2140,7 +2140,7 @@ describe('Today in sections (backlog item 546)', () => {
       ['Pick up the parcel', 'Tasks'],
       ['Water the plants', 'Chores'],
     ]);
-    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · Overdue, 8:30']]);
+    expect(rowsOf(card, 'morning')).toEqual([['Feed the cat', 'Chores · 8:30 has passed.']]);
     expect(rowsOf(card, 'afternoon')).toEqual([['Call the school', 'Chores · 13:00']]);
     expect(rowsOf(card, 'tonight')).toEqual([['Take the bins out', 'Chores · 18:00']]);
     // Every section is laid out in a column of its own where the pane is wide (styles.ts).
@@ -2499,7 +2499,7 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     const failed = () => $(card, 'section[data-section="afternoon"] .todo-pending-row.todo-failed');
     expect(text(failed())).toBe(
-      'Buy stamps Overdue, 16:00 · Not saved: The connection to Home Assistant was lost.',
+      'Buy stamps 16:00 has passed. · Not saved: The connection to Home Assistant was lost.',
     );
     failed()!.click();
     await settle([card]);
@@ -2650,7 +2650,7 @@ describe('Today in sections (backlog item 546)', () => {
     });
 
     it.each([
-      ['timed earlier today, overdue in its period', '2026-11-20T08:30:00Z', 'morning'],
+      ['timed earlier today', '2026-11-20T08:30:00Z', 'morning'],
       ['timed later today', '2026-11-20T18:00:00Z', 'tonight'],
     ])('starts folded where today holds only a to-do %s', async (_name, due, period) => {
       const at = home();

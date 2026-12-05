@@ -127,9 +127,8 @@ export function todayBlocks(lists: readonly ListModel[], now: number): SidebarBl
     .flatMap((list) => list.rows)
     .filter((row) => !row.done)
     .sort(byDue);
-  const earlier = (row: RowModel) => daysFrom(dueDay(row.item.due)!, now) < 0;
-  const overdue = open.filter((row) => row.due.overdue && earlier(row));
-  const today = open.filter((row) => row.due.dueToday || (row.due.overdue && !earlier(row)));
+  const overdue = open.filter((row) => row.due.overdue);
+  const today = open.filter((row) => row.due.dueToday);
   const coming = open.filter((row) => row.due.dueSoon);
   const blocks: SidebarBlock[] = [];
   if (overdue.length) blocks.push({ key: 'overdue', rows: overdue, count: overdue.length });

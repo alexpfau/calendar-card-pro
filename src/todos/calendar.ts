@@ -19,9 +19,9 @@ import { deepActive, inClosedDialog } from './checkoff';
 import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
-import { ICON_OVERDUE } from './icons';
+import { ICON_CLOCK, ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
-import { type Model, type RowModel, settled as listsSettled } from './model';
+import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
 import { checkoffPress, checkoffText, itemSession } from './popover';
@@ -34,6 +34,7 @@ import {
   dayKey,
   mergeDay,
   overdueCount,
+  overdueRows,
   planMonthDay,
   projectTodos,
   settledOverdueCount,
@@ -42,8 +43,7 @@ import {
 import { ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
-import { shownLists, todayBlocks } from './sidebar-model';
-import { countNumber, countText, dayName, relativeDay, timeText } from './text';
+import { countNumber, countText, dayName, relativeDay, timePassedText, timeText } from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
@@ -490,22 +490,28 @@ export function createCalendar(
     const { row } = todo;
     const due = row.item.due;
     const overdue = row.due.overdue && !row.done;
+    const clock = session.clock();
+    const at = due.kind === 'datetime' ? timeText(due.at, clock) : '';
     if (!time) {
-      const at = due.kind === 'datetime' ? timeText(due.at, session.clock()) : '';
-      if (!overdue) return at ? session.inDirection(at) : '';
+      if (!overdue) {
+        const words = timePassedText(due, row.due, clock, session.strings().timePassed) || at;
+        return words ? session.inDirection(words) : '';
+      }
       return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(at)}</bdi>` : ''}`;
     }
-    const at = due.kind === 'datetime' && time.show ? timeText(due.at, session.clock()) : '';
-    if (!at && !overdue) return '';
+    const words = time.show
+      ? timePassedText(due, row.due, clock, session.strings().timePassed) || at
+      : '';
+    if (!words && !overdue) return '';
     const icon = overdue
       ? overdueMark()
-      : at && !time.beside
+      : words && !time.beside
         ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>`
         : nothing;
     // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
     // meta's text, which is its time and that time's direction marks alone.
     // prettier-ignore
-    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(at)}</span></div></div>`;
+    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(words)}</span></div></div>`;
   };
 
   /**
@@ -702,16 +708,13 @@ export function createCalendar(
     const { session } = day;
     const { host } = session;
     if (host.inert()) return;
-    const model = session.model();
-    const block = todayBlocks(shownLists(model, new Set(host.hiddenLists())), model.now).find(
-      (each) => each.key === 'overdue',
-    );
-    if (!block) return;
+    const rows = overdueRows({ model: session.model(), hidden: new Set(host.hiddenLists()) });
+    if (!rows.length) return;
     const hold = { count: day.overdue };
     entryHolds.set(session, hold);
     const peek = createPeek(session, {
       key: 'overdue',
-      keys: block.rows.map((row) => row.key),
+      keys: rows.sort(byDue).map((row) => row.key),
       press: (pressed, row, say) => press(session, pressed, row, say),
       moving: (opener, pressed) => missed(session, opener, pressed),
       openDetails: (inner, opener) => host.openPopover(inner, opener),
@@ -947,14 +950,18 @@ export function createCalendar(
   // WIDE MONTH
   //---------------------------------------------------------------------------
 
-  /**
-   * What leads a wide month's line after its ring: the overdue mark, then its list's label in the
-   * run an event's calendar label takes. One binding, so a line without a label keeps its markup.
-   */
-  const leadOf = (session: Session, todo: DayTodo, overdue: boolean) => {
-    const mark = overdue
-      ? svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`
-      : nothing;
+  /** The status goes before the title in Month and Grid, outside the text that can clip. */
+  const rowMark = (row: RowModel) => {
+    if (row.due.overdue)
+      return svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`;
+    if (row.due.timePassed)
+      return svg`<svg class="todo-line-clock" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_CLOCK}></path></svg>`;
+    return nothing;
+  };
+
+  /** The status and list label that lead a wide month's line after its ring. */
+  const leadOf = (session: Session, todo: DayTodo) => {
+    const mark = rowMark(todo.row);
     const label = session.label(todo.list);
     return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
   };
@@ -1005,10 +1012,13 @@ export function createCalendar(
   const denseName = (session: Session, todo: DayTodo) => {
     const s = session.strings();
     const { row } = todo;
-    const due = row.item.due.kind === 'datetime' ? timeText(row.item.due.at, session.clock()) : '';
+    const clock = session.clock();
+    const { due } = row.item;
+    const passed = timePassedText(due, row.due, clock, s.timePassed);
+    const time = !passed && due.kind === 'datetime' ? timeText(due.at, clock) : '';
     const state = row.done ? s.completed : row.due.overdue ? s.overdue : '';
     return session.inDirection(
-      [s.todo, row.item.summary, due, todo.list.name, state, denseStatus(session, todo)]
+      [s.todo, row.item.summary, time, todo.list.name, state, denseStatus(session, todo), passed]
         .filter(Boolean)
         .join(separator(session)),
     );
@@ -1123,7 +1133,6 @@ export function createCalendar(
           <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${leadOf(
             session,
             todo,
-            overdue,
           )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
             time ? html`<span class="month-line-time">${session.inDirection(time)}</span>` : nothing
           }
@@ -1234,6 +1243,7 @@ export function createCalendar(
     moreParts,
     denseName,
     denseStatus,
+    rowMark,
     glyph,
     laneOf: (session, listId) => session.laneOf(listId),
   });

@@ -9,6 +9,7 @@
 import { cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
+import type { TodoStrings } from './strings';
 
 /** A count string as `todos/<code>.json` holds it: one text, or a set keyed by plural category. */
 export type CountText = string | Readonly<Record<string, string>>;
@@ -259,7 +260,18 @@ export function weekdayDay(day: Date, language: string, now?: number): string {
 }
 
 /**
- * A due as a row says it (spec §6.4, §7.5): "Overdue, Mon 23" or "Overdue, 08:00" earlier today,
+ * A timed due today as a row says it once the time passes, or empty otherwise.
+ */
+export function timePassedText(due: Due, state: DueState, clock: Clock, template: string): string {
+  return state.timePassed && due.kind === 'datetime'
+    ? fill(template, { when: timeText(due.at, clock) })
+    : '';
+}
+
+type DueWords = Pick<TodoStrings, 'overdue' | 'timePassed'>;
+
+/**
+ * A due as a row says it (spec §6.4, §7.5): "Overdue, Mon 23" or "08:00 has passed" earlier today,
  * "Overdue, Nov 25" from another month,
  * "Today" or the time today, "Tomorrow", a short weekday within the week, a month and day this
  * year, and the year as well beyond it; a time follows a timed due's day. Empty when undated.
@@ -267,19 +279,20 @@ export function weekdayDay(day: Date, language: string, now?: number): string {
  * @param due - The due
  * @param state - What it means now
  * @param clock - The card's language, hour cycle and moment
- * @param overdueWord - "Overdue", in the card's language
+ * @param words - The localized status words
  * @returns The words
  */
-export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: string): string {
+export function dueText(due: Due, state: DueState, clock: Clock, words: DueWords): string {
   const day = dueDay(due);
   if (!day) return '';
   const { language, now } = clock;
   const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
   const days = daysFrom(day, now);
   if (state.overdue) {
-    return `${overdueWord}, ${days === 0 && time ? time : weekdayDay(day, language, now)}`;
+    return `${words.overdue}, ${weekdayDay(day, language, now)}`;
   }
-  if (days === 0) return time || relativeDay(language, 0);
+  if (days === 0)
+    return timePassedText(due, state, clock, words.timePassed) || time || relativeDay(language, 0);
   const date =
     days === 1
       ? relativeDay(language, 1)
@@ -303,7 +316,7 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
  * @param due - The due
  * @param state - What it means now
  * @param clock - The card's language, hour cycle and moment
- * @param overdueWord - "Overdue", in the card's language
+ * @param words - The localized status words
  * @param compact - Whether another year's date is written numerically, under 280 px
  * @param withDate - Whether an overdue one keeps its day beside the word, "Overdue, Wed 2" as the
  *   peek says it, where the row has room under its title for the longer words
@@ -313,17 +326,16 @@ export function shortDue(
   due: Due,
   state: DueState,
   clock: Clock,
-  overdueWord: string,
+  words: DueWords,
   compact: boolean,
   withDate = false,
 ): string {
   const day = dueDay(due);
   if (!day) return '';
-  if (state.overdue) return withDate ? dueText(due, state, clock, overdueWord) : overdueWord;
+  if (state.overdue) return withDate ? dueText(due, state, clock, words) : words.overdue;
   const { language, now } = clock;
   const days = daysFrom(day, now);
-  if (days === 0)
-    return due.kind === 'datetime' ? timeText(due.at, clock) : relativeDay(language, 0);
+  if (days === 0) return dueText(due, state, clock, words);
   const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
   if (days === 1) return time ? `${relativeDay(language, 1)}, ${time}` : relativeDay(language, 1);
   // An earlier day that is not overdue is a checked row's, held in its slot: its date.

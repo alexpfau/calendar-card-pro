@@ -4095,7 +4095,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    .todo-line-bang {
+    .todo-line-bang,
+    .todo-line-clock {
       flex: none;
       inline-size: 0.85em;
       block-size: 0.85em;

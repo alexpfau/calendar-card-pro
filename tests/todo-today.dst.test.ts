@@ -178,8 +178,7 @@ describe('Today’s sections', () => {
     expect(uids(sections.morning)).toEqual(['u3', 'u4']);
     expect(uids(sections.afternoon)).toEqual(['u5', 'u6']);
     expect(uids(sections.tonight)).toEqual(['u7', 'u8']);
-    // Still overdue where it stays: the count and its ink read it.
-    expect(sections.morning[0].due.overdue).toBe(true);
+    expect(sections.morning[0].due).toMatchObject({ overdue: false, timePassed: true });
   });
 
   it('moves the day’s rows to Overdue at the next day’s first moment', () => {

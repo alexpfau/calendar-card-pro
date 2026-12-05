@@ -20,6 +20,8 @@ import { type Clock, shortDue, weekdayDay } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
 import { formatTime } from '../src/utils/format';
 
+const WORDS = { overdue: 'Overdue', timePassed: '{when} has passed' };
+
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const FORMAT = new Intl.DateTimeFormat('en-CA', {
   timeZone: ZONE,
@@ -132,10 +134,9 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       );
       const uids = (key: string) =>
         blocks.find((block) => block.key === key)?.rows.map((each) => each.item.uid);
-      expect(blocks[1].rows[0].due.overdue).toBe(true);
+      expect(blocks[1].rows[1].due).toMatchObject({ overdue: false, timePassed: true });
       expect(uids('overdue')).toEqual(['u2']);
-      // The time passed first, as a list's rows put it (byDue).
-      expect(uids('today')).toEqual(['u1', 'u0']);
+      expect(uids('today')).toEqual(['u0', 'u1']);
     });
 
     it.each(moments)(
@@ -154,14 +155,14 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));
-        return shortDue(due, dueState(due, true, now), clock, 'Overdue', false);
+        return shortDue(due, dueState(due, true, now), clock, WORDS, false);
       };
       expect(word(-1)).toBe('Overdue');
       // Under the title, where the row has the room, an overdue one keeps its day, as the peek says
       // it; nothing else changes.
       const dated = (days: number) => {
         const due = parseDue(plusDays(date, days));
-        return shortDue(due, dueState(due, true, now), clock, 'Overdue', false, true);
+        return shortDue(due, dueState(due, true, now), clock, WORDS, false, true);
       };
       const [y, m, d] = plusDays(date, -3).split('-').map(Number);
       expect(dated(-3)).toBe(`Overdue, ${weekdayDay(new Date(y, m - 1, d), 'en', now)}`);
@@ -175,7 +176,7 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       // A time within the week, as Today mode says it (backlog item 559); none beyond it.
       const timed = (days: number) => {
         const due = parseDue(`${plusDays(date, days)}T15:00:00`);
-        return shortDue(due, dueState(due, true, now), clock, 'Overdue', false);
+        return shortDue(due, dueState(due, true, now), clock, WORDS, false);
       };
       expect(timed(1)).toBe('Tomorrow, 15:00');
       expect(timed(2)).toBe(`${written(plusDays(date, 2), { weekday: 'short' })} 15:00`);
@@ -184,10 +185,10 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       // Another year: the year written out, or numeric in a narrow sidebar.
       const far = plusDays(date, 400);
       const due = parseDue(far);
-      expect(shortDue(due, dueState(due, true, now), clock, 'Overdue', false)).toBe(
+      expect(shortDue(due, dueState(due, true, now), clock, WORDS, false)).toBe(
         written(far, { year: 'numeric', month: 'short', day: 'numeric' }),
       );
-      expect(shortDue(due, dueState(due, true, now), clock, 'Overdue', true)).toBe(
+      expect(shortDue(due, dueState(due, true, now), clock, WORDS, true)).toBe(
         written(far, { year: '2-digit', month: 'numeric', day: 'numeric' }),
       );
     });
@@ -197,7 +198,7 @@ describe(`the sidebar's Today mode under ${ZONE}`, () => {
       // A row checked off is not overdue, and is held in its slot until the sidebar releases it.
       const word = (days: number) => {
         const due = parseDue(plusDays(date, days));
-        return shortDue(due, dueState(due, false, now), clock, 'Overdue', false);
+        return shortDue(due, dueState(due, false, now), clock, WORDS, false);
       };
       expect(word(-1)).toBe(written(plusDays(date, -1), { month: 'short', day: 'numeric' }));
       expect(word(-5)).toBe(written(plusDays(date, -5), { month: 'short', day: 'numeric' }));

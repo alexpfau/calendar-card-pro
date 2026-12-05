@@ -27,7 +27,6 @@ import {
   planGridBand,
   samePlan,
 } from './grid-plan';
-import { ICON_OVERDUE } from './icons';
 import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
 import { ringClicked, ringDown, ringHover } from './ring';
@@ -55,6 +54,7 @@ export interface GridHelpers {
   moreText(session: Session, count: number): string;
   moreParts(session: Session, events: number, todos: number): string;
   denseName(session: Session, todo: DayTodo): string;
+  rowMark(row: DayTodo['row']): TemplateResult | symbol;
   /** What a to-do's check-off ended with, unsaved or unconfirmed; empty while nothing. */
   denseStatus(session: Session, todo: DayTodo): string;
   glyph(): unknown;
@@ -140,7 +140,7 @@ export interface GridParts {
  * @returns The parts
  */
 export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
-  const { html, svg, nothing, repeat } = kit.lit;
+  const { html, nothing, repeat } = kit.lit;
   const states = new WeakMap<Session, GridState>();
 
   const stateOf = (session: Session): GridState => {
@@ -222,11 +222,8 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
   const face = (session: Session, todo: DayTodo, extra?: string, labeled = true) => {
-    const overdue = todo.row.due.overdue && !todo.row.done;
     const label = labeled ? session.label(todo.list) : nothing;
-    const mark = overdue
-      ? svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`
-      : nothing;
+    const mark = h.rowMark(todo.row);
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
         label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`
@@ -397,11 +394,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
     const more = h.moreText(session, placed.ids.length - 1);
+    const title = first.todo.row.due.timePassed
+      ? h.denseName(session, first.todo)
+      : first.todo.row.item.summary;
     return html`<button
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}
       style=${style}
-      aria-label=${`${first.todo.row.item.summary} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
+      aria-label=${`${title} · ${more}${h.moreParts(session, 0, placed.ids.length)}${h.separator(session)}${dayName(day.date, session.host.language())}`}
       data-todo-day=${day.key}
       data-todo-focus="grid"
       @click=${(ev: MouseEvent) => {

@@ -1884,6 +1884,20 @@ describe('the to-do popover', () => {
     ]);
   });
 
+  it('keeps Today in Details when the due time has passed', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [pushed('t1', 'Bins out', { due: '2026-11-20T09:00:00Z' })]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-body`);
+    const root = await popover(card, at);
+    const due = root.querySelector('.todo-due-summary')!;
+    expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed.');
+    expect(due.querySelector('.todo-overdue')).toBeNull();
+  });
+
   it('leaves the Return that commits an input method candidate alone, as Safari sends it with keyCode 229', async () => {
     const { at, card, root } = await details();
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
