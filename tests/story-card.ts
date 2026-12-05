@@ -22,10 +22,20 @@
 import { expect, vi } from 'vitest';
 
 import { type GuideCard, STORY_GUIDES, readGuideCard } from './guide-config';
+import { listState, type pushed } from './helpers/todo-fakes';
 import { memoryStorage } from './memory-storage';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
+import { hasOwn } from '../src/utils/helpers';
 import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: (url: string) => original.loadTodos(url, () => import('../src/todos/index')),
+  };
+});
 
 /** An event as Home Assistant's calendar API returns it. */
 export interface StoryEvent {
@@ -45,6 +55,8 @@ export interface StoryHass {
   states?: Record<string, unknown>;
   /** What the weather entity's forecast subscriptions deliver, in Home Assistant's shape. */
   forecasts?: { daily: unknown[]; hourly: unknown[] };
+  /** Items per to-do list. Each entry also supplies the entity state, even for an empty list. */
+  todoItems?: Record<string, ReturnType<typeof pushed>[]>;
   /** Collects every calendar request the card makes, as its path, when given. */
   requests?: string[];
 }
@@ -168,19 +180,33 @@ const CONDITION_WORDS: Record<string, string> = {
   sunny: 'Sunny',
 };
 
-/** A websocket connection whose forecast subscriptions deliver `forecasts` once. */
-function connection(forecasts: StoryHass['forecasts']) {
+/** A read-only websocket connection that pushes one forecast or list snapshot per subscription. */
+function connection({ forecasts, todoItems }: StoryHass) {
+  const readItems = (entityId: unknown) => {
+    if (typeof entityId !== 'string' || !todoItems || !hasOwn(todoItems, entityId)) {
+      throw { code: 'not_found' };
+    }
+    return { items: structuredClone(todoItems[entityId]) };
+  };
   return {
     async subscribeMessage(
-      callback: (message: { forecast: unknown[] }) => void,
-      message: { type: string; forecast_type: 'daily' | 'hourly' },
+      callback: (message: { forecast: unknown[] } | { items: unknown[] }) => void,
+      message: { type: string; forecast_type?: 'daily' | 'hourly'; entity_id?: string },
     ) {
-      // Calendar subscriptions answered as Home Assistant before 2026.5 does.
-      if (message.type === 'calendar/event/subscribe') throw { code: 'unknown_command' };
-      const forecast = forecasts?.[message.forecast_type] ?? [];
-      // Delivered after the subscription resolves, as Home Assistant's first message is.
-      void Promise.resolve().then(() => callback({ forecast }));
+      const payload =
+        message.type === 'todo/item/subscribe'
+          ? readItems(message.entity_id)
+          : message.type === 'weather/subscribe_forecast'
+            ? { forecast: message.forecast_type ? (forecasts?.[message.forecast_type] ?? []) : [] }
+            : null;
+      // Calendar subscriptions are refused as on Home Assistant before 2026.5.
+      if (payload === null) throw { code: 'unknown_command' };
+      queueMicrotask(() => callback(payload));
       return () => undefined;
+    },
+    async sendMessagePromise(message: { type: string; entity_id?: string }) {
+      if (message.type === 'todo/item/list') return readItems(message.entity_id);
+      throw { code: 'unknown_command' };
     },
   };
 }
@@ -216,8 +242,14 @@ export async function mountStory(
 
   const card = document.createElement('calendar-card-pro-dev') as StoryCard;
   card.setConfig(copyOf(config));
+  const listStates = Object.fromEntries(
+    Object.entries(hass.todoItems ?? {}).map(([id, items]) => [
+      id,
+      listState(id, String(items.filter((item) => item.status === 'needs_action').length)),
+    ]),
+  );
   card.hass = {
-    states: hass.states ?? {},
+    states: { ...listStates, ...hass.states },
     locale: { language: 'en' },
     localize: (key: string) => key,
     formatEntityState: (_state: unknown, value: string) => CONDITION_WORDS[value] ?? value,
@@ -225,7 +257,7 @@ export async function mountStory(
       hass.requests?.push(path);
       return answer(hass.payload, path);
     },
-    ...(hass.forecasts ? { connection: connection(hass.forecasts) } : {}),
+    ...(hass.forecasts || hass.todoItems ? { connection: connection(hass) } : {}),
   };
   document.body.appendChild(card);
   await settle(card);

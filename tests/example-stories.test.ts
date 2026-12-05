@@ -35,6 +35,8 @@ import {
   viewBlockFor,
 } from '../src/config/view';
 import { ambiguousRootKeys } from '../src/rendering/editor/value';
+import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
+import { hasOwn } from '../src/utils/helpers';
 
 type Card = Record<string, unknown>;
 
@@ -44,7 +46,7 @@ const VIEW_BLOCK_KEYS: Record<string, ReadonlySet<string>> = {
   time_grid: new Set<string>([...COLUMN_OVERRIDE_KEYS, ...TIME_GRID_ONLY_KEYS]),
   month: new Set<string>([...MONTH_OVERRIDE_KEYS, ...MONTH_ONLY_KEYS]),
 };
-const TOOLBAR_KEYS = new Set(Object.keys(DEFAULT_CONFIG.toolbar ?? {}));
+const TOOLBAR_KEYS = new Set(Object.keys({ ...DEFAULT_CONFIG.toolbar, ...TODO_DEFAULTS.toolbar }));
 const WEATHER_KEYS: Record<string, ReadonlySet<string>> = {
   '': new Set(Object.keys(DEFAULT_CONFIG.weather ?? {})),
   date: new Set(Object.keys(DEFAULT_CONFIG.weather?.date ?? {})),
@@ -52,6 +54,7 @@ const WEATHER_KEYS: Record<string, ReadonlySet<string>> = {
 };
 const ROOT_KEYS = new Set([
   ...Object.keys(DEFAULT_CONFIG),
+  ...Object.keys(TODO_DEFAULTS),
   'type',
   'config_version',
   'list',
@@ -72,6 +75,21 @@ function problems(card: Card): string[] {
   }
   for (const key of keysOf(card.toolbar)) {
     if (!TOOLBAR_KEYS.has(key)) out.push(`unknown toolbar.${key}`);
+  }
+  for (const key of keysOf(card.todos)) {
+    if (!hasOwn(TODO_DEFAULTS.todos, key)) out.push(`unknown todos.${key}`);
+  }
+  resolveTodos(card.todos, (message) => out.push(message));
+  const lists = normalizeTodoLists(card.todo_lists, (message) => out.push(message));
+  if (Array.isArray(card.todo_lists)) {
+    for (const entry of card.todo_lists) {
+      const kept = lists.find((list) => list.entity === entry?.entity);
+      if (kept) {
+        for (const key of keysOf(entry)) {
+          if (!hasOwn(kept, key)) out.push(`unknown todo_lists.${key}`);
+        }
+      }
+    }
   }
   // The weather written before v6 at the top level, and each layout's own, which names no entity.
   const weatherProblems = (path: string, weather: unknown, ownEntity: boolean) => {
@@ -197,13 +215,30 @@ describe('the Example Stories cards', () => {
     );
   });
 
+  it('accepts a to-do story while still catching misspelled to-do options', () => {
+    const card = {
+      type: 'custom:calendar-card-pro',
+      config_version: CURRENT_CONFIG_VERSION,
+      todo_lists: [{ entity: 'todo.shopping', show_in_calendar: false }],
+      todos: { sidebar: 'closed', show_notes: true },
+    };
+    expect(problems(card)).toEqual([]);
+    expect(
+      problems({
+        ...card,
+        todo_lists: [{ entity: 'todo.shopping', show_in_calender: false }],
+        todos: { show_note: true },
+      }),
+    ).toEqual(['unknown todos.show_note', 'unknown todo_lists.show_in_calender']);
+  });
+
   it.each(STORY_GUIDES.map((page) => [page.split('/').pop() as string, page]))(
     '%s prints one card whose every option the card reads',
     (_name, page) => {
       const { config, entities } = readGuideCard(page);
       // The denominator: a page read as nothing would pass every rule below.
       expect(config.type).toBe('custom:calendar-card-pro');
-      expect(entities.length).toBeGreaterThan(0);
+      expect(entities.length + normalizeTodoLists(config.todo_lists).length).toBeGreaterThan(0);
       // The current version, or the editor upgrades the card the reader has just pasted.
       expect(config.config_version).toBe(CURRENT_CONFIG_VERSION);
       expect(problems(config)).toEqual([]);
