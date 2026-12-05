@@ -263,14 +263,24 @@ function touchMove(target: Element, x: number, y: number, cancelable = true): bo
   return ev.defaultPrevented;
 }
 
-function scrollOwner(element: HTMLElement, width = 100): HTMLElement {
-  element.style.overflowX = 'auto';
-  Object.defineProperties(element, {
+/**
+ * The events area, which scrolls crammed days sideways (`ha-card.days-scroll`, backlog item 663),
+ * given a scroll range of `width` px. Only its widths are set: its overflow is the sheet's.
+ */
+function daysScroller(card: CardUnderTest, width = 100): HTMLElement {
+  expect(haCard(card).classList.contains('days-scroll')).toBe(true);
+  const area = content(card);
+  expect(getComputedStyle(area).overflowX).toBe('auto');
+  Object.defineProperties(area, {
     clientWidth: { value: 300 },
     scrollWidth: { value: 300 + width },
   });
-  return element;
+  return area;
 }
+
+/** A crammed grid, pressed where a finger lands: inside the area that scrolls it. */
+const gridIn = (card: CardUnderTest): HTMLElement =>
+  root(card).querySelector<HTMLElement>('.grid-container')!;
 
 /** A swipe to the left across the middle of the days: forward, reading left to right. */
 const LEFT: [[number, number], [number, number]] = [
@@ -816,12 +826,13 @@ describe('where a swipe pages nothing at all', () => {
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 300);
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!);
+    const area = daysScroller(card);
+    const grid = gridIn(card);
     expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
 
-    grid.scrollLeft = 60;
+    area.scrollLeft = 60;
     pointer(grid, 'pointerdown', 600, 300);
-    grid.scrollLeft = 100;
+    area.scrollLeft = 100;
     expect(touchMove(grid, 565, 300)).toBe(false);
     pointer(grid, 'pointermove', 480, 300);
     pointer(grid, 'pointerup', 480, 300);
@@ -834,10 +845,10 @@ describe('where a swipe pages nothing at all', () => {
       [565, 300, false, 100],
       [565, 300, true, 108],
     ] as const) {
-      grid.scrollLeft = scrollLeft;
+      area.scrollLeft = scrollLeft;
       pointer(grid, 'pointerdown', 600, 300);
       expect(touchMove(grid, firstX, firstY, cancelable)).toBe(false);
-      grid.scrollLeft = 100;
+      area.scrollLeft = 100;
       expect(touchMove(grid, 550, 300)).toBe(false);
       pointer(grid, 'pointermove', 480, 300);
       pointer(grid, 'pointerup', 480, 300);
@@ -846,7 +857,7 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(HOME);
 
     // Chromium can settle a fraction outside the integer range at a fractional device scale.
-    grid.scrollLeft = 100.048;
+    area.scrollLeft = 100.048;
     pointer(grid, 'pointerdown', 600, 300);
     expect(touchMove(grid, 565, 302)).toBe(true);
     expect(touchMove(grid, 560, 355)).toBe(false);
@@ -948,7 +959,8 @@ describe('where a swipe pages nothing at all', () => {
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 380);
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 0);
+    daysScroller(card, 0);
+    const grid = gridIn(card);
     expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
 
     pointer(grid, 'pointerdown', 600, 300);
@@ -971,17 +983,18 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('checks nested owners in the physical direction, including a one-pixel RTL range', async () => {
+  it('checks the owner in the physical direction, including a one-pixel RTL range', async () => {
     const card = await mount({
       view: 'grid',
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 300);
     haCard(card).style.direction = 'rtl';
-    const outer = scrollOwner(content(card));
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 1);
-    for (const owner of [outer, grid]) owner.style.direction = 'rtl';
+    const area = daysScroller(card, 1);
+    area.style.direction = 'rtl';
+    const grid = gridIn(card);
 
+    // Reading right to left, a swipe to the right pages forward from the area's left edge, -1.
     const right = () => {
       pointer(grid, 'pointerdown', 480, 300);
       const claimed = touchMove(grid, 513, 300);
@@ -989,14 +1002,10 @@ describe('where a swipe pages nothing at all', () => {
       pointer(grid, 'pointerup', 600, 310);
       return claimed;
     };
-    grid.scrollLeft = 0;
-    outer.scrollLeft = -100;
-    expect(right()).toBe(false);
-    grid.scrollLeft = -1;
-    outer.scrollLeft = -50;
+    area.scrollLeft = 0;
     expect(right()).toBe(false);
     expect(touchMove(grid, 600, 310)).toBe(false);
-    outer.scrollLeft = -100;
+    area.scrollLeft = -1;
 
     pointer(grid, 'pointerdown', 480, 300);
     expect(touchMove(grid, 513, 300)).toBe(true);
