@@ -96,11 +96,25 @@ describe(`a drawn event on the days the clocks change, in ${ZONE}`, () => {
         fromMin: 22 * 60,
         untilMin: 24 * 60,
       });
+
       expect(GridDraft.pieceOnDay(times, midnight)).toEqual({ fromMin: 0, untilMin: 24 * 60 });
       expect(GridDraft.pieceOnDay(times, after.getTime())).toEqual({
         fromMin: 0,
         untilMin: 6 * 60 + 15,
       });
+    }
+  });
+
+  it('does not draw the next morning in the preceding day', () => {
+    for (const midnight of changeDays()) {
+      const day = new Date(midnight);
+      const morning = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 0, 30);
+      expect(
+        GridDraft.pieceOnDay(
+          { allDay: false, start: morning, end: new Date(morning.getTime() + 30 * 60_000) },
+          midnight,
+        ),
+      ).toBeUndefined();
     }
   });
 

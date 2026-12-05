@@ -10,6 +10,12 @@ import * as ViewConfig from '../config/view';
 import { getNowString } from '../translations/dayjs';
 import { calendarName } from '../utils/calendar-names';
 import * as EventUtils from '../utils/events';
+import {
+  formatEventDuration,
+  formatTime,
+  getCalendarDayDiff,
+  resolveTimeFormat24h,
+} from '../utils/format';
 import { resolveLabelType } from '../utils/helpers';
 
 function labelNames(
@@ -98,12 +104,27 @@ export function gridEventAccessibleName(
   const labels = labelNames(event, parts, config, hass);
   const lane =
     laneName && !labels.some((label) => label.trim() === laneName.trim()) ? [laneName] : [];
+  let time = original.eventTime;
+  if (!config.show_end_time && source.start.dateTime && source.end.dateTime) {
+    const start = new Date(source.start.dateTime);
+    const end = new Date(source.end.dateTime);
+    if (getCalendarDayDiff(start, end) > 0) {
+      time = formatTime(
+        start,
+        resolveTimeFormat24h(config, hass),
+        config.time_two_digit_hours,
+        language,
+      );
+      const duration = config.show_duration ? formatEventDuration(source, language) : null;
+      if (duration) time += `\u00a0${duration}`;
+    }
+  }
   const words = [
     ...lane,
     ...labels,
     event.summary,
     now,
-    original.shouldShowTime ? original.eventTime : '',
+    original.shouldShowTime ? time : '',
     // Time left is named on the block that draws it, the one under way, as its percentage is
     // below: rebuilt from the whole event, it would be named on every day's block.
     original.timeLeft ? (parts.timeLeft ? parts.countdownStr : '') : original.countdownStr,

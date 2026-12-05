@@ -162,6 +162,18 @@ function storedLeaves(config: Record<string, unknown>, prefix = ''): Map<string,
 }
 
 describe('per-option Grid reset memory', () => {
+  it('shows the reconciliation notice when Grid was the return layout from To-dos', async () => {
+    const { editor, reports } = await mount({
+      view: 'todos',
+      todo_lists: ['todo.shopping'],
+      toolbar: { view_switcher_layouts: ['grid', 'todos'] },
+      day_spacing: '2em',
+    });
+    await changeField(editor, 'display:view', 'grid');
+    expect(reports[reports.length - 1]?.time_grid).toMatchObject({ day_spacing: '2em' });
+    expect(notice(editor)?.textContent ?? '').toContain(lookup('en', 'day_spacing'));
+  });
+
   it.each([false, true])(
     'preserves unrelated authored defaults while the reset key stays reset (echo=%s)',
     async (withEcho) => {
