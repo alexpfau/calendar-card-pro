@@ -20,6 +20,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { type DaySeparator, computeDayBoundaries, resolveSeparator } from './day-separators';
 import { gridBannerAccessibleName, gridEventAccessibleName } from './grid-accessibility';
 import { GRID_BLOCK_GAP_ABOVE, GRID_BLOCK_TOP } from './grid-block';
 import type * as LaneRender from './lanes';
@@ -58,30 +59,11 @@ interface DayParts {
 }
 
 /**
- * Where each day sits relative to the one before it.
- */
-interface DayBoundary {
-  isNewWeek: boolean;
-
-  isNewMonth: boolean;
-}
-
-type SeparatorKind = 'day' | 'week' | 'month';
-
-/**
  * The rows a column-long element spans: the all-day band (`3`), the time body (`4`), or both
  * (`3 / span 2`). The band's piece is drawn in the band's own box (`.grid-allday-row`) and the
  * body's below it; one element spans both only while there is no band, when row 3 is empty.
  */
 type GridRows = '3' | '4' | '3 / span 2';
-
-interface GridSeparator {
-  kind: SeparatorKind;
-  width: string;
-  color: string;
-  /** The pill's number color, for a week separator that takes the pill's background. */
-  ink?: string;
-}
 
 /**
  * Split a day's events into the band and the body.
@@ -120,61 +102,6 @@ function sortDayEvents(day: Types.EventsByDay): DayParts {
 }
 
 /**
- * Classify every day by the boundary it opens.
- *
- * This mirrors column view rather than importing a shared renderer helper: the
- * boundary test is the same, but the row a rule spans is view-specific and needs to
- * live beside each view's grid-template reasoning.
- *
- * @param days - Days to classify, already grouped and in ascending date order
- * @returns One entry per day, index-aligned with the input
- */
-function computeDayBoundaries(days: Types.EventsByDay[]): DayBoundary[] {
-  return days.map((day, index) => {
-    const prevDay = index > 0 ? days[index - 1] : undefined;
-
-    return {
-      isNewWeek: !prevDay || day.weekNumber !== prevDay.weekNumber,
-      isNewMonth: Boolean(prevDay && day.monthNumber !== prevDay.monthNumber),
-    };
-  });
-}
-
-/**
- * Decide which vertical rule belongs in the gutter to the inline-start of a day.
- *
- * Precedence is month, then week, then day, matching list and column view. Each
- * family is gated on its own width, so a disabled month or week rule falls through to
- * the next visible boundary rather than leaving a blank gap.
- *
- * @param boundary - What this day opens relative to the previous one
- * @param config - Card configuration, already resolved for the grid view
- * @returns The rule to draw, or null when the gutter carries none
- */
-function resolveSeparator(boundary: DayBoundary, config: Types.Config): GridSeparator | null {
-  if (boundary.isNewMonth && !ViewConfig.isZeroLength(config.month_separator_width)) {
-    return {
-      kind: 'month',
-      width: config.month_separator_width,
-      color: config.month_separator_color,
-    };
-  }
-
-  if (boundary.isNewWeek && !ViewConfig.isZeroLength(config.week_separator_width)) {
-    return {
-      kind: 'week',
-      width: config.week_separator_width,
-      color: Leaves.weekSeparatorColor(config),
-      ink: Leaves.weekSeparatorInk(config),
-    };
-  }
-
-  // Grid draws no lanes' quiet rule: its day columns are ruled by its own default.
-  const day = ViewConfig.daySeparatorRule(config, false);
-  return day ? { kind: 'day', ...day } : null;
-}
-
-/**
  * Render one vertical separator, centered in the gutter before a day column.
  *
  * The rule overlays the outer grid and is pulled into the gap with a negative margin,
@@ -203,8 +130,8 @@ function resolveSeparator(boundary: DayBoundary, config: Types.Config): GridSepa
  * @param rows - The rows the rule spans: the band's, the body's, or both while there is no band
  * @returns Rendered separator
  */
-function renderGridSeparator(
-  separator: GridSeparator,
+function renderDaySeparator(
+  separator: DaySeparator,
   columnIndex: number,
   gap: string,
   rows: GridRows,
@@ -392,7 +319,7 @@ function renderGridEndRule(color: string): TemplateResult {
  * otherwise do. The gutter beside today then stays clear, as it does beside a weekday.
  *
  * While there is a band, each run is drawn twice, once per row, as the day separators are
- * (`renderGridSeparator`): the band's piece in the band's box, the body's below it.
+ * (`renderDaySeparator`): the band's piece in the band's box, the body's below it.
  *
  * @param days - Days on screen, in order
  * @param hass - Home Assistant instance, whose country decides which days are the weekend,
@@ -2110,11 +2037,11 @@ export function renderGridGroupedEvents(
   const ruled = boundaries
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config), index }))
     .filter(
-      (entry): entry is { separator: GridSeparator; index: number } =>
+      (entry): entry is { separator: DaySeparator; index: number } =>
         entry.separator !== null && entry.index > 0,
     );
   const separators = (rows: GridRows) =>
-    ruled.map(({ separator, index }) => renderGridSeparator(separator, index, gutter, rows));
+    ruled.map(({ separator, index }) => renderDaySeparator(separator, index, gutter, rows));
 
   // The two horizontal rules framing the all-day band, each on its own option now.
   //
