@@ -359,16 +359,7 @@ function fieldTexts(
       EditorLocalize.computeLabel('en-gb', node, labelPath),
       language === 'en-gb' ? 'label' : 'alias',
     ],
-    [
-      EditorLocalize.computeHelper(
-        language,
-        ctx.view,
-        node,
-        labelPath,
-        ctx.workspace !== undefined,
-      ),
-      'helper',
-    ],
+    [EditorLocalize.computeHelper(language, ctx.view, node, labelPath), 'helper'],
     [EditorLocalize.computeAliases(language, node, labelPath), 'alias'],
   );
   // Month's marks find what they mark, as they read under it: "day panel", "wide month".

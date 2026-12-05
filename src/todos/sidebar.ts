@@ -42,7 +42,7 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
-import { addSession, checkoffText, itemSession } from './popover';
+import { addSession, checkoffPress, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -874,19 +874,7 @@ export function createSidebar(
       return;
     }
     const result: PressResult =
-      session.consumer.checkoffs?.press({
-        listId: row.listId,
-        uid: row.item.uid,
-        current: row.done ? 'completed' : 'open',
-        cardId: host.cardId,
-        by: session.consumer,
-        checkbox: box,
-        gate: session.gate(row.listId),
-        settled: (settledIntent) =>
-          say(
-            session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
-          ),
-      }) ?? 'ignored';
+      session.consumer.checkoffs?.press(checkoffPress(session, row, say, box)) ?? 'ignored';
     if (result === 'held') {
       pressed.set(row.key, undefined);
       // Pressed in a peek, it is the peek's check-off from now on, whatever the sidebar did before,

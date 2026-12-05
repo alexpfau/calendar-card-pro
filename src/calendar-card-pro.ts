@@ -1519,14 +1519,25 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
     };
     this._refuseLiftingTouch();
+    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    Logger.debug(`Opened the event popover for ${params.calendarId}`);
+  }
+
+  /**
+   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does:
+   * the dialog's element, defined by the time the card runs, and what it opens with.
+   *
+   * @param tag - The dialog's element name
+   * @param params - What its `showDialog` receives
+   */
+  private _showDialog(tag: string, params: unknown): void {
     const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
     (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: EventPopover.EVENT_POPOVER_TAG,
-      dialogImport: () => customElements.whenDefined(EventPopover.EVENT_POPOVER_TAG),
-      dialogParams,
+      dialogTag: tag,
+      dialogImport: () => customElements.whenDefined(tag),
+      dialogParams: params,
     };
     this.dispatchEvent(showDialog);
-    Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
   /**
@@ -7035,13 +7046,7 @@ class CalendarCardPro extends LitElement {
       language,
       focusRinged,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: DayPanel.DAY_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(DayPanel.DAY_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
   }
 
@@ -7101,13 +7106,7 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
       language: this.effectiveLanguage,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: DayPanel.DAY_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(DayPanel.DAY_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
   }
 
   /**
@@ -11751,13 +11750,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._lifting === 'touch' || this._lifting === 'pen',
     };
     this._refuseLiftingTouch();
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: Overlay.OVERLAY_TAG,
-      dialogImport: () => customElements.whenDefined(Overlay.OVERLAY_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(Overlay.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
@@ -13902,13 +13895,7 @@ class CalendarCardPro extends LitElement {
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: SearchPanel.SEARCH_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(SearchPanel.SEARCH_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(SearchPanel.SEARCH_PANEL_TAG, params);
     Logger.debug('Opened the search panel');
   }
 

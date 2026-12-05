@@ -24,7 +24,7 @@ import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
-import { checkoffText, itemSession } from './popover';
+import { checkoffPress, checkoffText, itemSession } from './popover';
 import {
   type DayItem,
   type DayTodo,
@@ -575,19 +575,7 @@ export function createCalendar(
       return;
     }
     const result =
-      session.consumer.checkoffs?.press({
-        listId: row.listId,
-        uid: row.item.uid,
-        current: row.done ? 'completed' : 'open',
-        cardId: host.cardId,
-        by: session.consumer,
-        checkbox: box,
-        gate: session.gate(row.listId),
-        settled: (settled) =>
-          say(
-            session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
-          ),
-      }) ?? 'ignored';
+      session.consumer.checkoffs?.press(checkoffPress(session, row, say, box)) ?? 'ignored';
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     host.requestUpdate();
   };
@@ -607,20 +595,9 @@ export function createCalendar(
     }
     const intent = row.intent;
     if (!row.item.uid || intent?.state === 'sending' || intent?.state === 'acknowledged') return;
-    session.consumer.checkoffs?.press({
-      listId: row.listId,
-      uid: row.item.uid,
-      current: row.done ? 'completed' : 'open',
-      cardId: host.cardId,
-      by: session.consumer,
-      gate: session.gate(row.listId),
-      settled: (settled) =>
-        announce(
-          session,
-          false,
-          session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
-        ),
-    });
+    session.consumer.checkoffs?.press(
+      checkoffPress(session, row, (text) => announce(session, false, text)),
+    );
     host.requestUpdate();
   };
 

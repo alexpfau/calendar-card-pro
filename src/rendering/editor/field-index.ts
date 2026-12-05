@@ -464,7 +464,7 @@ export function fieldHelper(field: IndexedField, ctx: SchemaCtx): string | undef
     return computeSubformHelper(ctx.language, ctx.view, node, labelPath);
   }
 
-  return computeHelper(ctx.language, ctx.view, node, labelPath, true);
+  return computeHelper(ctx.language, ctx.view, node, labelPath);
 }
 
 /**
