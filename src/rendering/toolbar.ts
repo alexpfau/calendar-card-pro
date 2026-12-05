@@ -54,6 +54,7 @@ import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
 import * as Types from '../config/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
+import { startSwitcherSwipe } from '../interaction/switcher-swipe';
 import type { MonthHeadingText } from '../utils/paging';
 import { type SwitchSide, switchSide } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
@@ -233,6 +234,8 @@ export interface ViewSwitcher {
    * shows.
    */
   selected: Types.SwitcherEntry;
+  /** Position in the swipe order when the marked layout is a stand-in for the requested one. */
+  swipeFrom?: Types.EffectiveView;
   /**
    * The layout under the To-dos view, which the collapsed switcher's pill always shows and names;
    * `selected` where it is a layout.
@@ -1176,13 +1179,13 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
  */
 function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateResult {
   if (switcher.collapsed) return renderCollapsedSwitcher(switcher);
-  // The gray track around the segments is the switcher's too, so a near miss on it does nothing.
+  // A tap on the track between segments still presses nothing.
   return html`<div
     class="view-switcher"
     role="group"
     aria-label=${switcher.name}
     data-minimal=${switcher.fixed ? '' : nothing}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${(ev: PointerEvent) => swipeView(ev, switcher)}
     @click=${stopCardGesture}
   >
     ${switcher.views.map((option) => {
@@ -1208,7 +1211,6 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
         aria-pressed=${pressed ? 'true' : 'false'}
         aria-label=${labeled ? nothing : option.label}
         title=${labeled ? nothing : option.label}
-        @pointerdown=${stopCardGesture}
         @click=${onClick}
       >
         ${
@@ -1219,6 +1221,30 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
       </button>`;
     })}
   </div>`;
+}
+
+/** Swipe through the offered order, even when the track has folded into a menu button. */
+function swipeView(ev: PointerEvent, switcher: ViewSwitcher, split = false): void {
+  ev.stopPropagation();
+  if (switcher.inert || !(ev.currentTarget instanceof HTMLElement)) return;
+  const surface = ev.currentTarget;
+  const selected = switcher.selected;
+  const at = switcher.views.findIndex(({ view }) => view === (switcher.swipeFrom ?? selected));
+  if (at < 0) return;
+  startSwitcherSwipe(ev, surface, (side) => {
+    const current =
+      surface.dataset.view ??
+      surface.querySelector<HTMLElement>(
+        ':is(.view-switcher-segment, .view-switcher-pill)[aria-pressed="true"]',
+      )?.dataset.view;
+    if (current !== selected) return;
+    const offset = getComputedStyle(surface).direction === 'rtl' ? -side : side;
+    const next = switcher.views[at + offset]?.view;
+    if (!next) return;
+    if (split && selected === 'todos' && next === switcher.layout && switcher.onReturn)
+      switcher.onReturn(side);
+    else switcher.onSelect(next, side);
+  });
 }
 
 /** Whether this press heads toward the left or right segment, never for a menu row. */
@@ -1334,7 +1360,9 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       aria-pressed=${switcher.pillPressed ?? nothing}
       aria-label=${switcher.currentName}
       title=${switcher.currentName}
-      @pointerdown=${stopCardGesture}
+      @pointerdown=${
+        switcher.pillPressed === undefined ? (ev: PointerEvent) => swipeView(ev, switcher) : nothing
+      }
       @click=${onClick}
       ${popupWhile(!returns)}
     >
@@ -1434,7 +1462,7 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
     class=${showing ? 'view-switcher split returns' : 'view-switcher split'}
     role="group"
     aria-label=${switcher.name}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${(ev: PointerEvent) => swipeView(ev, switcher, true)}
     @click=${stopCardGesture}
   >
     ${renderCollapsedSwitcher(
@@ -1452,7 +1480,6 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
       aria-pressed=${showing ? 'true' : 'false'}
       aria-label=${todos.label}
       title=${todos.label}
-      @pointerdown=${stopCardGesture}
       @click=${onClick}
     >
       ${renderViewPictogram('todos')}${showing ? SURFACE_PROBES : nothing}

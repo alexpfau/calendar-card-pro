@@ -1535,6 +1535,56 @@ describe('the ways in', () => {
     expect($(card, '.todo-view-surface')).toBeNull();
     expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(false);
   });
+
+  it('swipes the split switcher through layouts and To-dos, without opening the menu', async () => {
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        view: 'list',
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month', 'todos'] },
+      },
+      home(),
+      270,
+    );
+    const pill = '.view-switcher.split .view-switcher-pill';
+    const todos = '.view-switcher.split .todos-entry';
+    const swipe = async (selector: string, dx: number) => {
+      const target = $(card, selector)!;
+      for (const [type, x] of [
+        ['pointerdown', 150],
+        ['pointerup', 150 + dx],
+      ] as const) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            pointerId: 7,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: x,
+            clientY: 120,
+          }),
+        );
+      }
+      await settle([card]);
+      expect($<HTMLDialogElement>(card, '.layout-menu')!.open).toBe(false);
+    };
+    expect($(card, pill)?.dataset.view).toBe('list');
+    await swipe(pill, -65);
+    expect($(card, pill)?.dataset.view).toBe('month');
+    await swipe(pill, -65);
+    expect($(card, '.todo-view-surface')).not.toBeNull();
+    await swipe(todos, 65);
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect($(card, pill)?.dataset.view).toBe('month');
+
+    await swipe(pill, 65);
+    await press(card, todos);
+    expect($(card, pill)?.dataset.view).toBe('list');
+    await swipe(todos, 65);
+    expect($(card, '.todo-view-surface')).toBeNull();
+    expect($(card, pill)?.dataset.view).toBe('month'); // The prior offered entry, not the pill.
+  });
 });
 
 describe('+ in the To-dos view', () => {
