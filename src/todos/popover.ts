@@ -27,6 +27,7 @@ import {
 } from './move';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
+import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
 import { completedText, dueLong, fill } from './text';
 import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
@@ -547,6 +548,26 @@ function dueEditor(
 type Phase = 'edit' | 'sending' | 'delete' | 'unknown' | 'moving' | 'settled';
 
 /**
+ * Whether two items read alike in every field the popover shows: two that do are drawn the same,
+ * so neither can be told from the other, and one that does not is another item.
+ *
+ * @param a - An item
+ * @param b - Another
+ * @returns Whether they read alike
+ */
+function sameRecord(a: TodoItem, b: TodoItem): boolean {
+  return (
+    a.uid === b.uid &&
+    a.summary === b.summary &&
+    a.description === b.description &&
+    a.state === b.state &&
+    a.noStatus === b.noStatus &&
+    a.completedAt === b.completedAt &&
+    sameDue(a.due, b.due)
+  );
+}
+
+/**
  * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
  * Delete, edited in place, Cancel and Save once something changed. Where the item can move (spec
  * §12.1), its list is a select: choosing another re-gates the draft by that list, and Save moves
@@ -613,9 +634,19 @@ export function itemSession(
   /** Whether the title was cleared, which is never written: Save waits for a title again. */
   const blank = () => draft.summary !== undefined && !draft.summary.trim();
 
+  /**
+   * A to-do without an identity as first found. Its key names a place, which the next item takes
+   * once it goes, so only one that reads exactly as this one did is still taken for it: anything
+   * else freezes the popover (spec §11.3, RV1 finding 57), as `stillThere` keeps a search's pick.
+   */
+  let pinned: TodoItem | undefined;
+
   const find = () => {
     const list = session.model().lists.find((each) => each.id === listId);
-    return { list, row: list?.rows.find((row) => row.key === key) };
+    const row = list?.rows.find((each) => each.key === key);
+    if (!row || row.item.identity) return { list, row };
+    pinned ??= row.item;
+    return { list, row: sameRecord(row.item, pinned) ? row : undefined };
   };
 
   /**

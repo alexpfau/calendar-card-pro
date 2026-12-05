@@ -604,3 +604,47 @@ describe('focus once the details of a moved to-do close', () => {
     expect(active.closest('[inert]')).toBeNull();
   });
 });
+
+// RV1 finding 57: a to-do without a uid is known by its place alone, which the next one takes once
+// it goes, so its details must not take on whatever reads there next.
+describe('a to-do without a uid (spec §11.3)', () => {
+  const STAMPS = pushed(null, 'Buy stamps', { description: 'For the letters' });
+  const CALL = pushed(null, 'Call Ben');
+  const place = (index: number) => `ord\n${CHORES}\n${index}`;
+  const title = (root: ShadowRoot) => text(root.querySelector('#popover-title'));
+  const alert = (root: ShadowRoot) => text(root.querySelector('[role="alert"]'));
+
+  it('freezes on itself when it goes and the next one takes its place', async () => {
+    const { at, root, draw } = await details('', { chores: [STAMPS, CALL], rowKey: place(0) });
+    expect(title(root)).toBe('To-do: Buy stamps');
+    expect(alert(root)).toBeUndefined();
+    at.fake.push(CHORES, [CALL]);
+    await draw();
+    expect(alert(root)).toBe('This to-do is no longer available.');
+    expect(title(root)).toBe('To-do: Buy stamps');
+    expect(text(root.querySelector('.notes'))).toBe('For the letters');
+    expect(
+      root.querySelector('textarea, select, input[type="checkbox"]:not([disabled])'),
+    ).toBeNull();
+    const words = [...root.querySelectorAll('button')].map((each) => text(each));
+    expect(words.filter((each) => each === 'Save' || each === 'Delete')).toEqual([]);
+    // It stays frozen when the place holds one that reads as it did again.
+    at.fake.push(CHORES, [STAMPS]);
+    await draw();
+    expect(alert(root)).toBe('This to-do is no longer available.');
+  });
+
+  it('stays as it was where nothing changed, or one that reads exactly alike takes its place', async () => {
+    const { at, root, draw } = await details('', {
+      chores: [STAMPS, { ...STAMPS }, CALL],
+      rowKey: place(0),
+    });
+    at.fake.push(CHORES, [STAMPS, { ...STAMPS }, CALL]);
+    await draw();
+    expect(alert(root)).toBeUndefined();
+    at.fake.push(CHORES, [{ ...STAMPS }, CALL]);
+    await draw();
+    expect(alert(root)).toBeUndefined();
+    expect(title(root)).toBe('To-do: Buy stamps');
+  });
+});

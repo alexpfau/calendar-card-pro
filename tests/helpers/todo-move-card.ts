@@ -166,7 +166,8 @@ export const removes = service('remove_item');
  *
  * @param uid - The item
  * @param options - Its list, the card's configuration beside its lists, Home Assistant's registry,
- *   the destination the pane opens on, and what Chores and Inbox hold
+ *   the destination the pane opens on, what Chores and Inbox hold, and the row's key where it is
+ *   not the uid's
  * @returns The card, its Home Assistant, the popover and its root, and ways to drive them
  */
 export async function details(
@@ -182,6 +183,8 @@ export async function details(
     within?: string;
     /** The lists the filter's chips hide first. */
     hide?: readonly string[];
+    /** The row's key where it is not the uid's, as for a to-do without a uid of its own. */
+    rowKey?: string;
   } = {},
 ) {
   const source = options.source ?? CHORES;
@@ -203,7 +206,7 @@ export async function details(
   // Pressed as a finger or the mouse does, taking focus first.
   const opener = $(
     card,
-    `${options.within ?? ''} [data-key="${CSS.escape(key(source, uid))}"] .todo-body`.trim(),
+    `${options.within ?? ''} [data-key="${CSS.escape(options.rowKey ?? key(source, uid))}"] .todo-body`.trim(),
   )!;
   opener.focus();
   opener.click();
