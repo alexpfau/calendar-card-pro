@@ -100,7 +100,7 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 237 KB, its language file to at most 1 KB, the editor to 186 KB, an
+That brings the card to about 238 KB, its language file to at most 1 KB, the editor to 187 KB, an
 editor language file to at most 18 KB and the to-do file to 97 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
