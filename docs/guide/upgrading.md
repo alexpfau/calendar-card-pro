@@ -1,9 +1,116 @@
 # Upgrading & Going Back
 
+v7 keeps every card written for v6 working, and so does v6 for v5. A major release still changes
+some things on a card you already have, and this page lists them, newest first: v7 first, then
+v6. It also says what the visual editor changes when it first opens an older card, and how to go
+back to the previous version if you need to.
+
+## 🚀 Upgrading From v6.2 to v7
+
+v7 adds [to-do lists](/features/todos) beside the calendars and changes how a few things look and
+behave on a card that already exists. Nothing in your YAML is rewritten: the editor leaves a
+`config_version: 6` card as it is, and no option was renamed or removed.
+
+### Install the Language File for Manual Installs
+
+The card's own words now live in one file per language, `calendar-card-pro-<code>.js`, beside
+`calendar-card-pro.js`. An install through the Marketplace or HACS downloads all of them for you. A manual install needs the card's file for the language the card is drawn in, such as
+`calendar-card-pro-de.js` for German; without it the card draws in English. English itself needs
+no extra file. A card with [to-do lists](/features/todos) also loads `todos.js`, which a manual
+install copies as well. See [Installation](/guide/installation#manual-installation) for the file
+list.
+
+### The First Draw Can Wait a Moment
+
+A card waits up to 1.5 seconds before its first draw for the files it needs: its language file,
+and `todos.js` where it has to-do lists. On a fast connection that is a few milliseconds and
+nothing shows; on a slow one a card draws late rather than first in English and then again.
+
+### Calendar Labels Lead Banners & Bars
+
+A calendar with a [label](/features/core-settings#available-options-for-entity-configuration-objects)
+now shows it before the title on Grid's all-day banners and on Month's multi-day bars, as a line
+in the List and Columns views already did. Both used to show the title alone. A calendar with no
+`label` draws none.
+
+### The All-Day Band Gives Its Last Row to "+N More"
+
+When a day has more all-day events than [`allday_band_max_rows`](/features/grid-view#all-day-events)
+allows, v6.2 dropped the ones past the cap and drew nothing for them. Now the last row of that
+day shows "+N more", counting the all-day events it cannot show, and a press on it opens the
+day's panel. That row holds no banner of its own, so a day that filled its rows before now shows
+one banner fewer. Raise the option to give the banners their rows back:
+
+```yaml
+time_grid:
+  allday_band_max_rows: 4
+```
+
+### Time Fields Step by Five Minutes
+
+The popover's start and end times, and a to-do's due time, now move in steps of five minutes.
+[`minute_step`](/features/actions#minute-steps) changes that, and `minute_step: 1` brings back
+the single minutes v6.2 offered:
+
+```yaml
+minute_step: 1
+```
+
+### Details Open Beside the Whole Row
+
+A press on an event opens its details beside the event's whole row, its accent bar included, in
+Columns, the wide Month's lines and the Day List, rather than beside the words you pressed.
+Where no side of the row has room, they open beside its words, as before. See
+[Event Details](/features/actions#event-details).
+
+### A Press in the Narrow Month's Day List Is Stricter
+
+On the narrow Month, a press on the day's name over its list runs
+[`day_tap_action: add-event`](/features/month-view#the-day-list). A press between or under the
+list's rows runs nothing, so a tap that just misses a row never opens a new event. A tap on a day
+only selects it.
+
+### Countdowns Move Whole in Columns
+
+A countdown that fits its line now moves under the time as one phrase. Only a phrase wider than
+the column wraps between its words, and the middot stays at the end of the line before. v6.2
+wrapped the countdown as ordinary running text. See
+[Progress Bar & Countdown](/features/column-view#progress-bar-countdown).
+
+### Layouts Fade in
+
+A card fades and rises into a new layout over a fraction of a second. With reduced motion turned
+on in the device's settings, the layout changes without moving.
+
+### The Popover Follows Your Theme's Primary Color
+
+The event popover drew its accent, in Save, links and focus rings, in a fixed blue. It now follows
+your theme's `--primary-color`, adjusted only as far as text and rings need to read on the glass.
+See [Colors From Your Theme](/features/theming#colors-from-your-theme).
+
+### Going Back to v6.2
+
+v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for
+v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists and has no
+`minute_step`.
+
+To install v6.2.0:
+
+- **Home Assistant 2026.11 or later:** **Settings → Marketplace → Calendar Card Pro → ⋮ →
+  Install another version → v6.2.0**. If you chose **Include pre-releases** in the same menu,
+  choose **Exclude pre-releases** as well.
+- **Home Assistant 2026.10 or earlier:** **HACS → Calendar Card Pro → ⋮ → Redownload → Need a
+  different version? → v6.2.0**, and turn off the card's **Pre-release** switch if you turned it
+  on.
+
+Then reload the browser. The language files v7 added (`calendar-card-pro-de.js` and the others)
+and `todos.js` stay in the card's folder; v6.2 never loads them.
+
+## 🔙 Upgrading From v5.3 to v6
+
 v6 keeps every card written for v5 working, but a major release changes some things on a card you
-already have. This page lists them, starting with the one that matters most on a shared screen.
-It also says what the visual editor changes when it first opens an older card, and how to go
-back to v5.3 if you need to.
+already have. This section lists them, starting with the one that matters most on a shared
+screen.
 
 ## 💾 Before You Upgrade
 

@@ -8,6 +8,8 @@ Calendar Card Pro shows Home Assistant's to-do lists beside the calendars. Name 
 `todo_lists` names the lists, in the order the card shows them: a `todo.*` entity ID, or an
 entry with options of its own, such as a name or a color.
 
+<video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.mp4#t=0.001" width="740" height="463" loop muted playsinline controls preload="auto" aria-label="A family wall card with a lane for each person: a to-do is checked off in the sidebar and again on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view"></video><br>
+
 ```yaml
 type: custom:calendar-card-pro
 entities:
