@@ -55,14 +55,14 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
   loadTodos: () => new Promise(() => {}),
 }));
 
-// Nor does a card wait for that load before it first draws (`TODOS_FIRST_PAINT_HOLD`), which here
+// Nor does a card wait for that load before it first draws (`FIRST_PAINT_HOLD`), which here
 // would be a wait of the whole hold on every mount: these tests hand the card its runtime.
-const HOLD = Constants.TIMING.TODOS_FIRST_PAINT_HOLD;
+const HOLD = Constants.TIMING.FIRST_PAINT_HOLD;
 beforeAll(() => {
-  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = 0;
+  Constants.TIMING.FIRST_PAINT_HOLD = 0;
 });
 afterAll(() => {
-  Constants.TIMING.TODOS_FIRST_PAINT_HOLD = HOLD;
+  Constants.TIMING.FIRST_PAINT_HOLD = HOLD;
 });
 
 const ANNA = 'calendar.anna';

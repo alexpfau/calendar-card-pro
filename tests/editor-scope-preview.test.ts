@@ -136,6 +136,49 @@ describe('the preview of the layout being edited', () => {
     expect(third.calls).toEqual([written]);
   });
 
+  it('has the section size the card again for a Quick Setup or Split preview, and back', () => {
+    // Home Assistant's section sizes the card's slot again on `card-updated` from `hui-card`, the
+    // card's parent. A layout previewed alone keeps the slot; one shown after a Quick Setup
+    // preview keeps the slot that sized, until the card as written sizes it back.
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const card = fakeCard();
+    parent.append(card);
+    let updated = 0;
+    parent.addEventListener('card-updated', () => updated++);
+    const preview = new ScopePreview(() => parent.firstElementChild as HTMLElement);
+    const story = { ...written, view: 'month' };
+
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(0);
+
+    preview.sync({ config: story, authored: written });
+    expect(updated).toBe(1);
+    preview.sync({ view: 'list', config: written, authored: written });
+    expect(updated).toBe(2);
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(3);
+    expect(card.calls[card.calls.length - 1]).toEqual(written);
+
+    preview.sync({ config: story, authored: written });
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(5);
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(5);
+
+    // The same where the preview may try layouts, which keeps the card paired as it is restored.
+    preview.sync({ config: story, authored: written });
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, true, written);
+    expect(updated).toBe(8);
+    expect(card.calls[card.calls.length - 1]).toEqual(written);
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, true, written);
+    expect(updated).toBe(8);
+  });
+
   it('does nothing where no preview is found', () => {
     const preview = new ScopePreview(() => undefined);
     expect(() => preview.sync({ view: 'list', config: written, authored: written })).not.toThrow();

@@ -1,6 +1,6 @@
 /**
  * A card with to-do lists appears once (backlog item 690): it waits for `todos.js` before its first
- * draw (`TODOS_FIRST_PAINT_HOLD`), and that draw holds its events, its to-dos from the snapshot an
+ * draw (`FIRST_PAINT_HOLD`), and that draw holds its events, its to-dos from the snapshot an
  * earlier page kept (`src/todos/cache.ts`), and, at a width where the sidebar docks, the sidebar
  * and `◧`, decided from the width the card has then rather than after `WIDTH_SETTLE_DELAY`.
  *
@@ -408,7 +408,7 @@ describe('a card with lists, on a page after one that showed them', () => {
     await settle([]);
     expect(frames).toEqual([]);
 
-    vi.advanceTimersByTime(Constants.TIMING.TODOS_FIRST_PAINT_HOLD - 1);
+    vi.advanceTimersByTime(Constants.TIMING.FIRST_PAINT_HOLD - 1);
     await settle([]);
     expect(frames).toEqual([]);
     vi.advanceTimersByTime(1);

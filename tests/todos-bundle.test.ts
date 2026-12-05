@@ -48,6 +48,8 @@ const kit = (): TodoKit => ({
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
   languageMark: () => '',
   translations: () => ({}) as never,
+  todoLanguage: () => undefined,
+  keyFingerprint: () => '',
   linkText: () => [],
   intlLocales,
   formatTime: () => '',
@@ -96,6 +98,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b', '0360c7ebf625b90c'],
   // Today's Overdue disclosure strings (backlog item 595).
   34: ['e06395333ea0e694'],
+  // The to-do strings arrive in the card's language file, handed over unread (backlog item 686).
+  35: ['56201a0f69b83556'],
 };
 
 describe('the kit version', () => {
@@ -239,10 +243,10 @@ describe('the module', () => {
     styleSheet.mockRestore();
   });
 
-  it('answers its strings in a card language, its base language, else English', () => {
+  it('answers its strings in a card language, else English, as the card does', () => {
     expect(todoStrings('en').unavailable).toBe('Unavailable');
     expect(todoStrings('zh-TW')).toBe(todoStrings('zh-tw'));
-    expect(todoStrings('de-AT')).toBe(todoStrings('de'));
+    expect(todoStrings('de-AT')).toBe(todoStrings('en'));
     expect(todoStrings('xx')).toBe(todoStrings('en'));
   });
 });

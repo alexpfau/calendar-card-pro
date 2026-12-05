@@ -227,7 +227,9 @@ list:
 - **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
   after **Apply**, one **Undo** does.
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
-  after it, then **Done** to leave the dashboard's edit mode.
+  after it, then **Done** to leave the dashboard's edit mode. Until **Apply**, only the preview
+  shows your answers: Home Assistant's code editor shows the card as it was, and **Save** keeps
+  that, except in a stack or grid card's editor (below).
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
@@ -251,11 +253,10 @@ list:
   story's family.
 - A calendar listed more than once keeps every one of its entries, together, in the order the
   card first lists it.
-- Each answer is a real edit of the card, so pressing Home Assistant's **Save** before
-  **Apply** saves what the preview shows.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
-- A preview you have not applied stays in the YAML if you switch to Home Assistant's code editor,
-  and **Save** stores it. Apply or cancel Quick Setup first, and the same goes for Split This
+- In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
+  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
+  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
   Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
@@ -726,7 +727,8 @@ calendar's other entries, because the first entry decides how a duplicated event
 
 **Split This Calendar** turns one entry into two, each with its own color and label, and writes
 both in one step that **Undo** takes back. From its Colors step on, the preview draws the two
-parts; **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
+parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
+[Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
 row under an entry page's **Which Events**, and the first action in its ⋮.
 

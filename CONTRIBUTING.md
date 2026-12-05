@@ -17,10 +17,11 @@ Before contributing code, I strongly recommend reviewing my [architecture docume
 2. Clone your fork: `git clone https://github.com/[your-username]/calendar-card-pro.git`
 3. Install dependencies: `npm install`
 4. Start development mode: `npm run dev`
-5. The build emits into `dist/` the card, `calendar-card-pro-dev.js`, the editor,
-   `editor-dev.js`, and one file per editor language, `editor-dev-de.js` and so on — the card
-   fetches the editor by URL when someone opens it, and the editor fetches the language it is
-   drawn in. All of them are installed together; a production build (`npm run build`) emits
+5. The build emits into `dist/` the card, `calendar-card-pro-dev.js`, one file per card
+   language, `calendar-card-pro-dev-de.js` and so on, the editor, `editor-dev.js`, one file per
+   editor language, `editor-dev-de.js` and so on, and the to-do file, `todos-dev.js` — the card
+   fetches its language before it first draws and the editor by URL when someone opens it, and
+   the editor fetches the language it is drawn in. All of them are installed together; a production build (`npm run build`) emits
    the same files without the `-dev` suffix, and those are exactly what a release attaches
 6. For testing in Home Assistant, follow the [testing instructions](#testing-in-home-assistant)
 
@@ -46,8 +47,10 @@ To test your changes in a real Home Assistant environment:
 1. Copy **every** build output into your Home Assistant's `www/community/calendar-card-pro/`
    folder, keeping them side by side in the same directory:
    - `dist/calendar-card-pro-dev.js`
+   - `dist/calendar-card-pro-dev-*.js`, the card's languages
    - `dist/editor-dev.js`
    - `dist/editor-dev-*.js`, the editor's languages
+   - `dist/todos-dev.js`, for a card with to-do lists
 2. Add the resource to Home Assistant. Register **only the card** — the editor is never a
    Lovelace resource, because the card loads it on demand:
    ```yaml
@@ -61,10 +64,12 @@ To test your changes in a real Home Assistant environment:
 > **⚠️ Copy every file, not just the card**
 >
 > The card loads the visual editor on demand, resolving `./editor-dev.js` against its own
-> URL. Copy only `calendar-card-pro-dev.js` and the card renders perfectly — then the
+> URL. Copy only `calendar-card-pro-dev.js` and an English card renders perfectly — then the
 > editor 404s the moment you open it, which looks like a code bug rather than a missing
-> file. The editor loads its language the same way, from `./editor-dev-<code>.js`; without
-> it the editor opens in English. All of them must sit in the same directory.
+> file. The card loads its own language from `./calendar-card-pro-dev-<code>.js`, and the
+> editor its language from `./editor-dev-<code>.js`; without them a card in another language
+> draws in English and the editor opens in English, so you would be testing the fallback.
+> All of them must sit in the same directory.
 
 > **💡 Pro Tip: Defeating Home Assistant's Aggressive Caching**
 >
@@ -81,18 +86,19 @@ To test your changes in a real Home Assistant environment:
 >    type: module
 >    ```
 >
-> You only ever bump this on the card. The card copies its own query string onto the
-> editor URL it builds, and the editor onto its language file's, so `?v=2` fetches
-> `editor-dev.js?v=2` and `editor-dev-de.js?v=2` as well and none can fall out of sync —
+> You only ever bump this on the card. The card copies its own query string onto the URLs
+> it builds for its language file, the editor and the to-do file, and the editor onto its
+> language file's, so `?v=2` fetches `calendar-card-pro-dev-de.js?v=2`, `editor-dev.js?v=2`
+> and `editor-dev-de.js?v=2` as well and none can fall out of sync —
 > provided you remembered to copy the new files across.
 
-> **Note:** The build system emits the card, the editor and the editor's language files, and
-> renames all of them depending on the build mode:
+> **Note:** The build system emits the card, its language files, the editor, the editor's
+> language files and the to-do file, and renames all of them depending on the build mode:
 >
-> - Development build (`npm run dev`): `calendar-card-pro-dev.js` + `editor-dev.js` +
->   `editor-dev-<code>.js`
-> - Production build (`npm run build`): `calendar-card-pro.js` + `editor.js` +
->   `editor-<code>.js`
+> - Development build (`npm run dev`): `calendar-card-pro-dev.js` +
+>   `calendar-card-pro-dev-<code>.js` + `editor-dev.js` + `editor-dev-<code>.js` + `todos-dev.js`
+> - Production build (`npm run build`): `calendar-card-pro.js` + `calendar-card-pro-<code>.js` +
+>   `editor.js` + `editor-<code>.js` + `todos.js`
 >
 > This naming convention allows both development and production versions to coexist in the same Home Assistant directory, making it easier to test changes alongside the stable version installed via HACS. The Home Assistant card element name also includes the `-dev` suffix in development mode, ensuring there's no conflict between versions.
 
@@ -107,8 +113,9 @@ repeated here:
 
 That guide covers both namespaces:
 
-- **Card translations** — `src/translations/languages/*.json`. Every language is loaded
-  eagerly, so each new one also needs wiring in `localize.ts`, `language-codes.ts` and `dayjs.ts`. These files
+- **Card translations** — `src/translations/languages/*.json`. Each language but English ships
+  as a file of its own, which a card loads only when drawn in it; each new one also needs wiring
+  in `registry.ts`, `language-codes.ts` and `dayjs.ts`. These files
   must **not** contain an `editor` section; `npm run check:i18n` rejects one.
 - **[Editor translations](https://calendar-card-pro.alexpfau.com/contributing#translating-the-editor)**
   — `src/rendering/editor/translations/*.json`, loaded only when the editor is opened.

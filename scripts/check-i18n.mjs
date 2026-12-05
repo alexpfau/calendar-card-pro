@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { join, dirname, basename, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { BUILT_IN_CARD_LANGUAGES } from './compact-payloads.mjs';
 import { CASELESS_LANGUAGES, GLOSSARY_TERMS, NOUN_CAPS_LANGUAGES } from './editor-glossary.mjs';
 import { deriveEnGb } from './en-gb.mjs';
 import { loadEditorModule } from './load-editor-schema.mjs';
@@ -23,10 +24,10 @@ import { loadEditorModule } from './load-editor-schema.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LANG_DIR = join(ROOT, 'src/translations/languages');
 const TODO_DIR = join(ROOT, 'src/translations/todos');
-const TODO_STRINGS_TS = join(ROOT, 'src/todos/strings.ts');
+const TODO_REGISTRY_TS = join(ROOT, 'src/translations/todos/registry.ts');
 const EDITOR_T9N_DIR = join(ROOT, 'src/rendering/editor/translations');
 const EDITOR_T9N_INDEX_TS = join(ROOT, 'src/rendering/editor/translations/index.ts');
-const LOCALIZE_TS = join(ROOT, 'src/translations/localize.ts');
+const REGISTRY_TS = join(ROOT, 'src/translations/registry.ts');
 const DAYJS_TS = join(ROOT, 'src/translations/dayjs.ts');
 const PANELS_TS = join(ROOT, 'src/rendering/editor/panels.ts');
 const PAGES_TS = join(ROOT, 'src/rendering/editor/pages.ts');
@@ -95,26 +96,26 @@ function readLanguageFiles() {
   return out;
 }
 
-/** `import xTranslations from './languages/<file>.json'` plus the TRANSLATIONS map body. */
+/** `import xTranslations from './languages/<file>.json'` plus the CARD_LANGUAGE_STRINGS map body. */
 function readLocalizeWiring() {
-  const src = read(LOCALIZE_TS);
+  const src = read(REGISTRY_TS);
 
   const imports = new Map(); // identifier -> filename
   for (const m of src.matchAll(/import\s+(\w+)\s+from\s+'\.\/languages\/([^']+\.json)'/g)) {
     imports.set(m[1], m[2]);
   }
-  assertFound([...imports.keys()], 'language JSON imports', LOCALIZE_TS);
+  assertFound([...imports.keys()], 'language JSON imports', REGISTRY_TS);
 
   const block = src.match(
-    /export const TRANSLATIONS[^=]*=\s*\{([\s\S]*?)\n\}(?:\s+satisfies\s[^;]*)?;/,
+    /export const CARD_LANGUAGE_STRINGS[^=]*=\s*\{([\s\S]*?)\n\}(?:\s+satisfies\s[^;]*)?;/,
   );
-  assertFound(block, 'the TRANSLATIONS map', LOCALIZE_TS);
+  assertFound(block, 'the CARD_LANGUAGE_STRINGS map', REGISTRY_TS);
 
   const entries = new Map(); // map key (as written) -> identifier
   for (const m of block[1].matchAll(/^\s*'?([A-Za-z][A-Za-z-]*)'?\s*:\s*(\w+)\s*,/gm)) {
     entries.set(m[1], m[2]);
   }
-  assertFound([...entries.keys()], 'entries in the TRANSLATIONS map', LOCALIZE_TS);
+  assertFound([...entries.keys()], 'entries in the CARD_LANGUAGE_STRINGS map', REGISTRY_TS);
 
   return { imports, entries };
 }
@@ -683,7 +684,7 @@ function readRegistryKeys(editor) {
 /**
  * The to-do strings (`src/translations/todos/`, spec §19.5), which only `todos.js` carries: the
  * same files as the card's languages, regional casing included, each imported and registered by
- * `src/todos/strings.ts`; each holding exactly the keys of `en.json`, of the same shape, with the
+ * `src/translations/todos/registry.ts`; each holding exactly the keys of `en.json`, of the same shape, with the
  * same placeholders; and no to-do key on the eager path in `languages/*.json`, `viewTodos` alone
  * excepted, which the switcher draws before `todos.js` arrives.
  *
@@ -698,7 +699,7 @@ function readRegistryKeys(editor) {
  */
 export function checkTodoStrings(
   languages,
-  { dir = TODO_DIR, wiring = read(TODO_STRINGS_TS), fail = error } = {},
+  { dir = TODO_DIR, wiring = read(TODO_REGISTRY_TS), fail = error } = {},
 ) {
   const files = readdirSync(dir)
     .filter((file) => file.endsWith('.json'))
@@ -711,13 +712,17 @@ export function checkTodoStrings(
     fail(`translations/todos/${file}`, 'names no card language in translations/languages/');
   }
   for (const file of files) {
-    const imported = new RegExp(
-      `import (\\w+) from '\\.\\./translations/todos/${file.replace('.', '\\.')}';`,
-    ).exec(wiring);
+    const imported = new RegExp(`import (\\w+) from '\\./${file.replace('.', '\\.')}';`).exec(
+      wiring,
+    );
     const code = basename(file, '.json').toLowerCase();
-    if (!imported) fail('src/todos/strings.ts', `never imports translations/todos/${file}`);
-    else if (!new RegExp(`(?:'${code}'|^\\s*${code}): ${imported[1]},`, 'm').test(wiring)) {
-      fail('src/todos/strings.ts', `imports ${file} but registers it under no '${code}' key`);
+    if (!imported) {
+      fail('src/translations/todos/registry.ts', `never imports translations/todos/${file}`);
+    } else if (!new RegExp(`(?:'${code}'|^\\s*${code}): ${imported[1]},`, 'm').test(wiring)) {
+      fail(
+        'src/translations/todos/registry.ts',
+        `imports ${file} but registers it under no '${code}' key`,
+      );
     }
   }
   const parse = (file) => {
@@ -882,7 +887,8 @@ function checkLanguageParity(languages) {
 /**
  * No language file may carry an `editor` section.
  *
- * `localize.ts` is eager; editor strings belong in the editor chunk.
+ * A card language file is fetched by every dashboard in that language; editor strings belong in
+ * the editor's own language files.
  *
  * @param languages - Language files on disk, keyed by lowercased code
  */
@@ -899,13 +905,46 @@ function checkNoEditorSectionsOnEagerPath(languages) {
   }
 }
 
+/**
+ * The card holds English and ships no file for British English (`BUILT_IN_CARD_LANGUAGES`), so
+ * the two must be the same, in the card's strings and in the to-do strings alike: a British
+ * string here would be built into no file, and never shown.
+ *
+ * @returns {number} The built-in languages checked
+ */
+export function checkBuiltInCardLanguages({ fail = error } = {}) {
+  const english = (dir) => read(join(dir, 'en.json'));
+  let checked = 0;
+  for (const code of BUILT_IN_CARD_LANGUAGES.filter((each) => each !== 'en')) {
+    for (const [dir, where] of [
+      [LANG_DIR, 'languages'],
+      [TODO_DIR, 'todos'],
+    ]) {
+      checked += 1;
+      if (
+        JSON.stringify(JSON.parse(read(join(dir, `${code}.json`)))) !==
+        JSON.stringify(JSON.parse(english(dir)))
+      ) {
+        fail(
+          `translations/${where}/${code}.json`,
+          `differs from en.json, but the card holds English for '${code.toLowerCase()}' and ` +
+            'ships no file for it, so the difference is never shown. Make it a language of its ' +
+            'own by taking it out of BUILT_IN_CARD_LANGUAGES in scripts/compact-payloads.mjs ' +
+            'and src/translations/card-language-files.ts, or match it to en.json',
+        );
+      }
+    }
+  }
+  return checked;
+}
+
 /** Every language file must be imported and registered under a lowercase key, and vice versa. */
 function checkLocalizeWiring(languages, { imports, entries }) {
   const importedFiles = new Set([...imports.values()].map((f) => f.toLowerCase()));
 
   for (const [code, { file }] of languages) {
     if (!importedFiles.has(file.toLowerCase())) {
-      error('localize.ts', `${file} exists but is never imported — the language is unreachable`);
+      error('registry.ts', `${file} exists but is never imported — the language is unreachable`);
       continue;
     }
     if (!entries.has(code)) {
@@ -914,14 +953,14 @@ function checkLocalizeWiring(languages, { imports, entries }) {
         // getEffectiveLanguage/getTranslations lowercase the requested code before lookup,
         // so a non-lowercase map key can never match.
         error(
-          'localize.ts',
-          `TRANSLATIONS key '${wrongCase}' must be lowercase ('${code}') — lookups lowercase ` +
+          'registry.ts',
+          `CARD_LANGUAGE_STRINGS key '${wrongCase}' must be lowercase ('${code}') — lookups lowercase ` +
             `the requested language, so this entry can never be found`,
         );
       } else {
         error(
-          'localize.ts',
-          `${file} is imported but has no TRANSLATIONS entry — the language is unreachable`,
+          'registry.ts',
+          `${file} is imported but has no CARD_LANGUAGE_STRINGS entry — the language is unreachable`,
         );
       }
     }
@@ -930,23 +969,23 @@ function checkLocalizeWiring(languages, { imports, entries }) {
   for (const [key, identifier] of entries) {
     if (key !== key.toLowerCase()) {
       error(
-        'localize.ts',
-        `TRANSLATIONS key '${key}' must be lowercase — lookups lowercase the requested language`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS key '${key}' must be lowercase — lookups lowercase the requested language`,
       );
     }
     const file = imports.get(identifier);
     if (!file) {
       error(
-        'localize.ts',
-        `TRANSLATIONS entry '${key}' refers to '${identifier}', which is not imported`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS entry '${key}' refers to '${identifier}', which is not imported`,
       );
       continue;
     }
     const expected = basename(file, '.json').toLowerCase();
     if (key.toLowerCase() !== expected) {
       error(
-        'localize.ts',
-        `TRANSLATIONS key '${key}' is wired to ${file} — expected key '${expected}'`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS key '${key}' is wired to ${file} — expected key '${expected}'`,
       );
     }
   }
@@ -956,8 +995,8 @@ function checkLocalizeWiring(languages, { imports, entries }) {
  * `CARD_LANGUAGES` must name exactly the language files, both ways.
  *
  * It is what `getEffectiveLanguage` resolves against, for the card and for the editor, which
- * imports it to stay clear of the tables in `localize.ts`. `tsc` already holds the TRANSLATIONS
- * keys to it; this closes the chain to the files, so a language added without its code is
+ * imports it to stay clear of the card's tables. `tsc` already holds the CARD_LANGUAGE_STRINGS
+ * keys in `registry.ts` to it; this closes the chain to the files, so a language added without its code is
  * reported here, by name, rather than only as a type error.
  *
  * @param languages - Language files on disk, keyed by lowercased code
@@ -1409,7 +1448,7 @@ async function checkEditorTranslations(languages) {
       error(
         where,
         `no card translations exist for '${code}' — add src/translations/languages/` +
-          `${file} and wire it into localize.ts`,
+          `${file} and wire it into registry.ts`,
       );
     }
 
@@ -2611,6 +2650,7 @@ async function main() {
 
   checkLanguageParity(languages);
   checkTodoStrings(languages);
+  checkBuiltInCardLanguages();
   checkLocalizeWiring(languages, localize);
   await checkCardLanguageList(languages);
   checkNoEditorSectionsOnEagerPath(languages);

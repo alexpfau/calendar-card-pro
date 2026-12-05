@@ -342,7 +342,7 @@ describe('a list under visibility conditions (671)', () => {
     card.hass = at.hass;
     document.body.appendChild(card);
     await settle([]);
-    vi.advanceTimersByTime(Constants.TIMING.TODOS_FIRST_PAINT_HOLD);
+    vi.advanceTimersByTime(Constants.TIMING.FIRST_PAINT_HOLD);
     await settle([card]);
     deliverWidth(card, 1200);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);

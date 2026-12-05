@@ -60,28 +60,31 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as three bundles and a file per editor language.** `rollup.config.mjs`
+**The card ships as three bundles and a file per language.** `rollup.config.mjs`
 exports an **array of three configs**, so each build emits the files named in the table above.
 The editor is fetched only when someone opens it — which keeps it off every dashboard load —
 and `todos.js` only by a card with to-do lists (see _The to-do file_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
-fetches only the language it is drawn in. Every file has a stable, human-readable name.
+fetches only the language it is drawn in. The card build does the same for each card language
+but English and British English, `calendar-card-pro-de.js` and so on, holding the card's strings
+and the to-do strings, and the card fetches only the language it is drawn in. Every file has a stable, human-readable name.
 `hacs.json` names the card and needs no change; HACS downloads every asset attached to a
 release, and `filename` only selects which one becomes the Lovelace resource. Five
 consequences worth holding on to: **no emitted file may import another**, **every emitted
 file must sit directly in `dist/`** because HACS fetches no subdirectories, **`import.meta`
 must survive into the output** (below), **both bundles stamp the same version** so the card
 can warn when a stale editor is paired with a fresh card, and **each language file carries
-the version and a fingerprint of the English keys**, so the editor refuses a stale one and
-shows English instead. `todos.js` keeps the first three, carries the card's version and its own
+the version and a fingerprint of the English keys**, so the editor or the card refuses a stale
+one and shows English instead. `todos.js` keeps the first three, carries the card's version and its own
 kit version, and the card refuses it on either mismatch. `npm run check:bundle` enforces all
 of that, and also that no
-translation is left inside `editor.js`, and no Day.js locale inside it or a language file:
+translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale inside the
+editor or a language file:
 any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
 about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
 
 **The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
-`todos.js`: its stylesheet, its strings in every card language, the store and the write
+`todos.js`: its stylesheet, its English strings, the store and the write
 coordinator (`src/todos/store.ts`, `ops.ts`), and, as later landings add them, the views and the
 sidebar. The card imports it once per page, by a URL it
 computes beside its own (`src/utils/todos-loader.ts` › `todosModuleUrl`, query copied as for the
@@ -109,6 +112,29 @@ settles (`_language` in `element.ts`), because labels, helpers and the search in
 by language; drawing in German before German arrived left Quick Setup in English for good.
 Tests hold every language from the start (`tests/setup/editor-languages.ts`);
 `tests/editor-language-files.test.ts` takes that away to test the loading.
+
+**The card's languages are files of their own too, behind its first draw (backlog item 686).**
+The card's 39 tables and `todos.js`'s 39 were 41 KB gzip -9 of `todos.js` and 13 KB of the card,
+paid on every cold load whatever the language. Each card language but English now ships as
+`calendar-card-pro-<code>.js`, about 1.5 KB gzip -9, holding the card's table (`k`, `s`) and the
+to-do table (`t`, `d`); the card and `todos.js` keep English as the per-key fallback. One file
+per language, not one per surface: a card with lists would otherwise fetch two, and the to-do
+strings are a kilobyte. The editor's files stay apart, because folding them in would charge
+every German dashboard for an editor it rarely opens. The difference from the editor is that a
+dashboard must not draw piecemeal. A file the card asks for resolves only once the dashboard's
+own work leaves the main thread free, after the card's first paint even from cache, so the card
+holds that paint for it (`_holdFirstPaint`, `FIRST_PAINT_HOLD`), under the one hold and timeout
+`todos.js` already had: a German card appears once, in German. It asks as soon as the language is
+known, from `language:` in `setConfig` or the first `hass`, even one set while the draw already
+waits for `todos.js`; the hold waits only for the language last asked for, never past its one
+timeout. A language changed later keeps the old one drawn until the new file is in
+(`_adoptLanguage`). `todos.js` reads its table through the kit (`todoLanguage`) and checks its own
+fingerprint (`todos/strings.ts`); a language whose table is missing or refused shows its to-dos in
+English, never in a neighboring language, as the card's own strings do. Day.js locales stay
+in the card: they are small and their loading would need a second rule. Tests hold every
+language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
+holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
+hold.
 
 **Why two builds and not one build with code-splitting.** Rollup, given one entry and a
 dynamic `import()`, puts the modules the card and editor share into a chunk that the
@@ -296,7 +322,7 @@ a failed calendar. Unless the test is about live updates, answer it as Home Assi
 has a fake that pushes.
 
 🚨 **A card with to-do lists waits for `todos.js` before it first draws, and its lists remember
-their last snapshot.** The wait is `TODOS_FIRST_PAINT_HOLD` (`scheduleUpdate`), so a test whose
+their last snapshot.** The wait is `FIRST_PAINT_HOLD` (`scheduleUpdate`), so a test whose
 `loadTodos` never settles waits that much fake time on every mount and its `updateComplete` never
 resolves; set the hold to 0 for the file, as `tests/todo-seams.test.ts` does. The snapshots live in
 `localStorage` (`src/todos/cache.ts`), so a list a later test in the same file holds starts `ready`
@@ -1796,11 +1822,17 @@ repeatedly. A language is only fully wired up when **all** of these are done:
 
 1. `src/translations/languages/<code>.json` — must contain every **top-level** key present
    in `en.json`. `en.json` is the reference. The language's to-do strings go beside it in
-   `src/translations/todos/<code>.json`, imported and registered in `src/todos/strings.ts`,
-   because they ship in `todos.js` rather than on every dashboard; `check:i18n` fails on a
-   missing file, a missing registration, or a to-do key in `languages/`. **Card strings only.** An `editor` section
-   here is now a `check:i18n` error, because these files are imported statically for all
-   39 languages and land on every dashboard load.
+   `src/translations/todos/<code>.json`, imported and registered in
+   `src/translations/todos/registry.ts`; `check:i18n` fails on a missing file, a missing
+   registration, or a to-do key in `languages/`. The build writes both into
+   `calendar-card-pro-<code>.js` (`emitCardLanguages`), read straight from the JSON on disk,
+   which the card loads only when it is drawn in that language and hands `todos.js` the to-do
+   half of (see _Why a language is a file of its own_). **Card strings only.** An `editor`
+   section here is a `check:i18n` error, because a dashboard in that language downloads it.
+
+   English is built into the card and `todos.js`, and British English shares it:
+   `BUILT_IN_CARD_LANGUAGES` ships no file for `en-GB`, so `check:i18n` fails if either
+   `en-GB.json` differs from its `en.json`, since the difference would never be shown.
 
 2. `src/rendering/editor/translations/<code>.json` — the editor's strings, **optional and
    may be partial**. Twelve of the 39 languages translate the editor; the other 27 have no
@@ -1836,14 +1868,18 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    never registered — and its code in `EDITOR_LANGUAGE_FILES` in `translations/files.ts`, or
    the build writes its file and the editor never asks for it. `check:i18n` fails on either.
 
-3. `src/translations/localize.ts` — the `import` **and** an entry in the `TRANSLATIONS`
-   map. **The map key must be lowercase** (`'en-gb'`, `'zh-cn'`), because lookups
-   lowercase the configured value before matching. The same code goes into
-   `CARD_LANGUAGES` in `src/translations/language-codes.ts`, which `getEffectiveLanguage`
-   resolves against. It is a separate module so the editor can resolve a language without
-   bundling all 36 card-language tables, and **it must import nothing** for that reason. The
-   map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two disagree, and
-   `check:i18n` reconciles the list with the files.
+3. `src/translations/registry.ts` — the `import` **and** an entry in the
+   `CARD_LANGUAGE_STRINGS` map. **The map key must be lowercase** (`'en-gb'`, `'zh-cn'`),
+   because lookups lowercase the configured value before matching. The card does not import
+   the registry: it holds English (`localize.ts` › `TRANSLATIONS`) and adds a language there
+   once its file loads (`card-language-files.ts`), while the tests hold every language from the
+   start (`tests/setup/card-languages.ts`), and `check:bundle` fails on a translated string in
+   the card or `todos.js`. The same code goes into `CARD_LANGUAGES` in
+   `src/translations/language-codes.ts`, which `getEffectiveLanguage` resolves against and
+   which names the files the card asks for. It is a separate module so the editor can resolve
+   a language without bundling any card-language table, and **it must import nothing** for
+   that reason. The map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two
+   disagree, and `check:i18n` reconciles the list with the files.
 4. `src/translations/dayjs.ts` — **two separate edits**, both required:
    - `import 'dayjs/locale/<code>';`
    - add the base code to the `supportedLocales` array inside `mapLocale()`
