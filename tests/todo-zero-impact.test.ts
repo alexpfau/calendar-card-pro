@@ -33,6 +33,7 @@
  * adopted eager stylesheet fingerprint in these records. Their DOM and activity remain exact;
  * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  * The single divider in the laned List header (backlog item 706) changes only that fingerprint.
+ * The view switcher's touch-action rule (backlog item 715) also changes only that fingerprint.
  * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
  * the event popover's and the editor's stylesheets, and take the inline secondary ink off another
  * month's weekend numbers in the narrow month, four of them in `month-narrow-day-list`, which now
