@@ -126,6 +126,33 @@ describe('nearestDayAt', () => {
     });
     expect(Activation.nearestDayAt([node(Activation.COVERED)], 50)).toBeUndefined();
   });
+
+  it('counts only the part of a column in view, where the days scroll under the hour axis', () => {
+    // Scrolled so June 17 stands under an axis 50 px wide pinned at the area's start.
+    const hidden = node(Activation.timeSlot(DAY(17), 420, 1320), {
+      left: -50,
+      top: 0,
+      width: 100,
+      height: 900,
+    });
+    const shown = node(Activation.timeSlot(DAY(18), 420, 1320), {
+      left: 50,
+      top: 0,
+      width: 100,
+      height: 900,
+    });
+    const area = node(undefined, { left: 0, top: 0, width: 250, height: 900 });
+    const axis = node(undefined, { left: 0, top: 0, width: 50, height: 900 });
+    const inView = Activation.daysInView(area, axis);
+    expect(inView).toEqual({ left: 50, right: 250 });
+    expect(Activation.nearestDayAt([hidden, shown], 25, inView)?.element).toBe(shown);
+    expect(Activation.nearestDayAt([hidden, shown], 25)?.element).toBe(hidden);
+    // Right to left, the axis is pinned at the area's right edge.
+    const rtlAxis = node(undefined, { left: 200, top: 0, width: 50, height: 900 });
+    expect(Activation.daysInView(area, rtlAxis)).toEqual({ left: 0, right: 200 });
+    // Nothing in view: no day at all.
+    expect(Activation.nearestDayAt([hidden], 25, inView)).toBeUndefined();
+  });
 });
 
 describe('findDayHit', () => {

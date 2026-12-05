@@ -9509,12 +9509,20 @@ class CalendarCardPro extends LitElement {
     const anchor = draft.anchor;
     const before = shown.times;
     if (anchor.allDay) {
-      const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-header'), x);
+      const day = Activation.nearestDayAt(
+        this.renderRoot.querySelectorAll('.grid-day-header'),
+        x,
+        this._gridDaysInView(),
+      );
       if (!day) return;
       shown.times = GridDraft.allDayDraft(anchor.timestamp, day.timestamp);
       draft.under = day.element;
     } else {
-      const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-body'), x);
+      const day = Activation.nearestDayAt(
+        this.renderRoot.querySelectorAll('.grid-day-body'),
+        x,
+        this._gridDaysInView(),
+      );
       if (!day?.band) return;
       const point = {
         timestamp: day.timestamp,
@@ -10196,6 +10204,19 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The span the grid's days are seen in, so a drag never lands on a day scrolled out of view
+   * or under the pinned hour axis (`Activation.daysInView`).
+   *
+   * @returns The viewport span, or undefined without an events area
+   */
+  private _gridDaysInView(): { left: number; right: number } | undefined {
+    return Activation.daysInView(
+      this.renderRoot.querySelector('.content-container'),
+      this.renderRoot.querySelector('.grid-container > .grid-axis'),
+    );
+  }
+
+  /**
    * Follows the pointer with the event a press moves: the time area of the day whose column is
    * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`).
    *
@@ -10207,7 +10228,11 @@ class CalendarCardPro extends LitElement {
     const move = this._move;
     const shown = this._newShown;
     if (!move || !shown) return;
-    const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-body'), x);
+    const day = Activation.nearestDayAt(
+      this.renderRoot.querySelectorAll('.grid-day-body'),
+      x,
+      this._gridDaysInView(),
+    );
     if (!day?.band) return;
     const at = {
       timestamp: day.timestamp,

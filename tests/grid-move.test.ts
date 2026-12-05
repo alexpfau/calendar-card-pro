@@ -462,6 +462,48 @@ describe('moving an event in a grid by drag', () => {
     expect(origin(card, 'Dentist')).toBeNull();
   });
 
+  it('never drops on a day scrolled under the pinned hour axis', async () => {
+    const { card, writes } = await mount(DETAILS, [
+      DENTIST,
+      {
+        ...DENTIST,
+        summary: 'Lunch',
+        uid: 'uid-lunch',
+        start: { dateTime: '2026-06-18T12:00:00Z' },
+        end: { dateTime: '2026-06-18T13:00:00Z' },
+      },
+    ]);
+    // A crammed grid scrolled so June 17 stands under the axis, pinned 50 px wide at the area's
+    // start (backlog item 663): June 18 is the first day in view.
+    for (const [index, body] of bodies(card).entries()) {
+      placeAt(body, { left: -50 + index * 100, top: 80, width: 100, height: 900 });
+    }
+    placeAt(card.shadowRoot!.querySelector('.content-container')!, {
+      left: 0,
+      top: 0,
+      width: 250,
+      height: 1000,
+    });
+    placeAt(card.shadowRoot!.querySelector('.grid-container > .grid-axis')!, {
+      left: 0,
+      top: 80,
+      width: 50,
+      height: 900,
+    });
+
+    drag(block(card, 'Lunch'), [100, Y(12, 30)], [25, Y(15, 30)]);
+    await settle();
+    expect(writes()).toEqual([
+      expect.objectContaining({
+        uid: 'uid-lunch',
+        event: expect.objectContaining({
+          dtstart: '2026-06-18T15:00:00Z',
+          dtend: '2026-06-18T16:00:00Z',
+        }),
+      }),
+    ]);
+  });
+
   it("refuses the browser's text selection and drag while a press may move an event", async () => {
     const { card } = await mount(DETAILS);
     const dentist = block(card, 'Dentist');
