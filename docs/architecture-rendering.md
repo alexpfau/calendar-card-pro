@@ -331,7 +331,9 @@ the card's whole body.
   the day count may drop, but not into List or `cramp`. Every width rule of the layouts then
   applies to the calendar column unchanged. Whether it shows is the device's
   choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
-  closed (`sidebarOpens`).
+  closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than
+  `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter range's, or crams them (`sidebarOpens`,
+  `_layoutRoomy`); the dock's own hysteresis holds that line (backlog item 663).
 - **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
   to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
   a status row where a block has nothing to draw.

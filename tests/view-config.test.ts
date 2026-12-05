@@ -863,11 +863,11 @@ describe('column view config surface', () => {
     }
   });
 
-  it('defaults min_days_to_show to two on a card that pages, else to days_to_show', () => {
+  it('defaults min_days_to_show to one on a card that pages, else to days_to_show', () => {
     // The other half of the exemption above. Without this the dynamic default would
     // be unasserted, and the loop's `continue` would be a hole rather than a
     // redirection.
-    expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 7 })).toBe(2);
+    expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 7 })).toBe(1);
     expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, days_to_show: 7 })).toBe(7);
     expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 1 })).toBe(1);
     expect(
@@ -1370,11 +1370,11 @@ describe('computeColumnThresholdPxFor', () => {
 });
 
 describe('resolveMinDaysToShow', () => {
-  it('defaults Columns to two columns, never more than its own days', () => {
+  it('defaults Columns to one column where the card pages, as Grid', () => {
     for (const [days, floor] of [
-      [7, 2],
-      [3, 2],
-      [2, 2],
+      [7, 1],
+      [3, 1],
+      [2, 1],
       [1, 1],
     ]) {
       const config = buildConfig({ ...PAGING, days_to_show: days });
@@ -1382,12 +1382,14 @@ describe('resolveMinDaysToShow', () => {
     }
   });
 
-  it('reads the two against the layout’s own days, not the card’s', () => {
+  it('reads the default against the layout’s own days, not the card’s', () => {
     const config = buildConfig(PAGING);
     config.days_to_show = 1;
     config.column = { days_to_show: 7 };
 
-    expect(resolveMinDaysToShow(config)).toBe(2);
+    expect(resolveMinDaysToShow(config)).toBe(1);
+    // Without paging the default is every day: the column block's seven, not the card's one.
+    expect(resolveMinDaysToShow({ ...config, toolbar: undefined })).toBe(7);
   });
 
   it('keeps every day by default where nothing pages to a day it would shed', () => {
@@ -1470,7 +1472,7 @@ describe('resolveMinDaysToShow', () => {
         days_to_show: 7,
         column: { min_days_to_show: value as unknown as number },
       });
-      expect(resolveMinDaysToShow(config)).toBe(2);
+      expect(resolveMinDaysToShow(config)).toBe(1);
     }
   });
 
@@ -1579,8 +1581,10 @@ describe('resolveColumnFit — equivalence with resolveEffectiveView, every day 
 });
 
 describe('resolveColumnFit — reduction', () => {
-  it('sheds down to two columns by default, then falls back to the list', () => {
-    // Two columns need 140 * 2 + 32 + 10 = 322px, entered at 322 + 16.
+  it('sheds down to one column by default, then falls back to the list', () => {
+    // Two columns need 140 * 2 + 32 + 10 = 322px, entered at 322 + 16; one needs 140 + 32 =
+    // 172px, entered at 188. A phone keeps Columns, and only a card narrower than any phone draws
+    // the list (backlog item 663).
     const config = buildConfig(PAGING);
     config.days_to_show = 7;
 
@@ -1590,7 +1594,32 @@ describe('resolveColumnFit — reduction', () => {
       [487, { view: 'column', columns: 2 }],
       [390, { view: 'column', columns: 2 }],
       [338, { view: 'column', columns: 2 }],
-      [337, { view: 'list', columns: 0 }],
+      [337, { view: 'column', columns: 1 }],
+      [188, { view: 'column', columns: 1 }],
+      [187, { view: 'list', columns: 0 }],
+    ] as const) {
+      expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
+    }
+  });
+
+  it('keeps Columns with lanes on a phone, one day with a row per calendar', () => {
+    // Backlog item 663: a lane track of 72px and its gap make two days need 404px, entered at
+    // 420, wider than a phone; the card used to draw the list there while its switcher said
+    // Columns. One day needs 254px, entered at 270.
+    const config = buildConfig({
+      ...PAGING,
+      days_to_show: 7,
+      lanes: true,
+      entities: ['calendar.anna', 'calendar.ben'],
+    });
+
+    for (const [width, fit] of [
+      [420, { view: 'column', columns: 2 }],
+      [419, { view: 'column', columns: 1 }],
+      [390, { view: 'column', columns: 1 }],
+      [360, { view: 'column', columns: 1 }],
+      [270, { view: 'column', columns: 1 }],
+      [269, { view: 'list', columns: 0 }],
     ] as const) {
       expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
     }
@@ -2129,7 +2158,7 @@ describe('resolveColumnFitIfPicked', () => {
       days: 7,
       floor: 7,
     },
-    { name: 'seven columns by default', view: 'column', overrides: PAGING, days: 7, floor: 2 },
+    { name: 'seven columns by default', view: 'column', overrides: PAGING, days: 7, floor: 1 },
     { name: 'seven columns without paging', view: 'column', overrides: {}, days: 7, floor: 7 },
     {
       name: 'seven columns down to three',

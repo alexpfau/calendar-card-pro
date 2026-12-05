@@ -238,7 +238,7 @@ export function heightMode(config: Readonly<Types.Config>): 'auto' | 'fixed' | '
 
 /**
  * The floor Custom starts from where none below the day count is written: the fewest days the
- * layout sheds to by default, two for Columns and one for Grid.
+ * layout sheds to by default on a card that pages, one for Columns and Grid alike.
  *
  * @param view - Columns or Grid
  * @returns The floor

@@ -87,6 +87,26 @@ the column wraps between its words, and the middot stays at the end of the line 
 could wrap the countdown between its words. See
 [Progress Bar & Countdown](/features/column-view#progress-bar-countdown).
 
+### Columns Stay Columns on a Phone
+
+With the toolbar's date navigation, a column card now drops days down to one before it draws a
+list, where v6.2 stopped at two. A card with [lanes](/features/lanes) therefore shows today with a
+row per calendar on a phone, where v6.2 drew a list. A card without date navigation keeps every
+day or draws a list, as before. To keep v6.2's two days, set `min_days_to_show` in `column:`:
+
+```yaml
+view: column
+column:
+  min_days_to_show: 2
+```
+
+Where a card does draw a list in place of the layout picked, the view switcher now marks List, so
+it always marks what it shows; v6.2 kept marking the layout picked. And the sidebar's Automatic
+setting opens it beside Columns or Grid only where three days, or all of a shorter range, stay
+beside it, so a week of columns
+under about 760 px keeps its days and leaves the sidebar to its button. See
+[Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
+
 ### Layouts Slide in
 
 The new layout slides in from the side of the button you chose, like a page turn. A pick from

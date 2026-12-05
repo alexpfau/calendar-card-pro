@@ -331,15 +331,25 @@ export function dockFits(
 }
 
 /**
+ * The fewest days Columns and Grid keep beside a sidebar that `auto` opens, or their whole range
+ * where it is shorter. Fewer, and the sidebar starts closed, so docking does not halve a week on
+ * a portrait tablet; the sidebar button still opens it (backlog item 663).
+ */
+export const AUTO_DOCK_MIN_DAYS = 3;
+
+/**
  * Whether the sidebar shows where it docks (spec §6.3): the device's own choice while `◧` is
- * drawn, else the author's policy; `auto` opens it except on a Month card under 1,000 px, with
- * the dock's hysteresis.
+ * drawn, else the author's policy. `auto` opens it except on a Month card under 1,000 px, and on a
+ * Columns or Grid card only where the calendar beside it keeps {@link AUTO_DOCK_MIN_DAYS} days
+ * (`roomy`), each with the dock's hysteresis.
  *
  * @param setup - The card's to-do setup
  * @param view - The layout drawn
  * @param cardPx - The card's width
  * @param stored - The device's choice, read only while `◧` is drawn
  * @param open - Whether it shows now
+ * @param roomy - Whether Columns or Grid keeps {@link AUTO_DOCK_MIN_DAYS} days at a calendar
+ *   column this wide; unasked for any other layout
  * @returns Whether it shows
  */
 export function sidebarOpens(
@@ -348,8 +358,13 @@ export function sidebarOpens(
   cardPx: number,
   stored: boolean | undefined,
   open: boolean,
+  roomy: (calendarPx: number) => boolean = () => true,
 ): boolean {
   if (stored !== undefined) return stored;
   if (setup.sidebar !== 'auto') return setup.sidebar === 'open';
+  if (view === 'column' || view === 'grid') {
+    const calendar = calendarWidth(cardPx);
+    return roomy(open ? calendar : calendar - DOCK_HYSTERESIS);
+  }
   return view !== 'month' || cardPx >= (open ? 1000 : 1000 + DOCK_HYSTERESIS);
 }

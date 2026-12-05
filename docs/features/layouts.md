@@ -21,7 +21,8 @@ view: column
 | [Month](/features/month-view)    | `month`  | Six weeks at a glance, as on a wall calendar; on a phone, a narrow month with the chosen day's events under it |
 
 - **Columns and Grid need room.** On a card too narrow for even their fewest days, they draw a
-  list instead, and switch back once there is room.
+  list instead, and switch back once there is room. The view switcher marks List meanwhile, as
+  that is what it shows.
 - **Month shows six weeks**, or [the coming weeks](/features/month-view#the-coming-weeks) in a
   count of its own, whatever `days_to_show` says.
 - **One card can offer all four.** With the [toolbar](/features/header-toolbar) on, the view
@@ -126,8 +127,8 @@ never loads anything. The rest of the card follows the layout on screen:
   5 days in `column:` shows List's count when it turns into a list. Leave the
   column's own count unset if both should match.
 - Columns and Grid shed days on a narrow card from their own count, unless `min_days_to_show`
-  says otherwise: Grid down to one, and Columns down to two where the toolbar's date navigation
-  can page to the days dropped; without it, Columns keeps every day or draws a list.
+  says otherwise: both down to one, Columns only where the toolbar's date navigation can page to
+  the days dropped; without it, Columns keeps every day or draws a list.
 - `hide_when_empty` judges the layout on screen, the list a narrow card falls back to
   included, so a week with nothing on the grid hides the card even though its list would show
   something next week. While a layout picked with the view switcher is on screen, an event in

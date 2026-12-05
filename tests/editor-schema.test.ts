@@ -313,10 +313,16 @@ describe('editor: the column block', () => {
     expect(toStoredConfig(config).column).toEqual({ show_empty_days: false });
   });
 
-  it('drops a column floor of two, the default, which changes nothing', () => {
-    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 2 } });
+  it('drops a column floor of one, the default, which changes nothing', () => {
+    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 1 } });
 
     expect(toStoredConfig(config)).not.toHaveProperty('column');
+  });
+
+  it('keeps a column floor of two, the default before v7, which now changes something', () => {
+    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 2 } });
+
+    expect(toStoredConfig(config).column).toEqual({ min_days_to_show: 2 });
   });
 
   it('keeps a column floor at days_to_show, which keeps every day', () => {
@@ -639,12 +645,12 @@ describe('editor: the column block as the form shows it', () => {
       day_header_separator_color: 'color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
       min_day_width: 140,
       min_days_fallback: 'list',
-      min_days_to_show: 2,
+      min_days_to_show: 1,
     });
   });
 
   it('resolves the dynamic default of the column floor', () => {
-    expect(columnFormBlock(columnConfig({ ...PAGING, days_to_show: 5 })).min_days_to_show).toBe(2);
+    expect(columnFormBlock(columnConfig({ ...PAGING, days_to_show: 5 })).min_days_to_show).toBe(1);
     expect(columnFormBlock(columnConfig({ days_to_show: 5 })).min_days_to_show).toBe(5);
     expect(columnFormBlock(columnConfig({ days_to_show: 1 })).min_days_to_show).toBe(1);
     expect(
@@ -1443,10 +1449,15 @@ describe('editor: the width table', () => {
     expect(widthTableRows(ctx(config))).toHaveLength(4);
   });
 
-  it('describes the default floor of two, then the list, where the card pages', () => {
+  it('describes the default floor of one, then the list, where the card pages', () => {
     const rows = widthTableRows(ctx(columnConfig({ ...PAGING, days_to_show: 3 })));
 
-    expect(rows.map((row) => row.layout)).toEqual(['3 columns', '2 columns', 'as a list']);
+    expect(rows.map((row) => row.layout)).toEqual([
+      '3 columns',
+      '2 columns',
+      '1 column',
+      'as a list',
+    ]);
   });
 
   it('describes every day, then the list, where nothing pages', () => {

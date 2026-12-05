@@ -124,10 +124,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   configuration, so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
   never deleted on edit, since no card learns which configuration it replaced.
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
-  requested view marked (`requestedView`), not the effective one: a pick the card is too narrow
-  for draws the list while its own segment stays marked, so a switcher never strands a layout and
-  a phone always has the way back from Month. Reset counts a held pick whatever it draws
-  (`_viewChoiceShows`).
+  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
+  is marked, so the bar never says one layout over another (backlog item 663). The pick is held
+  (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
+  always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
+  else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
 - **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
   stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
   `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
@@ -141,7 +142,7 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   commands' widths, which `stylesheet.test.ts` reconciles; `_syncToolbarLabelFit` only ever drops
   them.
 - **Collapsed.** On a narrow card the switcher is one 60px button (`renderCollapsedSwitcher`):
-  the pictogram of `ViewSwitcher.selected`, the requested view, and the month's caret, named
+  the pictogram of `ViewSwitcher.selected`, the layout drawn, and the month's caret, named
   "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu rows are toggles
   with `aria-pressed`, as the segments are, and only this menu moves focus with the arrows, Home
   and End (`moveInLayoutMenu`): the filter's holds checkboxes and two actions. A key's pick

@@ -658,7 +658,9 @@ describe('the view switcher', () => {
 });
 
 describe('narrow cards', () => {
-  it('keeps a view the card is too narrow for pressable, marked while the list stands in', async () => {
+  it('keeps a view the card is too narrow for pressable, and marks the list that stands in', async () => {
+    // The switcher marks what draws, so it never says Columns over a list (backlog item 663);
+    // the pick is still remembered, and drawn once there is room.
     const config = configFor();
     const card = await mount();
     await measure(card, NARROW);
@@ -667,8 +669,8 @@ describe('narrow cards', () => {
     await press(card, 'column');
     expect(drawnView(card)).toBe('list');
     expect(describeSegments(card)).toEqual([
-      { view: 'list', pressed: 'false' },
-      { view: 'column', pressed: 'true' },
+      { view: 'list', pressed: 'true' },
+      { view: 'column', pressed: 'false' },
       { view: 'grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
@@ -687,29 +689,36 @@ describe('narrow cards', () => {
     expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('keeps a remembered view marked while the list stands in for it', async () => {
+  it('marks the list while it stands in for a remembered view, and the view once it is back', async () => {
     const card = await mount();
     await measure(card, WIDE);
     await press(card, 'column');
 
     await measure(card, NARROW);
     expect(drawnView(card)).toBe('list');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
-    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('false');
+    expect(card.requestedView).toBe('column');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await measure(card, WIDE);
     expect(drawnView(card)).toBe('column');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('makes the list the choice when it is pressed over a fallen-back view', async () => {
+  it('makes the list the choice when the list standing in for a pick is pressed', async () => {
+    // List is marked already, but the press still lets the pick go: on a card whose `view` is
+    // List, it is the way back to it (backlog item 663).
     const config = configFor();
     const card = await mount();
     await measure(card, WIDE);
     await press(card, 'column');
     await measure(card, NARROW);
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await press(card, 'list');
     expect(readViewChoice(configFingerprint(config))).toBeUndefined();
+    expect(card.requestedView).toBe('list');
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await measure(card, WIDE);
@@ -759,7 +768,8 @@ describe('narrow cards', () => {
     const card = await mount({ view: 'column' });
     await measure(card, inBand);
     expect(drawnView(card)).toBe('list');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await press(card, 'column');
     expect(drawnView(card)).toBe('column');
@@ -1960,7 +1970,7 @@ describe('collapsing on a narrow card', () => {
     expect(card.shadowRoot!.activeElement).toBe(pill(card));
   });
 
-  it('shows the view asked for, not the list a narrow card draws in its place', async () => {
+  it('shows the list a narrow card draws, not the view asked for in its place', async () => {
     const card = await mount(REPORTED);
     await measure(card, 360);
     await openMenu(card);
@@ -1968,8 +1978,9 @@ describe('collapsing on a narrow card', () => {
     await card.updateComplete;
 
     expect(drawnView(card)).toBe('list');
-    expect(pill(card)!.dataset.view).toBe('column');
-    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Columns');
+    expect(card.requestedView).toBe('column');
+    expect(pill(card)!.dataset.view).toBe('list');
+    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: List');
   });
 
   it("names the button in the card's language", async () => {

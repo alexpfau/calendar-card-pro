@@ -861,7 +861,7 @@ time_grid:
 
 - `min_day_width`, `100` by default, is the narrowest a day column may be, in pixels, before the
   card sheds a day. Column view's default is `140`.
-- `min_days_to_show` defaults to `1`, with or without date navigation (Columns' default is two,
+- `min_days_to_show` defaults to `1`, with or without date navigation (Columns' default is one,
   and only with it), so a narrow five-day grid
   becomes a one-day view of today, with its now line.
 - `min_days_fallback` decides what happens when even `min_days_to_show` does not fit:

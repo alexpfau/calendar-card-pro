@@ -278,9 +278,9 @@ describe('the layout fits each view by its own count', () => {
     });
   });
 
-  it('defaults column’s floor to two where the card pages, and else to column’s own count', () => {
+  it('defaults column’s floor to one where the card pages, and else to column’s own count', () => {
     const paging = { toolbar: { show: true, navigation: true } };
-    expect(ViewConfig.resolveMinDaysToShow(config(paging), 'column')).toBe(2);
+    expect(ViewConfig.resolveMinDaysToShow(config(paging), 'column')).toBe(1);
     expect(ViewConfig.resolveMinDaysToShow(config(), 'column')).toBe(5);
 
     const cramped = config(paging);

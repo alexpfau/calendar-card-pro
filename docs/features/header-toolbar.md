@@ -199,13 +199,14 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
-- **Columns and Grid need room.** On a card too narrow for even their fewest days, two for
-  Columns and one for Grid by default, they draw as a list until the card is wide enough again.
-  See [Column View](/features/column-view) and [Grid View](/features/grid-view).
+- **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
+  default, they draw as a list until the card is wide enough again, and the switcher marks List
+  meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See
+  [Column View](/features/column-view) and [Grid View](/features/grid-view).
 - **On a phone it folds into one button.** Where the top row has no room for a pictogram per
-  layout, the switcher becomes one wider button showing the picked layout's pictogram and a small
-  arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
-  pictogram and name, the picked one checked. It folds only once the add button and your own
+  layout, the switcher becomes one wider button showing the pictogram of the layout on screen and
+  a small arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
+  pictogram and name, the one on screen checked. It folds only once the add button and your own
   buttons have moved into their menu, and comes back as the card widens.
 - **To-dos joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
   opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
@@ -230,9 +231,11 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   close to today as the range allows, or from the first day of a page the
   [date navigation](#paging-through-dates) has moved to. Month always draws six whole weeks; see
   [Month View](/features/month-view).
-- **A layout too narrow to draw stays picked.** The switcher still marks it, and draws it once the
-  card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable at
-  any width.
+- **A layout too narrow to draw stays picked.** Where the card draws a list in its place, the
+  switcher marks List, so it always marks what you see, and the layout you picked comes back once
+  the card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable
+  at any width; pressing List there makes List your pick. A switcher that does not offer List
+  keeps marking the layout picked.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
 - **Reset fades the restored view in place,** without a slide. With reduced motion turned on
