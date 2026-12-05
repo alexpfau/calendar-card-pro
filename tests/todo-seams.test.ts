@@ -1297,6 +1297,14 @@ describe('the seams’ stylesheet', () => {
       expect(value(PILL, property), property).toBe(own('.view-switcher-segment', property));
     }
     expect(value(PILL, 'color')).toBe(own('.view-switcher-segment', 'color'));
+    // Its touch area stays 44px tall, as a segment's, though its box is 30px.
+    expect(value(`${PILL}::before`, 'inset-block')).toBe(
+      own('.view-switcher-segment::before', 'inset-block'),
+    );
+    expect(
+      parseFloat(value(PILL, 'height')!) - 2 * parseFloat(value(`${PILL}::before`, 'inset-block')!),
+    ).toBe(44);
+    expect(value(`${PILL}::before`, 'inset-inline')).toBe('-7px 0');
   });
 
   /**

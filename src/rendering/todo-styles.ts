@@ -152,6 +152,14 @@ export const todoSeamStyles: CSSResult = css`
     box-shadow: ${SELECTED_SEGMENT_SHADOW};
   }
 
+  /* Its touch area, as the first segment of a track has: 44px tall and out past the track's start,
+     but not into To-dos. As a 36px button it reached 44px; at 30px the button's own 4px left it
+     38px. */
+  .view-switcher.split .view-switcher-pill::before {
+    inset-block: -7px;
+    inset-inline: -7px 0;
+  }
+
   @media (hover: hover) {
     .view-switcher.split .view-switcher-pill[aria-pressed='false']:hover {
       background: var(--calendar-card-toolbar-step-hover);
