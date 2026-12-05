@@ -1041,28 +1041,32 @@ describe('where a swipe pages nothing at all', () => {
 describe('what a card that swipes declares to the browser', () => {
   const CSS = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('hands it vertical panning and pinch zoom where a swipe starts, only with the class', () => {
-    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) =>
-      body.includes('touch-action'),
-    );
-    expect(rules).toHaveLength(1);
-
-    const [, prelude, body] = rules[0];
+  it('hands it vertical panning and pinch zoom on the paging card and the switcher only', () => {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => body.includes('touch-action'))
+      .map(([, prelude, body]) => ({
+        selectors: prelude.split(',').map((selector) => selector.replace(/\s+/g, ' ').trim()),
+        declarations: body
+          .split(';')
+          .map((declaration) => declaration.replace(/\s+/g, ' ').trim())
+          .filter(Boolean),
+      }));
+    // The fallback first: a browser that does not know pinch-zoom drops the second whole.
+    const declarations = ['touch-action: pan-y', 'touch-action: pan-y pinch-zoom'];
     // The card, which the header and its controls take, since a swipe starts anywhere on it but
     // a control; and again the body and everything in it, because a scroll container hands its
     // own axis back over a restriction it inherits.
-    expect(prelude.split(',').map((selector) => selector.replace(/\s+/g, ' ').trim())).toEqual([
-      'ha-card.swipe-paging',
-      'ha-card.swipe-paging .content-container',
-      'ha-card.swipe-paging .content-container *',
+    expect(rules).toEqual([
+      {
+        selectors: [
+          'ha-card.swipe-paging',
+          'ha-card.swipe-paging .content-container',
+          'ha-card.swipe-paging .content-container *',
+        ],
+        declarations,
+      },
+      { selectors: ['.view-switcher', '.view-switcher-pill'], declarations },
     ]);
-    // The fallback first: a browser that does not know pinch-zoom drops the second whole.
-    expect(
-      body
-        .split(';')
-        .map((declaration) => declaration.replace(/\s+/g, ' ').trim())
-        .filter(Boolean),
-    ).toEqual(['touch-action: pan-y', 'touch-action: pan-y pinch-zoom']);
   });
 });
 
