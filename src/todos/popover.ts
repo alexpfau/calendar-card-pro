@@ -771,7 +771,11 @@ export function itemSession(
     ) {
       change.summary = draft.summary.trim();
     }
-    if (draft.description !== undefined && (draft.description || null) !== row.item.description) {
+    if (
+      (list.mask & FEATURE.notes) !== 0 &&
+      draft.description !== undefined &&
+      (draft.description || null) !== row.item.description
+    ) {
       change.description = draft.description || null;
     }
     if (draft.due !== undefined) {
@@ -908,15 +912,16 @@ export function itemSession(
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
           : nothing;
       const busy = phase === 'sending';
+      const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
         summary: draft.summary ?? item.summary,
-        description: draft.description !== undefined ? draft.description : item.description,
+        description: draftedNotes !== undefined ? draftedNotes : item.description,
       };
       const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draft.description !== undefined && (draft.description || null) !== item.description) ||
+        (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;

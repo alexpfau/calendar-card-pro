@@ -1034,8 +1034,7 @@ function processRawEvents(
   const processedEvents = processEvents(rawEvents, config);
 
   const referenceDate = getStartDateReference(config, firstDayOfWeek);
-  const limitDate = new Date(referenceDate);
-  limitDate.setDate(limitDate.getDate() + config.days_to_show);
+  const limitDate = Dates.addDays(referenceDate, config.days_to_show);
 
   return processedEvents.filter((event) => {
     if (!event.start) return false;
@@ -1749,8 +1748,7 @@ export function groupEventsByDay(
   // below, and a segment can land past the window when an event starts inside it but runs
   // beyond; and the load can be longer than this view, because it spans the longest view
   // the card can show. See the bound applied in the filter below.
-  const windowEnd = new Date(referenceStart);
-  windowEnd.setDate(windowEnd.getDate() + config.days_to_show);
+  const windowEnd = Dates.addDays(referenceStart, config.days_to_show);
 
   // Grid needs occupied dates before any per-day filter or empty-day omission.
   // Its splitter keeps timed middle days timed and all-day banner identity intact.
