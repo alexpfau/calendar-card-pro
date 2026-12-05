@@ -819,6 +819,26 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb.one-line')).not.toBeNull();
   });
 
+  it('refits to one line when the widest due probe leaves without a resize', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    const probes = $$(card, '.todo-sb-due');
+    const widest = probes.find((probe) => text(probe) === 'Overdue')!;
+    expect(probes.length).toBeGreaterThan(1);
+    await measure(card, { room: 180, due: 40 });
+    deliverWidth(widest, 100, 18);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+    expect($(card, '.todo-sb.two-line')).not.toBeNull();
+
+    at.fake.push(CHORES, []);
+    await settle([card]);
+    expect(widest.isConnected).toBe(false);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+    expect($(card, '.todo-sb.one-line')).not.toBeNull();
+  });
+
   it('says an overdue to-do’s day beside "Overdue" in Default, and "Overdue" alone in Compact', async () => {
     const overdue = (card: Card) =>
       text($(card, `[data-block-key="list:${CHORES}"] [data-key] .todo-overdue-word`));

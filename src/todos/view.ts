@@ -263,6 +263,7 @@ export function createView(
   let overdueFolded: boolean | undefined;
   let revealKey: string | undefined;
   const clears = new Map<string, ClearProgress>();
+  const visibleClears = new Set<string>();
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
   const scroll = new Map<string, number>();
@@ -312,6 +313,15 @@ export function createView(
     }
   };
 
+  /** Leaves the confirmation and finished progress behind, but keeps in-flight runs disabled. */
+  const leaveClear = () => {
+    visibleClears.clear();
+    confirming = undefined;
+    for (const [id, progress] of clears) {
+      if (!progress.running) clears.delete(id);
+    }
+  };
+
   /**
    * Chooses a destination: a viewer's choice or a handoff, remembered on the device.
    *
@@ -325,6 +335,7 @@ export function createView(
     railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
+      leaveClear();
       motion.skip();
       destination = next;
       overdueFolded = undefined;
@@ -584,7 +595,8 @@ export function createView(
       frozen.uids,
       session.gate(list.id, 'allow_delete'),
       (progress) => {
-        clears.set(list.id, progress);
+        if (progress.running || visibleClears.has(list.id)) clears.set(list.id, progress);
+        else clears.delete(list.id);
         const counted = fill(strings().clearProgress, {
           done: progress.done,
           total: progress.total,
@@ -1360,6 +1372,7 @@ export function createView(
     list: ListModel,
     rows: readonly RowModel[],
   ): TemplateResult | typeof nothing => {
+    visibleClears.add(list.id);
     const s = strings();
     const label = session.ha(
       'ui.panel.lovelace.cards.todo-list.clear_items',
@@ -1885,6 +1898,7 @@ export function createView(
     canAdd: () => session.shown().lists.some((list) => list.can.add),
 
     render(heading?: TemplateResult): TemplateResult {
+      visibleClears.clear();
       motion.before(paneBody());
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
@@ -1898,6 +1912,7 @@ export function createView(
           !model.lists.some((list) => `list:${list.id}` === destination)) ||
         ((destination === 'today' || destination === 'scheduled') && !offersDates(session.model()))
       ) {
+        leaveClear();
         destination = 'all';
       }
       const two = railFits() && host.leftOpen();
@@ -2082,6 +2097,7 @@ export function createView(
         observer = undefined;
         observed = undefined;
         if (kept.size) releaseSettled(session.shown());
+        if (confirming || clears.size) leaveClear();
         boardPlan = undefined;
         observeBoard(null);
         kit.menu.closeMenus(host.root() ?? document, 'todos');

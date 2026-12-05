@@ -19,6 +19,7 @@ import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import {
+  FULL_SIZE_LAYOUTS_FIELD,
   SWITCHER_LAYOUTS_FIELD,
   type SwitcherState,
   cardSwitcher,
@@ -34,6 +35,38 @@ import { startingView } from '../src/rendering/editor/routing';
 import { addTodoList, removeTodoList, withSwitcher } from '../src/rendering/editor/todo-yaml';
 import { todoSetupOf } from '../src/rendering/editor/todos';
 import * as Value from '../src/rendering/editor/value';
+
+it.each([
+  ['card includes To-dos', ['month', 'todos'], {}, SWITCHER_LAYOUTS_FIELD, true],
+  ['card omits To-dos', ['month'], {}, SWITCHER_LAYOUTS_FIELD, false],
+  [
+    'card offers To-dos only full size',
+    ['month', 'todos'],
+    { view_in: 'full_size' },
+    SWITCHER_LAYOUTS_FIELD,
+    false,
+  ],
+  [
+    'full size includes To-dos',
+    ['month', 'todos'],
+    { view_in: 'full_size' },
+    FULL_SIZE_LAYOUTS_FIELD,
+    true,
+  ],
+] as const)('words Layouts in Switcher in search: %s', (_name, layouts, todos, field, offered) => {
+  const raw = mixed({
+    toolbar: { view_switcher: true, view_switcher_layouts: layouts },
+    tap_action: { action: 'expand' },
+    overlay: { toolbar: { view_switcher: true, view_switcher_layouts: layouts } },
+    todos,
+  });
+  const config = held(raw);
+  const result = searchIndex(config, { raw }).find(
+    (entry) => entry.target.kind === 'field' && entry.target.id === field,
+  );
+  expect(result?.value).toContain('Month');
+  expect(result?.value?.includes('To-dos')).toBe(offered);
+});
 
 /** A configuration the way `setConfig` merges it, defaults applied. */
 function merged(raw: Record<string, unknown>): Types.Config {

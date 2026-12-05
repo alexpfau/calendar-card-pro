@@ -2301,6 +2301,10 @@ describe('the day panel', () => {
   it('draws plain rows, which a tap leaves open, where events run nothing', async () => {
     const { card, panel } = await open({ event_tap_action: { action: 'none' } });
     expect(panel!.shadowRoot!.querySelector('.event-button')).toBeNull();
+    const scroller = panel!.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows')!;
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+    scroller.focus();
+    expect(deepActive()).toBe(scroller);
     panel!.shadowRoot!.querySelector<HTMLElement>('td.event')!.click();
     await afterClose(card);
     expect(isOpen(panel)).toBe(true);

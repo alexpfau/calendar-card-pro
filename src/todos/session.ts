@@ -160,11 +160,9 @@ export class Session {
         config.accent_color,
       )
     ).filter((list) => ids.includes(list.entity));
-    // The overlay's lock is its opener's, whatever its own `overlay:` writes (spec §3.9); an
-    // opener that could not hand it over locks both, rather than widen it.
-    const todos: ResolvedTodos = frame
-      ? (frame.todos ?? { ...resolveTodos(undefined), allow_edit: false, allow_delete: false })
-      : resolveTodos(config.todos, warn);
+    // The overlay receives the opener's raw settings in its config even before the opener
+    // can hand over the resolved block (spec §3.9).
+    const todos = frame?.todos ?? resolveTodos(config.todos, warn);
     this.listsMemo = { from, config, lists, todos };
     return this.listsMemo;
   }
@@ -557,7 +555,7 @@ export class Session {
     if (this.modalityStops++ === 0) this.stopModality = trackModality();
     let stopped = false;
     return () => {
-      if (stopped) return;
+      if (stopped || this.modalityStops === 0) return;
       stopped = true;
       if (--this.modalityStops === 0) this.stopModality?.();
     };

@@ -188,8 +188,8 @@ export class SearchSession implements SearchSource {
   }
 
   /**
-   * A visibility condition answered differently: an open panel reads its results again, without
-   * the entries it now hides and with those it now shows, the term kept.
+   * A visibility condition or calendar filter changed: an open panel reads its results again,
+   * without the entries it now hides and with those it now shows, the term kept.
    */
   visibilityChanged(): void {
     this._panel?.changed();
