@@ -53,6 +53,7 @@ import * as GridDraft from './interaction/grid-draft';
 import * as GridMove from './interaction/grid-move';
 import type * as PopoverModel from './interaction/popover-model';
 import { RippleRelease } from './interaction/ripple-release';
+import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
 import * as CardSize from './rendering/card-size';
@@ -881,6 +882,10 @@ class CalendarCardPro extends LitElement {
    * the screen's edges, on a card that swipes (`_swipeAvailable`). Decided at pointer-down.
    */
   private _pointerSwipeable = false;
+  private _edgeSwipe: {
+    edges: ReturnType<typeof ScrollEdge.scrollEdges>;
+    direction: -1 | 0 | 1;
+  } | null = null;
   /**
    * The content container the active swipe nudges, while its days follow the finger, and the
    * offset last written. Written straight onto that element's style, which no render binds.
@@ -893,7 +898,8 @@ class CalendarCardPro extends LitElement {
    * the right, `-1` from the left. Physical rather than logical: the days arrive from where the
    * finger came from, in either reading direction.
    */
-  private _swipeArrival: { page: string | null; from: -1 | 1; step?: true } | null = null;
+  private _swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null =
+    null;
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -4595,33 +4601,29 @@ class CalendarCardPro extends LitElement {
     return toolbar.show && toolbar.navigation;
   }
 
-  /**
-   * Whether a swipe across the days pages the card, as the date navigation's arrows do.
-   *
-   * It comes with the arrows, so a swipe always has a press beside it that does the same. Not
-   * while the card is being edited, where the arrows do nothing either, and not while it shows
-   * a crammed grid, whose days scroll sideways under the finger instead: one holding its
-   * `min_days_to_show` floor below `min_day_width` under `min_days_fallback: cramp`
-   * (`columnFitCrams`). A grid configured to cramp that has room for its days swipes. Nor while
-   * the To-dos view is the body, a to-do-only card's always: it draws no days to turn, and a
-   * flick on it, its heading included, must not page the calendar hidden behind it (spec §16).
-   * Everywhere else the card keeps the browser's own touch behavior: a card that does not swipe
-   * changes nothing at all.
-   */
+  /** Whether the card can reserve horizontal pans for date paging through `touch-action`. */
   private get _swipeAvailable(): boolean {
+    return this._canSwipeDates && !this._scrollsSideways;
+  }
+
+  /** Swiping needs date arrows and a visible calendar outside the editor. */
+  private get _canSwipeDates(): boolean {
+    return this._wantsNavigation && !this._isBeingEdited && !this._showsTodos;
+  }
+
+  /** Whether a fresh touch at a native horizontal scroll edge can page instead. */
+  private get _edgeSwipeAvailable(): boolean {
+    return this._canSwipeDates && this._scrollsSideways;
+  }
+
+  private get _scrollsSideways(): boolean {
     return (
-      this._wantsNavigation &&
-      !this._isBeingEdited &&
-      !this._showsTodos &&
-      // A list's lanes scrolling sideways take a sideways finger, as a crammed grid's days do.
-      !this._listLanesScroll &&
-      !(
-        this.effectiveView === 'grid' &&
+      this._listLanesScroll ||
+      (this.effectiveView === 'grid' &&
         ViewConfig.columnFitCrams('grid', this._fitConfig, this._measuredWidthPx, {
           view: this._effectiveView,
           columns: this._columnCount,
-        })
-      )
+        }))
     );
   }
 
@@ -9235,7 +9237,13 @@ class CalendarCardPro extends LitElement {
       'data-own-press',
       Boolean(onLink || tapTarget || dayHit || monthPick || amongRows),
     );
-    const swipeable = this._swipeStartsAt(ev);
+    const canSwipe = this._swipeStartsAt(ev);
+    const swipeable = canSwipe && this._swipeAvailable;
+    const edges =
+      canSwipe && ev.pointerType === 'touch' && this._edgeSwipeAvailable
+        ? ScrollEdge.scrollEdges(ev)
+        : [];
+    const edgeSwipe = ScrollEdge.pullsPastEdge(edges, 1) || ScrollEdge.pullsPastEdge(edges, -1);
     const draftFrom = this._draftAnchorFor(dayHit);
     const moveFrom = press?.lifts
       ? this._moveFrom(ev, tapTarget, press.path, press.handedTo)
@@ -9253,7 +9261,7 @@ class CalendarCardPro extends LitElement {
     // event's own, the day under it, or a swipe. Any other press is left wholly to the browser.
     if (
       onLink
-        ? !swipeable
+        ? !swipeable && !edgeSwipe
         : !this._hasTapAction &&
           !this._pressAddsTodo('tap', addContext) &&
           !holds &&
@@ -9261,7 +9269,8 @@ class CalendarCardPro extends LitElement {
           !dayHit &&
           !monthPick &&
           !amongRows &&
-          !swipeable
+          !swipeable &&
+          !edgeSwipe
     ) {
       return;
     }
@@ -9281,6 +9290,10 @@ class CalendarCardPro extends LitElement {
     this._pointerDayAdd = onLink ? null : (this._dayAddAt(ev, path)?.element ?? null);
     this._pointerHandedTo = press?.handedTo ?? null;
     this._pointerSwipeable = swipeable;
+    if (edgeSwipe) {
+      this._edgeSwipe = { edges, direction: 0 };
+      window.addEventListener('pointerdown', this._edgeSecondContact, true);
+    }
     this._pointerOnLink = onLink;
     this._pointerDraftFrom = draftFrom ?? null;
     this._move = moveFrom ?? null;
@@ -9854,17 +9867,52 @@ class CalendarCardPro extends LitElement {
   };
 
   /**
-   * While a new event is drawn, or an event moved, a finger's movement is the press's, not the
-   * page's, so its scroll is refused. Bound without `passive` on `ha-card`, and only on a grid
-   * card that adds or moves events (`_drawsNewEvents`, `_movesEvents`), so no other card makes
-   * the browser wait on a touch to scroll.
+   * Refuses native scrolling during event drawing/moving and for a fresh outward swipe at a
+   * horizontal scroll edge. Only those layouts bind a non-passive listener.
    */
-  private readonly _draftTouchMove = {
+  private readonly _touchMove = {
     handleEvent: (ev: TouchEvent): void => {
-      if (this._drawingPress && ev.cancelable) ev.preventDefault();
+      if (this._drawingPress) {
+        if (ev.cancelable) ev.preventDefault();
+        return;
+      }
+      const edge = this._edgeSwipe;
+      const start = this._pointerStart;
+      if (!edge || !start) return;
+      if (!ev.cancelable || ev.touches.length !== 1 || !this._edgeSwipeAvailable) {
+        this._clearEdgeSwipe();
+        return;
+      }
+      const dx = ev.touches[0].clientX - start.x;
+      const dy = ev.touches[0].clientY - start.y;
+      const sideways = Math.abs(dx) >= Constants.UI.SWIPE_MIN_SLOPE_RATIO * Math.abs(dy);
+      if (!edge.direction) {
+        // Take the first clear outward move or leave this gesture to native scrolling.
+        if (Math.hypot(dx, dy) <= 4) return;
+        if (this._holdTriggered || !sideways || !ScrollEdge.pullsPastEdge(edge.edges, dx)) {
+          this._clearEdgeSwipe();
+          return;
+        }
+        edge.direction = dx < 0 ? -1 : 1;
+      } else if (!sideways || edge.direction !== Math.sign(dx)) {
+        this._clearEdgeSwipe();
+        this._springBackSwipe();
+        return;
+      }
+      ev.preventDefault();
     },
     passive: false,
   };
+
+  private readonly _edgeSecondContact = (ev: PointerEvent): void => {
+    if (ev.pointerType === 'touch' && ev.pointerId !== this._activePointerId) this._endGesture();
+  };
+
+  private _clearEdgeSwipe(): void {
+    if (!this._edgeSwipe) return;
+    this._edgeSwipe = null;
+    window.removeEventListener('pointerdown', this._edgeSecondContact, true);
+  }
 
   /** Whether a press on this card may draw a new event: a grid whose day taps add. */
   private get _drawsNewEvents(): boolean {
@@ -10638,7 +10686,12 @@ class CalendarCardPro extends LitElement {
       }
     }
 
-    if (this._pointerSwipeable) this._nudgeSwipe(deltaX, deltaY);
+    if (
+      this._pointerSwipeable ||
+      (deltaX !== 0 && this._edgeSwipe?.direction === Math.sign(deltaX))
+    ) {
+      this._nudgeSwipe(deltaX, deltaY);
+    }
   }
 
   /**
@@ -10754,9 +10807,13 @@ class CalendarCardPro extends LitElement {
         Actions.handleAction(this, this.config, 'tap', actions, this._shownEntries);
         ranOffEvents = true;
       }
-    } else if (this._pointerSwipeable) {
+    } else if (this._pointerSwipeable || this._edgeSwipe?.direction) {
       const start = this._pointerStart;
-      if (start) this._swipeEnded(ev.clientX - start.x, ev.clientY - start.y);
+      if (start) {
+        const dx = ev.clientX - start.x;
+        const edge = this._edgeSwipe?.direction === Math.sign(dx) && dx !== 0;
+        if (edge || this._pointerSwipeable) this._swipeEnded(dx, ev.clientY - start.y, edge);
+      }
     }
 
     // The click a browser derives from this gesture is not a second activation. Guarded for
@@ -10831,6 +10888,7 @@ class CalendarCardPro extends LitElement {
     this._pointerDayAdd = null;
     this._pointerHandedTo = null;
     this._pointerSwipeable = false;
+    this._clearEdgeSwipe();
     this._pointerOnLink = false;
     this._pointerDraftFrom = null;
     this._lifting = null;
@@ -10898,8 +10956,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether a press may end as a swipe that pages: a touch or a pen, on a card that swipes
-   * (`_swipeAvailable`), away from the screen's edges. A mouse never swipes: it has the
+   * Whether a press may end as a swipe that pages: a touch or a pen, on a card that can page,
+   * away from the screen's edges. A mouse never swipes: it has the
    * arrows, and a drag with it selects text. The edges belong to the host's own swipes
    * (`SWIPE_EDGE_GUARD`).
    *
@@ -10908,7 +10966,7 @@ class CalendarCardPro extends LitElement {
    */
   private _swipeStartsAt(ev: PointerEvent): boolean {
     if (ev.pointerType !== 'touch' && ev.pointerType !== 'pen') return false;
-    if (!this._swipeAvailable) return false;
+    if (!this._canSwipeDates) return false;
 
     const guard = Constants.UI.SWIPE_EDGE_GUARD;
     const width = window.innerWidth;
@@ -10943,18 +11001,23 @@ class CalendarCardPro extends LitElement {
    *
    * @param deltaX - Horizontal travel from pointer-down to pointer-up, positive to the right
    * @param deltaY - Vertical travel, positive downward
+   * @param edge - Whether the swipe took over at a horizontal scroll edge
    */
-  private _swipeEnded(deltaX: number, deltaY: number): void {
+  private _swipeEnded(deltaX: number, deltaY: number, edge: boolean): void {
     const direction = this._swipeDirection(deltaX, deltaY);
     // Asked again rather than trusted from pointer-down: the configuration or the layout may
     // have taken swiping away while the finger was down.
-    if (direction === 0 || !this._swipeAvailable) return;
+    if (direction === 0 || !(edge ? this._edgeSwipeAvailable : this._swipeAvailable)) return;
 
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     const before = this._pageRequested;
     this._stepPage(direction);
     if (this._pageRequested === before || prefersReducedMotion()) return;
-    this._swipeArrival = { page: this._pageRequested, from: deltaX < 0 ? 1 : -1 };
+    this._swipeArrival = {
+      page: this._pageRequested,
+      from: deltaX < 0 ? 1 : -1,
+      ...(edge && { edge: true }),
+    };
   }
 
   /**
@@ -11034,7 +11097,11 @@ class CalendarCardPro extends LitElement {
     const arrival = this._swipeArrival;
     if (!arrival) return;
     // A page the arrows asked for slides in wherever they do, a crammed grid's included.
-    if (arrival.step ? this._isBeingEdited : !this._swipeAvailable) {
+    if (
+      arrival.step
+        ? this._isBeingEdited
+        : !(arrival.edge ? this._edgeSwipeAvailable : this._swipeAvailable)
+    ) {
       this._swipeArrival = null;
       return;
     }
@@ -12455,7 +12522,10 @@ class CalendarCardPro extends LitElement {
       pointerCancel: (ev: PointerEvent) => this._handlePointerCancel(ev),
       pointerLeave: (ev: PointerEvent) => this._handlePointerLeave(ev),
       lostPointerCapture: (ev: PointerEvent) => this._handleLostPointerCapture(ev),
-      touchMove: this._drawsNewEvents || this._movesEvents ? this._draftTouchMove : undefined,
+      touchMove:
+        this._drawsNewEvents || this._movesEvents || this._edgeSwipeAvailable
+          ? this._touchMove
+          : undefined,
       touchEnd: this._handleTouchEnd,
       nativeDrag: this._movesEvents ? this._refuseNativeDrag : undefined,
     };

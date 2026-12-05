@@ -257,6 +257,21 @@ function swipe(
   pointer(target, options.lift ?? 'pointerup', to[0], to[1], options);
 }
 
+function touchMove(target: Element, x: number, y: number, cancelable = true): boolean {
+  const ev = new Event('touchmove', { bubbles: true, composed: true, cancelable });
+  target.dispatchEvent(Object.assign(ev, { touches: [{ clientX: x, clientY: y }] }));
+  return ev.defaultPrevented;
+}
+
+function scrollOwner(element: HTMLElement, width = 100): HTMLElement {
+  element.style.overflowX = 'auto';
+  Object.defineProperties(element, {
+    clientWidth: { value: 300 },
+    scrollWidth: { value: 300 + width },
+  });
+  return element;
+}
+
 /** A swipe to the left across the middle of the days: forward, reading left to right. */
 const LEFT: [[number, number], [number, number]] = [
   [600, 300],
@@ -773,6 +788,129 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).not.toBe(HOME);
   });
 
+  it('only takes a fresh outward touch from the edge of a horizontally scrolling grid', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 300);
+    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+
+    grid.scrollLeft = 60;
+    pointer(grid, 'pointerdown', 600, 300);
+    grid.scrollLeft = 100;
+    expect(touchMove(grid, 565, 300)).toBe(false);
+    pointer(grid, 'pointermove', 480, 300);
+    pointer(grid, 'pointerup', 480, 300);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    for (const [firstX, firstY, cancelable, scrollLeft] of [
+      [640, 300, true, 100],
+      [598, 325, true, 100],
+      [565, 300, false, 100],
+      [565, 300, true, 108],
+    ] as const) {
+      grid.scrollLeft = scrollLeft;
+      pointer(grid, 'pointerdown', 600, 300);
+      expect(touchMove(grid, firstX, firstY, cancelable)).toBe(false);
+      grid.scrollLeft = 100;
+      expect(touchMove(grid, 550, 300)).toBe(false);
+      pointer(grid, 'pointermove', 480, 300);
+      pointer(grid, 'pointerup', 480, 300);
+    }
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    // Chromium can settle a fraction outside the integer range at a fractional device scale.
+    grid.scrollLeft = 100.048;
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 565, 302)).toBe(true);
+    expect(touchMove(grid, 560, 355)).toBe(false);
+    expect(touchMove(grid, 520, 306)).toBe(false);
+    pointer(grid, 'pointermove', 480, 309);
+    pointer(grid, 'pointerup', 480, 309);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 565, 302)).toBe(true);
+    pointer(grid, 'pointermove', 480, 309);
+    pointer(grid, 'pointerup', 480, 309);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+  });
+
+  it('takes a fresh swipe from either side of a crammed grid that fits without overflow', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 380);
+    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 0);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 598, 324)).toBe(false);
+    pointer(grid, 'pointermove', 598, 390);
+    pointer(grid, 'pointerup', 598, 390);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    for (const [start, first, end, page] of [
+      [600, 565, 480, NEXT],
+      [480, 515, 600, HOME],
+    ] as const) {
+      pointer(grid, 'pointerdown', start, 300);
+      expect(touchMove(grid, first, 302)).toBe(true);
+      pointer(grid, 'pointermove', end, 309);
+      pointer(grid, 'pointerup', end, 309);
+      await settle(card);
+      expect(range(card)).toBe(page);
+    }
+  });
+
+  it('checks nested owners in the physical direction, including a one-pixel RTL range', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 300);
+    haCard(card).style.direction = 'rtl';
+    const outer = scrollOwner(content(card));
+    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 1);
+    for (const owner of [outer, grid]) owner.style.direction = 'rtl';
+
+    const right = () => {
+      pointer(grid, 'pointerdown', 480, 300);
+      const claimed = touchMove(grid, 513, 300);
+      pointer(grid, 'pointermove', 600, 310);
+      pointer(grid, 'pointerup', 600, 310);
+      return claimed;
+    };
+    grid.scrollLeft = 0;
+    outer.scrollLeft = -100;
+    expect(right()).toBe(false);
+    grid.scrollLeft = -1;
+    outer.scrollLeft = -50;
+    expect(right()).toBe(false);
+    expect(touchMove(grid, 600, 310)).toBe(false);
+    outer.scrollLeft = -100;
+
+    pointer(grid, 'pointerdown', 480, 300);
+    expect(touchMove(grid, 513, 300)).toBe(true);
+    pointer(grid, 'pointerdown', 529, 300, { id: 2, primary: false });
+    pointer(grid, 'pointermove', 600, 310);
+    pointer(grid, 'pointerup', 600, 310);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    expect(right()).toBe(true);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+  });
+
   it('swipes a grid that falls back to the list, and every view with the arrows', async () => {
     for (const view of ['list', 'column', 'grid'] as const) {
       document.body.innerHTML = '';
@@ -1183,7 +1321,7 @@ describe('the motion of a swipe', () => {
     });
   });
 
-  it('slides a page the arrows turned to in on a crammed grid, which takes no swipe', async () => {
+  it('slides a page the arrows turned to in on a grid without CSS swipe paging', async () => {
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
     const card = await mount({ view: 'grid', time_grid: crammed });
     await measure(card, 300);

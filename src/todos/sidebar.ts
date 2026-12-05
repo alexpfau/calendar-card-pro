@@ -26,6 +26,7 @@ import type { TemplateResult } from 'lit';
 
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
+import { TOUCH_SLOP } from './drag';
 import { NO_DUE } from './due';
 import {
   type Fit,
@@ -191,6 +192,7 @@ export function createSidebar(
   handoff: (destination: string, anchor?: string) => void,
 ): SidebarSurface {
   const { host, kit } = session;
+  const { distance, ratio, edge } = kit.swipe;
   const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   let revealKey: string | undefined;
@@ -229,7 +231,8 @@ export function createSidebar(
       target?: { readonly key: string; readonly size: number };
     }
   >();
-  let pointerDown = false;
+  let pointerDown: { id: number; type: string } | undefined;
+  let swipe: { x: number; y: number; side: -1 | 1; from: HTMLElement; to: HTMLElement } | undefined;
   /**
    * Popovers of the sidebar's open now, each holding it: a to-do's details, an add, a block's peek,
    * and a to-do's details opened from that peek, above it.
@@ -276,14 +279,6 @@ export function createSidebar(
   let duesLong: string[] = [];
   let disposed = false;
   const stopModality = session.trackModality();
-  const stopPointer = () => {
-    if (!pointerDown) return;
-    pointerDown = false;
-    document.removeEventListener('pointerup', stopPointer, true);
-    document.removeEventListener('pointercancel', stopPointer, true);
-    touch();
-  };
-
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
   /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
@@ -300,7 +295,10 @@ export function createSidebar(
         itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo),
         anchor,
       ),
-    moved: () => touch(),
+    moved: (lifted) => {
+      if (lifted) clearSwipe();
+      touch();
+    },
     reordered: (listId) => {
       resorts.add(listId);
       host.requestUpdate();
@@ -401,7 +399,11 @@ export function createSidebar(
    * @returns Whether it is
    */
   const held = (model: Model) =>
-    pending(model) || pointerDown || popovers > 0 || keyboardInside() || Date.now() < idleUntil;
+    pending(model) ||
+    pointerDown !== undefined ||
+    popovers > 0 ||
+    keyboardInside() ||
+    Date.now() < idleUntil;
 
   /**
    * A reorder made here went out or settled: its list's block draws its undated rows in the order
@@ -985,6 +987,84 @@ export function createSidebar(
     release();
     host.requestUpdate();
   };
+
+  function clearSwipe(): void {
+    if (!swipe) return;
+    swipe = undefined;
+    document.removeEventListener('pointerdown', secondContact, true);
+    document.removeEventListener('pointermove', trackSwipe, true);
+  }
+
+  function secondContact(ev: PointerEvent): void {
+    if (ev.pointerId !== pointerDown?.id && ev.pointerType === 'touch') clearSwipe();
+  }
+
+  function trackSwipe(ev: PointerEvent): void {
+    if (!swipe || ev.pointerId !== pointerDown?.id) return;
+    const x = ev.clientX - swipe.x;
+    const y = ev.clientY - swipe.y;
+    // A scroll or a move toward the already selected tab cannot turn into a swipe mid-gesture.
+    if (Math.hypot(x, y) > TOUCH_SLOP && -swipe.side * x < ratio * Math.abs(y)) {
+      clearSwipe();
+    }
+  }
+
+  function stopPointer(ev?: PointerEvent): void {
+    if (pointerDown === undefined || (ev && ev.pointerId !== pointerDown.id)) return;
+    const gesture = swipe;
+    clearSwipe();
+    pointerDown = undefined;
+    document.removeEventListener('pointerup', stopPointer, true);
+    document.removeEventListener('pointercancel', stopPointer, true);
+    touch();
+    if (ev?.type === 'pointerup' && gesture && !host.inert() && !rowDrag.busy()) {
+      const { x, y, side, from, to } = gesture;
+      const across = -side * (ev.clientX - x);
+      if (
+        from.getAttribute('aria-pressed') === 'true' &&
+        root()?.contains(to) &&
+        across >= distance &&
+        across >= ratio * Math.abs(ev.clientY - y)
+      ) {
+        rowDrag.swallowClick();
+        chooseMode(to.dataset.mode === 'today' ? 'today' : 'lists', to);
+      }
+    }
+  }
+
+  function startPointer(ev: PointerEvent): void {
+    ev.stopPropagation();
+    rowDrag.clearNotice();
+    if (pointerDown) {
+      // A new primary press of the same kind recovers a release lost outside this document.
+      if (!ev.isPrimary || ev.button !== 0 || ev.pointerType !== pointerDown.type) return;
+      stopPointer();
+    }
+    pointerDown = { id: ev.pointerId, type: ev.pointerType };
+    document.addEventListener('pointerup', stopPointer, true);
+    document.addEventListener('pointercancel', stopPointer, true);
+
+    if (
+      (ev.pointerType !== 'touch' && ev.pointerType !== 'pen') ||
+      !ev.isPrimary ||
+      ev.button !== 0 ||
+      host.inert() ||
+      rowDrag.busy() ||
+      ev.clientX < edge ||
+      ev.clientX > window.innerWidth - edge
+    ) {
+      return;
+    }
+    const surface = root();
+    const from = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]');
+    const to = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="false"]');
+    if (!from || !to) return;
+    const side = kit.switchSide(from, to);
+    if (!side) return;
+    swipe = { x: ev.clientX, y: ev.clientY, side, from, to };
+    document.addEventListener('pointerdown', secondContact, true);
+    document.addEventListener('pointermove', trackSwipe, true);
+  }
 
   /**
    * The ink class a Today-mode section's word and chevron share: Overdue's own, Today's a
@@ -1573,7 +1653,7 @@ export function createSidebar(
       const old = version !== null && !atLeast(version, WRITES_FROM);
       const n = todayCount(lists);
       return html`<div
-        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}`}
+        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}${today && !host.inert() ? ' swipe-modes' : ''}`}
         style=${styleMap({
           '--todo-sb-row': px(rowPx ?? 0),
           '--todo-sb-give-row': px(give.row),
@@ -1584,15 +1664,7 @@ export function createSidebar(
           ...densityStyle(todos, host.config()),
         })}
         ?inert=${host.inert()}
-        @pointerdown=${(ev: Event) => {
-          ev.stopPropagation();
-          rowDrag.clearNotice();
-          if (!pointerDown) {
-            pointerDown = true;
-            document.addEventListener('pointerup', stopPointer, true);
-            document.addEventListener('pointercancel', stopPointer, true);
-          }
-        }}
+        @pointerdown=${startPointer}
         @click=${(ev: Event) => ev.stopPropagation()}
         @keydown=${(ev: KeyboardEvent) => {
           touch();
