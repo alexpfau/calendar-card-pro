@@ -50,7 +50,7 @@
   "reasonConnection": "Sambandet med Home Assistant vart brote.",
   "reasonLoading": "Lista vart lasta inn på nytt.",
   "reasonBusy": "Ei anna endring av det er ikkje ferdig enno.",
-  "reasonEditing": "Dashbordet vert redigert.",
+  "reasonEditing": "Dashbordet blir redigert.",
   "reasonNotOnCard": "Lista er ikkje lenger på dette kortet.",
   "reasonUnknown": "Ingen grunn vart oppgjeven.",
   "descriptionNotKept": "{list} lagrar ikkje notat.",

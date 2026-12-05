@@ -50,7 +50,7 @@
   "reasonConnection": "Anslutningen till Home Assistant bröts.",
   "reasonLoading": "Listan laddades om.",
   "reasonBusy": "En annan ändring av den är inte klar ännu.",
-  "reasonEditing": "Instrumentpanelen redigeras.",
+  "reasonEditing": "Kontrollpanelen redigeras.",
   "reasonNotOnCard": "Dess lista finns inte längre på det här kortet.",
   "reasonUnknown": "Ingen anledning angavs.",
   "descriptionNotKept": "{list} sparar inte anteckningar.",

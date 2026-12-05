@@ -50,7 +50,7 @@
   "reasonEditing": "Bảng điều khiển đang được chỉnh sửa.",
   "reasonNotOnCard": "Danh sách của việc này không còn trên thẻ này.",
   "reasonUnknown": "Không có lý do nào được đưa ra.",
-  "descriptionNotKept": "{list} không lưu mô tả.",
+  "descriptionNotKept": "{list} không lưu ghi chú.",
   "timeNotKept": "{list} không lưu giờ.",
   "dateNotKept": "{list} không lưu ngày.",
   "clearProgress": "Đã xóa {done}/{total}",

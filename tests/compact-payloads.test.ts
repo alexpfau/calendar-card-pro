@@ -773,6 +773,9 @@ describe('British English in the editor build', () => {
     ['b', 'Two colors in gray'],
     ['c', 'Centered'],
     ['d', 'Plain'],
+    ['e', 'Background color: {color}'],
+    ['f', 'Automatic · {color}'],
+    ['g', '{behavior}'],
   ]);
   const source = britishDerivationSource(strings, '/x/strings.ts', 'en-GB.json');
 
@@ -785,7 +788,12 @@ describe('British English in the editor build', () => {
         .replace('export default', 'out='),
       { s: Object.fromEntries(strings) },
     );
-    expect(derived).toEqual({ a: 'Colour', b: 'Two colours in grey', c: 'Centred' });
+    expect(derived).toEqual({
+      a: 'Colour',
+      b: 'Two colours in grey',
+      c: 'Centred',
+      e: 'Background colour: {color}',
+    });
   });
 });
 

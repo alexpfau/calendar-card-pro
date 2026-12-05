@@ -92,7 +92,7 @@
   "moveSourceMissing": "Zadatak više nije na popisu {source}. Kopija je dodana na popis {target}.",
   "moveNotDeleted": "Kopija je dodana na popis {target}. S popisa {source} ništa nije izbrisano.",
   "removeNotConfirmed": "Kopija je dodana na popis {target}. Uklanjanje s popisa {source} nije potvrđeno.",
-  "reopenToMove": "Označite zadatak kao nezavršen da biste ga premjestili na drugi popis.",
+  "reopenToMove": "Označi zadatak kao nezavršen za premještanje na drugi popis.",
   "mayStopRepeating": "{list} možda više neće ponavljati ovaj zadatak.",
   "reorderPosition": "{title}, položaj {position} od {total}.",
   "reorderKeys": "Strelice pomiču zadatak, razmaknica ga spušta, a Escape ga vraća natrag.",

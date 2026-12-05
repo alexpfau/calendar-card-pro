@@ -53,7 +53,7 @@
   "reasonEditing": "Pano düzenleniyor.",
   "reasonNotOnCard": "Listesi artık bu kartta değil.",
   "reasonUnknown": "Bir neden belirtilmedi.",
-  "descriptionNotKept": "{list} listesi açıklama saklamıyor.",
+  "descriptionNotKept": "{list} listesi not saklamıyor.",
   "timeNotKept": "{list} listesi saat saklamıyor.",
   "dateNotKept": "{list} listesi tarih saklamıyor.",
   "clearProgress": "{total} öğeden {done} tanesi kaldırıldı",

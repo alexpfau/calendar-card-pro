@@ -6,18 +6,18 @@
   "todo": "Uzdevums",
   "overdue": "Nokavēts",
   "overdueCount": {
-    "zero": "{count} nokavēti",
-    "one": "{count} nokavēts",
-    "other": "{count} nokavēti"
+    "zero": "Nokavēti: {count}",
+    "one": "Nokavēti: {count}",
+    "other": "Nokavēti: {count}"
   },
   "overdueShowMore": {
-    "zero": "Rādīt vēl {count} nokavētus",
-    "one": "Rādīt vēl {count} nokavētu",
-    "other": "Rādīt vēl {count} nokavētus"
+    "zero": "Rādīt vēl nokavētos: {count}",
+    "one": "Rādīt vēl nokavētos: {count}",
+    "other": "Rādīt vēl nokavētos: {count}"
   },
   "overdueShowLess": "Rādīt mazāk",
   "todoCount": {
-    "zero": "{count} uzdevumi",
+    "zero": "{count} uzdevumu",
     "one": "{count} uzdevums",
     "other": "{count} uzdevumi"
   },
@@ -78,9 +78,9 @@
   "listsHidden": "Filtrs paslēpj visus darāmo lietu sarakstus.",
   "showLists": "Rādīt sarakstus",
   "shownCount": {
-    "zero": "{count} parādīti",
-    "one": "{count} parādīts",
-    "other": "{count} parādīti"
+    "zero": "Parādīti: {count}",
+    "one": "Parādīti: {count}",
+    "other": "Parādīti: {count}"
   },
   "moving": "Pārvieto…",
   "movedToList": "Pārvietots uz sarakstu „{list}“",

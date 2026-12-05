@@ -48,7 +48,7 @@
   "saveFailed": "Nicht gespeichert: {reason}",
   "itemGone": "Diese Aufgabe ist nicht mehr verfügbar.",
   "reasonConnection": "Die Verbindung zu Home Assistant wurde unterbrochen.",
-  "reasonLoading": "Die Liste wurde gerade neu geladen.",
+  "reasonLoading": "Die Liste war gerade dabei, neu zu laden.",
   "reasonBusy": "Eine andere Änderung daran ist noch nicht abgeschlossen.",
   "reasonEditing": "Das Dashboard wird gerade bearbeitet.",
   "reasonNotOnCard": "Ihre Liste ist nicht mehr auf dieser Karte.",

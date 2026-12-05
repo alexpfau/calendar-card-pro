@@ -1,7 +1,7 @@
 {
   "needsVersion": "需要 Home Assistant {version} 或更新版本",
   "notSetUp": "Home Assistant 尚未設定待辦事項列表。",
-  "unavailable": "不可用",
+  "unavailable": "無法使用",
   "event": "活動",
   "todo": "待辦",
   "overdue": "已逾期",
@@ -50,7 +50,7 @@
   "reasonEditing": "儀表板正在編輯中。",
   "reasonNotOnCard": "它所在的列表已不在此卡片上。",
   "reasonUnknown": "未提供原因。",
-  "descriptionNotKept": "「{list}」無法儲存說明。",
+  "descriptionNotKept": "「{list}」無法儲存備註。",
   "timeNotKept": "「{list}」無法儲存時間。",
   "dateNotKept": "「{list}」無法儲存日期。",
   "clearProgress": "已清除 {done}/{total} 項",

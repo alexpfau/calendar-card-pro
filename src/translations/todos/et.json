@@ -1,7 +1,7 @@
 {
   "needsVersion": "Vajalik on Home Assistant {version} või uuem",
   "notSetUp": "Ülesannete loendid pole Home Assistantis seadistatud.",
-  "unavailable": "Kadunud",
+  "unavailable": "Pole saadaval",
   "event": "Sündmus",
   "todo": "Ülesanne",
   "overdue": "Üle tähtaja",
@@ -50,7 +50,7 @@
   "reasonConnection": "Ühendus Home Assistantiga katkes.",
   "reasonLoading": "Loendit laaditi uuesti.",
   "reasonBusy": "Selle teine muudatus pole veel lõpetatud.",
-  "reasonEditing": "Juhtpaneeli muudetakse.",
+  "reasonEditing": "Töölauda muudetakse.",
   "reasonNotOnCard": "Selle loendit pole enam sellel kaardil.",
   "reasonUnknown": "Põhjust ei antud.",
   "descriptionNotKept": "Loend „{list}“ ei säilita märkmeid.",
@@ -70,10 +70,10 @@
   "noCompletionDate": "Lõpetamise kuupäev puudub",
   "noDueDates": "Ükski neist loenditest ei säilita tähtaegu.",
   "lists": "Loendid",
-  "sidebarShows": "Kuva",
+  "sidebarShows": "Näita",
   "comingUp": "Tulekul",
   "listsHidden": "Filter peidab kõik ülesannete loendid.",
-  "showLists": "Kuva loendid",
+  "showLists": "Näita loendeid",
   "shownCount": {
     "one": "{count} kuvatud",
     "other": "{count} kuvatud"

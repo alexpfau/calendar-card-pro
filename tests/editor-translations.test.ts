@@ -16,13 +16,19 @@ import { describe, expect, it } from 'vitest';
 
 import { computeHelper, computeLabel, lookup } from '../src/rendering/editor/localize';
 import { CALENDARS_BLOCK, PAGES } from '../src/rendering/editor/pages';
-import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import { EDITOR_STRINGS, interpolate } from '../src/rendering/editor/strings';
 import deEditor from '../src/rendering/editor/translations/de.json';
 import enGbEditor from '../src/rendering/editor/translations/en-GB.json';
 import { EDITOR_LANGUAGE_STRINGS } from '../src/rendering/editor/translations/index';
 import { TRANSLATIONS } from '../src/translations/localize';
 
 describe('editor strings resolve in the requested language', () => {
+  it('substitutes the automatic color name in British English', () => {
+    expect(interpolate(lookup('en-GB', 'color.automatic_named')!, { color: 'Purple' })).toBe(
+      'Automatic · Purple',
+    );
+  });
+
   it('returns German for a key German translates', () => {
     // The regression, stated as the thing a user would have seen. `days_to_show` is
     // labeled in every panel configuration, so this is not an obscure corner.

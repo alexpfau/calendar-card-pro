@@ -390,13 +390,13 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
  * @returns The module's source
  */
 export function britishDerivationSource(entries, stringsPath, id) {
-  const values = [...entries.values()];
+  const values = [...entries.values()].map((value) => value.replace(/\{\w+\}/g, ''));
   const rules = [...SUBSTITUTIONS]
     .sort((a, b) => b[0].length - a[0].length)
     .filter(([us]) => values.some((value) => new RegExp(`\\b${us}\\b`, 'i').test(value)));
   const derive =
     `s=>{const r=${JSON.stringify(rules)},o={};for(const k of Object.keys(s)){let v=s[k];` +
-    'for(const[u,b]of r)v=v.replace(RegExp("\\\\b"+u+"\\\\b","gi"),m=>m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
+    'for(const[u,b]of r)v=v.replace(RegExp("\\\\{\\\\w+\\\\}|\\\\b"+u+"\\\\b","gi"),m=>m[0]==="{"?m:m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
     'if(v!==s[k])o[k]=v}return o}';
   const strings = Object.fromEntries(entries);
   const emitted = new Function(`return ${derive}`)()(strings);
