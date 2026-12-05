@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   layOutColumns,
+  setColumnDateParts,
+  setColumnWeatherTop,
   setColumnWeatherWidth,
   setColumnWidth,
   setDrawnScale,
@@ -74,7 +76,7 @@ let heldForecast: Array<() => void> | null = null;
 let recorder: Recorder;
 let unlayOut: () => void = () => {};
 
-function fakeHass(): Types.Hass {
+function fakeHass(items = ITEMS): Types.Hass {
   const state = (id: string, name: string, value = 'off', features = 7) => ({
     entity_id: id,
     state: value,
@@ -111,7 +113,7 @@ function fakeHass(): Types.Hass {
         if (message.type !== 'todo/item/subscribe') {
           return Promise.reject({ code: 'unknown_command' });
         }
-        setTimeout(() => callback({ items: structuredClone(ITEMS) }), 0);
+        setTimeout(() => callback({ items: structuredClone(items) }), 0);
         return Promise.resolve(() => {});
       },
       subscribeEvents: () => Promise.resolve(() => {}),
@@ -140,7 +142,11 @@ async function play(card: Card, ms = 1000): Promise<void> {
   await settle(elements());
 }
 
-async function mount(config: Record<string, unknown> = {}, width = 1200): Promise<Card> {
+async function mount(
+  config: Record<string, unknown> = {},
+  width = 1200,
+  items = ITEMS,
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro',
@@ -151,7 +157,7 @@ async function mount(config: Record<string, unknown> = {}, width = 1200): Promis
     todos: { sidebar: 'closed' },
     ...config,
   });
-  card.hass = fakeHass();
+  card.hass = fakeHass(items);
   document.body.appendChild(card);
   await play(card, 0);
   deliverWidth(card, width);
@@ -174,12 +180,7 @@ const entryOf = (card: Card) => {
   return {
     place: entry.getAttribute('data-todo-place'),
     inline: entry.style.getPropertyValue('--calendar-card-todo-entry-inline'),
-    room: entry.parentElement!.querySelector<HTMLElement>('.column-date-content')!.style
-      .paddingInlineEnd,
     rise: entry.style.getPropertyValue('--calendar-card-todo-entry-rise'),
-    held: entry
-      .parentElement!.querySelector('.column-date-content')!
-      .hasAttribute('data-todo-room'),
   };
 };
 
@@ -222,21 +223,13 @@ describe.each([
   ['Columns', {}],
   ['laned Columns', LANES],
 ])('the overdue entry on a day’s header in %s', (_name, config) => {
-  it('goes right after the month, a gap clear of it', async () => {
+  it('sits in the same slot when the date has no weather', async () => {
     unlayOut = layOutColumns();
     const card = await mount(config);
-    // The number ends at 40, the month 6 after it at 70; the entry starts 4 after that.
-    // Nothing to hold a weather for, so no room is kept at the date's end.
-    expect(entryOf(card)).toEqual({
-      place: 'date',
-      inline: '74px',
-      room: '',
-      rise: '0px',
-      held: false,
-    });
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '15px' });
   });
 
-  it('goes after the weather, which moves in between the month and the entry', async () => {
+  it('sits at the end of the day number and above the month even with weather', async () => {
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({
@@ -245,11 +238,49 @@ describe.each([
       column: { weather: { position: 'date' } },
     });
     expect($$(card, '.column-date-content > .weather').length).toBeGreaterThan(0);
-    // The month ends at 70, the weather 6 after it and 40 wide at 116; the entry 4 after that.
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '120px' });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '44px', rise: '15px' });
   });
 
-  it('lets a wide weather give way to the entry, which keeps its place after the weather', async () => {
+  it('keeps the slot on either side of the rounded track width with weather', async () => {
+    setColumnDateParts(40, 32.75, 0);
+    setColumnWeatherWidth(40);
+    setColumnWeatherTop(30.75);
+    setEntryWidth(34);
+    setColumnWidth(149.594);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX });
+    for (const width of [149.594, 150, 150.406, 150.594]) {
+      setColumnWidth(width);
+      card.requestUpdate();
+      await play(card, 100);
+      expect(entryOf(card), `${width}px track`).toMatchObject({ place: 'date', inline: '44px' });
+    }
+  });
+
+  it('fits beside the number and above the weather without a month label', async () => {
+    setColumnWeatherWidth(40);
+    setColumnWeatherTop(29.75);
+    setEntryWidth(34);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX, show_month: false });
+    expect($(card, '.column-date-content > .month')).toBeNull();
+    expect($(card, '.column-date-content > .weather')).not.toBeNull();
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '18px' });
+  });
+
+  it('fits beside a picker-size day tile and below the date if weekday text occupies the slot', async () => {
+    setColumnDateParts(35, 29, 22);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, day_font_size: '24px' });
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '39px', rise: '18px' });
+
+    setColumnDateParts(35, 29, 48);
+    card.requestUpdate();
+    await play(card, 100);
+    expect(entryOf(card)).toEqual({ place: 'below', inline: '0px', rise: '' });
+  });
+
+  it('leaves the weather its full track when the badge fits beside the number', async () => {
     setColumnWeatherWidth(150);
     unlayOut = layOutColumns();
     const card = await mount({
@@ -257,17 +288,11 @@ describe.each([
       weather_entity: WEATHER,
       column: { weather: { position: 'date' } },
     });
-    // The header keeps 38px at its end for the entry; the weather takes what is left, up to 162.
-    expect(entryOf(card)).toEqual({
-      place: 'date',
-      inline: '166px',
-      room: '38px',
-      rise: '0px',
-      held: true,
-    });
+    expect($(card, '.column-date-content > .weather')!.getBoundingClientRect().width).toBe(124);
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '15px' });
   });
 
-  it('keeps the full weather when the header’s end inset already makes room for the badge', async () => {
+  it('measures from the logical start of an inset date in either direction', async () => {
     setColumnWidth(150);
     setLineLead(10);
     setLineEndInset(6);
@@ -277,56 +302,39 @@ describe.each([
     const today = $(card, '.day-column > .todo-entry-date')!.parentElement!;
     const weather = today.querySelector('.column-date-content > .weather')!;
     expect(weather.getBoundingClientRect().width).toBe(25);
-    // The full line ends at 111px, with 39px left for the badge and its two gaps.
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '115px' });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '54px' });
 
     today.querySelector<HTMLElement>('.column-day-header')!.style.direction = 'rtl';
     card.requestUpdate();
     await play(card, 100);
     expect(weather.getBoundingClientRect().width).toBe(25);
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '115px' });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '54px' });
   });
 
-  it('keeps the badge inline when a fractional inset could round the padding down', async () => {
-    setColumnWidth(150);
-    setLineLead(10);
-    setLineEndInset(6.01);
-    setColumnWeatherWidth(60);
-    unlayOut = layOutColumns();
-    const card = await mount({ ...config, ...WX });
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '116px' });
-  });
-
-  it('takes a second line under the date, at its start, where the line leaves it no room', async () => {
-    setColumnWidth(100);
+  it('takes a second line under the date when the complete target cannot fit', async () => {
+    setColumnWidth(76);
     unlayOut = layOutColumns();
     const card = await mount(config);
-    // 30px of the 100 are left after the month, and the entry needs 38; its room is given back.
-    expect(entryOf(card)).toEqual({
-      place: 'below',
-      inline: '0px',
-      room: '',
-      rise: '',
-      held: false,
-    });
+    expect(entryOf(card)).toEqual({ place: 'below', inline: '0px', rise: '' });
   });
 
-  it('measures again when the weather widens with nothing redrawn', async () => {
+  it('falls below the date when resized weather would overlap the slot', async () => {
     setColumnWeatherWidth(30);
+    setEntryWidth(34);
     unlayOut = layOutColumns();
     const card = await mount({
       ...config,
       weather_entity: WEATHER,
       column: { weather: { position: 'date' } },
     });
-    expect(entryOf(card).inline).toBe('110px');
+    expect(entryOf(card).place).toBe('date');
     const weather = $(card, '.column-date-content > .weather')!;
-    expect(deliverWidth(weather, 30, 20)).toBeGreaterThan(0);
+    expect(deliverWidth(weather, 30, 14)).toBeGreaterThan(0);
     await play(card, 100);
-    setColumnWeatherWidth(50);
-    deliverWidth(weather, 50, 20);
+    setColumnWeatherTop(25);
+    deliverWidth(weather, 30, 20);
     await play(card, 100);
-    expect(entryOf(card).inline).toBe('130px');
+    expect(entryOf(card)).toEqual({ place: 'below', inline: '0px', rise: '' });
   });
 
   it('measures again once the entry’s own size is reported changed', async () => {
@@ -335,37 +343,17 @@ describe.each([
     const entry = $(card, '.day-column > .todo-entry-date')!;
     expect(deliverWidth(entry, 30, 24)).toBeGreaterThan(0);
     await play(card, 100);
-    // A larger font widens it past the 130px the line leaves it, with nothing redrawn.
-    setEntryWidth(140);
-    deliverWidth(entry, 140, 24);
+    // A wider count no longer fits after the day number, with nothing redrawn.
+    setEntryWidth(160);
+    deliverWidth(entry, 160, 24);
     await play(card, 100);
-    expect(entryOf(card)).toEqual({
-      place: 'below',
-      inline: '0px',
-      room: '',
-      rise: '',
-      held: false,
-    });
-  });
-
-  it('follows a header running right to left, measuring from its right edge', async () => {
-    setColumnWeatherWidth(40);
-    unlayOut = layOutColumns();
-    const card = await mount({
-      ...config,
-      weather_entity: WEATHER,
-      column: { weather: { position: 'date' } },
-    });
-    for (const header of $$(card, '.column-day-header')) header.style.direction = 'rtl';
-    card.requestUpdate();
-    await play(card, 100);
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '120px' });
+    expect(entryOf(card)).toEqual({ place: 'below', inline: '0px', rise: '' });
   });
 
   it('keeps what it drew, and writes nothing, where nothing is laid out', async () => {
     const card = await mount(config);
     // happy-dom's boxes are all empty, as a card that is not shown has.
-    expect(entryOf(card)).toEqual({ place: null, inline: '', room: '', rise: '', held: false });
+    expect(entryOf(card)).toEqual({ place: null, inline: '', rise: '' });
   });
 
   it('keeps its place under the date inside the room its day has for it', async () => {
@@ -375,53 +363,46 @@ describe.each([
     unlayOut = layOutColumns();
     const card = await mount(config);
     // The line starts 12px in, but the 90px entry has only 10px to spare in a 100px day.
-    expect(entryOf(card)).toEqual({
-      place: 'below',
-      inline: '10px',
-      room: '',
-      rise: '',
-      held: false,
-    });
+    expect(entryOf(card)).toEqual({ place: 'below', inline: '10px', rise: '' });
   });
 
-  it('keeps the room its date holds while the card is hidden, and takes it back once shown', async () => {
+  it('keeps its offsets while hidden and remeasures once shown', async () => {
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({ ...config, ...WX });
-    const held = { place: 'date', inline: '120px', room: '38px', rise: '0px', held: true };
+    const held = { place: 'date', inline: '44px', rise: '15px' };
     expect(entryOf(card)).toEqual(held);
     setColumnWidth(0);
     card.requestUpdate();
     await play(card, 100);
     expect(entryOf(card)).toEqual(held);
-    setColumnWidth(100);
+    setColumnWidth(76);
     card.requestUpdate();
     await play(card, 100);
-    expect(entryOf(card)).toMatchObject({ place: 'below', room: '', held: false });
+    expect(entryOf(card).place).toBe('below');
   });
 
-  it('moves from under the date to its line with nothing of the first measurement left over', async () => {
-    setColumnWidth(100);
+  it('moves into the slot and back without reusing its fallback offsets', async () => {
+    setColumnWidth(76);
     setLineDrop(3);
     unlayOut = layOutColumns();
     const card = await mount(config);
     const header = $(card, '.column-day-header')!;
     expect(entryOf(card)).toMatchObject({ place: 'below', rise: '' });
-    // The header was 78px tall while the entry stood under the date, and is 50 once it is on the
-    // line: the line's rise is read off the date, which no padding of the header moves.
+    // The rise is read off the date; switching out of the padded header does not change it.
     setColumnWidth(200);
     expect(deliverWidth(header, 200, 50)).toBeGreaterThan(1);
     await play(card, 100);
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '74px', rise: '3px' });
+    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '44px', rise: '18px' });
     // And back, the rise gone with it.
-    setColumnWidth(100);
-    deliverWidth(header, 100, 50);
+    setColumnWidth(76);
+    deliverWidth(header, 76, 50);
     await play(card, 100);
     expect(entryOf(card)).toMatchObject({ place: 'below', rise: '' });
   });
 
   it('writes nothing to a date it has left alone, however often the card updates', async () => {
-    setColumnWidth(100);
+    setColumnWidth(76);
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({ ...config, ...WX });
@@ -437,16 +418,10 @@ describe.each([
     }
     seen.push(...watch.takeRecords());
     watch.disconnect();
-    expect(entryOf(card)).toMatchObject({ place: 'below', room: '', held: false });
+    expect(entryOf(card).place).toBe('below');
     expect(
       seen.map((record) => `${record.target === date ? 'date' : 'entry'} ${record.attributeName}`),
     ).toEqual([]);
-  });
-
-  it('keeps no room at a date’s end where there is no weather to give way', async () => {
-    unlayOut = layOutColumns();
-    const card = await mount(config);
-    expect(entryOf(card)).toMatchObject({ place: 'date', room: '', held: false });
   });
 
   it('measures again once a font has loaded, the header keeping its size', async () => {
@@ -455,14 +430,15 @@ describe.each([
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     try {
       setColumnWeatherWidth(30);
+      setEntryWidth(34);
       unlayOut = layOutColumns();
       const card = await mount({ ...config, ...WX });
-      expect(entryOf(card).inline).toBe('110px');
-      // The font lands and widens the weather; no size the card watches changes.
-      setColumnWeatherWidth(50);
+      expect(entryOf(card).place).toBe('date');
+      // A font changes the weather's position without an observer report.
+      setColumnWeatherTop(25);
       fonts.dispatchEvent(new Event('loadingdone'));
       await play(card, 100);
-      expect(entryOf(card).inline).toBe('130px');
+      expect(entryOf(card).place).toBe('below');
       card.remove();
       await settle([card]);
       expect(removed.mock.calls.filter(([type]) => type === 'loadingdone').length).toBeGreaterThan(
@@ -478,29 +454,26 @@ describe.each([
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({ ...config, ...WX });
-    expect(entryOf(card)).toMatchObject({ place: 'date', inline: '120px', room: '38px' });
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '15px' });
   });
 
-  it('lets go of its observers and of every date’s room once the card is gone', async () => {
+  it('lets go of its observers once the card is gone', async () => {
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({ ...config, ...WX });
-    const date = $(card, '.column-date-content')!;
     const header = $(card, '.column-day-header')!;
-    expect(date.hasAttribute('data-todo-room')).toBe(true);
     expect(deliverWidth(header, 200, 50)).toBeGreaterThan(0);
     card.remove();
     await settle([card]);
-    expect(date.hasAttribute('data-todo-room')).toBe(false);
-    expect(date.style.paddingInlineEnd).toBe('');
+    expect(recorder.observers).toContainEqual(
+      expect.stringMatching(/ResizeObserver #\d+ disconnect .*column-entry\.ts/),
+    );
   });
 
-  it('gives the room back to a date once its entry is gone', async () => {
+  it('stops watching an old Columns header after switching to List', async () => {
     setColumnWeatherWidth(40);
     unlayOut = layOutColumns();
     const card = await mount({ ...config, ...WX });
-    const date = $(card, '.column-date-content')!;
-    expect(date.hasAttribute('data-todo-room')).toBe(true);
     card.setConfig({
       type: 'custom:calendar-card-pro',
       entities: [ANNA],
@@ -510,8 +483,10 @@ describe.each([
       todos: { sidebar: 'closed' },
     });
     await play(card, 200);
-    expect(date.hasAttribute('data-todo-room')).toBe(false);
-    expect($$(card, '.column-date-content[data-todo-room]')).toEqual([]);
+    expect(recorder.observers).toContainEqual(
+      expect.stringMatching(/ResizeObserver #\d+ disconnect .*column-entry\.ts/),
+    );
+    expect($(card, '.date-column > .todo-entry-date')).not.toBeNull();
   });
 
   it('has the head pin watch each header while a day draws an entry, none else', async () => {
@@ -540,8 +515,11 @@ describe('the entry’s styles', () => {
       'box-sizing: border-box',
       'align-self: flex-start',
       'block-size: 24px',
+      'min-inline-size: 24px',
+      'justify-content: center',
       'margin-block: calc(-24px - var(--todo-entry-drop)) var(--todo-entry-drop)',
       'margin-inline: var(--calendar-card-todo-entry-inline, 0px) 0',
+      'padding-inline: 3px',
     ]);
     // The header keeps a second line's room for every entry that did not take the date's line.
     expect(
@@ -552,6 +530,18 @@ describe('the entry’s styles', () => {
       'position: sticky',
       'top: calc(var(--calendar-card-pinned-head-height, 0px) - 24px - var(--todo-entry-drop))',
     ]);
+  });
+
+  it('uses localized counts in the Columns header without changing the List badge', async () => {
+    const items = Array.from({ length: 1234 }, (_, index) =>
+      pushed(`overdue-${index}`, 'Return the library books', { due: '2026-06-15' }),
+    );
+    const columns = await mount({ language: 'de' }, 1200, items);
+    const countOf = (card: Card) => $(card, '.todo-entry-date .todo-entry-count')?.textContent;
+    expect(countOf(columns)).toContain('1.234');
+    expect($(columns, '.todo-entry-date')?.getAttribute('aria-label')).toContain('1.234');
+    const list = await mount({ language: 'de', view: 'list' }, 1200, items);
+    expect(countOf(list)).toContain('1234');
   });
 
   it('keeps a laned day’s entry on the lane band’s padding, under its date too', () => {
