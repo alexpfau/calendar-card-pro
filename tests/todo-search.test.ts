@@ -474,6 +474,7 @@ describe('to-dos in a calendar layout’s search', () => {
     for (const kind of ['todo-grid-pill', 'todo-grid-marker']) {
       const ringed = [kind, 'todo-cal', 'todo-search-ring'];
       expect(winner(ringed, [], forced, 'outline')).toBe('2px solid Highlight');
+      expect(winner(ringed, [], forced, 'animation')).toBe('none');
       expect(winner([kind, 'todo-cal'], [], forced, 'outline')).toBe('1px solid CanvasText');
       expect(winner(ringed, [':focus-visible'], [], 'animation')).toBe('none');
       expect(winner(ringed, [], [], 'animation')).toBe('ccp-search-ring 2s ease-out forwards');

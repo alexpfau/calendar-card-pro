@@ -4908,11 +4908,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-marker {
         outline: 1px solid CanvasText;
       }
-      /* A pill or marker picked from search keeps its ring over that outline. */
+      /* A pill or marker picked from search keeps its ring over that outline, in the system's
+         color: the ring's fade would carry it off to the theme's color and then to nothing. */
       .todo-grid-pill.todo-search-ring,
       .todo-grid-marker.todo-search-ring {
         outline: 2px solid Highlight;
         outline-offset: -2px;
+        animation: none;
       }
       .todo-line-ring {
         border-color: CanvasText;
