@@ -74,6 +74,11 @@ export interface OverlayTodos {
   readonly todos?: Types.ResolvedTodosConfig;
   /** The lists the opener's filter hides. */
   readonly hiddenLists: ReadonlyArray<string>;
+  /**
+   * What keeps the add-row drafts the two cards share, the opener's token (`TodoHost.draftOwner`):
+   * carried here, so they stay shared while the opener is off the page (RV1 finding 60).
+   */
+  readonly draftOwner?: object;
 }
 
 /** The setup of a card without a valid to-do list. Nothing else of it is ever read. */

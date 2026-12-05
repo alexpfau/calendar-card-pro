@@ -35,7 +35,7 @@ import type { FoldedText, SearchRow } from '../utils/search';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 35;
+export const KIT_VERSION = 36;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -148,6 +148,12 @@ export interface TodoHost {
    * for the overlay's card, whose check-offs are its opener's (spec §8.6, §13.1).
    */
   readonly ownsCheckoffs: boolean;
+  /**
+   * What keeps the card's add-row drafts: a token of its own, or for the overlay's card its
+   * opener's, so the two share them. Only the card and the frames it hands out hold it, so its
+   * drafts go once they do (RV1 finding 60).
+   */
+  readonly draftOwner: object;
   hass(): Hass | undefined;
   setup(): TodoSetup;
   /** The card's configuration, merged. */

@@ -1912,12 +1912,17 @@ class CalendarCardPro extends LitElement {
   private _makeTodoHost(): TodoHost {
     const ownId = String((todoHosts += 1));
     const opener = () => this.overlayFrame?.todos?.openerCardId;
+    const openersDrafts = () => this.overlayFrame?.todos?.draftOwner;
+    const ownDrafts = {};
     return {
       get cardId() {
         return opener() ?? ownId;
       },
       get ownsCheckoffs() {
         return opener() === undefined;
+      },
+      get draftOwner() {
+        return openersDrafts() ?? ownDrafts;
       },
       hass: () => this.hass,
       setup: () => this._todoSetup,
@@ -11696,6 +11701,7 @@ class CalendarCardPro extends LitElement {
             : TodoConfig.fullSizeReachable(this.config, this._todoSetup)),
       },
       openerCardId: this._todoHost.cardId,
+      draftOwner: this._todoHost.draftOwner,
       surface: this._todosShown ? 'todos' : 'calendar',
       // Its left column's state where it docks a sidebar or the viewer chose one; otherwise the
       // overlay decides as a card does.
@@ -14287,19 +14293,25 @@ class CalendarCardPro extends LitElement {
     // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
     // (backlog item 563).
     const links = new Map<string, string>();
+    // The overlay's lists are its opener's, links resolved as the opener read them, once the frame
+    // carries them: its own `todo_lists` is the opener's with the `overlay:` block's on top, which
+    // reaches nothing else.
+    const resolved = this.overlayFrame?.todos?.lists;
+    const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
     const lists = ids
       .filter((id) => listIds.has(id))
       .map((id) => {
-        const first = [this.config.todo_lists]
-          .flat()
-          .find(
-            (item) =>
-              (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
-              id,
-          );
+        const first = entries.find(
+          (item) =>
+            (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
+            id,
+        );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
-        const link = written(entry.link_calendar);
+        // Read as the lists' model reads it (`todos/config.ts` › `normalizeTodoLists`).
+        const link = resolved
+          ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
+          : written(entry.link_calendar)?.trim();
         if (link !== undefined) links.set(id, link);
         return {
           id,
