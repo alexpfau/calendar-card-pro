@@ -418,9 +418,9 @@ export type EventOrder = 'earliest_first' | 'latest_first';
  * that is, so reading the start date would answer about a day the card is not drawing.
  *
  * Which days are the weekend follows the country set in Home Assistant, or its language
- * when no country is set. {@link isWeekendDate} in `utils/format.ts` is the single
- * definition, shared with the weekend day-header colors and grid's weekend shading so
- * they cannot disagree.
+ * when no country is set. `isWeekendDate` in `utils/week.ts` is the single definition,
+ * shared with the weekend day-header colors, grid's weekend shading and the to-do date
+ * menu's This Weekend so they cannot disagree.
  *
  * 🚨 There is deliberately no `all` member, unlike `EventType`. This option is
  * per-calendar only, so it has no card-level value to override and an explicit `all` would

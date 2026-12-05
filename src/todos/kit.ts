@@ -36,7 +36,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 38;
+export const KIT_VERSION = 39;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -222,6 +222,12 @@ export interface TodoHost {
   announce(text: string): void;
   /** The day the card's weeks start on, 0 for Sunday, as its calendar draws them. */
   firstDayOfWeek(): number;
+  /**
+   * The days of the home's weekend, 0 for Sunday, as the calendar tints them: the card's one
+   * resolver (`utils/week.ts`), from Home Assistant's country, else its language. The date menu's
+   * This Weekend reads it, so a to-do lands on the weekend the calendar shows (RV2 finding 11).
+   */
+  weekendDays(): readonly number[];
   /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
   /**
