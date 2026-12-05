@@ -910,6 +910,31 @@ describe('the To-dos view', () => {
     expect($(card, '.toolbar-start .legend-button')).toBeNull();
   });
 
+  it('keeps focus on the filter’s button when the To-dos view draws it in another place (708)', async () => {
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    await press(card, '[data-view="todos"]');
+    const before = $(card, '.toolbar-start .legend-button')!;
+    before.focus();
+    // The calendar's chips fold, as a change of its calendars can make them: the button leaves
+    // the room at the group's end for the filter's own place, before +, and is drawn anew.
+    const internal = card as unknown as {
+      _legend(): unknown;
+      _legendSignature(items: unknown): string;
+      _legendFold: { signature: string; unfoldAtPx: number } | null;
+      requestUpdate(): void;
+    };
+    const { legendItems } = await import('../src/rendering/legend');
+    internal._legendFold = {
+      signature: internal._legendSignature(legendItems(internal._legend() as never)),
+      unfoldAtPx: 100000,
+    };
+    internal.requestUpdate();
+    await settle([card]);
+    const after = $(card, '.toolbar-start .legend-button')!;
+    expect(after).not.toBe(before);
+    expect(card.shadowRoot!.activeElement).toBe(after);
+  });
+
   it('keeps no room for the filter where the calendar draws its button anyway (708)', async () => {
     // A menu draws its button in both bodies; so do chips that fold, or that hold a person's.
     const menu = await mount(

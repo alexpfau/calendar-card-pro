@@ -15168,7 +15168,8 @@ class CalendarCardPro extends LitElement {
    * Hands focus across where the render just made folded the legend's chips into the filter's
    * button, or unfolded them, while one held it: a chip's to the button, and the button's back to
    * the chip it came from, else the first chip, so a keyboard is not dropped at the start of the
-   * page (backlog item 670). Focus that survived the render is left alone.
+   * page (backlog item 670); a button drawn again elsewhere takes it back. Focus that survived
+   * the render is left alone.
    */
   private _handFocusFromChips(): void {
     const before = this._chipFocusBefore;
@@ -15178,7 +15179,13 @@ class CalendarCardPro extends LitElement {
     const active = this._focusedInCard();
     if (active !== null && active !== root.querySelector('ha-card')) return;
     if (before === 'button') {
-      if (root.querySelector('.legend-button') !== null) return;
+      // A button drawn again in another place, as the To-dos view's moves between the filter's
+      // place and its room (backlog item 708), takes focus back.
+      const redrawn = root.querySelector<HTMLElement>('.legend-button');
+      if (redrawn !== null) {
+        redrawn.focus({ preventScroll: true });
+        return;
+      }
       const chips = [...root.querySelectorAll<HTMLElement>('.legend-chip')];
       const target =
         chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
