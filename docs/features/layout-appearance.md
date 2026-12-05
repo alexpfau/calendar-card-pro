@@ -582,22 +582,21 @@ The tile sits behind today's day number and replaces nothing: the weekday and mo
 they are. It sizes itself from `day_font_size`, so `today_indicator_size` and
 `today_indicator_position` do not apply to it.
 
-It is a rounded rectangle, a little wider than tall, its corners as round for its size as a narrow
-month's selected day, where today and the selected day are the same shape. It is a light wash of
-`today_indicator_color`, which follows your theme's primary color unless you set one, over the
-card's background, with the day number in a deeper shade of the same color, and it adapts to light
-and dark themes on its own. A color you set therefore tints the tile rather than filling it. The
-digits take their shade from the tile, unless you name a color for them with `today_day_color` or,
-on a weekend, `weekend_day_color`. A see-through color such as `'#e67c7380'` makes a fainter tile,
-while its digits keep the color's full shade. The [week number
-pills](#week-numbers-visual-separators) take the tile's colors unless you set theirs.
+It is a light wash of `today_indicator_color`, which follows your theme's primary color unless
+you set one, over the card's background, with the day number in a deeper shade of the same
+color, and it adapts to light and dark themes on its own. A color you set therefore tints the
+tile rather than filling it. The digits take their shade from the tile, unless you name a color
+for them with `today_day_color` or, on a weekend, `weekend_day_color`. A see-through color
+such as `'#e67c7380'` makes a fainter tile, while its digits keep the color's full shade. The
+[week number pills](#week-numbers-visual-separators) take the tile's colors unless you set theirs.
 
-A wide [month](/features/month-view#the-six-weeks) fills the tile instead, so today stands out
-among the colored events: `today_indicator_color` itself, or a deeper shade of it where the color
-is too light for white digits to read, with the digits in white. A browser too old for that fills
-the color as it is, with the digits in your theme's `--text-primary-color`, white by default. A
-narrow month draws today the same way while it is the selected day. A color you name for the digits
-wins on both, and a see-through `today_indicator_color` makes white digits harder to read there.
+A wide [month](/features/month-view#the-six-weeks) fills the tile instead, with rounder corners,
+so today stands out among the colored events: `today_indicator_color` itself, or a deeper shade of
+it where the color is too light for white digits to read, with the digits in white. A browser too
+old for that fills the color as it is, with the digits in your theme's `--text-primary-color`,
+white by default. A narrow month draws today the same way while it is the selected day. A color
+you name for the digits wins on both, and a see-through `today_indicator_color` makes white
+digits harder to read there.
 
 In column and grid view every day's number keeps the tile's height, so the dates stay on one
 line across the columns and each column's first event starts at the same height.

@@ -34,8 +34,8 @@
  * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  * The single divider in the laned List header (backlog item 706) changes only that fingerprint.
  * The view switcher's touch-action rule (backlog item 715) also changes only that fingerprint.
- * So does today's tile taking the narrow month's selected day's round corners in every layout
- * (backlog item 714), which drops the squircle rules from the card's stylesheet.
+ * So does the narrow month's selected mark taking today's tile's continuous corners (backlog item
+ * 716), which also brings back the tile's own squircle rules that backlog item 714 had dropped.
  * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
  * the event popover's and the editor's stylesheets, and take the inline secondary ink off another
  * month's weekend numbers in the narrow month, four of them in `month-narrow-day-list`, which now

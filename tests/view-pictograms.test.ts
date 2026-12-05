@@ -12,7 +12,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { SelectorSchema } from '../src/rendering/editor/ha-form';
 import { buildDisplayViewSchema } from '../src/rendering/editor/schemas/layout';
-import { VIEW_PICTOGRAMS, pictogramMarkup } from '../src/rendering/view-pictograms';
+import {
+  TODOS_PICTOGRAM,
+  VIEW_PICTOGRAMS,
+  VIEW_PICTOGRAM_VIEWBOX,
+  pictogramMarkup,
+} from '../src/rendering/view-pictograms';
 
 const ORIGINAL_ARTWORK = {
   list:
@@ -72,5 +77,62 @@ describe('the view pictograms', () => {
         Object.entries(VIEW_PICTOGRAMS).map(([view, rects]) => [view, rects.length]),
       ),
     ).toEqual({ list: 6, column: 6, grid: 11, month: 27 });
+  });
+
+  /**
+   * Backlog item 717: To-dos is Material Design's order-bool-descending, in the editor's Starting
+   * Layout tile as in the switcher.
+   */
+  it('draw To-dos as order-bool-descending, in the editor as in the switcher', () => {
+    const ORDER_BOOL_DESCENDING =
+      'M6 13C3.79 13 2 14.79 2 17S3.79 21 6 21 10 19.21 10 17 8.21 13 6 13M6 19C4.9 19 4 18.1 4 ' +
+      '17S4.9 15 6 15 8 15.9 8 17 7.1 19 6 19M6 3C3.79 3 2 4.79 2 7S3.79 11 6 11 10 9.21 10 7 8.21 ' +
+      '3 6 3M12 5H22V7H12V5M12 19V17H22V19H12M12 11H22V13H12V11Z';
+    expect(TODOS_PICTOGRAM).toEqual({ viewBox: '-3 2 30 20', path: ORDER_BOOL_DESCENDING });
+    const [node] = buildDisplayViewSchema('en', true) as SelectorSchema[];
+    const options = (
+      node.selector as unknown as { select: { options: Array<{ value: string; image?: string }> } }
+    ).select.options;
+    const todos = options.find((option) => option.value === 'todos');
+    expect(decodeURIComponent(todos!.image!)).toBe(
+      'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 2 30 20"><g fill="#8b8b8b">' +
+        `<path d="${ORDER_BOOL_DESCENDING}"/></g></svg>`,
+    );
+  });
+
+  it('frame To-dos as the layouts are, centered on its ink, and a little taller than theirs', () => {
+    // Every coordinate pair of the path, absolute commands only, as Material Design writes them;
+    // its circles' control points sit on their bounding squares, so these bound the ink.
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const [, command, args] of TODOS_PICTOGRAM.path.matchAll(/([MCSHVZ])([^MCSHVZ]*)/g)) {
+      expect(command).toBe(command.toUpperCase());
+      const values = args
+        .trim()
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      if (command === 'H') xs.push(...values);
+      else if (command === 'V') ys.push(...values);
+      else values.forEach((value, i) => (i % 2 === 0 ? xs : ys).push(value));
+    }
+    const [x, y, width, height] = TODOS_PICTOGRAM.viewBox.split(' ').map(Number);
+    const [, , layoutWidth, layoutHeight] = VIEW_PICTOGRAM_VIEWBOX.split(' ').map(Number);
+    // The layouts' 3 to 2, so the switcher's 24 by 16 box draws it without letterboxing.
+    expect(width / height).toBeCloseTo(layoutWidth / layoutHeight, 6);
+    // Centered on its ink.
+    expect(x + width / 2).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2, 6);
+    expect(y + height / 2).toBeCloseTo((Math.min(...ys) + Math.max(...ys)) / 2, 6);
+    // 14.4px of the switcher's 16, where List's ink is 13px: its 2-unit strokes are lighter than
+    // the layouts' solid bars, so it stands a tenth taller to read as their size.
+    const list = VIEW_PICTOGRAMS.list.map(([, top, , tall]) => [
+      Number(top),
+      Number(top) + Number(tall),
+    ]);
+    const listShare =
+      (Math.max(...list.map(([, bottom]) => bottom)) - Math.min(...list.map(([top]) => top))) /
+      layoutHeight;
+    expect(listShare * 16).toBeCloseTo(13, 6);
+    expect(((Math.max(...ys) - Math.min(...ys)) / height) * 16).toBeCloseTo(14.4, 6);
   });
 });

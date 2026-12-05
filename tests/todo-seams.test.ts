@@ -462,6 +462,40 @@ describe('a card with lists', () => {
   });
 
   /**
+   * Backlog item 717: To-dos is Material Design's order-bool-descending wherever it is drawn as a
+   * pictogram, framed 3 to 2 as the layouts are, so it stands as tall as theirs beside it.
+   */
+  it('draws To-dos as order-bool-descending wherever it is a pictogram', async () => {
+    const ORDER_BOOL_DESCENDING =
+      'M6 13C3.79 13 2 14.79 2 17S3.79 21 6 21 10 19.21 10 17 8.21 13 6 13M6 19C4.9 19 4 18.1 4 ' +
+      '17S4.9 15 6 15 8 15.9 8 17 7.1 19 6 19M6 3C3.79 3 2 4.79 2 7S3.79 11 6 11 10 9.21 10 7 8.21 ' +
+      '3 6 3M12 5H22V7H12V5M12 19V17H22V19H12M12 11H22V13H12V11Z';
+    const drawn = (icon: Element | null | undefined) => ({
+      viewBox: icon?.getAttribute('viewBox'),
+      fill: icon?.getAttribute('fill'),
+      stroke: icon?.getAttribute('stroke'),
+      shapes: [...(icon?.children ?? [])].map((shape) => [
+        shape.localName,
+        shape.getAttribute('d'),
+      ]),
+    });
+    const expected = {
+      viewBox: '-3 2 30 20',
+      fill: 'currentColor',
+      stroke: null,
+      shapes: [['path', ORDER_BOOL_DESCENDING]],
+    };
+    // The split's To-dos segment, beside the collapsed pill.
+    const split = await mount({ ...LIST_CARD, view: 'month' }, 300);
+    expect(drawn($(split, '.view-switcher.split > [data-view="todos"] svg'))).toEqual(expected);
+    // The segmented switcher's To-dos, where the segments show pictograms.
+    const segmented = await mount({ ...LIST_CARD, view: 'month' }, 520);
+    const segment = $(segmented, '.view-switcher-segment[data-view="todos"]')!;
+    expect(segment.classList.contains('icon-only')).toBe(true);
+    expect(drawn(segment.querySelector('svg'))).toEqual(expected);
+  });
+
+  /**
    * Backlog item 713: the pill is raised while a layout shows, so it carries the stand-ins the card
    * reads the raised color from under a see-through theme, as To-dos does while it shows.
    */

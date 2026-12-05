@@ -320,9 +320,9 @@ while the sidebar is open, and the wide form once it closes.
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month
   opens with.
-- **The selected day's mark:** its number sits on a mark in your theme's text color, and today's
-  on the filled date tile. Without the tile, a selected today takes the same mark as any other
-  day.
+- **The selected day's mark:** its number sits on a mark in your theme's text color. Today,
+  selected, fills its date tile instead. The mark has the tile's corners, so the two read as one
+  shape. Without the tile, a selected today takes the same mark as any other day.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
   event on the selected day, and with `day_tap_action: add-event`, so does a press on the day's
   name over its list. A press between or under the list's rows runs nothing, so a tap that just
