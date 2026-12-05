@@ -555,20 +555,29 @@ export function spanPct(
  * element: the one whose column holds it, else the nearest by its edges, so a drag past the
  * first or last column, or into a gutter, keeps to the closest day.
  *
+ * Where days scroll sideways, only the part of a column in view counts: one scrolled out of
+ * view, or under the pinned hour axis, is no day to drop on (`daysInView`).
+ *
  * @param elements - One kind of day element: every time area, or every day header
  * @param x - The pointer's viewport x
+ * @param inView - The viewport span the days are seen in; every column counts whole without it
  * @returns The element and its day, or undefined when there is none
  */
 export function nearestDayAt(
   elements: Iterable<Element>,
   x: number,
+  inView?: { readonly left: number; readonly right: number },
 ):
   { element: Element; timestamp: number; band?: { startMin: number; endMin: number } } | undefined {
   let best: { element: Element; distance: number; slot: DaySlot } | undefined;
   for (const element of elements) {
     const slot = daySlotOn(element);
     if (!slot || (slot.kind !== 'day' && slot.kind !== 'time')) continue;
-    const rect = element.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    const rect = inView
+      ? { left: Math.max(box.left, inView.left), right: Math.min(box.right, inView.right) }
+      : box;
+    if (rect.right <= rect.left) continue;
     const distance = x < rect.left ? rect.left - x : x >= rect.right ? x - rect.right + 1 : 0;
     if (!best || distance < best.distance) best = { element, distance, slot };
   }
@@ -582,6 +591,38 @@ export function nearestDayAt(
     };
   }
   return slot.kind === 'day' ? { element, timestamp: slot.timestamp } : undefined;
+}
+
+/**
+ * The viewport span a grid's days are seen in: the events area, less the hour axis where it
+ * stands over the days. A crammed grid scrolls its days sideways under an axis pinned at the
+ * area's start (backlog item 663), so a column can sit out of view or behind the axis; a grid
+ * whose days fit sets the axis in a track of its own, beside the days, and loses nothing here.
+ *
+ * @param area - The events area, which scrolls the days
+ * @param axis - The hour axis, if the grid draws one
+ * @returns The span, or undefined without an area or before it is laid out
+ */
+export function daysInView(
+  area: Element | null,
+  axis: Element | null,
+): { left: number; right: number } | undefined {
+  // Its scrollport: inside its borders, and short of a vertical scrollbar that takes room. Those
+  // are measured unscaled, and the box in the viewport, where a full-size card opening is scaled.
+  if (!area || !(area.clientWidth > 0)) return undefined;
+  const box = area.getBoundingClientRect();
+  const width = (area as HTMLElement).offsetWidth;
+  const scale = width > 0 ? box.width / width : 1;
+  let left = box.left + area.clientLeft * scale;
+  let right = left + area.clientWidth * scale;
+  const hours = axis?.getBoundingClientRect();
+  if (hours && hours.right > hours.left) {
+    // Pinned at the area's start: its left edge in a left-to-right card, its right in a
+    // right-to-left one.
+    if (hours.left + hours.right < left + right) left = Math.max(left, hours.right);
+    else right = Math.min(right, hours.left);
+  }
+  return { left, right };
 }
 
 /**

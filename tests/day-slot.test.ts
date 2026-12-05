@@ -31,6 +31,18 @@ function node(
   return element;
 }
 
+/** A stand-in scroller: its box, and the scrollport inside it. */
+function scrollport(
+  box: { left: number; width: number },
+  clientLeft: number,
+  clientWidth: number,
+): Element {
+  const element = node(undefined, { ...box, top: 0, height: 900 });
+  Object.defineProperty(element, 'clientLeft', { value: clientLeft });
+  Object.defineProperty(element, 'clientWidth', { value: clientWidth });
+  return element;
+}
+
 const DAY = (day: number) => new Date(2026, 5, day).getTime();
 const at = (x: number, y: number) => ({ x, y });
 
@@ -125,6 +137,49 @@ describe('nearestDayAt', () => {
       timestamp: DAY(19),
     });
     expect(Activation.nearestDayAt([node(Activation.COVERED)], 50)).toBeUndefined();
+  });
+
+  it('counts only the part of a column in view, where the days scroll under the hour axis', () => {
+    // Scrolled so June 17 stands under an axis 50 px wide pinned at the area's start.
+    const hidden = node(Activation.timeSlot(DAY(17), 420, 1320), {
+      left: -50,
+      top: 0,
+      width: 100,
+      height: 900,
+    });
+    const shown = node(Activation.timeSlot(DAY(18), 420, 1320), {
+      left: 50,
+      top: 0,
+      width: 100,
+      height: 900,
+    });
+    const area = scrollport({ left: 0, width: 250 }, 0, 250);
+    const axis = node(undefined, { left: 0, top: 0, width: 50, height: 900 });
+    const inView = Activation.daysInView(area, axis);
+    expect(inView).toEqual({ left: 50, right: 250 });
+    expect(Activation.nearestDayAt([hidden, shown], 25, inView)?.element).toBe(shown);
+    expect(Activation.nearestDayAt([hidden, shown], 25)?.element).toBe(hidden);
+    // Right to left, the axis is pinned at the area's right edge.
+    const rtlAxis = node(undefined, { left: 200, top: 0, width: 50, height: 900 });
+    expect(Activation.daysInView(area, rtlAxis)).toEqual({ left: 0, right: 200 });
+    // Nothing in view: no day at all.
+    expect(Activation.nearestDayAt([hidden], 25, inView)).toBeUndefined();
+    // A vertical scrollbar that takes 15 px is no room for a day: at the right, or at the left
+    // where a right-to-left area draws it.
+    expect(Activation.daysInView(scrollport({ left: 0, width: 250 }, 0, 235), axis)).toEqual({
+      left: 50,
+      right: 235,
+    });
+    expect(Activation.daysInView(scrollport({ left: 0, width: 250 }, 15, 235), rtlAxis)).toEqual({
+      left: 15,
+      right: 200,
+    });
+    // Scaled to 80%, as a full-size card is while it opens: the scrollport in the viewport.
+    const scaled = scrollport({ left: 0, width: 200 }, 0, 250);
+    Object.defineProperty(scaled, 'offsetWidth', { value: 250 });
+    expect(Activation.daysInView(scaled, null)).toEqual({ left: 0, right: 200 });
+    // Not laid out: nothing to clip by.
+    expect(Activation.daysInView(scrollport({ left: 0, width: 0 }, 0, 0), axis)).toBeUndefined();
   });
 });
 
