@@ -13214,7 +13214,7 @@ class CalendarCardPro extends LitElement {
     }
 
     // Only the block this press drew carries on into the popover. Any other is left from an
-    // earlier one, still open or waiting on its saved event, and gives way, its timer with it.
+    // earlier one, still open or waiting on its saved event, and gives way.
     let shown = this._draft ? this._newShown : null;
     if (!shown) this._dropNew();
     if (showNew && this._drawsNewEvents) {
