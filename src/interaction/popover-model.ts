@@ -209,6 +209,8 @@ export interface PopoverParams {
    * for a move both. Returns nothing: the card refetches without the popover waiting on it.
    */
   updated: (...calendarIds: string[]) => undefined;
+  /** Refreshes a calendar whose Add may have succeeded without a reply. */
+  unconfirmed?: (calendarId: string) => undefined;
   /**
    * Called whenever the popover's draft changes, for a card that draws the new event being
    * added while the popover is open (a grid's "New event" block). Returns nothing.

@@ -5,6 +5,7 @@ import type { PopoverRequest } from './popover-spy';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -37,6 +38,8 @@ interface Card extends HTMLElement {
   editMode: boolean;
   events: unknown[];
   readonly updateComplete: Promise<boolean>;
+  refreshEvents(): Promise<void>;
+  updateEvents(mode: 'reprocess'): Promise<void>;
 }
 
 const ANNA = 'calendar.anna';
@@ -886,15 +889,86 @@ describe('the new event while the popover adds it', () => {
     expect(drawn(card)).toEqual([]);
   });
 
-  it('goes on its own a few seconds after the save if that refresh is slow', async () => {
+  it('stays past five seconds if the refresh is slow, then goes when it commits', async () => {
     const { card, dialogs } = await mount(ADD);
-    holdFetches(card);
+    const answer = holdFetches(card);
     await drawAndRelease(card);
     dialogs[0].dialogParams.updated(ANNA);
     dialogs[0].dialogParams.closed?.();
-    vi.advanceTimersByTime(Constants.TIMING.NEW_EVENT_HOLD - 1);
+    await vi.advanceTimersByTimeAsync(6_000);
     expect(drawn(card)).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    await answer();
+    expect(drawn(card)).toEqual([]);
+  });
+
+  it('waits for its own calendar to answer, not the other calendar', async () => {
+    const { card, dialogs } = await mount({ ...ADD, entities: [ANNA, BEN] });
+    const get = vi.mocked(card.hass.callApi);
+    get.mockImplementation(async (_method, path) => {
+      if (path.startsWith(`calendars/${ANNA}?`)) throw new Error('Anna is offline');
+      return [];
+    });
+    await drawAndRelease(card);
+    dialogs[0].dialogParams.updated(ANNA);
+    dialogs[0].dialogParams.closed?.();
+    await settle();
+    expect(drawn(card)).toHaveLength(1);
+
+    get.mockImplementation(async (_method, path) => {
+      if (path.startsWith(`calendars/${BEN}?`)) throw new Error('Ben is offline');
+      return EVENTS;
+    });
+    const retry = card.refreshEvents();
+    await settle();
+    await retry;
+    expect(drawn(card)).toEqual([]);
+  });
+
+  it('does not retire the placeholder when its successful refresh is superseded', async () => {
+    const { card, dialogs } = await mount(ADD);
+    const answer = holdFetches(card);
+    await drawAndRelease(card);
+    dialogs[0].dialogParams.updated(ANNA);
+    dialogs[0].dialogParams.closed?.();
+    await settle();
+
+    vi.mocked(card.hass.callApi).mockRejectedValue(new Error('Calendar is offline'));
+    // A later calendar write starts a new generation and supersedes the first refresh.
+    dialogs[0].dialogParams.unconfirmed?.(ANNA);
+    await settle();
+    await answer();
+    expect(drawn(card)).toHaveLength(1);
+  });
+
+  it('gets a committed answer when a cached draw supersedes the write refresh', async () => {
+    const { card, dialogs } = await mount(ADD);
+    const fetch = EventUtils.fetchEventData;
+    let response: Types.EventFetchResult | undefined;
+    let deliver = () => {};
+    const delivery = new Promise<void>((resolve) => {
+      deliver = resolve;
+    });
+    onTestFinished(deliver);
+    vi.spyOn(EventUtils, 'fetchEventData').mockImplementationOnce(async (...args) => {
+      response = await fetch(...args);
+      await delivery;
+      return response;
+    });
+
+    await drawAndRelease(card);
+    dialogs[0].dialogParams.updated(ANNA);
+    dialogs[0].dialogParams.closed?.();
+    await settle();
+    expect(response?.answeredCalendars).toEqual([ANNA]);
+    expect(drawn(card)).toHaveLength(1);
+
+    const answer = holdFetches(card);
+    const reprocess = card.updateEvents('reprocess');
+    deliver();
+    await settle();
+    expect(drawn(card)).toHaveLength(1);
+    await answer();
+    await reprocess;
     expect(drawn(card)).toEqual([]);
   });
 
@@ -918,14 +992,13 @@ describe('the new event while the popover adds it', () => {
       await settle();
     };
 
-    // Saved and closed, waiting on its event: a tap elsewhere shows its own block, which the
-    // first one's timer must not take away while its popover is open.
+    // The first save's refresh must not retire a second draft while its popover is open.
     await drawAndRelease(card);
     dialogs[0].dialogParams.updated(ANNA);
     dialogs[0].dialogParams.closed?.();
     await tap(2, 9);
     expect(drawn(card)).toEqual([bodies(card)[2]]);
-    vi.advanceTimersByTime(Constants.TIMING.NEW_EVENT_HOLD + 1);
+    await settle();
     expect(drawn(card)).toEqual([bodies(card)[2]]);
     dialogs[1].dialogParams.closed?.();
     expect(drawn(card)).toEqual([]);
@@ -1220,16 +1293,16 @@ describe('the all-day band while a new all-day event is drawn on days without on
     expect(band.style.gridTemplateRows).toBe('repeat(1, auto)');
   });
 
-  it('closes it a few seconds after the save if the refresh bringing the event is slow', async () => {
+  it('keeps the all-day band until a slow refresh commits', async () => {
     const { card, dialogs } = await mount(ADD, false, TIMED);
-    holdFetches(card);
+    const answer = holdFetches(card, TIMED);
     await tapTen(card);
     await switchAllDay(dialogs, true);
     dialogs[0].dialogParams.updated(ANNA);
     dialogs[0].dialogParams.closed?.();
-    await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD - 1);
+    await vi.advanceTimersByTimeAsync(6_000);
     expect(bandOf(card)).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
+    await answer();
     expect(drawn(card)).toEqual([]);
     expect(bandOf(card)).toBeNull();
   });
@@ -1464,14 +1537,13 @@ describe('the all-day band while a new all-day event is drawn on days without on
         },
       ],
       [
-        'a configuration showing the same days, and then the popover closing or the wait ending',
-        BOTH,
-        async ({ card, dialogs, phase }) => {
+        'a configuration showing the same days, followed by closing the popover',
+        ['popover open'],
+        async ({ card, dialogs }) => {
           await reconfigure(card, { title: 'Family' });
           // The same days, and the new event still drawn on them, in the band opened for it.
           expect(drawn(card)).toEqual([bandOf(card)]);
-          if (phase === 'popover open') dialogs[0].dialogParams.closed?.();
-          else await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD);
+          dialogs[0].dialogParams.closed?.();
           await land(card);
         },
       ],
@@ -1550,7 +1622,6 @@ describe('the all-day band while a new all-day event is drawn on days without on
       expect(drawn(card)).toEqual([]);
       expect(bandOf(card)).toBeNull();
 
-      await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD);
       await land(card);
       expect(drawn(card)).toEqual([]);
       expect(bandOf(card)).toBeNull();
@@ -1572,7 +1643,6 @@ describe('the all-day band while a new all-day event is drawn on days without on
       await page(card, 'next');
       expect(bandOf(card)).toBeNull();
       await page(card, 'previous');
-      await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD);
       await land(card);
       expect(drawn(card)).toEqual([]);
       expect(realBanners(card)).toEqual(['Swim camp']);
@@ -1593,24 +1663,17 @@ describe('the all-day band while a new all-day event is drawn on days without on
       await answer();
       expect(drawn(card)).toEqual([]);
       expect(bandOf(card)).toBeNull();
-      await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD);
       await land(card);
       expect(bandOf(card)).toBeNull();
     });
 
-    it('a save whose refresh is slow: the band goes as the wait ends, and stays gone', async () => {
+    it('a save whose refresh is slow: the band goes only once the refresh lands', async () => {
       const { card, dialogs } = await mount(CONFIG, false, TIMED);
       await tapTen(card);
       await switchAllDay(dialogs, true);
       const answer = await saveUnanswered(card, dialogs);
-      await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD - 1);
+      await vi.advanceTimersByTimeAsync(6_000);
       expect(drawn(card)).toEqual([bandOf(card)]);
-      await vi.advanceTimersByTimeAsync(1);
-      await land(card);
-      expect(drawn(card)).toEqual([]);
-      expect(bandOf(card)).toBeNull();
-
-      // The refresh landing at last, without the event, opens nothing again.
       answer();
       await land(card);
       expect(drawn(card)).toEqual([]);
