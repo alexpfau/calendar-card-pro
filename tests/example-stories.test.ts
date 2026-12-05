@@ -22,7 +22,7 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
-import { overlayConfig } from '../src/config/overlay';
+import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import {
   COLUMN_ONLY_KEYS,
@@ -36,7 +36,7 @@ import {
 } from '../src/config/view';
 import { ambiguousRootKeys } from '../src/rendering/editor/value';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
-import { hasOwn } from '../src/utils/helpers';
+import { hasOwn, isConfigBlock } from '../src/utils/helpers';
 
 type Card = Record<string, unknown>;
 
@@ -76,10 +76,17 @@ function problems(card: Card): string[] {
   for (const key of keysOf(card.toolbar)) {
     if (!TOOLBAR_KEYS.has(key)) out.push(`unknown toolbar.${key}`);
   }
-  for (const key of keysOf(card.todos)) {
-    if (!hasOwn(TODO_DEFAULTS.todos, key)) out.push(`unknown todos.${key}`);
+  for (const key of keysOf(card.overlay)) {
+    if (ignoredInOverlay([key]) === 'todos') out.push(`overlay.${key} is not read there`);
   }
-  resolveTodos(card.todos, (message) => out.push(message));
+  if (isConfigBlock(card.todos)) {
+    for (const key of Object.keys(card.todos)) {
+      if (!hasOwn(TODO_DEFAULTS.todos, key)) out.push(`unknown todos.${key}`);
+    }
+    resolveTodos(card.todos, (message) => out.push(message));
+  } else if (hasOwn(card, 'todos')) {
+    out.push('todos must be a mapping');
+  }
   const lists = normalizeTodoLists(card.todo_lists, (message) => out.push(message));
   if (Array.isArray(card.todo_lists)) {
     for (const entry of card.todo_lists) {
@@ -230,6 +237,36 @@ describe('the Example Stories cards', () => {
         todos: { show_note: true },
       }),
     ).toEqual(['unknown todos.show_note', 'unknown todo_lists.show_in_calender']);
+  });
+
+  it('rejects to-do options written inside overlay even when the opener has to-dos', () => {
+    const card = {
+      type: 'custom:calendar-card-pro',
+      config_version: CURRENT_CONFIG_VERSION,
+      toolbar: { show: true, overlay: true },
+      todo_lists: [{ entity: 'todo.anna' }],
+      todos: { sidebar: 'open' },
+      overlay: {
+        todos: { sidebar: 'closed' },
+        todo_lists: [{ entity: 'todo.shopping' }],
+      },
+    };
+    expect(opensFullSize(card)).toBe(true);
+    expect(problems(card)).toEqual([
+      'overlay.todos is not read there',
+      'overlay.todo_lists is not read there',
+    ]);
+  });
+
+  it.each(['closed', true, null])('rejects a non-mapping todos block (%s)', (todos) => {
+    expect(
+      problems({
+        type: 'custom:calendar-card-pro',
+        config_version: CURRENT_CONFIG_VERSION,
+        todo_lists: [{ entity: 'todo.shopping' }],
+        todos,
+      }),
+    ).toEqual(['todos must be a mapping']);
   });
 
   it.each(STORY_GUIDES.map((page) => [page.split('/').pop() as string, page]))(
