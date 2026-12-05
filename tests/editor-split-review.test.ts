@@ -258,13 +258,12 @@ describe("the review's day helpers are the card's own", () => {
     'es-419',
     'EN-GB',
   ];
-  const week = Array.from({ length: 7 }, (_, day) => new Date(2026, 0, 11 + day));
 
   it('reads the weekend through the card’s own resolver, not a copy of it', () => {
     expect(Days.isWeekend).toBe(FormatUtils.isWeekendDate);
   });
 
-  it('finds the same weekend and first weekday for every language and country code', () => {
+  it('finds the same first weekday for every language, whatever it is handed', () => {
     const mismatches: string[] = [];
     const firstWeekdays = [undefined, '', 'language', 'sunday', 'monday', 'saturday', 'friday'];
     for (const language of languages) {
@@ -278,28 +277,18 @@ describe("the review's day helpers are the card's own", () => {
             mismatches.push(`first day: ${configured} ${language} ${first_weekday}`);
           }
         }
-      }
-      const home = { locale: { language } } as unknown as Types.Hass;
-      for (const day of week) {
-        if (Days.isWeekend(day, home) !== FormatUtils.isWeekendDate(day, home)) {
-          mismatches.push(`weekend: ${language} ${day.getDay()}`);
-        }
-      }
-    }
-    for (const country of pairs.map((pair) => pair.toUpperCase())) {
-      const home = { config: { country }, locale: { language: 'ar' } } as unknown as Types.Hass;
-      for (const day of week) {
-        if (Days.isWeekend(day, home) !== FormatUtils.isWeekendDate(day, home)) {
-          mismatches.push(`weekend: ${country} ${day.getDay()}`);
+        // The editor hands over the stored value unread: anything else follows Home Assistant.
+        for (const stored of [undefined, null, 'tuesday', 7]) {
+          if (
+            Days.firstDayOfWeek(stored, locale) !== FormatUtils.getFirstDayOfWeek('system', locale)
+          ) {
+            mismatches.push(`first day: ${String(stored)} ${language} ${first_weekday}`);
+          }
         }
       }
     }
 
-    expect({ languages: languages.length, countries: pairs.length, mismatches }).toEqual({
-      languages: 684,
-      countries: 676,
-      mismatches: [],
-    });
+    expect({ languages: languages.length, mismatches }).toEqual({ languages: 684, mismatches: [] });
   });
 
   it('writes a time as the card does', () => {
