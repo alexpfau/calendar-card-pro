@@ -865,10 +865,57 @@ describe('template whitespace', () => {
     expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
       `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
     );
+    // An import, and a fragment holding a comment, which the comment pass turns into a space first.
+    expect(run("import { A } from './a'; css`.x{} .a { ${A} b: c, d; }`")).toBe(
+      "import { A } from './a'; css`.x{}.a{ ${A} b: c, d; }`",
+    );
+    const commented = 'const A = css`/* " ; */ --a: 1;`; ';
+    expect(run(`${commented}css\`.x{} .a { \${A} b: c, d; }\``)).toBe(
+      `${commented}css\`.x{}.a{ \${A} b: c, d; }\``,
+    );
     // A declaration an unknown interpolation completes may hold a var(), so its commas stay.
     expect(run('css`.x{} .a { b: c, d ${x}; }`')).toBe('css`.x{}.a{b: c, d ${x}; }`');
     expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
       'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
+    );
+  });
+
+  it('resolves a name only where the file binds it once, as Lit would read it', () => {
+    // The module-level P is not the P the template reads: a parameter shadows it.
+    const source =
+      'const P = css`color: red;`; const Q = css`"`; ' +
+      'const make = (P) => css`.x{} .a { ${P} B, C ${Q}; }`; ' +
+      'out = make(css`content: "x`).cssText;';
+    const evaluate = (code: string) =>
+      runInNewContext(code, {
+        css: (strings: TemplateStringsArray, ...values: Array<{ cssText: string } | number>) => ({
+          cssText: strings.raw.reduce(
+            (text, part, i) =>
+              text +
+              (i === 0
+                ? ''
+                : String(
+                    typeof values[i - 1] === 'object'
+                      ? (values[i - 1] as { cssText: string }).cssText
+                      : values[i - 1],
+                  )) +
+              part,
+            '',
+          ),
+        }),
+        out: '',
+      });
+    const before = evaluate(source);
+    expect(before).toContain('content: "x B, C "');
+    // The string Lit assembles keeps its contents exactly; only the space around the rules goes.
+    expect(evaluate(run(source) ?? source)).toContain('content: "x B, C "');
+  });
+
+  it("reads a comma's whole declaration, its nested semicolons included", () => {
+    const code =
+      'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: var(--f, black)); }`';
+    expect(run(code)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: var(--f, black));}`',
     );
   });
 
@@ -916,8 +963,8 @@ describe('template whitespace', () => {
       ['css`.x{} .a { --v: f(] ; c, d); }`', 'css`.x{}.a{--v: f(] ; c, d);}`'],
       // A descriptor block, and a condition reading a custom property.
       [
-        'css`.x{} @property --r { syntax: "*"; initial-value: a, b; } @container style(--r: a, b) { .a { b: c, d; } }`',
-        'css`.x{}@property --r{ syntax: "*"; initial-value: a, b; }@container style(--r: a, b){.a{b: c,d;}}`',
+        'css`.x{} @property --r { syntax: "*"; inherits: false; initial-value: a, b; } @container style(--r: a, b) { .a { b: c, d; } }`',
+        'css`.x{}@property --r{ syntax: "*"; inherits: false; initial-value: a, b; }@container style(--r: a, b){.a{b: c,d;}}`',
       ],
       // A declaration with a pending substitution keeps its commas, wherever they stand.
       ['css`.x{} .a { b: rgb(0, 0, 0) var(--c); }`', 'css`.x{}.a{b: rgb(0, 0, 0) var(--c);}`'],

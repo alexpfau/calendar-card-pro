@@ -1023,7 +1023,7 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
         code,
         templateChunks(node.template, ast),
         edits,
-        spans.map((span) => interpolatedCss(span.expression, ast, id)),
+        spans.map((span) => interpolatedCss(span.expression, ast)),
       );
       return;
     }
@@ -1431,25 +1431,23 @@ export function preTextViolations(code, id, rules) {
   return [...found.values()].sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-/** Parsed source files the interpolation resolver has read, by path. */
-const resolvedModules = new Map();
-
 /**
  * The text an interpolation in a `css` template stands for, where the build can know it: a number,
- * or a `css` template held by a `const` in the same file, or exported by a relative import, whose
- * own interpolations are known in turn. Lit's `css` accepts nothing else, so anything else, an
- * `unsafeCSS()` or a value from a package, is unknown, and `cssEdits` tightens nothing after it.
+ * or a `css` template held by a top-level `const` of the same file, whose own interpolations are
+ * known in turn. A name counts only where the file binds it nowhere else, so no reference to it can
+ * mean another binding, and a fragment holding a comment counts as unknown, since the comment pass
+ * turns its text into a space first. Anything else, an import, an `unsafeCSS()` or a parameter, is
+ * unknown, and `cssEdits` tightens nothing after it.
  *
  * @param expression - The interpolation
  * @param ast - Its file
- * @param id - Its file's path
  * @param depth - How many fragments deep the resolver is
  * @returns The text, or null where it is not known
  */
-function interpolatedCss(expression, ast, id, depth = 0) {
+function interpolatedCss(expression, ast, depth = 0) {
   if (depth > 4) return null;
   if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)) {
-    return interpolatedCss(expression.expression, ast, id, depth);
+    return interpolatedCss(expression.expression, ast, depth);
   }
   if (ts.isNumericLiteral(expression)) return expression.text;
   if (
@@ -1459,50 +1457,39 @@ function interpolatedCss(expression, ast, id, depth = 0) {
   ) {
     return `-${expression.operand.text}`;
   }
-  let name;
-  let module;
-  if (ts.isIdentifier(expression)) {
-    name = expression.text;
-    const local = topLevelConst(ast, name);
-    if (local) return constCss(local, ast, id, depth);
-    module = importedFrom(ast, name, false);
-    if (module) name = module.name;
-  } else if (ts.isPropertyAccessExpression(expression) && ts.isIdentifier(expression.expression)) {
-    name = expression.name.text;
-    module = importedFrom(ast, expression.expression.text, true);
-  }
-  if (!module) return null;
-  const file = ['.ts', '/index.ts']
-    .map((ext) => path.resolve(path.dirname(id), module.from) + ext)
-    .find((candidate) => {
-      try {
-        readFileSync(candidate);
-        return true;
-      } catch {
-        return false;
-      }
-    });
-  if (!file) return null;
-  let other = resolvedModules.get(file);
-  if (!other) {
-    other = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    resolvedModules.set(file, other);
-  }
-  const declaration = topLevelConst(other, name, true);
-  return declaration ? constCss(declaration, other, file, depth) : null;
+  if (!ts.isIdentifier(expression) || bindings(ast, expression.text) !== 1) return null;
+  const declaration = topLevelConst(ast, expression.text);
+  return declaration ? constCss(declaration, ast, depth) : null;
 }
 
-/** A top-level `const` declaration by name, exported where asked. */
-function topLevelConst(ast, name, exported = false) {
+/** How many times a file declares a name: as a variable, parameter, function, class or import. */
+function bindings(ast, name) {
+  let count = 0;
+  walk(ast, (node) => {
+    const named =
+      ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isImportEqualsDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isModuleDeclaration(node);
+    if (named && node.name && ts.isIdentifier(node.name) && node.name.text === name) count++;
+  });
+  return count;
+}
+
+/** A top-level `const` declaration by name. */
+function topLevelConst(ast, name) {
   for (const statement of ast.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     if (!(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
-    if (
-      exported &&
-      !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
-    ) {
-      continue;
-    }
     for (const declaration of statement.declarationList.declarations) {
       if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
     }
@@ -1510,30 +1497,8 @@ function topLevelConst(ast, name, exported = false) {
   return null;
 }
 
-/** Where a name is imported from by a relative import, and what it is called there. */
-function importedFrom(ast, local, namespace) {
-  for (const statement of ast.statements) {
-    if (!ts.isImportDeclaration(statement) || !statement.importClause) continue;
-    const from = statement.moduleSpecifier.text;
-    if (!from.startsWith('.')) continue;
-    const bindings = statement.importClause.namedBindings;
-    if (namespace) {
-      if (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === local) {
-        return { from };
-      }
-    } else if (bindings && ts.isNamedImports(bindings)) {
-      for (const element of bindings.elements) {
-        if (element.name.text === local) {
-          return { from, name: (element.propertyName ?? element.name).text };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-/** The text of a `const` holding a number or a `css` template, or null. */
-function constCss(declaration, ast, id, depth) {
+/** The text of a `const` holding a number or a `css` template without a comment, or null. */
+function constCss(declaration, ast, depth) {
   let value = declaration.initializer;
   while (value && (ts.isAsExpression(value) || ts.isParenthesizedExpression(value))) {
     value = value.expression;
@@ -1541,16 +1506,16 @@ function constCss(declaration, ast, id, depth) {
   if (!value) return null;
   if (!ts.isTaggedTemplateExpression(value)) {
     return ts.isNumericLiteral(value) || ts.isPrefixUnaryExpression(value)
-      ? interpolatedCss(value, ast, id, depth + 1)
+      ? interpolatedCss(value, ast, depth + 1)
       : null;
   }
   if (!ts.isIdentifier(value.tag) || value.tag.text !== 'css') return null;
-  const text = ast.text;
-  const chunks = templateChunks(value.template, ast).map(([a, b]) => text.slice(a, b));
+  const chunks = templateChunks(value.template, ast).map(([a, b]) => ast.text.slice(a, b));
+  if (chunks.some((chunk) => chunk.includes('/*'))) return null;
   if (ts.isNoSubstitutionTemplateLiteral(value.template)) return chunks[0];
   const parts = [chunks[0]];
   for (const [index, span] of value.template.templateSpans.entries()) {
-    const inner = interpolatedCss(span.expression, ast, id, depth + 1);
+    const inner = interpolatedCss(span.expression, ast, depth + 1);
     if (inner === null) return null;
     parts.push(inner, chunks[index + 1]);
   }
@@ -1604,8 +1569,9 @@ const UNKNOWN = '\u0000';
  * Beyond that, a run goes only where it is known to be read by nothing: a one-line run beside a
  * brace or a semicolon that opens or ends a rule or a declaration, and a run after a comma between
  * selectors or in a declaration's value. The scan reads each interpolation as the text it stands
- * for where the build can know it (`interpolatedCss`), editing none of it. Known means all of this:
- * every interpolation before the run was read, since an unknown one may be any fragment, an open
+ * for where the build can know it (`interpolatedCss`: a number or a same-file `const`), editing
+ * none of it. Known means all of this:
+ * every interpolation before the run was resolved, since an unknown one may be any fragment, an open
  * string or parenthesis included; the template has opened a rule, so it is no value fragment; every
  * block around it is a rule or a grouping at-rule, not a descriptor block such as `@property`'s;
  * it is not in a custom property, whose value keeps its whitespace, or an at-rule's prelude; a
@@ -1673,11 +1639,11 @@ function cssEdits(code, chunks, edits, pieces = []) {
   const valueBrace = () => braces > 0 || custom() || (lead === '' && !fresh);
   const inRules = () => blocks.every((kind) => kind !== 'other');
   // Whether the declaration a comma is in holds a pending substitution, a url() or an unknown
-  // interpolation, read to its end.
-  const substitutes = (i) => {
+  // interpolation, read from its start to its end.
+  const substitutes = () => {
     let depth = 0;
     let q = null;
-    let k = i;
+    let k = segment;
     for (; k < stream.length; k++) {
       const c = stream[k];
       if (q) {
@@ -1690,12 +1656,12 @@ function cssEdits(code, chunks, edits, pieces = []) {
     }
     return /\b(?:var|env|attr|url)\(|\0/i.test(stream.slice(segment, k));
   };
-  const commaOk = (i) =>
+  const commaOk = () =>
     opened &&
     inRules() &&
     braces === 0 &&
     (lead === '.' || (lead === '@' && /^keyframes$|-keyframes$/i.test(at))) &&
-    !substitutes(i);
+    !substitutes();
   for (let i = 0; i < stream.length; i++) {
     const ch = stream[i];
     if (comment) {
@@ -1780,7 +1746,7 @@ function cssEdits(code, chunks, edits, pieces = []) {
     const beforeValue = index < chunks.length - 1;
     const known = plain && index < unknownBefore;
     const inside = i > start && j < end;
-    const afterComma = known && inside && stream[i - 1] === ',' && commaOk(i);
+    const afterComma = known && inside && stream[i - 1] === ',' && commaOk();
     let edit = null;
     if (run.includes('\n')) {
       const tightBefore = i === start ? !afterValue : /[{};]/.test(stream[i - 1]) || afterComma;
