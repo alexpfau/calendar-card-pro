@@ -345,4 +345,55 @@ describe('Completed by date', () => {
     await settle([card]);
     expect(card.shadowRoot!.activeElement).toBe($(card, `.todo-clear[data-list="${CHORES}"]`));
   });
+
+  it('hands focus to the fold where the list of a focused Clear leaves it', async () => {
+    const at = home();
+    const shopping = [
+      ...SHOPPING_ITEMS,
+      pushed('k3', 'Tea', { status: 'completed', completed: '2026-11-19T09:00:00Z' }),
+    ];
+    const card = await mount(at, 'completed', { shopping });
+    await press(card, '.todo-clear-menu .todo-fold');
+    $(card, `.todo-clear[data-list="${CHORES}"]`)!.focus();
+    // Chores' completed to-dos go elsewhere: its Clear goes with them, never becoming Shopping's.
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    expect($(card, `.todo-clear[data-list="${CHORES}"]`)).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-clear-menu .todo-fold'));
+  });
+
+  it('keeps a run’s progress under the fold, closed or once its list is empty', async () => {
+    const at = home();
+    const card = await mount(at, 'completed');
+    await press(card, '.todo-clear-menu .todo-fold');
+    await press(card, `.todo-clear[data-list="${SHOPPING}"]`);
+    await press(card, '.todo-danger');
+    at.fake.calls[0].resolve(null);
+    at.fake.push(SHOPPING, [SHOPPING_ITEMS[0], SHOPPING_ITEMS[2]]);
+    await settle([card]);
+    at.fake.calls[1].resolve(null);
+    at.fake.push(SHOPPING, [SHOPPING_ITEMS[0]]);
+    await settle([card]);
+    // Shopping holds nothing completed now, and its result stays.
+    expect($(card, `.todo-clear[data-list="${SHOPPING}"]`)).toBeNull();
+    expect(text($(card, '.todo-clear-menu .todo-progress'))).toBe('Removed 2 of 2');
+    // The fold closes on a press: the result keeps its place, the lists' Clears go.
+    await press(card, '.todo-clear-menu .todo-fold');
+    expect($(card, '.todo-clear-menu .todo-fold')!.getAttribute('aria-expanded')).toBe('false');
+    expect($(card, '.todo-clear')).toBeNull();
+    expect(text($(card, '.todo-clear-menu .todo-progress'))).toBe('Removed 2 of 2');
+  });
+
+  it('dates a completion ahead of the device’s clock, under today', async () => {
+    const card = await mount(home(), 'completed', {
+      chores: [
+        pushed('f1', 'Water the roses', { status: 'completed', completed: '2026-11-21T08:00:00Z' }),
+      ],
+      shopping: [],
+    });
+    expect(outline(card)).toEqual([['Today Nov 20']]);
+    expect(text(row(card, CHORES, 'f1')!.querySelector('.todo-meta'))).toBe(
+      'Chores · Nov 21, 8:00',
+    );
+  });
 });

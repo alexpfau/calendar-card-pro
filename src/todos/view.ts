@@ -243,6 +243,8 @@ export function createView(
   let completedByDate = false;
   /** Whether Completed's Remove Completed Items fold is open, where it draws by date. */
   let clearMenuOpen = false;
+  /** Whether focus goes to that fold's button once drawn: the Clear it was on has left. */
+  let focusClearFold = false;
   let focusMemo: { key: string; group: string; order: string[] } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
@@ -1151,7 +1153,9 @@ export function createView(
       const [section, day] = place(row);
       const days = sections.get(section) ?? new Map<string, RowModel[]>();
       sections.set(section, days);
-      days.set(day, [...(days.get(day) ?? []), row]);
+      const rows = days.get(day);
+      if (rows) rows.push(row);
+      else days.set(day, [row]);
     }
     return sections;
   };
@@ -1606,11 +1610,22 @@ export function createView(
           : [completedSection(at, now), completedDay(at, now)];
       },
     );
+    // Its time under its day's heading; with its date where it is ahead of the device's clock on
+    // another day, which counts as today's.
     const meta = (row: RowModel) => {
       const at = completedAt(row, kept);
-      return listMeta(model, row, at === undefined ? '' : html`<bdi>${timeText(at, clock)}</bdi>`);
+      if (at === undefined) return listMeta(model, row, '');
+      const ahead = completedDay(at, now) !== dayKey(new Date(at));
+      const when = timeText(at, clock);
+      return listMeta(
+        model,
+        row,
+        html`<bdi
+          >${ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}, ${when}` : when}</bdi
+        >`,
+      );
     };
-    return html`${renderClearMenu(groups)}
+    return html`${renderClearMenu(model, groups)}
     ${repeat(
       [...sections],
       ([key]) => key,
@@ -1635,56 +1650,73 @@ export function createView(
    * Completed's Remove Completed Items where its to-dos are drawn by date (backlog item 720): a
    * fold naming each list that can remove, with its count and its own Clear, which asks for the
    * list's whole completed group whatever section each sits in. Open while a list's confirmation
-   * or run shows.
+   * shows. A run's progress shows under the fold, open or not, and stays once its list is empty.
    *
+   * @param model - The model
    * @param groups - Each list's completed rows
-   * @returns The fold, or nothing where no list can remove its completed to-dos
+   * @returns The fold, or nothing where no list can remove its completed to-dos or reports a run
    */
   const renderClearMenu = (
+    model: Model,
     groups: ReadonlyArray<{ list: ListModel; rows: RowModel[] }>,
   ): TemplateResult | typeof nothing => {
-    const shown = groups.filter(({ list }) => list.can.delete || clears.has(list.id));
-    if (!shown.length) return nothing;
-    const open =
-      clearMenuOpen ||
-      shown.some(({ list }) => confirming?.listId === list.id || clears.has(list.id));
+    const entries = groups.filter(({ list }) => list.can.delete);
+    const open = clearMenuOpen || entries.some(({ list }) => confirming?.listId === list.id);
+    const listed = new Set(open ? entries.map(({ list }) => list.id) : []);
+    const reports = model.lists.filter((list) => clears.has(list.id) && !listed.has(list.id));
+    if (!entries.length && !reports.length) return nothing;
+    // A Clear focused for a list that has left the fold hands focus to the fold's own button,
+    // never to the next list's Clear in its place.
+    const active = deepActive();
+    if (
+      active?.matches('.todo-clear-menu .todo-clear') &&
+      !listed.has((active as HTMLElement).dataset.list ?? '')
+    ) {
+      focusClearFold = true;
+    }
     return html`<section class="todo-group todo-clear-menu">
-      <div class="todo-fold-row">
-        <button
-          type="button"
-          class="todo-fold"
-          aria-expanded=${open ? 'true' : 'false'}
-          @click=${() => {
-            clearMenuOpen = !open;
-            host.requestUpdate();
-          }}
-        >
-          ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
-          <span
-            >${session.ha('ui.panel.lovelace.cards.todo-list.clear_items', 'Remove completed items')}</span
-          >
-        </button>
-      </div>
       ${
-        open
-          ? shown.map(
-              ({ list, rows }) =>
-                html`<div class="todo-group-head" data-list=${list.id}>
-                    <span
-                      class="todo-group-heading todo-list-heading"
-                      style="--calendar-card-todo-ring:${list.color}"
-                      dir="auto"
-                      >${completedName(list)}
-                      <span class="todo-count"
-                        >${countNumber(host.language(), rows.length)}</span
-                      ></span
-                    >
-                    ${renderClearButton(list, rows, true)}
-                  </div>
-                  ${renderClear(list, rows)}`,
-            )
+        entries.length
+          ? html`<div class="todo-fold-row">
+              <button
+                type="button"
+                class="todo-fold"
+                aria-expanded=${open ? 'true' : 'false'}
+                @click=${() => {
+                  clearMenuOpen = !open;
+                  host.requestUpdate();
+                }}
+              >
+                ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+                <span
+                  >${session.ha('ui.panel.lovelace.cards.todo-list.clear_items', 'Remove completed items')}</span
+                >
+              </button>
+            </div>`
           : nothing
       }
+      ${repeat(
+        open ? entries : [],
+        // Keyed by list, so a list leaving takes its Clear with it.
+        ({ list }) => list.id,
+        ({ list, rows }) =>
+          html`<div class="todo-group-head" data-list=${list.id}>
+              <span
+                class="todo-group-heading todo-list-heading"
+                style="--calendar-card-todo-ring:${list.color}"
+                dir="auto"
+                >${completedName(list)}
+                <span class="todo-count">${countNumber(host.language(), rows.length)}</span></span
+              >
+              ${renderClearButton(list, rows, true)}
+            </div>
+            ${renderClear(list, rows)}`,
+      )}
+      ${repeat(
+        reports,
+        (list) => list.id,
+        (list) => renderClear(list, []),
+      )}
     </section>`;
   };
 
@@ -2387,6 +2419,13 @@ export function createView(
           }
         }
         focusMemo = undefined;
+      }
+      if (focusClearFold) {
+        focusClearFold = false;
+        (
+          surface.querySelector<HTMLElement>('.todo-clear-menu .todo-fold') ??
+          surface.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title[tabindex]')
+        )?.focus({ preventScroll: true });
       }
       if (focusPaged !== undefined) {
         surface
