@@ -118,8 +118,8 @@ reading the snapshot diff and committing it, never `vitest -u`.
   `tests/picture-surfaces.test.ts` scans the TypeScript syntax tree for image tags in strings
   and templates, image creation calls regardless of tag casing, and `Image` constructors,
   including `window.Image`, `globalThis.Image`, and `self.Image`, outside that template.
-  A clone of a drawn picture keeps the attribute. A transition that keeps a picture in place
-  should leave it out of what it fades or moves, as the To-dos view's headings are (`STILL_PARTS`).
+  A clone of a drawn picture keeps the attribute. Page and destination changes animate only the
+  live incoming block, headings and pictures included.
 
 ::: warning Grid Structure Observers
 The card's mutation observers take any element added to or removed from the card for a change in
@@ -362,8 +362,8 @@ the card's whole body.
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
   else as the observer first reports it, which comes after layout and before the paint and
   corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
-  readings wait for the next frame, together. It fades in only as a viewer opens
-  it, by ◧, which marks its region `opening` until it is next not drawn.
+  readings wait for the next frame, together. When the viewer presses ◧, `playLeft` in
+  `todos/slide.ts` fades the sidebar in as it slides open and out as it slides closed.
 - **Docked.** The sidebar's heading starts at the top of the dock, level with the calendar
   column's, and its blocks the density's room under it, in every layout, so the scroller keeps all
   the room the heading leaves. The lanes' band beside it takes the blocks' corners, which the card
@@ -416,18 +416,17 @@ the card's whole body.
   rows take, so what follows them moves by layout. Rows are noted by structure before each draw and
   nothing is measured unless something left or arrived. A surface skips a draw that changes its
   pane, mode or measurements, and a pointer's press on a row that moves is ignored until it stops,
-  where the keyboard's, a click whose `detail` is 0, lands on the focused control. `◧` and
-  a switch of body reach `todos.js` through `TodoRuntime.motion`, called before the change: the
+  where the keyboard's, a click whose `detail` is 0, lands on the focused control. `◧` reaches
+  `todos.js` through `TodoRuntime.slideLeft`, called before the change: the
   sidebar or the rail slides with what stands beside it, each part of the heading row by its own
-  offset so the date navigation stays put, and a new body fades in (`slide.ts`). None of it plays
+  offset so the date navigation stays put (`slide.ts`). None of it plays
   where the system asks for less motion, and a card without lists never calls it. A list's add row
   is a grid, which the rows' motion leaves to the grid, so it glides its own room open and closed
   as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
-  `updated`); where it stood is read only on a draw that opens or closes it. A destination chosen
-  in the To-dos view fades its to-dos in, the motion a layout picked makes, part by part
-  (`slide.ts` › `fadeInParts`): its headings, a board card's header with its list's picture and
-  the fold and Completed heads are drawn at once (`view.ts` › `STILL_PARTS`), so a picture the
-  rail shows steady beside them never reads as loading again (backlog item 572).
+  `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
+  mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
+  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  copy is retained. Vertical menus and destinations with no horizontal neighbor fade in place.
 - **Motion on calendar days** (backlog item 556). The same row motion runs over the `.todo-cell`
   blocks of List, Columns and a narrow month's Day List (`calendar.ts` › `playDays`). A day's rows
   draw in the card's update, so they are noted at the end of each one (`TodoCalendar.updated`)

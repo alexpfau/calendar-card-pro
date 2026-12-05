@@ -129,12 +129,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
   always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
   else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
-- **A pick fades in.** A pick that draws another layout fades the days in as a switch to the
-  To-dos view fades its body (`_fadeInLayout`, `_syncLayoutFade`): rising `UI.LAYOUT_FADE_RISE`
-  from `UI.ARRIVAL_OPACITY` over `TIMING.LAYOUT_FADE`, numbers `tests/todo-motion.test.ts` holds
-  to `todos/slide.ts`'s. A pick the width still draws as List fades nothing, nor does a layout
-  picked from the To-dos view, whose body fades instead. Reset switches the body without that
-  switch's motion, so it fades in itself what it draws anew: the other body, or the days on
+- **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
+  stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
+  `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
+  A pick the width still draws as List animates nothing. Switching between a calendar layout
+  and To-dos animates the whole body once. Reset fades in only what it draws anew: the other body, or the days on
   another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it
@@ -143,7 +142,7 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   commands' widths, which `stylesheet.test.ts` reconciles; `_syncToolbarLabelFit` only ever drops
   them.
 - **Collapsed.** On a narrow card the switcher is one 60px button (`renderCollapsedSwitcher`):
-  the pictogram of `ViewSwitcher.selected`, the requested view, and the month's caret, named
+  the pictogram of `ViewSwitcher.selected`, the layout drawn, and the month's caret, named
   "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu rows are toggles
   with `aria-pressed`, as the segments are, and only this menu moves focus with the arrows, Home
   and End (`moveInLayoutMenu`): the filter's holds checkboxes and two actions. A key's pick

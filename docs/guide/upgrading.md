@@ -107,10 +107,10 @@ beside it, so a week of columns
 under about 760 px keeps its days and leaves the sidebar to its button. See
 [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
-### Layouts Fade in
+### Layouts Slide in
 
-A card fades and rises into a new layout over a fraction of a second. With reduced motion turned
-on in the device's settings, the layout changes without moving.
+The new layout slides in from the side of the button you chose, like a page turn. A pick from
+the collapsed menu fades in place. With reduced motion on, both changes happen at once.
 
 ### The Popover Follows Your Theme's Primary Color
 

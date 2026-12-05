@@ -1,13 +1,10 @@
 /**
- * The left column's slide and the body's fade (backlog item 459). On `◧`, the to-do sidebar beside
+ * The left column's slide (backlog item 459). On `◧`, the to-do sidebar beside
  * the calendar, or the rail beside the To-dos view's pane, slides in from the card's inline start
  * and what stands beside it moves over with it; on closing, it slides out and they follow. What
  * beside it does not move with it stays put: the toolbar's date navigation keeps its place at the
  * row's end, and only the title, the chips and the calendar or pane move. The layout is final from
- * the first frame, so nothing reflows while it plays. On a switch between the calendar and the
- * To-dos view, the new body fades in, and so do the To-dos view's to-dos on a choice of where to
- * look, under headings drawn at once (`fadeIn`, `fadeInParts`), as the card fades in a layout
- * picked (backlog items 556 and 572).
+ * the first frame, so nothing reflows while it plays.
  *
  * Everything is measured as painted before the change and played in the frame after it, before
  * that frame paints: a second press while it plays starts from where things are.
@@ -23,60 +20,6 @@ export const CLOSE_MS = 240;
 export const OPEN_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
 /** Closing: the popovers' closing curve, eased at both ends. */
 export const CLOSE_EASING = 'cubic-bezier(0.37, 0, 0.63, 1)';
-/**
- * How long a new body takes to fade in, how far it rises, the opacity it starts at, readable from
- * its first frame, and its curve, CSS's `ease-out`. The card fades a layout picked in the same way
- * (`Constants.TIMING.LAYOUT_FADE`).
- */
-export const BODY_MS = 150;
-export const BODY_RISE_PX = 6;
-export const BODY_FROM = 0.25;
-export const BODY_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
-
-/**
- * Fades in an element just drawn, before it paints: up `BODY_RISE_PX` from `BODY_FROM` over
- * `BODY_MS`. Nothing where the system asks for less motion, or the browser cannot animate.
- *
- * @param element - The element
- * @returns Its animation, or undefined for none
- */
-export function fadeIn(element: HTMLElement): Animation | undefined {
-  if (!motionAllowed()) return undefined;
-  const animation = element.animate(
-    [
-      { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
-      { opacity: 1, transform: 'translateY(0px)' },
-    ],
-    { duration: BODY_MS, easing: BODY_EASING },
-  );
-  animation.finished.catch(() => undefined);
-  return animation;
-}
-
-/**
- * Fades in what a pane drew anew, as {@link fadeIn} does, part by part: every part but those
- * `still` names, and through any part that holds one of them. Those are drawn at once, so a
- * heading, and a list's picture in it beside the rail's own copy, never reads as loading again
- * while the to-dos under it rise and fade in (backlog item 572).
- *
- * @param container - What was drawn anew
- * @param still - The parts drawn at once
- * @returns The animations, none where the system asks for less motion
- */
-export function fadeInParts(container: Element, still: string): Animation[] {
-  if (!motionAllowed()) return [];
-  const played: Animation[] = [];
-  for (const part of container.children) {
-    if (!(part instanceof HTMLElement) || part.matches(still)) continue;
-    if (part.querySelector(still)) {
-      played.push(...fadeInParts(part, still));
-      continue;
-    }
-    const animation = fadeIn(part);
-    if (animation) played.push(animation);
-  }
-  return played;
-}
 
 /** The left column, in either body; never one on its way out. */
 const LEFT = '.todo-sidebar:not([data-motion]), .todo-rail:not([data-motion])';
@@ -93,6 +36,7 @@ interface Painted {
   readonly card: HTMLElement;
   /** Each part beside the column by what it is, where it is anchored (`anchorOf`). */
   readonly parts: Map<string, number>;
+  readonly chips?: { element: HTMLElement; rect: DOMRect };
   readonly left?: {
     readonly element: HTMLElement;
     readonly rect: DOMRect;
@@ -105,8 +49,6 @@ interface Painted {
 export interface Slide {
   /** `◧` is about to open or close the left column. */
   left(): void;
-  /** The body is about to switch between the calendar and the To-dos view. */
-  body(): void;
   /** Ends what plays, and the frame it waits for. */
   dispose(): void;
 }
@@ -154,7 +96,6 @@ const anchorOf = (part: Element, rect: DOMRect, rtl: boolean): number =>
 export function createSlide(host: TodoHost): Slide {
   let frame: number | undefined;
   let painted: Painted | undefined;
-  let fades = false;
   const started = new WeakMap<Element, Animation[]>();
   const ghosts = new Set<HTMLElement>();
 
@@ -166,6 +107,7 @@ export function createSlide(host: TodoHost): Slide {
   const allowed = () => !host.inert() && motionAllowed();
 
   const own = (element: Element, animation: Animation) => {
+    animation.finished?.catch(() => undefined);
     started.set(element, [...(started.get(element) ?? []), animation]);
   };
   const cancelOwn = (element: Element) => {
@@ -190,20 +132,52 @@ export function createSlide(host: TodoHost): Slide {
   const measure = (at: HTMLElement): Painted => {
     const right = rtl(at);
     const parts = new Map<string, number>();
+    let chips: Painted['chips'];
     for (const part of at.querySelectorAll<HTMLElement>(BESIDE)) {
       if (part.closest('[data-motion]')) continue;
       // The To-dos view's heading row moves with its pane.
       if (!part.matches('.todo-pane') && part.closest('.todo-pane')) continue;
-      parts.set(nameOf(part), anchorOf(part, part.getBoundingClientRect(), right));
+      const rect = part.getBoundingClientRect();
+      parts.set(nameOf(part), anchorOf(part, rect, right));
+      if (part.matches('.toolbar-legend')) chips = { element: part, rect };
     }
     const element = at.querySelector<HTMLElement>(LEFT);
     return {
       card: at,
       parts,
+      chips,
       ...(element && {
         left: { element, rect: element.getBoundingClientRect(), parent: element.parentElement },
       }),
     };
+  };
+
+  const stand = (element: HTMLElement, rect: DOMRect, parent: HTMLElement) => {
+    retire(element);
+    Object.assign(element.style, {
+      position: 'absolute',
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      margin: '0',
+      pointerEvents: 'none',
+    });
+    parent.appendChild(element);
+    const origin = (element.offsetParent as HTMLElement | null) ?? parent;
+    const box = origin.getBoundingClientRect();
+    element.style.top = `${rect.top - box.top - origin.clientTop + origin.scrollTop}px`;
+    element.style.left = `${rect.left - box.left - origin.clientLeft + origin.scrollLeft}px`;
+    ghosts.add(element);
+  };
+
+  const retireAfter = (element: HTMLElement, animation: Animation, duration: number) => {
+    own(element, animation);
+    void animation.finished.then(
+      () => drop(element),
+      () => undefined,
+    );
+    setTimeout(() => {
+      if (ghosts.has(element)) drop(element);
+    }, duration + LATE_MS);
   };
 
   /** Plays the column's change from what was painted. */
@@ -226,24 +200,39 @@ export function createSlide(host: TodoHost): Slide {
       const after = now.parts.get(key);
       if (before !== undefined && after !== undefined) shift ??= before - after;
     }
+    for (const ghost of [...ghosts]) drop(ghost);
     for (const part of at.querySelectorAll<HTMLElement>(BESIDE)) {
       if (part.closest('[data-motion]')) continue;
       if (!part.matches('.todo-pane') && part.closest('.todo-pane')) continue;
       const before = was.parts.get(nameOf(part));
       const after = now.parts.get(nameOf(part));
-      if (before === undefined || after === undefined) continue;
-      const dx = before - after;
-      if (Math.abs(dx) < 1) continue;
+      const chips = part.matches('.toolbar-legend');
+      if (after === undefined || (before === undefined && !chips)) continue;
+      const dx = before === undefined ? 0 : before - after;
+      if (Math.abs(dx) < 1 && !chips) continue;
       own(
         part,
         part.animate(
-          [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }],
+          [
+            { transform: `translateX(${dx}px)`, ...(chips && { opacity: 0.25 }) },
+            { transform: 'translateX(0px)', ...(chips && { opacity: 1 }) },
+          ],
           timing,
         ),
       );
     }
-    // A column still sliding out from a press before goes as this one comes.
-    for (const ghost of [...ghosts]) drop(ghost);
+    if (was.chips && !now.chips && !was.chips.element.isConnected) {
+      const { element, rect } = was.chips;
+      stand(element, rect, at);
+      retireAfter(
+        element,
+        element.animate([{ opacity: 1 }, { opacity: 0 }], {
+          ...timing,
+          fill: 'forwards',
+        }),
+        opening ? OPEN_MS : CLOSE_MS,
+      );
+    }
     if (opening && now.left) {
       const width = now.left.rect.width + 16;
       const dx = shift ?? (rtl(at) ? width : -width);
@@ -251,7 +240,10 @@ export function createSlide(host: TodoHost): Slide {
         own(
           now.left.element,
           now.left.element.animate(
-            [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }],
+            [
+              { transform: `translateX(${dx}px)`, opacity: 0 },
+              { transform: 'translateX(0px)', opacity: 1 },
+            ],
             timing,
           ),
         );
@@ -266,49 +258,15 @@ export function createSlide(host: TodoHost): Slide {
     cancelOwn(element);
     const width = rect.width + 16;
     const dx = shift ?? (rtl(at) ? -width : width);
-    retire(element);
-    // Its contents fade in once drawn, which put back would play again.
-    for (const each of element.querySelectorAll<HTMLElement>('.todo-sb')) {
-      each.style.animation = 'none';
-    }
-    Object.assign(element.style, {
-      position: 'absolute',
-      width: `${rect.width}px`,
-      height: `${rect.height}px`,
-      margin: '0',
-      pointerEvents: 'none',
-    });
-    (parent?.isConnected && at.contains(parent) ? parent : at).appendChild(element);
-    const origin = (element.offsetParent as HTMLElement | null) ?? at;
-    const box = origin.getBoundingClientRect();
-    element.style.top = `${rect.top - box.top - origin.clientTop + origin.scrollTop}px`;
-    element.style.left = `${rect.left - box.left - origin.clientLeft + origin.scrollLeft}px`;
-    ghosts.add(element);
+    stand(element, rect, parent?.isConnected && at.contains(parent) ? parent : at);
     const out = element.animate(
-      [{ transform: 'translateX(0px)' }, { transform: `translateX(${-dx}px)` }],
+      [
+        { transform: 'translateX(0px)', opacity: 1 },
+        { transform: `translateX(${-dx}px)`, opacity: 0 },
+      ],
       { ...timing, fill: 'forwards' },
     );
-    own(element, out);
-    out.finished.then(
-      () => drop(element),
-      () => undefined,
-    );
-    setTimeout(() => {
-      if (ghosts.has(element)) drop(element);
-    }, CLOSE_MS + LATE_MS);
-  };
-
-  /** Fades in the body just switched to. */
-  const playBody = () => {
-    const at = card();
-    if (!at || !allowed()) return;
-    const body = [...at.children].find((child): child is HTMLElement =>
-      child.matches('.todo-view, .todo-dock, .content-container'),
-    );
-    if (!body) return;
-    cancelOwn(body);
-    const animation = fadeIn(body);
-    if (animation) own(body, animation);
+    retireAfter(element, out, CLOSE_MS);
   };
 
   /** Plays in the next frame, after the card has drawn the change and before it paints. */
@@ -317,11 +275,8 @@ export function createSlide(host: TodoHost): Slide {
     frame = requestAnimationFrame(() => {
       frame = undefined;
       const was = painted;
-      const fade = fades;
       painted = undefined;
-      fades = false;
       if (was) playLeft(was);
-      if (fade) playBody();
     });
   };
 
@@ -334,16 +289,10 @@ export function createSlide(host: TodoHost): Slide {
       painted ??= measure(at);
       schedule();
     },
-    body() {
-      if (!allowed()) return;
-      fades = true;
-      schedule();
-    },
     dispose() {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
       painted = undefined;
-      fades = false;
       for (const ghost of [...ghosts]) drop(ghost);
     },
   };

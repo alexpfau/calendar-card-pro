@@ -56,7 +56,6 @@ import {
   todayBlocks,
   todayCount,
 } from './sidebar-model';
-import { fadeInParts } from './slide';
 import { countText, fill, relativeDay, shortDue } from './text';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
@@ -195,10 +194,8 @@ export function createSidebar(
   const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   let revealKey: string | undefined;
-  /** Whether the next draw fades in the mode just chosen (`chooseMode`, backlog item 674). */
-  let fadeMode = false;
-  /** The mode's fade while it plays, ended by another choice or the sidebar going. */
-  let modeFades: Animation[] = [];
+  let modeArrival: ReturnType<typeof kit.switchSide>;
+  let modeMotion: Animation | undefined;
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -967,14 +964,24 @@ export function createSidebar(
    * Switches the mode, remembered on the device; the sidebar is shared out again at once.
    *
    * @param next - The mode
+   * @param button - The visible switcher button, absent on a search reveal
    */
-  const chooseMode = (next: SidebarMode) => {
+  const chooseMode = (next: SidebarMode, button?: HTMLElement) => {
+    if (!button) {
+      modeArrival = undefined;
+      modeMotion?.cancel();
+    }
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
+    if (button) {
+      modeArrival = kit.switchSide(
+        button.parentElement?.querySelector('[aria-pressed="true"]') ?? null,
+        button,
+      );
+    }
     if (next !== 'lists') revealKey = undefined;
     host.store({ sidebarMode: next });
-    // No row slides from one mode to the other; the new mode's blocks fade in instead.
+    // Row changes within a mode never play on top of a switch between modes.
     motion.skip();
-    fadeMode = true;
     release();
     host.requestUpdate();
   };
@@ -1497,7 +1504,6 @@ export function createSidebar(
       revealKey = row.key;
       chooseMode('lists');
       // A pick arrives at its row, which is ringed and focused: nothing under it fades in.
-      fadeMode = false;
       release();
       host.requestUpdate();
     },
@@ -1628,7 +1634,7 @@ export function createSidebar(
                   class="todo-sb-segment"
                   data-mode="today"
                   aria-pressed=${mode === 'today' ? 'true' : 'false'}
-                  @click=${() => chooseMode('today')}
+                  @click=${(ev: MouseEvent) => chooseMode('today', ev.currentTarget as HTMLElement)}
                 >
                   ${relativeDay(language, 0)}${n ? html` <span class="todo-count">${n}</span>` : nothing}
                 </button>
@@ -1637,7 +1643,7 @@ export function createSidebar(
                   class="todo-sb-segment"
                   data-mode="lists"
                   aria-pressed=${mode === 'lists' ? 'true' : 'false'}
-                  @click=${() => chooseMode('lists')}
+                  @click=${(ev: MouseEvent) => chooseMode('lists', ev.currentTarget as HTMLElement)}
                 >
                   ${s.lists}
                 </button>
@@ -1714,14 +1720,12 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
-      // A mode chosen: its rows rise and fade in as a layout picked does, under the mode control
-      // and the heads drawn at once, a list's and a section's as the To-dos view's headings are,
-      // never the probes, which are drawn nowhere (backlog item 674).
-      const scroll = fadeMode ? surface.querySelector('.todo-sb-scroll') : null;
-      fadeMode = false;
-      if (scroll) {
-        for (const fade of modeFades) fade.cancel();
-        modeFades = fadeInParts(scroll, '.todo-sb-probes, .todo-sb-head');
+      if (modeArrival !== undefined) {
+        const side = modeArrival;
+        modeArrival = undefined;
+        const scroll = scroller();
+        modeMotion?.cancel();
+        modeMotion = scroll && !host.inert() ? kit.arriveFrom(scroll, side) : undefined;
       }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
@@ -1841,8 +1845,7 @@ export function createSidebar(
     dispose(): void {
       disposed = true;
       motion.dispose();
-      for (const fade of modeFades) fade.cancel();
-      modeFades = [];
+      modeMotion?.cancel();
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();

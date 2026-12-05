@@ -990,13 +990,6 @@ describe('the motion of a swipe', () => {
     toolbar: { ...NAVIGATION_ONLY, view_switcher: true, reset: true },
     column: { min_days_to_show: 7 },
   };
-  const LAYOUT_FADE = [
-    {
-      transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
-      opacity: Constants.UI.ARRIVAL_OPACITY,
-    },
-    { transform: 'translateY(0)', opacity: 1 },
-  ];
   /** Picks a layout from the switcher, or from its menu where the card is too narrow for it. */
   const pick = async (card: CardUnderTest, view: string) => {
     root(card)
@@ -1007,15 +1000,18 @@ describe('the motion of a swipe', () => {
     await settle(card);
   };
 
-  it('fades in the days of a layout picked, as the To-dos view fades in (backlog item 556)', async () => {
+  it('uses the page-turn arrival on a layout pick and fades in place after Reset', async () => {
     const card = await mount(SWITCHER);
     await measure(card, 1400);
     await pick(card, 'month');
     expect(card.effectiveView).toBe('month');
     expect(asked).toHaveLength(1);
     expect(asked[0].element).toBe(content(card));
-    expect(asked[0].keyframes).toEqual(LAYOUT_FADE);
-    expect(asked[0].options.duration).toBe(Constants.TIMING.LAYOUT_FADE);
+    expect(asked[0].keyframes).toEqual([
+      { transform: 'translateX(20px)', opacity: 0.25 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ]);
+    expect(asked[0].options).toEqual({ duration: 220, easing: 'ease-out' });
 
     // The layout already drawn changes nothing, and fades nothing.
     await pick(card, 'month');
@@ -1026,7 +1022,7 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(card.effectiveView).toBe('list');
     expect(asked).toHaveLength(2);
-    expect(asked[1].keyframes).toEqual(LAYOUT_FADE);
+    expect(asked[1].keyframes).toEqual([{ opacity: 0.25 }, { opacity: 1 }]);
   });
 
   it('fades nothing for a Reset that only hides a calendar again', async () => {
