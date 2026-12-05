@@ -27,9 +27,10 @@ import {
   planGridBand,
   samePlan,
 } from './grid-plan';
+import { ICON_OVERDUE } from './icons';
 import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
-import { ringClicked, ringDown } from './ring';
+import { ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
@@ -139,7 +140,7 @@ export interface GridParts {
  * @returns The parts
  */
 export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
-  const { html, nothing, repeat } = kit.lit;
+  const { html, svg, nothing, repeat } = kit.lit;
   const states = new WeakMap<Session, GridState>();
 
   const stateOf = (session: Session): GridState => {
@@ -223,10 +224,12 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const face = (session: Session, todo: DayTodo, extra?: string, labeled = true) => {
     const overdue = todo.row.due.overdue && !todo.row.done;
     const label = labeled ? session.label(todo.list) : nothing;
-    const bang = overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing;
+    const mark = overdue
+      ? svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`
+      : nothing;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
-        label === nothing ? bang : html`${bang}<span class="todo-grid-label">${label}</span>`
+        label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
@@ -263,7 +266,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-key=${todo.row.key}
-      @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+      @pointerdown=${ringDown}
+      @pointermove=${ringHover}
+      @pointerleave=${ringHover}
       @click=${(ev: MouseEvent) => pressOne(session, todo, ev)}
       .calendarCardDaySlot=${COVERED}
     >
@@ -381,7 +386,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         data-todo-day=${day.key}
         data-todo-focus="grid"
         data-key=${first.todo.row.key}
-        @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+        @pointerdown=${ringDown}
+        @pointermove=${ringHover}
+        @pointerleave=${ringHover}
         @click=${(ev: MouseEvent) => pressOne(session, first.todo, ev)}
         .calendarCardDaySlot=${COVERED}
       >

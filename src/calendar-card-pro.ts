@@ -2079,9 +2079,11 @@ class CalendarCardPro extends LitElement {
       session.dispose();
       return;
     }
+    const root = anchor?.getRootNode();
     this._openPopover({
       mode: 'event',
       todo: session,
+      todoAboveDay: root instanceof ShadowRoot && root.host instanceof DayPanel.DayPanel,
       calendarId: '',
       calendars: [],
       canEdit: false,

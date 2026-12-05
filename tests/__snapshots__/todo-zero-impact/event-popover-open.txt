@@ -1308,7 +1308,7 @@ todos: policy and lock: dom 1, activity 1
       #text "\n  "
   <calendar-card-pro-dev-event-popover>
     #shadow-root
-      #adopted 14434 a2d724178e3b5882
+      #adopted 14876 e4aa4a1b01b24499
       #comment ""
       #text "\n      "
       <dialog aria-labelledby="popover-title" class="light popover" style="left:342px;top:12px;" open="" data-placed="">
@@ -1323,10 +1323,16 @@ todos: policy and lock: dom 1, activity 1
             #text "Dentist"
             #text "\n          "
           #text "\n          "
-          <button class="btn reveal">
+          <button class="btn details-exit" type="button" aria-label="Close" title="Close">
             #text "\n            "
             #comment "?lit$#$"
-            #text "Close"
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              #text "\n        "
+              <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z">
+              #text "\n      "
+            #text "\n      "
+            #comment "?lit$#$"
+            #comment "?"
             #text "\n          "
           #text "\n          "
           <div class="group">

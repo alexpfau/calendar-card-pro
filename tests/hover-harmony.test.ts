@@ -8,9 +8,9 @@
  * while the to-do rows under it washed, which drew it about three times as strong.
  *
  * Read from the stylesheets' text, as the other stylesheet tests are: happy-dom matches no :hover
- * and parses no color-mix(). Every paint under :hover or :active is classified by value and the
- * table is pinned whole, so a control that moves to another family, a new one, and one that loses
- * its press all fail here. The browser measurement is the evidence for what is drawn.
+ * and parses no color-mix(). Every hover or press paint, including the dense ring's mouse-driven
+ * preview, is classified by value and pinned in the table. The browser measurement is the
+ * evidence for what is drawn.
  */
 
 import { type CSSResult, css } from 'lit';
@@ -51,6 +51,7 @@ const SHEETS: Readonly<Record<string, CSSResult>> = {
 };
 
 const PAINTS = /^(background|background-color|background-image|box-shadow)$/;
+const POINTER_STATES = /:(hover|active)\b|\[data-ring-hover\]/;
 
 /** The strength a value reads: `hover`, `pressed`, or `-` where it names none. */
 function strength(value: string): string {
@@ -100,13 +101,13 @@ function family(value: string): string {
   return v;
 }
 
-/** Every paint under :hover or :active, outside forced colors and the color-mix() floor. */
+/** Every pointer-state paint outside forced colors and the color-mix() floor. */
 function states(sheet: CSSResult): Declaration[] {
   return declarations(sheet.cssText).filter(
     (d) =>
       PAINTS.test(d.property) &&
       !d.at.some((at) => at.includes('forced-colors') || at === NO_MIX) &&
-      d.selectors.some((selector) => /:(hover|active)\b/.test(selector)) &&
+      d.selectors.some((selector) => POINTER_STATES.test(selector)) &&
       !d.selectors.every((selector) => selector.startsWith('ha-card:has(')),
   );
 }
@@ -116,7 +117,7 @@ function table(): string[] {
   return Object.entries(SHEETS).flatMap(([name, sheet]) =>
     states(sheet).flatMap((d) =>
       d.selectors
-        .filter((selector) => /:(hover|active)\b/.test(selector))
+        .filter((selector) => POINTER_STATES.test(selector))
         .map((selector) => `${name} | ${selector} | ${family(d.value)}`),
     ),
   );
@@ -237,7 +238,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .day-line .date-column:has(> .day-heading > .day-add-button):hover | wash',
       'todos | .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover | wash',
       // A ring's own color previews its check.
-      'todos | .todo-checkable > .todo-line-ring:not(.done):hover | radial-gradient( circle, color-mix( in srgb, var(--calendar-card-todo-ring, var(--secondary-text-color)) 50%, transparent ) 0 30%, transparent 32% )',
+      'todos | .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before | var(--calendar-card-todo-ring, var(--secondary-text-color))',
       // A tile and a button rest on the gray. Today and Lists are tabs with no fill, which
       // answer by their underline (todo-seams.test.ts).
       'todos | .todo-tile:not(.selected):hover | fill',
@@ -372,15 +373,14 @@ describe('every hover and press, by family (backlog item 558)', () => {
       .flatMap((d) => d.selectors);
     const hovered = all.filter((s) => /:hover\b/.test(s)).map((s) => base(s, 'hover'));
     const pressed = new Set(all.filter((s) => /:active\b/.test(s)).map((s) => base(s, 'active')));
-    // A day's press is set by the recognizer rather than :active (DAYS THAT ADD AN EVENT), a
-    // ring's preview has nothing to press, and the popover's cells are its own palette.
+    // A day's press is set by the recognizer rather than :active (DAYS THAT ADD AN EVENT),
+    // and the popover's cells are its own palette.
     const elsewhere = [
       '.date-column:has(> .day-add-button):STATE',
       '.column-day-header.day-add-button:STATE',
       '.month-day-list-header.day-add-button:STATE',
       '.day-line .date-column:has(> .day-heading > .day-add-button):STATE',
       '.day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):STATE',
-      '.todo-checkable > .todo-line-ring:not(.done):STATE',
       '.cell:STATE',
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);
