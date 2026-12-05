@@ -9,7 +9,8 @@ back to the previous version if you need to.
 
 v7 adds [to-do lists](/features/todos) beside the calendars and changes how a few things look and
 behave on a card that already exists. Nothing in your YAML is rewritten: the editor leaves a
-`config_version: 6` card as it is, and no option was renamed or removed.
+`config_version: 6` card as it is, v7 adds no migration of its own, and no option was renamed or
+removed.
 
 ### Install the Language File for Manual Installs
 
@@ -24,7 +25,8 @@ list.
 
 A card waits up to 1.5 seconds before its first draw for the files it needs: its language file,
 and `todos.js` where it has to-do lists. On a fast connection that is a few milliseconds and
-nothing shows; on a slow one a card draws late rather than first in English and then again.
+nothing shows; on a slow one a card draws late rather than first in English and then again. A
+file that has not arrived after the 1.5 seconds draws in English until it does.
 
 ### Calendar Labels Lead Banners & Bars
 
@@ -35,9 +37,9 @@ in the List and Columns views already did. Both used to show the title alone. A 
 
 ### The All-Day Band Gives Its Last Row to "+N More"
 
-When a day has more all-day events than [`allday_band_max_rows`](/features/grid-view#all-day-events)
+When a day has more banners than [`allday_band_max_rows`](/features/grid-view#all-day-events)
 allows, v6.2 dropped the ones past the cap and drew nothing for them. Now the last row of that
-day shows "+N more", counting the all-day events it cannot show, and a press on it opens the
+day shows "+N more", counting the banners it cannot show, and a press on it opens the
 day's panel. That row holds no banner of its own, so a day that filled its rows before now shows
 one banner fewer. Raise the option to give the banners their rows back:
 
@@ -48,7 +50,7 @@ time_grid:
 
 ### Time Fields Step by Five Minutes
 
-The popover's start and end times, and a to-do's due time, now move in steps of five minutes.
+The popover's start and end times, and a to-do's due time, now move in steps of five minutes by default.
 [`minute_step`](/features/actions#minute-steps) changes that, and `minute_step: 1` brings back
 the single minutes v6.2 offered:
 
@@ -67,14 +69,14 @@ Where no side of the row has room, they open beside its words, as before. See
 
 On the narrow Month, a press on the day's name over its list runs
 [`day_tap_action: add-event`](/features/month-view#the-day-list). A press between or under the
-list's rows runs nothing, so a tap that just misses a row never opens a new event. A tap on a day
+list's rows does not open a new event, so a tap that just misses a row never starts one. A tap on a day
 only selects it.
 
 ### Countdowns Move Whole in Columns
 
 A countdown that fits its line now moves under the time as one phrase. Only a phrase wider than
 the column wraps between its words, and the middot stays at the end of the line before. v6.2
-wrapped the countdown as ordinary running text. See
+could wrap the countdown between its words. See
 [Progress Bar & Countdown](/features/column-view#progress-bar-countdown).
 
 ### Layouts Fade in
@@ -85,14 +87,15 @@ on in the device's settings, the layout changes without moving.
 ### The Popover Follows Your Theme's Primary Color
 
 The event popover drew its accent, in Save, links and focus rings, in a fixed blue. It now follows
-your theme's `--primary-color`, adjusted only as far as text and rings need to read on the glass.
+your theme's `--primary-color`, mixed with the text color where text and rings need to read on
+the glass.
 See [Colors From Your Theme](/features/theming#colors-from-your-theme).
 
 ### Going Back to v6.2
 
 v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for
-v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists and has no
-`minute_step`.
+v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists, so a card built
+on them, including `view: todos`, shows none there, and it has no `minute_step`.
 
 To install v6.2.0:
 
@@ -103,8 +106,9 @@ To install v6.2.0:
   different version? → v6.2.0**, and turn off the card's **Pre-release** switch if you turned it
   on.
 
-Then reload the browser. The language files v7 added (`calendar-card-pro-de.js` and the others)
-and `todos.js` stay in the card's folder; v6.2 never loads them.
+Then reload the browser. On a manual install, the language files v7 added
+(`calendar-card-pro-de.js` and the others) and `todos.js` stay in the card's folder if you copy
+v6.2's files over it; v6.2 never loads them.
 
 ## 🔙 Upgrading From v5.3 to v6
 
