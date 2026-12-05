@@ -3949,10 +3949,10 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The toolbar as the To-dos view's body draws it (spec §7.10): the calendar body's controls and
-   * fold plan, unchanged, the filter included, which hides lists here too (backlog item 670); the
-   * heading row holding the title and the filter's chips, `◧` toggling the rail where it can show,
-   * + adding a to-do where a shown list can take one, and search finding the to-dos (backlog item
-   * 530).
+   * fold plan, unchanged, the filter included, which hides lists here too (backlog item 670) and is
+   * drawn as its button alone (backlog item 708, `Toolbar.drawsLegendChips`); the heading row
+   * holding the title, `◧` toggling the rail where it can show, + adding a to-do where a shown list
+   * can take one, and search finding the to-dos (backlog item 530).
    *
    * @param toolbar - The calendar body's toolbar
    * @returns The To-dos body's
@@ -4000,6 +4000,20 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
     );
+  }
+
+  /**
+   * Whether the calendar body keeps the filter button's room (`filterSlot`): it draws the filter
+   * as chips alone, and the card's To-dos view, which draws its button in their place (backlog
+   * item 708), is reachable. So one fold plan serves both bodies and a switch moves nothing.
+   *
+   * @param legend - The legend this render draws
+   * @returns True to keep the room
+   */
+  private _keepsFilterRoom(legend: Legend.CalendarLegend | undefined): boolean {
+    if (!legend || Legend.drawsFilterButton(legend)) return false;
+    const setup = this._viewerSetup;
+    return setup.kind === 'mixed' && setup.reachable;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
@@ -12762,6 +12776,7 @@ class CalendarCardPro extends LitElement {
       customButtons: this._customButtons(),
     };
     if (!controls.addEvent && this._keepsTodoAddRoom) controls.addSlot = true;
+    if (this._keepsFilterRoom(legend)) controls.filterSlot = true;
     // Last, because which of the start group's controls fold, and whether the switcher
     // collapses, depends on all the row holds.
     this._toolbarRow = this._actionRow(controls);
@@ -12864,7 +12879,9 @@ class CalendarCardPro extends LitElement {
       controls.search ? 'search' : '',
       controls.overlay ? 'overlay' : '',
       controls.close ? 'close' : '',
-      controls.legend && Legend.drawsFilterButton(controls.legend) ? 'filter' : '',
+      (controls.legend && Legend.drawsFilterButton(controls.legend)) || controls.filterSlot
+        ? 'filter'
+        : '',
       `buttons:${controls.customButtons?.length ?? 0}`,
     ].join('\u0000');
   }
@@ -14421,7 +14438,8 @@ class CalendarCardPro extends LitElement {
   private _legendMenuMayStayOpen(): boolean {
     if (!this._wantsLegend || this._isBeingEdited || this.hidden) return false;
     const legend = this._legend();
-    return legend !== undefined && Legend.drawsFilterButton(legend);
+    // The To-dos view draws the button whatever the calendar draws (backlog item 708).
+    return legend !== undefined && (this._showsTodos || Legend.drawsFilterButton(legend));
   }
 
   /**
@@ -14576,16 +14594,9 @@ class CalendarCardPro extends LitElement {
 
     const cardWidth = this.getBoundingClientRect().width;
     if (cardWidth <= 0) return;
-    if (this._showsTodos) {
-      // As below: a width not judged yet is a resize, which the pass a frame later decides.
-      const judged = this._legendWidthPx;
-      if (!mayUnfold && judged !== null && Math.abs(cardWidth - judged) > 0.5) {
-        this._scheduleLegendFit();
-      } else {
-        this._foldLegendInTodos(cardWidth, mayUnfold);
-      }
-      return;
-    }
+    // The To-dos view draws no chips, only the filter's button (backlog item 708): they are judged
+    // on the calendar's heading row alone, a frame after the card returns to it (`_showTodos`).
+    if (this._showsTodos) return;
     if (mayUnfold || this._legendWidthPx === null) {
       this._legendWidthPx = cardWidth;
     } else if (Math.abs(cardWidth - this._legendWidthPx) > 0.5) {
@@ -14628,74 +14639,6 @@ class CalendarCardPro extends LitElement {
     Logger.debug(
       `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px; folded until ` +
         `${this._legendFold.unfoldAtPx}px`,
-    );
-    this.requestUpdate();
-  }
-
-  /**
-   * Under `legend: chips` in the To-dos view (backlog item 670), folds the chips into the filter's
-   * button where they overflow the room that view's heading row gives them: the row less its end,
-   * which holds the overlay's Close where it does, the gaps and the chips' box's own padding; the
-   * title, a small label, wraps in what is left, as it does over the month. Folded, they are drawn
-   * again once the card is as wide as the fold said they need, and measured here again, as in the
-   * calendar body; the calendar measures them itself a frame after the card returns to it
-   * (`_showTodos`). A switch of bodies alone never unfolds them, so it never flips the switcher's
-   * plan.
-   *
-   * @param cardWidth - The card's width now
-   * @param mayUnfold - Whether the card width may move, which can draw the chips again
-   */
-  private _foldLegendInTodos(cardWidth: number, mayUnfold = false): void {
-    const lane = this.renderRoot.querySelector<HTMLElement>(
-      '.toolbar-heading.todos-body .toolbar-legend',
-    );
-    const chips = lane?.querySelector<HTMLElement>('.legend-chips');
-    const row = lane?.parentElement;
-    if (!lane || !chips || !row) {
-      // Folded: draw them again once the card is as wide as the fold said they need, as the
-      // calendar body does, and measure them then.
-      if (!mayUnfold || this.renderRoot.querySelector('.legend-button') === null) return;
-      this._legendWidthPx = cardWidth;
-      if (this._legend()?.folded === false) {
-        this._legendUnfoldedAtPx = cardWidth;
-        this.requestUpdate();
-      }
-      return;
-    }
-    const rowWidth = row.getBoundingClientRect().width;
-    const needed = chips.getBoundingClientRect().width;
-    if (rowWidth <= 0 || needed <= 0) return;
-    const px = (value: string): number => parseFloat(value) || 0;
-    const rowStyle = getComputedStyle(row);
-    const laneStyle = getComputedStyle(lane);
-    const end = row.querySelector<HTMLElement>('.toolbar-heading-end');
-    const available =
-      rowWidth -
-      px(rowStyle.paddingLeft) -
-      px(rowStyle.paddingRight) -
-      (end?.getBoundingClientRect().width ?? 0) -
-      2 * px(rowStyle.columnGap) -
-      px(laneStyle.paddingLeft) -
-      px(laneStyle.paddingRight) -
-      px(laneStyle.marginLeft) -
-      px(laneStyle.marginRight);
-    // Judged at this width, so a later render here does not ask again.
-    this._legendWidthPx = cardWidth;
-    if (needed <= available + 0.5) return;
-    const legend = this._legend();
-    if (!legend) return;
-    this._legendFold = {
-      signature: this._legendSignature(Legend.legendItems(legend)),
-      // An unfold that still does not fit folds again from wider, so the two cannot alternate.
-      unfoldAtPx: Math.max(
-        Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN,
-        (this._legendUnfoldedAtPx ?? 0) + 1,
-      ),
-    };
-    this._legendUnfoldedAtPx = null;
-    Logger.debug(
-      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px in the To-dos ` +
-        `view; folded until ${this._legendFold.unfoldAtPx}px`,
     );
     this.requestUpdate();
   }

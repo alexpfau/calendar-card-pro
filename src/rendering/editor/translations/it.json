@@ -940,7 +940,7 @@
   "toolbar.add_event.todos": "Pulsante Aggiungi",
   "toolbar.legend": "Filtro calendari",
   "toolbar.legend.helper": "Nasconde i calendari su questo dispositivo. I chip passano al menu dove non c’è spazio.",
-  "toolbar.legend.helper_todos": "Nasconde anche le liste di attività dalla vista del calendario; la vista Attività le mostra sempre.",
+  "toolbar.legend.helper_todos": "Nasconde anche le liste di attività, anche nella vista Attività, dove il filtro è sempre un menu.",
   "toolbar.todos": "Pulsante barra laterale",
   "toolbar.todos.helper": "Mostra o nasconde insieme la barra laterale delle attività e la barra delle liste della vista Attività, dove la scheda è abbastanza larga.",
   "toolbar.todos.aliases": "barra laterale, pannello laterale, sidebar, dock, barra delle liste",

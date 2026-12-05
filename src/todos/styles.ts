@@ -467,9 +467,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
+    /* A name longer than its tile, as Greek's Scheduled is, is hyphenated in its own language
+       where the browser can, and broken where it cannot, rather than spilling past the edge. */
     .todo-tile-name {
       grid-area: name;
       font-weight: 500;
+      hyphens: auto;
+      overflow-wrap: anywhere;
     }
 
     /* A row of My Lists, 40px with 4px between, as the toolbar's menus set theirs, so a selected row
@@ -532,9 +536,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-mark: 18px;
     }
 
+    /* The rail's tiles keep one size at every card width (backlog item 707): two of them fill the
+       rail at its narrowest, 256px, and a wider rail leaves the rest empty at the end rather than
+       stretching them. In em of a 14px base set here, not inherited, so a host's font leaves them
+       alone and only the device's text zoom, which scales that base, grows them; past two in a
+       row they fall to one column. The line height is set too, since the card inherits one from
+       Home Assistant that the overlay does not, which drew the overlay's tiles 10px shorter. */
     .todo-rail .todo-tiles {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8em), 1fr));
+      --todo-tile-inline: 8.5em;
+      grid-template-columns: repeat(auto-fill, min(100%, var(--todo-tile-inline)));
       gap: 6px;
+      font-size: 14px;
+      line-height: 1.6;
     }
 
     .todo-rail .todo-tile {
