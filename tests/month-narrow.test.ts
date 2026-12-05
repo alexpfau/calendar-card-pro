@@ -2380,26 +2380,35 @@ describe('today’s tile in the wide month', () => {
     ]);
   });
 
-  it('rounds its corners as the narrow tile does, short of a pill, and leaves the list’s', () => {
-    const SQUIRCLE = '@supports (corner-shape: squircle)';
-    const radius = (selector: string, at: readonly string[]) =>
-      declarations(cardStyles.cssText)
-        .filter(
-          (d) =>
-            d.property === 'border-radius' &&
-            d.selectors.includes(selector) &&
-            d.at.join() === at.join(),
-        )
-        .map((d) => d.value);
-    // With a squircle, the narrow tile's own corner; without one, its share of the side, since
-    // its 0.6em would round a 1.2em tile's ends into a pill.
-    const narrow = rule(NARROW_DAY)['border-radius'];
-    expect(narrow).toBe('0.6em');
-    expect(radius(WIDE_TILE, [SQUIRCLE])).toEqual([narrow]);
-    expect(radius(WIDE_TILE, [])).toEqual(['0.41em']);
-    // The control: the list's and the columns' tile keeps its corners.
-    expect(radius('.day.today-tile', [])).toEqual(['0.27em']);
-    expect(radius('.day.today-tile', [SQUIRCLE])).toEqual(['0.456em']);
+  /**
+   * Backlog item 714: today's tile beside the narrow month's selected day read as a squarer shape,
+   * a squircle where the browser drew one. Today takes the selected day's plain round corners, the
+   * narrow form's own and every other tile's at the same share of its side.
+   */
+  it('rounds every today tile as the narrow month’s selected day, a squircle nowhere', () => {
+    const all = declarations(cardStyles.cssText);
+    expect(all.filter((d) => d.property === 'corner-shape')).toEqual([]);
+    expect(all.filter((d) => d.at.some((at) => at.includes('corner-shape')))).toEqual([]);
+    // The narrow form draws today and the selected day in one box, the one rule's corners.
+    const narrow = rule(NARROW_DAY);
+    expect([narrow.width, narrow.height, narrow['border-radius']]).toEqual([
+      '1.75em',
+      '1.75em',
+      '0.6em',
+    ]);
+    const radii = all.filter(
+      (d) => d.property === 'border-radius' && d.selectors.some((at) => at.includes('today-tile')),
+    );
+    expect(radii.map((d) => [d.selectors.join(), d.value])).toEqual([
+      ['.day.today-tile', '0.41em'],
+    ]);
+    // Every other tile, the wide month's included, takes that share of its own 1.2em height.
+    const share = (radius: string, side: string) => parseFloat(radius) / parseFloat(side);
+    expect(share('0.41em', rule('.day.today-tile').height)).toBeCloseTo(
+      share(narrow['border-radius'], narrow.height),
+      2,
+    );
+    expect(rule(WIDE_TILE)['border-radius']).toBeUndefined();
   });
 
   it('reaches the wide month’s tile alone, whose digits take the ink it redefines', async () => {

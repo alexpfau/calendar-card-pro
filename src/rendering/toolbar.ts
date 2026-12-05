@@ -1366,7 +1366,13 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       @click=${onClick}
       ${popupWhile(!returns)}
     >
-      ${renderViewPictogram(switcher.selected)}
+      ${
+        // The raised split pill's stand-ins share its pictogram's binding, so a card without lists
+        // draws the pill exactly as before.
+        switcher.pillPressed === 'true'
+          ? html`${renderViewPictogram(switcher.selected)}${SURFACE_PROBES}`
+          : renderViewPictogram(switcher.selected)
+      }
       <svg class="view-switcher-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d=${mdiMenuDown}></path>
       </svg>
@@ -1495,9 +1501,9 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
 const SELECTED_SURFACE = '--calendar-card-toolbar-selected-surface';
 
 /**
- * Two hidden stand-ins inside the selected segment, which the stylesheet gives that segment's
- * own colors and the theme's page color, so `paintSelectedView` can read both as the browser
- * resolves them. They are drawn with the segment rather than added when read: the card's
+ * Two hidden stand-ins inside the selected segment, or the split's raised layout pill, which the
+ * stylesheet gives that segment's own colors and the theme's page color, so `paintSelectedView`
+ * can read both as the browser resolves them. They are drawn with the segment rather than added when read: the card's
  * mutation observers take an element added or removed anywhere in the card for a change of the
  * grid's structure, and refit every block for it.
  */
@@ -1506,7 +1512,8 @@ const SURFACE_PROBES = html`<span class="view-switcher-probe" aria-hidden="true"
 
 /**
  * Paints the view switcher's selected segment opaque where the card background it is drawn in
- * is see-through, and takes that paint off every other segment.
+ * is see-through, and takes that paint off every other segment. The split's layout pill counts as
+ * a segment here, raised while a layout shows, as it is drawn.
  *
  * The segment is raised out of its track in the card's own background. A theme made for a
  * wallpaper makes that see-through, so the segment let the track and the wallpaper show through
@@ -1529,8 +1536,10 @@ const SURFACE_PROBES = html`<span class="view-switcher-probe" aria-hidden="true"
  * @param root - The card's shadow root
  */
 export function paintSelectedView(root: ParentNode): void {
-  for (const segment of root.querySelectorAll<HTMLElement>('.view-switcher-segment')) {
-    const [own, page] = segment.classList.contains('selected')
+  for (const segment of root.querySelectorAll<HTMLElement>(
+    '.view-switcher-segment, .view-switcher.split .view-switcher-pill',
+  )) {
+    const [own, page] = segment.matches('.selected, .view-switcher-pill[aria-pressed="true"]')
       ? segment.querySelectorAll<HTMLElement>(':scope > .view-switcher-probe')
       : [];
     setSurfaceColor(

@@ -14,6 +14,7 @@ import {
   EVENT_WASH_HOVER_WITHOUT_COLOR_MIX,
   EVENT_WASH_PRESSED,
   EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX,
+  SELECTED_SEGMENT_SHADOW,
   TOOLBAR_FILLS,
   TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
 } from './styles';
@@ -128,9 +129,59 @@ export const todoSeamStyles: CSSResult = css`
     max-width: 90px;
   }
 
+  /* The pill is a segment of the track here, as tall and as round as To-dos beside it, and drawn
+     as one: raised, as the switcher raises its selected segment, while a layout shows, and in the
+     secondary color on the track while To-dos does, stepping under the pointer and a press as an
+     unselected segment does. Raised, it still opens the menu, so it answers with the step over its
+     own fill, as the open sidebar's button does (backlog item 713). */
   .view-switcher.split .view-switcher-pill {
     width: 50px;
+    height: 30px;
+    border-radius: 15px;
     background: none;
+    color: var(--secondary-text-color);
+  }
+
+  .view-switcher.split .view-switcher-pill[aria-pressed='true'] {
+    background: var(--calendar-card-toolbar-selected);
+    background-color: var(
+      --calendar-card-toolbar-selected-surface,
+      var(--calendar-card-toolbar-selected)
+    );
+    color: var(--primary-text-color);
+    box-shadow: ${SELECTED_SEGMENT_SHADOW};
+  }
+
+  /* Its touch area, as the first segment of a track has: 44px tall and out past the track's start,
+     but not into To-dos. As a 36px button it reached 44px; at 30px the button's own 4px left it
+     38px. */
+  .view-switcher.split .view-switcher-pill::before {
+    inset-block: -7px;
+    inset-inline: -7px 0;
+  }
+
+  @media (hover: hover) {
+    .view-switcher.split .view-switcher-pill[aria-pressed='false']:hover {
+      background: var(--calendar-card-toolbar-step-hover);
+    }
+
+    .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover {
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-step-hover),
+        var(--calendar-card-toolbar-step-hover)
+      );
+    }
+  }
+
+  .view-switcher.split .view-switcher-pill[aria-pressed='false']:active {
+    background: var(--calendar-card-toolbar-step-pressed);
+  }
+
+  .view-switcher.split .view-switcher-pill[aria-pressed='true']:active {
+    background-image: linear-gradient(
+      var(--calendar-card-toolbar-step-pressed),
+      var(--calendar-card-toolbar-step-pressed)
+    );
   }
 
   .view-switcher.split > .view-switcher-segment {
@@ -337,6 +388,73 @@ export const todoSeamStyles: CSSResult = css`
     border-color: var(--secondary-text-color);
   }
 
+  /* A person partly shown, their chip mixed: the ring is half filled, its leading half solid, so
+     "some" is a shape of its own at 8px, between the open ring and nothing, rather than another
+     color of the ring. It holds for all three ways of being partly shown, as the one mixed state
+     the chip is announced in and the one next press does, and changes nothing else: the tint
+     still follows their events, the width and the press are as they were, and the menu keeps its
+     own mixed checkbox (backlog item 585, finding 43). It is drawn in an ink of their color, 40%
+     of it in the text color, which holds 3:1 on the tint, the toolbar's gray and the pressed tint
+     for every color, the palest yellow included; the color itself fell to 1.2:1 on its own tint.
+     Without color-mix() the ink is the color. */
+  .legend-chip.person {
+    --calendar-card-legend-mark: var(--calendar-card-legend-color);
+    --calendar-card-legend-lead: right;
+  }
+
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .legend-chip.person {
+      --calendar-card-legend-mark: color-mix(
+        in srgb,
+        var(--calendar-card-legend-color) 40%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  .legend-chip.person:dir(rtl) {
+    --calendar-card-legend-lead: left;
+  }
+
+  .legend-chip.person[aria-checked='mixed']::after {
+    border-color: var(--calendar-card-legend-mark);
+    background: linear-gradient(
+        to var(--calendar-card-legend-lead),
+        var(--calendar-card-legend-mark) 50%,
+        transparent 50%
+      )
+      border-box;
+  }
+
+  /* Forced colors drop the tint and recolor every ring alike, so on, partly and off drew the same
+     chip. Each keeps a shape of its own in system colors: on, the open ring; partly, the half
+     disc; off, a dotted ring with the name in GrayText. */
+  @media (forced-colors: active) {
+    .legend-chip.person::after {
+      forced-color-adjust: none;
+      border-color: ButtonText;
+    }
+
+    .legend-chip.person[aria-checked='mixed']::after {
+      border-color: ButtonText;
+      background: linear-gradient(
+          to var(--calendar-card-legend-lead),
+          ButtonText 50%,
+          transparent 50%
+        )
+        border-box;
+    }
+
+    .legend-chip.person[aria-checked='false'] {
+      color: GrayText;
+    }
+
+    .legend-chip.person[aria-checked='false']::after {
+      border-color: GrayText;
+      border-style: dotted;
+    }
+  }
+
   /* The filter's menu with lists (backlog item 571). Its two sections, Calendars and To-do lists,
      space their rows as the menu spaces a card's without lists, which draws no sections (unspaced,
      they touched), and the second is set apart by a hairline. A person: their row, a button
@@ -437,13 +555,15 @@ export const todoSeamStyles: CSSResult = css`
     color: var(--secondary-text-color);
   }
 
-  /* Forced colors drop the fills that say the sidebar button and the To-dos entry are pressed, so
+  /* Forced colors drop the fills that say the sidebar button, the To-dos entry and the split's
+     layout pill are pressed, so
      an outline in the system's selection color says it instead, except while the keyboard focus
      ring is drawn there (spec 16). The overdue dot, a fill too, is drawn in the Mark color with a
      text-colored edge, so it shows on any system background. */
   @media (forced-colors: active) {
     .todos-button.pressed:not(:focus-visible),
-    .view-switcher-segment.todos-entry.selected:not(:focus-visible) {
+    .view-switcher-segment.todos-entry.selected:not(:focus-visible),
+    .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }

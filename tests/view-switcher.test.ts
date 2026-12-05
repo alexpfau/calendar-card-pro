@@ -26,6 +26,7 @@ import {
   resolveColumnFitIfPicked,
 } from '../src/config/view';
 import { cardStyles } from '../src/rendering/styles';
+import * as Toolbar from '../src/rendering/toolbar';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
 import {
   VIEW_CHOICE_STORAGE_KEY,
@@ -1683,6 +1684,9 @@ describe("the selected segment's surface", () => {
     value?: string;
   }
 
+  /** What the switcher raises: its selected segment, or the split's layout pill while pressed. */
+  const RAISED = '.view-switcher-segment.selected, .view-switcher-pill[aria-pressed="true"]';
+
   /**
    * Compute the selected segment's colors from a theme, as a browser would: the selected color
    * and the page color on the two stand-ins drawn inside the selected segment, and the segment's
@@ -1694,10 +1698,10 @@ describe("the selected segment's surface", () => {
     const realStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = realStyle(element, pseudo);
-      if (element.matches('.view-switcher-segment.selected > .view-switcher-page')) {
+      if (element.matches(`:is(${RAISED}) > .view-switcher-page`)) {
         return { ...style, backgroundColor: colors.page } as CSSStyleDeclaration;
       }
-      if (element.matches('.view-switcher-segment.selected > .view-switcher-probe')) {
+      if (element.matches(`:is(${RAISED}) > .view-switcher-probe`)) {
         const value = colors.value ?? colors.image ?? colors.surface;
         return {
           ...style,
@@ -1707,7 +1711,7 @@ describe("the selected segment's surface", () => {
             name === '--calendar-card-surface-value' ? value : style.getPropertyValue(name),
         } as CSSStyleDeclaration;
       }
-      if (!element.matches('.view-switcher-segment.selected')) return style;
+      if (!element.matches(RAISED)) return style;
       return { ...style, color: colors.ink } as CSSStyleDeclaration;
     });
   }
@@ -1815,6 +1819,35 @@ describe("the selected segment's surface", () => {
       ['grid', ''],
       ['month', ''],
     ]);
+  });
+
+  /**
+   * Backlog item 713: the split's layout pill is raised as the selected segment is while a layout
+   * shows, so a see-through theme paints it opaque too, and takes the paint off once To-dos shows.
+   */
+  it('paints the split’s raised layout pill as it paints a selected segment', () => {
+    stubCanvas();
+    themeTheSegment(SEE_THROUGH);
+    const root = document.createElement('div');
+    const probes =
+      '<span class="view-switcher-probe"></span><span class="view-switcher-probe view-switcher-page"></span>';
+    root.innerHTML = `<div class="view-switcher split"><div class="view-switcher-collapsed"><button class="toolbar-button view-switcher-pill" aria-pressed="true">${probes}</button></div><button class="view-switcher-segment todos-entry" aria-pressed="false"></button></div>`;
+    const pill = root.querySelector<HTMLElement>('.view-switcher-pill')!;
+    const todos = root.querySelector<HTMLElement>('.todos-entry')!;
+    const painted = () => {
+      Toolbar.paintSelectedView(root);
+      return [pill, todos].map((el) =>
+        el.style.getPropertyValue('--calendar-card-toolbar-selected-surface'),
+      );
+    };
+    expect(painted()).toEqual(['rgb(97, 94, 92)', '']);
+
+    // To-dos shows: the same pill, no longer pressed, loses its paint to the segment.
+    pill.setAttribute('aria-pressed', 'false');
+    todos.append(...pill.querySelectorAll('.view-switcher-probe'));
+    todos.classList.add('selected');
+    todos.setAttribute('aria-pressed', 'true');
+    expect(painted()).toEqual(['', 'rgb(97, 94, 92)']);
   });
 
   it("leaves an opaque theme's switcher exactly as the stylesheet paints it", async () => {

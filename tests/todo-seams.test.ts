@@ -462,6 +462,22 @@ describe('a card with lists', () => {
   });
 
   /**
+   * Backlog item 713: the pill is raised while a layout shows, so it carries the stand-ins the card
+   * reads the raised color from under a see-through theme, as To-dos does while it shows.
+   */
+  it('hands the raised color’s stand-ins to whichever of the pair is pressed', async () => {
+    const card = await mount({ ...LIST_CARD, view: 'month' }, 300);
+    const probes = () =>
+      ['.view-switcher-pill', '.view-switcher.split > [data-view="todos"]'].map(
+        (selector) => $(card, selector)!.querySelectorAll(':scope > .view-switcher-probe').length,
+      );
+    expect(probes()).toEqual([2, 0]);
+    $(card, '.view-switcher.split > [data-view="todos"]')!.click();
+    await settle([card]);
+    expect(probes()).toEqual([0, 2]);
+  });
+
+  /**
    * Backlog item 663: where the list stands in for Columns, the pill shows List, the layout drawn.
    * Its press back from To-dos only returns to the calendar, so the Columns pick survives and
    * comes back once the card is wide enough; it does not make the list the pick.
@@ -1260,6 +1276,104 @@ describe('the seams’ stylesheet', () => {
     seams.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
       ?.value;
 
+  /**
+   * Backlog item 713: the split's layout pill is pressed while a layout shows, as To-dos is while
+   * To-dos shows, and is drawn so: raised in the selected segment's own values, as tall and as
+   * round as To-dos beside it, and in the unselected segment's color while To-dos shows.
+   */
+  it('raises the split’s layout pill as the selected segment while a layout shows', () => {
+    const card = declarations(cardStyles.cssText).filter((decl) => decl.at.length === 0);
+    const own = (selector: string, property: string) =>
+      card.filter((decl) => decl.selectors.includes(selector) && decl.property === property).pop()
+        ?.value;
+    const PILL = '.view-switcher.split .view-switcher-pill';
+    const PRESSED = `${PILL}[aria-pressed='true']`;
+    for (const property of ['background', 'background-color', 'color', 'box-shadow']) {
+      expect(value(PRESSED, property), property).toBe(
+        own('.view-switcher-segment.selected', property),
+      );
+    }
+    for (const property of ['height', 'border-radius']) {
+      expect(value(PILL, property), property).toBe(own('.view-switcher-segment', property));
+    }
+    expect(value(PILL, 'color')).toBe(own('.view-switcher-segment', 'color'));
+    // Its touch area stays 44px tall, as a segment's, though its box is 30px.
+    expect(value(`${PILL}::before`, 'inset-block')).toBe(
+      own('.view-switcher-segment::before', 'inset-block'),
+    );
+    expect(
+      parseFloat(value(PILL, 'height')!) - 2 * parseFloat(value(`${PILL}::before`, 'inset-block')!),
+    ).toBe(44);
+    expect(value(`${PILL}::before`, 'inset-inline')).toBe('-7px 0');
+  });
+
+  /**
+   * Backlog item 585, finding 43: a person partly shown has a chip of its own look, the ring half
+   * filled on its leading side, in an ink of their color, and nothing else changes; forced colors
+   * keep on, partly and off apart.
+   */
+  it('half fills a partly shown person’s ring, toward the leading side, and nothing else', () => {
+    const MIXED = ".legend-chip.person[aria-checked='mixed']::after";
+    const top = (selector: string) =>
+      seams
+        .filter((decl) => decl.at.length === 0 && decl.selectors.join() === selector)
+        .map((decl) => [decl.property, decl.value]);
+    expect(top(MIXED)).toEqual([
+      ['border-color', 'var(--calendar-card-legend-mark)'],
+      [
+        'background',
+        'linear-gradient( to var(--calendar-card-legend-lead), var(--calendar-card-legend-mark) 50%, transparent 50% ) border-box',
+      ],
+    ]);
+    // Drawn after the gray ring of no lists shown, at its specificity, so a person whose calendar
+    // shows and whose lists are all hidden is drawn partly shown too.
+    const at = (selector: string) =>
+      seams.find((decl) => decl.at.length === 0 && decl.selectors.includes(selector))!.index;
+    expect(at(MIXED)).toBeGreaterThan(at('.legend-chip.person.todos-off::after'));
+    // The leading side: right of the start in a left-to-right card, left in a right-to-left one.
+    expect(top('.legend-chip.person')).toEqual([
+      ['--calendar-card-legend-mark', 'var(--calendar-card-legend-color)'],
+      ['--calendar-card-legend-lead', 'right'],
+    ]);
+    expect(top('.legend-chip.person:dir(rtl)')).toEqual([['--calendar-card-legend-lead', 'left']]);
+    // The ink: 40% of the color in the text color, which holds 3:1 where the color does not.
+    expect(
+      seams
+        .filter(
+          (decl) =>
+            decl.at.join() === '@supports (color: color-mix(in srgb, red, blue))' &&
+            decl.selectors.includes('.legend-chip.person'),
+        )
+        .map((decl) => [decl.property, decl.value]),
+    ).toEqual([
+      [
+        '--calendar-card-legend-mark',
+        'color-mix( in srgb, var(--calendar-card-legend-color) 40%, var(--primary-text-color) )',
+      ],
+    ]);
+    // Forced colors: on an open ring, partly the half disc, off a dotted ring and a gray name.
+    const forced = seams
+      .filter(
+        (decl) =>
+          decl.at.join() === '@media (forced-colors: active)' &&
+          decl.selectors.some((selector) => selector.startsWith('.legend-chip.person')),
+      )
+      .map((decl) => [decl.selectors.join(), decl.property, decl.value]);
+    expect(forced).toEqual([
+      ['.legend-chip.person::after', 'forced-color-adjust', 'none'],
+      ['.legend-chip.person::after', 'border-color', 'ButtonText'],
+      [MIXED, 'border-color', 'ButtonText'],
+      [
+        MIXED,
+        'background',
+        'linear-gradient( to var(--calendar-card-legend-lead), ButtonText 50%, transparent 50% ) border-box',
+      ],
+      [".legend-chip.person[aria-checked='false']", 'color', 'GrayText'],
+      [".legend-chip.person[aria-checked='false']::after", 'border-color', 'GrayText'],
+      [".legend-chip.person[aria-checked='false']::after", 'border-style', 'dotted'],
+    ]);
+  });
+
   it('draws a list chip’s ring on ::after, leaving every chip’s touch area on ::before', () => {
     // A chip's ::before reaches 10px above and below its 24px, so it answers a press 44px tall
     // (stylesheet.test.ts). A list chip's ring drawn on ::before took that box, and the chip
@@ -1285,7 +1399,8 @@ describe('the seams’ stylesheet', () => {
   });
 
   it('says a pressed to-do control and the overdue dot in forced colors, where fills are dropped', () => {
-    // The controls whose pressed state is a fill alone, and the dot that is one, in either sheet.
+    // The controls whose pressed state is a fill alone, the split's layout pill among them (backlog
+    // item 713), and the dot that is one, in either sheet.
     const pressed = /todos-button|todos-entry|todo-sb-segment|todo-tile-dot/;
     const forced = [...seams, ...declarations(todoStyles(css).cssText)]
       .filter((decl) => decl.at.includes('@media (forced-colors: active)'))
@@ -1293,12 +1408,12 @@ describe('the seams’ stylesheet', () => {
       .map((decl) => [decl.selectors.join(', '), decl.property, decl.value]);
     expect(forced).toEqual([
       [
-        '.todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible)',
+        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline',
         '2px solid Highlight',
       ],
       [
-        '.todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible)',
+        ".todos-button.pressed:not(:focus-visible), .view-switcher-segment.todos-entry.selected:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:not(:focus-visible)",
         'outline-offset',
         '-2px',
       ],

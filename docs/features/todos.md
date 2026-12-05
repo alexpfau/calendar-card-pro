@@ -610,8 +610,9 @@ view: todos
   empty.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
-- On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
-  on it returns to the layout; on the calendar, it opens the list of layouts.
+- On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is
+  showing is drawn selected. From the To-dos view, a press on it returns to the layout; on the
+  calendar, it opens the list of layouts.
 - **+** adds a to-do to the list you are on, or else to the first list the
   [filter](#hiding-lists-with-the-filter) shows that takes one, due today from Today and tomorrow
   from Scheduled. Its form opens on To-do, with
@@ -1118,8 +1119,9 @@ toolbar:
   carries a small ring that tells it from a calendar.
 - **A person's chip**, a calendar with the lists linked to it, carries the ring too. A press hides
   the person, their events and their to-dos, and another shows them all again; one partly shown is
-  shown in full. The chip's tint follows their events and its ring their to-dos, gray while none
-  of them show.
+  shown in full. The chip's tint follows their events. Its ring is open while they show in full,
+  half filled ◐ while they are partly shown, whichever part is hidden, and gray while they are
+  hidden.
 - **One without the other** is in the filter's menu: the button beside a person opens their
   **Calendar** and each of their lists by name, **To-dos** for a list named as the person is. It
   opens by itself while the person is partly shown, and their checkbox carries a dash. On a card
