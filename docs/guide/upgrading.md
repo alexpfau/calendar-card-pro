@@ -26,7 +26,8 @@ list.
 A card waits up to 1.5 seconds before its first draw for the files it needs: its language file,
 and `todos.js` where it has to-do lists. On a fast connection that is a few milliseconds and
 nothing shows; on a slow one a card draws late rather than first in English and then again. A
-file that has not arrived after the 1.5 seconds draws in English until it does.
+file that has not arrived after the 1.5 seconds does not hold the card any longer: it draws in
+English, or without its to-dos, and fills in once the file arrives.
 
 ### Calendar Labels Lead Banners & Bars
 
@@ -40,8 +41,8 @@ in the List and Columns views already did. Both used to show the title alone. A 
 When a day has more banners than [`allday_band_max_rows`](/features/grid-view#all-day-events)
 allows, v6.2 dropped the ones past the cap and drew nothing for them. Now the last row of that
 day shows "+N more", counting the banners it cannot show, and a press on it opens the
-day's panel. That row holds no banner of its own, so a day that filled its rows before now shows
-one banner fewer. Raise the option to give the banners their rows back:
+day's panel. That row holds no banner of its own, so a day with more banners than rows now shows
+one banner fewer. A day that only fills its rows keeps every banner. Raise the option to give the banners their rows back:
 
 ```yaml
 time_grid:
@@ -61,16 +62,21 @@ minute_step: 1
 ### Details Open Beside the Whole Row
 
 A press on an event opens its details beside the event's whole row, its accent bar included, in
-Columns, the wide Month's lines and the Day List, rather than beside the words you pressed.
-Where no side of the row has room, they open beside its words, as before. See
+Columns, the wide Month's lines, the Day List and the Day Panel, rather than beside the words
+you pressed. Where no side of the row has room, they open beside its words, as before. See
 [Event Details](/features/actions#event-details).
+
+The [Day Panel](/features/month-view#the-day-panel) also stays open now: a press on an event, or
+on the day's name to add one, opens its details above the panel, and Escape or Back returns to
+the day. v6.2 closed the panel first.
 
 ### A Press in the Narrow Month's Day List Is Stricter
 
 On the narrow Month, a press on the day's name over its list runs
-[`day_tap_action: add-event`](/features/month-view#the-day-list). A press between or under the
-list's rows does not open a new event, so a tap that just misses a row never starts one. A tap on a day
-only selects it.
+[`day_tap_action`](/features/month-view#the-narrow-month), `add-event` included. A press between
+or under the list's rows, on a day that has rows, runs nothing, not even the card's `tap_action`,
+so a tap that just misses a row never starts a new event or leaves the page. A day with no rows
+still runs `day_tap_action`, and a tap on a day only selects it.
 
 ### Countdowns Move Whole in Columns
 
@@ -87,15 +93,16 @@ on in the device's settings, the layout changes without moving.
 ### The Popover Follows Your Theme's Primary Color
 
 The event popover drew its accent, in Save, links and focus rings, in a fixed blue. It now follows
-your theme's `--primary-color`, mixed with the text color where text and rings need to read on
-the glass.
-See [Colors From Your Theme](/features/theming#colors-from-your-theme).
+your theme's `--primary-color`, darkened or lightened only as far as text and rings need to read
+on the glass. The search panel's accent follows it the same way. See [Colors From Your Theme](/features/theming#colors-from-your-theme).
 
 ### Going Back to v6.2
 
 v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for
-v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists, so a card built
-on them, including `view: todos`, shows none there, and it has no `minute_step`.
+v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists and has no
+`minute_step`. A card with calendars and `view: todos` draws as a list there, with a warning in
+the browser console, and a card built only on to-do lists, with no calendars, shows v6.2's error
+for a missing calendar.
 
 To install v6.2.0:
 
