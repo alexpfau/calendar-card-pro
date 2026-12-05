@@ -493,15 +493,19 @@ authored translations, browser requirements and the two-file layout unchanged.
   attributes, which never reaches the DOM. The one place the collapse would change what is drawn, such a
   run inside an element a stylesheet in `src/` draws under a preserving `white-space`, or a
   `<textarea>` or `<pre>`, fails the build.
-- **Stylesheets.** In every `css` template in `src/`, in all three builds, such a run goes beside a
-  brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
-  one-line run goes beside a brace or semicolon too, and any run after a comma, except where the
-  whitespace can still be read: before a template's first brace (a value fragment), in a custom
-  property's value or an at-rule's prelude, inside `var()`, `env()`, `attr()` or `url()`, after an
-  interpolation, and in a template with an escape other than a hex code point in a string. A
-  run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
-  since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is
-  never drawn, so this constrains no source.
+- **Stylesheets.** In every `css` template in `src/`, in all three builds, the comment pass
+  (`stripCssComments`) runs first and replaces each comment with one space; the collapse that
+  follows keeps any comment it still meets. Then such a run goes beside a brace or semicolon and
+  becomes one space elsewhere, and quoted strings are kept. A run beside an interpolation keeps its
+  space unless a brace or semicolon is on its other side, since the interpolation may be a value or
+  a whole stylesheet. Beyond that a run goes only where nothing can read it: a one-line run beside a
+  brace or semicolon that opens or ends a rule or declaration, and a run after a comma in a
+  selector list or a declaration's value. Only before a template's first interpolation, once it has
+  opened a rule, inside rules and grouping at-rules (not a descriptor block such as `@property`'s),
+  outside a custom property's value or an at-rule's prelude, not in a declaration holding `var()`,
+  `env()`, `attr()` or `url()`, and not in a template with an escape other than a hex code point in
+  a string. A stylesheet's whitespace is never drawn, and these leave every computed value and
+  every rule's CSSOM text as they were, so this constrains no source.
 - **Guards.** The transforms reject duplicate or unknown keys, non-string values, unsupported
   source shapes and unsafe locale initializers. Tests compare unoptimized and compacted output
   across languages, thresholds and the suite's timezones; the source-only translation checks stay

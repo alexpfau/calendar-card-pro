@@ -1016,7 +1016,15 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
       return;
     }
     if (node.tag.text === 'css') {
-      cssEdits(code, templateChunks(node.template, ast), edits);
+      const spans = ts.isNoSubstitutionTemplateLiteral(node.template)
+        ? []
+        : node.template.templateSpans;
+      cssEdits(
+        code,
+        templateChunks(node.template, ast),
+        edits,
+        spans.map((span) => interpolatedCss(span.expression, ast, id)),
+      );
       return;
     }
     if (!html) return;
@@ -1423,6 +1431,132 @@ export function preTextViolations(code, id, rules) {
   return [...found.values()].sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
+/** Parsed source files the interpolation resolver has read, by path. */
+const resolvedModules = new Map();
+
+/**
+ * The text an interpolation in a `css` template stands for, where the build can know it: a number,
+ * or a `css` template held by a `const` in the same file, or exported by a relative import, whose
+ * own interpolations are known in turn. Lit's `css` accepts nothing else, so anything else, an
+ * `unsafeCSS()` or a value from a package, is unknown, and `cssEdits` tightens nothing after it.
+ *
+ * @param expression - The interpolation
+ * @param ast - Its file
+ * @param id - Its file's path
+ * @param depth - How many fragments deep the resolver is
+ * @returns The text, or null where it is not known
+ */
+function interpolatedCss(expression, ast, id, depth = 0) {
+  if (depth > 4) return null;
+  if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)) {
+    return interpolatedCss(expression.expression, ast, id, depth);
+  }
+  if (ts.isNumericLiteral(expression)) return expression.text;
+  if (
+    ts.isPrefixUnaryExpression(expression) &&
+    expression.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(expression.operand)
+  ) {
+    return `-${expression.operand.text}`;
+  }
+  let name;
+  let module;
+  if (ts.isIdentifier(expression)) {
+    name = expression.text;
+    const local = topLevelConst(ast, name);
+    if (local) return constCss(local, ast, id, depth);
+    module = importedFrom(ast, name, false);
+    if (module) name = module.name;
+  } else if (ts.isPropertyAccessExpression(expression) && ts.isIdentifier(expression.expression)) {
+    name = expression.name.text;
+    module = importedFrom(ast, expression.expression.text, true);
+  }
+  if (!module) return null;
+  const file = ['.ts', '/index.ts']
+    .map((ext) => path.resolve(path.dirname(id), module.from) + ext)
+    .find((candidate) => {
+      try {
+        readFileSync(candidate);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  if (!file) return null;
+  let other = resolvedModules.get(file);
+  if (!other) {
+    other = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    resolvedModules.set(file, other);
+  }
+  const declaration = topLevelConst(other, name, true);
+  return declaration ? constCss(declaration, other, file, depth) : null;
+}
+
+/** A top-level `const` declaration by name, exported where asked. */
+function topLevelConst(ast, name, exported = false) {
+  for (const statement of ast.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if (!(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+    if (
+      exported &&
+      !statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      continue;
+    }
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
+    }
+  }
+  return null;
+}
+
+/** Where a name is imported from by a relative import, and what it is called there. */
+function importedFrom(ast, local, namespace) {
+  for (const statement of ast.statements) {
+    if (!ts.isImportDeclaration(statement) || !statement.importClause) continue;
+    const from = statement.moduleSpecifier.text;
+    if (!from.startsWith('.')) continue;
+    const bindings = statement.importClause.namedBindings;
+    if (namespace) {
+      if (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === local) {
+        return { from };
+      }
+    } else if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        if (element.name.text === local) {
+          return { from, name: (element.propertyName ?? element.name).text };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** The text of a `const` holding a number or a `css` template, or null. */
+function constCss(declaration, ast, id, depth) {
+  let value = declaration.initializer;
+  while (value && (ts.isAsExpression(value) || ts.isParenthesizedExpression(value))) {
+    value = value.expression;
+  }
+  if (!value) return null;
+  if (!ts.isTaggedTemplateExpression(value)) {
+    return ts.isNumericLiteral(value) || ts.isPrefixUnaryExpression(value)
+      ? interpolatedCss(value, ast, id, depth + 1)
+      : null;
+  }
+  if (!ts.isIdentifier(value.tag) || value.tag.text !== 'css') return null;
+  const text = ast.text;
+  const chunks = templateChunks(value.template, ast).map(([a, b]) => text.slice(a, b));
+  if (ts.isNoSubstitutionTemplateLiteral(value.template)) return chunks[0];
+  const parts = [chunks[0]];
+  for (const [index, span] of value.template.templateSpans.entries()) {
+    const inner = interpolatedCss(span.expression, ast, id, depth + 1);
+    if (inner === null) return null;
+    parts.push(inner, chunks[index + 1]);
+  }
+  return parts.join('');
+}
+
 /**
  * Whether every backslash in a stylesheet's static text is a hex escape inside a quoted string,
  * the one kind `cssEdits` reads as the browser does: the source holds it as two backslashes and
@@ -1454,6 +1588,9 @@ function plainEscapes(code, chunks) {
   return true;
 }
 
+/** What stands for an interpolation `cssEdits` cannot read. */
+const UNKNOWN = '\u0000';
+
 /**
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a
@@ -1464,123 +1601,207 @@ function plainEscapes(code, chunks) {
  * beside one keeps a space unless its other side is a brace or a semicolon. A string the
  * interpolation sits inside stays open across it.
  *
- * Inside the template, a run on one line goes too where it sits beside a brace or a semicolon that
- * ends or opens a rule or a declaration, and any run after a comma that separates selectors or
- * values, none of which whitespace beside changes. Each of these is held back wherever it could
- * be read: a comma before the template's first brace, whose text may be a value interpolated into
- * a custom property; a comma in a custom property's value or an at-rule's prelude, which keep
- * their whitespace in their computed value or condition text; a comma inside `var()`, `env()` or
- * `attr()`, whose fallback keeps its leading space, or inside an unquoted `url()`; anything after
- * an interpolation until the next declaration, since it may have emitted one; and a brace or a
- * semicolon inside parentheses or a custom property's value, which ends nothing. A template with a
- * backslash anywhere but a hex escape in a string (`plainEscapes`) is collapsed only as before.
+ * Beyond that, a run goes only where it is known to be read by nothing: a one-line run beside a
+ * brace or a semicolon that opens or ends a rule or a declaration, and a run after a comma between
+ * selectors or in a declaration's value. The scan reads each interpolation as the text it stands
+ * for where the build can know it (`interpolatedCss`), editing none of it. Known means all of this:
+ * every interpolation before the run was read, since an unknown one may be any fragment, an open
+ * string or parenthesis included; the template has opened a rule, so it is no value fragment; every
+ * block around it is a rule or a grouping at-rule, not a descriptor block such as `@property`'s;
+ * it is not in a custom property, whose value keeps its whitespace, or an at-rule's prelude; a
+ * comma's declaration holds no `var()`, `env()` or `attr()`, whose value the CSSOM keeps as
+ * written, no `url()`, read whole to its `)`, and no unknown interpolation; and the template holds
+ * no backslash other than a hex escape in a string (`plainEscapes`), since the scan reads escapes
+ * raw.
  *
  * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
  * before this runs; this matters when `stripCssComments` is switched off to measure it.
+ *
+ * @param code - The file
+ * @param chunks - The template's static text, as ranges of `code`
+ * @param edits - Where the edits go
+ * @param pieces - Each interpolation's text, or null where it is not known
  */
-function cssEdits(code, chunks, edits) {
-  const plain = plainEscapes(code, chunks);
+function cssEdits(code, chunks, edits, pieces = []) {
+  // The template read as one stream: its static text, where `place` maps each character back to
+  // `code` and `chunkOf` to its chunk, and each interpolation's text, which maps to neither.
+  let stream = '';
+  const place = [];
+  const chunkOf = [];
+  const bounds = [];
+  let unknownBefore = Infinity;
+  for (const [index, [start, end]] of chunks.entries()) {
+    bounds.push([stream.length, stream.length + end - start]);
+    stream += code.slice(start, end);
+    for (let k = start; k < end; k++) {
+      place.push(k);
+      chunkOf.push(index);
+    }
+    if (index < chunks.length - 1) {
+      const piece = pieces[index] ?? null;
+      if (piece === null && unknownBefore === Infinity) unknownBefore = index + 1;
+      const text = piece ?? UNKNOWN;
+      stream += text;
+      for (let k = 0; k < text.length; k++) {
+        place.push(-1);
+        chunkOf.push(-1);
+      }
+    }
+  }
+  const plain = plainEscapes(stream, [[0, stream.length]]);
   let quote = null;
   let comment = false;
-  // Whether a rule has opened yet; the first character of the current declaration, selector or
-  // prelude, whether it follows a brace or a semicolon rather than the template's start, and
-  // whether an interpolation came in it; the depth of braces inside a value; and the parentheses
-  // and brackets open around the scan, by the function each belongs to.
-  let opened = false;
+  // The first character of the current declaration, selector or prelude, an at-rule's name,
+  // whether the segment follows a brace or a semicolon, and where it starts; the depth of braces
+  // inside a value; the parentheses and brackets open, by function; the blocks open, by kind.
   let lead = '';
+  let at = '';
   let fresh = false;
-  let interpolated = false;
+  let segment = 0;
   let braces = 0;
+  let opened = false;
   const open = [];
-  const begin = () => {
+  const blocks = [];
+  const begin = (i) => {
     lead = '';
+    at = '';
     fresh = true;
-    interpolated = false;
+    segment = i + 1;
   };
   const custom = () => lead === '-';
-  // Whether a brace or a semicolon here ends or opens a rule or a declaration.
   const structural = () => open.length === 0 && braces === 0;
-  // Whether a brace here opens a block in a value rather than a rule: in a custom property, after
-  // an interpolation, or where nothing has said this is a stylesheet.
-  const valueBrace = () => braces > 0 || custom() || interpolated || (lead === '' && !fresh);
-  const commaFree = () =>
-    plain &&
+  const valueBrace = () => braces > 0 || custom() || (lead === '' && !fresh);
+  const inRules = () => blocks.every((kind) => kind !== 'other');
+  // Whether the declaration a comma is in holds a pending substitution, a url() or an unknown
+  // interpolation, read to its end.
+  const substitutes = (i) => {
+    let depth = 0;
+    let q = null;
+    let k = i;
+    for (; k < stream.length; k++) {
+      const c = stream[k];
+      if (q) {
+        if (c === '\\') k++;
+        else if (c === q) q = null;
+      } else if (c === '"' || c === "'") q = c;
+      else if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (depth <= 0 && /[;{}]/.test(c)) break;
+    }
+    return /\b(?:var|env|attr|url)\(|\0/i.test(stream.slice(segment, k));
+  };
+  const commaOk = (i) =>
     opened &&
-    !interpolated &&
-    lead !== '' &&
-    lead !== '-' &&
-    lead !== '@' &&
-    !open.some((name) => /^(?:var|env|attr|url)$/i.test(name));
-  for (const [index, [start, end]] of chunks.entries()) {
+    inRules() &&
+    braces === 0 &&
+    (lead === '.' || (lead === '@' && /^keyframes$|-keyframes$/i.test(at))) &&
+    !substitutes(i);
+  for (let i = 0; i < stream.length; i++) {
+    const ch = stream[i];
+    if (comment) {
+      if (stream.startsWith('*/', i)) {
+        comment = false;
+        i++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (stream.startsWith('/*', i)) {
+      comment = true;
+      i++;
+      continue;
+    }
+    if (!ASCII_SPACE.test(ch)) {
+      if (ch === '(') {
+        const name = /[\w-]*$/.exec(stream.slice(Math.max(0, i - 40), i))[0];
+        const close = stream.indexOf(')', i);
+        // An unquoted url() is one token to its first `)`, whatever it holds.
+        if (/^url$/i.test(name) && !/^\s*["']/.test(stream.slice(i + 1)) && close !== -1) {
+          i = close;
+          continue;
+        }
+        open.push(name);
+      } else if (ch === '[') open.push('[');
+      else if (ch === ')') {
+        if (open.length && open[open.length - 1] !== '[') open.pop();
+      } else if (ch === ']') {
+        if (open[open.length - 1] === '[') open.pop();
+      } else if (open.length === 0 && ch === '{' && valueBrace()) {
+        braces++;
+        // A segment that opens with a value's brace is a value to its end, as a custom
+        // property is.
+        if (lead === '') lead = '-';
+        continue;
+      } else if (open.length === 0 && ch === '}' && braces > 0) {
+        braces--;
+        continue;
+      } else if (structural() && /[{};]/.test(ch)) {
+        if (ch === '{') {
+          opened = true;
+          blocks.push(
+            lead === '@'
+              ? /^(?:media|supports|container|layer|document|scope|(?:-webkit-)?keyframes)$/i.test(
+                  at,
+                )
+                ? 'group'
+                : 'other'
+              : 'rule',
+          );
+        } else if (ch === '}') blocks.pop();
+        begin(i);
+        continue;
+      }
+      if (lead === '') {
+        lead = ch === '-' || ch === '@' ? ch : '.';
+        if (ch === '@') at = /^@([\w-]*)/.exec(stream.slice(i))[1];
+      }
+      continue;
+    }
+    let j = i;
+    while (j < stream.length && ASCII_SPACE.test(stream[j])) j++;
+    const index = chunkOf[i];
+    // Whitespace an interpolation stands for is not the template's to edit.
+    if (index === -1) {
+      i = j - 1;
+      continue;
+    }
+    const [start, end] = bounds[index];
+    j = Math.min(j, end);
+    const run = stream.slice(i, j);
     const afterValue = index > 0;
     const beforeValue = index < chunks.length - 1;
-    if (afterValue) interpolated = true;
-    for (let i = start; i < end; i++) {
-      const ch = code[i];
-      if (comment) {
-        if (code.startsWith('*/', i)) {
-          comment = false;
-          i++;
-        }
-        continue;
-      }
-      if (quote) {
-        if (ch === '\\') i++;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === '"' || ch === "'") {
-        quote = ch;
-        continue;
-      }
-      if (code.startsWith('/*', i)) {
-        comment = true;
-        i++;
-        continue;
-      }
-      if (!ASCII_SPACE.test(ch)) {
-        if (ch === '(') open.push(/[\w-]*$/.exec(code.slice(start, i))[0]);
-        else if (ch === '[') open.push('[');
-        else if (ch === ')' || ch === ']') open.pop();
-        else if (open.length === 0 && ch === '{' && valueBrace()) {
-          braces++;
-          // A segment that opens with a value's brace is a value to its end, as a custom
-          // property is.
-          if (lead === '') lead = '-';
-          continue;
-        } else if (open.length === 0 && ch === '}' && braces > 0) {
-          braces--;
-          continue;
-        } else if (structural() && /[{};]/.test(ch)) {
-          if (ch === '{') opened = true;
-          begin();
-          continue;
-        }
-        if (lead === '' && !interpolated) lead = ch === '-' || ch === '@' ? ch : '.';
-        continue;
-      }
-      let j = i;
-      while (j < end && ASCII_SPACE.test(code[j])) j++;
-      const run = code.slice(i, j);
-      const afterComma = code[i - 1] === ',' && i > start && commaFree();
-      if (run.includes('\n')) {
-        const tightBefore = i === start ? !afterValue : /[{};]/.test(code[i - 1]) || afterComma;
-        const tightAfter = j === end ? !beforeValue : /[{}]/.test(code[j]);
-        const tight = tightBefore || tightAfter;
-        if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
-      } else if (
-        plain &&
-        i > start &&
-        j < end &&
-        (afterComma ||
-          (structural() &&
-            !interpolated &&
-            (lead !== '' || fresh) &&
-            (custom() ? /[;}]/.test(code[j]) : /[{};]/.test(code[i - 1]) || /[{};]/.test(code[j]))))
-      ) {
-        edits.push([i, j, '']);
-      }
-      i = j - 1;
+    const known = plain && index < unknownBefore;
+    const inside = i > start && j < end;
+    const afterComma = known && inside && stream[i - 1] === ',' && commaOk(i);
+    let edit = null;
+    if (run.includes('\n')) {
+      const tightBefore = i === start ? !afterValue : /[{};]/.test(stream[i - 1]) || afterComma;
+      const tightAfter = j === end ? !beforeValue : /[{}]/.test(stream[j]);
+      const tight = tightBefore || tightAfter;
+      if (tight || run !== ' ') edit = tight ? '' : ' ';
+    } else if (
+      afterComma ||
+      (known &&
+        inside &&
+        inRules() &&
+        structural() &&
+        ((lead === '' && fresh && /[{};]/.test(stream[i - 1])) ||
+          ((lead === '.' || lead === '@') &&
+            /[{};]/.test(stream[j]) &&
+            (opened || stream[j] === '{')) ||
+          (custom() && /[;}]/.test(stream[j]))))
+    ) {
+      edit = '';
     }
+    if (edit !== null) edits.push([place[i], place[j - 1] + 1, edit]);
+    i = j - 1;
   }
 }

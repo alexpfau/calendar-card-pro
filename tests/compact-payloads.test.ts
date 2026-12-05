@@ -845,13 +845,28 @@ describe('template whitespace', () => {
       '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
     expect(run(code)).toBe(
       'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
-        '@media (min-width: 1px), print{.d{x: y}} ${v}, a; ${n}: 1, 2;.e,.f{--g: 1, 2;}`',
+        '@media (min-width: 1px), print{.d{x: y}} ${v}, a; ${n}: 1, 2;.e, .f {--g: 1, 2;}`',
     );
   });
 
   it('tightens a stylesheet whose only escapes are hex code points in strings', () => {
     expect(run("css`.x{} .a, .b { content: '\\\\200B, \\\\2026'; }`")).toBe(
       "css`.x{}.a,.b{content: '\\\\200B, \\\\2026';}`",
+    );
+  });
+
+  it('reads an interpolation it can resolve, and stops at one it cannot', () => {
+    const local = 'const A = css`--a: 1, 2;`; const N = 4; ';
+    expect(run(`${local}const s = css\`.x{} .a { \${A} b: c, d; width: \${N}px ; }\`;`)).toBe(
+      `${local}const s = css\`.x{}.a{ \${A} b: c,d;width: \${N}px;}\`;`,
+    );
+    // A fragment that opens a string leaves what follows inside it until another closes it.
+    const quotes = 'const P = css`content: "x`; const Q = css`"`; ';
+    expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
+      `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
+    );
+    expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
+      'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
     );
   });
 
@@ -870,7 +885,7 @@ describe('template whitespace', () => {
         'css`.x{}.a{--bg: url(data:a;b,c), x;--o: { a: 1, b: 2 };b: url(a;b, c);}`',
       ],
       // After an interpolation, which may have emitted a declaration, until the next one.
-      ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2;}`'],
+      ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2; }`'],
       // Braces and brackets in a custom property's value, or in a value fragment, end nothing.
       [
         'css`.x{} .a { --o: foo { a: 1 } bar; --arr: [a; b, c]; }`',
@@ -879,12 +894,36 @@ describe('template whitespace', () => {
       ['css`{ a: 1, b: 2 }`', 'css`{ a: 1, b: 2 }`'],
       ['css`{ a: 1 } bar { b: 2, c: 3 }`', 'css`{ a: 1 } bar { b: 2, c: 3 }`'],
       // After an interpolation a brace may open a custom property's value.
-      ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 };}`'],
+      ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 }; }`'],
       // A comment split by an interpolation stays a comment for the escape check.
       [
         "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
         "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
       ],
+      // An interpolation may open a string or a parenthesis, so nothing after it is tightened.
+      ['css`.x{} .a { ${p} A; B, C ${q}; }`', 'css`.x{}.a{ ${p} A; B, C ${q}; }`'],
+      ['css`.x{} .a { color: rgb(1,\n ${v}, 3); }`', 'css`.x{}.a{color: rgb(1, ${v}, 3); }`'],
+      // An unquoted url() is one token to its `)`, a `]` in it included.
+      [
+        'css`.x{} .a { b: url(data:x,a], d) , e; --v: url(data:,a]}) , r, g; }`',
+        'css`.x{}.a{b: url(data:x,a], d) , e;--v: url(data:,a]}) , r, g;}`',
+      ],
+      // A quote in an unquoted url() opens no string, so a real string after it stays one.
+      ['css`.x{} .a { b: url(x"y); c: "p, q"; }`', 'css`.x{}.a{b: url(x"y);c: "p, q";}`'],
+      // A bracket closes only a bracket.
+      ['css`.x{} .a { --v: f(] ; c, d); }`', 'css`.x{}.a{--v: f(] ; c, d);}`'],
+      // A descriptor block, and a condition reading a custom property.
+      [
+        'css`.x{} @property --r { syntax: "*"; initial-value: a, b; } @container style(--r: a, b) { .a { b: c, d; } }`',
+        'css`.x{}@property --r{ syntax: "*"; initial-value: a, b; }@container style(--r: a, b){.a{b: c,d;}}`',
+      ],
+      // A declaration with a pending substitution keeps its commas, wherever they stand.
+      ['css`.x{} .a { b: rgb(0, 0, 0) var(--c); }`', 'css`.x{}.a{b: rgb(0, 0, 0) var(--c);}`'],
+      [
+        'css`.x{} .a { b: calc(1px +env(--c, 2px)), d; }`',
+        'css`.x{}.a{b: calc(1px +env(--c, 2px)), d;}`',
+      ],
+      ['css`.x{} .a { b: attr(data-c, "d") , e; }`', 'css`.x{}.a{b: attr(data-c, "d") , e;}`'],
       // A template with an escape is collapsed only as before.
       [
         'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
