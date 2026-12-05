@@ -877,6 +877,7 @@ describe('template whitespace', () => {
         'css`.x{}.a{--o: foo { a: 1 } bar;--arr: [a; b, c];}`',
       ],
       ['css`{ a: 1, b: 2 }`', 'css`{ a: 1, b: 2 }`'],
+      ['css`{ a: 1 } bar { b: 2, c: 3 }`', 'css`{ a: 1 } bar { b: 2, c: 3 }`'],
       // After an interpolation a brace may open a custom property's value.
       ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 };}`'],
       // A comment split by an interpolation stays a comment for the escape check.

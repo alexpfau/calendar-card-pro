@@ -1542,9 +1542,16 @@ function cssEdits(code, chunks, edits) {
         if (ch === '(') open.push(/[\w-]*$/.exec(code.slice(start, i))[0]);
         else if (ch === '[') open.push('[');
         else if (ch === ')' || ch === ']') open.pop();
-        else if (open.length === 0 && ch === '{' && valueBrace()) braces++;
-        else if (open.length === 0 && ch === '}' && braces > 0) braces--;
-        else if (structural() && /[{};]/.test(ch)) {
+        else if (open.length === 0 && ch === '{' && valueBrace()) {
+          braces++;
+          // A segment that opens with a value's brace is a value to its end, as a custom
+          // property is.
+          if (lead === '') lead = '-';
+          continue;
+        } else if (open.length === 0 && ch === '}' && braces > 0) {
+          braces--;
+          continue;
+        } else if (structural() && /[{};]/.test(ch)) {
           if (ch === '{') opened = true;
           begin();
           continue;
