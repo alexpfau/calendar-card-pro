@@ -505,9 +505,10 @@ authored translations, browser requirements and the two-file layout unchanged.
 
 The editor build also tunes terser on its own (`rollup.config.mjs`): less inlining, which gzip
 rewards, and renamed private members of the editor element (`editorPrivateMembers`). The renaming
-covers the undecorated `private` and `protected` members of `element.ts`; the build refuses to
-start if any of them appears as a whole string literal in `src/`, since a member read by its name
-would break. The card keeps its compression options.
+covers the undecorated `private` and `protected` members of `element.ts` and its `@state()`
+fields, whose decorator's name string is renamed with them (`keyEditorStates`); the build refuses
+to start if any of them appears as a whole string literal in `src/`, since a member read by its
+name would break. The card keeps its compression options.
 
 A production card renames its own members as well (`cardPrivateMembers`): every undecorated
 `private` or `protected` member whose name starts with `_`, in a class outside the editor, unless
