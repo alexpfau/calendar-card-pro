@@ -4095,8 +4095,8 @@ class CalendarCardPro extends LitElement {
    * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a list's room, and
    * for Columns and Grid their own form, fitted at the calendar column's width as the card fits
    * its own width. They may draw fewer days there, as a narrower card does, but docking never sends
-   * either into its fallback: not to List, and not into columns narrower than `min_day_width`
-   * under `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
+   * either into its fallback: not to List, and not into days that scroll sideways under
+   * `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
    * is drawing: a Columns card drawn as a list beside the sidebar would otherwise read as a list
    * that fits there, and keep the sidebar that made it one. A month keeps it at any width from the
    * dock's, in the form the calendar column gives it: narrow beside the sidebar where a wide one
@@ -4617,14 +4617,37 @@ class CalendarCardPro extends LitElement {
   }
 
   private get _scrollsSideways(): boolean {
+    return this._listLanesScroll || this._daysScroll;
+  }
+
+  /**
+   * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
+   * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
+   * sideways (backlog item 663), in the events area (`days-scroll` on the card), so the rows it
+   * pins stay pinned. Asked of the fit drawn, which in the editor's preview is the preview's own
+   * rather than the dashboard's.
+   */
+  private get _daysScroll(): boolean {
+    const view = this.effectiveView;
     return (
-      this._listLanesScroll ||
-      (this.effectiveView === 'grid' &&
-        ViewConfig.columnFitCrams('grid', this._fitConfig, this._measuredWidthPx, {
-          view: this._effectiveView,
-          columns: this._columnCount,
-        }))
+      (view === 'grid' || view === 'column') &&
+      ViewConfig.columnFitCrams(view, this._fitConfig, this._measuredWidthPx, {
+        view,
+        columns: this._shownColumnCount,
+      })
     );
+  }
+
+  /**
+   * The width each day keeps while they scroll sideways (`_daysScroll`), `0` while they fit. Read
+   * from the configuration the card is fitted with, as the fit is, so a lane a visibility
+   * condition hides widens no day.
+   */
+  private get _daysScrollPx(): number {
+    const view = this.effectiveView;
+    return this._daysScroll && (view === 'grid' || view === 'column')
+      ? ViewConfig.resolveMinDayWidth(this._fitConfig, view)
+      : 0;
   }
 
   /** Day columns this render draws while the layout drops some, `0` when it draws them all. */
@@ -5917,9 +5940,8 @@ class CalendarCardPro extends LitElement {
   /**
    * The rows of the current layout that may stay at the top of the events area while it scrolls:
    * a grid's head and the box holding its all-day band, a column view's grid of day headers, or a
-   * wide month's weekday names. A narrow month and a list pin nothing, and neither does a crammed
-   * grid, which scrolls sideways itself (`renderGridGroupedEvents`): that makes it the nearest
-   * scroll container of its head, and it never scrolls the way the head would stick.
+   * wide month's weekday names. A narrow month and a list pin nothing. Crammed days pin as any do:
+   * they scroll sideways in the area too (`days-scroll`, backlog item 663).
    *
    * @returns The parts, or `null` where nothing pins
    */
@@ -5931,7 +5953,7 @@ class CalendarCardPro extends LitElement {
       case 'grid': {
         const head = root.querySelector<HTMLElement>('.grid-head');
         const band = head?.parentElement?.querySelector<HTMLElement>(':scope > .grid-allday-row');
-        if (head && band && head.parentElement!.style.overflowX !== 'auto') {
+        if (head && band) {
           parts = { kind: 'grid', head, band, grid: head.parentElement! };
         }
         break;
@@ -7842,10 +7864,13 @@ class CalendarCardPro extends LitElement {
     const next = this._fitAt(widthPx);
     // Two things on screen depend on the width without being the dashboard's layout: the day
     // columns the configured view is fitted to while it is being edited, and whether a grid
-    // holding its days is crammed, which decides whether it swipes (`_swipeAvailable`).
-    // A list's lanes too, which fit the width side by side, scrolling, or not at all.
+    // holding its days is crammed, which decides whether its days scroll sideways at
+    // `min_day_width` (`_daysScroll`, backlog item 663) and so whether it swipes, with or without
+    // the date navigation. A list's lanes too, which fit the width side by side, scrolling, or
+    // not at all.
     const shownBefore = this._shownColumnCount;
     const swipeBefore = this._swipeAvailable;
+    const daysScrollBefore = this._daysScroll;
     const lanesBefore = this._listLaneMode;
 
     const previousWidth = this._measuredWidthPx;
@@ -7873,6 +7898,7 @@ class CalendarCardPro extends LitElement {
       if (
         this._shownColumnCount !== shownBefore ||
         this._swipeAvailable !== swipeBefore ||
+        this._daysScroll !== daysScrollBefore ||
         lanesNow !== lanesBefore
       ) {
         this.requestUpdate();
@@ -12563,6 +12589,7 @@ class CalendarCardPro extends LitElement {
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           this._laneHeads(this._shownLanes),
           (day, button) => this._openDayPanel(day, button, false, true),
+          this._daysScrollPx,
         );
       }
 
@@ -12595,6 +12622,7 @@ class CalendarCardPro extends LitElement {
             this._eventsActivatable,
             dayAdd,
             this._laneHeads(this._shownLanes),
+            this._daysScrollPx,
           )
         : Render.renderGroupedEvents(
             days,
@@ -12718,6 +12746,7 @@ class CalendarCardPro extends LitElement {
       this._weatherStale(Date.now()),
       this._listLanesScroll,
       this._todoStructure(),
+      this._daysScroll,
     );
   }
 

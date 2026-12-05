@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(310_000);
+    expect(saved).toBeLessThan(313_000);
+    // The notes on crammed days scrolling sideways in the events area move it to 313,000 (backlog
+    // item 663): their stacking, the lanes' sticky names and corner, and the grid's sticky axis.
+    // The reading went to 311,166 on feature/v7.0 at a0ef01ed, taken with stripComments after the
+    // last comment was written.
     // The contrast notes of backlog item 596, on Month's dimmed dates and times, move it to
     // 310,000: merged onto feature/v7.0 at 165a20b4 the reading was 308,140.
     // Grid's time-font separation and Columns' phrase-fitting notes move the ceiling to 308,000.

@@ -237,22 +237,6 @@ export function heightMode(config: Readonly<Types.Config>): 'auto' | 'fixed' | '
 }
 
 /**
- * The floor Custom starts from where none below the day count is written: the fewest days the
- * layout sheds to by default on a card that pages, one for Columns and Grid alike.
- *
- * @param view - Columns or Grid
- * @returns The floor
- */
-function narrowFitDefaultFloor(view: Types.EffectiveView): number {
-  // On a card that pages: Custom keeps a floor below the day count whatever the toolbar shows.
-  const paging = { show: true, navigation: true };
-  return resolveMinDaysToShow(
-    { ...Config.DEFAULT_CONFIG, days_to_show: 7, toolbar: paging } as Types.Config,
-    view,
-  );
-}
-
-/**
  * What picking a whole-card height clears in the layout being edited: the events area's own
  * `height` and `max_height`, which the whole card's would otherwise fight, in a layout that reads
  * them. Month reads neither, and for it they are stored at the top level for the other layouts,
@@ -532,10 +516,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
    * `min_days_fallback` in the layout's block (`ViewConfig.narrowFit`). Shown as the configuration
    * reads, never written by reading it, so a combination stays as written. A pick writes its
    * choice: fewer days keeps a floor already below the day count and otherwise leaves it to the
-   * layout's default; a list writes the floor at the day count; narrower keeps every day, writing
-   * the floor at the day count where the layout's own would shed (Grid's is one); Custom,
-   * the one combination the others do not name, sheds to a floor below the day count and keeps
-   * that many narrower, which Down To and Below That then edit. A one-day layout has no Custom.
+   * layout's default; a list writes the floor at the day count; scrolling sideways keeps a floor
+   * already below the day count, which Down To then edits, and otherwise keeps every day, writing
+   * the floor at the day count where the layout's own would shed (Grid's is one). Below the floor,
+   * the days keep `min_day_width` and scroll (backlog item 663).
    */
   narrow_fit: {
     configKeys: ['min_days_fallback', 'min_days_to_show'],
@@ -556,6 +540,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         case 'list':
           return { changes: { min_days_fallback: undefined, min_days_to_show: days } };
         case 'cramp': {
+          // A floor already below the day count stays, so Fewer Days' Down To carries over.
+          if (shed !== undefined) {
+            return { changes: { min_days_fallback: 'cramp', min_days_to_show: shed } };
+          }
           // Columns keeps every day under `cramp` with no floor written; Grid's floor stays one,
           // so it is written at the day count there.
           const unset = {
@@ -571,11 +559,6 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
           return {
             changes: { min_days_fallback: 'cramp', min_days_to_show: every ? undefined : days },
           };
-        }
-        case 'custom': {
-          if (days <= 1) return { changes: {} };
-          const floor = shed ?? Math.max(1, Math.min(narrowFitDefaultFloor(view), days - 1));
-          return { changes: { min_days_fallback: 'cramp', min_days_to_show: floor } };
         }
         default:
           return { changes: { min_days_fallback: undefined, min_days_to_show: shed } };

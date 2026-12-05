@@ -357,7 +357,7 @@ there is no separator after the icon.
   first paint may show that wording for a moment.
 - A word wider than its whole line is split mid-word rather than spilling out of the column.
   At the default `min_day_width` short words such as `Sunny` stay whole; they split only in
-  columns made much narrower with a lower `min_day_width` or `min_days_fallback: cramp`.
+  columns made much narrower with a lower `min_day_width`.
 - The words are never hyphenated.
 
 :::

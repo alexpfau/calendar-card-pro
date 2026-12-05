@@ -239,6 +239,9 @@ export interface TapControl {
  * @param weatherStale Whether the forecast drawn is out of date (`weather-stale`), which dims it
  * @param lanesScroll Whether a list's lanes scroll sideways (`lanes-scroll`), which the events
  * area then does under its pinned dates
+ * @param todo The card's to-do surfaces, where it has lists
+ * @param daysScroll Whether Columns or Grid holds its days at `min_day_width` under `cramp` and
+ * the events area scrolls them sideways (`days-scroll`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -286,6 +289,7 @@ export function renderMainCardStructure(
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
   todo?: TodoStructure,
+  daysScroll: boolean = false,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -330,6 +334,9 @@ export function renderMainCardStructure(
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
   const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
+  // Columns scrolling their days sideways scroll here, so the area takes a tab stop for a keyboard
+  // user, as a grid's own scroller does; WebKit gives a scroller none of its own (backlog item 663).
+  const scrollStop = daysScroll ? '0' : nothing;
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
   // so a card that does not swipe keeps the browser's touch behavior untouched.
@@ -340,6 +347,7 @@ export function renderMainCardStructure(
     swipePaging ? 'swipe-paging' : '',
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
+    daysScroll ? 'days-scroll' : '',
   ]
     .filter((cls) => cls !== '')
     .join(' ');
@@ -354,7 +362,7 @@ export function renderMainCardStructure(
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
     const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
-    const calendar = html`<div class=${contentClass}>${content}</div>`;
+    const calendar = html`<div class=${contentClass} tabindex=${scrollStop}>${content}</div>`;
     const viewType = styleMap(todo.surfaceType ?? {});
     // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
     return html`<ha-card
@@ -440,7 +448,7 @@ export function renderMainCardStructure(
         ${toolbarBlock ?? titleBlock}
       </div>
 
-      <div class=${contentClass}>${content}</div>
+      <div class=${contentClass} tabindex=${scrollStop}>${content}</div>
       ${notice}
     </ha-card>
   `;

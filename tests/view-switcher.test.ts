@@ -123,6 +123,33 @@ describe('layout trial in the paired editor preview', () => {
     expect(drawnView(preview), 'new configuration').toBe('list');
   });
 
+  it('scrolls a crammed layout tried in the preview, as the dashboard would draw it', async () => {
+    // A List card trying Grid or Columns too narrow for their three days: the preview's own fit
+    // is the one crammed, not the dashboard's List (backlog item 663).
+    for (const [view, block] of [
+      ['grid', 'time_grid'],
+      ['column', 'column'],
+    ] as const) {
+      const card = await mount(
+        {
+          view: 'list',
+          days_to_show: 3,
+          [block]: { min_days_fallback: 'cramp', min_days_to_show: 3, min_day_width: 100 },
+          toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', view] },
+        },
+        { flag: 'preview' },
+      );
+      card.editMode = true;
+      card.setLayoutPreviewSwitching(true);
+      await measure(card, 260);
+      await press(card, view);
+      expect(drawnView(card), view).toBe(view);
+      const haCard = card.shadowRoot!.querySelector('ha-card')!;
+      expect(haCard.classList.contains('days-scroll'), view).toBe(true);
+      card.remove();
+    }
+  });
+
   it('keeps a temporary choice out of storage and YAML, and resets it with the preview', async () => {
     const raw = configFor({
       toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'column'] },

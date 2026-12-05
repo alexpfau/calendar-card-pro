@@ -263,14 +263,24 @@ function touchMove(target: Element, x: number, y: number, cancelable = true): bo
   return ev.defaultPrevented;
 }
 
-function scrollOwner(element: HTMLElement, width = 100): HTMLElement {
-  element.style.overflowX = 'auto';
-  Object.defineProperties(element, {
+/**
+ * The events area, which scrolls crammed days sideways (`ha-card.days-scroll`, backlog item 663),
+ * given a scroll range of `width` px. Only its widths are set: its overflow is the sheet's.
+ */
+function daysScroller(card: CardUnderTest, width = 100): HTMLElement {
+  expect(haCard(card).classList.contains('days-scroll')).toBe(true);
+  const area = content(card);
+  expect(getComputedStyle(area).overflowX).toBe('auto');
+  Object.defineProperties(area, {
     clientWidth: { value: 300 },
     scrollWidth: { value: 300 + width },
   });
-  return element;
+  return area;
 }
+
+/** A crammed grid, pressed where a finger lands: inside the area that scrolls it. */
+const gridIn = (card: CardUnderTest): HTMLElement =>
+  root(card).querySelector<HTMLElement>('.grid-container')!;
 
 /** A swipe to the left across the middle of the days: forward, reading left to right. */
 const LEFT: [[number, number], [number, number]] = [
@@ -746,7 +756,7 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('leaves a crammed grid its sideways scroll, and swipes a crammed column view', async () => {
+  it('leaves crammed Grid and Columns their sideways scroll, and swipes either with room', async () => {
     // Seven days that will not go below seven: at 300px every one is narrower than
     // min_day_width, so cramp holds them all and the grid scrolls sideways.
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
@@ -754,6 +764,13 @@ describe('where a swipe pages nothing at all', () => {
     await measure(grid, 300);
     expect(grid.effectiveView).toBe('grid');
     expect(haCard(grid).classList.contains('swipe-paging')).toBe(false);
+    // The events area scrolls them (backlog item 663), here resting between its edges, where a
+    // swipe only scrolls.
+    Object.defineProperties(content(grid), {
+      clientWidth: { value: 300 },
+      scrollWidth: { value: 700 },
+    });
+    content(grid).scrollLeft = 100;
     expect(armsFor(grid)).toBe(false);
     swipe(content(grid), ...LEFT);
     await settle(grid);
@@ -766,10 +783,25 @@ describe('where a swipe pages nothing at all', () => {
     await settle(grid);
     expect(range(grid)).toBe(NEXT);
 
+    // Crammed Columns scroll their days sideways in the events area too (backlog item 663).
     document.body.innerHTML = '';
     const column = await mount({ view: 'column', column: crammed });
     await measure(column, 300);
     expect(column.effectiveView).toBe('column');
+    expect(haCard(column).classList.contains('days-scroll')).toBe(true);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(140px, 1fr))');
+    expect(haCard(column).classList.contains('swipe-paging')).toBe(false);
+    swipe(content(column), ...LEFT);
+    await settle(column);
+    expect(range(column)).toBe(HOME);
+
+    await measure(column, 1200);
+    expect(haCard(column).classList.contains('days-scroll')).toBe(false);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(0, 1fr))');
     expect(haCard(column).classList.contains('swipe-paging')).toBe(true);
     swipe(content(column), ...LEFT);
     await settle(column);
@@ -794,12 +826,13 @@ describe('where a swipe pages nothing at all', () => {
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 300);
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!);
+    const area = daysScroller(card);
+    const grid = gridIn(card);
     expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
 
-    grid.scrollLeft = 60;
+    area.scrollLeft = 60;
     pointer(grid, 'pointerdown', 600, 300);
-    grid.scrollLeft = 100;
+    area.scrollLeft = 100;
     expect(touchMove(grid, 565, 300)).toBe(false);
     pointer(grid, 'pointermove', 480, 300);
     pointer(grid, 'pointerup', 480, 300);
@@ -812,10 +845,10 @@ describe('where a swipe pages nothing at all', () => {
       [565, 300, false, 100],
       [565, 300, true, 108],
     ] as const) {
-      grid.scrollLeft = scrollLeft;
+      area.scrollLeft = scrollLeft;
       pointer(grid, 'pointerdown', 600, 300);
       expect(touchMove(grid, firstX, firstY, cancelable)).toBe(false);
-      grid.scrollLeft = 100;
+      area.scrollLeft = 100;
       expect(touchMove(grid, 550, 300)).toBe(false);
       pointer(grid, 'pointermove', 480, 300);
       pointer(grid, 'pointerup', 480, 300);
@@ -824,7 +857,7 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(HOME);
 
     // Chromium can settle a fraction outside the integer range at a fractional device scale.
-    grid.scrollLeft = 100.048;
+    area.scrollLeft = 100.048;
     pointer(grid, 'pointerdown', 600, 300);
     expect(touchMove(grid, 565, 302)).toBe(true);
     expect(touchMove(grid, 560, 355)).toBe(false);
@@ -842,13 +875,92 @@ describe('where a swipe pages nothing at all', () => {
     expect(range(card)).toBe(NEXT);
   });
 
+  it('starts and stops scrolling crammed days sideways without the date navigation', async () => {
+    // Three days that never shed one, so the width moves only whether they are crammed, and no
+    // swipe changes with it, nor a toolbar's plan: the scroll has to draw on its own (backlog
+    // item 663).
+    for (const view of ['grid', 'column'] as const) {
+      document.body.innerHTML = '';
+      const block = {
+        min_days_fallback: 'cramp',
+        min_days_to_show: 3,
+        min_day_width: 100,
+      } as const;
+      const card = await mount({
+        view,
+        days_to_show: 3,
+        toolbar: { ...NAVIGATION_ONLY, show: false, navigation: false },
+        ...(view === 'grid' ? { time_grid: block } : { column: block }),
+      });
+      const track = () =>
+        root(card).querySelector<HTMLElement>(view === 'grid' ? '.grid-container' : '.column-grid')!
+          .style.gridTemplateColumns;
+      // What scrolls sideways takes a tab stop, which WebKit does not give a scroller itself.
+      const stop = () => content(card).getAttribute('tabindex');
+      await measure(card, 500);
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(false);
+      expect(track(), view).not.toContain('100px');
+      expect(stop(), view).toBeNull();
+      await measure(card, 260);
+      expect(track(), view).toContain('minmax(100px, 1fr)');
+      expect(stop(), view).toBe('0');
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
+      await measure(card, 500);
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(false);
+      expect(track(), view).not.toContain('100px');
+      expect(stop(), view).toBeNull();
+    }
+  });
+
+  it('finds the events area as the owner of crammed days’ sideways scroll', async () => {
+    // Columns and Grid scroll their crammed days in the events area (backlog item 663), so a fresh
+    // swipe pages only from its edge. The sheet alone makes it the owner: only its widths are set
+    // here, and the grid inside scrolls nothing of its own.
+    for (const [view, block] of [
+      ['column', 'column'],
+      ['grid', 'time_grid'],
+    ] as const) {
+      document.body.innerHTML = '';
+      const card = await mount({
+        view,
+        [block]: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+      });
+      await measure(card, 300);
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
+      const area = content(card);
+      expect(getComputedStyle(area).overflowX, view).toBe('auto');
+      const inner = root(card).querySelector<HTMLElement>(
+        view === 'grid' ? '.grid-container' : '.column-grid',
+      )!;
+      expect(getComputedStyle(inner).overflowX, view).not.toBe('auto');
+      Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 400 } });
+
+      area.scrollLeft = 60;
+      pointer(inner, 'pointerdown', 600, 300);
+      expect(touchMove(inner, 565, 302), view).toBe(false);
+      pointer(inner, 'pointermove', 480, 309);
+      pointer(inner, 'pointerup', 480, 309);
+      await settle(card);
+      expect(range(card), view).toBe(HOME);
+
+      area.scrollLeft = 100;
+      pointer(inner, 'pointerdown', 600, 300);
+      expect(touchMove(inner, 565, 302), view).toBe(true);
+      pointer(inner, 'pointermove', 480, 309);
+      pointer(inner, 'pointerup', 480, 309);
+      await settle(card);
+      expect(range(card), view).toBe(NEXT);
+    }
+  });
+
   it('takes a fresh swipe from either side of a crammed grid that fits without overflow', async () => {
     const card = await mount({
       view: 'grid',
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 380);
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 0);
+    daysScroller(card, 0);
+    const grid = gridIn(card);
     expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
 
     pointer(grid, 'pointerdown', 600, 300);
@@ -871,17 +983,18 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('checks nested owners in the physical direction, including a one-pixel RTL range', async () => {
+  it('checks the owner in the physical direction, including a one-pixel RTL range', async () => {
     const card = await mount({
       view: 'grid',
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
     await measure(card, 300);
     haCard(card).style.direction = 'rtl';
-    const outer = scrollOwner(content(card));
-    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 1);
-    for (const owner of [outer, grid]) owner.style.direction = 'rtl';
+    const area = daysScroller(card, 1);
+    area.style.direction = 'rtl';
+    const grid = gridIn(card);
 
+    // Reading right to left, a swipe to the right pages forward from the area's left edge, -1.
     const right = () => {
       pointer(grid, 'pointerdown', 480, 300);
       const claimed = touchMove(grid, 513, 300);
@@ -889,14 +1002,10 @@ describe('where a swipe pages nothing at all', () => {
       pointer(grid, 'pointerup', 600, 310);
       return claimed;
     };
-    grid.scrollLeft = 0;
-    outer.scrollLeft = -100;
-    expect(right()).toBe(false);
-    grid.scrollLeft = -1;
-    outer.scrollLeft = -50;
+    area.scrollLeft = 0;
     expect(right()).toBe(false);
     expect(touchMove(grid, 600, 310)).toBe(false);
-    outer.scrollLeft = -100;
+    area.scrollLeft = -1;
 
     pointer(grid, 'pointerdown', 480, 300);
     expect(touchMove(grid, 513, 300)).toBe(true);

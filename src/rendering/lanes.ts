@@ -10,6 +10,7 @@
 import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import type { DaySlot } from './activation';
 import * as Leaves from './leaves';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -235,9 +236,15 @@ function initialOf(name: string): string {
  * @param head - The lane
  * @param index - Its place among the lanes drawn, from 0
  * @param gridRow - The row it heads, where it stands at the start of a column view's lane row
+ * @param slot - The day slot it carries, where a press on it must not reach a day it covers
  * @returns The header
  */
-export function renderLaneHeader(head: LaneHead, index: number, gridRow?: number): TemplateResult {
+export function renderLaneHeader(
+  head: LaneHead,
+  index: number,
+  gridRow?: number,
+  slot?: DaySlot,
+): TemplateResult {
   const labels = head.labels.flatMap((label) => {
     const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '');
     return drawn === nothing ? [] : [drawn];
@@ -246,6 +253,7 @@ export function renderLaneHeader(head: LaneHead, index: number, gridRow?: number
   return html`<div
     class="lane-header"
     data-lane=${head.key}
+    .calendarCardDaySlot=${slot}
     style=${styleMap({
       '--calendar-card-lane-accent': head.accent,
       gridRow: gridRow === undefined ? undefined : String(gridRow),

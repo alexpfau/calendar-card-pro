@@ -60,8 +60,8 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
 
 - **Pans.** Vertical pans are the browser's. Sideways pans are the card's while it swipes,
   declared by `touch-action: pan-y pinch-zoom` on the card and again on its body and everything in
-  it, since a scroll container does not honor a restriction it only inherits. List lanes and a
-  crammed grid that scroll sideways keep native touch behavior. The pager can take the first
+  it, since a scroll container does not honor a restriction it only inherits. List lanes and
+  crammed Columns or Grid that scroll sideways keep native touch behavior. The pager can take the first
   clear outward move of a new contact only when all horizontal scroll owners below the card
   were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A scroll
   container whose days fit counts as resting at both edges. A contact that starts away from an

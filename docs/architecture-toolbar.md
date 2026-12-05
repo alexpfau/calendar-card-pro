@@ -84,7 +84,7 @@ the configuration.
 - **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
   finger came from; one the arrows, Home or the picker asked for slides in the shorter
   `UI.STEP_ARRIVAL_OFFSET` (`_slidePage`), from the inline end going forward in time and the
-  inline start going back, a crammed grid that takes no swipe included. Either starts at
+  inline start going back, crammed days that take no swipe included. Either starts at
   `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
   (`_syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
   opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's

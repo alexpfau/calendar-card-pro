@@ -542,8 +542,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:narrow_fit E CG',
       'layout:column.min_days_to_show W C',
       'layout:time_grid.min_days_to_show W G',
-      'layout:column.min_days_fallback W C',
-      'layout:time_grid.min_days_fallback W G',
       'layout:column.min_day_width A C',
       'layout:time_grid.min_day_width A G',
       'layout:min_lane_width A SLG',
@@ -808,14 +806,15 @@ describe('the page registry places every built field exactly once', () => {
     // card's (backlog item 608), the Day Line and the To-dos page's, Text & Spacing's eight among
     // them (backlog item 605), and a list's page's eleven: its name, its Linked Calendar, its color, its
     // label's five (as a calendar's, less Image Size), Show on Calendar Days, its Lane and its
-    // conditions (backlog item 671). Then Minute Steps, on Taps & Refresh (issue #1123).
+    // conditions (backlog item 671). Then Minute Steps, on Taps & Refresh (issue #1123). Then
+    // Columns' and Grid's Below That left, which When Too Narrow writes alone (backlog item 663).
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(302);
-    expect(PLACED).toHaveLength(302);
+    expect(BUILT.size).toBe(300);
+    expect(PLACED).toHaveLength(300);
   });
 
   it('has no field built but unplaced', () => {
@@ -1031,7 +1030,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(28);
+    expect(modes).toHaveLength(26);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

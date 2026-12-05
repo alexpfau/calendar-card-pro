@@ -481,7 +481,9 @@ function buildWeekRows(
  * Render grouped events as side-by-side day columns.
  *
  * Tracks use `minmax(0, 1fr)` so long titles wrap instead of forcing the grid wider
- * than the card. Every item is placed explicitly because auto-placement would move
+ * than the card, except while the card holds its days below `min_day_width` under `cramp`:
+ * each then keeps that width and the events area scrolls sideways (`days-scroll` on the card,
+ * backlog item 663). Every item is placed explicitly because auto-placement would move
  * day columns when separator overlays claim the same grid row.
  *
  * @param days - Days to render, already grouped and sorted
@@ -494,6 +496,8 @@ function buildWeekRows(
  *   on a day adds nothing
  * @param heads - The lanes drawn (`lanes`): a track at the start naming each, and a row per lane
  *   across the days; none for the plain columns
+ * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
+ *   fit
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -505,8 +509,25 @@ export function renderColumnGroupedEvents(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  scrollDayPx = 0,
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
+  const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
+  // While the days scroll under the lane names, the corner over the band at the names' start,
+  // which a press on must not reach the day it covers, as a press on a name must not (backlog
+  // item 663).
+  // Drawn among the day rules, in their binding, so a card whose days fit has the DOM it had.
+  const corners =
+    scrollDayPx > 0 && heads.length > 0
+      ? (['week', 'head'] as const).map(
+          (row) =>
+            html`<span
+              class="lane-corner lane-corner-${row}"
+              aria-hidden="true"
+              .calendarCardDaySlot=${Activation.OFF_DAYS}
+            ></span>`,
+        )
+      : [];
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
@@ -526,8 +547,8 @@ export function renderColumnGroupedEvents(
       class=${lanes ? 'column-grid with-lanes' : 'column-grid'}
       style=${styleMap({
         gridTemplateColumns: lanes
-          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, minmax(0, 1fr))`
-          : `repeat(${days.length}, minmax(0, 1fr))`,
+          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, ${dayTrack})`
+          : `repeat(${days.length}, ${dayTrack})`,
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
@@ -573,7 +594,9 @@ export function renderColumnGroupedEvents(
           heads,
         ),
       )}
-      ${separators}${heads.map((head, index) => LaneRender.renderLaneHeader(head, index, 3 + index))}
+      ${[...corners, ...separators]}${heads.map((head, index) =>
+        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.OFF_DAYS),
+      )}
     </div>
   `;
 }

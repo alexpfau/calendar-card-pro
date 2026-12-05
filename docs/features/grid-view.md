@@ -866,11 +866,12 @@ time_grid:
   becomes a one-day view of today, with its now line.
 - `min_days_fallback` decides what happens when even `min_days_to_show` does not fit:
   - `list`, the default, switches to the list layout.
-  - `cramp` keeps the grid and lets the columns become narrower than `min_day_width`. At extreme
-    widths each day keeps a `2rem` floor and the grid scrolls sideways rather than collapsing
-    days to nothing; the axis and day gaps keep their sizes. A touch swipe scrolls the days, and
-    a fresh swipe past a settled scroll edge [turns the page](/features/header-toolbar#paging-through-dates).
-    If the days fit without sideways scrolling, swipe either way to page. The arrows still page.
+  - `cramp` keeps the grid: each day keeps `min_day_width`, or what its
+    [lanes](/features/lanes#how-narrow-a-lane-may-be) need where that is more, and the days
+    scroll sideways while the hours stay at the start. A touch swipe scrolls the days, and a
+    fresh swipe past a settled scroll edge
+    [turns the page](/features/header-toolbar#paging-through-dates). If the days fit without
+    sideways scrolling, swipe either way to page. The arrows still page.
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
@@ -879,8 +880,9 @@ time_grid:
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as
 [column view's](/features/column-view#setting-it-in-the-visual-editor). Grid's **Keep the days,
-narrower** also writes `min_days_to_show` at the number of days shown, since Grid would otherwise
-drop days down to one before narrowing them.
+scroll sideways** also writes `min_days_to_show` at the number of days shown, since Grid would
+otherwise drop days down to one before scrolling them, unless a lower **Down To** is already set,
+which stays.
 
 ::: warning Dropped Days Are Not Marked
 The card does not draw a marker saying days before or after the visible ones were hidden. If
@@ -893,7 +895,7 @@ time_grid:
   min_days_fallback: cramp
 ```
 
-`cramp` alone still sheds days down to one before it narrows them.
+`cramp` alone still sheds days down to one before it scrolls them.
 :::
 
 ::: details Which Days Stay & How Wide a Card Must Be

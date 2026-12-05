@@ -975,7 +975,38 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config),
     ...(config.column ?? {}),
+    ...shownFloor(config, config.column, 'column'),
   };
+}
+
+/**
+ * Down To as the card reads it, where the stored floor is a number the card clamps, quoted or
+ * not: above the day count, below one or fractional. Down To's selector stops at the day count, so a stored
+ * `5` on three days would show past its own end, where the card holds three. Only what the form
+ * shows: the YAML keeps the line until the field is edited (backlog item 663).
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param block - The layout's block as stored
+ * @param view - Columns or Grid
+ * @returns The floor to show over the stored one, or nothing to change
+ */
+function shownFloor(
+  config: Readonly<Types.Config>,
+  block: unknown,
+  view: 'column' | 'grid',
+): { min_days_to_show?: number } {
+  if (!Helpers.isConfigBlock(block)) return {};
+  const stored = (block as Record<string, unknown>).min_days_to_show;
+  // A quoted number is read as the card reads it; any other text is left as written.
+  const parsed =
+    typeof stored === 'number'
+      ? stored
+      : typeof stored === 'string' && stored.trim() !== ''
+        ? Number(stored)
+        : NaN;
+  if (!Number.isFinite(parsed)) return {};
+  const resolved = ViewConfig.resolveMinDaysToShow(config as Types.Config, view);
+  return parsed === resolved ? {} : { min_days_to_show: resolved };
 }
 
 /**
@@ -1000,6 +1031,7 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config, 'grid'),
     ...(config.time_grid ?? {}),
+    ...shownFloor(config, config.time_grid, 'grid'),
   };
 }
 

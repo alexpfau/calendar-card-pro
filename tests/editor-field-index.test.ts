@@ -139,7 +139,9 @@ describe('field ids', () => {
     // To-dos view is offered (backlog item 464). Then the full-size card's Sidebar Button (backlog
     // item 608). Then the To-dos page's Text & Spacing, its eight (backlog item 605). Then the line
     // between two lanes: Lane Rule Width and Lane Rule Color. Then Taps & Refresh's Minute Steps.
-    expect(EVERY_FIELD.size).toBe(290);
+    // Then Columns' and Grid's Below That leave, When Too Narrow writing it alone (backlog item
+    // 663).
+    expect(EVERY_FIELD.size).toBe(288);
   });
 
   it('do not depend on the editor language', () => {

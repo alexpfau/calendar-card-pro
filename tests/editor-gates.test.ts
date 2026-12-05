@@ -111,7 +111,6 @@ const COLUMN_ONLY = [
   'day_header:column.day_header_separator_color',
   'layout:column.min_day_width',
   'layout:column.min_days_to_show',
-  'layout:column.min_days_fallback',
 ];
 
 /** Offered only in Grid. */
@@ -121,7 +120,6 @@ const GRID_ONLY = [
   'day_header:time_grid.day_header_separator_color',
   'layout:time_grid.min_day_width',
   'layout:time_grid.min_days_to_show',
-  'layout:time_grid.min_days_fallback',
   'separators:day_spacing',
   'separators:time_grid.hour_line_width',
   'separators:time_grid.hour_line_color',
@@ -427,7 +425,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   max_height: ['none', '300px'],
   card_height: ['auto', '300px'],
   card_max_height: ['none', '300px'],
-  // When Too Narrow's two options, each preset's combination and Custom's among them.
+  // When Too Narrow's two options, each preset's combination and Down To's below the days among them.
   min_days_fallback: [undefined, 'list', 'cramp'],
   min_days_to_show: [undefined, 1, 2, 3, 7],
   language: [undefined, 'de'],
@@ -1017,12 +1015,13 @@ describe('the universe', () => {
     // the full-size card's Sidebar Button (backlog item 608). Then every workspace gained the To-dos
     // page's Text & Spacing, its eight (backlog item 605). Then List, Columns and All Layouts
     // gained Lane Rule Width and Lane Rule Color, the line between two lanes. Then every workspace
-    // gained Minute Steps (issue #1123).
+    // gained Minute Steps (issue #1123). Then Columns and Grid lost Below That, which When Too
+    // Narrow's choice now writes alone (backlog item 663).
     expect(sizes).toEqual({
       shared: { card: 174, calendar: 38 },
       list: { card: 205, calendar: 39 },
-      column: { card: 197, calendar: 38 },
-      grid: { card: 194, calendar: 37 },
+      column: { card: 196, calendar: 38 },
+      grid: { card: 193, calendar: 37 },
       month: { card: 138, calendar: 31 },
     });
   });
@@ -1416,12 +1415,7 @@ describe('the gate table', () => {
       fewer_days: {
         kind: 'mode-value',
         fields: ['layout:column.min_days_to_show', 'layout:time_grid.min_days_to_show'],
-        requires: [p('layout:narrow_fit', 'fewer', ['fewer', 'custom'])],
-      },
-      custom_fit: {
-        kind: 'mode-value',
-        fields: ['layout:column.min_days_fallback', 'layout:time_grid.min_days_fallback'],
-        requires: [p('layout:narrow_fit', 'custom', ['custom'])],
+        requires: [p('layout:narrow_fit', 'fewer', ['fewer', 'cramp'])],
       },
       min_lane_width: {
         kind: 'gate',

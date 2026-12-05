@@ -205,6 +205,10 @@ export const TODO_TARGET_CLASS = 'todo-target';
  *   event is all-day.
  * - `covered`: an event, or a grid `+N` block standing for several. It covers the day
  *   beneath it, so a press on it never adds there.
+ * - `off`: what names the days rather than being one, standing over them while they scroll
+ *   sideways under it: Columns' lane names and the corner over the band (backlog item 663). It
+ *   ends the walk even where events are walked past, so neither a day tap nor the card's own
+ *   `add-event` reaches the day scrolled beneath.
  * - `rows`: a narrow month's Day List rows, the gaps between them and the room under them
  *   included. It covers the day as an event does, and where a tap on the day runs something, a
  *   press that starts there and misses every row runs nothing at all, not even the card's tap
@@ -234,7 +238,8 @@ export type DaySlot =
       readonly allDay?: boolean;
     }
   | { readonly kind: 'covered' }
-  | { readonly kind: 'rows' };
+  | { readonly kind: 'rows' }
+  | { readonly kind: 'off' };
 
 /** A rendered element that may carry a day slot. */
 export interface DaySlotElement extends Element {
@@ -243,6 +248,9 @@ export interface DaySlotElement extends Element {
 
 /** The slot every event and `+N` block carries. */
 export const COVERED: DaySlot = Object.freeze({ kind: 'covered' });
+
+/** The slot of what names the days, standing over them (`off`). */
+export const OFF_DAYS: DaySlot = Object.freeze({ kind: 'off' });
 
 /** The slot of a narrow month's Day List rows (`rows`). */
 export const ROWS: DaySlot = Object.freeze({ kind: 'rows' });
@@ -452,6 +460,7 @@ export function findDayHit(
   for (const node of path) {
     if (node === boundary) return undefined;
     const slot = daySlotOn(node);
+    if (slot?.kind === 'off') return undefined;
     if (
       !throughEvents &&
       (slot?.kind === 'covered' || slot?.kind === 'rows' || tapTargetOn(node))

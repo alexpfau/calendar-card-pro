@@ -397,6 +397,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.content-container': 'the scroller, whose rows keep their own padding',
   'ha-card.lanes-scroll .content-container':
     'the scroller again, taking a list’s lanes sideways, whose rows keep their own padding',
+  'ha-card.days-scroll .content-container':
+    'the scroller again, taking crammed day columns sideways, whose days keep their own padding',
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],

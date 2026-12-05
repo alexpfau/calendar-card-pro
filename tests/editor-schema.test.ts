@@ -1496,14 +1496,14 @@ describe('editor: the width table', () => {
     expect(describeColumnLayoutBands(config).bands[0].minWidthPx).toBe(668);
   });
 
-  it('names the cramped fallback when that is what the card would do', () => {
+  it('names the sideways scroll when that is what the card would do', () => {
     const config = columnConfig({
       days_to_show: 3,
       column: { min_days_to_show: 2, min_days_fallback: 'cramp' },
     });
 
     const rows = widthTableRows(ctx(config));
-    expect(rows[rows.length - 1].layout).toMatch(/narrower than the minimum/);
+    expect(rows[rows.length - 1].layout).toBe('2 columns, scrolling sideways');
   });
 
   it('says "1 column" rather than "1 columns"', () => {
@@ -2070,7 +2070,7 @@ describe('editor: the panel set', () => {
     const configs = [
       buildConfig({ view: 'column' }),
       buildConfig({ view: 'grid' }),
-      // Below That is built only while When Too Narrow is Custom.
+      // Down To under When Too Narrow's scrolling, for both layouts.
       buildConfig({
         view: 'column',
         column: { min_days_fallback: 'cramp', min_days_to_show: 2 },
@@ -2107,6 +2107,11 @@ describe('editor: the panel set', () => {
       }
     }
 
+    // `min_days_fallback` has no control of its own since backlog item 663: When Too Narrow
+    // (`narrow_fit`) writes it with its choice, so a layout's page offers it through that.
+    for (const block of ['column', 'time_grid']) {
+      if (offered.has('narrow_fit')) offered.add(`${block}.min_days_fallback`);
+    }
     expect(expected.filter((name) => !offered.has(name))).toEqual([]);
   });
 
@@ -5127,7 +5132,9 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // editor spells `none` because a dropdown cannot offer an absent value.
     show_week_numbers: { field: 'week_number_mode', editorOnly: ['none'] },
     position: { field: 'position' },
-    min_days_fallback: { field: 'min_days_fallback' },
+    // Written by When Too Narrow, which offers both values by name and Show Fewer Days besides,
+    // the default that leaves the option unset (backlog item 663).
+    min_days_fallback: { field: 'narrow_fit', editorOnly: ['fewer'] },
     overlap_layout: { field: 'overlap_layout' },
     // Card-level and per-calendar share the field name. The per-calendar dropdown adds
     // `inherit`, which is the absent key rather than a mode of its own, so the card-level

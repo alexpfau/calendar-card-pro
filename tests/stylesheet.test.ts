@@ -4698,3 +4698,53 @@ describe("the control for the card's tap", () => {
     expect(declared('ha-card:focus-visible', 'outline')).not.toBe('');
   });
 });
+
+describe('days that scroll sideways (backlog item 663)', () => {
+  it('scrolls crammed days in the events area, each grid as wide as its tracks', () => {
+    // One scroller for Columns and Grid, which keeps the pinned rows pinned; a grid only as wide
+    // as the area would carry a sticky name or axis away with it.
+    expect(declared('ha-card.days-scroll .content-container', 'overflow-x')).toBe('auto');
+    for (const grid of [
+      'ha-card.days-scroll .column-grid',
+      'ha-card.days-scroll .grid-container',
+    ]) {
+      expect(declared(grid, 'min-width'), grid).toBe('min-content');
+    }
+    expect(declared('ha-card.days-scroll .grid-container', 'margin-inline')).toBe('0');
+  });
+
+  it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
+    const z = (selector: string) => Number(declared(selector, 'z-index'));
+    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
+    const corner = '.column-grid.with-lanes > .lane-corner';
+    const axis = 'ha-card.days-scroll .grid-container > .grid-axis';
+    for (const selector of [lane, corner, axis]) {
+      expect(declared(selector, 'position'), selector).toBe('sticky');
+      expect(declared(selector, 'inset-inline-start'), selector).toBe('0');
+    }
+    expect(declared(lane, 'align-self')).toBe('stretch');
+    // Columns: names under the lines between lanes, under the pinned headers, under the corner.
+    const rule = z('ha-card.days-scroll .column-grid.with-lanes > .lane-rule');
+    const header = z(
+      'ha-card.days-scroll .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header',
+    );
+    expect(z(lane)).toBeLessThan(rule);
+    expect(rule).toBeLessThan(header);
+    expect(header).toBeLessThan(z(corner));
+    // Grid: the axis over the body's closing rule, under the pinned band, under the pinned head.
+    const band = z('ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned]');
+    expect(z('.grid-boundary')).toBeLessThan(z(axis));
+    expect(z(axis)).toBeLessThan(band);
+    expect(band).toBeLessThan(z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'));
+    // The grid's corners, drawn only over an axis, take a press, which reaches no day: the rows
+    // they are drawn on carry none. They meet rather than overlap, the head's rows and the band's.
+    const head = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before';
+    const bandCorner = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before';
+    for (const selector of [head, bandCorner]) {
+      expect(declared(selector, 'pointer-events'), selector).toBe('auto');
+      expect(declared(selector, 'position'), selector).toBe('sticky');
+    }
+    expect(declared(head, 'grid-row')).toBe('1 / -1');
+    expect(declared(bandCorner, 'grid-row')).toBe('3');
+  });
+});
