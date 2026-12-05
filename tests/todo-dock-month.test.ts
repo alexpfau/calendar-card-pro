@@ -243,7 +243,9 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       const root = card.shadowRoot!.cloneNode(true) as ShadowRoot;
       // These switches suppress interactions while editing, not visible or labeled content.
       root.querySelector('ha-card')!.classList.remove('swipe-paging');
-      root.querySelector('.todo-sidebar > .todo-surface')?.removeAttribute('inert');
+      const sidebar = root.querySelector('.todo-sidebar > .todo-surface');
+      sidebar?.removeAttribute('inert');
+      sidebar?.classList.remove('swipe-modes');
       return root.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><');
     };
     for (const [view, docked] of [
@@ -260,8 +262,12 @@ describe('Month beside the sidebar (backlog item 607)', () => {
         if (docked) expect($(card, '.todo-sidebar')!.textContent).toContain('Buy milk');
       }
       if (docked) {
-        expect($(dashboard, '.todo-sidebar > .todo-surface')!.hasAttribute('inert')).toBe(false);
-        expect($(preview, '.todo-sidebar > .todo-surface')!.hasAttribute('inert')).toBe(true);
+        const dashboardSidebar = $(dashboard, '.todo-sidebar > .todo-surface')!;
+        const previewSidebar = $(preview, '.todo-sidebar > .todo-surface')!;
+        expect(dashboardSidebar.hasAttribute('inert')).toBe(false);
+        expect(previewSidebar.hasAttribute('inert')).toBe(true);
+        expect(dashboardSidebar.classList.contains('swipe-modes')).toBe(true);
+        expect(previewSidebar.classList.contains('swipe-modes')).toBe(false);
       }
       expect(markup(preview)).toBe(markup(dashboard));
     }

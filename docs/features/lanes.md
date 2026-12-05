@@ -261,7 +261,8 @@ time_grid:
 - **List view**, `112` by default, which keeps a time range such as 12:00 - 13:30 on one line
   beside its clock: where the lanes no longer fit side by side, they scroll
   sideways under the dates, which stay where they are, and a fade at the edge says more lanes
-  follow. A swipe then scrolls the lanes rather than turning the page. With
+  follow. Swipes scroll the lanes. Once scrolling settles at an edge, a fresh swipe past that
+  edge [turns the page](/features/header-toolbar#paging-through-dates). With
   `lanes_fallback: list` the card draws the plain list instead, until it is wide enough again.
 - **Grid view**, `40` by default: a day drawing lanes needs `min_lane_width` for each of them, or
   its own [`min_day_width`](/features/grid-view#fitting-narrow-cards) where that is wider. A card

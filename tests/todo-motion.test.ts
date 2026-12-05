@@ -19,6 +19,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { TODO_GRACE_MS } from '../src/todos/checkoff';
+import { HOLD_MS } from '../src/todos/drag';
 import {
   GLIDE_DELAY_MS,
   GLIDE_EASING,
@@ -237,6 +238,28 @@ const pointer = () =>
 
 /** The keyboard's click, which counts none. */
 const keyboard = () => new PointerEvent('click', { detail: 0 });
+
+function contact(
+  target: Element,
+  type: string,
+  x: number,
+  y: number,
+  options: PointerEventInit = {},
+): boolean {
+  return target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 7,
+      clientX: x,
+      clientY: y,
+      ...options,
+    }),
+  );
+}
 
 /** Presses with a pointer: a finger, a pen or a mouse. */
 async function tap(card: Card, selector: string): Promise<void> {
@@ -639,6 +662,102 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     reduce = true;
     await press(card, '.todo-sb-segment[data-mode="lists"]');
     expect(played).toEqual([]);
+    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('switches sidebar modes by touch without turning the calendar or deriving a row click', async () => {
+    const card = await mount(home(), {
+      toolbar: { show: true, navigation: true },
+      todos: { sidebar: 'open' },
+    });
+    const day = () => $(card, '.toolbar-heading')?.textContent;
+    const before = day();
+    const opened = dialogs(card);
+    const source = $(card, '.todo-sb .todo-body')!;
+    played.length = 0;
+    contact(source, 'pointerdown', 100, 100);
+    contact(source, 'pointermove', 120, 103);
+    contact(source, 'pointerup', 171, 106);
+    expect(contact(source, 'click', 171, 106, { detail: 1 })).toBe(false);
+    await settle([card]);
+    expectArrival($(card, '.todo-sb-scroll'), -20);
+    expect(day()).toBe(before);
+    expect(opened).toEqual([]);
+
+    $(card, '.todo-sb-mode')!.style.direction = 'rtl';
+    const today = $(card, '.todo-sb-scroll')!;
+    played.length = 0;
+    contact(today, 'pointerdown', 100, 100);
+    contact(today, 'pointermove', 120, 102);
+    contact(today, 'pointerup', 170, 106);
+    await settle([card]);
+    expectArrival($(card, '.todo-sb-scroll'), -20);
+    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('does not turn a vertical, reversed, canceled, or multi-touch gesture into a mode switch', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'open' } });
+    const surface = $(card, '.todo-sb-scroll')!;
+    played.length = 0;
+    for (const [x, y] of [
+      [103, 125],
+      [85, 100],
+    ]) {
+      contact(surface, 'pointerdown', 100, 100);
+      expect(contact(surface, 'pointermove', x, y)).toBe(true);
+      contact(surface, 'pointerup', 170, 105);
+    }
+    contact(surface, 'pointerdown', 100, 100);
+    contact(surface, 'pointermove', 120, 103);
+    contact(surface, 'pointercancel', 170, 105);
+
+    contact(surface, 'pointerdown', 100, 100);
+    contact(surface, 'pointermove', 120, 103);
+    contact(surface, 'pointerdown', 150, 100, { pointerId: 8, isPrimary: false });
+    contact(surface, 'pointerup', 150, 100, { pointerId: 8, isPrimary: false });
+    contact(surface, 'pointerup', 170, 105);
+    await settle([card]);
+    expect(played).toEqual([]);
+    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('accepts a new primary swipe after a release was lost', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'open' } });
+    const surface = $(card, '.todo-sb-scroll')!;
+    contact(surface, 'pointerdown', 100, 100);
+    contact(surface, 'pointerdown', 105, 100, { pointerId: 8 });
+    contact(surface, 'pointermove', 135, 101, { pointerId: 8 });
+    contact(surface, 'pointerup', 170, 102, { pointerId: 8 });
+    await settle([card]);
+    expect($(card, '.todo-sb-segment[data-mode="today"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('gives a lifted sidebar row priority over a swipe in the same direction', async () => {
+    const at = home();
+    const card = await mount(at, { todos: { sidebar: 'open', sidebar_min_rows: 3 } });
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants', { due: '2026-11-19' }),
+      pushed('d1', 'Dust the shelves'),
+      pushed('d2', 'Sweep the hall'),
+    ]);
+    await settle([card]);
+    const source = row(card, 'd1')!.querySelector('.todo-body')!;
+    const surface = $(card, '.todo-sb')!;
+    contact(source, 'pointerdown', 100, 100);
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect(surface.hasAttribute('data-drag')).toBe(true);
+    contact(source, 'pointermove', 120, 102);
+    contact(source, 'pointerup', 170, 105);
+    await settle([card]);
+    expect(surface.hasAttribute('data-drag')).toBe(false);
     expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
       'true',
     );

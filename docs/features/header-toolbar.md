@@ -136,9 +136,11 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   a swipe. With reduced motion turned on in the device's settings, the page changes without any
   movement.
 - Swiping is left alone at the very edge of the screen, where the browser and the Home Assistant
-  app have swipes of their own. A grid or a column card whose days
-  [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards) holds wider than the card
-  scrolls sideways under the finger instead, and pages with the arrows only.
+  app have swipes of their own. [List lanes](/features/lanes#how-narrow-a-lane-may-be), and a grid
+  or a column card whose days [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards)
+  holds wider than the card, scroll sideways and keep scrolling until the end. Once the scroll
+  settles, start a new finger swipe past that same edge to turn the page. The swipe that reaches
+  the edge never turns the page.
 - The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
   the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
