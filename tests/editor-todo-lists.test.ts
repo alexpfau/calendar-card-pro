@@ -567,6 +567,31 @@ describe('a list’s page', () => {
     expect(control(editor, 'todo-list-remove')?.textContent?.trim()).toBe('Remove Chores');
   });
 
+  it('names Calendar once, in its heading, and its picker by the group around it', async () => {
+    // Home Assistant's entity picker draws its label on a line of its own above the field, under
+    // the setting's head row, which already says Calendar.
+    const editor = await mountEditor(
+      card({ todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.anna' }] }),
+      { hass: hass() },
+    );
+    await press(editor, 'todo-row:0');
+    const wrapper = editor.shadowRoot!.querySelector<HTMLElement>(
+      '[data-field="todo_list:link_calendar"]',
+    )!;
+    const form = wrapper.querySelector('ha-form') as HTMLElement & {
+      schema: Array<{ name: string }>;
+      computeLabel: (node: { name: string }, data?: unknown) => string;
+    };
+    const node = form.schema.find((each) => each.name === 'link_calendar')!;
+    expect(form.computeLabel(node)).toBe('');
+    expect(
+      editor.shadowRoot!.querySelector('[data-setting="todo_list:link_calendar"] .setting-label')
+        ?.textContent,
+    ).toBe('Calendar');
+    expect(wrapper.getAttribute('role')).toBe('group');
+    expect(wrapper.getAttribute('aria-label')).toMatch(/^Calendar\b/);
+  });
+
   it('writes its own entry by key, keeping what the YAML holds unchanged', async () => {
     const editor = await mountEditor(
       card({

@@ -2014,11 +2014,13 @@ export class EventPopover extends Shell.PopoverShell {
       overflow: hidden;
       field-sizing: content;
     }
+    /* A prompt, a label and a tag are words that step back: the shell's --dim-text, which holds
+       4.5:1 on a field (popover-shell.ts). */
     .title::placeholder,
     input::placeholder,
     textarea::placeholder,
     .dim {
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .badge {
       align-self: flex-start;
@@ -2026,7 +2028,7 @@ export class EventPopover extends Shell.PopoverShell {
       border-radius: 10px;
       border: 1px solid var(--pop-edge);
       font-size: 12px;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .when {
       font-weight: 600;
@@ -2049,7 +2051,7 @@ export class EventPopover extends Shell.PopoverShell {
       font-size: 14px;
     }
     .key {
-      color: var(--dim);
+      color: var(--dim-text);
       text-align: end;
     }
     .fields {

@@ -2974,6 +2974,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param ctx - Schema context
    * @param words - Its state words
    * @param withHelper - Whether its own helper applies to the value it holds
+   * @param headed - Whether its setting's head row names it above the control
    * @returns The two callbacks
    */
   private _fieldText(
@@ -2982,6 +2983,7 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
     words?: string,
     withHelper = true,
+    headed = false,
   ) {
     const place = Shown.wordsPlace(field.node);
     const yaml = this._prefs.yaml
@@ -2999,18 +3001,32 @@ export class CalendarCardProEditor extends LitElement {
       words && place === 'label'
         ? `${fieldLabel(field, ctx.language)}${Summary.SUMMARY_SEPARATOR}${words}`
         : undefined;
-    return this._keep(`${slot}.text`, [ctx.language, label, helper, field.labelPath], () => ({
-      group:
-        label !== undefined && Shown.wordsInGroup(field.node)
-          ? label
-          : fieldLabel(field, ctx.language),
-      label: (node: HaFormSchema, _data?: unknown, options?: { path?: string[] }): string =>
-        label !== undefined && node.name === field.node.name && 'selector' in node
-          ? label
-          : EditorLocalize.computeLabel(ctx.language, node, field.labelPath ?? options?.path ?? []),
-      helper: (node: HaFormSchema): string | undefined =>
-        node.name === field.node.name && 'selector' in node ? helper : undefined,
-    }));
+    return this._keep(
+      `${slot}.text`,
+      [ctx.language, label, helper, field.labelPath, headed],
+      () => ({
+        group:
+          label !== undefined && Shown.wordsInGroup(field.node)
+            ? label
+            : fieldLabel(field, ctx.language),
+        // Home Assistant's entity picker draws its label on a line of its own above the field, so
+        // under a head row that already names the setting it read twice ("Calendar", "Calendar").
+        // There it is drawn without one: the field's wrapper, a group named for the setting, names
+        // the control for assistive technology, and the picker says what it holds.
+        label: (node: HaFormSchema, _data?: unknown, options?: { path?: string[] }): string =>
+          headed && node.name === field.node.name && 'selector' in node && 'entity' in node.selector
+            ? ''
+            : label !== undefined && node.name === field.node.name && 'selector' in node
+              ? label
+              : EditorLocalize.computeLabel(
+                  ctx.language,
+                  node,
+                  field.labelPath ?? options?.path ?? [],
+                ),
+        helper: (node: HaFormSchema): string | undefined =>
+          node.name === field.node.name && 'selector' in node ? helper : undefined,
+      }),
+    );
   }
 
   /**
@@ -3686,7 +3702,14 @@ export class CalendarCardProEditor extends LitElement {
       schema,
       data,
     };
-    const text = this._fieldText(slot, field, ctx, show?.words, show?.describedBy === undefined);
+    const text = this._fieldText(
+      slot,
+      field,
+      ctx,
+      show?.words,
+      show?.describedBy === undefined,
+      show?.head !== undefined,
+    );
     // Focus goes to a field's wrapper, never into its form.
     const wrapper = html`<div
       class="field"
@@ -10688,6 +10711,7 @@ export class CalendarCardProEditor extends LitElement {
       show?.words,
       // Behind the setting's ⓘ where its head draws one; else only for the value it explains.
       show?.describedBy === undefined && Entities.showsHelper(name, data),
+      show?.head !== undefined,
     );
     const schema = this._intern(slot, this._yamlSchema(field, data, ctx));
     // The field's own projection of the entry's data, as a card field gets, so a write to one
@@ -11947,6 +11971,7 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       show?.words,
       show?.describedBy === undefined && Entities.showsHelper(parseFieldId(field.id).name, data),
+      show?.head !== undefined,
     );
     // Calendar offers the card's own calendars, since a link to any other links nothing (backlog
     // item 548): kept while they stay the same, so the picker updates only when they change.

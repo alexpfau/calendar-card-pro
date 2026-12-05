@@ -683,6 +683,41 @@ describe('theming.md card-mod selectors', () => {
         );
         collect(container);
       }
+      // A past line's time on a tinted day, and in a color the card sets, is marked so it fades
+      // differently (RV3 20); neither is drawn without a past line on a tinted day or a
+      // time_color. Today's tint on, so today's lines that ended before the frozen 10:00 are on it.
+      const marked = ViewConfig.resolveEffectiveConfig(
+        buildConfig({
+          ...base,
+          view: 'month',
+          first_day_of_week: 'monday',
+          time_color: 'rgb(1, 2, 3)',
+          month: { today_background_color: 'rgb(4, 5, 6)' },
+        } as Partial<Types.Config>),
+        'month',
+      );
+      const container = document.createElement('div');
+      litRender(
+        MonthRender.renderMonthGroupedEvents(
+          EventUtils.groupEventsByDay(
+            events,
+            { ...marked, start_date: '2026-06-01', days_to_show: ViewConfig.MONTH_DAYS },
+            false,
+            'en',
+            'month',
+          ),
+          rowsStart,
+          marked,
+          'en',
+          4,
+          null,
+          true,
+          { more: noop },
+        ),
+        container,
+      );
+      expect(container.querySelector('.month-line.on-tint.own-time-color')).not.toBeNull();
+      collect(container);
     }
     // The card around the days: its header with a toolbar holding both controls, and the
     // notice naming a calendar that failed to load. Rendered once per view, because the

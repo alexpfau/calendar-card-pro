@@ -27,6 +27,7 @@ export default css`
      Home Assistant draws are put back on the page's value, and what they hold inherits that. */
   :host {
     --calendar-card-editor-focus-ring: var(--primary-text-color);
+    --calendar-card-editor-accent-ink: var(--primary-text-color);
   }
 
   * {
@@ -44,6 +45,35 @@ export default css`
         in oklab,
         var(--primary-color) 50%,
         var(--primary-text-color)
+      );
+      --calendar-card-editor-accent-ink: color-mix(
+        in oklab,
+        var(--primary-color) 40%,
+        var(--primary-text-color)
+      );
+    }
+  }
+
+  /* Every word the editor writes in the theme's primary, and every icon in it that rests on a gray
+     or on the primary's own tint, in one ink: the card's event ink with the primary as its source,
+     as the filter menu's Show All and Hide All take it (the card's "The ink an accent-colored event
+     writes its text in"). The primary itself is no text color: Home Assistant's measures 3.26:1 on
+     the light card and about 2.7:1 on its own 18% tint, where a word wants 4.5:1. Mixed toward the
+     text color, the same declaration darkens it on a light theme and lightens it on a dark one, and
+     the relative-color tier puts the chroma back, so it keeps the primary's hue. Two fifths of the
+     primary rather than the card's 45%: a word here also rests on the gray a hover lays under it,
+     where a yellow primary at 45% read 4.2:1 on the light theme. With that share it holds 4.5:1 on
+     the card, its gray and every primary tint the sheet paints, for each of Material's primaries on
+     the default themes (tests/editor-accent-ink.test.ts). Without color-mix() it is the text color
+     itself, which gives up only the hue. The primary stays where it is no text: a fill, a border,
+     a radio, a check box's accent. Gated as the card's relative
+     colors are (#731, #742). */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    :host {
+      --calendar-card-editor-accent-ink: oklab(
+        from color-mix(in oklab, var(--primary-color) 40%, var(--primary-text-color)) l
+          calc(a * 2.2) calc(b * 2.2)
       );
     }
   }
@@ -165,7 +195,7 @@ export default css`
   }
 
   .quick-setup-banner .nav-chevron {
-    fill: var(--primary-color);
+    fill: var(--calendar-card-editor-accent-ink);
   }
 
   .quick-setup-dismiss {
@@ -286,7 +316,7 @@ export default css`
   }
 
   .story-icon .icon {
-    fill: var(--primary-color);
+    fill: var(--calendar-card-editor-accent-ink);
   }
 
   .story-text,
@@ -581,7 +611,7 @@ export default css`
     background: none;
     border: none;
     border-radius: 22px;
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     cursor: pointer;
     font: inherit;
     font-size: 14px;
@@ -836,7 +866,7 @@ export default css`
   .chip-choice:has(input:checked) {
     border-color: transparent;
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.18);
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
   }
 
   .chip-choice:has(input:checked) .icon {
@@ -1179,7 +1209,7 @@ export default css`
   }
 
   .pick-button[aria-pressed='true'] {
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
@@ -1432,7 +1462,7 @@ export default css`
     align-items: center;
     gap: 4px;
     min-height: 44px;
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
@@ -1461,7 +1491,7 @@ export default css`
     padding: 0;
     border: none;
     background: none;
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     cursor: pointer;
     font: inherit;
     text-decoration: underline;
@@ -2201,7 +2231,7 @@ export default css`
   }
 
   .drag-handle[aria-pressed='true'] {
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
   }
 
   /* --- Chips and the toolbar ------------------------------------
@@ -2238,7 +2268,7 @@ export default css`
   .chip[aria-pressed='true'] {
     border-color: transparent;
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.18);
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
   }
 
   .chip[aria-pressed='true'] .icon {
@@ -2515,7 +2545,7 @@ export default css`
     border: none;
     border-radius: 8px;
     background: none;
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     cursor: pointer;
     font: inherit;
     font-size: 14px;
@@ -2671,7 +2701,7 @@ export default css`
 
   .result-go {
     flex-shrink: 0;
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
     font-size: 14px;
   }
 
@@ -2721,7 +2751,7 @@ export default css`
   }
 
   .wizard-badge .icon {
-    fill: var(--primary-color);
+    fill: var(--calendar-card-editor-accent-ink);
   }
 
   .wizard-titles {
@@ -3085,7 +3115,7 @@ export default css`
 
   .color-check {
     margin-inline-start: auto;
-    fill: var(--primary-color);
+    fill: var(--calendar-card-editor-accent-ink);
   }
 
   .color-mark {
@@ -3288,8 +3318,9 @@ export default css`
 
   /* A link has no fill to deepen, so a press thickens its underline and lays a faint wash under
      it. Its opacity stays whole, which keeps the text and the focus ring where their contrast was
-     measured, and the wash is the weakest that still reads: the primary color on a dark dialog
-     surface stays above 4.5:1 under it, where a 14% wash took it below. */
+     measured, and the wash is the weakest that still reads. It was picked for the primary itself,
+     which on a dark dialog surface stayed above 4.5:1 under it where a 14% wash took it below; the
+     accent ink the links now take holds 4.5:1 under either. */
   .docs-link:active,
   .link:active {
     border-radius: 4px;
@@ -3302,7 +3333,7 @@ export default css`
      ⓘ and the target button answer for themselves. */
   .setting-info:active,
   .setting-target:active {
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
