@@ -319,7 +319,7 @@ describe('requests in flight', () => {
     });
   });
 
-  it('keeps the reload joinable when the request it replaced settles first', async () => {
+  it('keeps the reload joinable and able to cache when the request it replaced settles first', async () => {
     const { hass, calls } = manualHass();
     const config = buildConfig({ entities: ['calendar.anna'], days_to_show: 3 });
 
@@ -331,6 +331,7 @@ describe('requests in flight', () => {
     // The replaced request settling must not unregister the reload.
     calls[0].resolve([event('Before the write')]);
     await older;
+    expect(EventUtils.readEventSnapshot(hass, config, 'reload-order')).toBeNull();
     const joiner = EventUtils.fetchEventData(hass, config, 'reload-order', 'network');
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toHaveLength(2);
@@ -338,6 +339,9 @@ describe('requests in flight', () => {
     calls[1].resolve([event('After the write')]);
     expect(summaries((await joiner).events)).toEqual(['After the write']);
     await reload;
+    expect(
+      summaries(EventUtils.readEventSnapshot(hass, config, 'reload-order')?.events ?? []),
+    ).toEqual(['After the write']);
   });
 
   it('does not join a request for yesterday after midnight', async () => {
