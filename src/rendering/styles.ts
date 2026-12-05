@@ -1240,6 +1240,12 @@ export const cardStyles = css`
   /* The view switcher: segments on one track, the selected one raised out of it. The track
      is the same wash as a button, so the switcher and the add button beside it are the same
      height and the same gray. */
+  .view-switcher,
+  .view-switcher-pill {
+    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
+  }
+
   .view-switcher {
     display: inline-flex;
     align-items: center;

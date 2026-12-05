@@ -15397,6 +15397,7 @@ class CalendarCardPro extends LitElement {
       views,
       selected: this._showsTodos ? 'todos' : layout,
       layout,
+      swipeFrom: !this._showsTodos && layout !== asked ? asked : undefined,
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._isBeingEdited && !this._previewCanSwitch,

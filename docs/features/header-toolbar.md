@@ -196,6 +196,13 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **Horizontal buttons give the change a direction.** The new layout slides in from the side of
   the button you chose. That direction reverses in right-to-left layouts. A choice from the
   collapsed menu still fades in, and neither transition plays when the system asks for less motion.
+- **Swipe across the switcher** on a touchscreen to move to the next or previous offered layout,
+  including To-dos if offered. This works on the folded button too, without opening its menu.
+  When a folded layout button sits beside To-dos, swiping still follows the full order;
+  tapping the layout button from To-dos returns to the layout it shows.
+  Swiping stops at either end, and a vertical swipe still scrolls the dashboard.
+  If a layout doesn't fit, a swipe may select it while List stays on screen.
+  The next swipe continues from that layout's place in the order.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see
