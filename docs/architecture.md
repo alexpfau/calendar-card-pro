@@ -94,7 +94,7 @@ src/
 │   │   ├── calendar-list.ts      # Entries grouped by calendar, and the list's operations
 │   │   ├── split.ts              # Split This Calendar: when an entry can split, and what it writes
 │   │   ├── split-review.ts       # Where an entry's upcoming events land after a split
-│   │   ├── calendar-days.ts      # The card's week and clock rules, mirrored for Split's review
+│   │   ├── calendar-days.ts      # The card's week and clock rules, as Split's review reads them
 │   │   ├── todos.ts              # What the editor shows a card with lists, decided once
 │   │   ├── todo-list.ts          # The To-do Lists block: entries, keys and their operations
 │   │   ├── todo-yaml.ts          # What adding the first list and removing the last write
@@ -207,6 +207,7 @@ src/
     ├── content-box.ts            # A clipping text box's width without its inline room
     ├── format.ts                 # Date and text formatting
     ├── dates.ts                  # Day arithmetic: midnights, day steps, date keys, full days
+    ├── week.ts                   # The home's weekend and first weekday, from HA's settings
     ├── event-age.ts              # The `YEAR=` marker: ages and anniversary counts
     ├── text-replace.ts           # Per-calendar `replace_pattern` / `replace_with`
     ├── start-date.ts             # The `start_date` grammar, and the window it opens

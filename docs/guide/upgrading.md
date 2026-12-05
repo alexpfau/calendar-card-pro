@@ -119,6 +119,14 @@ your theme's `--primary-color`, darkened or lightened only as far as text and ri
 on the glass. Browsers that cannot clamp it that way mix it toward black or white, or fall back to
 the panel's text color. The search panel's accent follows it the same way. See [Colors From Your Theme](/features/theming#colors-from-your-theme).
 
+### This Weekend Follows Home Assistant's Weekend
+
+If you tried a v7 beta: a to-do's [**This Weekend**](/features/todos#adding-from-a-list) now picks
+from the weekend the calendar shades, which follows the country set in Home Assistant, or its
+language when no country is set. The betas took it from the card's language, so where the two
+disagree, as in an Israeli home running Home Assistant in German, it now picks another day. Set
+the country under **Settings → System → Home information** if your weekend comes out wrong.
+
 ### Going Back to v6.2
 
 v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for

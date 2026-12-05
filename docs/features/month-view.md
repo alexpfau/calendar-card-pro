@@ -464,7 +464,8 @@ In the visual editor they are **Weekend Shading** and **Today Shading** on Month
   the two.
 - **Which days are the weekend** follows the
   [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only), or
-  its language where no country is set, as in [Grid](/features/grid-view#shading-the-weekend).
+  its language where no country is set, as in [Grid](/features/grid-view#shading-the-weekend). A
+  to-do's [**This Weekend**](/features/todos#adding-from-a-list) picks from the same days.
 - **Grid shades apart**: its own two options live in `time_grid:`, so each layout keeps its own
   colors.
 

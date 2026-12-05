@@ -692,6 +692,10 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - **This Weekend** is the next day of the weekend, or today on a weekend, and **Next Week** the
   first day of next week, as the card's
   [`first_day_of_week`](/reference/configuration#week-numbers-horizontal-separators) counts weeks.
+  The weekend is the one the calendar shades: it follows the
+  [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only), or its
+  language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
+  India. The card's `language` only words the date.
 - The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
 - With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
   press on the to-do does. On a touch screen, press the to-do.
@@ -844,8 +848,9 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   while the arrows stay where they are;
   a month that switches between its wide and narrow form as it does fades the new form in as it
   slides. Switching destinations in the To-dos view brings in the whole pane, including its
-  headings and list pictures. A tile beside the selected one slides in from its side; lists
-  and choices without a horizontal position fade in place. With reduced motion on, every
+  headings and list pictures. A tile beside the selected one slides in from its side. A tile or
+  list above or below the current choice slides in from the top or bottom, respectively.
+  Choices without a relative position fade in place. With reduced motion on, every
   change happens at once instead.
 
 ::: details When a Change Does Not Save

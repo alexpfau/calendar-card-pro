@@ -426,7 +426,9 @@ the card's whole body.
   `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
   mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
   passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
-  copy is retained. Vertical menus and destinations with no horizontal neighbor fade in place.
+  copy is retained. The To-dos rail and title menu use their controls' rendered positions:
+  different rows slide vertically, and tiles in one row slide horizontally. A change with no
+  comparable controls fades in place.
 - **Motion on calendar days** (backlog item 556). The same row motion runs over the `.todo-cell`
   blocks of List, Columns and a narrow month's Day List (`calendar.ts` › `playDays`). A day's rows
   draw in the card's update, so they are noted at the end of each one (`TodoCalendar.updated`)
