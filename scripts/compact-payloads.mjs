@@ -1639,7 +1639,7 @@ function cssEdits(code, chunks, edits, pieces = []) {
   const valueBrace = () => braces > 0 || custom() || (lead === '' && !fresh);
   const inRules = () => blocks.every((kind) => kind !== 'other');
   // Whether the declaration a comma is in holds a pending substitution, a url(), an
-  // interpolation or a comment marker, read from its start to its end.
+  // interpolation, a comment marker or a NUL, read from its start to its end.
   const substitutes = () => {
     let depth = 0;
     let q = null;
@@ -1656,7 +1656,7 @@ function cssEdits(code, chunks, edits, pieces = []) {
       else if (c === ')' || c === ']') depth--;
       else if (depth <= 0 && /[;{}]/.test(c)) break;
     }
-    return /\b(?:var|env|attr|url)\(/i.test(stream.slice(segment, k));
+    return /\b(?:var|env|attr|url)\(|\0/i.test(stream.slice(segment, k));
   };
   const commaOk = () =>
     opened &&

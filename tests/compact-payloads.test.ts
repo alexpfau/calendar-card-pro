@@ -946,6 +946,11 @@ describe('template whitespace', () => {
       'const SLASH = css`/`; css`.x{}.a{--rv: a, b;color: ${SLASH}* ; */ ' +
         'if(style(--rv: a, b): var(--f, green); else: black);}`',
     );
+    // A NUL in the static text, which the browser reads as U+FFFD.
+    const nul = 'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: \u0000); }`';
+    expect(run(nul)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: \u0000);}`',
+    );
     // A comment's own semicolon, where the comment pass has not run.
     expect(
       run('css`.x{} .a { color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black); }`'),
