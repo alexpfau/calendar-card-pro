@@ -292,7 +292,8 @@ Which days are the weekend comes from the country set in Home Assistant, under *
 System → Home information** (**General** before Home Assistant 2026.3), not from the card's
 own `language` option. Set the country if your weekend comes out wrong. They are the same
 days the [weekend colors](/features/layout-appearance#date-column-customization) and the
-weekend shading mark.
+weekend shading mark, and the days a to-do's [**This Weekend**](/features/todos#adding-from-a-list)
+picks from.
 
 ::: warning Pair This With `split_multiday_events` on a Calendar of Long Events
 `days_of_week` judges the day a row **lands on**, and in list view an event spanning several

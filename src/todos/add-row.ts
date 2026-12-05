@@ -210,34 +210,13 @@ const books = new WeakMap<object, Book>();
 const redraws = new Map<string, Set<() => void>>();
 
 /**
- * The days of a language's weekend, 0 for Sunday, from the browser's week data where it has it,
- * else Saturday and Sunday.
- *
- * @param locale - A locale `Intl` takes
- * @returns The days, in the week's order
- */
-export function weekendDays(locale: string): number[] {
-  try {
-    const made = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { weekend?: number[] };
-      weekInfo?: { weekend?: number[] };
-    };
-    const info = made.getWeekInfo?.() ?? made.weekInfo;
-    if (info?.weekend?.length) return info.weekend.map((day) => day % 7);
-  } catch {
-    // An unknown tag, or a browser without week data, keeps the default.
-  }
-  return [6, 0];
-}
-
-/**
  * The days the date menu names on a day (Apple Reminders' set): today, tomorrow, the weekend's
  * first day, or today within it, and the first day of next week. Days are counted on the
  * calendar, so a clock change between them moves nothing.
  *
  * @param now - The moment
  * @param firstDay - The day weeks start on, 0 for Sunday
- * @param weekend - The weekend's days, 0 for Sunday, in the week's order
+ * @param weekend - The weekend's days, 0 for Sunday, in any order (`TodoHost.weekendDays`)
  * @returns The days
  */
 export function presets(now: Date, firstDay: number, weekend: readonly number[]): Presets {
@@ -246,7 +225,11 @@ export function presets(now: Date, firstDay: number, weekend: readonly number[])
   const d = now.getDate();
   const day = now.getDay();
   const ahead = (offset: number) => new Date(y, m, d + offset);
-  const toWeekend = weekend.includes(day) ? 0 : (weekend[0] - day + 7) % 7;
+  // Today within the weekend, else the nearest weekend day ahead, which is the weekend's first
+  // however the list is ordered: Saturday and Sunday come as `[0, 6]`.
+  const toWeekend = weekend.length
+    ? Math.min(...weekend.map((weekendDay) => (((weekendDay - day) % 7) + 7) % 7))
+    : 0;
   return {
     today: ahead(0),
     tomorrow: ahead(1),
@@ -952,7 +935,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const s = session.strings();
     const language = host.language();
     const now = Date.now();
-    const days = presets(new Date(now), host.firstDayOfWeek(), weekendDays(language));
+    const days = presets(new Date(now), host.firstDayOfWeek(), host.weekendDays());
     const named = [
       [relativeDay(language, 0), days.today],
       [relativeDay(language, 1), days.tomorrow],

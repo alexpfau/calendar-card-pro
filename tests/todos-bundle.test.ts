@@ -104,6 +104,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   36: ['5ca89c7d3c9003ee'],
   // The to-do Details renderer places the shell's exit after its focus heading.
   37: ['684a1f5918d364e0'],
+  // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
+  38: ['7b84be953514a9a3'],
 };
 
 describe('the kit version', () => {

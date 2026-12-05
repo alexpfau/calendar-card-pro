@@ -18,7 +18,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { closeMenu } from '../src/rendering/menu';
-import { PRESS_CLICK_WAIT, presets, weekendDays } from '../src/todos/add-row';
+import { PRESS_CLICK_WAIT, presets } from '../src/todos/add-row';
 import { retire } from '../src/todos/motion';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
@@ -1320,24 +1320,30 @@ describe('the days the menu names', () => {
     }
   });
 
-  it('names a weekend from the language’s week, today within it', () => {
+  it('names the weekend’s first day ahead, today within it, however its days are ordered', () => {
     // Friday, November 20, 2026.
     const friday = new Date(2026, 10, 20, 10);
     const iso = (day: Date) => `${day.getMonth() + 1}-${day.getDate()}`;
     const days = (now: Date, first: number, weekend: number[]) =>
       Object.values(presets(now, first, weekend)).map(iso);
+    // Saturday and Sunday, as the card's resolver lists them: Sunday first.
+    expect(days(friday, 1, [0, 6])).toEqual(['11-20', '11-21', '11-21', '11-23']);
     expect(days(friday, 1, [6, 0])).toEqual(['11-20', '11-21', '11-21', '11-23']);
     expect(days(friday, 0, [5, 6])).toEqual(['11-20', '11-21', '11-20', '11-22']);
-    expect(days(new Date(2026, 10, 22, 10), 1, [6, 0])).toEqual([
+    // Sunday alone, and Thursday and Friday.
+    expect(days(friday, 1, [0])).toEqual(['11-20', '11-21', '11-22', '11-23']);
+    expect(days(new Date(2026, 10, 21, 10), 1, [4, 5])).toEqual([
+      '11-21',
+      '11-22',
+      '11-26',
+      '11-23',
+    ]);
+    expect(days(new Date(2026, 10, 22, 10), 1, [0, 6])).toEqual([
       '11-22',
       '11-23',
       '11-22',
       '11-23',
     ]);
-    expect(weekendDays('en-US')).toEqual([6, 0]);
-    // Read from the browser's week data, which puts Israel's weekend on Friday and Saturday.
-    expect(weekendDays('he')).toEqual([5, 6]);
-    expect(weekendDays('not a tag')).toEqual([6, 0]);
   });
 
   it('clears the date with No date, and the time with it', async () => {
@@ -1350,6 +1356,81 @@ describe('the days the menu names', () => {
     expect(pickers(card)).toEqual(['Add Date']);
     await choose(card, 'date', 'Today');
     expect(pickers(card)).toEqual(['Today', 'Add Time']);
+  });
+});
+
+/**
+ * This Weekend and the calendar's weekend are one answer (RV2 finding 11). Both come from Home
+ * Assistant's country, else its language, through the card's one resolver, which the to-dos take
+ * through their kit; the card's own `language` option words the date and decides nothing else.
+ * Each home below is one where reading the card's language, as the date menu once did, picks
+ * another day, so a menu that stops asking the card fails it.
+ */
+describe('This Weekend is the weekend the calendar tints', () => {
+  const HOMES = [
+    {
+      name: 'an Israeli home running Home Assistant in German',
+      config: { country: 'IL' },
+      language: 'de',
+      tinted: ['11-20', '11-21'],
+    },
+    {
+      name: 'an Indian home running Home Assistant in English',
+      config: { country: 'IN' },
+      language: 'en',
+      tinted: ['11-22'],
+    },
+    {
+      name: 'a Hebrew Home Assistant with no country set',
+      config: {},
+      language: 'he',
+      tinted: ['11-20', '11-21'],
+    },
+    {
+      name: 'an English Home Assistant with no country set (the control)',
+      config: {},
+      language: 'en',
+      tinted: ['11-21', '11-22'],
+    },
+  ];
+
+  /** A home with the country and Home Assistant language given, its card in English. */
+  function homeIn(config: { country?: string }, language: string): Home {
+    const at = home();
+    at.hass = {
+      ...at.hass,
+      locale: { ...at.hass.locale!, language },
+      language,
+      config: { ...at.hass.config, ...config },
+    };
+    return at;
+  }
+
+  const monthDay = (date: Date) => `${date.getMonth() + 1}-${date.getDate()}`;
+
+  it.each(HOMES)('for $name', async ({ config, language, tinted }) => {
+    const grid = await onList(CHORES, homeIn(config, language), {
+      language: 'en',
+      view: 'grid',
+      days_to_show: 7,
+    });
+    const headers = $$(grid, '.grid-day-header');
+    expect(headers, 'a week of days').toHaveLength(7);
+    // The grid opens today, Friday November 20, a column a day.
+    const shaded = headers.flatMap((header, index) =>
+      header.classList.contains('weekend') ? [monthDay(new Date(2026, 10, 20 + index))] : [],
+    );
+    expect(shaded).toEqual(tinted);
+    grid.remove();
+
+    const card = await onList(CHORES, homeIn(config, language), { language: 'en' });
+    await open(card);
+    const weekend = [...menu(card, 'date')!.querySelectorAll<HTMLElement>('.layout-menu-row')]
+      .map((row) => row.getAttribute('aria-label') ?? '')
+      .find((label) => label.startsWith('This Weekend'));
+    const day = Number(/November (\d+)/.exec(weekend ?? '')?.[1]);
+    // The first tinted day ahead, or today on a tinted day.
+    expect(monthDay(new Date(2026, 10, day))).toBe(shaded[0]);
   });
 });
 

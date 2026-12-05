@@ -1964,6 +1964,7 @@ class CalendarCardPro extends LitElement {
       },
       focusTarget: () => this,
       firstDayOfWeek: () => this._firstDayOfWeek,
+      weekendDays: () => FormatUtils.getWeekendDays(this.hass),
       hiddenLists: () => {
         const lists = new Set(this._todoSetup.lists);
         return [...this._activeHiddenCalendars].filter((id) => lists.has(id));

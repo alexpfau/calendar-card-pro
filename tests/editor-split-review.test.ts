@@ -260,8 +260,8 @@ describe("the review's day helpers are the card's own", () => {
   ];
   const week = Array.from({ length: 7 }, (_, day) => new Date(2026, 0, 11 + day));
 
-  it('holds the card’s country table by value', () => {
-    expect(Days.WEEKEND_BY_COUNTRY).toEqual(FormatUtils.WEEKEND_BY_COUNTRY);
+  it('reads the weekend through the card’s own resolver, not a copy of it', () => {
+    expect(Days.isWeekend).toBe(FormatUtils.isWeekendDate);
   });
 
   it('finds the same weekend and first weekday for every language and country code', () => {
