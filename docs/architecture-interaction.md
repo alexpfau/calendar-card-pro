@@ -52,7 +52,9 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the rows pages there where the card pages, and focus follows once the page is drawn
   (`_syncMonthFocus`). Enter or Space opens a wide day's panel, or selects a narrow day. A wide
   day's bars, lines and "+N more" are out of the Tab order and owned by its cell (`aria-owns`),
-  since the panel lists them. Keys with a modifier, and keys off the cells, are Home Assistant's.
+  since the panel lists them. Enter and Space open details or the Overdue peek when a wide
+  Month to-do control already has focus. Alt, Ctrl, and Meta combinations are left to Home
+  Assistant, as they are on the cells.
 
 ### Movement & Drags
 
@@ -337,8 +339,8 @@ the same intent.
 checking off and adding are never locked. The model reads the lock for what it draws
 (`ListModel.can`), and `Session.gate` reads it again before every send, so a rename typed before
 the lock closed, a delete confirmed before it, or a Remove Completed Items run under way is refused.
-The overlay's lock is its opener's, whatever its own `overlay:` writes, and an opener that cannot
-hand it over locks both.
+The overlay's to-do model uses the opener's lists and locks. When the opener's to-do module has
+not loaded, the overlay resolves them from the opener's configuration.
 
 ## 📝 The To-do Popover
 

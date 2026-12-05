@@ -420,7 +420,7 @@ const START_DATE_EXPRESSION: FieldId = 'content:start_date_offset';
 
 /** Tapping an Event Opens It, which gives way to a line while another action is stored. */
 
-const { WORD_LIST_FIELDS } = WordLists;
+const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 
 /** What a color control is drawn for (`element.ts` › `_renderColor`). */
 interface ColorArgs {
@@ -714,8 +714,9 @@ export class CalendarCardProEditor extends LitElement {
     this._endPick(false);
     clearTimeout(this._pickRetry);
     this._pickRetry = undefined;
-    // The code editor keeps the preview, which goes back to the layout the card opens in.
-    this._scopePreview.sync(undefined);
+    // The code editor keeps the preview, which goes back to the card as written: the layout it
+    // opens in, and none of a Quick Setup still open, whose answers Home Assistant never held.
+    this._scopePreview.sync(undefined, false, this._rawConfig);
     // The last editor or card out closes the registry subscription (`entity-colors.ts`). What a
     // control asked for is kept, for when the editor comes back (`_holdRegistry`).
     if (this._registryHeld) EntityColors.releaseEntityColors(this._registryChanged);
@@ -881,6 +882,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   protected override updated(): void {
+    this._pruneKept();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.
@@ -1288,9 +1290,10 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * A key per toolbar button, in the list's order, so each button keeps its own row, open or
-   * closed, through a move and through the removal of another.
+   * closed, through a move and through the removal of another. Replace the array on edits so
+   * `_pruneKept` can detect retired owners.
    */
-  private _buttonKeys: number[] = [];
+  private _buttonKeys: ReadonlyArray<number> = [];
 
   private _nextButtonKey = 0;
 
@@ -1329,6 +1332,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /** What each form input was last handed, by slot, with what it was made from (`_keep`). */
   private _kept = new Map<string, { readonly from: unknown; readonly value: unknown }>();
+  private _keptOwnerKeys?: ReadonlyArray<ReadonlyArray<number>>;
 
   /**
    * The forms the last render of the panels drew, opened or not, each as its schema and its data
@@ -1494,8 +1498,9 @@ export class CalendarCardProEditor extends LitElement {
    * The layout the preview draws other than the one the card opens in: the layout being edited.
    * That is the scope, on the overview and on every page; on Stored Settings, the layout of
    * the line being edited in place, and the card as it opens while none is. Quick Setup and Split
-   * preview their own answers, and All Layouts is no layout of its own, so it previews the card as
-   * it opens, with every layout's own values. Full-Size Settings previews the card as full size
+   * preview their own answers, drawn as they are where the card draws them (`preview.ts`), and All
+   * Layouts is no layout of its own, so it previews the card as it opens, with every layout's own
+   * values. Full-Size Settings previews the card as full size
    * opens it, while that page is open and only then: a search's results, a page reached from them
    * and every other place show the card as it opens.
    *
@@ -1503,7 +1508,13 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _previewedScope(): ScopePreviewWant | undefined {
     if (!this._config) return undefined;
-    if (this._quickSetup !== undefined || this._split !== undefined) return undefined;
+    const session = this._quickSetup ?? this._split;
+    if (session !== undefined) {
+      // Home Assistant holds the card as written, and only the card shows the answers.
+      return session.onCard && session.drawn !== undefined
+        ? { config: session.drawn, authored: this._rawConfig }
+        : undefined;
+    }
     const route = this._nav.route;
     if (route.kind === 'page' && FULL_SIZE_PAGES.has(route.page)) {
       const { view, config, start } = FullSize.fullSizePreview(this._rawConfig);
@@ -1615,6 +1626,7 @@ export class CalendarCardProEditor extends LitElement {
     const rawConfig = config as unknown as Record<string, unknown>;
 
     // Split previews on the card alone; the editor keeps what it opened on until Split writes.
+    // Where the card draws the preview, Home Assistant never sees one to echo.
     if (Preview.isPreviewEcho(this._split, rawConfig)) return;
     const session = this._quickSetup;
     const isPreviewEcho = Preview.isPreviewEcho(session, rawConfig);
@@ -1625,12 +1637,21 @@ export class CalendarCardProEditor extends LitElement {
     // (`keysFromOutside`). Home Assistant answers each write with what it holds once the write
     // settles (`hui-element-editor.ts` › `_updateConfigElement`), so it sends no echo a later write
     // overtook.
+    // A run that draws on the card sent nothing, so the configuration it opened on, sent again, is
+    // no change, whatever the editor's own minimized write of it would hold.
     const isEcho =
       isPreviewEcho ||
+      Preview.unchangedUnder(session, rawConfig) ||
+      Preview.unchangedUnder(this._split, rawConfig) ||
       (this._lastDispatched !== undefined && Value.equalConfigs(rawConfig, this._lastDispatched));
 
     // Anything else means the YAML changed under Quick Setup, which then has nothing to restore.
     if (session !== undefined && !isEcho) this._quickSetup = undefined;
+    // Nothing is sent for a preview the card draws, so any configuration but the one a run opened
+    // on is a change from outside, such as an edit in the code editor, even one the editor's own
+    // write would also have made: the run would otherwise apply over it from what it opened on.
+    if (Preview.changedUnder(this._quickSetup, rawConfig)) this._quickSetup = undefined;
+    if (Preview.changedUnder(this._split, rawConfig)) this._split = undefined;
 
     // An echo of the editor's own write holds the entries and buttons its keys were moved with, or
     // a Quick Setup preview, which rebuilds the entries a calendar at a time. A change from outside
@@ -2503,7 +2524,7 @@ export class CalendarCardProEditor extends LitElement {
         this._split === undefined &&
         named === undefined;
       const dialogCard = card as (HTMLElement & { editMode?: boolean }) | undefined;
-      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false);
+      this._scopePreview.sync(scope, unlocked && dialogCard?.editMode !== false, this._rawConfig);
     }
     if ((card !== undefined) !== this._canPick) this._canPick = card !== undefined;
     // One look waits at a time, and none while the editor is closed, so none outlives it.
@@ -2879,6 +2900,23 @@ export class CalendarCardProEditor extends LitElement {
     return value;
   }
 
+  /** Retires owner-specific form and color slots without invalidating other forms. */
+  private _pruneKept(): void {
+    const previous = this._keptOwnerKeys;
+    const { _entryKeys: entry, _buttonKeys: button, _todoListKeys: todo_list } = this;
+    if (previous?.[0] === entry && previous[1] === button && previous[2] === todo_list) return;
+    this._keptOwnerKeys = [entry, button, todo_list];
+    const keys = { entry, button, todo_list };
+    for (const slot of this._kept.keys()) {
+      const owner =
+        /^(entry|button|todo_list)\.(\d+)(?:\.|$)/.exec(slot) ??
+        /^color\.(entry|button|todo_list):(\d+)\|/.exec(slot);
+      if (owner && !keys[owner[1] as keyof typeof keys].includes(Number(owner[2]))) {
+        this._kept.delete(slot);
+      }
+    }
+  }
+
   /**
    * `_keep` for a value made from nothing but itself: a value equal to the one kept under its
    * slot hands back the kept object.
@@ -2922,7 +2960,7 @@ export class CalendarCardProEditor extends LitElement {
       [ctx.language, ctx.view],
       () =>
         (node: HaFormSchema, options?: { path?: string[] }): string | undefined =>
-          EditorLocalize.computeHelper(ctx.language, ctx.view, node, options?.path ?? [], true),
+          EditorLocalize.computeHelper(ctx.language, ctx.view, node, options?.path ?? []),
     );
   }
 
@@ -2936,6 +2974,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param ctx - Schema context
    * @param words - Its state words
    * @param withHelper - Whether its own helper applies to the value it holds
+   * @param headed - Whether its setting's head row names it above the control
    * @returns The two callbacks
    */
   private _fieldText(
@@ -2944,6 +2983,7 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
     words?: string,
     withHelper = true,
+    headed = false,
   ) {
     const place = Shown.wordsPlace(field.node);
     const yaml = this._prefs.yaml
@@ -2961,18 +3001,32 @@ export class CalendarCardProEditor extends LitElement {
       words && place === 'label'
         ? `${fieldLabel(field, ctx.language)}${Summary.SUMMARY_SEPARATOR}${words}`
         : undefined;
-    return this._keep(`${slot}.text`, [ctx.language, label, helper, field.labelPath], () => ({
-      group:
-        label !== undefined && Shown.wordsInGroup(field.node)
-          ? label
-          : fieldLabel(field, ctx.language),
-      label: (node: HaFormSchema, _data?: unknown, options?: { path?: string[] }): string =>
-        label !== undefined && node.name === field.node.name && 'selector' in node
-          ? label
-          : EditorLocalize.computeLabel(ctx.language, node, field.labelPath ?? options?.path ?? []),
-      helper: (node: HaFormSchema): string | undefined =>
-        node.name === field.node.name && 'selector' in node ? helper : undefined,
-    }));
+    return this._keep(
+      `${slot}.text`,
+      [ctx.language, label, helper, field.labelPath, headed],
+      () => ({
+        group:
+          label !== undefined && Shown.wordsInGroup(field.node)
+            ? label
+            : fieldLabel(field, ctx.language),
+        // Home Assistant's entity picker draws its label on a line of its own above the field, so
+        // under a head row that already names the setting it read twice ("Calendar", "Calendar").
+        // There it is drawn without one: the field's wrapper, a group named for the setting, names
+        // the control for assistive technology, and the picker says what it holds.
+        label: (node: HaFormSchema, _data?: unknown, options?: { path?: string[] }): string =>
+          headed && node.name === field.node.name && 'selector' in node && 'entity' in node.selector
+            ? ''
+            : label !== undefined && node.name === field.node.name && 'selector' in node
+              ? label
+              : EditorLocalize.computeLabel(
+                  ctx.language,
+                  node,
+                  field.labelPath ?? options?.path ?? [],
+                ),
+        helper: (node: HaFormSchema): string | undefined =>
+          node.name === field.node.name && 'selector' in node ? helper : undefined,
+      }),
+    );
   }
 
   /**
@@ -3254,7 +3308,7 @@ export class CalendarCardProEditor extends LitElement {
         this._gridResetKeys.delete(key);
       }
     }
-    if (this._viewForConfig(previousConfig) !== this._viewForConfig(applied.config)) {
+    if (previousConfig.view !== applied.config.view) {
       this._gridReconciliation =
         applied.config.view === 'grid'
           ? Value.gridReconciliationKeys(
@@ -3648,7 +3702,14 @@ export class CalendarCardProEditor extends LitElement {
       schema,
       data,
     };
-    const text = this._fieldText(slot, field, ctx, show?.words, show?.describedBy === undefined);
+    const text = this._fieldText(
+      slot,
+      field,
+      ctx,
+      show?.words,
+      show?.describedBy === undefined,
+      show?.head !== undefined,
+    );
     // Focus goes to a field's wrapper, never into its form.
     const wrapper = html`<div
       class="field"
@@ -3831,7 +3892,13 @@ export class CalendarCardProEditor extends LitElement {
     const [hass, feed] = this._feed(schema, ctx.language);
     const label = fieldLabel(field, ctx.language);
     // Its label, helper and state words as the field's own form would carry them.
-    const text = this._fieldText(`${slot}.words`, field, ctx, show?.words);
+    const text = this._fieldText(
+      `${slot}.words`,
+      field,
+      ctx,
+      show?.words,
+      show?.describedBy === undefined,
+    );
     const workspace = ctx.workspace ?? ctx.view;
     // The field's own frame, captured as its raw form's is, so an edit the form sends late is
     // written for the owner and scope it was drawn for.
@@ -10644,6 +10711,7 @@ export class CalendarCardProEditor extends LitElement {
       show?.words,
       // Behind the setting's ⓘ where its head draws one; else only for the value it explains.
       show?.describedBy === undefined && Entities.showsHelper(name, data),
+      show?.head !== undefined,
     );
     const schema = this._intern(slot, this._yamlSchema(field, data, ctx));
     // The field's own projection of the entry's data, as a card field gets, so a write to one
@@ -10886,6 +10954,7 @@ export class CalendarCardProEditor extends LitElement {
       this._split = {
         opening: structuredClone(this._rawConfig),
         openingAuthoredRootKeys: new Set(this._authoredRootKeys),
+        onCard: this._previewsOnCard(),
         previews: [],
         key,
         newKey: this._mintEntryKey(),
@@ -10918,8 +10987,9 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Closes Split This Calendar and, where it previewed, sends the card the configuration it opened
-   * on, so the card shows the entry as it was.
+   * Closes Split This Calendar and, where it previewed through Home Assistant, sends the
+   * configuration it opened on, so the card shows the entry as it was. A preview the card drew
+   * alone goes as the editor next draws (`_syncPick`), or as it leaves.
    *
    * @param focus - Whether focus returns to the row that opens it
    */
@@ -10961,14 +11031,17 @@ export class CalendarCardProEditor extends LitElement {
   private _splitChange(patch: Partial<SplitSession>): void {
     const current = this._split;
     if (current === undefined) return;
-    let session: SplitSession = { ...current, ...patch };
+    let session: SplitSession = Preview.withChannel(
+      { ...current, ...patch },
+      this._previewsOnCard(),
+    );
     const pair = this._splitPair(session);
     const entities = (session.opening.entities ?? []) as Array<string | Types.EntityConfig>;
     const keys = this._entryKeysFor(entities.length);
     const index = keys.indexOf(session.key);
     const preview =
       session.step === 0 || pair === undefined || index < 0
-        ? session.previews.length > 0
+        ? session.previews.length > 0 || session.drawn !== undefined
           ? structuredClone(session.opening)
           : undefined
         : {
@@ -10978,8 +11051,10 @@ export class CalendarCardProEditor extends LitElement {
     if (preview !== undefined) {
       const next = Preview.withPreview(session, preview as Record<string, unknown>);
       if (next !== session) {
-        session = { ...session, ...next };
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: preview } }));
+        session = next;
+        if (!session.onCard) {
+          this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: preview } }));
+        }
       }
     }
     this._split = session;
@@ -11896,6 +11971,7 @@ export class CalendarCardProEditor extends LitElement {
       ctx,
       show?.words,
       show?.describedBy === undefined && Entities.showsHelper(parseFieldId(field.id).name, data),
+      show?.head !== undefined,
     );
     // Calendar offers the card's own calendars, since a link to any other links nothing (backlog
     // item 548): kept while they stay the same, so the picker updates only when they change.
@@ -12237,7 +12313,7 @@ export class CalendarCardProEditor extends LitElement {
   private async _focusAfterRemove(at: number): Promise<void> {
     await this.updateComplete;
     const root = this.renderRoot;
-    const calendars = root.querySelectorAll('.cal-group');
+    const calendars = root.querySelectorAll('[data-calendar]');
     const calendar = calendars[Math.min(at, calendars.length - 1)];
     const target = calendar?.querySelector<HTMLElement>('.cal-body, .row-more');
     if (target) target.focus({ preventScroll: true });
@@ -12418,7 +12494,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param length - How many buttons the list holds
    * @returns A key per button, in order
    */
-  private _buttonKeysFor(length: number): number[] {
+  private _buttonKeysFor(length: number): ReadonlyArray<number> {
     if (this._buttonKeys.length !== length) {
       this._buttonKeys = Array.from({ length }, () => this._nextButtonKey++);
       this._openButtons = new Set();
@@ -12474,7 +12550,9 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._writeButtons(Buttons.moveButtonTo(written, index, to))) return;
-        keys.splice(to, 0, ...keys.splice(index, 1));
+        const next = [...keys];
+        next.splice(to, 0, ...next.splice(index, 1));
+        this._buttonKeys = next;
         done = true;
       },
       `button:${moved}`,
@@ -12526,7 +12604,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         if (!this._writeButtons(Buttons.removeButton(written, index))) return;
 
-        keys.splice(index, 1);
+        this._buttonKeys = keys.filter((_key, at) => at !== index);
         this._showStatus(
           {
             kind: 'button',
@@ -12555,7 +12633,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         if (!this._writeButtons(Buttons.addButton(written))) return;
 
-        keys.push(key);
+        this._buttonKeys = [...keys, key];
         this._openButtons = new Set([...this._openButtons, key]);
       },
       `button:${key}`,
@@ -13187,6 +13265,16 @@ export class CalendarCardProEditor extends LitElement {
     return [setting, `${word(line.value)} → ${to}`];
   }
 
+  /**
+   * Whether a preview opened now is drawn by the card beside the editor alone, which is where the
+   * editor finds that card: Home Assistant's card dialog (`preview.ts`).
+   *
+   * @returns True where the card is found
+   */
+  private _previewsOnCard(): boolean {
+    return PickView.findPreviewCard(this) !== undefined;
+  }
+
   /** Opens Quick Setup on the card as it is now. */
   private _openQuickSetup = (): void => {
     this._cancelSplit(false);
@@ -13195,6 +13283,7 @@ export class CalendarCardProEditor extends LitElement {
       openingAuthoredRootKeys: new Set(this._authoredRootKeys),
       openingSnapshot: this._snapshot(),
       step: 'story',
+      onCard: this._previewsOnCard(),
       previews: [],
     };
     this._keepFocusInQuickSetup();
@@ -13273,7 +13362,8 @@ export class CalendarCardProEditor extends LitElement {
   /**
    * Records new answers and shows them in the preview.
    *
-   * The preview is a real write, rebuilt from the configuration Quick Setup opened on and kept
+   * The preview is rebuilt from the configuration Quick Setup opened on. The card beside the
+   * editor draws it alone, where it is found (`preview.ts`); anywhere else it is a real write, kept
    * in the session, so its echo is recognized and Cancel can undo it.
    *
    * @param answers - What Quick Setup has now been told
@@ -13285,9 +13375,9 @@ export class CalendarCardProEditor extends LitElement {
     const preview = QuickSetup.buildQuickSetupConfig(session.opening, answers);
     // Compared with Quick Setup's own last write, not `_lastDispatched`: an echo recomputes that
     // under the authorship Quick Setup opened with, so it no longer reads as the preview.
-    const next = Preview.withPreview(session, preview);
-    this._quickSetup = { ...session, ...next, answers };
-    if (next === session) return;
+    const next = Preview.withPreview(Preview.withChannel(session, this._previewsOnCard()), preview);
+    this._quickSetup = { ...next, answers };
+    if (next === session || next.onCard) return;
 
     this._send(preview);
   }
@@ -13297,6 +13387,8 @@ export class CalendarCardProEditor extends LitElement {
     const session = this._quickSetup;
     if (session === undefined) return;
     this._quickSetup = undefined;
+    // A preview the card drew alone goes as the editor next draws (`_syncPick`): Home Assistant
+    // and the editor still hold the card as Quick Setup opened on it.
     if (session.previews.length === 0) return;
 
     const opening = structuredClone(session.opening) as Record<string, unknown>;
@@ -13344,7 +13436,7 @@ export class CalendarCardProEditor extends LitElement {
     if (session.answers === undefined) return;
 
     const stored = QuickSetup.buildQuickSetupConfig(session.opening, session.answers);
-    const shown = session.previews[session.previews.length - 1] ?? session.opening;
+    const shown = Preview.heldByHost(session);
     this._quickSetup = undefined;
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
@@ -13356,7 +13448,8 @@ export class CalendarCardProEditor extends LitElement {
     this._gridReconciliation = [];
     this._gridResetKeys.clear();
 
-    // The last preview already is the result, unless an answer changed without one.
+    // The last preview sent already is the result, unless an answer changed without one, or the
+    // card drew the previews and Home Assistant still holds the card as Quick Setup opened on it.
     this._lastDispatched = stored;
     if (Value.equalConfigs(stored, shown)) return;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));

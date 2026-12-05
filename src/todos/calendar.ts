@@ -17,13 +17,14 @@ import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
 import { createColumnEntry } from './column-entry';
+import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
-import { checkoffText, itemSession } from './popover';
+import { checkoffPress, checkoffText, itemSession } from './popover';
 import {
   type DayItem,
   type DayTodo,
@@ -528,6 +529,23 @@ export function createCalendar(
   // PRESSES
   //---------------------------------------------------------------------------
 
+  /** Activates a dense Month control without giving it a separate Tab stop. */
+  const activateOnKey = (ev: KeyboardEvent) => {
+    if (
+      ev.defaultPrevented ||
+      ev.altKey ||
+      ev.ctrlKey ||
+      ev.metaKey ||
+      isComposing(ev) ||
+      (ev.key !== 'Enter' && ev.key !== ' ')
+    ) {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!ev.repeat) (ev.currentTarget as HTMLElement).click();
+  };
+
   /** Says something where the press was: the Day Panel's region, or the card's (spec §16). */
   const announce = (session: Session, inPanel: boolean, text: string) => {
     if (inPanel) {
@@ -557,19 +575,7 @@ export function createCalendar(
       return;
     }
     const result =
-      session.consumer.checkoffs?.press({
-        listId: row.listId,
-        uid: row.item.uid,
-        current: row.done ? 'completed' : 'open',
-        cardId: host.cardId,
-        by: session.consumer,
-        checkbox: box,
-        gate: session.gate(row.listId),
-        settled: (settled) =>
-          say(
-            session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
-          ),
-      }) ?? 'ignored';
+      session.consumer.checkoffs?.press(checkoffPress(session, row, say, box)) ?? 'ignored';
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     host.requestUpdate();
   };
@@ -589,20 +595,9 @@ export function createCalendar(
     }
     const intent = row.intent;
     if (!row.item.uid || intent?.state === 'sending' || intent?.state === 'acknowledged') return;
-    session.consumer.checkoffs?.press({
-      listId: row.listId,
-      uid: row.item.uid,
-      current: row.done ? 'completed' : 'open',
-      cardId: host.cardId,
-      by: session.consumer,
-      gate: session.gate(row.listId),
-      settled: (settled) =>
-        announce(
-          session,
-          false,
-          session.inDirection(`${row.item.summary}: ${checkoffText(settled, session.strings())}`),
-        ),
-    });
+    session.consumer.checkoffs?.press(
+      checkoffPress(session, row, (text) => announce(session, false, text)),
+    );
     host.requestUpdate();
   };
 
@@ -1066,6 +1061,7 @@ export function createCalendar(
           style=${at(plan.entryTrack)}
           aria-label=${session.inDirection(overdueWords(session, day.overdue))}
           data-todo-day=${day.key}
+          @keydown=${activateOnKey}
           @click=${(ev: Event) => pressEntry(day, ev)}
           .calendarCardDaySlot=${COVERED}
         >
@@ -1108,6 +1104,7 @@ export function createCalendar(
           data-todo-day=${day.key}
           data-key=${todo.row.key}
           @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+          @keydown=${activateOnKey}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             if (ringClicked(ev)) checkRing(session, todo, ev.currentTarget as Element);
@@ -1174,6 +1171,7 @@ export function createCalendar(
             tabindex="-1"
             aria-haspopup="dialog"
             aria-label=${overdueName}
+            @keydown=${activateOnKey}
             @click=${(ev: Event) => pressEntry(day, ev)}
             .calendarCardDaySlot=${COVERED}
             >${glyph()}<span class="todo-mark-overdue-n"

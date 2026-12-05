@@ -2173,12 +2173,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--todo-error-ink);
     }
 
-    /* A date or a time field with no value, in the secondary ink (dueEditor). Safari draws an empty
+    /* A date or a time field with no value, in the prompt's ink (dueEditor). Safari draws an empty
        time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
        popover's translucent field that is the text's own, so a blank time read as set. Three
        classes, so it outweighs the popover's own field rule whichever sheet comes last. */
     .todo-due.open input.todo-blank {
-      color: var(--dim);
+      color: var(--dim-text);
     }
 
     /* The Due date and Time switches stand on full-width rows, as a to-do's details put theirs: the
@@ -2897,7 +2897,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-cell > .todo-row {
-      margin-inline-start: -12px;
+      --todo-row-overhang: 12px;
+      margin-inline-start: calc(-1 * var(--todo-row-overhang));
     }
 
     /* A List or Columns day's to-do row keeps an event row's rhythm (backlog item 493): as tall as
@@ -2906,16 +2907,96 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
        least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
        4px past an event's. The Day Panel's and the Day List's rows are List's rows
-       (.month-day-table), and take the same (backlog item 519). Its hover and press wash a pill
-       (backlog item 525): a row has no accent bar to sit flush against, and a one-line row's
-       start cap is then about as round as its check target is wide, so its ring stands in the
-       cap's middle. */
+       (.month-day-table), and take the same (backlog item 519). How far the row reaches before the
+       day's content, its overhang, is named, so its wash can start where the content does
+       (below). */
     .day-table td.todo-cell > .todo-row,
     .month-day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
+      --todo-row-overhang: 8px;
       min-block-size: 24px;
-      margin-inline-start: -8px;
+      margin-inline-start: calc(-1 * var(--todo-row-overhang));
       border-radius: 9999px;
+      isolation: isolate;
+    }
+
+    /* Its hover and press wash the row where an event's would, from the day's content edge, where
+       an event's box and bar start, to the row's end, which keeps the pill's round cap (backlog
+       item 525). The overhang before that edge, the half of the ring before the bar or the day
+       line and the rest of its check target, stays unwashed, so the wash never crosses the line
+       into the date's gutter; the targets, the ring and the focus ring are the row's as before
+       (RV3 19). A layer under the row's content, so its text stays on top; the row isolates it.
+       Where :has() is unknown the details button washes alone, which starts past the edge. The
+       leading edge is square, as an event's wash is at its bar: the day line or the bar runs along
+       it. */
+    .day-table td.todo-cell > .todo-row::before,
+    .month-day-table td.todo-cell > .todo-row::before,
+    .column-events > .todo-cell > .todo-row::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: max(0px, var(--todo-row-overhang)) 0;
+      border-start-end-radius: inherit;
+      border-end-end-radius: inherit;
+      pointer-events: none;
+    }
+
+    /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
+       would start before the edge: the row's hover, which is the button's, washes the layer
+       instead, everywhere. */
+    @media (hover: hover) {
+      .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:hover {
+        background-color: transparent;
+      }
+
+      .day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .column-events > .todo-cell > .todo-row.todo-read-only:hover::before {
+        background-color: var(--todo-row-wash-hover);
+      }
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:active {
+      background-color: transparent;
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .column-events > .todo-cell > .todo-row.todo-read-only:active::before {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    @supports selector(:has(*)) {
+      @media (hover: hover) {
+        .day-table td.todo-cell > .todo-row:has(> .todo-body:hover),
+        .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover),
+        .column-events > .todo-cell > .todo-row:has(> .todo-body:hover) {
+          background-color: transparent;
+        }
+
+        .day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before,
+        .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before,
+        .column-events > .todo-cell > .todo-row:has(> .todo-body:hover)::before {
+          background-color: var(--todo-row-wash-hover);
+        }
+      }
+
+      .day-table td.todo-cell > .todo-row:has(> .todo-body:active),
+      .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active),
+      .column-events > .todo-cell > .todo-row:has(> .todo-body:active) {
+        background-color: transparent;
+      }
+
+      .day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before,
+      .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before,
+      .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before {
+        background-color: var(--todo-row-wash-pressed);
+      }
     }
 
     /* Columns' body clips at the first day's start, where the 8px the check target takes would be
@@ -3693,9 +3774,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        Day List's rows have an axis of their own, with or without the line (below). */
     .day-line .day-table td.todo-cell > .todo-row,
     .day-line .column-events > .todo-cell > .todo-row {
-      margin-inline-start: calc(
-        var(--calendar-card-event-accent-bar-inset, 0px) +
-          var(--calendar-card-line-width-vertical) / 2 - 13px
+      --todo-row-overhang: calc(
+        13px - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+            --calendar-card-line-width-vertical
+          ) /
+          2
       );
     }
 
@@ -3915,7 +3998,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .day-axis .month-day-table td.todo-cell > .todo-row {
-      margin-inline-start: calc(var(--todo-day-axis) - 13px);
+      --todo-row-overhang: calc(13px - var(--todo-day-axis));
     }
 
     /* A to-do of one line stands as tall as an event of one line, so the rows keep one pitch

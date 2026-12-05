@@ -21,6 +21,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildConfig } from './fixtures';
 import * as ViewConfig from '../src/config/view';
 import * as Month from '../src/rendering/month';
+import { useIntlLocales } from '../src/todos/intl-locales';
+import { dayName, monthDay } from '../src/todos/text';
+import { intlLocales } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
 import * as Paging from '../src/utils/paging';
 
@@ -84,6 +87,22 @@ describe('the zone these tests run under', () => {
 });
 
 describe('a month’s words after the zone changes', () => {
+  it('keeps date-only labels on their day and moves timed labels to the new local day', () => {
+    useIntlLocales(intlLocales);
+    process.env.TZ = 'Pacific/Honolulu';
+    const at = Date.parse('2026-11-01T23:00:00Z');
+    const expected = () =>
+      new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(at);
+    const label = () => monthDay({ kind: 'datetime', at }, 'en');
+    expect(label()).toBe(expected());
+    const [before, after] = acrossTheMove(() => ({
+      timed: label(),
+      date: dayName(new Date(2026, 10, 1), 'en'),
+    }));
+    expect(before.date).toBe('Sunday, November 1');
+    expect(after).toEqual({ timed: expected(), date: before.date });
+  });
+
   it('names a day in full as it did', () => {
     expect(acrossTheMove(() => Month.monthDayTitle(new Date(2026, 10, 1), 'en'))).toEqual([
       'Sunday, November 1, 2026',

@@ -29,7 +29,6 @@ import {
   COLUMN_DEFAULT_OVERRIDES,
   COLUMN_ONLY_KEYS,
   ENTITY_VIEW_SCOPE,
-  TIME_GRID_DEFAULT_OVERRIDES,
   TIME_GRID_ONLY_KEYS,
   VIEWS,
   VIEW_BLOCKS,
@@ -1069,35 +1068,6 @@ describe('editor: applicability', () => {
     });
 
     expect(helper).toMatch(/list layout/i);
-  });
-
-  it('derives grid default notes from divergent defaults', () => {
-    for (const [key, value] of Object.entries(TIME_GRID_DEFAULT_OVERRIDES)) {
-      const helper = computeHelper('en', 'grid', {
-        name: key,
-        selector: { text: {} },
-      });
-
-      expect(helper, key).toContain(`Time grid starts this option from ${String(value)}`);
-    }
-  });
-
-  it('notes that grid view keeps past events visible by default', () => {
-    const helper = computeHelper('en', 'grid', {
-      name: 'show_past_events',
-      selector: { boolean: {} },
-    });
-
-    expect(helper).toContain('Time grid starts this option from true');
-  });
-
-  it('notes that grid view hides locations by default', () => {
-    const helper = computeHelper('en', 'grid', {
-      name: 'show_location',
-      selector: { boolean: {} },
-    });
-
-    expect(helper).toContain('Time grid starts this option from false');
   });
 
   it('agrees with appliesToView', () => {
@@ -2479,7 +2449,7 @@ describe('editor: the day-header rule', () => {
   it('keeps a description of its own per view', () => {
     const helperFor = (config: Types.Config, key: string) => {
       const entry = panelNodes(config).find((item) => item.node.name === key)!;
-      return computeHelper('en', config.view, entry.node, entry.path, true);
+      return computeHelper('en', config.view, entry.node, entry.path);
     };
 
     const column = helperFor(columnConfig(), 'day_header_separator_width');
@@ -4921,21 +4891,10 @@ describe('editor: direct view controls in the chassis', () => {
 
   /**
    * The design proposed seeding these two as exception rows, so that "column view has
-   * already changed this for you" was visible. The intent is right and the placement
-   * was not: it opens every column card with two rows it did not ask for. The statement
-   * belongs beside the shared control instead, where it is a sentence rather than a row.
+   * already changed this for you" was visible. It opens every column card with two rows it
+   * did not ask for; a page says the same through the setting's own facts.
    */
-  it('says that a column default has decided an option, without adding a row for it', () => {
-    const note = computeHelper('en', 'column', {
-      name: 'show_empty_days',
-      selector: { boolean: {} },
-    });
-
-    expect(note).toBeTypeOf('string');
-    expect(
-      computeHelper('en', 'list', { name: 'show_empty_days', selector: { boolean: {} } }),
-    ).not.toBe(note);
-
+  it('stores no row for a column default', () => {
     expect(toStoredConfig(columnConfig())).not.toHaveProperty('column');
   });
 

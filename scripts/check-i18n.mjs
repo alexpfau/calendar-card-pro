@@ -187,7 +187,6 @@ export async function readEditorSchemaKeys() {
     EDITOR_STRINGS,
     VIEW_SCOPE,
     ENTITY_VIEW_SCOPE,
-    DEFAULT_OVERRIDES_BY_VIEW,
   } = editor;
 
   assertFound(PANELS, 'any registered editor panels', PANELS_TS);
@@ -307,7 +306,6 @@ export async function readEditorSchemaKeys() {
     // its string. Keep pairs so both declarations remain covered, even while the
     // per-calendar table has no exceptions to the card-level scopes.
     viewScopeEntries: [...Object.entries(VIEW_SCOPE), ...Object.entries(ENTITY_VIEW_SCOPE)],
-    defaultOverridesByView: DEFAULT_OVERRIDES_BY_VIEW,
   };
 }
 
@@ -1121,17 +1119,8 @@ function checkDayjsWiring(entries, { imports, supported, specialCased, dayjsName
  * that label nothing. Helper text remains optional.
  */
 async function checkEditorStrings() {
-  const {
-    labels,
-    titles,
-    helpers,
-    aliasKeys,
-    roots,
-    registry,
-    strings,
-    viewScopeEntries,
-    defaultOverridesByView,
-  } = await readEditorSchemaKeys();
+  const { labels, titles, helpers, aliasKeys, roots, registry, strings, viewScopeEntries } =
+    await readEditorSchemaKeys();
   const { LABELED_ACTIONS, cardActionLabelKey } = await loadEditor();
 
   assertFound([...labels.keys()], 'any labeled fields in the editor panels', PANELS_TS);
@@ -1204,26 +1193,6 @@ async function checkEditorStrings() {
         `\`${key}\` is scoped to ${[...views].join(', ')} but has no applicability note — ` +
           `the editor would say nothing about which layout it applies to`,
       );
-    }
-  }
-
-  // An option a view has already decided for the user needs saying so beside the
-  // shared control, or the control appears to be lying about what the card renders.
-  for (const [view, defaults] of Object.entries(defaultOverridesByView)) {
-    const general = `view_default.${view}`;
-    roots.add(general);
-
-    for (const key of Object.keys(defaults)) {
-      const note = `view_default.${view}.${key}`;
-      roots.add(note);
-
-      if (!(general in strings) && !(note in strings)) {
-        error(
-          'strings.ts',
-          `\`${key}\` defaults differently in ${view} view but has no note — the shared ` +
-            `control would describe something the card is not doing`,
-        );
-      }
     }
   }
 

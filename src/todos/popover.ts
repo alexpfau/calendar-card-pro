@@ -12,7 +12,7 @@
 import type { TemplateResult } from 'lit';
 import type { ChildPart } from 'lit/directive.js';
 
-import type { Intent } from './checkoff';
+import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, timeFieldStep } from './due';
 import type { TodoKit } from './kit';
@@ -241,6 +241,35 @@ export function checkoffText(intent: Intent | undefined, strings: TodoStrings): 
     : intent?.state === 'unconfirmed' || intent?.state === 'unknown'
       ? strings.notConfirmed
       : '';
+}
+
+/**
+ * The check-off a press on a row asks for, as every surface sends it: the row's list and item,
+ * what it shows now, and its outcome said in the session's direction where the press was.
+ *
+ * @param session - The surface's session
+ * @param row - The row, whose item has a `uid`
+ * @param say - Where the outcome is said
+ * @param checkbox - The checkbox pressed, where there is one
+ * @returns The request
+ */
+export function checkoffPress(
+  session: Session,
+  row: RowModel,
+  say: (text: string) => void,
+  checkbox?: Element,
+): Press {
+  return {
+    listId: row.listId,
+    uid: row.item.uid!,
+    current: row.done ? 'completed' : 'open',
+    cardId: session.host.cardId,
+    by: session.consumer,
+    ...(checkbox ? { checkbox } : {}),
+    gate: session.gate(row.listId),
+    settled: (intent) =>
+      say(session.inDirection(`${row.item.summary}: ${checkoffText(intent, session.strings())}`)),
+  };
 }
 
 /** What a write's later outcomes are told to, once its popover may have gone ({@link laterOutcome}). */
@@ -742,7 +771,11 @@ export function itemSession(
     ) {
       change.summary = draft.summary.trim();
     }
-    if (draft.description !== undefined && (draft.description || null) !== row.item.description) {
+    if (
+      (list.mask & FEATURE.notes) !== 0 &&
+      draft.description !== undefined &&
+      (draft.description || null) !== row.item.description
+    ) {
       change.description = draft.description || null;
     }
     if (draft.due !== undefined) {
@@ -879,15 +912,16 @@ export function itemSession(
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
           : nothing;
       const busy = phase === 'sending';
+      const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
         summary: draft.summary ?? item.summary,
-        description: draft.description !== undefined ? draft.description : item.description,
+        description: draftedNotes !== undefined ? draftedNotes : item.description,
       };
       const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draft.description !== undefined && (draft.description || null) !== item.description) ||
+        (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;

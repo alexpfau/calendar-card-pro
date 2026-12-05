@@ -102,6 +102,8 @@ export interface DayPanelTitleFit {
 export interface DayPanelSource {
   /** The day's rows, as the card draws them (`renderMonthDayRows`). */
   rows(): TemplateResult | typeof nothing;
+  /** Whether the rows need their own tab stop because events cannot take focus. */
+  scrollRowsWithKeys?(): boolean;
   /** How the rows' titles are fitted, which the card works out from its configuration. */
   titleFit(): DayPanelTitleFit;
   /** The card's custom properties, which the rows' stylesheet reads. */
@@ -1130,6 +1132,7 @@ export class DayPanel extends Shell.PopoverShell {
           </div>
           <div
             class=${rowsClass(params.source)}
+            tabindex=${params.source.scrollRowsWithKeys?.() ? '0' : nothing}
             lang=${language}
             style=${styleMap(card)}
             @click=${this._onRowClick}

@@ -24,6 +24,7 @@
  */
 
 import * as Buttons from './buttons';
+import * as Chips from './chips';
 import * as Colors from './colors';
 import * as Entities from './entities';
 import {
@@ -55,7 +56,7 @@ import * as Plan from './plan';
 import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
-import { type Describe, wordValue } from './summary';
+import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
 import * as TodoList from './todo-list';
 import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
@@ -358,16 +359,7 @@ function fieldTexts(
       EditorLocalize.computeLabel('en-gb', node, labelPath),
       language === 'en-gb' ? 'label' : 'alias',
     ],
-    [
-      EditorLocalize.computeHelper(
-        language,
-        ctx.view,
-        node,
-        labelPath,
-        ctx.workspace !== undefined,
-      ),
-      'helper',
-    ],
+    [EditorLocalize.computeHelper(language, ctx.view, node, labelPath), 'helper'],
     [EditorLocalize.computeAliases(language, node, labelPath), 'alias'],
   );
   // Month's marks find what they mark, as they read under it: "day panel", "wide month".
@@ -426,6 +418,20 @@ function folded(texts: Texts): SearchEntry['text'] {
  * @returns The words, or `undefined` to show none
  */
 function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string | undefined {
+  if (Chips.isSwitcherLayoutsField(field.id)) {
+    const { config } = ctx.plan;
+    const setup = todoSetupOf(config, ctx.plan.raw);
+    if (setup.kind === 'mixed') {
+      const state =
+        field.id === Chips.FULL_SIZE_LAYOUTS_FIELD
+          ? Chips.fullSizeSwitcher(config, setup)
+          : Chips.cardSwitcher(config, setup);
+      return Chips.entryChips(state)
+        .filter((chip) => chip.pressed)
+        .map((chip) => ctx.t(`view.option.${chip.entry}.label`))
+        .join(SUMMARY_SEPARATOR);
+    }
+  }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
     const terms = fromPattern(value);
@@ -864,7 +870,7 @@ export const HA_TAB_KEYS = ['search.ha_tab.layout', 'search.ha_tab.visibility'] 
  */
 function haTabRows(ctx: SearchCtx): SearchEntry[] {
   const { t, language } = ctx;
-  const { lookup } = EditorLocalize;
+  const lookup = EditorLocalize.lookup;
   const tabs: ReadonlyArray<readonly [HaTab, string, string, Texts]> = [
     [
       'layout',
@@ -1192,7 +1198,7 @@ function listPageRow(
   ctx: SearchCtx,
 ): SearchEntry {
   const name = TodoList.listName(owner.entry, ctx.hass);
-  const { lookup } = EditorLocalize;
+  const lookup = EditorLocalize.lookup;
   const key = TODO_LIST_PAGE.titleKey;
   return {
     target: { kind: 'todo-list', key: owner.key },

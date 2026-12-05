@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
@@ -1224,6 +1225,41 @@ describe('links', () => {
 });
 
 describe('the map', () => {
+  it('does not add a pin when focusing an unchanged location with a text replacement', async () => {
+    const storedLocation = 'Riverside Pool, Main St 12';
+    const { el, root } = await open(
+      { entry: { ...SWIM, location: storedLocation } },
+      { states: POOL_ZONE },
+    );
+    const location = root.querySelector<HTMLInputElement>('.with-pin input')!;
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('focus'));
+    await el.updateComplete;
+    expect(location.value).toBe(storedLocation);
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.map-link')).not.toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+  });
+
+  it('does not show the original map after the location changes in the draft', async () => {
+    const { el, root, type } = await open({}, { states: POOL_ZONE });
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    await type('.with-pin input', 'Community Center');
+    root.querySelector('.with-pin input')!.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')?.getAttribute('href')).toContain('Community%20Center');
+  });
+
   it('draws a place Home Assistant knows from its own tiles, and links it to Google Maps', async () => {
     const { root, callWS } = await open({}, { states: POOL_ZONE });
     await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
@@ -2280,15 +2316,19 @@ describe('moving to another calendar', () => {
   });
 
   it('offers nothing more to write once it is in both calendars, after the delete failed', async () => {
-    const { el, root, writes, updated, closed } = await open(
+    const { el, root, writes, updated, closed, type } = await open(
       { calendars: [BEN, ANNA] },
       {
+        states: POOL_ZONE,
         write: async (message) =>
           message.type === 'calendar/event/delete'
             ? Promise.reject({ message: 'Not found' })
             : undefined,
       },
     );
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    await type('.with-pin input', 'Community Center');
+    root.querySelector('.with-pin input')!.dispatchEvent(new Event('blur'));
     await pick(root, el, 'calendar.anna');
     save(el);
     await vi.waitFor(() =>
@@ -2297,6 +2337,10 @@ describe('moving to another calendar', () => {
     expect(updated.mock.calls).toEqual([['calendar.anna']]);
     expect(root.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(root.querySelector('.foot')).toBeNull();
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')?.getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Community%20Center',
+    );
 
     expect(save(el)).toBe(true);
     expect(writes().map((w) => w.type)).toEqual(['calendar/event/create', 'calendar/event/delete']);
@@ -2617,22 +2661,20 @@ describe('a press that leaves a field', () => {
   });
 
   it('gives a location its map back only once the press that left it ends', async () => {
-    const { el, root, button } = await open({}, { states: POOL_ZONE });
+    const { el, root } = await open({}, { states: POOL_ZONE });
     await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
     const location = root.querySelector<HTMLInputElement>('.cell.with-pin input')!;
     location.dispatchEvent(new Event('focus'));
-    location.value = 'Riverside Pool, lane 2';
-    location.dispatchEvent(new Event('input'));
     await el.updateComplete;
     expect(root.querySelector('.map')).toBeNull();
 
-    const save = button('Save');
-    pointer(save, 'pointerdown');
+    const panel = root.querySelector('.panel')!;
+    pointer(panel, 'pointerdown');
     location.dispatchEvent(new Event('blur'));
     await el.updateComplete;
     expect(root.querySelector('.map')).toBeNull();
     // A press the browser takes back ends as surely as one let go.
-    pointer(save, 'pointercancel');
+    pointer(panel, 'pointercancel');
     await el.updateComplete;
     expect(root.querySelector('.map')).not.toBeNull();
   });
@@ -3430,5 +3472,71 @@ describe('lists of choices', () => {
     expect(lists.length).toBeGreaterThanOrEqual(2);
     expect(lists.every((count) => count > 1)).toBe(true);
     expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+  });
+});
+
+describe('the words that step back', () => {
+  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add item") and a
+  // tag read in the shell's --dim-text, never in --dim, which a word read 2.5:1 in on a light
+  // panel's field. Read from the stylesheet's text: happy-dom computes no translucent ink.
+  const sheet = () =>
+    declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    );
+  const last = (selector: string, property: string) =>
+    sheet()
+      .filter((d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property)
+      .sort((x, y) => y.index - x.index)[0]?.value;
+  type Rgba = [number, number, number, number];
+  const rgba = (ink: string): Rgba =>
+    /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(ink)!.slice(1).map(Number) as Rgba;
+  const over = ([r, g, b, a]: Rgba, under: number[]) =>
+    [r, g, b].map((part, i) => part * a + under[i] * (1 - a));
+  const luminance = (rgb: number[]) =>
+    rgb
+      .map((value) => value / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
+    const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
+    expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
+      '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
+      '.badge | var(--dim-text)',
+      '.key | var(--dim-text)',
+    ]);
+    expect(last('.grabber::after', 'background')).toBe('var(--dim)');
+  });
+
+  it('reads at 4.5:1 on a field and on the glass, blurred or not, over the default themes', () => {
+    // What lies behind the glass: any gray under a light panel; under a dark one the default dark
+    // dashboard's page and card, and up to a mid-gray, which a blur averages a bright picture to.
+    const behind = { '.light': [0, 64, 128, 192, 250, 255], '.dark': [17, 28, 64, 96, 128] };
+    for (const [scheme, pages] of Object.entries(behind)) {
+      const glass = rgba(last(scheme, '--pop-bg')!);
+      const cell = rgba(last(scheme, '--cell')!);
+      const ink = rgba(last(scheme, '--dim-text')!);
+      const text = rgba(last(scheme, '--text')!);
+      const hover = rgba(last(scheme, '--cell-hover')!);
+      const button = rgba(last(scheme, '--button')!);
+      for (const page of pages) {
+        const pane = over(glass, [page, page, page]);
+        // A blank due date or time: a prompt in a field of its own fill, in a cell under the
+        // pointer, over the default dashboards' page and card.
+        const blank = [17, 28, 250, 255].includes(page)
+          ? [over(button, over(hover, pane)), over(button, over(cell, pane))]
+          : [];
+        for (const ground of [over(cell, pane), pane, ...blank]) {
+          expect(ratio(over(ink, ground), ground)).toBeGreaterThanOrEqual(4.5);
+          // A step below the panel's own text, so a label still reads as one.
+          expect(ratio(over(ink, ground), ground)).toBeLessThan(ratio(over(text, ground), ground));
+        }
+      }
+    }
   });
 });

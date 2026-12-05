@@ -94,7 +94,7 @@ export function upperFirst(text: string, language: string): string {
 }
 
 /**
- * A date format, made once per language and options.
+ * A date format independent of the device's current zone, made once per language and options.
  *
  * @param language - The card's language
  * @param options - The format's options
@@ -105,13 +105,18 @@ function format(language: string, options: Intl.DateTimeFormatOptions): Intl.Dat
   let made = formats.get(key);
   if (!made) {
     try {
-      made = new Intl.DateTimeFormat(intlLocales(language), options);
+      made = new Intl.DateTimeFormat(intlLocales(language), { ...options, timeZone: 'UTC' });
     } catch {
-      made = new Intl.DateTimeFormat(intlLocales('en'), options);
+      made = new Intl.DateTimeFormat(intlLocales('en'), { ...options, timeZone: 'UTC' });
     }
     formats.set(key, made);
   }
   return made;
+}
+
+/** Reads the local calendar day afresh without rebuilding its formatter after a zone change. */
+function calendarDay(day: Date): number {
+  return Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 12);
 }
 
 /**
@@ -122,7 +127,9 @@ function format(language: string, options: Intl.DateTimeFormatOptions): Intl.Dat
  * @returns The name
  */
 export function dayName(day: Date, language: string): string {
-  return format(language, { weekday: 'long', month: 'long', day: 'numeric' }).format(day);
+  return format(language, { weekday: 'long', month: 'long', day: 'numeric' }).format(
+    calendarDay(day),
+  );
 }
 
 /**
@@ -141,7 +148,7 @@ export function shortDate(day: Date, language: string, now: number): string {
       month: 'short',
       day: 'numeric',
       ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
-    }).format(day),
+    }).format(calendarDay(day)),
     language,
   );
 }
@@ -233,12 +240,13 @@ export function weekdayDay(day: Date, language: string, now?: number): string {
         month: 'short',
         day: 'numeric',
         ...(day.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
-      }).format(day);
+      }).format(calendarDay(day));
     }
   }
-  const parts = format(language, { weekday: 'short', day: 'numeric' }).formatToParts(day);
+  const date = calendarDay(day);
+  const parts = format(language, { weekday: 'short', day: 'numeric' }).formatToParts(date);
   const leads =
-    format(language, { weekday: 'short', month: 'short', day: 'numeric' }).formatToParts(day)[0]
+    format(language, { weekday: 'short', month: 'short', day: 'numeric' }).formatToParts(date)[0]
       .type === 'weekday';
   return leads && parts[0].type === 'day'
     ? `${parts.find((part) => part.type === 'weekday')!.value} ${parts[0].value}`
@@ -271,12 +279,12 @@ export function dueText(due: Due, state: DueState, clock: Clock, overdueWord: st
     days === 1
       ? relativeDay(language, 1)
       : days > 1 && days < 7
-        ? upperFirst(format(language, { weekday: 'short' }).format(day), language)
+        ? upperFirst(format(language, { weekday: 'short' }).format(calendarDay(day)), language)
         : format(language, {
             month: 'short',
             day: 'numeric',
             ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
-          }).format(day);
+          }).format(calendarDay(day));
   return time ? `${date}${days === 1 ? ',' : ''} ${time}` : date;
 }
 
@@ -315,18 +323,21 @@ export function shortDue(
   if (days === 1) return time ? `${relativeDay(language, 1)}, ${time}` : relativeDay(language, 1);
   // An earlier day that is not overdue is a checked row's, held in its slot: its date.
   if (days > 1 && days < 7) {
-    const weekday = upperFirst(format(language, { weekday: 'short' }).format(day), language);
+    const weekday = upperFirst(
+      format(language, { weekday: 'short' }).format(calendarDay(day)),
+      language,
+    );
     return time ? `${weekday} ${time}` : weekday;
   }
   if (day.getFullYear() === new Date(now).getFullYear()) {
-    return format(language, { month: 'short', day: 'numeric' }).format(day);
+    return format(language, { month: 'short', day: 'numeric' }).format(calendarDay(day));
   }
   return format(
     language,
     compact
       ? { year: '2-digit', month: 'numeric', day: 'numeric' }
       : { year: 'numeric', month: 'short', day: 'numeric' },
-  ).format(day);
+  ).format(calendarDay(day));
 }
 
 /**
@@ -348,7 +359,7 @@ export function dueLong(due: Due, clock: Clock): string {
           month: 'short',
           day: 'numeric',
           ...(day.getFullYear() !== new Date(clock.now).getFullYear() && { year: 'numeric' }),
-        }).format(day);
+        }).format(calendarDay(day));
   return due.kind === 'datetime' ? `${date}, ${timeText(due.at, clock)}` : date;
 }
 
@@ -361,7 +372,7 @@ export function dueLong(due: Due, clock: Clock): string {
  */
 export function completedText(at: number, clock: Clock): string {
   const day = new Date(at);
-  return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(day)}, ${timeText(at, clock)}`;
+  return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(calendarDay(day))}, ${timeText(at, clock)}`;
 }
 
 /**
@@ -381,7 +392,7 @@ export function scheduledHeading(key: string, clock: Clock): string {
     const thisYear = y === new Date(now).getFullYear();
     return upperFirst(
       format(language, { month: 'long', ...(!thisYear && { year: 'numeric' }) }).format(
-        new Date(y, m - 1, 1, 12),
+        calendarDay(new Date(y, m - 1, 1, 12)),
       ),
       language,
     );
@@ -394,7 +405,7 @@ export function scheduledHeading(key: string, clock: Clock): string {
     format(
       language,
       days <= 6 ? { weekday: 'long' } : { weekday: 'long', month: 'long', day: 'numeric' },
-    ).format(day),
+    ).format(calendarDay(day)),
     language,
   );
 }
@@ -428,5 +439,5 @@ export function scheduledGroup(due: Due, now: number): string {
  */
 export function monthDay(due: Due, language: string): string {
   const day = dueDay(due);
-  return day ? format(language, { month: 'short', day: 'numeric' }).format(day) : '';
+  return day ? format(language, { month: 'short', day: 'numeric' }).format(calendarDay(day)) : '';
 }

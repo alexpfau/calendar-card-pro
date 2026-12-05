@@ -309,6 +309,26 @@ describe('a card on a Home Assistant that pushes', () => {
     expect(ha.calendarSubscribes()).toBe(2);
   });
 
+  it('releases live subscriptions and stops polling when the last calendars are removed', async () => {
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'calendar.ben': [at(DAY, 15, 'Ben piano')],
+    });
+    ha.refused.add('calendar.ben');
+    const card = attach(ha.hass);
+    await settleFor(card, 100);
+    expect(ha.open()).toHaveLength(1);
+    expect(ha.restCalls('calendar.ben')).toBe(1);
+
+    card.setConfig({ entities: [], title: 'Today' });
+    await settleFor(card, Live.DISCONNECT_LINGER + 100);
+    expect(card.isConnected).toBe(true);
+    expect(ha.open()).toHaveLength(0);
+    const load = vi.spyOn(card, 'updateEvents');
+    await settleFor(card, 31 * 60_000);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('shares one subscription per calendar between two cards on the same days', async () => {
     const ha = homeAssistant({
       'calendar.anna': [at(DAY, 14, 'Anna swim')],

@@ -626,6 +626,7 @@ export class EventPopover extends Shell.PopoverShell {
     const params = this._params;
     if (!params) return;
     this._params = { ...params, display: undefined, canEdit: false, canDelete: false };
+    this._map = this._mapForLocation();
     this._original = { ...draft, times: { ...draft.times } };
   }
 
@@ -1741,7 +1742,7 @@ export class EventPopover extends Shell.PopoverShell {
     const text = this._displayed('location');
     // A private event's place is not looked up on a map either, nor a list of several places.
     const pin =
-      text && !this._map && !this._params?.private && !this._params?.severalPlaces
+      text && !this._mapForLocation() && !this._params?.private && !this._params?.severalPlaces
         ? html`<a
             class="pin"
             href=${EventMap.mapsSearchUrl(text)}
@@ -1861,8 +1862,13 @@ export class EventPopover extends Shell.PopoverShell {
     )}`;
   }
 
+  /** The opening map stays valid until the stored location is edited. */
+  private _mapForLocation() {
+    return this._draft?.location === this._original?.location ? this._map : undefined;
+  }
+
   private _renderMap(): TemplateResult | typeof nothing {
-    const map = this._map;
+    const map = this._mapForLocation();
     if (!map || this._editing === 'location') return nothing;
     // The credit is a sibling of the map's link, not inside it: a link may not hold links, and
     // both sources ask for one (OpenStreetMap's copyright page, Open-Meteo's site).
@@ -2008,11 +2014,13 @@ export class EventPopover extends Shell.PopoverShell {
       overflow: hidden;
       field-sizing: content;
     }
+    /* A prompt, a label and a tag are words that step back: the shell's --dim-text, which holds
+       4.5:1 on a field (popover-shell.ts). */
     .title::placeholder,
     input::placeholder,
     textarea::placeholder,
     .dim {
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .badge {
       align-self: flex-start;
@@ -2020,7 +2028,7 @@ export class EventPopover extends Shell.PopoverShell {
       border-radius: 10px;
       border: 1px solid var(--pop-edge);
       font-size: 12px;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .when {
       font-weight: 600;
@@ -2043,7 +2051,7 @@ export class EventPopover extends Shell.PopoverShell {
       font-size: 14px;
     }
     .key {
-      color: var(--dim);
+      color: var(--dim-text);
       text-align: end;
     }
     .fields {

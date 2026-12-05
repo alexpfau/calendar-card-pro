@@ -534,7 +534,15 @@ export const shellStyles = css`
      with its chroma kept to 0.16, since a vivid red lifted that far is still too dark once it is
      brought into gamut). Where relative colors are unknown it is mixed toward black, half and half,
      or toward white, with a quarter of the accent, which holds 4.5:1 for every primary, black too;
-     where color-mix() is unknown too, it is the panel's own text color. */
+     where color-mix() is unknown too, it is the panel's own text color.
+
+     Its grays are two: --dim for marks, the grabber and an icon, and --dim-text for words that
+     step back, a field's label, a prompt in an empty field, a tag. --dim stood for both, and a
+     word in it read 2.5:1 on a light panel's field and 3.4:1 on a dark one. --dim-text holds 4.5:1
+     on a field and on the glass, blurred or not: on a light panel over any page, on a dark one over
+     the default dark dashboard and anything up to a mid-gray behind it; and in an empty field of
+     its own fill in a cell under the pointer, a blank due date's, over the default dashboards. It
+     stays a step below the panel's text. */
   .light {
     --pop-bg: rgba(246, 246, 246, 0.82);
     --pop-edge: rgba(0, 0, 0, 0.12);
@@ -543,6 +551,7 @@ export const shellStyles = css`
     --cell-hover: rgba(0, 0, 0, 0.07);
     --text: rgba(0, 0, 0, 0.86);
     --dim: rgba(0, 0, 0, 0.36);
+    --dim-text: rgba(0, 0, 0, 0.62);
     --button: rgba(0, 0, 0, 0.07);
     --accent: var(--primary-color, #03a9f4);
     --accent-ink: rgba(0, 0, 0, 0.86);
@@ -557,6 +566,7 @@ export const shellStyles = css`
     --cell-hover: rgba(255, 255, 255, 0.11);
     --text: rgba(255, 255, 255, 0.92);
     --dim: rgba(255, 255, 255, 0.42);
+    --dim-text: rgba(255, 255, 255, 0.74);
     --button: rgba(255, 255, 255, 0.13);
     --accent: var(--primary-color, #03a9f4);
     --accent-ink: rgba(255, 255, 255, 0.92);

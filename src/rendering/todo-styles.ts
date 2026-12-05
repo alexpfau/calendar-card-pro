@@ -66,6 +66,12 @@ export const todoSeamStyles: CSSResult = css`
     color: var(--primary-color);
   }
 
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .todos-button.pressed {
+      background: var(--calendar-card-toolbar-fill-pressed);
+    }
+  }
+
   /* Open, it still closes the sidebar on a press, so it answers as the toolbar's controls do: the
      step over its own fill, which outweighs the toolbar's hover and press (backlog item 558). */
   @media (hover: hover) {
@@ -239,6 +245,12 @@ export const todoSeamStyles: CSSResult = css`
     min-height: 320px;
     border-radius: var(--ha-card-border-radius, 12px);
     background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .todo-sidebar {
+      background: rgba(128, 128, 128, 0.06);
+    }
   }
 
   /* The To-dos view takes the events area's place and its share: from a basis of nothing where

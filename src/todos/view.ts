@@ -51,7 +51,14 @@ import {
 } from './model';
 import { createRowMotion } from './motion';
 import type { AddOperation } from './ops';
-import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
+import {
+  type AddSeed,
+  addSession,
+  checkoffPress,
+  checkoffText,
+  itemSession,
+  reasonText,
+} from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
@@ -263,6 +270,7 @@ export function createView(
   let overdueFolded: boolean | undefined;
   let revealKey: string | undefined;
   const clears = new Map<string, ClearProgress>();
+  const visibleClears = new Set<string>();
   const positions = new Map<string, string>();
   const movedAt = new Map<string, number>();
   const scroll = new Map<string, number>();
@@ -312,6 +320,15 @@ export function createView(
     }
   };
 
+  /** Leaves the confirmation and finished progress behind, but keeps in-flight runs disabled. */
+  const leaveClear = () => {
+    visibleClears.clear();
+    confirming = undefined;
+    for (const [id, progress] of clears) {
+      if (!progress.running) clears.delete(id);
+    }
+  };
+
   /**
    * Chooses a destination: a viewer's choice or a handoff, remembered on the device.
    *
@@ -325,6 +342,7 @@ export function createView(
     railStop = undefined;
     if (next !== destination) {
       releaseSettled(model);
+      leaveClear();
       motion.skip();
       destination = next;
       overdueFolded = undefined;
@@ -430,19 +448,8 @@ export function createView(
     }
     const checkoffs = session.consumer.checkoffs;
     const result: PressResult =
-      checkoffs?.press({
-        listId: row.listId,
-        uid: row.item.uid,
-        current: row.done ? 'completed' : 'open',
-        cardId: host.cardId,
-        by: session.consumer,
-        checkbox: box,
-        gate: session.gate(row.listId),
-        settled: (settledIntent) =>
-          host.announce(
-            session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
-          ),
-      }) ?? 'ignored';
+      checkoffs?.press(checkoffPress(session, row, (text) => host.announce(text), box)) ??
+      'ignored';
     // Kept by what it was when first pressed, so a later press on it moves nothing either.
     if (result === 'held' && !kept.has(row.key)) {
       kept.set(
@@ -584,7 +591,8 @@ export function createView(
       frozen.uids,
       session.gate(list.id, 'allow_delete'),
       (progress) => {
-        clears.set(list.id, progress);
+        if (progress.running || visibleClears.has(list.id)) clears.set(list.id, progress);
+        else clears.delete(list.id);
         const counted = fill(strings().clearProgress, {
           done: progress.done,
           total: progress.total,
@@ -1360,6 +1368,7 @@ export function createView(
     list: ListModel,
     rows: readonly RowModel[],
   ): TemplateResult | typeof nothing => {
+    visibleClears.add(list.id);
     const s = strings();
     const label = session.ha(
       'ui.panel.lovelace.cards.todo-list.clear_items',
@@ -1885,6 +1894,7 @@ export function createView(
     canAdd: () => session.shown().lists.some((list) => list.can.add),
 
     render(heading?: TemplateResult): TemplateResult {
+      visibleClears.clear();
       motion.before(paneBody());
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
@@ -1898,6 +1908,7 @@ export function createView(
           !model.lists.some((list) => `list:${list.id}` === destination)) ||
         ((destination === 'today' || destination === 'scheduled') && !offersDates(session.model()))
       ) {
+        leaveClear();
         destination = 'all';
       }
       const two = railFits() && host.leftOpen();
@@ -2082,6 +2093,7 @@ export function createView(
         observer = undefined;
         observed = undefined;
         if (kept.size) releaseSettled(session.shown());
+        if (confirming || clears.size) leaveClear();
         boardPlan = undefined;
         observeBoard(null);
         kit.menu.closeMenus(host.root() ?? document, 'todos');

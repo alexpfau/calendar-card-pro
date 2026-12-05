@@ -397,6 +397,15 @@ export function renderMainCardStructure(
   // card without one keeps the same whitespace on either side of its title, byte for byte.
   // Prettier treats the space at a block element's edges as insignificant and pulls the binding
   // onto the div's line, so this template is kept as written; match its style by hand.
+  //
+  // The title is always rendered with the same structure, even if empty. A templated title holds
+  // the h1 open from first paint, so the header does not gain 16px of margin the moment its value
+  // arrives. That is a claim about the *pending* window only: once a value is in hand the header
+  // behaves exactly as it would for a static title of the same text, so a template resolving to an
+  // empty string collapses back to the zero-height placeholder rather than leaving an empty heading
+  // taking up space forever. The content container is always present.
+  //
+  // Neither note is an HTML comment, which every card would carry in its DOM.
   // prettier-ignore
   return html`
     <ha-card
@@ -427,19 +436,10 @@ export function renderMainCardStructure(
         toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)
       }
 
-      <!-- Title is always rendered with the same structure, even if empty.
-           A templated title holds the h1 open from first paint, so the header
-           does not gain 16px of margin the moment its value arrives. That is a
-           claim about the *pending* window only: once a value is in hand the
-           header behaves exactly as it would for a static title of the same
-           text, so a template resolving to an empty string collapses back to
-           the zero-height placeholder rather than leaving an empty heading
-           taking up space forever. -->
       <div class=${headerClass}>
         ${toolbarBlock ?? titleBlock}
       </div>
 
-      <!-- Content container is always present -->
       <div class=${contentClass}>${content}</div>
       ${notice}
     </ha-card>

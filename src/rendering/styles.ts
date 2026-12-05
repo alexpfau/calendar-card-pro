@@ -507,18 +507,17 @@ export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill:
 
 /**
  * The view switcher's selected segment's color, described where `.card-toolbar` sets it (below),
- * and the color it takes in a dark color scheme where light-dark() is known; shared with the
- * sidebar's Today | Lists switch, drawn outside the toolbar (`todo-styles.ts`, backlog item 528).
- * Written as `TOOLBAR_FILLS` is, so the card's stylesheet keeps the bytes it had.
+ * and the color it takes in a dark color scheme where light-dark() is known. Written as
+ * `TOOLBAR_FILLS` is, so the card's stylesheet keeps the bytes it had.
  */
 // prettier-ignore
-export const TOOLBAR_SELECTED = css`--calendar-card-toolbar-selected: var(
+const TOOLBAR_SELECTED = css`--calendar-card-toolbar-selected: var(
       --calendar-card-background-color,
       var(--card-background-color)
     );`;
 
 // prettier-ignore
-export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected: light-dark(
+const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected: light-dark(
         var(--calendar-card-background-color, var(--card-background-color)),
         color-mix(
           in srgb,
@@ -528,7 +527,7 @@ export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected:
       );`;
 
 /** The shadow a selected segment is raised out of its track with, a value alone. */
-export const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
+const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
 
 /** Base styles for the card component. */
 export const cardStyles = css`
@@ -712,13 +711,11 @@ export const cardStyles = css`
     hyphens: auto;
 
     scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE/Edge */
   }
 
   .content-container:hover {
     scrollbar-width: thin; /* Firefox */
     scrollbar-color: var(--secondary-text-color) transparent; /* Firefox */
-    -ms-overflow-style: auto; /* IE/Edge */
   }
 
   /* ----- Pinned rows -----
@@ -10200,9 +10197,19 @@ export const cardStyles = css`
   }
 
   /* Days of the months either side of the one the header names. Their events stay as they are;
-     only the date steps back. */
+     only the date steps back, once: to 60%, as a past event does, where the default date ink still
+     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1),
+     and stays below a weekend's secondary ink. A color or a past fade the card sets for the date
+     still applies, under this one. */
   .month-day.other-month + .month-date {
-    opacity: 0.45;
+    opacity: 0.6;
+  }
+
+  /* Today is not faded among another month's days. Its tile is a fill with its own ink, measured
+     whole (Month's two filled tiles, below), and at 60% its digits read 2.5:1 on the light card;
+     without the tile, today's number is still the day the card is about. */
+  .month-day.other-month.today + .month-date {
+    opacity: 1;
   }
 
   /* The week number, dimmed in the first cell's corner, across the date line from the date. It
@@ -10354,6 +10361,30 @@ export const cardStyles = css`
 
   /* Past events dim as a row's content does (.past-event .event-content), the stripe kept. */
   .month-line.past-event > :not(.event-accent-bar) {
+    opacity: var(--calendar-card-past-event-opacity, 0.6);
+  }
+
+  /* The time is not faded as far as the title. In its default ink, the secondary text, it already
+     steps back, and the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark
+     one. So it takes the fade divided by 0.7: the default 60% draws it at 86%, 4.6:1 and 4.9:1,
+     still a step below the faded title (4.8:1 and 5.5:1), and a stronger fade takes it down with
+     the title, 30% drawing it at 43%; from 70% up it is whole. */
+  .month-line.past-event > .month-line-time {
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7));
+  }
+
+  /* On a day a tint shades, the weekend's 4% by default, the same time read 4.3:1 on the light card:
+     divided by 0.68 there, it draws at 88%, 4.6:1 light and 4.7:1 dark, still below the title on
+     that tint (4.7:1 and 5.2:1). One share cannot do both: at 88% on a plain day the time would
+     read above its title. The renderer marks only a past line on a tinted day (on-tint). Where the
+     card sets the times' color, the rule after this one wins over both, by one class more. */
+  .month-line.past-event.on-tint > .month-line-time {
+    opacity: min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.68));
+  }
+
+  /* A time in a color the card sets fades as the title does, reading the fade on the time itself,
+     so a rule that sets it on a line or its time reaches the time too. */
+  .month-line.past-event.own-time-color > .month-line-time {
     opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
 
@@ -10599,8 +10630,19 @@ export const cardStyles = css`
     }
   }
 
+  /* Another month's day steps back as on the wide form: its date to 60%, once, and its marks,
+     which are no text, to 45%. A weekend's date does not also step back to the secondary text
+     there (renderNarrowDay), which took it to 2.0:1. */
   .month-narrow .month-day.other-month > * {
     opacity: 0.45;
+  }
+
+  .month-narrow .month-day.other-month > .month-date {
+    opacity: 0.6;
+  }
+
+  .month-narrow .month-day.other-month.today > .month-date {
+    opacity: 1;
   }
 
   /* A narrow day's capsule: a 6px segment per event, so one event is a dot, growing to 36px at

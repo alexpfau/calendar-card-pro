@@ -30,7 +30,7 @@ import {
   parseEnglishStrings,
   validateDayjsUsage,
 } from './compact-payloads.mjs';
-import { cardPrivateMembers } from '../rollup.config.mjs';
+import { cardPrivateMembers, editorStateMembers } from '../rollup.config.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -1713,6 +1713,66 @@ function exportedConstants(ast) {
 }
 
 /**
+ * Check the editor element's `@state()` members in an emitted editor, dev or production. The
+ * build renames each with the string its decorator hands Lit (`keyEditorStates` in
+ * `rollup.config.mjs`); a name left behind in either place means Lit and the element disagree on
+ * it, and the editor stops redrawing when that state changes, with nothing thrown. So each name a
+ * decorator hands Lit (`decorate([…], X.prototype, "k")`) must also be read as a property, or the
+ * two were renamed apart.
+ *
+ * @param file - The editor bundle
+ * @param ast - Its AST
+ * @returns The sentence for the success line
+ */
+function checkEditorStates(file, ast) {
+  const names = new Set(editorStateMembers(join(ROOT, 'src')));
+  const left = new Set();
+  const keys = new Set();
+  const read = new Set();
+  walk(ast.body, (node) => {
+    if (node.type === 'Literal' && names.has(node.value)) left.add(node.value);
+    if (node.type === 'MemberExpression' && !node.computed) {
+      if (names.has(node.property.name)) left.add(node.property.name);
+      read.add(node.property.name);
+    }
+    const [, owner, key] = node.type === 'CallExpression' ? node.arguments : [];
+    if (
+      owner?.type === 'MemberExpression' &&
+      owner.property.name === 'prototype' &&
+      key?.type === 'Literal' &&
+      typeof key.value === 'string'
+    ) {
+      keys.add(key.value);
+    }
+  });
+  if (names.size === 0 || keys.size < names.size) {
+    error(
+      `dist/${file}`,
+      `could not be checked: element.ts declares ${names.size} @state() members and the bundle ` +
+        `holds ${keys.size} decorated keys`,
+    );
+  }
+  const unread = [...keys].filter((key) => !read.has(key));
+  if (unread.length) {
+    error(
+      `dist/${file}`,
+      `decorates ${unread.slice(0, 5).join(', ')} for Lit, which nothing reads as a property: ` +
+        'the decorator and the member were renamed apart, and the editor will not redraw for ' +
+        'it; see keyEditorStates() in rollup.config.mjs',
+    );
+  }
+  if (left.size) {
+    error(
+      `dist/${file}`,
+      `still names ${[...left].slice(0, 5).join(', ')}, which the build renames with the string ` +
+        "its @state() decorator hands Lit. Lit and the element then disagree on the member's " +
+        'name and the editor stops redrawing for it; see keyEditorStates() in rollup.config.mjs',
+    );
+  }
+  return ` ${file}: none of its ${names.size} @state() names survives.`;
+}
+
+/**
  * Check renamed private members in the emitted production card or to-do bundle.
  *
  * The build renames them by a rule over the source (`cardPrivateMembers` in `rollup.config.mjs`),
@@ -1929,6 +1989,7 @@ function main() {
 
     if (variant && file === variant.editor) {
       checkEditorLanguageUrls(file, ast, variant);
+      renamedLines.push(checkEditorStates(file, ast));
       continue;
     }
 

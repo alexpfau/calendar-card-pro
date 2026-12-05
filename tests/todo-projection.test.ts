@@ -2072,6 +2072,27 @@ describe('a press on a wide month line', () => {
     return { card, line, sent, shown };
   };
 
+  it.each(['Enter', ' '])(
+    'opens the focused to-do line with %j without checking it off',
+    async (key) => {
+      const { card, line, sent, shown } = await setUp();
+      const target = line();
+      expect(target.tabIndex).toBe(-1);
+      target.focus();
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      await play(card);
+      expect(event.defaultPrevented).toBe(true);
+      expect(shown).toEqual([EVENT_POPOVER_TAG]);
+      expect(sent()).toEqual([]);
+    },
+  );
+
   it('checks it off from a mouse on its ring, sent once the cancel window ends', async () => {
     const { card, line, sent, shown } = await setUp();
     expect(line().classList.contains('todo-checkable')).toBe(true);
@@ -2638,6 +2659,92 @@ describe('the overdue entry', () => {
       document.body.replaceChildren();
     }
   });
+
+  it.each([
+    ['mark', 'open', 'Enter'],
+    ['mark', 'open', ' '],
+    ['entry', 'closed', 'Enter'],
+    ['entry', 'closed', ' '],
+  ] as const)(
+    'opens a focused Month overdue %s with the sidebar %s and key %j',
+    async (part, sidebar, key) => {
+      // Free a track on today for the entry line rather than the overflow mark.
+      deletedEvents = new Set(EVENTS.map((event) => event.summary));
+      const card = await mount({ view: 'month', todos: { sidebar } }, 1200);
+      const shown = dialogsShown(card);
+      const control = $(card, `#month-todo-2026-06-17-${part}`)!;
+      expect(control.tabIndex).toBe(-1);
+      control.focus();
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        const modified = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          [modifier]: true,
+        });
+        control.dispatchEvent(modified);
+        expect(modified.defaultPrevented).toBe(false);
+      }
+      expect(shown).toEqual([]);
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      control.dispatchEvent(event);
+      await play(card);
+      expect(event.defaultPrevented).toBe(true);
+      expect(shown).toEqual([DAY_PANEL_TAG]);
+      expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    },
+  );
+
+  it.each(['peek', 'details'])(
+    'holds a keyboard check-off in the bare overdue %s beyond 3 seconds',
+    async (surface) => {
+      const card = await mount(
+        {
+          view: 'list',
+          days_to_show: 7,
+          todo_lists: [{ entity: CHORES, show_in_calendar: false }],
+          todos: { sidebar: 'closed' },
+          toolbar: { view_switcher_layouts: ['list', 'month'] },
+        },
+        1200,
+      );
+      expect($(card, '.todo-sb, .todo-view, .todo-cell')).toBeNull();
+      const calls = vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS');
+      const sent = () =>
+        calls.mock.calls.filter(
+          ([message]) => (message as { service?: string }).service === 'update_item',
+        );
+      await press(card);
+      expect(peekRows()).toEqual(['Water the plants']);
+      if (surface === 'details') {
+        panelRoot()!.querySelector<HTMLElement>('.todo-peek .todo-body')!.click();
+        await play(card);
+      }
+      const scope =
+        surface === 'peek'
+          ? panelRoot()!
+          : document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
+      const ring = scope.querySelector<HTMLInputElement>('input.todo-ring')!;
+      ring.focus();
+      ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+      ring.click();
+      await play(card, TODO_GRACE_MS + 500);
+      expect(ring.checked).toBe(true);
+      expect(sent()).toHaveLength(0);
+      ring.blur();
+      await play(card, 100);
+      expect(sent()).toHaveLength(1);
+      await pressClose();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+      expect(modality.keyboard).toBe(false);
+    },
+  );
 
   it('opens it where neither the sidebar nor the To-dos view is offered, its title leading nowhere', async () => {
     const card = await mount(
@@ -4046,12 +4153,13 @@ describe('what the to-do stylesheet keeps', () => {
       )?.declarations,
     ).toEqual(['--day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.33))']);
     // The ring's check target centered on the bar: its inset plus half its width, less half the
-    // 26px target. The Day Panel's and the Day List's rows have an axis of their own.
+    // 26px target, as the row's overhang before the day's content, which its margin takes back.
+    // The Day Panel's and the Day List's rows have an axis of their own.
     expect(of('.day-line .month-day-table td.todo-cell > .todo-row')).toEqual([]);
     for (const table of tables.slice(0, 1)) {
       expect(of(`${table}.todo-cell > .todo-row`)).toEqual([
         [
-          'margin-inline-start: calc( var(--calendar-card-event-accent-bar-inset, 0px) + var(--calendar-card-line-width-vertical) / 2 - 13px )',
+          '--todo-row-overhang: calc( 13px - var(--calendar-card-event-accent-bar-inset, 0px) - var( --calendar-card-line-width-vertical ) / 2 )',
         ],
       ]);
     }
@@ -4406,11 +4514,14 @@ describe('what the to-do stylesheet keeps', () => {
       '.column-events > .todo-cell',
     ]) {
       expect(of(`${cell} > .todo-row`)).toEqual([
+        // 8px before the day's content, which its margin takes back.
+        '--todo-row-overhang: 8px',
         // At least 24px tall, so a check target never reaches into the next row.
         'min-block-size: 24px',
-        'margin-inline-start: -8px',
-        // Its hover and press wash a pill (backlog item 525).
+        'margin-inline-start: calc(-1 * var(--todo-row-overhang))',
+        // Its hover and press wash a pill from the content's edge (backlog item 525, RV3 19).
         'border-radius: 9999px',
+        'isolation: isolate',
       ]);
       // Its ring set on its title's first line by the shared rule, its target 24px tall from it
       // (backlog item 512, tests/todo-sidebar.test.ts).
@@ -4594,7 +4705,7 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
     // A to-do's check target centered on it, a one-line row as tall as a one-line event's.
     expect(of('.day-axis .month-day-table td.todo-cell > .todo-row')).toEqual([
-      'margin-inline-start: calc(var(--todo-day-axis) - 13px)',
+      '--todo-row-overhang: calc(13px - var(--todo-day-axis))',
     ]);
     expect(of('.day-axis .month-day-table td.todo-cell-todo > .todo-row')).toEqual([
       'min-block-size: calc( 2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--todo-day-event-size, 14px) )',

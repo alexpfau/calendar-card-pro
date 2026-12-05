@@ -709,6 +709,28 @@ describe('a narrow day', () => {
     expect(capsule(days(card)[0])).toEqual([]);
   });
 
+  it('steps another month’s weekend back by that month’s fade alone, not the weekend’s too', async () => {
+    // The weekend's secondary text under the other month's fade read 2.0:1 (RV3 20).
+    const otherWeekends = (card: CardUnderTest) =>
+      days(card).filter(
+        (d) => d.classList.contains('other-month') && d.classList.contains('weekend'),
+      );
+    const card = await mount({}, 375);
+    expect(otherWeekends(card).map((d) => text(d.querySelector('.month-date')))).toEqual([
+      '31',
+      '5',
+      '6',
+    ]);
+    for (const each of otherWeekends(card)) {
+      expect(each.querySelector<HTMLElement>('.day')!.style.color).toBe('');
+    }
+    // A weekend color the card names is kept there, under the fade.
+    const named = await mount({ weekend_day_color: GREEN }, 375);
+    for (const each of otherWeekends(named)) {
+      expect(each.querySelector<HTMLElement>('.day')!.style.color).toBe(GREEN);
+    }
+  });
+
   it('matches its snapshot', async () => {
     // Events that open nothing, as the snapshot was taken; the default's buttons are
     // `month-dom`'s to check.
@@ -2279,6 +2301,10 @@ describe('the day panel', () => {
   it('draws plain rows, which a tap leaves open, where events run nothing', async () => {
     const { card, panel } = await open({ event_tap_action: { action: 'none' } });
     expect(panel!.shadowRoot!.querySelector('.event-button')).toBeNull();
+    const scroller = panel!.shadowRoot!.querySelector<HTMLElement>('.day-panel-rows')!;
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+    scroller.focus();
+    expect(deepActive()).toBe(scroller);
     panel!.shadowRoot!.querySelector<HTMLElement>('td.event')!.click();
     await afterClose(card);
     expect(isOpen(panel)).toBe(true);

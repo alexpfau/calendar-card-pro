@@ -687,20 +687,20 @@ export function switcherEntries(
  * @param config - Configuration, merged or raw
  * @returns `true` while the configuration asks for a toolbar with a control in it
  */
-export function asksForToolbar(config: Readonly<Pick<Types.Config, 'toolbar' | 'view'>>): boolean {
+export function asksForToolbar(config: Readonly<Types.Config>): boolean {
   const toolbar = resolveToolbar(config);
   if (!toolbar.show) return false;
+  const todos = resolveTodoSetup(config, config);
   return (
     toolbar.navigation ||
     toolbar.addEvent ||
     toolbar.reset ||
     toolbar.refresh ||
+    toolbar.overlay ||
+    (toolbar.todos && todos.kind === 'mixed') ||
     toolbar.legend !== false ||
     toolbar.buttons.length > 0 ||
-    switcherEntries(
-      config,
-      resolveTodoSetup(config as Readonly<Record<string, unknown>>, config as Types.Config),
-    ).length > 0
+    switcherEntries(config, todos).length > 0
   );
 }
 
@@ -2146,7 +2146,8 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
   };
 }
 
-const PICKER_DAYS = 3;
+/** The day count the card picker's stub writes (`getStubConfig`), which Quick Setup reads. */
+export const PICKER_DAYS = 3;
 const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
 
 /** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */

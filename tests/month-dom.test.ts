@@ -429,6 +429,42 @@ describe('events in the cells', () => {
     expect(line.classList.contains('past-event')).toBe(true);
   });
 
+  it('marks a past line on a tinted day, and one whose time takes the card’s own color (RV3 20)', async () => {
+    const lateShow = (card: CardUnderTest) =>
+      [
+        ...month(card)
+          .querySelectorAll('.month-week')[2]
+          .querySelectorAll<HTMLElement>('.month-line'),
+      ]
+        .filter((line) => text(line.querySelector('.month-line-title')) === 'Late show')
+        .map((line) => [line.style.gridColumn, line.classList.contains('on-tint')]);
+    // Friday's line is on a plain day, Saturday's on the weekend's default tint.
+    const card = await mount();
+    expect(lateShow(card)).toEqual([
+      ['5', false],
+      ['6', true],
+    ]);
+    // A line still to come is not marked, so the class means only what it changes.
+    expect(month(card).querySelectorAll('.month-line.on-tint:not(.past-event)')).toHaveLength(0);
+    expect(month(card).querySelectorAll('.month-line.own-time-color')).toHaveLength(0);
+    // No weekend tint, no mark.
+    card.remove();
+    const plain = await mount({ month: { weekend_background_color: 'transparent' } });
+    expect(lateShow(plain)).toEqual([
+      ['5', false],
+      ['6', false],
+    ]);
+    plain.remove();
+    // A time in the card's own color fades as its title does: marked on each past line alone.
+    const colored = await mount({ time_color: '#ff0000' });
+    const marked = [...month(colored).querySelectorAll('.month-line.own-time-color')];
+    expect(marked.length).toBeGreaterThan(0);
+    expect(marked.every((line) => line.classList.contains('past-event'))).toBe(true);
+    expect(
+      month(colored).querySelectorAll('.month-line.past-event:not(.own-time-color)'),
+    ).toHaveLength(0);
+  });
+
   it('gives an overnight event a line on each day, the later one reading until its end', async () => {
     const card = await mount();
     const week = month(card).querySelectorAll('.month-week')[2];

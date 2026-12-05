@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { render as litRender } from 'lit';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, buildConfig } from './fixtures';
@@ -39,43 +40,49 @@ const SRC = join(__dirname, '..', 'src');
 const PICTURE_MODULE = join(SRC, 'rendering', 'picture.ts');
 
 /**
- * A picture drawn outside `renderPicture`: a template's `<img>`, or one made by script. Matched
- * across the whole file, so a call broken over lines is found.
- */
-const ELSEWHERE = [
-  /<img(?![\w-])/gi,
-  /createElement(?:NS)?\(\s*(?:[^(),]*,\s*)?['"`]img['"`]/g,
-  /new\s+Image\s*\(/g,
-];
-
-/**
- * A source file's code without its comments, which name `<img>` in prose: a block comment that
- * opens its line, and a line comment that is its line. A comment after code on its line stays, so
- * a pattern in an address or a glob is never taken for one; one naming `<img>` there fails loudly.
- *
- * @param source - The file
- * @returns The code, its lines where they were
- */
-function code(source: string): string {
-  return source
-    .replace(/^[ \t]*\/\*[\s\S]*?\*\//gm, (comment) => comment.replace(/[^\n]/g, ''))
-    .replace(/^[ \t]*\/\/.*$/gm, '');
-}
-
-/**
- * The places a source draws a picture outside `renderPicture`.
+ * Find image tags in string and template text, not in type arguments or comments, and recognize
+ * calls and constructors even when their arguments span lines.
  *
  * @param source - The file
  * @returns Each match, with the line it starts on
  */
 function picturesElsewhere(source: string): string[] {
-  const text = code(source);
-  return ELSEWHERE.flatMap((pattern) =>
-    Array.from(text.matchAll(pattern), (match) => {
-      const line = text.slice(0, match.index).split('\n').length;
-      return `line ${line}: ${text.split('\n')[line - 1].trim()}`;
-    }),
-  );
+  const file = ts.createSourceFile('scan.ts', source, ts.ScriptTarget.Latest);
+  const positions: number[] = [];
+  function visit(node: ts.Node): void {
+    if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node)) {
+      for (const match of node.getText(file).matchAll(/<img(?![\w-])/gi)) {
+        positions.push(node.getStart(file) + match.index);
+      }
+    } else if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const name = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+      if (ts.isIdentifier(name) && ['createElement', 'createElementNS'].includes(name.text)) {
+        const tag = node.arguments[name.text === 'createElementNS' ? 1 : 0];
+        if (tag && ts.isStringLiteralLike(tag) && tag.text.toLowerCase() === 'img') {
+          positions.push(node.getStart(file));
+        }
+      }
+    } else if (ts.isNewExpression(node)) {
+      const callee = node.expression;
+      if (
+        (ts.isIdentifier(callee) && callee.text === 'Image') ||
+        (ts.isPropertyAccessExpression(callee) &&
+          callee.name.text === 'Image' &&
+          ts.isIdentifier(callee.expression) &&
+          ['window', 'globalThis', 'self'].includes(callee.expression.text))
+      ) {
+        positions.push(node.getStart(file));
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+  const lines = source.split('\n');
+  return positions.map((position) => {
+    const { line } = file.getLineAndCharacterOfPosition(position);
+    return `line ${line + 1}: ${lines[line].trim()}`;
+  });
 }
 
 function sources(dir: string): string[] {
@@ -91,6 +98,7 @@ describe('the source draws every picture through renderPicture', () => {
     // The matcher, proved on both sides before it is trusted with the tree.
     expect(picturesElsewhere('return html`<img src=${src} alt="" />`;')).toHaveLength(1);
     expect(picturesElsewhere('html`<img\n  src=${src}\n/>`')).toHaveLength(1);
+    expect(picturesElsewhere('html`<img${attributes}>`')).toHaveLength(1);
     expect(picturesElsewhere("const img = document.createElement('img');")).toHaveLength(1);
     expect(picturesElsewhere('const img = document.createElement(\n  "img",\n);')).toHaveLength(1);
     expect(picturesElsewhere("document.createElementNS(HTML, 'img')")).toHaveLength(1);
@@ -104,7 +112,18 @@ describe('the source draws every picture through renderPicture', () => {
     );
     expect(picturesElsewhere("const glob = 'src/**/*.ts'; html`<img />`; // */")).toHaveLength(1);
     expect(picturesElsewhere("document.createElement('image-viewer')")).toEqual([]);
-    expect(picturesElsewhere('<imgx>')).toEqual([]);
+    expect(picturesElsewhere('html`<imgx>`')).toEqual([]);
+    expect(picturesElsewhere('type Gallery = Array<Img>;')).toEqual([]);
+    expect(picturesElsewhere('html`<IMG>`')).toHaveLength(1);
+  });
+
+  it.each([
+    "document.createElement('IMG');",
+    'new window.Image();',
+    'new globalThis.Image();',
+    'new self.Image();',
+  ])('finds %s', (source) => {
+    expect(picturesElsewhere(source)).toEqual([`line 1: ${source}`]);
   });
 
   it('draws no <img> outside src/rendering/picture.ts', () => {

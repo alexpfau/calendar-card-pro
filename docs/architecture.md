@@ -365,7 +365,8 @@ was given, and the card finds its language file and `todos.js` the same way
 ### Editor Languages
 
 US English lives in `strings.ts` and British English, a delta of a few dozen spellings, is built
-into the editor (`translations/held.ts`). Every other translation is written by the build into a
+into the editor (`translations/held.ts`), as the substitutions from `scripts/en-gb.mjs` that change
+a string today, run over the English strings when the editor loads (`britishDerivationSource`). Every other translation is written by the build into a
 file of its own (`emitEditorLanguages`): the version, a fingerprint of the English keys and one
 value per key, in the order the editor rebuilds its keys in. The editor reads it by position and
 refuses a file from another version or for other keys. Opening the editor in German downloads the
@@ -487,15 +488,27 @@ authored translations, browser requirements and the two-file layout unchanged.
   inside the editor; every other language's vector is its own file (see _Editor Languages_).
 - **Editor and to-do templates.** In files under `src/rendering/editor/` and `src/todos/` only, a
   run of ASCII whitespace spanning a line break in an `html` template becomes one space, outside
-  quoted attributes and comments. The card's `html` templates keep their whitespace, which its
-  list-view snapshots depend on. The one place the collapse would change what is drawn, such a
+  quoted attributes and comments. The card's `html` templates keep the whitespace beside their
+  text, which its list-view snapshots depend on, and lose only a run inside a tag, between its
+  attributes, which never reaches the DOM. The one place the collapse would change what is drawn, such a
   run inside an element a stylesheet in `src/` draws under a preserving `white-space`, or a
   `<textarea>` or `<pre>`, fails the build.
-- **Stylesheets.** In every `css` template in `src/`, in all three builds, such a run goes beside a
-  brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
-  run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
-  since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is
-  never drawn, so this constrains no source.
+- **Stylesheets.** In every `css` template in `src/`, in all three builds, the comment pass
+  (`stripCssComments`) runs first and replaces each comment with one space; the collapse that
+  follows keeps any comment it still meets. Then such a run goes beside a brace or semicolon and
+  becomes one space elsewhere, and quoted strings are kept. A run beside an interpolation keeps its
+  space unless a brace or semicolon is on its other side, since the interpolation may be a value or
+  a whole stylesheet. Beyond that a run goes only where nothing can read it: a one-line run beside a
+  brace or semicolon that opens or ends a rule or declaration, and a run after a comma in a
+  selector list or a declaration's value. Only before a template's first interpolation it cannot
+  resolve (a number, or a `css` template in a same-file `const` the file binds nowhere else and
+  holding no comment), once it has opened a rule, inside rules and grouping at-rules (not a
+  descriptor block such as `@property`'s),
+  outside a custom property's value or an at-rule's prelude, not in a declaration holding `var()`,
+  `env()`, `attr()` or `url()`, and not in a template with an escape other than a hex code point in
+  a string. After an interpolation it cannot resolve, only the collapse of line breaks above runs,
+  as it always has. A stylesheet's whitespace is never drawn, and these leave
+  every computed value and every rule's CSSOM text as they were, so this constrains no source.
 - **Guards.** The transforms reject duplicate or unknown keys, non-string values, unsupported
   source shapes and unsafe locale initializers. Tests compare unoptimized and compacted output
   across languages, thresholds and the suite's timezones; the source-only translation checks stay
@@ -503,9 +516,10 @@ authored translations, browser requirements and the two-file layout unchanged.
 
 The editor build also tunes terser on its own (`rollup.config.mjs`): less inlining, which gzip
 rewards, and renamed private members of the editor element (`editorPrivateMembers`). The renaming
-covers the undecorated `private` and `protected` members of `element.ts`; the build refuses to
-start if any of them appears as a whole string literal in `src/`, since a member read by its name
-would break. The card keeps its compression options.
+covers the undecorated `private` and `protected` members of `element.ts` and its `@state()`
+fields, whose decorator's name string is renamed with them (`keyEditorStates`); the build refuses
+to start if any of them appears as a whole string literal in `src/`, since a member read by its
+name would break. The card keeps its compression options.
 
 A production card renames its own members as well (`cardPrivateMembers`): every undecorated
 `private` or `protected` member whose name starts with `_`, in a class outside the editor, unless

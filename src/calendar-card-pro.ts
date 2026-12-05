@@ -1358,7 +1358,9 @@ class CalendarCardPro extends LitElement {
   private _adoptHiddenCalendars(hidden: ReadonlyArray<string>): void {
     const calendars = new Set(this._filterIds);
     const shown = hidden.filter((id) => calendars.has(id));
+    if (sameCalendars(this._hiddenCalendars, shown)) return;
     this._hiddenCalendars = shown.length > 0 ? new Set(shown) : NO_HIDDEN_CALENDARS;
+    this._search?.visibilityChanged();
     this.requestUpdate();
   }
 
@@ -1520,14 +1522,25 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
     };
     this._refuseLiftingTouch();
+    this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
+    Logger.debug(`Opened the event popover for ${params.calendarId}`);
+  }
+
+  /**
+   * Asks Home Assistant to open one of the card's dialogs, as its own `show-dialog` event does:
+   * the dialog's element, defined by the time the card runs, and what it opens with.
+   *
+   * @param tag - The dialog's element name
+   * @param params - What its `showDialog` receives
+   */
+  private _showDialog(tag: string, params: unknown): void {
     const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
     (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: EventPopover.EVENT_POPOVER_TAG,
-      dialogImport: () => customElements.whenDefined(EventPopover.EVENT_POPOVER_TAG),
-      dialogParams,
+      dialogTag: tag,
+      dialogImport: () => customElements.whenDefined(tag),
+      dialogParams: params,
     };
     this.dispatchEvent(showDialog);
-    Logger.debug(`Opened the event popover for ${params.calendarId}`);
   }
 
   /**
@@ -6941,11 +6954,16 @@ class CalendarCardPro extends LitElement {
         : this._drawnConfig(this._pageShown, 'month');
     const params: DayPanel.DayPanelParams = {
       source: {
+        scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
           const ring = this._searchRing;
+          const eligibility =
+            this._dayPanelOrigin?.view === 'grid'
+              ? { ...config(), show_past_events: this.effectiveConfig.show_past_events }
+              : config();
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
-            config(),
+            eligibility,
             day,
             this.effectiveLanguage,
             this.hass,
@@ -7036,13 +7054,7 @@ class CalendarCardPro extends LitElement {
       language,
       focusRinged,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: DayPanel.DAY_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(DayPanel.DAY_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
     Logger.debug(`Opened the day panel for ${FormatUtils.getLocalDateKey(day)}`);
   }
 
@@ -7102,13 +7114,7 @@ class CalendarCardPro extends LitElement {
       dark: this._panelsDark(),
       language: this.effectiveLanguage,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: DayPanel.DAY_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(DayPanel.DAY_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(DayPanel.DAY_PANEL_TAG, params);
   }
 
   /**
@@ -11791,12 +11797,20 @@ class CalendarCardPro extends LitElement {
     }
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
+    const config = OverlayConfig.overlayConfig(this._rawConfig);
+    const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
+    if (todos && !todos.lists) {
+      // A cold overlay resolves the opener's lists and settings until the frame can carry them.
+      config.todo_lists = this._rawConfig.todo_lists;
+      if ('todos' in this._rawConfig) config.todos = this._rawConfig.todos;
+      else delete config.todos;
+    }
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
-      config: OverlayConfig.overlayConfig(this._rawConfig),
+      config,
       day: this._dateInView(),
       hidden: [...this._activeHiddenCalendars],
-      ...(this._todoSetup.kind !== 'none' && { todos: this._overlayTodos() }),
+      ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),
@@ -11804,13 +11818,7 @@ class CalendarCardPro extends LitElement {
       lifted: this._lifting === 'touch' || this._lifting === 'pen',
     };
     this._refuseLiftingTouch();
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: Overlay.OVERLAY_TAG,
-      dialogImport: () => customElements.whenDefined(Overlay.OVERLAY_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(Overlay.OVERLAY_TAG, params);
     Logger.debug(`Opened the overlay in ${String(params.config.view)}`);
   }
 
@@ -11888,6 +11896,13 @@ class CalendarCardPro extends LitElement {
     }
 
     const hass = this.safeHass;
+    if (this.config.entities.length === 0) {
+      this._releaseLive();
+      if (this._refreshTimerId !== undefined) {
+        clearTimeout(this._refreshTimerId);
+        this._refreshTimerId = undefined;
+      }
+    }
     if (!hass || !this.config.entities.length) {
       this.isLoading = false;
       if (!hass) {
@@ -13948,13 +13963,7 @@ class CalendarCardPro extends LitElement {
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };
-    const showDialog = new Event('show-dialog', { bubbles: true, composed: true });
-    (showDialog as Event & { detail?: unknown }).detail = {
-      dialogTag: SearchPanel.SEARCH_PANEL_TAG,
-      dialogImport: () => customElements.whenDefined(SearchPanel.SEARCH_PANEL_TAG),
-      dialogParams: params,
-    };
-    this.dispatchEvent(showDialog);
+    this._showDialog(SearchPanel.SEARCH_PANEL_TAG, params);
     Logger.debug('Opened the search panel');
   }
 
@@ -14528,7 +14537,7 @@ class CalendarCardPro extends LitElement {
     }
     if (!this._wantsLegend) return;
 
-    this._hiddenCalendars = next.size > 0 ? next : NO_HIDDEN_CALENDARS;
+    this._adoptHiddenCalendars([...next]);
     if (this._configFingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
@@ -14548,7 +14557,6 @@ class CalendarCardPro extends LitElement {
     }
     this._announceHiddenCalendars([...next], this._hiddenMatchesStorage);
     Logger.debug(message);
-    this.requestUpdate();
   }
 
   /**
