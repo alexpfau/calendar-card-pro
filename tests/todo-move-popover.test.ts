@@ -642,6 +642,16 @@ describe('a to-do without a uid (spec §11.3)', () => {
   });
 
   // Which of two copies went cannot be told, so it might be this one.
+  it('freezes where copies that read exactly alike moved, as one before them goes', async () => {
+    const { at, root, draw } = await details('', {
+      chores: [CALL, STAMPS, { ...STAMPS }],
+      rowKey: place(1),
+    });
+    at.fake.push(CHORES, [STAMPS, { ...STAMPS }]);
+    await draw();
+    expect(alert(root)).toBe('This to-do is no longer available.');
+  });
+
   it('freezes where a copy that reads exactly alike went or came', async () => {
     for (const after of [
       [{ ...STAMPS }, CALL],
@@ -686,6 +696,19 @@ describe('a frozen popover (spec §11.3)', () => {
     await draw();
     expect(text(root.querySelector('#popover-title'))).toBe('To-do: Dust the shelves');
     expect(button('Delete')).toBeUndefined();
+    expect(removes(at)).toEqual([]);
+  });
+
+  it('freezes on a change it never drew, as two arrive between draws', async () => {
+    const { at, root, draw, press, button } = await details('d1');
+    await press('Delete');
+    const other = pushed('d1', 'Dust the car');
+    at.fake.push(CHORES, [...CHORE_ITEMS, other]);
+    at.fake.push(CHORES, [...CHORE_ITEMS.filter((item) => item !== DUST), other]);
+    await draw();
+    expect(text(root.querySelector('[role="alert"]'))).toBe('This to-do is no longer available.');
+    expect(text(root.querySelector('#popover-title'))).toBe('To-do: Dust the shelves');
+    expect(button('Delete item')).toBeUndefined();
     expect(removes(at)).toEqual([]);
   });
 });
