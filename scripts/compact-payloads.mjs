@@ -1433,15 +1433,29 @@ export function preTextViolations(code, id, rules) {
  * beside one keeps a space unless its other side is a brace or a semicolon. A string the
  * interpolation sits inside stays open across it.
  *
+ * A run on one line goes too where it sits beside a brace or a semicolon, or after a comma, none of
+ * which whitespace beside changes. Not after a comma in a custom property's value, which keeps its
+ * whitespace in its computed value, nor in an at-rule's prelude, which keeps it in its condition
+ * text, nor where the declaration starts with an interpolation, which may name a custom property.
+ *
  * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
  * before this runs; this matters when `stripCssComments` is switched off to measure it.
  */
 function cssEdits(code, chunks, edits) {
   let quote = null;
   let comment = false;
+  // The first character of the current declaration, selector or prelude, and whether a run after
+  // a comma in it may go.
+  let lead = '';
+  let commaFree = true;
+  const begin = () => {
+    lead = '';
+    commaFree = true;
+  };
   for (const [index, [start, end]] of chunks.entries()) {
     const afterValue = index > 0;
     const beforeValue = index < chunks.length - 1;
+    if (afterValue && lead.trim() === '') commaFree = false;
     for (let i = start; i < end; i++) {
       const ch = code[i];
       if (comment) {
@@ -1465,7 +1479,14 @@ function cssEdits(code, chunks, edits) {
         i++;
         continue;
       }
-      if (!ASCII_SPACE.test(ch)) continue;
+      if (!ASCII_SPACE.test(ch)) {
+        if (/[{};]/.test(ch)) begin();
+        else if (lead.trim() === '') {
+          lead += ch;
+          if (ch === '-' || ch === '@') commaFree = false;
+        }
+        continue;
+      }
       let j = i;
       while (j < end && ASCII_SPACE.test(code[j])) j++;
       const run = code.slice(i, j);
@@ -1474,6 +1495,16 @@ function cssEdits(code, chunks, edits) {
         const tightAfter = j === end ? !beforeValue : /[{}]/.test(code[j]);
         const tight = tightBefore || tightAfter;
         if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
+      } else {
+        const before = i === start ? (afterValue ? null : '{') : code[i - 1];
+        const after = j === end ? (beforeValue ? null : '}') : code[j];
+        if (
+          /[{};]/.test(before ?? '') ||
+          /[{};]/.test(after ?? '') ||
+          (before === ',' && commaFree)
+        ) {
+          edits.push([i, j, '']);
+        }
       }
       i = j - 1;
     }

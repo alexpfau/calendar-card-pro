@@ -808,34 +808,44 @@ describe('template whitespace', () => {
 
   it('tightens css around braces and semicolons and keeps a combinator as one space', () => {
     const code = "css`\n  .a\n  .b {\n    color: red;\n    content: 'x\n y';\n  }\n`";
-    expect(run(code)).toBe("css`.a .b {color: red;content: 'x\n y';}`");
+    expect(run(code)).toBe("css`.a .b{color: red;content: 'x\n y';}`");
   });
 
   it('keeps a space beside a css interpolation unless a brace or semicolon is on its other side', () => {
     const code =
       'css`\n  ${sheet}\n  .a {\n    width: ${w}px;\n    padding: ${x}px\n      ${y}px;\n  }\n`';
-    expect(run(code)).toBe('css`${sheet} .a {width: ${w}px;padding: ${x}px ${y}px;}`');
+    expect(run(code)).toBe('css`${sheet} .a{width: ${w}px;padding: ${x}px ${y}px;}`');
   });
 
   it('keeps a css string open across an interpolation inside it', () => {
     const code =
       "css`.a {\n  content: '${x}\n  y';\n  grid-template-areas:\n    'a b'\n    'c d';\n}`";
-    expect(run(code)).toBe("css`.a {content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
+    expect(run(code)).toBe("css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
   });
 
   it('keeps a css comment as written, so an apostrophe in it opens no string', () => {
     const code = "css`\n  /* it's\n     kept */\n  .a {\n    color: red;\n  }\n`";
-    expect(run(code)).toBe("css`/* it's\n     kept */ .a {color: red;}`");
+    expect(run(code)).toBe("css`/* it's\n     kept */ .a{color: red;}`");
   });
 
   it('collapses css alone when html is left as written', () => {
     const code = 'html`<p>\n  x</p>`; css`\n  .a {\n    color: red;\n  }\n`';
     expect(collapseTemplateWhitespace(code, 'probe.ts', { html: false })).toBe(
-      'html`<p>\n  x</p>`; css`.a {color: red;}`',
+      'html`<p>\n  x</p>`; css`.a{color: red;}`',
     );
     expect(
       collapseTemplateWhitespace('html`<p>\n  x</p>`', 'probe.ts', { html: false }),
     ).toBeNull();
+  });
+
+  it('tightens one-line runs beside braces, semicolons and commas, but not every comma', () => {
+    const code =
+      'css`.a, .b { color: rgb(0, 0, 0) ; --c: 1px, 2px; } ' +
+      '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;`';
+    expect(run(code)).toBe(
+      'css`.a,.b{color: rgb(0,0,0);--c: 1px, 2px;}' +
+        '@media (min-width: 1px), print{.d{x: y}}${v}, a;${n}: 1, 2;`',
+    );
   });
 
   it('touches nothing outside html and css tagged templates', () => {
