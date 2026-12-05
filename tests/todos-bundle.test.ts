@@ -117,7 +117,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
   39: ['2ff6e9daf0706dbe'],
   // The sidebar uses the calendar pager's touch thresholds (backlog item 710).
-  40: ['a5604b03c43c32b4'],
+  41: ['a5604b03c43c32b4'],
 };
 
 describe('the kit version', () => {
