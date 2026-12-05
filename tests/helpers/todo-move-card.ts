@@ -166,8 +166,8 @@ export const removes = service('remove_item');
  *
  * @param uid - The item
  * @param options - Its list, the card's configuration beside its lists, Home Assistant's registry,
- *   the destination the pane opens on, what Chores and Inbox hold, and the row's key where it is
- *   not the uid's
+ *   the destination the pane opens on, what Chores and Inbox hold, the row's key where it is not
+ *   the uid's, and what happens before the popover first draws
  * @returns The card, its Home Assistant, the popover and its root, and ways to drive them
  */
 export async function details(
@@ -185,6 +185,8 @@ export async function details(
     hide?: readonly string[];
     /** The row's key where it is not the uid's, as for a to-do without a uid of its own. */
     rowKey?: string;
+    /** What happens between the press and the popover first drawing. */
+    beforeShow?: (at: Home) => void | Promise<void>;
   } = {},
 ) {
   const source = options.source ?? CHORES;
@@ -211,6 +213,7 @@ export async function details(
   opener.focus();
   opener.click();
   await settle([card]);
+  await options.beforeShow?.(at);
   const request = requests[requests.length - 1];
   const element = document.createElement(request.dialogTag) as Card & {
     showDialog(params: unknown): void;

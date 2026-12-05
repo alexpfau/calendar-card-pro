@@ -634,17 +634,58 @@ describe('a to-do without a uid (spec §11.3)', () => {
     expect(alert(root)).toBe('This to-do is no longer available.');
   });
 
-  it('stays as it was where nothing changed, or one that reads exactly alike takes its place', async () => {
-    const { at, root, draw } = await details('', {
-      chores: [STAMPS, { ...STAMPS }, CALL],
+  it('stays as it was where nothing changed', async () => {
+    const { at, root, draw } = await details('', { chores: [STAMPS, CALL], rowKey: place(0) });
+    at.fake.push(CHORES, [{ ...STAMPS }, { ...CALL }]);
+    await draw();
+    expect(alert(root)).toBeUndefined();
+  });
+
+  // Which of two copies went cannot be told, so it might be this one.
+  it('freezes where a copy that reads exactly alike went or came', async () => {
+    for (const after of [
+      [{ ...STAMPS }, CALL],
+      [STAMPS, { ...STAMPS }, { ...STAMPS }, CALL],
+    ]) {
+      const { at, root, draw } = await details('', {
+        chores: [STAMPS, { ...STAMPS }, CALL],
+        rowKey: place(0),
+      });
+      at.fake.push(CHORES, after);
+      await draw();
+      expect(alert(root)).toBe('This to-do is no longer available.');
+      expect(title(root)).toBe('To-do: Buy stamps');
+      document.body.replaceChildren();
+    }
+  });
+
+  it('freezes on the to-do pressed when it goes before the popover first draws', async () => {
+    const { root } = await details('', {
+      chores: [STAMPS, CALL],
       rowKey: place(0),
+      beforeShow: (at) => at.fake.push(CHORES, [CALL]),
     });
-    at.fake.push(CHORES, [STAMPS, { ...STAMPS }, CALL]);
-    await draw();
-    expect(alert(root)).toBeUndefined();
-    at.fake.push(CHORES, [{ ...STAMPS }, CALL]);
-    await draw();
-    expect(alert(root)).toBeUndefined();
+    expect(alert(root)).toBe('This to-do is no longer available.');
     expect(title(root)).toBe('To-do: Buy stamps');
+  });
+});
+
+describe('a frozen popover (spec §11.3)', () => {
+  it('shows and deletes nothing that takes its key later, and lets an asked delete go', async () => {
+    const { at, root, draw, press, button } = await details('d1');
+    await press('Delete');
+    expect(button('Delete item')).toBeDefined();
+    // A second item with its uid makes both lose their identity: the popover freezes.
+    const other = pushed('d1', 'Dust the car');
+    at.fake.push(CHORES, [...CHORE_ITEMS, other]);
+    await draw();
+    expect(text(root.querySelector('[role="alert"]'))).toBe('This to-do is no longer available.');
+    expect(button('Delete item')).toBeUndefined();
+    // The other one alone keeps the uid, and with it the popover's key.
+    at.fake.push(CHORES, [...CHORE_ITEMS.filter((item) => item !== DUST), other]);
+    await draw();
+    expect(text(root.querySelector('#popover-title'))).toBe('To-do: Dust the shelves');
+    expect(button('Delete')).toBeUndefined();
+    expect(removes(at)).toEqual([]);
   });
 });

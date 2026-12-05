@@ -635,19 +635,31 @@ export function itemSession(
   const blank = () => draft.summary !== undefined && !draft.summary.trim();
 
   /**
-   * A to-do without an identity as first found. Its key names a place, which the next item takes
-   * once it goes, so only one that reads exactly as this one did is still taken for it: anything
-   * else freezes the popover (spec §11.3, RV1 finding 57), as `stillThere` keeps a search's pick.
+   * A to-do without an identity as it was pressed, and how many items of its list read exactly as
+   * it does. Its key names a place, which the next item takes once it goes, so the item there is
+   * still taken for it only while it reads as this one did and no copy of it came or went, which
+   * would leave which one went unknown: anything else freezes the popover (spec §11.3, RV1 finding
+   * 57).
    */
-  let pinned: TodoItem | undefined;
+  let pinned: { readonly item: TodoItem; readonly copies: number } | undefined;
+  const copiesOf = (list: ListModel, item: TodoItem) =>
+    list.rows.filter((each) => sameRecord(each.item, item)).length;
 
-  const find = () => {
+  /**
+   * The item's list, and its row while the popover is still on it: never once it froze, so no
+   * item that takes its key later is shown or written to in its place (spec §11.3).
+   */
+  const find = (): { list?: ListModel; row?: RowModel } => {
     const list = session.model().lists.find((each) => each.id === listId);
-    const row = list?.rows.find((each) => each.key === key);
-    if (!row || row.item.identity) return { list, row };
-    pinned ??= row.item;
-    return { list, row: sameRecord(row.item, pinned) ? row : undefined };
+    const row = gone ? undefined : list?.rows.find((each) => each.key === key);
+    if (!list || !row || row.item.identity) return { list, row };
+    pinned ??= { item: row.item, copies: copiesOf(list, row.item) };
+    const still = sameRecord(row.item, pinned.item) && copiesOf(list, row.item) === pinned.copies;
+    return { list, row: still ? row : undefined };
   };
+  // Taken as it is pressed, so a change before the popover first draws freezes it on this item
+  // rather than opening it on the one that took its place.
+  ({ list: lastList, row: last } = find());
 
   /**
    * The lists a move reads: the item's own and those the filter shows, so a list it hides is never
@@ -914,7 +926,11 @@ export function itemSession(
       // Its uid left the list while open, or the list left the card: frozen, never rebound to
       // another item (spec §11.3). A popover that moved the item is exempt: the uid leaving is its
       // own step (spec §12.3), and it keeps saying how its move went.
-      if (!found && last && !moving) gone = true;
+      if (!found && last && !moving) {
+        gone = true;
+        // A delete asked about the item no longer has one to delete.
+        if (phase === 'delete') phase = 'edit';
+      }
       const row = found ?? last;
       const list = foundList ?? lastList;
       if (!list || !row) return html``;
