@@ -528,24 +528,54 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(rail.querySelector('[data-at="all"][aria-current="true"]')).not.toBeNull();
   });
 
-  it('uses the title menu rows when the rail is closed and returns focus to the title', async () => {
-    const card = await mount(home());
-    await opened(card, 'all');
-    await pressFrame(card, '[aria-controls="todo-rail"]');
-    await pressFrame(card, '.todo-title-menu');
-    const current = $(card, '.todo-menu [data-at="all"]')!;
-    const list = $(card, `.todo-menu [data-at="list:${CHORES}"]`)!;
-    Object.defineProperty(current, 'getBoundingClientRect', {
-      value: () => new DOMRect(10, 40, 80, 35),
-    });
-    Object.defineProperty(list, 'getBoundingClientRect', {
-      value: () => new DOMRect(10, 120, 160, 35),
-    });
-    played.length = 0;
-    await press(card, `.todo-menu [data-at="list:${CHORES}"]`);
-    expectArrival($(card, '.todo-pane'), 20, 'Y');
-    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-title-menu'));
-  });
+  it.each([
+    {
+      direction: 'ltr',
+      from: 'all',
+      to: `list:${CHORES}`,
+      fromLeft: 10,
+      toLeft: 10,
+      toTop: 120,
+      offset: 20,
+      axis: 'Y',
+    },
+    {
+      direction: 'rtl',
+      from: 'today',
+      to: 'scheduled',
+      fromLeft: 110,
+      toLeft: 10,
+      toTop: 40,
+      offset: -20,
+      axis: 'X',
+    },
+  ] as const)(
+    'measures the $direction title menu before closing and returns focus to the title',
+    async ({ direction, from, to, fromLeft, toLeft, toTop, offset, axis }) => {
+      const card = await mount(home());
+      await opened(card, from);
+      await pressFrame(card, '[aria-controls="todo-rail"]');
+      await pressFrame(card, '.todo-title-menu');
+      const menu = $<HTMLDialogElement>(card, '.todo-menu')!;
+      expect(menu.open).toBe(true);
+      const current = menu.querySelector<HTMLElement>(`[data-at="${from}"]`)!;
+      const next = menu.querySelector<HTMLElement>(`[data-at="${to}"]`)!;
+      current.parentElement!.style.direction = direction;
+      for (const [node, left, top] of [
+        [current, fromLeft, 40],
+        [next, toLeft, toTop],
+      ] as const) {
+        Object.defineProperty(node, 'getBoundingClientRect', {
+          value: () => (menu.open ? new DOMRect(left, top, 80, 35) : new DOMRect()),
+        });
+      }
+      played.length = 0;
+      await press(card, `.todo-menu [data-at="${to}"]`);
+      expectArrival($(card, '.todo-pane'), offset, axis);
+      expect(menu.open).toBe(false);
+      expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-title-menu'));
+    },
+  );
 
   it('folds Today’s Overdue at once, with no leaving rows, its button kept in view (595)', async () => {
     const at = home();
