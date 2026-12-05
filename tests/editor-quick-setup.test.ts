@@ -2,8 +2,11 @@
  * Quick Setup in the editor (backlog item 188): a card started from an Example Story, with the
  * preview following every answer and Cancel putting the card back exactly as it was.
  *
- * The hard part is the echo. Every answer is a real write, which Home Assistant hands back
- * through `setConfig`, sometimes after a later write has gone out. So these tests run the editor
+ * The hard part is the echo. Mounted alone, as in a stack card's editor, the editor finds no
+ * preview beside it, so every answer is a real write, which Home Assistant hands back through
+ * `setConfig`, sometimes after a later write has gone out. Beside the card's preview in Home
+ * Assistant's dialog, the card draws the answers and nothing is written until Apply:
+ * `editor-preview-host.test.ts`. So these tests run the editor
  * against a host that echoes, and against one that echoes late or not at all, and pin that:
  * an echo of any preview leaves Quick Setup open; anything else closes it; Cancel restores the
  * card and the authorship it was opened with; Apply makes the result the authored truth, so the
