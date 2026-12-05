@@ -128,12 +128,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   for draws the list while its own segment stays marked, so a switcher never strands a layout and
   a phone always has the way back from Month. Reset counts a held pick whatever it draws
   (`_viewChoiceShows`).
-- **A pick fades in.** A pick that draws another layout fades the days in as a switch to the
-  To-dos view fades its body (`_fadeInLayout`, `_syncLayoutFade`): rising `UI.LAYOUT_FADE_RISE`
-  from `UI.ARRIVAL_OPACITY` over `TIMING.LAYOUT_FADE`, numbers `tests/todo-motion.test.ts` holds
-  to `todos/slide.ts`'s. A pick the width still draws as List fades nothing, nor does a layout
-  picked from the To-dos view, whose body fades instead. Reset switches the body without that
-  switch's motion, so it fades in itself what it draws anew: the other body, or the days on
+- **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
+  stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
+  `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
+  A pick the width still draws as List animates nothing. Switching between a calendar layout
+  and To-dos animates the whole body once. Reset fades in only what it draws anew: the other body, or the days on
   another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it

@@ -467,8 +467,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   week, such as **Tomorrow, 15:00**. In Default, an overdue to-do says its day too, **Overdue, Wed 2**,
   under its title where rows take two lines, and beside it where the title keeps its room; a
   sidebar too narrow for that keeps **Overdue** alone, and so does Compact.
-- Switching between Today and Lists slides the new rows in from the side of the tab you chose and
-  sends the old rows the other way. The tabs and headings stay put. Nothing moves when the system
+- Switching between Today and Lists slides the new sidebar content, headings included, in from the
+  side of the tab you chose. The tabs stay put. Nothing moves when the system
   asks for less motion or when you open a to-do from a search result.
 - Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
   its first list, or Today's first section, just under them. Its shaded panel always runs on to
@@ -825,11 +825,13 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   up into its place; a new one opens its own room, and so does a list's add row as it opens and
   closes. To-dos on the calendar's days do the same in List, Columns and a narrow month's day
   list, while the Day Panel, Grid and a wide month change at once. **◧** slides the sidebar or the
-  rail in and out, with the calendar or the list beside it, while the arrows stay where they are;
+  rail in and out, fading it and the calendar chips as the calendar or list beside it shifts,
+  while the arrows stay where they are;
   a month that switches between its wide and narrow form as it does fades the new form in as it
-  slides. The to-dos of the page you pick in the To-dos view's rail fade in under headings and
-  list pictures that appear at once. With the system's reduce motion setting on, every change
-  happens at once instead.
+  slides. Switching destinations in the To-dos view brings in the whole pane, including its
+  headings and list pictures. A tile beside the selected one slides in from its side; lists
+  and choices without a horizontal position fade in place. With reduced motion on, every
+  change happens at once instead.
 
 ::: details When a Change Does Not Save
 **Not saved** says why a change was not made, and **Not confirmed yet** means Home Assistant did not

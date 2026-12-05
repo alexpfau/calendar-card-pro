@@ -235,9 +235,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   any width.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
-- **The new layout fades in,** as the To-dos view does, and so does what the
-  [reset button](#resetting-the-card) brings back. With reduced motion turned on in the device's
-  settings, it appears at once.
+- **Reset fades the restored view in place,** without a slide. With reduced motion turned on
+  in the device's settings, it appears at once.
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the

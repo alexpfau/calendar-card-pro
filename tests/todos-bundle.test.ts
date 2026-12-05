@@ -22,7 +22,7 @@ import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
 import { intlLocales } from '../src/translations/intl-locales';
-import { createSwitchMotion, switchSide } from '../src/utils/switch-motion';
+import { arriveFrom, switchSide } from '../src/utils/switch-motion';
 import * as Loader from '../src/utils/todos-loader';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
@@ -47,7 +47,7 @@ const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
-  createSwitchMotion,
+  arriveFrom,
   switchSide,
   languageMark: () => '',
   translations: () => ({}) as never,
@@ -107,6 +107,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   36: ['5ca89c7d3c9003ee'],
   // The sidebar shares the card's directional switch motion (backlog item 700).
   37: ['701918fbb23b00bd'],
+  // Contents arrive as one block, without an outgoing copy (backlog item 704).
+  38: ['329c87c1d67bc929'],
 };
 
 describe('the kit version', () => {

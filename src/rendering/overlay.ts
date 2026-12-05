@@ -113,17 +113,6 @@ export const IN_OVERLAY_ATTRIBUTE = 'in-overlay';
 /** The widest the overlay grows on a large screen, in CSS pixels. */
 export const MAX_WIDTH = 1600;
 
-/*
- * How it opens, as a popover does (`pop-grow` and `pop-fade` in the popover shell's stylesheet):
- * growing from a tenth of its size, fast and then settling, over 230 ms, and fading in over
- * 180 ms. It leaves as a popover does too (`Shell.LEAVE_MS`).
- */
-export const GROW_FROM = 0.1;
-export const GROW_MS = 230;
-export const GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
-export const FADE_IN_MS = 180;
-export const FADE_IN_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
-
 //-----------------------------------------------------------------------------
 // ELEMENT
 //-----------------------------------------------------------------------------
@@ -237,13 +226,13 @@ export class CardOverlay extends Shell.PopoverShell {
     frame.style.transformOrigin = from ? `${from.x - box.left}px ${from.y - box.top}px` : 'center';
     if (typeof frame.animate !== 'function') return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    frame.animate([{ transform: `scale(${GROW_FROM})` }, { transform: 'scale(1)' }], {
-      duration: GROW_MS,
-      easing: GROW_EASING,
+    frame.animate([{ transform: `scale(${Shell.GROW_FROM})` }, { transform: 'scale(1)' }], {
+      duration: Shell.GROW_MS,
+      easing: Shell.GROW_EASING,
     });
     frame.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: FADE_IN_MS,
-      easing: FADE_IN_EASING,
+      duration: Shell.FADE_IN_MS,
+      easing: Shell.FADE_IN_EASING,
     });
   }
 
@@ -466,7 +455,7 @@ export class CardOverlay extends Shell.PopoverShell {
     /* The frame grows in from script (_position), from the press that opened it; the backdrop
        fades in with it here. */
     dialog[open]::backdrop {
-      animation: backdrop-in ${FADE_IN_MS}ms ease;
+      animation: backdrop-in ${Shell.FADE_IN_MS}ms ease;
     }
     @keyframes backdrop-in {
       from {

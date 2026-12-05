@@ -12,7 +12,7 @@
  * and close, and the cells their content is drawn in. What each holds is its own.
  */
 
-import { LitElement, PropertyValues, TemplateResult, css, html, nothing } from 'lit';
+import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
 import * as Types from '../config/types';
@@ -64,6 +64,13 @@ const EAR_INSET = 32;
 export const LEAVE_MS = 180;
 export const LEAVE_SCALE = 0.15;
 export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
+
+/** The anchored popover and full-size overlay share their entrance. */
+export const GROW_FROM = 0.1;
+export const GROW_MS = 230;
+export const GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+export const FADE_IN_MS = 180;
+export const FADE_IN_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
 
 /**
  * How a sheet is dragged down to close it: how far a finger moves before it is a drag and not a
@@ -481,20 +488,20 @@ export const shellStyles = css`
      where the system asks for less. */
   dialog.popover[open][data-placed] > .panel {
     animation:
-      pop-grow 230ms cubic-bezier(0.33, 1, 0.68, 1),
-      pop-fade 180ms cubic-bezier(0, 0, 0.58, 1);
+      pop-grow ${GROW_MS}ms ${unsafeCSS(GROW_EASING)},
+      pop-fade ${FADE_IN_MS}ms ${unsafeCSS(FADE_IN_EASING)};
   }
   dialog.popover[open][data-placed] > .arrow {
     animation:
-      pop-grow 230ms cubic-bezier(0.33, 1, 0.68, 1),
-      pop-fade 180ms cubic-bezier(0, 0, 0.58, 1);
+      pop-grow ${GROW_MS}ms ${unsafeCSS(GROW_EASING)},
+      pop-fade ${FADE_IN_MS}ms ${unsafeCSS(FADE_IN_EASING)};
   }
   dialog.sheet[open][data-placed] > .panel {
     animation: sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
   }
   @keyframes pop-grow {
     from {
-      transform: scale(0.1);
+      transform: scale(${GROW_FROM});
     }
   }
   @keyframes pop-fade {

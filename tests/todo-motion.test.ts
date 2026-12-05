@@ -27,17 +27,9 @@ import {
   MOUNT_QUIET_MS,
   createRowMotion,
 } from '../src/todos/motion';
-import {
-  BODY_FROM,
-  BODY_MS,
-  BODY_RISE_PX,
-  CLOSE_EASING,
-  CLOSE_MS,
-  OPEN_EASING,
-  OPEN_MS,
-} from '../src/todos/slide';
+import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from '../src/todos/slide';
 import { todoStyles } from '../src/todos/styles';
-import { FOLD_IDLE_MS, STILL_PARTS } from '../src/todos/view';
+import { FOLD_IDLE_MS } from '../src/todos/view';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -122,6 +114,8 @@ let reduce: boolean;
 function rectOf(element: Element): DOMRect {
   const docked = !!element.closest('.todo-dock') || !!element.closest('.two-panes');
   if (element.matches('ha-card')) return new DOMRect(0, 0, 860, 560);
+  if (element.matches('.toolbar-heading')) return new DOMRect(40, 60, docked ? 350 : 790, 40);
+  if (element.matches('.toolbar-month-probe')) return new DOMRect(40, 60, 150, 40);
   // The arrows' group grows beside the chips where its row is wider, its arrows at its end.
   if (element.matches('.toolbar-heading-end')) {
     return docked ? new DOMRect(700, 60, 148, 40) : new DOMRect(600, 60, 248, 40);
@@ -211,6 +205,20 @@ async function mount(at: Home, config: Record<string, unknown> = {}): Promise<Ca
 
 const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
   card.shadowRoot!.querySelector<T>(selector);
+
+function expectArrival(target: Element | null, offset = 0) {
+  expect(target).not.toBeNull();
+  expect(played.map((each) => each.target)).toEqual([target]);
+  expect(played[0].keyframes).toEqual(
+    offset
+      ? [
+          { opacity: 0.25, transform: `translateX(${offset}px)` },
+          { opacity: 1, transform: 'translateX(0)' },
+        ]
+      : [{ opacity: 0.25 }, { opacity: 1 }],
+  );
+  expect(played[0].options).toEqual({ duration: 220, easing: 'ease-out' });
+}
 
 /**
  * Presses as the keyboard and assistive technology do: Space or Enter on the focused control
@@ -462,34 +470,36 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(last(at.fake.calls)?.message.service_data).toEqual({ item: 'w1', status: 'completed' });
   });
 
-  it('moves no row across a change of destination; its to-dos fade in under headings drawn at once', async () => {
+  it('moves no individual row across a change of destination; the whole pane fades once', async () => {
     const at = home();
     const card = await mount(at);
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="today"]');
     expect($(card, '[data-motion]')).toBeNull();
-    // Backlog items 556 and 572: the to-dos a viewer chose rise and fade in, as a body does; the
-    // pane, its title and Today's headings are drawn at once, and nothing else plays.
-    const targets = played.map((each) => each.target);
-    expect(targets).toContain($(card, '[data-section="overdue"] .todo-rows'));
-    expect(targets).toContain($(card, '[data-section="anyTime"] .todo-rows'));
-    expect(targets).not.toContain($(card, '.todo-pane'));
-    for (const target of targets) {
-      expect(target.closest('.todo-pane-body')).not.toBeNull();
-      expect(target.matches(STILL_PARTS) || !!target.querySelector(STILL_PARTS)).toBe(false);
-    }
-    for (const each of played) {
-      expect(each.keyframes).toEqual([
-        { opacity: BODY_FROM, transform: `translateY(${BODY_RISE_PX}px)` },
-        { opacity: 1, transform: 'translateY(0px)' },
-      ]);
-      expect(each.options.duration).toBe(BODY_MS);
-    }
+    expectArrival($(card, '.todo-pane'));
 
     // The same destination again draws nothing new, and fades nothing.
     played.length = 0;
     await press(card, '.todo-rail [data-at="today"]');
     expect(played).toEqual([]);
+  });
+
+  it('slides between adjacent rail tiles and fades on a vertical change', async () => {
+    const card = await mount(home());
+    await opened(card, 'today');
+    const rail = $(card, '.todo-rail')!;
+    const mark = (at: string, left: number, top: number) => {
+      const node = rail.querySelector(`[data-at="${at}"]`)!;
+      Object.defineProperties(node, { offsetLeft: { value: left }, offsetTop: { value: top } });
+    };
+    mark('today', 0, 0);
+    mark('scheduled', 100, 0);
+    mark('all', 0, 60);
+    await press(card, '.todo-rail [data-at="scheduled"]');
+    expectArrival($(card, '.todo-pane'), 20);
+    played.length = 0;
+    await press(card, '.todo-rail [data-at="all"]');
+    expectArrival($(card, '.todo-pane'));
   });
 
   it('folds Today’s Overdue at once, with no leaving rows, its button kept in view (595)', async () => {
@@ -523,7 +533,7 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     scroll.mockRestore();
   });
 
-  it('slides the sidebar in both directions while its tabs and list picture stay still', async () => {
+  it('slides the sidebar scroller as one block in both directions and mirrors in RTL', async () => {
     const card = await mount(home(), {
       todo_lists: [{ entity: CHORES, label: '/local/anna.png' }],
       todos: { sidebar: 'open' },
@@ -532,64 +542,29 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     await settle([card]);
     played.length = 0;
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    // The old rows move out in an inert shadow. The live sidebar holds only the new rows.
-    expect($(card, '[data-motion]')).toBeNull();
-    const ghost = $(card, '[data-switch-exit]')!;
-    expect(ghost.inert).toBe(true);
-    expect(ghost.getAttribute('aria-hidden')).toBe('true');
-    const [exit, ...arrivals] = played;
-    expect(exit.keyframes).toEqual([
-      { transform: 'translateX(0px)', opacity: 1 },
-      { transform: 'translateX(7px)', opacity: 0 },
-    ]);
-    expect(exit.options.duration).toBe(100);
-    const slides = arrivals.filter((each) => 'transform' in each.keyframes[0]);
-    const targets = slides.map((each) => each.target);
-    expect(targets.length).toBeGreaterThan(0);
-    // Each block's rows, in the order drawn, and Today's among them.
-    expect(targets).toEqual(
-      [...card.shadowRoot!.querySelectorAll('.todo-sb-scroll *')].filter((part) =>
-        targets.includes(part),
-      ),
-    );
-    expect(targets.some((target) => target.closest('[data-block-key="today"]'))).toBe(true);
-    // A list's head and a section's stay put, as the To-dos view's headings do; so do the mode
-    // control and the probes.
-    expect($(card, '.todo-sb-head')).not.toBeNull();
-    for (const target of targets) {
-      expect(target.closest('.todo-sb-mode, .todo-sb-probes, .todo-sb-head')).toBeNull();
-      expect(target.querySelector('.todo-sb-head')).toBeNull();
-    }
-    for (const each of slides) {
-      expect(each.keyframes).toEqual([
-        { transform: 'translateX(-20px)' },
-        { transform: 'translateX(0px)' },
-      ]);
-      expect(each.options).toMatchObject({ delay: 70, duration: 240 });
-    }
-    expect(arrivals.filter((each) => 'opacity' in each.keyframes[0])).toHaveLength(slides.length);
+    expectArrival($(card, '.todo-sb-scroll'), -20);
+    expect($(card, '[data-motion], [data-switch-exit]')).toBeNull();
+    const prior = played[0];
 
-    // Reverse while the first transition is playing. Old animations and their copy go at once.
+    // Reverse while the first transition is playing.
     played.length = 0;
     await press(card, '.todo-sb-segment[data-mode="lists"]');
-    expect(ghost.isConnected).toBe(false);
-    expect(arrivals.every((each) => each.canceled)).toBe(true);
-    expect(played.some((each) => each.keyframes[0].transform === 'translateX(20px)')).toBe(true);
-    const picture = $(card, '.todo-sb-head img')!;
-    expect(picture).not.toBeNull();
-    expect(played.some((each) => each.target.contains(picture))).toBe(false);
-    played[0].finish();
-    await settle([card]);
-    expect($(card, '[data-switch-exit]')).toBeNull();
+    expect(prior.canceled).toBe(true);
+    expectArrival($(card, '.todo-sb-scroll'), 20);
+    expect($(card, '.todo-sb-scroll .todo-sb-head img')?.getAttribute('decoding')).toBe('sync');
 
     // The same mode again fades nothing, nor does a mode chosen where less motion is asked for.
     played.length = 0;
     await press(card, '.todo-sb-segment[data-mode="lists"]');
     expect(played).toEqual([]);
-    reduce = true;
+    $(card, '.todo-sb-mode')!.style.direction = 'rtl';
     await press(card, '.todo-sb-segment[data-mode="today"]');
+    expectArrival($(card, '.todo-sb-scroll'), 20);
+    played.length = 0;
+    reduce = true;
+    await press(card, '.todo-sb-segment[data-mode="lists"]');
     expect(played).toEqual([]);
-    expect($(card, '.todo-sb-segment[data-mode="today"]')?.getAttribute('aria-pressed')).toBe(
+    expect($(card, '.todo-sb-segment[data-mode="lists"]')?.getAttribute('aria-pressed')).toBe(
       'true',
     );
   });
@@ -629,48 +604,25 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played.filter((each) => each.target.contains(ring))).toEqual([]);
   });
 
-  it('draws All’s list headers and their pictures at once, and a list’s title (backlog item 572)', async () => {
+  it('moves the list pictures and headings with the whole pane without an exit copy', async () => {
     const at = home();
     const card = await mount(at, { todo_lists: [{ entity: CHORES, label: '/local/anna.png' }] });
     await opened(card, `list:${CHORES}`);
     await press(card, '.todo-rail [data-at="all"]');
     const header = $(card, '.todo-board-card .todo-card-head')!;
     expect(header.querySelector('img.label-image')).not.toBeNull();
-    const targets = played.map((each) => each.target);
-    // The to-dos under the header fade in; the header, its picture and its + do not, nor the
-    // board's probes, drawn nowhere.
-    expect(targets).toContain($(card, '.todo-board-card .todo-rows'));
-    expect(targets.filter((target) => target.closest('.todo-board-probes'))).toEqual([]);
-    expect(
-      targets.filter(
-        (target) =>
-          target.contains(header) || header.contains(target) || !!target.querySelector('img'),
-      ),
-    ).toEqual([]);
+    expectArrival($(card, '.todo-pane'));
+    expect(played[0].target.contains(header)).toBe(true);
+    expect($(card, '[data-motion], [data-switch-exit]')).toBeNull();
 
-    // A list's page names it after its picture in the pane's title, which never fades.
     played.length = 0;
     await press(card, '.todo-board-card .todo-route');
-    expect($(card, '.todo-pane-title img.label-image')).not.toBeNull();
-    expect(played.length).toBeGreaterThan(0);
-    expect(
-      played.filter(
-        (each) => !!each.target.closest('.todo-pane-title') || !!each.target.querySelector('img'),
-      ),
-    ).toEqual([]);
-    // Its Completed fold's row, and a Completed group's head with its picture and Clear, too.
-    const still = (selector: string) =>
-      played.filter((each) => {
-        const part = $(card, selector);
-        return !!part && (part.contains(each.target) || each.target.contains(part));
-      });
-    expect($(card, '.todo-fold-row')).not.toBeNull();
-    expect(still('.todo-fold-row')).toEqual([]);
+    expect($(card, '.todo-pane-title img.label-image')?.getAttribute('decoding')).toBe('sync');
+    expectArrival($(card, '.todo-pane'));
     played.length = 0;
     await press(card, '.todo-rail [data-at="completed"]');
     expect($(card, '.todo-group-head .todo-clear')).not.toBeNull();
-    expect(played.length).toBeGreaterThan(0);
-    expect(still('.todo-group-head')).toEqual([]);
+    expectArrival($(card, '.todo-pane'));
   });
 
   it('plays nothing where the system asks for less motion', async () => {
@@ -982,6 +934,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(ghost.id).toBe('');
     const [out] = on(ghost);
     expect([shift(out.keyframes[0]), shift(out.keyframes[1])]).toEqual([0, -272]);
+    expect(out.keyframes.map((frame) => frame.opacity)).toEqual([1, 0]);
     expect(out.options).toMatchObject({ duration: CLOSE_MS, easing: CLOSE_EASING });
     for (const part of ['.content-container', '.toolbar-identity']) {
       const [moved] = on($(card, part));
@@ -995,6 +948,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(ghost.isConnected).toBe(false);
     const [slide] = on($(card, '.todo-sidebar'));
     expect([shift(slide.keyframes[0]), shift(slide.keyframes[1])]).toEqual([-272, 0]);
+    expect(slide.keyframes.map((frame) => frame.opacity)).toEqual([0, 1]);
     expect(slide.options).toMatchObject({ duration: OPEN_MS, easing: OPEN_EASING });
     expect(on($(card, '.toolbar-heading-end'))).toEqual([]);
   });
@@ -1005,7 +959,6 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     played.length = 0;
     await pressFrame(card, '[aria-controls="todo-sidebar"]');
     expect(on($(card, '.todo-sidebar'))).toHaveLength(1);
-    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(true);
 
     // Docked again after the card narrowed: the same sidebar, drawn again, plays nothing.
     vi.advanceTimersToNextFrame();
@@ -1021,7 +974,6 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     vi.advanceTimersToNextFrame();
     await settle([card]);
     expect($(card, '.todo-sidebar')).not.toBeNull();
-    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
     expect(played).toEqual([]);
 
     // Back from the To-dos view, only the switcher's motion plays, not a second sidebar opening.
@@ -1029,9 +981,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     played.length = 0;
     await pressFrame(card, '[data-view="month"]');
     expect(on($(card, '.todo-sidebar'))).toEqual([]);
-    expect($(card, '.todo-sidebar')?.classList.contains('opening')).toBe(false);
-    expect(played.some((each) => each.options.duration === 240)).toBe(true);
-    expect(played.some((each) => each.options.duration === OPEN_MS)).toBe(false);
+    expectArrival($(card, 'ha-card > .todo-dock'), -20);
   });
 
   it('slides the rail with the pane, its title inside it, in the To-dos view', async () => {
@@ -1052,43 +1002,46 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(on($(card, '.todo-pane .toolbar-identity'))).toEqual([]);
   });
 
+  it('fades chips with the sidebar push but not when a chip is toggled', async () => {
+    const card = await mount(home(), {
+      entities: [ANNA, 'calendar.ben'],
+      toolbar: { show: true, legend: 'chips' },
+      todos: { sidebar: 'closed' },
+    });
+    expect($(card, '.toolbar-legend .legend-chip')).not.toBeNull();
+    played.length = 0;
+    await pressFrame(card, '.legend-chip[data-calendar="calendar.ben"]');
+    expect(played).toEqual([]);
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    const leaving = played.find((each) => each.target.matches('.toolbar-legend[data-motion]'));
+    expect(leaving?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    played.length = 0;
+    await pressFrame(card, '[aria-controls="todo-sidebar"]');
+    const entering = played.find((each) =>
+      each.target.matches('.toolbar-legend:not([data-motion])'),
+    );
+    expect(entering?.keyframes.map(({ opacity }) => opacity)).toEqual([0.25, 1]);
+  });
+
   it('slides between visible layouts and To-dos, mirroring the switcher in RTL', async () => {
     const card = await mount(home());
-    const moves = () =>
-      played
-        .filter((each) => each.options.duration === 240)
-        .map((each) => ({
-          target: each.target,
-          from: shift(each.keyframes[0]),
-        }));
-
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    const todo = $(card, 'ha-card > .todo-view')!;
-    expect(moves().length).toBeGreaterThan(0);
-    expect(moves().every(({ target, from }) => todo.contains(target) && from > 0)).toBe(true);
-    expect(played.some((each) => each.options.duration === BODY_MS && !each.options.delay)).toBe(
-      false,
-    );
+    expectArrival($(card, 'ha-card > .todo-view'), 20);
 
     // A layout other than the one left, picked from To-dos: the body moves once, to the left.
     played.length = 0;
     await pressFrame(card, '[data-view="list"]');
-    const dock = $(card, 'ha-card > .todo-dock')!;
-    expect(moves().length).toBeGreaterThan(0);
-    expect(moves().every(({ target, from }) => dock.contains(target) && from < 0)).toBe(true);
+    expectArrival($(card, 'ha-card > .todo-dock'), -20);
 
     // Between two calendar layouts, only the days move. The list is on Month's right in RTL.
     $(card, '.view-switcher')!.style.direction = 'rtl';
     played.length = 0;
     await pressFrame(card, '[data-view="month"]');
-    const days = $(card, '.content-container');
-    expect(moves()).toEqual([{ target: days, from: -31.2 }]);
-    const exit = played.find((each) => each.options.duration === 100)!;
-    expect(shift(exit.keyframes[1])).toBe(10);
-    const ghost = $(card, '[data-switch-exit]')!;
+    expectArrival($(card, '.content-container'), -20);
+    expect($(card, '[data-switch-exit]')).toBeNull();
     card.remove();
-    expect(ghost.isConnected).toBe(false);
+    expect(played[0].canceled).toBe(true);
   });
 
   it('slides the two visible phone segments but not buried layouts in the menu', async () => {
@@ -1096,25 +1049,19 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     deliverWidth(card, 300);
     vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
     await settle([card]);
-    const arrival = () => played.filter((each) => each.options.duration === 240);
     played.length = 0;
     await pressFrame(card, '.view-switcher.split > [data-view="todos"]');
-    expect(arrival().length).toBeGreaterThan(0);
-    expect(arrival().every((each) => shift(each.keyframes[0]) > 0)).toBe(true);
+    expectArrival($(card, 'ha-card > .todo-view'), 20);
 
     played.length = 0;
     await pressFrame(card, '.view-switcher-pill');
-    expect(arrival().length).toBeGreaterThan(0);
-    expect(arrival().every((each) => shift(each.keyframes[0]) < 0)).toBe(true);
+    expectArrival($(card, '.content-container'), -20);
     expect($(card, '.todo-view')).toBeNull();
 
     await pressFrame(card, '.view-switcher-pill');
     played.length = 0;
     await pressFrame(card, '.layout-menu-row[data-view="list"]');
-    expect(arrival()).toEqual([]);
-    expect(played.map((each) => each.keyframes[0].transform)).toEqual([
-      `translateY(${BODY_RISE_PX}px)`,
-    ]);
+    expectArrival($(card, '.content-container'));
   });
 
   it('slides visible calendar layouts without loading the to-do module', async () => {
@@ -1126,7 +1073,19 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect(vi.mocked(Loader.loadTodos).mock.calls).toHaveLength(loads);
   });
 
-  it('keeps whole board and lane headers outside the switch animation', async () => {
+  it('includes the sidebar in a layout arrival when it docks', async () => {
+    const card = await mount(home(), { todos: { sidebar: 'auto' } });
+    deliverWidth(card, 900);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.todo-sidebar')).toBeNull();
+    played.length = 0;
+    await pressFrame(card, '[data-view="list"]');
+    expect($(card, '.todo-sidebar')).not.toBeNull();
+    expectArrival($(card, 'ha-card > .todo-dock'), -20);
+  });
+
+  it('includes lane and board headers in the one arrival, using the shared picture renderer', async () => {
     const picture = '/local/anna.png';
     const card = await mount(
       home(LISTS, [
@@ -1143,29 +1102,19 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
         lanes: true,
       },
     );
-    const still = (selector: string) => {
-      const fixed = $(card, selector)!;
-      expect(fixed).not.toBeNull();
-      expect(played.some(({ target }) => fixed.contains(target) || target.contains(fixed))).toBe(
-        false,
-      );
-    };
-
     played.length = 0;
     await pressFrame(card, '[data-view="column"]');
-    expect($(card, '.lane-header img')).not.toBeNull();
-    expect(played.some((each) => each.options.duration === 240)).toBe(true);
-    still('.lane-header');
+    expectArrival($(card, '.content-container'), 20);
+    expect($(card, '.lane-header img')?.getAttribute('decoding')).toBe('sync');
+    expect(played[0].target.contains($(card, '.lane-header'))).toBe(true);
 
     played.length = 0;
     await pressFrame(card, '[data-view="todos"]');
-    expect($(card, '.todo-card-head img')).not.toBeNull();
-    expect(played.some((each) => each.options.duration === 240)).toBe(true);
-    still('.todo-card-head');
-    still('.todo-board-probes');
+    expectArrival($(card, 'ha-card > .todo-view'), 20);
+    expect($(card, '.todo-card-head img')?.getAttribute('decoding')).toBe('sync');
   });
 
-  it('fades the body in alone on a handoff from the sidebar, never its pane on top', async () => {
+  it('brings in the body from To-dos’ side on a sidebar headline link', async () => {
     const card = await mount(home(), { todos: { sidebar: 'open' } });
     // The To-dos view once, on a list, and back: the view stands ready, and the handoff to Today
     // changes where it looks.
@@ -1181,25 +1130,17 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect($(card, 'ha-card > .todo-view')).not.toBeNull();
     expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('today');
     expect(on($(card, '.todo-pane'))).toEqual([]);
-    expect(played.map((each) => each.target)).toEqual([$(card, 'ha-card > .todo-view')]);
+    expectArrival($(card, 'ha-card > .todo-view'), 20);
   });
 
   it('fades in once the body Reset brings back, either way', async () => {
-    const LAYOUT_FADE = [
-      {
-        transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
-        opacity: Constants.UI.ARRIVAL_OPACITY,
-      },
-      { transform: 'translateY(0)', opacity: 1 },
-    ];
     const toolbar = { show: true, reset: true };
     const calendar = await mount(home(), { toolbar });
     await pressFrame(calendar, '[data-view="todos"]');
     played.length = 0;
     await pressFrame(calendar, '.reset-button');
     expect($(calendar, 'ha-card > .todo-view')).toBeNull();
-    expect(played.map((each) => each.target)).toEqual([$(calendar, '.content-container')]);
-    expect(played[0].keyframes).toEqual(LAYOUT_FADE);
+    expectArrival($(calendar, 'ha-card > :is(.todo-dock, .content-container)'));
     calendar.remove();
 
     const todos = await mount(home(), { toolbar, view: 'todos' });
@@ -1208,15 +1149,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     await pressFrame(todos, '.reset-button');
     const body = $(todos, 'ha-card > .todo-view');
     expect(body).not.toBeNull();
-    expect(played.map((each) => each.target)).toEqual([body]);
-    expect(played[0].keyframes).toEqual(LAYOUT_FADE);
-  });
-
-  it('fades a layout in as the To-dos view fades in: one motion, from the card and todos.js', () => {
-    // The card cannot import todos.js, nor todos.js the card, so the two keep the same numbers.
-    expect(Constants.TIMING.LAYOUT_FADE).toBe(BODY_MS);
-    expect(Constants.UI.LAYOUT_FADE_RISE).toBe(BODY_RISE_PX);
-    expect(Constants.UI.ARRIVAL_OPACITY).toBe(BODY_FROM);
+    expectArrival(body);
   });
 
   it('fades in the form Month takes as ◧ opens and closes the sidebar beside it (backlog item 607)', async () => {
@@ -1235,7 +1168,7 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
       );
     const fade = {
       fade: [{ opacity: Constants.UI.ARRIVAL_OPACITY }, { opacity: 1 }],
-      duration: Constants.TIMING.LAYOUT_FADE,
+      duration: 220,
       easing: 'ease-out',
     };
     expect(form()).toBe('wide');

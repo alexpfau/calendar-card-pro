@@ -194,7 +194,8 @@ export function createSidebar(
   const { html, nothing, repeat, styleMap } = kit.lit;
   const { sectionWord, countsOf, todayMeta } = peekWords(session);
   let revealKey: string | undefined;
-  const modeMotion = kit.createSwitchMotion();
+  let modeArrival: ReturnType<typeof kit.switchSide>;
+  let modeMotion: Animation | undefined;
   // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
   // sidebar and follows a new configuration (spec §6.3, §8.6).
   const chosen = (): SidebarMode | undefined => session.sidebarMode();
@@ -966,19 +967,16 @@ export function createSidebar(
    * @param button - The visible switcher button, absent on a search reveal
    */
   const chooseMode = (next: SidebarMode, button?: HTMLElement) => {
-    if (!button) modeMotion.cancel();
+    if (!button) {
+      modeArrival = undefined;
+      modeMotion?.cancel();
+    }
     if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
     if (button) {
-      modeMotion.cancel();
-      const source = scroller();
-      const card = source?.closest<HTMLElement>('ha-card');
-      const side = kit.switchSide(
+      modeArrival = kit.switchSide(
         button.parentElement?.querySelector('[aria-pressed="true"]') ?? null,
         button,
       );
-      if (card && source && side) {
-        modeMotion.capture(card, source, side, '.todo-sb-head, .todo-sb-probes');
-      }
     }
     if (next !== 'lists') revealKey = undefined;
     host.store({ sidebarMode: next });
@@ -1722,9 +1720,13 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
-      const scroll = scroller();
-      const card = surface.closest<HTMLElement>('ha-card');
-      if (card && scroll) modeMotion.play(card, scroll);
+      if (modeArrival !== undefined) {
+        const side = modeArrival;
+        modeArrival = undefined;
+        const scroll = scroller();
+        modeMotion?.cancel();
+        modeMotion = scroll && !host.inert() ? kit.arriveFrom(scroll, side) : undefined;
+      }
       // What the observer watches: the sidebar, its scroller and every probe.
       const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
       if (!observer && typeof ResizeObserver === 'function') {
@@ -1843,7 +1845,7 @@ export function createSidebar(
     dispose(): void {
       disposed = true;
       motion.dispose();
-      modeMotion.cancel();
+      modeMotion?.cancel();
       clearTimeout(idle);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();

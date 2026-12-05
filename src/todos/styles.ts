@@ -2309,20 +2309,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* A viewer opening it, by ◧, is the one time it fades in (spec 6.9). The
-       sidebar is drawn again on the way back from the To-dos view, and there it appears at once,
-       as the calendar beside it does: fading in, its pictures and names came back after the
-       calendar's every time (backlog item 547). */
-    .todo-sidebar.opening > .todo-sb {
-      animation: todo-sb-in 120ms ease-out;
-    }
-
-    @keyframes todo-sb-in {
-      from {
-        opacity: 0;
-      }
-    }
-
     /* The mode control: the panel's heading, Today and Lists as tabs in it (backlog item 559), the
        shown one underlined in the chosen ink and the other in the secondary, at 13px, a step under
        the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
@@ -4789,8 +4775,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       input.todo-ring:active {
         transform: none;
       }
-      .todo-spinner,
-      .todo-sidebar.opening > .todo-sb {
+      .todo-spinner {
         animation: none;
       }
     }

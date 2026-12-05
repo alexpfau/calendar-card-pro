@@ -175,14 +175,8 @@ export const TIMING = {
   /** How long the days take to spring back once a swipe's finger lifts or is canceled. */
   SWIPE_SPRING_BACK: 180,
 
-  /** How long a page a swipe asked for takes to slide in once it is drawn. */
+  /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
-
-  /**
-   * How long a layout a viewer picks takes to fade in, rising as it does: the motion a switch
-   * between the calendar and the To-dos view makes (`todos/slide.ts` › `BODY_MS`).
-   */
-  LAYOUT_FADE: 150,
 
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes
 
@@ -337,9 +331,6 @@ export const UI = {
    * less than a swipe's, which follows a finger that traveled that far.
    */
   STEP_ARRIVAL_OFFSET: 20,
-
-  /** How far, in CSS pixels, a layout a viewer picks rises as it fades in (`todos/slide.ts`). */
-  LAYOUT_FADE_RISE: 6,
 
   /**
    * The opacity a page or a layout arriving starts at: readable from its first frame, never a
