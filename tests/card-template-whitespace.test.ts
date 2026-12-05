@@ -95,7 +95,8 @@ describe('the card build collapses only the inside of its html tags', () => {
     // templates, most of them indented inside a tag.
     expect(checked).toBeGreaterThan(300);
     expect(changed).toBeGreaterThan(100);
-  });
+    // It parses every template in src/ twice: about 3 s here, past the default on a CI runner.
+  }, 60_000);
 
   it('would see a collapse that reached text', () => {
     const strings = ['<p class="a"\n  id=x>\n  one\n  two</p>'];
