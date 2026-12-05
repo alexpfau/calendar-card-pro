@@ -184,10 +184,10 @@ describe('the events area’s top is the band’s', () => {
     const card = declarations(cardStyles.cssText);
     const value = (selector: string, property: string) =>
       card.filter((decl) => decl.selectors.includes(selector) && decl.property === property);
-    // List: nothing over the row naming the lanes, whose band its ::before draws edge to edge.
+    // List: the band starts at the top of the row and ends at its single divider.
     expect(value('.lane-matrix', 'padding-top')).toEqual([]);
     expect(value('.lane-matrix', 'padding-block-start')).toEqual([]);
-    expect(value('.lane-matrix > .lane-heads::before', 'inset-block')[0].value).toBe('0');
+    expect(value('.lane-matrix > .lane-heads::before', 'inset-block')[0].value).toBe('0 1px');
     // Columns: the band reaches up into the grid's top padding by exactly as much.
     const pad = value('.column-grid.with-lanes', 'padding-block-start')[0].value;
     const reach = value('.column-grid.with-lanes > .lane-band', 'margin-block-start')[0].value;

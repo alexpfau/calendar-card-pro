@@ -256,15 +256,17 @@ todos:
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
   **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
-  last line. Where the band has no row for today's overdue count, the count sits after today's
-  date, beside its weather, which gives way to it. Checking off the last overdue to-do empties
+  last line. Where the band has no row for today's overdue count, Grid puts the count beside
+  today's day number, above the month when shown. Checking off the last overdue to-do empties
   today's band row for it, and the row keeps its height until a to-do on a day Grid shows is added,
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
-  shown after the date until Home Assistant has the change.
+  shown in the date header until Home Assistant has the change.
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
-  **⊙ 2** on today's date in List, under the date, and in Columns, after the date's month and its
-  weather. The weather is shortened only if the two cannot fit side by side; on a narrower column,
-  the count moves below the date. Month and Grid show **2 overdue** at the top of today.
+  **⊙ 2** under today's date in List, and beside the day number in Columns. In Grid and Columns
+  headers, the icon and localized count move below the date if the badge cannot fit beside the
+  number. Weather does not push the badge sideways. Where the badge shares the weather's
+  horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
+  and Grid's all-day band can show **2 overdue** at the top of today.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one

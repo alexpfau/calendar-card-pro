@@ -62,6 +62,11 @@ export function fill(text: string, values: Readonly<Record<string, string | numb
   );
 }
 
+/** Formats a count in the card's language, for a badge or a count written in words. */
+export function countNumber(language: string, count: number): string {
+  return count.toLocaleString(intlLocales(language));
+}
+
 /**
  * A count in words, in the form its language uses for that count, `other` where the set has
  * none for it.
@@ -73,7 +78,7 @@ export function fill(text: string, values: Readonly<Record<string, string | numb
  */
 export function countText(text: CountText, language: string, count: number): string {
   const form = typeof text === 'string' ? text : (text[plural(language, count)] ?? text.other);
-  return fill(form ?? '', { count: count.toLocaleString(intlLocales(language)) });
+  return fill(form ?? '', { count: countNumber(language, count) });
 }
 
 /**

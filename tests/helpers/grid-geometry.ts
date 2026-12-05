@@ -83,6 +83,14 @@ export function setWeatherWidth(width: number): void {
 /** How wide each part of a day's mark is: 30 px unless told. */
 let markPartWidth = 30;
 
+/** Sets the extra row height while a mark is below, stretching the outer day headers. */
+let fallbackHeight = 0;
+
+/** Sets the extra row height a fallback mark contributes. */
+export function setFallbackHeight(height: number): void {
+  fallbackHeight = height;
+}
+
 /** Sets how wide each part of a day's mark is, as a font or a theme changes it. */
 export function setMarkPartWidth(width: number): void {
   markPartWidth = width;
@@ -126,26 +134,27 @@ export function layOutGrid(): () => void {
     if (element.matches('.grid-day-body'))
       return rect(60 + index(element, '.grid-day-body') * 150, 100, 150, planeHeight);
     if (element.matches('.grid-day-header')) {
-      return rect(60 + index(element, '.grid-day-header') * 150, 0, 150, 50);
+      const hasFallback = element.parentElement?.querySelector('.todo-grid-mark.below');
+      return rect(
+        60 + index(element, '.grid-day-header') * 150,
+        0,
+        150,
+        50 + (hasFallback ? fallbackHeight : 0),
+      );
     }
     const header = element.closest('.grid-day-header');
     if (header && element.matches('.day, .month, .column-date-content, .column-day-header')) {
       const cell = layoutOf(header as HTMLElement);
-      return element.matches('.column-day-header')
-        ? rect(cell.left, 0, 150, 50)
-        : rect(cell.left, 20, dateWidth, 25);
+      if (element.matches('.column-day-header')) return rect(cell.left, 0, 150, 50);
+      if (element.matches('.month')) return rect(cell.left + dateWidth + 6, 32, 24, 12);
+      if (element.matches('.column-date-content')) return rect(cell.left, 0, 150, 45);
+      return rect(cell.left, 20, dateWidth, 25);
     }
     if (header && element.matches('.weather')) {
       const cell = layoutOf(header as HTMLElement);
-      const kept = parseFloat(
-        element.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
-      );
-      const width = Math.max(
-        0,
-        Math.min(weatherWidth, cell.width - dateWidth - 6 - (Number.isFinite(kept) ? kept : 0)),
-      );
+      const width = Math.max(0, Math.min(weatherWidth, cell.width - dateWidth - 36));
       // An empty one has no size, at its area's start, as a browser draws an empty grid item.
-      return rect(cell.left + dateWidth + 6, 25, width, weatherWidth > 0 ? 20 : 0);
+      return rect(cell.left + dateWidth + 36, 31, width, weatherWidth > 0 ? 14 : 0);
     }
     if (element.matches('.todo-grid-mark')) {
       const parts = element.classList.contains('below') ? 1 : element.childElementCount;
@@ -218,5 +227,6 @@ export function layOutGrid(): () => void {
     spy.mockRestore();
     width.mockRestore();
     drawnScale = 1;
+    fallbackHeight = 0;
   };
 }
