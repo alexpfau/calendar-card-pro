@@ -987,7 +987,7 @@
   "heading.todos_in_calendar": "Kalendoriuje",
   "heading.todos_changing": "Užduočių keitimas",
   "todos.sidebar": "Šoninė juosta",
-  "todos.sidebar.helper": "Šalia kalendoriaus ir kaip rodinio „Užduotys“ sąrašų juosta, kai kortelė pakankamai plati. „Automatinė“ ją atidaro, išskyrus mėnesio išdėstymo kortelėse, kurių plotis mažesnis nei maždaug 1000 px ir šalia „Stulpelių“ ar „Laiko tinklelio“, kai liktų mažiau nei trys dienos; pasirinkite „Atidaryta“, kad ji būtų rodoma ir ten. Tokia ji būna iš pradžių su įrankių juosta ar be jos; įrankių juostos šoninės juostos mygtukas leidžia kiekvienam žiūrovui ją pakeisti, o jo įrenginys tai įsimena.",
+  "todos.sidebar.helper": "Šalia kalendoriaus ir kaip rodinio „Užduotys“ sąrašų juosta, kai kortelė pakankamai plati. „Automatinė“ ją atidaro, išskyrus mėnesio išdėstymo kortelėse, kurių plotis mažesnis nei maždaug 1000 px ir šalia „Stulpelių“ ar „Laiko tinklelio“, kai dienų sumažėtų iki mažiau nei trijų; pasirinkite „Atidaryta“, kad ji būtų rodoma ir ten. Tokia ji būna iš pradžių su įrankių juosta ar be jos; įrankių juostos šoninės juostos mygtukas leidžia kiekvienam žiūrovui ją pakeisti, o jo įrenginys tai įsimena.",
   "todos.sidebar.option.auto.label": "Automatinė",
   "todos.sidebar.option.open.label": "Atidaryta",
   "todos.sidebar.option.closed.label": "Uždaryta",

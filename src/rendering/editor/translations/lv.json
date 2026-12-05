@@ -987,7 +987,7 @@
   "heading.todos_in_calendar": "Kalendārā",
   "heading.todos_changing": "Uzdevumu mainīšana",
   "todos.sidebar": "Sānjosla",
-  "todos.sidebar.helper": "Blakus kalendāram un kā skata „Uzdevumi“ sarakstu josla, ja karte ir pietiekami plata. „Automātiska“ to atver, izņemot kartēs ar mēneša izkārtojumu, kuru platums ir mazāks par aptuveni 1000 px un blakus „Kolonnām“ vai „Laika režģim“, ja paliktu mazāk nekā trīs dienas; izvēlieties „Atvērta“, lai to rādītu arī tur. Tāda tā ir sākumā gan ar rīkjoslu, gan bez tās; rīkjoslas sānjoslas poga ļauj katram skatītājam to mainīt, un viņa ierīce to atceras.",
+  "todos.sidebar.helper": "Blakus kalendāram un kā skata „Uzdevumi“ sarakstu josla, ja karte ir pietiekami plata. „Automātiska“ to atver, izņemot kartēs ar mēneša izkārtojumu, kuru platums ir mazāks par aptuveni 1000 px un blakus „Kolonnām“ vai „Laika režģim“, ja dienu skaits saruktu zem trim; izvēlieties „Atvērta“, lai to rādītu arī tur. Tāda tā ir sākumā gan ar rīkjoslu, gan bez tās; rīkjoslas sānjoslas poga ļauj katram skatītājam to mainīt, un viņa ierīce to atceras.",
   "todos.sidebar.option.auto.label": "Automātiska",
   "todos.sidebar.option.open.label": "Atvērta",
   "todos.sidebar.option.closed.label": "Aizvērta",

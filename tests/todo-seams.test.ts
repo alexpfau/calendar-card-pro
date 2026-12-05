@@ -74,6 +74,7 @@ type Card = HTMLElement & {
   hass?: Types.Hass;
   updateComplete: Promise<unknown>;
   requestedView: Types.EffectiveView;
+  effectiveView: Types.EffectiveView;
   requestUpdate(): void;
 };
 
@@ -458,6 +459,31 @@ describe('a card with lists', () => {
     expect($(card, '.view-switcher-pill')!.getAttribute('aria-pressed')).toBe('false');
     expect($(card, '.view-switcher-pill')!.dataset.view).toBe('month');
     expect($$(card, '.layout-menu-row').map((row) => row.dataset.view)).toEqual([...LAYOUTS]);
+  });
+
+  /**
+   * Backlog item 663: where the list stands in for Columns, the pill shows List, the layout drawn.
+   * Its press back from To-dos only returns to the calendar, so the Columns pick survives and
+   * comes back once the card is wide enough; it does not make the list the pick.
+   */
+  it('returns from To-dos to the list standing in for a pick, keeping the pick', async () => {
+    const card = await mount(
+      { ...LIST_CARD, view: 'column', days_to_show: 7, toolbar: { show: true, navigation: false } },
+      300,
+    );
+    expect(card.requestedView).toBe('column');
+    expect(card.effectiveView).toBe('list');
+    expect($(card, '.view-switcher-pill')!.dataset.view).toBe('list');
+    $(card, '.view-switcher.split > [data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, '.view-switcher-pill')!.click();
+    await settle([card]);
+    expect($(card, '.todo-view')).toBeNull();
+    expect(card.requestedView).toBe('column');
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(card.effectiveView).toBe('column');
   });
 
   it('returns from To-dos on the pill’s first press, and opens its menu on the next', async () => {

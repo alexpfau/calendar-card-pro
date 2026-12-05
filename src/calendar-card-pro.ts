@@ -15405,7 +15405,8 @@ class CalendarCardPro extends LitElement {
    * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
    * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
    * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
-   * card whose `view` is List is the way back to it.
+   * card whose `view` is List is the way back to it; pressing it from the To-dos view only
+   * returns to the calendar, as the collapsed pill's press back does, and keeps the pick.
    *
    * The date in view comes along (`_dateInView`, `_openOnDate`) whenever the drawn layout changes,
    * and from home with nothing selected the next view opens on its own home. Every view draws from
@@ -15434,6 +15435,10 @@ class CalendarCardPro extends LitElement {
       if (view === 'todos') return;
     }
     if (!this._switcherViews.includes(view)) return;
+    // Back from To-dos onto the list standing in for the layout asked for, as the collapsed
+    // pill returns: the calendar is back, and the pick stays for when there is room (backlog item
+    // 663). The pill shows the layout drawn, so its press names the list, not a new pick.
+    if (fromTodos && view === this._effectiveView && view !== this.requestedView) return;
 
     const choice = view === this.config.view ? null : view;
     if (this._configFingerprint !== null) {

@@ -987,7 +987,7 @@
   "heading.todos_in_calendar": "V kalendári",
   "heading.todos_changing": "Úpravy úloh",
   "todos.sidebar": "Bočný panel",
-  "todos.sidebar.helper": "Vedľa kalendára a ako lišta zoznamov v zobrazení „Úlohy“, ak je karta dostatočne široká. „Automaticky“ ho otvorí, okrem kariet s rozložením mesiaca užších ako asi 1000 px a vedľa „Stĺpcov“ či „Časovej mriežky“, kde by zostali menej než tri dni; ak ho chcete zobraziť aj tam, vyberte „Otvorený“. Takto začína s panelom nástrojov aj bez neho; tlačidlo bočného panela na paneli nástrojov umožní každému používateľovi stav zmeniť a jeho zariadenie si ho zapamätá.",
+  "todos.sidebar.helper": "Vedľa kalendára a ako lišta zoznamov v zobrazení „Úlohy“, ak je karta dostatočne široká. „Automaticky“ ho otvorí, okrem kariet s rozložením mesiaca užších ako asi 1000 px a vedľa „Stĺpcov“ či „Časovej mriežky“, kde by počet dní klesol pod tri; ak ho chcete zobraziť aj tam, vyberte „Otvorený“. Takto začína s panelom nástrojov aj bez neho; tlačidlo bočného panela na paneli nástrojov umožní každému používateľovi stav zmeniť a jeho zariadenie si ho zapamätá.",
   "todos.sidebar.option.auto.label": "Automaticky",
   "todos.sidebar.option.open.label": "Otvorený",
   "todos.sidebar.option.closed.label": "Zatvorený",

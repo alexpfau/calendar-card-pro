@@ -985,7 +985,7 @@
   "heading.todos_in_calendar": "Nel calendario",
   "heading.todos_changing": "Modifica delle attività",
   "todos.sidebar": "Barra laterale",
-  "todos.sidebar.helper": "Accanto al calendario, e come barra delle liste della vista Attività, dove la scheda è abbastanza larga. «Automatica» la apre, tranne sulle schede Mese sotto circa 1.000 px e accanto a Colonne o Griglia oraria, dove resterebbero meno di tre giorni; scegli «Aperta» per mostrarla anche lì. Parte così con o senza barra strumenti; il pulsante della barra laterale nella barra strumenti permette a ogni utente di cambiarla, e il suo dispositivo lo ricorda.",
+  "todos.sidebar.helper": "Accanto al calendario, e come barra delle liste della vista Attività, dove la scheda è abbastanza larga. «Automatica» la apre, tranne sulle schede Mese sotto circa 1.000 px e accanto a Colonne o Griglia oraria, dove scenderebbero sotto i tre giorni; scegli «Aperta» per mostrarla anche lì. Parte così con o senza barra strumenti; il pulsante della barra laterale nella barra strumenti permette a ogni utente di cambiarla, e il suo dispositivo lo ricorda.",
   "todos.sidebar.option.auto.label": "Automatica",
   "todos.sidebar.option.open.label": "Aperta",
   "todos.sidebar.option.closed.label": "Chiusa",

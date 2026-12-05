@@ -1721,7 +1721,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
   'todos.sidebar.helper':
-    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Columns or Grid where fewer than three days would stay; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Columns or Grid where they would drop below three days; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
   'todos.sidebar.option.auto.label': 'Automatic',
   'todos.sidebar.option.open.label': 'Open',
   'todos.sidebar.option.closed.label': 'Closed',

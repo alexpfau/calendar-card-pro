@@ -29,7 +29,7 @@ On a card with [to-do lists](/features/todos#on-calendar-days), each column hold
 to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns fit
 the room left beside it as they fit a narrower card, so they may show fewer days; where they would
 fall back to the list layout or cram their days, the sidebar stays out, and its Automatic setting
-opens it only where three days stay beside it.
+opens it only where three days, or all of a shorter range, stay beside it.
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 

@@ -988,7 +988,7 @@
   "heading.todos_in_calendar": "I kalendern",
   "heading.todos_changing": "Ändring av uppgifter",
   "todos.sidebar": "Sidofält",
-  "todos.sidebar.helper": "Bredvid kalendern, och som listfältet i vyn ”Att göra”, där kortet är tillräckligt brett. ”Automatiskt” öppnar det, utom i ”Månad” på kort under cirka 1000 px och bredvid ”Kolumner” eller ”Tidsrutnät” där färre än tre dagar skulle bli kvar; välj ”Öppet” för att visa det där också. Det startar så med eller utan verktygsfält; sidofältsknappen i verktygsfältet låter alla som tittar på kortet ändra det, och deras enhet minns valet.",
+  "todos.sidebar.helper": "Bredvid kalendern, och som listfältet i vyn ”Att göra”, där kortet är tillräckligt brett. ”Automatiskt” öppnar det, utom i ”Månad” på kort under cirka 1000 px och bredvid ”Kolumner” eller ”Tidsrutnät” där de skulle falla under tre dagar; välj ”Öppet” för att visa det där också. Det startar så med eller utan verktygsfält; sidofältsknappen i verktygsfältet låter alla som tittar på kortet ändra det, och deras enhet minns valet.",
   "todos.sidebar.option.auto.label": "Automatiskt",
   "todos.sidebar.option.open.label": "Öppet",
   "todos.sidebar.option.closed.label": "Stängt",

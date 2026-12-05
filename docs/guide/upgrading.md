@@ -102,7 +102,8 @@ column:
 
 Where a card does draw a list in place of the layout picked, the view switcher now marks List, so
 it always marks what it shows; v6.2 kept marking the layout picked. And the sidebar's Automatic
-setting opens it beside Columns or Grid only where three days stay beside it, so a week of columns
+setting opens it beside Columns or Grid only where three days, or all of a shorter range, stay
+beside it, so a week of columns
 under about 760 px keeps its days and leaves the sidebar to its button. See
 [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 

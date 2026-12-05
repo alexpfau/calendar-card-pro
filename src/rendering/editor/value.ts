@@ -279,7 +279,7 @@ const COLUMN_BLOCK: StrippedBlock = {
   normalize: (key, value) =>
     ViewConfig.normalizeColumnValue(key as keyof typeof ViewConfig.COLUMN_DEFAULTS, value),
   keepsDivergentOverrides: false,
-  // Decided by asking the resolver: the floor's default is dynamic (two, or every day under
+  // Decided by asking the resolver: the floor's default is dynamic (one, or every day under
   // cramp, never more than `days_to_show`), and it parses, floors and clamps, so a line is
   // redundant only where removing it resolves the same.
   special: (config, key, value, held) => {
