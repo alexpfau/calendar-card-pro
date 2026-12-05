@@ -114,8 +114,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   37: ['684a1f5918d364e0'],
   // Contents arrive as one block, without an outgoing copy (backlog item 704).
   38: ['b78b4a6e80e12820'],
+  // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
+  39: ['2ff6e9daf0706dbe'],
   // The sidebar uses the calendar pager's touch thresholds (backlog item 710).
-  40: ['00711062f1235f8f'],
+  40: ['a5604b03c43c32b4'],
 };
 
 describe('the kit version', () => {

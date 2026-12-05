@@ -224,6 +224,12 @@ export interface TodoHost {
   announce(text: string): void;
   /** The day the card's weeks start on, 0 for Sunday, as its calendar draws them. */
   firstDayOfWeek(): number;
+  /**
+   * The days of the home's weekend, 0 for Sunday, as the calendar tints them: the card's one
+   * resolver (`utils/week.ts`), from Home Assistant's country, else its language. The date menu's
+   * This Weekend reads it, so a to-do lands on the weekend the calendar shows (RV2 finding 11).
+   */
+  weekendDays(): readonly number[];
   /** The card itself, where focus goes when nothing of it nearer is left (`Session.focusTarget`). */
   focusTarget(): HTMLElement;
   /**

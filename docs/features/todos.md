@@ -692,6 +692,10 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 - **This Weekend** is the next day of the weekend, or today on a weekend, and **Next Week** the
   first day of next week, as the card's
   [`first_day_of_week`](/reference/configuration#week-numbers-horizontal-separators) counts weeks.
+  The weekend is the one the calendar shades: it follows the
+  [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only), or its
+  language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
+  India. The card's `language` only words the date.
 - The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
 - With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
   press on the to-do does. On a touch screen, press the to-do.

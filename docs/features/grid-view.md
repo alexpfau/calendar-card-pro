@@ -351,9 +351,9 @@ time_grid:
   [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only),
   so this is Friday and Saturday in Israel and Sunday alone in India, whatever language Home
   Assistant runs in. With no country set, Home Assistant's language decides instead. The
-  [`weekend_*` date colors](/features/layout-appearance#date-column-customization) and
-  [`days_of_week`](/features/filtering#showing-a-calendar-on-weekdays-only) use the same
-  definition.
+  [`weekend_*` date colors](/features/layout-appearance#date-column-customization),
+  [`days_of_week`](/features/filtering#showing-a-calendar-on-weekdays-only) and a to-do's
+  [**This Weekend**](/features/todos#adding-from-a-list) use the same definition.
 
 ::: details Where Two Weekend Days Meet
 Where two weekend days sit next to each other, the tint also fills the gap between them, so a
