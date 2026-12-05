@@ -1424,6 +1424,31 @@ export function preTextViolations(code, id, rules) {
 }
 
 /**
+ * Whether every backslash in a stylesheet's static text is a hex escape inside a quoted string,
+ * the one kind `cssEdits` reads as the browser does: the source holds it as two backslashes and
+ * a hex digit. An escaped quote, comma or brace, or any escape outside a string, makes the answer
+ * false. Comments are passed over, so an apostrophe in one opens no string.
+ */
+function plainEscapes(code, chunks) {
+  let quote = null;
+  for (const [start, end] of chunks) {
+    for (let i = start; i < end; i++) {
+      const ch = code[i];
+      if (!quote && code.startsWith('/*', i)) {
+        const close = code.indexOf('*/', i + 2);
+        i = close === -1 || close >= end ? end : close + 1;
+      } else if (ch === '\\') {
+        if (!quote || code[i + 1] !== '\\' || !/[0-9a-f]/i.test(code[i + 2] ?? '')) return false;
+        i++;
+      } else if (quote ? ch === quote : ch === '"' || ch === "'") {
+        quote = quote ? null : ch;
+      }
+    }
+  }
+  return true;
+}
+
+/**
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a
  * descendant combinator. Quoted strings are left alone.
@@ -1433,29 +1458,49 @@ export function preTextViolations(code, id, rules) {
  * beside one keeps a space unless its other side is a brace or a semicolon. A string the
  * interpolation sits inside stays open across it.
  *
- * A run on one line goes too where it sits beside a brace or a semicolon, and any run after a
- * comma, none of which whitespace beside changes. Not after a comma in a custom property's value, which keeps its
- * whitespace in its computed value, nor in an at-rule's prelude, which keeps it in its condition
- * text, nor where the declaration starts with an interpolation, which may name a custom property.
+ * Inside the template, a run on one line goes too where it sits beside a brace or a semicolon that
+ * ends or opens a rule or a declaration, and any run after a comma that separates selectors or
+ * values, none of which whitespace beside changes. Each of these is held back wherever it could
+ * be read: a comma before the template's first brace, whose text may be a value interpolated into
+ * a custom property; a comma in a custom property's value or an at-rule's prelude, which keep
+ * their whitespace in their computed value or condition text; a comma inside `var()`, `env()` or
+ * `attr()`, whose fallback keeps its leading space, or inside an unquoted `url()`; anything after
+ * an interpolation until the next declaration, since it may have emitted one; and a brace or a
+ * semicolon inside parentheses or a custom property's value, which ends nothing. A template with a
+ * backslash anywhere but a hex escape in a string (`plainEscapes`) is collapsed only as before.
  *
  * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
  * before this runs; this matters when `stripCssComments` is switched off to measure it.
  */
 function cssEdits(code, chunks, edits) {
+  const plain = plainEscapes(code, chunks);
   let quote = null;
   let comment = false;
-  // The first character of the current declaration, selector or prelude, and whether a run after
-  // a comma in it may go.
+  // Whether a block has opened yet, the first character of the current declaration, selector or
+  // prelude, whether an interpolation came in it, and the functions open around the scan.
+  let opened = false;
   let lead = '';
-  let commaFree = true;
+  let interpolated = false;
+  let braces = 0;
+  const open = [];
   const begin = () => {
     lead = '';
-    commaFree = true;
+    interpolated = false;
   };
+  const custom = () => lead === '-';
+  const structural = () => open.length === 0 && (!custom() || braces === 0);
+  const commaFree = () =>
+    plain &&
+    opened &&
+    !interpolated &&
+    lead !== '' &&
+    lead !== '-' &&
+    lead !== '@' &&
+    !open.some((name) => /^(?:var|env|attr|url)$/i.test(name));
   for (const [index, [start, end]] of chunks.entries()) {
     const afterValue = index > 0;
     const beforeValue = index < chunks.length - 1;
-    if (afterValue && lead.trim() === '') commaFree = false;
+    if (afterValue) interpolated = true;
     for (let i = start; i < end; i++) {
       const ch = code[i];
       if (comment) {
@@ -1480,34 +1525,34 @@ function cssEdits(code, chunks, edits) {
         continue;
       }
       if (!ASCII_SPACE.test(ch)) {
-        if (/[{};]/.test(ch)) begin();
-        else if (lead.trim() === '') {
-          lead += ch;
-          if (ch === '-' || ch === '@') commaFree = false;
+        if (ch === '(') open.push(/[\w-]*$/.exec(code.slice(start, i))[0]);
+        else if (ch === ')') open.pop();
+        else if (open.length === 0 && custom() && ch === '{') braces++;
+        else if (open.length === 0 && custom() && braces > 0 && ch === '}') braces--;
+        else if (structural() && /[{};]/.test(ch)) {
+          if (ch === '{') opened = true;
+          begin();
+          continue;
         }
+        if (lead === '' && !interpolated) lead = ch === '-' || ch === '@' ? ch : '.';
         continue;
       }
       let j = i;
       while (j < end && ASCII_SPACE.test(code[j])) j++;
       const run = code.slice(i, j);
+      const afterComma = code[i - 1] === ',' && i > start && commaFree();
       if (run.includes('\n')) {
-        const tightBefore =
-          i === start
-            ? !afterValue
-            : /[{};]/.test(code[i - 1]) || (code[i - 1] === ',' && commaFree);
+        const tightBefore = i === start ? !afterValue : /[{};]/.test(code[i - 1]) || afterComma;
         const tightAfter = j === end ? !beforeValue : /[{}]/.test(code[j]);
         const tight = tightBefore || tightAfter;
         if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
-      } else {
-        const before = i === start ? (afterValue ? null : '{') : code[i - 1];
-        const after = j === end ? (beforeValue ? null : '}') : code[j];
-        if (
-          /[{};]/.test(before ?? '') ||
-          /[{};]/.test(after ?? '') ||
-          (before === ',' && commaFree)
-        ) {
-          edits.push([i, j, '']);
-        }
+      } else if (
+        plain &&
+        i > start &&
+        j < end &&
+        (afterComma || (structural() && (/[{};]/.test(code[i - 1]) || /[{};]/.test(code[j]))))
+      ) {
+        edits.push([i, j, '']);
       }
       i = j - 1;
     }

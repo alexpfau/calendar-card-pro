@@ -844,9 +844,41 @@ describe('template whitespace', () => {
       '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;' +
       '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
     expect(run(code)).toBe(
-      'css`.a,.b{color: rgb(0,0,0);--c: 1px, 2px;}' +
-        '@media (min-width: 1px), print{.d{x: y}}${v}, a;${n}: 1, 2;.e,.f{--g: 1, 2;}`',
+      'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
+        '@media (min-width: 1px), print{.d{x: y}} ${v}, a; ${n}: 1, 2;.e,.f{--g: 1, 2;}`',
     );
+  });
+
+  it('tightens a stylesheet whose only escapes are hex code points in strings', () => {
+    expect(run("css`.x{} .a, .b { content: '\\\\200B, \\\\2026'; }`")).toBe(
+      "css`.x{}.a,.b{content: '\\\\200B, \\\\2026';}`",
+    );
+  });
+
+  it('leaves alone every one-line run whose whitespace could still be read', () => {
+    for (const [code, out] of [
+      // A value fragment, perhaps interpolated into a custom property, and its ends.
+      ['css` rgba(0, 0, 0, 0.5) `', 'css` rgba(0, 0, 0, 0.5) `'],
+      // A var() fallback keeps its leading space, which `+var(` needs.
+      [
+        'css`.x{} .a { width: calc(10px +var(--x, 5px)); }`',
+        'css`.x{}.a{width: calc(10px +var(--x, 5px));}`',
+      ],
+      // Inside parentheses and a custom property's value, a semicolon or brace ends nothing.
+      [
+        'css`.x{} .a { --bg: url(data:a;b,c), x; --o: { a: 1, b: 2 }; b: url(a;b, c); }`',
+        'css`.x{}.a{--bg: url(data:a;b,c), x;--o:{ a: 1, b: 2 };b: url(a;b, c);}`',
+      ],
+      // After an interpolation, which may have emitted a declaration, until the next one.
+      ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2;}`'],
+      // A template with an escape is collapsed only as before.
+      [
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+      ],
+    ]) {
+      expect(run(code) ?? code, code).toBe(out);
+    }
   });
 
   it('touches nothing outside html and css tagged templates', () => {
