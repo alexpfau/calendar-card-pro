@@ -11,8 +11,8 @@
  *
  * The records were written on the tree before the shared add landed. One that differs is a stop,
  * not something to update. Never run `vitest -u` on this file, and never delete a record to make it
- * pass. The records were taken again once, for Minute Steps (`minute_step`, issue #1123): what the
- * card hands the popover gained `minuteStep`, the one line each differs in.
+ * pass. Intentional changes to the dialog contract added `minuteStep` and `unconfirmed` to its
+ * parameters. Neither change altered the recorded markup.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

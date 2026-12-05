@@ -28,6 +28,7 @@ import * as RRule from '../interaction/rrule';
 import { getLocalDateKey } from '../utils/dates';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
+import { connectionLost } from '../utils/websocket-errors';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -84,10 +85,6 @@ const T = {
     'ui.components.calendar.event.not_all_required_fields',
     'Not all required fields are filled in',
   ],
-  duration: [
-    'ui.components.calendar.event.invalid_duration',
-    'The duration of the event is not valid. Please check start and end date.',
-  ],
   delete: ['ui.common.delete', 'Delete'],
   save: ['ui.common.save', 'Save'],
   add: ['ui.common.add', 'Add'],
@@ -111,7 +108,7 @@ const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 type Cell = 'title' | 'time' | 'location' | 'description';
 
 /** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
-type Phase = 'edit' | 'delete' | 'update' | 'saving';
+type Phase = 'edit' | 'delete' | 'update' | 'saving' | 'unconfirmed';
 
 /** A line break, or a run of them, which the title holds as one space. */
 const LINE_BREAKS = /[\r\n]+/g;
@@ -414,7 +411,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   /** Whether the event may be changed here. */
   private get _editable(): boolean {
-    return this._params?.mode === 'new' || Boolean(this._params?.canEdit);
+    return (
+      this._phase !== 'unconfirmed' &&
+      (this._params?.mode === 'new' || Boolean(this._params?.canEdit))
+    );
   }
 
   /** Whether anything was changed that would be written. */
@@ -478,7 +478,8 @@ export class EventPopover extends Shell.PopoverShell {
 
     const problem = Model.draftProblem(draft);
     if (problem) {
-      this._error = this._t(problem === 'missing' ? 'missing' : 'duration');
+      this._error =
+        problem === 'missing' ? this._t('missing') : Writes.invalidDurationMessage(this.hass);
       return false;
     }
     if (params.mode === 'event' && this._recurring && range === undefined) {
@@ -531,6 +532,17 @@ export class EventPopover extends Shell.PopoverShell {
       }
     } catch (error) {
       Logger.warn('Event popover: saving failed', error);
+      if (params.mode === 'new' && connectionLost(error)) {
+        params.unconfirmed?.(draft.calendarId);
+        if (openId !== this._openId) return;
+        this._phase = 'unconfirmed';
+        this._error = 'Not confirmed yet';
+        await this.updateComplete;
+        if (openId === this._openId && !this._closing) {
+          this.renderRoot.querySelector<HTMLButtonElement>('.foot button')?.focus();
+        }
+        return;
+      }
       if (openId !== this._openId) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
@@ -1276,11 +1288,15 @@ export class EventPopover extends Shell.PopoverShell {
           style="--event-color:${color};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
           ?inert=${this._busy || this._closing}
         >
-          ${Shell.renderGrabber(this._sheet)}${shared.renderSwitch?.(
-            this._addMode,
-            (mode) => this._switchMode(mode),
-            this._busy || !!shared.todo.busy,
-          )}${
+          ${Shell.renderGrabber(this._sheet)}${
+            this._phase === 'unconfirmed'
+              ? nothing
+              : shared.renderSwitch?.(
+                  this._addMode,
+                  (mode) => this._switchMode(mode),
+                  this._busy || !!shared.todo.busy,
+                )
+          }${
             todo
               ? todo.render(this._closer())
               : html`<h2
@@ -1319,7 +1335,15 @@ export class EventPopover extends Shell.PopoverShell {
   private _switchMode(mode: Model.AddMode): void {
     const shared = this._params?.shared;
     const draft = this._draft;
-    if (!shared || !draft || mode === this._addMode || this._busy || shared.todo.busy) return;
+    if (
+      !shared ||
+      !draft ||
+      mode === this._addMode ||
+      this._busy ||
+      this._phase === 'unconfirmed' ||
+      shared.todo.busy
+    )
+      return;
     this._stepHeld = undefined;
     const carry = shared.todo.carry;
     // The day only where the viewer moved the event since the halves last agreed on it, as the
@@ -1962,6 +1986,13 @@ export class EventPopover extends Shell.PopoverShell {
     const params = this._params!;
     if (this._phase === 'saving') {
       return html`<div class="foot"><span class="spinner" role="progressbar"></span></div>`;
+    }
+    if (this._phase === 'unconfirmed') {
+      return html`<div class="foot">
+        <button class="btn end" @click=${() => this._requestClose('discard')}>
+          ${this._t('close')}
+        </button>
+      </div>`;
     }
     if (this._phase !== 'edit') return nothing;
     const canDelete = params.mode === 'event' && params.canDelete;

@@ -805,7 +805,8 @@ else the card's `hold_action`, and with neither, what a tap does.
 The event follows the pointer in quarter hours, keeping its length and the minute it starts at
 within its quarter, so one at 10:10 moves to 10:25 or 9:55. Drag sideways to move it to another
 of the days shown. It stays on the day you drop it on: an event that would run past midnight
-stops where it still ends by then. While you drag, it is drawn where it would go, with its new
+stops where it still ends by then. If the destination day is too short to fit the whole event,
+letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
 nothing changes.
 

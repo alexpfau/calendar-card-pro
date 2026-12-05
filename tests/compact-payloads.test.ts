@@ -8,6 +8,7 @@ import commonjs from '@rollup/plugin-commonjs';
 import json from '@rollup/plugin-json';
 import resolve from '@rollup/plugin-node-resolve';
 import { transformSync } from 'esbuild';
+import { css } from 'lit';
 import { type Plugin, type RollupCache, type RollupWatcherEvent, rollup, watch } from 'rollup';
 import esbuild from 'rollup-plugin-esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -929,12 +930,188 @@ describe('template whitespace', () => {
     );
   });
 
-  it('after an unresolved interpolation, only collapses line breaks, as it always has', () => {
-    // P may open a string, in which an escaped line break is part of the text Lit emits. The
-    // line-break collapse predates this rule set and collapses it; this pins that behavior as it
-    // was, not as fixed.
-    const code = "import { P } from './p'; css`.x{} .a { ${P} A\\\\\n B\";\n  d: e;\n}`";
-    expect(run(code)).toBe("import { P } from './p'; css`.x{} .a { ${P} A\\\\ B\";\n  d: e;\n}`");
+  it('keeps escaped line breaks and escape-bound newlines intact after an unresolved interpolation', () => {
+    // Decode a CSS double-quoted string token (CSS Syntax §4.3.5 / §4.3.7): escaped newlines are
+    // discarded, hex escapes consume up to six hex digits plus one optional whitespace, and other
+    // escapes yield the escaped character.
+    const cssContentString = (cssText: string): string => {
+      const start = cssText.indexOf('content: "');
+      expect(start, cssText).toBeGreaterThan(-1);
+      let i = start + 'content: "'.length;
+      let out = '';
+      while (i < cssText.length && cssText[i] !== '"') {
+        if (cssText[i] === '\n' || cssText[i] === '\r' || cssText[i] === '\f') {
+          throw new Error(`unescaped newline in CSS string: ${JSON.stringify(cssText)}`);
+        }
+        if (cssText[i] === '\\') {
+          i++;
+          if (cssText[i] === '\r' && cssText[i + 1] === '\n') {
+            i += 2;
+            continue;
+          }
+          if (cssText[i] === '\n' || cssText[i] === '\r' || cssText[i] === '\f') {
+            i++;
+            continue;
+          }
+          const hex = /^[0-9a-f]{1,6}/i.exec(cssText.slice(i));
+          if (hex) {
+            out += String.fromCodePoint(parseInt(hex[0], 16));
+            i += hex[0].length;
+            if (cssText[i] === '\r' && cssText[i + 1] === '\n') i += 2;
+            else if (
+              cssText[i] === ' ' ||
+              cssText[i] === '\t' ||
+              cssText[i] === '\n' ||
+              cssText[i] === '\r' ||
+              cssText[i] === '\f'
+            ) {
+              i++;
+            }
+            continue;
+          }
+        }
+        out += cssText[i++];
+      }
+      expect(cssText[i], cssText).toBe('"');
+      return out;
+    };
+
+    const evalCss = (code: string, P = css`content: "x`): string =>
+      (runInNewContext(`(${code})`, { css })(P) as { cssText: string }).cssText;
+
+    const cases: Array<{
+      label: string;
+      template: string;
+      expected: string;
+      P?: ReturnType<typeof css>;
+    }> = [
+      // Exact reproduction: P opens the string, consumer has a CSS escaped newline.
+      { label: 'escaped LF', template: '.x{}\n  .a { ${P} A\\\\\nB"; }', expected: 'x AB' },
+      {
+        label: 'escaped LF + indent',
+        template: '.x{}\n  .a { ${P} A\\\\\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'escaped CRLF + indent',
+        template: '.x{}\n  .a { ${P} A\\\\\r\n  B"; }',
+        expected: 'x A  B',
+      },
+      // Next char is `}`, where tightAfter would drop spaces after the escaped newline.
+      {
+        label: 'escaped LF before brace',
+        template: '.x{}\n  .a { ${P} A\\\\\n  }B"; }',
+        expected: 'x A  }B',
+      },
+      // Unresolved P itself ends in a backslash.
+      {
+        label: 'P ends in backslash + LF',
+        template: '.x{}\n  .a { ${P}\nB"; }',
+        expected: 'xB',
+        P: css`content: "x\\`,
+      },
+      {
+        label: 'P ends in backslash + hex + LF',
+        template: '.x{}\n  .a { ${P}41\n  B"; }',
+        expected: 'xA  B',
+        P: css`content: "x\\`,
+      },
+      // CSS hex escape consumes the newline right after it; following spaces are literal text.
+      {
+        label: 'CSS hex escape + LF + spaces',
+        template: '.x{}\n  .a { ${P} \\\\41\n  B"; }',
+        expected: 'x A  B',
+      },
+      // JS single-backslash LineContinuation removes `\` + newline before CSS sees the string.
+      {
+        label: 'JS line continuation',
+        template: '.x{}\n  .a { ${P} A\\\nB"; }',
+        expected: 'x AB',
+      },
+      // JS escapes that cook to `\` before a literal newline produce a CSS escaped newline.
+      { label: 'JS \\x5c + LF', template: '.x{}\n  .a { ${P} A\\x5c\nB"; }', expected: 'x AB' },
+      { label: 'JS \\u005c + LF', template: '.x{}\n  .a { ${P} A\\u005c\nB"; }', expected: 'x AB' },
+      { label: 'JS \\u{5c} + LF', template: '.x{}\n  .a { ${P} A\\u{5c}\nB"; }', expected: 'x AB' },
+      {
+        label: 'JS \\u{0005c} + LF',
+        template: '.x{}\n  .a { ${P} A\\u{0005c}\nB"; }',
+        expected: 'x AB',
+      },
+      // JS escapes cooking to hex digits, CR, or a line continuation splitting a hex escape.
+      {
+        label: 'JS hex-digit escapes + LF + spaces',
+        template: '.x{}\n  .a { ${P} \\\\\\x34\\x31\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'P ends in backslash + JS hex-digit escape + LF',
+        template: '.x{}\n  .a { ${P}\\x34\\x31\n  B"; }',
+        expected: 'xA  B',
+        P: css`content: "x\\`,
+      },
+      {
+        label: 'JS line continuation inside CSS hex escape',
+        template: '.x{}\n  .a { ${P} \\\\\\\n41\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'JS \\r + raw LF as CSS CRLF escape',
+        template: '.x{}\n  .a { ${P} A\\\\\\r\n  B"; }',
+        expected: 'x A  B',
+      },
+      // Static templates whose raw escapes hide an open string or hex-escape trailing newline.
+      {
+        label: 'static escaped quote then escaped LF',
+        template: '.x{}\n  .a { content: "a\\\\" b\\\\\n  c"; }',
+        expected: 'a" b  c',
+      },
+      {
+        label: 'static escaped quote then JS \\r + raw LF',
+        template: '.x{}\n  .a { content: "a\\\\" b\\\\\\r\n  c"; }',
+        expected: 'a" b  c',
+      },
+    ];
+
+    for (const { label, template, expected, P } of cases) {
+      const fnSource = `(P) => css\`${template}\``;
+      const collapsed = run(fnSource);
+      expect(collapsed, `${label} (transformed)`).not.toBeNull();
+      const beforeCss = evalCss(fnSource, P);
+      const afterCss = evalCss(collapsed!, P);
+      expect(cssContentString(beforeCss), `${label} (before)`).toBe(expected);
+      expect(cssContentString(afterCss), `${label} (after)`).toBe(expected);
+    }
+
+    // Static selector cases: JS escapes / line continuations forming a CSS hex escape before a
+    // newline + descendant space must keep the newline so the descendant combinator survives.
+    for (const [label, template] of [
+      ['static selector JS hex escape', '.x{}\n  .a\\\\\\x34\\x31\n  b { color: red; }'],
+      [
+        'static selector line continuation in hex escape',
+        '.x{}\n  .a\\\\\\\n41\n  b { color: red; }',
+      ],
+    ] as const) {
+      const fnSource = `() => css\`${template}\``;
+      const collapsed = run(fnSource);
+      expect(collapsed, `${label} (transformed)`).not.toBeNull();
+      const beforeCss = evalCss(fnSource);
+      const afterCss = evalCss(collapsed!);
+      expect(beforeCss, `${label} (before)`).toContain('.a\\41\n  b');
+      expect(afterCss, `${label} (after)`).toContain('.a\\41\n  b');
+    }
+
+    // Imported fragment shape: earlier line break still collapses while the escaped newline stays.
+    const imported = "import { P } from './p'; css`.x{}\n  .a { ${P} A\\\\\nB\";\n  d: e;\n}`";
+    expect(run(imported)).toBe(
+      "import { P } from './p'; css`.x{}.a { ${P} A\\\\\nB\";\n  d: e;\n}`",
+    );
+  });
+
+  it('still collapses ordinary line breaks after an unresolved interpolation', () => {
+    const code = "import { P } from './p'; css`.x{} .a { ${P};\n  color: red;\n}`";
+    expect(run(code)).toBe("import { P } from './p'; css`.x{}.a{ ${P};color: red;}`");
+    const spaced = "import { P } from './p'; css`.x{} .a { ${P} a\n  b; }`";
+    expect(run(spaced)).toBe("import { P } from './p'; css`.x{}.a{ ${P} a b; }`");
   });
 
   it('leaves a declaration alone where an interpolation or a comment marker is in it', () => {

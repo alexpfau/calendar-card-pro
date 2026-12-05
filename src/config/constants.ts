@@ -162,12 +162,6 @@ export const TIMING = {
   DERIVED_CLICK_WINDOW: 1000,
 
   /**
-   * How long a grid keeps showing a new event the popover saved, at most, while the events that
-   * bring the real one are on their way; they take it away as soon as they arrive.
-   */
-  NEW_EVENT_HOLD: 5000,
-
-  /**
    * How long Home Assistant shows the notification a drag's move leaves, with its Undo. Longer
    * than its own default of three seconds, which is short for reading the time and reaching the
    * button.

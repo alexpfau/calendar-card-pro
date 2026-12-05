@@ -1557,9 +1557,35 @@ function plainEscapes(code, chunks) {
 const UNKNOWN = '\u0000';
 
 /**
+ * Whether the characters ending at `i` could make the whitespace run starting at `i` significant
+ * to JS or CSS: a backslash, an unresolved interpolation (which may end in a backslash or hex
+ * escape), or a sequence of hex digits / JS escape characters (`\x..`, `\u....`, `\u{...}`, `\r`,
+ * or a JS line continuation) leading back to a backslash or unresolved interpolation. Collapsing
+ * a line-spanning run right after any of these can turn an escaped line break or JS line
+ * continuation into a space, or drop spaces that follow a hex escape or escaped line break.
+ */
+function escapeBefore(stream, i) {
+  let k = i;
+  while (k > 0) {
+    const c = stream[k - 1];
+    if (c === '\\' || c === UNKNOWN) return true;
+    if (c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029') {
+      if (c === '\n' && k >= 2 && stream[k - 2] === '\r') k--;
+      return k >= 2 && stream[k - 2] === '\\';
+    }
+    if (!/[0-9a-fA-Fxur{}]/.test(c)) return false;
+    k--;
+  }
+  return false;
+}
+
+/**
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a
- * descendant combinator. Quoted strings are left alone.
+ * descendant combinator. Quoted strings are left alone, and so is any line-spanning run directly
+ * after an escape or an unresolved interpolation (`escapeBefore`), where the scan cannot know it
+ * is outside a string and collapsing the run could alter an escaped line break, a hex escape's
+ * trailing newline, or a JS line continuation.
  *
  * The template's own ends count as a brace, since nothing comes before or after them. An
  * interpolation does not: it may be a value (`${MAX_WIDTH}px`) or a whole stylesheet, so a run
@@ -1578,7 +1604,8 @@ const UNKNOWN = '\u0000';
  * whose value the CSSOM keeps as written, no `url()`, read whole to its `)`, and no interpolation
  * or comment marker; and the template holds no backslash other than a hex escape in a string
  * (`plainEscapes`), since the scan reads escapes raw. After an interpolation the scan cannot
- * resolve, only the collapse of line breaks above runs, as it always has.
+ * resolve, only the collapse of line breaks above runs, leaving runs after an escape or the
+ * unresolved interpolation itself untouched.
  *
  * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
  * before this runs; this matters when `stripCssComments` is switched off to measure it.
@@ -1751,10 +1778,12 @@ function cssEdits(code, chunks, edits, pieces = []) {
     const afterComma = known && inside && stream[i - 1] === ',' && commaOk();
     let edit = null;
     if (run.includes('\n')) {
-      const tightBefore = i === start ? !afterValue : /[{};]/.test(stream[i - 1]) || afterComma;
-      const tightAfter = j === end ? !beforeValue : /[{}]/.test(stream[j]);
-      const tight = tightBefore || tightAfter;
-      if (tight || run !== ' ') edit = tight ? '' : ' ';
+      if (!escapeBefore(stream, i)) {
+        const tightBefore = i === start ? !afterValue : /[{};]/.test(stream[i - 1]) || afterComma;
+        const tightAfter = j === end ? !beforeValue : /[{}]/.test(stream[j]);
+        const tight = tightBefore || tightAfter;
+        if (tight || run !== ' ') edit = tight ? '' : ' ';
+      }
     } else if (
       afterComma ||
       (known &&

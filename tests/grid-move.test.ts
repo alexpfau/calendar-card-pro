@@ -572,17 +572,17 @@ describe('moving an event in a grid by drag', () => {
     });
   });
 
-  it('stops drawing it where it was dropped after a while, if the refresh is slow', async () => {
+  it('draws the move until a slow refresh commits', async () => {
     const { card, writes } = await mount(DETAILS);
-    holdFetches(card, [DENTIST]);
+    const answer = holdFetches(card, [DENTIST]);
     drag(block(card, 'Dentist'), [X(0), Y(14, 30)], [X(1), Y(16, 30)]);
     await settle();
     expect(writes()).toHaveLength(1);
     expect(drawn(card)).toEqual([bodies(card)[1]]);
 
-    await vi.advanceTimersByTimeAsync(Constants.TIMING.NEW_EVENT_HOLD - 10);
+    await vi.advanceTimersByTimeAsync(6_000);
     expect(drawn(card)).toEqual([bodies(card)[1]]);
-    await vi.advanceTimersByTimeAsync(20);
+    await answer();
     expect(drawn(card)).toEqual([]);
     expect(all(card, '[data-move-origin]')).toEqual([]);
   });
