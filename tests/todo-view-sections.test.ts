@@ -420,4 +420,72 @@ describe('Completed by date', () => {
       'Chores · Nov 21, 8:00',
     );
   });
+
+  /** Chores with one to-do completed at a time, Shopping's with none, as many providers give. */
+  const ONE_TIMED = [...OPEN, DONE[0]];
+
+  it.each([
+    ['the last list with times', SHOPPING_ITEMS, `section[data-group="completed:${SHOPPING}"]`],
+    ['the only list', [pushed('m1', 'Milk')], '.todo-empty'],
+  ])('keeps a run’s line where its list was %s', async (_, shopping, after) => {
+    const at = home();
+    const card = await mount(at, 'completed', { chores: ONE_TIMED, shopping });
+    await press(card, '.todo-clear-menu .todo-fold');
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    await press(card, '.todo-danger');
+    at.fake.calls[0].resolve(null);
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    // Completed draws by list, or nothing completed: the run's line stays all the same.
+    expect($(card, after)).not.toBeNull();
+    expect(text($(card, '.todo-progress'))).toBe('Removed 1 of 1');
+  });
+
+  it('hands focus to the title where a focused Clear’s list leaves the last times', async () => {
+    const at = home();
+    const card = await mount(at, 'completed', { chores: ONE_TIMED });
+    await press(card, '.todo-clear-menu .todo-fold');
+    $(card, `.todo-clear[data-list="${CHORES}"]`)!.focus();
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    expect($(card, '.todo-clear-menu')).toBeNull();
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+  });
+
+  it('ends a confirmation whose list empties, focus to the fold, and asks no more', async () => {
+    const at = home();
+    const shopping = [
+      pushed('m1', 'Milk'),
+      pushed('k3', 'Tea', { status: 'completed', completed: '2026-11-19T09:00:00Z' }),
+    ];
+    const card = await mount(at, 'completed', { shopping });
+    await press(card, '.todo-clear-menu .todo-fold');
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    expect($(card, '.todo-confirm')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-clear-menu .todo-fold'));
+    // A to-do completed there later brings back no confirmation of the old count.
+    at.fake.push(CHORES, [...OPEN, DONE[1]]);
+    await settle([card]);
+    expect($(card, '.todo-confirm')).toBeNull();
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('closes a confirmation with the fold, and Cancel hands focus back to its Clear', async () => {
+    const card = await mount(home(), 'completed');
+    const fold = '.todo-clear-menu .todo-fold';
+    await press(card, fold);
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    await press(card, fold);
+    expect($(card, fold)!.getAttribute('aria-expanded')).toBe('false');
+    expect($(card, '.todo-confirm')).toBeNull();
+    await press(card, fold);
+    expect($(card, fold)!.getAttribute('aria-expanded')).toBe('true');
+    expect($(card, '.todo-confirm')).toBeNull();
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    await press(card, '.todo-confirm-cancel');
+    expect(card.shadowRoot!.activeElement).toBe($(card, `.todo-clear[data-list="${CHORES}"]`));
+  });
 });

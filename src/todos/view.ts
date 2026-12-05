@@ -243,8 +243,11 @@ export function createView(
   let completedByDate = false;
   /** Whether Completed's Remove Completed Items fold is open, where it draws by date. */
   let clearMenuOpen = false;
-  /** Whether focus goes to that fold's button once drawn: the Clear it was on has left. */
-  let focusClearFold = false;
+  /**
+   * Whether focus was on Completed's Remove Completed Items as it drew: where what held it left,
+   * focus goes to the fold's button, else to the pane's title, never to the page.
+   */
+  let clearFocusHeld = false;
   let focusMemo: { key: string; group: string; order: string[] } | undefined;
   /** Whether focus was in the rail, which hands it to the title menu when the rail goes. */
   let railFocused = false;
@@ -1585,14 +1588,26 @@ export function createView(
       .map((list) => ({ list, rows: completedRows(list, kept) }))
       .filter(({ rows }) => rows.length);
     completedByDate = false;
+    // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
+    // in this draw, when a list empties or the to-dos stop having times: `updated` hands it on.
+    if (deepActive()?.closest('.todo-clear-menu, .todo-clear, .todo-confirm'))
+      clearFocusHeld = true;
+    // A confirmation whose list holds nothing it can remove any more asks no longer.
+    if (
+      confirming &&
+      !groups.some(({ list }) => list.id === confirming!.listId && list.can.delete)
+    ) {
+      confirming = undefined;
+    }
     if (!groups.length) {
       return model.lists.some((list) => list.status === 'loading')
         ? spinner()
-        : html`<p class="todo-empty">${s.noCompleted}</p>`;
+        : html`${clearReports(model, new Set())}
+            <p class="todo-empty">${s.noCompleted}</p>`;
     }
     const all = groups.flatMap(({ rows }) => rows);
     if (all.every((row) => completedAt(row, kept) === undefined)) {
-      return renderCompletedByList(model, groups);
+      return html`${clearReports(model, new Set(groups.map(({ list }) => list.id)))}${renderCompletedByList(model, groups)}`;
     }
     completedByDate = true;
     const clock = session.clock();
@@ -1667,15 +1682,6 @@ export function createView(
     const listed = new Set(open ? entries.map(({ list }) => list.id) : []);
     const reports = model.lists.filter((list) => clears.has(list.id) && !listed.has(list.id));
     if (!entries.length && !reports.length) return nothing;
-    // A Clear focused for a list that has left the fold hands focus to the fold's own button,
-    // never to the next list's Clear in its place.
-    const active = deepActive();
-    if (
-      active?.matches('.todo-clear-menu .todo-clear') &&
-      !listed.has((active as HTMLElement).dataset.list ?? '')
-    ) {
-      focusClearFold = true;
-    }
     return html`<section class="todo-group todo-clear-menu">
       ${
         entries.length
@@ -1685,7 +1691,9 @@ export function createView(
                 class="todo-fold"
                 aria-expanded=${open ? 'true' : 'false'}
                 @click=${() => {
+                  // Closing it closes a confirmation in it too, which asks no longer.
                   clearMenuOpen = !open;
+                  if (open) confirming = undefined;
                   host.requestUpdate();
                 }}
               >
@@ -1720,6 +1728,31 @@ export function createView(
         (list) => renderClear(list, []),
       )}
     </section>`;
+  };
+
+  /**
+   * The progress of Remove Completed Items runs whose list draws no line of its own here, as one
+   * that emptied its list, or the last list with completion times, has: it stays until the run is
+   * read, wherever Completed draws its to-dos, by date, by list or none.
+   *
+   * @param model - The model
+   * @param drawn - The lists that draw their own run's line here
+   * @returns The lines, or nothing
+   */
+  const clearReports = (
+    model: Model,
+    drawn: ReadonlySet<string>,
+  ): TemplateResult | typeof nothing => {
+    const lists = model.lists.filter((list) => clears.has(list.id) && !drawn.has(list.id));
+    return lists.length
+      ? html`<section class="todo-group todo-clear-reports">
+          ${repeat(
+            lists,
+            (list) => list.id,
+            (list) => renderClear(list, []),
+          )}
+        </section>`
+      : nothing;
   };
 
   /** Completed by list, where no list gives a completion time: each with its own Clear. */
@@ -2422,12 +2455,21 @@ export function createView(
         }
         focusMemo = undefined;
       }
-      if (focusClearFold) {
-        focusClearFold = false;
-        (
-          surface.querySelector<HTMLElement>('.todo-clear-menu .todo-fold') ??
-          surface.querySelector<HTMLElement>('.todo-title-menu, #todo-pane-title[tabindex]')
-        )?.focus({ preventScroll: true });
+      if (clearFocusHeld) {
+        clearFocusHeld = false;
+        const active = deepActive();
+        if (
+          !active ||
+          active === document.body ||
+          active === session.focusTarget() ||
+          !surface.contains(active)
+        ) {
+          (
+            surface.querySelector<HTMLElement>('.todo-clear-menu .todo-fold') ??
+            surface.querySelector<HTMLElement>('.todo-title-menu') ??
+            surface.querySelector<HTMLElement>('#todo-pane-title[tabindex]')
+          )?.focus({ preventScroll: true });
+        }
       }
       if (focusPaged !== undefined) {
         surface
