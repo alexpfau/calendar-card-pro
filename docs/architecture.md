@@ -495,6 +495,8 @@ authored translations, browser requirements and the two-file layout unchanged.
   `<textarea>` or `<pre>`, fails the build.
 - **Stylesheets.** In every `css` template in `src/`, in all three builds, such a run goes beside a
   brace or semicolon and becomes one space elsewhere; quoted strings and comments are kept. A
+  one-line run goes beside a brace or semicolon too, and any run after a comma, except in a custom
+  property's value, whose whitespace its computed value keeps, or an at-rule's prelude. A
   run beside an interpolation keeps its space unless a brace or semicolon is on its other side,
   since the interpolation may be a value or a whole stylesheet. A stylesheet's whitespace is
   never drawn, so this constrains no source.
