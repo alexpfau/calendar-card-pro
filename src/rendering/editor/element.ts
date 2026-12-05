@@ -2940,7 +2940,7 @@ export class CalendarCardProEditor extends LitElement {
       [ctx.language, ctx.view],
       () =>
         (node: HaFormSchema, options?: { path?: string[] }): string | undefined =>
-          EditorLocalize.computeHelper(ctx.language, ctx.view, node, options?.path ?? [], true),
+          EditorLocalize.computeHelper(ctx.language, ctx.view, node, options?.path ?? []),
     );
   }
 

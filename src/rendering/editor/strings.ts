@@ -1471,43 +1471,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'month.weeks': 'Weeks Shown',
   'month.weeks.helper': 'Fewer weeks make each one taller; the card keeps its height.',
 
-  // --- Defaults a view substitutes -------------------------------------------
-  //
-  // Said beside the shared control rather than as an exception row of its own. The
-  // statement is that the view has already decided the option, which is information
-  // about the control the user is looking at — an exception row would be two rows of
-  // chrome on every card that has asked for none.
-  'view_default.grid':
-    'Time grid starts this option from {value}, whatever the shared setting above says. ' +
-    'Add a grid exception below to change it.',
-  'view_default.column.show_empty_days':
-    'Column layout shows empty days whatever this is set to, so that the columns keep ' +
-    'matching consecutive days. Add an exception below to change that.',
-  'view_default.column.split_multiday_events':
-    'Column layout splits multi-day events whatever this is set to, so that every day ' +
-    'an event covers shows it. Add an exception below to change that.',
-  'view_default.month.show_past_events':
-    'Month layout shows past events whatever this is set to, dimmed, so that its past days ' +
-    'are not left blank. Change it in Month’s own settings.',
-  'view_default.month.event_gap':
-    'Month layout keeps the events in its Day List and Day Panel apart whatever this is set to, so that ' +
-    'each reads as a block of its own. Change it in Month’s own settings.',
-  'view_default.month.day_font_size':
-    'Month layout sets its day numbers at 16px whatever this is set to, so that each fits ' +
-    'its day’s corner. Change it in Month’s own settings.',
-  'view_default.month.weekday_font_size':
-    'Month layout sets its weekday names at 16px whatever this is set to, in proportion to ' +
-    'its day numbers. Change it in Month’s own settings.',
-  'view_default.month.week_number_font_size':
-    'Month layout sets its week numbers at 13.5px whatever this is set to, in proportion to its ' +
-    'day numbers. Change it in Month’s own settings.',
-  'view_default.month.month_font_size':
-    'Month layout sets the month beside a 1st’s number at 16px whatever this is set to, so ' +
-    'that the two read as one label. Change it in Month’s own settings.',
-  'view_default.month.vertical_line_width':
-    'Month layout draws its accent bars 3px wide whatever this is set to, so that they show ' +
-    'beside its small text. Change it in Month’s own settings.',
-
   // --- Time Range & Content -------------------------------------------------
   days_to_show: 'Days To Show',
   'days_to_show.aliases': 'how many days, number of days, weeks ahead, future weeks, date range',
