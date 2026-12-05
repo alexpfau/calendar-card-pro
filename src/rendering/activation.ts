@@ -607,11 +607,10 @@ export function daysInView(
   area: Element | null,
   axis: Element | null,
 ): { left: number; right: number } | undefined {
-  if (!area) return undefined;
-  const box = area.getBoundingClientRect();
-  // Not laid out: nothing to clip by.
-  if (box.right <= box.left) return undefined;
-  let { left, right } = box;
+  // Its scrollport: inside its borders, and short of a vertical scrollbar that takes room.
+  if (!area || !(area.clientWidth > 0)) return undefined;
+  let left = area.getBoundingClientRect().left + area.clientLeft;
+  let right = left + area.clientWidth;
   const hours = axis?.getBoundingClientRect();
   if (hours && hours.right > hours.left) {
     // Pinned at the area's start: its left edge in a left-to-right card, its right in a

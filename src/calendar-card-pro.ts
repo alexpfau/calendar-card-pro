@@ -10798,6 +10798,9 @@ class CalendarCardPro extends LitElement {
     };
     const actions = this._cardActions(this._pointerAddContext, origin);
     let ranOffEvents = false;
+    // Where the pointer is let go, read again: the days may have scrolled since its last move.
+    if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
+    else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
     const move = this._move?.started && this._draftStillShown() ? this._move : null;
     const moved = move ? this._newShown : null;
     const draft = this._draftStillShown() ? this._draft : null;

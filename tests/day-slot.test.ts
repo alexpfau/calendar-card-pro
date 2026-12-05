@@ -31,6 +31,18 @@ function node(
   return element;
 }
 
+/** A stand-in scroller: its box, and the scrollport inside it. */
+function scrollport(
+  box: { left: number; width: number },
+  clientLeft: number,
+  clientWidth: number,
+): Element {
+  const element = node(undefined, { ...box, top: 0, height: 900 });
+  Object.defineProperty(element, 'clientLeft', { value: clientLeft });
+  Object.defineProperty(element, 'clientWidth', { value: clientWidth });
+  return element;
+}
+
 const DAY = (day: number) => new Date(2026, 5, day).getTime();
 const at = (x: number, y: number) => ({ x, y });
 
@@ -141,7 +153,7 @@ describe('nearestDayAt', () => {
       width: 100,
       height: 900,
     });
-    const area = node(undefined, { left: 0, top: 0, width: 250, height: 900 });
+    const area = scrollport({ left: 0, width: 250 }, 0, 250);
     const axis = node(undefined, { left: 0, top: 0, width: 50, height: 900 });
     const inView = Activation.daysInView(area, axis);
     expect(inView).toEqual({ left: 50, right: 250 });
@@ -152,6 +164,18 @@ describe('nearestDayAt', () => {
     expect(Activation.daysInView(area, rtlAxis)).toEqual({ left: 0, right: 200 });
     // Nothing in view: no day at all.
     expect(Activation.nearestDayAt([hidden], 25, inView)).toBeUndefined();
+    // A vertical scrollbar that takes 15 px is no room for a day: at the right, or at the left
+    // where a right-to-left area draws it.
+    expect(Activation.daysInView(scrollport({ left: 0, width: 250 }, 0, 235), axis)).toEqual({
+      left: 50,
+      right: 235,
+    });
+    expect(Activation.daysInView(scrollport({ left: 0, width: 250 }, 15, 235), rtlAxis)).toEqual({
+      left: 15,
+      right: 200,
+    });
+    // Not laid out: nothing to clip by.
+    expect(Activation.daysInView(scrollport({ left: 0, width: 0 }, 0, 0), axis)).toBeUndefined();
   });
 });
 
