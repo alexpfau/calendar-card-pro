@@ -54,6 +54,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-surface,
     .todo-panel,
     .todo-cal {
+      --todo-check-shape: polygon(0 51%, 16% 35%, 38% 57%, 84% 11%, 100% 27%, 38% 89%);
       --todo-overdue-ink: color-mix(
         in srgb,
         var(--warning-color, #ffa600) 30%,
@@ -469,9 +470,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
+    /* A name longer than its tile, as Greek's Scheduled is, is hyphenated in its own language
+       where the browser can, and broken where it cannot, rather than spilling past the edge. */
     .todo-tile-name {
       grid-area: name;
       font-weight: 500;
+      hyphens: auto;
+      overflow-wrap: anywhere;
     }
 
     /* A row of My Lists, 40px with 4px between, as the toolbar's menus set theirs, so a selected row
@@ -534,9 +539,25 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-mark: 18px;
     }
 
+    /* The rail's tiles keep one size at every card width (backlog item 707): two of them fill the
+       rail at its narrowest, 256px, and a wider rail leaves the rest empty at the end rather than
+       stretching them. A scrollbar that takes room from the rail narrows them to half of what is
+       left, down to 7.8em, rather than dropping them to one column; a text zoom that leaves no
+       room for two at that floor does. In em of a 14px base set here, not inherited, so a host's
+       font leaves them alone. Every row is as tall as the tallest, so Completed, which has no
+       count, and a row whose name wraps keep the others' height. The line height is set too,
+       since the card inherits one from Home Assistant that the overlay does not, which drew the
+       overlay's tiles 10px shorter. */
     .todo-rail .todo-tiles {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.8em), 1fr));
+      --todo-tile-inline: 8.5em;
+      grid-template-columns: repeat(
+        auto-fill,
+        min(100%, max(7.8em, min(var(--todo-tile-inline), calc((100% - 6px) / 2))))
+      );
+      grid-auto-rows: 1fr;
       gap: 6px;
+      font-size: 14px;
+      line-height: 1.6;
     }
 
     .todo-rail .todo-tile {
@@ -1102,7 +1123,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       transform: scale(0.88);
     }
 
-    /* The dot is laid over the ring rather than in it, so the ring holds nothing to take a baseline
+    /* The check is laid over the ring rather than in it, so the ring holds nothing to take a baseline
        from and stands on its bottom edge (Rings Beside Words). Checked, it pops: it grows from 40%
        to a touch past full size and settles, over 280 ms on a light overshoot, about 6% past full;
        unchecked, it shrinks back in 120 ms (backlog item 459). */
@@ -1113,7 +1134,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin: auto;
       inline-size: 0.6em;
       block-size: 0.6em;
-      border-radius: 50%;
+      clip-path: var(--todo-check-shape);
       background: var(--calendar-card-todo-ring, var(--primary-color));
       opacity: 0;
       transform: scale(0.4);
@@ -3300,18 +3321,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         border-radius: 50%;
       }
       .todo-cell .todo-completed .todo-body::before {
-        background: radial-gradient(
-          circle,
-          var(--calendar-card-todo-ring, var(--primary-color)) 0 30%,
-          transparent 32%
-        );
+        border: none;
+        background: var(--calendar-card-todo-ring, var(--primary-color));
+        --todo-narrow-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='4'/%3E%3Cpath d='M7 12l3.5 3.5L17 9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+        -webkit-mask: var(--todo-narrow-check) center / contain no-repeat;
+        mask: var(--todo-narrow-check) center / contain no-repeat;
       }
     }
 
     /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
        out of sight and in its name: on today's date in List and Columns (backlog item 493), under
-       the date in List's date column, after the date's line in a Columns day's header, as Grid's is,
-       the header keeping room for it; beside the day's title in the Day Panel and the Day List
+       the date in List's date column, beside the day number in Columns as in Grid, or under the
+       date when the badge won't fit; beside the day's title in the Day Panel and the Day List
        (backlog item 553). */
     .todo-entry {
       position: relative;
@@ -3410,15 +3431,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline: auto;
     }
 
-    /* A Columns day's overdue entry stands after its date's line, as Grid's does (backlog item
-       632): the card reads where the line ends and writes the entry's offset from its day's start
-       as --calendar-card-todo-entry-inline, how far the line's bottom stands above its date's as
+    /* A Columns day's overdue entry stands beside its day number, as Grid's does. The card
+       writes the entry's offset from its day's start as --calendar-card-todo-entry-inline, and
+       how far the entry's bottom stands above its date's as
        --calendar-card-todo-entry-rise, and the place it took as data-todo-place (column-entry.ts).
-       It is drawn over the last 24px of the header's content, its bottom --todo-entry-drop above
-       the header's: the padding the header keeps below its date, plus the rise. The day's date
-       keeps room for it at its end, so its weather truncates there. Where the line leaves no room,
-       or until the card has measured it, the entry stands under the date instead, in room the
-       header keeps for it. The line is the card's to read: no query here could, and a container
+       Its bottom is --todo-entry-drop above the header's: the padding below its date plus the
+       rise. Until measured or where the slot is too small, the entry stands under the date in room
+       the header keeps for it. The slot is the card's to read: no query here could, and a container
        query would make the day column a container, whose layout containment ends a subgrid in
        Chromium, so today's lanes took rows of their own and fell out of line with every other
        day's (backlog item 508). */
@@ -3428,19 +3447,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-sizing: border-box;
       align-self: flex-start;
       block-size: 24px;
+      min-inline-size: 24px;
+      justify-content: center;
       margin-block: calc(-24px - var(--todo-entry-drop)) var(--todo-entry-drop);
       margin-inline: var(--calendar-card-todo-entry-inline, 0px) 0;
+      padding-inline: 3px;
     }
 
     .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header {
       padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
     }
 
-    /* A date that keeps room for the overdue entry holds its weather to the weather's own track, so
-       the weather truncates there: placed at its track's start, it would otherwise keep its
-       min-content width and run under the entry. */
+    /* Keep the date's weather in its own track without reserving space for the overdue entry. */
     .day-column:has(> .todo-entry-date) .column-date-content > .weather,
-    .column-date-content[data-todo-room] > .weather {
+    .grid-head:has(> .todo-grid-mark) > .grid-day-header.today .column-date-content > .weather {
       max-inline-size: 100%;
     }
 
@@ -4035,6 +4055,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-line-ring {
       --todo-ring-size: 0.85em;
+      display: grid;
+      place-items: center;
       flex: none;
       box-sizing: border-box;
       inline-size: var(--todo-ring-size);
@@ -4043,34 +4065,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
     }
 
-    /* A mouse can check a dense line off on its ring (ring.ts), so a mouse over an open ring sees
-       its dot coming; a finger, which opens the details there, never does. */
-    @media (hover: hover) and (pointer: fine) {
-      .todo-checkable > .todo-line-ring:not(.done):hover {
-        background: radial-gradient(
-          circle,
-          color-mix(
-              in srgb,
-              var(--calendar-card-todo-ring, var(--secondary-text-color)) 50%,
-              transparent
-            )
-            0 30%,
-          transparent 32%
-        );
-      }
+    .todo-line-ring.done::before,
+    .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before {
+      content: '';
+      inline-size: 0.52em;
+      block-size: 0.52em;
+      clip-path: var(--todo-check-shape);
+      background: var(--calendar-card-todo-ring, var(--secondary-text-color));
+    }
+
+    .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before {
+      opacity: 0.75;
     }
 
     /* The track of an overdue entry gone with a status, held at its height, unseen (spec 4.5). */
     .todo-month-strut {
       visibility: hidden;
-    }
-
-    .todo-line-ring.done {
-      background: radial-gradient(
-        circle,
-        var(--calendar-card-todo-ring, var(--secondary-text-color)) 0 30%,
-        transparent 32%
-      );
     }
 
     .todo-line-bang,
@@ -4081,8 +4091,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-line-bang {
       flex: none;
-      font-weight: 700;
+      inline-size: 0.85em;
+      block-size: 0.85em;
       font-size: var(--calendar-card-font-size-event);
+      fill: currentColor;
     }
 
     .todo-line.todo-completed .month-line-title {
@@ -4419,7 +4431,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset: -1px 0;
     }
 
-    /* Over that target, so a mouse over the ring is over the ring and sees its dot. */
+    /* Keep the ring above the invisible target, where its mouse preview stays visible. */
     .todo-grid-marker > .todo-line-ring {
       position: relative;
     }
@@ -4457,16 +4469,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 1em;
     }
 
-    /* Today's overdue entry after its date, where the band has no row for it: a 24px target on
-       the date's line, which keeps room for it so the weather gives way, else, where the number and
-       the month alone leave none, on a second line; the card's measurement says which. Above the
+    /* Today's overdue entry where the band has no row for it: a 24px target beside the number or
+       on a second line below the date; the card's measurement says which. Above the
        date's own box, which spans its header at z-index 2 and would take every press on its line;
        the mark takes none but its button's. */
     .todo-grid-mark {
       z-index: 3;
       display: flex;
       align-items: center;
-      align-self: end;
+      align-self: start;
       justify-self: start;
       gap: 2px;
       min-inline-size: 0;
@@ -4481,7 +4492,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        day's; the card bounds it to the column (grid.ts). Too wide for it, its glyph wraps above its
        number. */
     .todo-grid-mark.below {
-      align-self: start;
       flex-wrap: wrap;
     }
 
@@ -4805,7 +4815,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
         color: inherit;
       }
-      .todo-ring::before {
+      .todo-ring::before,
+      .todo-line-ring.done::before,
+      .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before,
+      .todo-cell .todo-completed .todo-body::before {
+        forced-color-adjust: none;
         background: Highlight;
       }
       /* Today's overdue dot, which its fill drew, in the system's mark color. */

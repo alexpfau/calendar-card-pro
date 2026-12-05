@@ -256,15 +256,17 @@ todos:
   as one, such as **Feed the cat · +1 more**. What Grid cannot draw is counted in the day's
   **+N more** in the all-day band, with the all-day events the band has no row for, and opens the
   day's panel; it takes the lowest row the day leaves free, or its last, as Month's takes a day's
-  last line. Where the band has no row for today's overdue count, the count sits after today's
-  date, beside its weather, which gives way to it. Checking off the last overdue to-do empties
+  last line. Where the band has no row for today's overdue count, Grid puts the count beside
+  today's day number, above the month when shown. Checking off the last overdue to-do empties
   today's band row for it, and the row keeps its height until a to-do on a day Grid shows is added,
   removed or moved, so Grid's events never shift for a check-off. A count a reopen brings back is
-  shown after the date until Home Assistant has the change.
+  shown in the date header until Home Assistant has the change.
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
-  **⊙ 2** on today's date in List, under the date, and in Columns, after the date's month and its
-  weather. The weather is shortened only if the two cannot fit side by side; on a narrower column,
-  the count moves below the date. Month and Grid show **2 overdue** at the top of today.
+  **⊙ 2** under today's date in List, and beside the day number in Columns. In Grid and Columns
+  headers, the icon and localized count move below the date if the badge cannot fit beside the
+  number. Weather does not push the badge sideways. Where the badge shares the weather's
+  horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
+  and Grid's all-day band can show **2 overdue** at the top of today.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
@@ -596,6 +598,9 @@ view: todos
   where the sidebar sits beside the calendar. The rail and the sidebar are open or closed together,
   so the toolbar's sidebar button shows or hides both. Narrower, they move into a menu under the
   title.
+- The rail's four tiles keep one size on every card, full size included, two to a row and every
+  row as tall as the tallest. Where the rail is wider than two tiles, the room after them stays
+  empty.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**. From the To-dos view, a press
@@ -605,9 +610,11 @@ view: todos
   from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
   beside the small switcher, while the To-dos view shows.
-- With a toolbar, the calendar filter is here too, its button before **+** or its chips over the
-  view's heading, and it [hides lists](#hiding-lists-with-the-filter) here as it does in the
-  calendar. The buttons stay where they are when you switch.
+- With a toolbar, the calendar filter is here too, as its button, and it
+  [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
+  `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
+  **+** where the calendar draws the button beside the chips or in their place, and after **+**
+  where it draws the chips alone. The buttons stay where they are when you switch.
 - With a toolbar, the title is the small label over the view's heading, beside the rail, as it sits
   over the month beside the sidebar.
 - The rail and the to-dos scroll on their own. A scroll that reaches the end goes on to the
@@ -801,17 +808,23 @@ the card it came from would open on, and what you add with there is not remember
 ## ✅ Checking Off & Editing
 
 Press a to-do's circle to check it off, and press it again within 3 seconds to take that back:
-only then is it sent to Home Assistant. A checked to-do stays where it is until the list has been
+only then is it sent to Home Assistant. A completed to-do has a check inside its circle; an overdue
+mark is a bullseye. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
 rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
+- On a dense Month or Grid line you can check off, the circle previews a check when you point at it with a mouse.
+  Click the circle to check off the to-do. A tap with a finger or pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
   place: beside the to-do's whole row, its circle included, in the sidebar, a peek, the To-dos
   view, the Day Panel and every layout but List; in List beside the end of its title, or beside its
   whole row where List's events are tinted. In a wide month, **Enter** or **Space** opens a
   focused to-do's details or the panel for a focused overdue entry or mark.
+- Use **×** to close Details, or **Back** to return to the Day Panel when you opened Details
+  from there. When Details opens, **Tab** goes to that button first. Unsaved changes are discarded
+  when you exit this way.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.

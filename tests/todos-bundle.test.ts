@@ -105,10 +105,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   35: ['56201a0f69b83556'],
   // A card's add-row drafts are kept by a token the overlay's frame shares (RV1 finding 60).
   36: ['5ca89c7d3c9003ee'],
-  // The sidebar shares the card's directional switch motion (backlog item 700).
-  37: ['701918fbb23b00bd'],
+  // The to-do Details renderer places the shell's exit after its focus heading.
+  37: ['684a1f5918d364e0'],
   // Contents arrive as one block, without an outgoing copy (backlog item 704).
-  38: ['329c87c1d67bc929'],
+  38: ['b78b4a6e80e12820'],
 };
 
 describe('the kit version', () => {

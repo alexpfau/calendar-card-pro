@@ -942,7 +942,7 @@
   "toolbar.add_event.todos": "Nupp „Lisa“",
   "toolbar.legend": "Kalendrite filter",
   "toolbar.legend.helper": "Peidab selles seadmes kalendreid. Kui „Nupud“ ei mahu, kuvatakse nende asemel menüü.",
-  "toolbar.legend.helper_todos": "Peidab ka ülesannete loendid kalendrivaatest; vaade „Ülesanded“ näitab neid alati.",
+  "toolbar.legend.helper_todos": "Peidab ka ülesannete loendid, ka vaates „Ülesanded“, kus filter on alati menüü.",
   "toolbar.todos": "Külgriba nupp",
   "toolbar.todos.helper": "Näitab või peidab korraga ülesannete külgriba ja vaate „Ülesanded“ loendiriba, kui kaart on piisavalt lai.",
   "toolbar.todos.aliases": "külgriba, külgpaneel, dokk, riba, loendiriba, sidebar",

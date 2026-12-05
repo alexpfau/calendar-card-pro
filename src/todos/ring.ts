@@ -57,6 +57,18 @@ function onRing(line: Element, x: number): boolean {
 /** Each line's last press: whether it went down on its ring with a mouse's main button. */
 const downOnRing = new WeakMap<Element, boolean>();
 
+/** Only a mouse over the actionable part of a line previews the check, even on a hybrid device. */
+export function ringHover(ev: PointerEvent): void {
+  const line = ev.currentTarget as Element;
+  line.toggleAttribute(
+    'data-ring-hover',
+    ev.type === 'pointermove' &&
+      ev.pointerType === 'mouse' &&
+      line.classList.contains('todo-checkable') &&
+      onRing(line, ev.clientX),
+  );
+}
+
 /**
  * Notes where a press on a line went down: on its ring with a mouse's main button, or anything
  * else. Read at `pointerdown`, the one event that says what the pointer is; a touch's emulated
@@ -67,6 +79,7 @@ const downOnRing = new WeakMap<Element, boolean>();
 export function ringDown(ev: PointerEvent): void {
   const line = ev.currentTarget as Element | null;
   if (!line) return;
+  if (ev.pointerType !== 'mouse') line.removeAttribute('data-ring-hover');
   downOnRing.set(line, ev.pointerType === 'mouse' && ev.button === 0 && onRing(line, ev.clientX));
 }
 

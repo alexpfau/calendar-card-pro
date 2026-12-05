@@ -20,21 +20,14 @@ export type PictogramRect = readonly [
   opacity?: string,
 ];
 
-/** Every pictogram is drawn in this frame. */
+/** The calendar layout pictograms' shared frame. */
 export const VIEW_PICTOGRAM_VIEWBOX = '0 0 48 32';
 
-/**
- * The To-dos view's pictogram, a round check beside each of three lines; apart from
- * {@link VIEW_PICTOGRAMS}, which holds the layouts alone.
- */
-export const TODOS_PICTOGRAM: ReadonlyArray<PictogramRect> = [
-  ['3', '3.5', '6', '6', '3'],
-  ['13', '4.5', '31', '4', '2', '.4'],
-  ['3', '13', '6', '6', '3'],
-  ['13', '14', '31', '4', '2', '.4'],
-  ['3', '22.5', '6', '6', '3'],
-  ['13', '23.5', '31', '4', '2', '.4'],
-];
+/** A checked step and an open step, beside two lines. */
+export const TODOS_PICTOGRAM = {
+  viewBox: '0 0 18 14',
+  path: 'M2 4 4.5 6.5 8 2M10 4.5h7m-7 6h7',
+} as const;
 
 export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray<PictogramRect>>> =
   {
@@ -109,10 +102,17 @@ export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray
  * A view's rectangles as SVG markup, for a context that needs text rather than a template.
  *
  * @param view - The view to draw
- * @returns `<rect/>` elements, in drawing order
+ * @returns The pictogram's SVG elements, in drawing order
  */
-export function pictogramMarkup(view: Types.EffectiveView | 'todos'): string {
-  return (view === 'todos' ? TODOS_PICTOGRAM : VIEW_PICTOGRAMS[view])
+export function pictogramMarkup(view: Types.SwitcherEntry): string {
+  if (view === 'todos') {
+    return (
+      '<g fill="none" stroke="#8b8b8b" stroke-linecap="round" stroke-linejoin="round">' +
+      `<path d="${TODOS_PICTOGRAM.path}" stroke-width="1.5"/>` +
+      '<circle cx="5" cy="10.5" r="2.5" stroke-width="1.3"/></g>'
+    );
+  }
+  return VIEW_PICTOGRAMS[view]
     .map(
       ([x, y, width, height, rx, opacity]) =>
         `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}"` +

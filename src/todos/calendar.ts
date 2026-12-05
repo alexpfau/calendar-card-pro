@@ -39,11 +39,11 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { ringClicked, ringDown } from './ring';
+import { ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import { shownLists, todayBlocks } from './sidebar-model';
-import { countText, dayName, relativeDay, timeText } from './text';
+import { countNumber, countText, dayName, relativeDay, timeText } from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
@@ -72,6 +72,8 @@ export interface CalendarDay {
   readonly entryPlace: boolean;
   /** Today's overdue number on every day of a page today is on, for a Day List's header. */
   readonly todayOverdue: number;
+  /** This day was composed for the Columns grid, not requested by a Day Panel. */
+  readonly columnHeader: boolean;
   readonly latestFirst: boolean;
   /** Whether the sidebar is open, which takes a wide month's entry to the date-row mark. */
   readonly sidebarOpen: boolean;
@@ -421,7 +423,7 @@ export function createCalendar(
     todos: readonly DayTodo[],
     projection: Projection,
     calendar: TodoCalendar,
-    todayOverdue = 0,
+    todayOverdue?: number,
   ): CalendarDay => {
     const [y, m, d] = key.split('-').map(Number);
     return {
@@ -432,7 +434,8 @@ export function createCalendar(
       overdue: key === projection.today ? projection.overdue : 0,
       settled: key === projection.today ? projection.settled : 0,
       entryPlace: key === projection.today && projection.entryPlace,
-      todayOverdue,
+      todayOverdue: todayOverdue ?? 0,
+      columnHeader: todayOverdue === undefined && calendar.view === 'column',
       latestFirst: calendar.latestFirst,
       sidebarOpen: calendar.sidebar === 'open',
       time: calendar.time,
@@ -668,9 +671,9 @@ export function createCalendar(
     host.openPopover(
       {
         attach: ended.attach,
-        render: (close) => {
+        render: (close, detailsExit) => {
           panels.set(session, { status: panels.get(session)?.status ?? '', close });
-          return inner.render?.(close) ?? nothing;
+          return inner.render?.(close, detailsExit) ?? nothing;
         },
         get label() {
           return ended.label;
@@ -762,10 +765,11 @@ export function createCalendar(
   const datedEntry = (day: CalendarDay) => {
     const { session } = day;
     const words = overdueWords(session, day.overdue);
+    const count = day.columnHeader
+      ? countNumber(session.host.language(), day.overdue)
+      : String(day.overdue);
     const inner = html`${glyph()}<span class="todo-entry-words">${session.inDirection(words)}</span
-      ><span class="todo-entry-count" aria-hidden="true"
-        >${session.inDirection(String(day.overdue))}</span
-      >`;
+      ><span class="todo-entry-count" aria-hidden="true">${session.inDirection(count)}</span>`;
     return html`<button
       type="button"
       class="todo-entry todo-entry-date todo-cal todo-target"
@@ -948,9 +952,11 @@ export function createCalendar(
    * run an event's calendar label takes. One binding, so a line without a label keeps its markup.
    */
   const leadOf = (session: Session, todo: DayTodo, overdue: boolean) => {
-    const bang = overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing;
+    const mark = overdue
+      ? svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`
+      : nothing;
     const label = session.label(todo.list);
-    return label === nothing ? bang : html`${bang}<span class="month-line-label">${label}</span>`;
+    return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
   };
 
   /** The tracks a day's events hold, a line set larger holding each of its own. */
@@ -1103,7 +1109,9 @@ export function createCalendar(
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
-          @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+          @pointerdown=${ringDown}
+          @pointermove=${ringHover}
+          @pointerleave=${ringHover}
           @keydown=${activateOnKey}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();

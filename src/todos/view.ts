@@ -1662,7 +1662,7 @@ export function createView(
               }</span
             >
             <span class="todo-tile-count">${tile.count !== undefined ? tile.count : nothing}</span>
-            <span class="todo-tile-name">${tile.name}</span>
+            <span class="todo-tile-name" lang=${language}>${tile.name}</span>
           </button>`;
         })}
       </div>

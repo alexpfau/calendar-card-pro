@@ -488,14 +488,6 @@ describe('saving and closing', () => {
     expect(updated).not.toHaveBeenCalled();
   });
 
-  it('throws the changes away on its Close button, which the keyboard reaches first', async () => {
-    const { root, type, writes, closed, press } = await open({});
-    await type('textarea.title', 'Swim lesson');
-    await press(root.querySelector('button.reveal')!);
-    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
-    expect(writes()).toEqual([]);
-  });
-
   it('throws a new event away on Back, adding nothing', async () => {
     const { el, type, writes, closed } = await open({
       mode: 'new',
@@ -840,6 +832,34 @@ describe('saving and closing', () => {
 
 describe('a repeating event', () => {
   const display = { title: 'Swim', location: '', description: '' };
+
+  it.each(['Close', 'Back'])(
+    'discards changes from the visible %s during a question',
+    async (label) => {
+      const detach = vi.fn();
+      const attach = label === 'Back' ? vi.fn(() => detach) : undefined;
+      const { el, root, type, writes, closed, press } = await open({
+        entry: WEEKLY,
+        display,
+        attach,
+      });
+      await type('textarea.title', 'Swim lesson');
+      expect(save(el)).toBe(false);
+      await el.updateComplete;
+      expect(root.querySelector('.ask')).not.toBeNull();
+
+      const exit = root.querySelector<HTMLButtonElement>('.details-exit')!;
+      expect(exit.getAttribute('aria-label')).toBe(label);
+      expect(exit.textContent?.trim()).toBe(attach ? 'Back' : '');
+      expect(exit.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      await press(exit);
+      await vi.waitFor(() => {
+        expect(closed).toHaveBeenCalledTimes(1);
+        if (attach) expect(detach).toHaveBeenCalledTimes(1);
+      });
+      expect(writes()).toEqual([]);
+    },
+  );
 
   it.each([
     ['This and all future events', 'THISANDFUTURE', { rrule: 'FREQ=WEEKLY;BYDAY=TU' }],
@@ -2787,12 +2807,9 @@ describe('a button the keyboard revealed', () => {
     return reveal;
   };
 
-  it.each([
-    ['Close', '.reveal:not([aria-label])'],
-    ['Edit Description', '.notes .reveal'],
-  ])('keeps %s in place until a press begun while it shows has ended', async (_, selector) => {
+  it('keeps Edit Description in place until a press begun while it shows has ended', async () => {
     const { root } = await open({});
-    const reveal = await revealed(root, selector);
+    const reveal = await revealed(root, '.notes .reveal');
     const target = root.querySelector('.foot .btn')!;
 
     pointer(target, 'pointerdown');
@@ -2806,7 +2823,7 @@ describe('a button the keyboard revealed', () => {
 
   it('lets go of it when the browser takes the press back', async () => {
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2820,7 +2837,7 @@ describe('a button the keyboard revealed', () => {
     // gone from the button. The next press released that hold as it went down, before the browser
     // looked again for what was pressed: the same 37px moved under it a press later.
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2841,7 +2858,7 @@ describe('a button the keyboard revealed', () => {
     // it and WebKit does; released at the menu, the button gave its room back before that click,
     // which went to the panel instead of the description.
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2854,26 +2871,26 @@ describe('a button the keyboard revealed', () => {
 
   it('holds only what the keyboard revealed, and only for the main button', async () => {
     const { root } = await open({});
-    const close = root.querySelector<HTMLElement>('.reveal:not([aria-label])')!;
+    const edit = root.querySelector<HTMLElement>('.notes .reveal')!;
     const notes = root.querySelector('.notes')!;
     // Focused, but not by the keyboard: hidden, so a press must not show it.
-    close.focus();
-    expect(root.activeElement).toBe(close);
+    edit.focus();
+    expect(root.activeElement).toBe(edit);
     pointer(notes, 'pointerdown');
-    expect(close.hasAttribute('data-held'), 'not focus-visible').toBe(false);
+    expect(edit.hasAttribute('data-held'), 'not focus-visible').toBe(false);
     pointer(notes, 'pointercancel');
 
-    await revealed(root, '.reveal:not([aria-label])');
+    await revealed(root, '.notes .reveal');
     pointer(notes, 'pointerdown', { button: 1 });
-    expect(close.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
+    expect(edit.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
     // The same button, by the main one: the two answers above are the guards', not the setup's.
     pointer(notes, 'pointerdown');
-    expect(close.hasAttribute('data-held')).toBe(true);
+    expect(edit.hasAttribute('data-held')).toBe(true);
   });
 
   it('leaves nothing held for the next event it opens on', async () => {
     const { el, root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     pointer(root.querySelector('.notes')!, 'pointerdown');
     expect(reveal.hasAttribute('data-held')).toBe(true);
 
@@ -2901,7 +2918,11 @@ describe('a button the keyboard revealed', () => {
         <div class="cell title">Water the plants</div>`;
     const showing = (): PopoverParams => ({
       mode: 'event',
-      todo: { render: () => addForm(), dispose: () => {} },
+      todo: {
+        render: () => addForm(),
+        dispose: () => {},
+        carry: { read: () => ({ title: '', notes: '' }), write: () => {} },
+      },
       calendarId: '',
       calendars: [],
       canEdit: false,

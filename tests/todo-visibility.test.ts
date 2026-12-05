@@ -139,6 +139,8 @@ const blocks = (card: Card) =>
   $$(card, '.todo-sb-block[data-block-key^="list:"]').map((block) => block.dataset.blockKey);
 /** The filter's chips, by what each hides. */
 const chips = (card: Card) => $$(card, '.legend-chip').map((chip) => chip.dataset.calendar);
+/** The filter menu's rows, by what each hides: the To-dos view's form of the filter (708). */
+const menuRows = (card: Card) => $$(card, '.legend-menu-row').map((row) => row.dataset.calendar);
 /** The To-dos view's board, by list name. */
 const board = (card: Card) =>
   $$(card, '.todo-board-card').map((list) => list.getAttribute('aria-label'));
@@ -158,7 +160,7 @@ describe('a list under visibility conditions (671)', () => {
 
     await signIn(card, at, 'u-ben');
     expect(board(card)).toEqual(['Chores', 'Shopping']);
-    expect(chips(card)).toEqual([ANNA, CHORES, SHOPPING]);
+    expect(menuRows(card)).toEqual([ANNA, CHORES, SHOPPING]);
   });
 
   it('follows the conditions of the calendar it belongs to, which its own replace', async () => {
