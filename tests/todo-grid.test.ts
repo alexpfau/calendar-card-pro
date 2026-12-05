@@ -684,7 +684,9 @@ describe('the marker plan', () => {
 // THE CARD
 //-----------------------------------------------------------------------------
 
-describe('Grid’s to-dos', () => {
+// The scaled-overlay test mounts the card four times and took 2.0 s here and 5.0 s on loaded
+// CI runners, at the default limit; the side-bar test beside it takes 1.4 s here.
+describe('Grid’s to-dos', { timeout: 30_000 }, () => {
   it('draws date-only ones as pills in the band, today’s overdue entry first', async () => {
     const card = await mount();
     // Today is the grid's first day, column 2; the band opened for them, Camp keeping its row.

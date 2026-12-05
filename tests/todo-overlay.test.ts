@@ -140,7 +140,12 @@ async function quiet(...elements: Card[]): Promise<void> {
 }
 
 /** Mounts the opener at a width, both lists delivered. */
-async function mount(config: Record<string, unknown>, at: Home, width = 1200): Promise<Card> {
+async function mount(
+  config: Record<string, unknown>,
+  at: Home,
+  width = 1200,
+  onConnect?: (card: Card) => void,
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
   card.hass = at.hass;
@@ -148,6 +153,7 @@ async function mount(config: Record<string, unknown>, at: Home, width = 1200): P
     requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
   );
   document.body.appendChild(card);
+  onConnect?.(card);
   await settle([card]);
   deliverWidth(card, width);
   vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
@@ -463,6 +469,55 @@ describe('the full-size card of a card with lists', () => {
     expect(await open({})).toContain('Delete');
     expect(await open({ allow_delete: false })).not.toContain('Delete');
   });
+
+  it.each([
+    [undefined, true, true],
+    [{ allow_edit: false, allow_delete: true }, false, true],
+    [{ allow_edit: true, allow_delete: false }, true, false],
+  ] as const)(
+    'inherits the opener’s lists and lock before its runtime arrives (%j)',
+    async (todos, edit, remove) => {
+      const at = home();
+      const card = await mount(
+        {
+          todo_lists: [CHORES, SHOPPING],
+          todos,
+          overlay: {
+            view: 'list',
+            todo_lists: [{ entity: CHORES, name: 'Errands', show_in_calendar: false }],
+            todos: { allow_edit: !edit, allow_delete: !remove },
+          },
+        },
+        at,
+        1200,
+        (card) => {
+          expect((card as unknown as { _todos?: unknown })._todos).toBeUndefined();
+          (card as unknown as { _openOverlay(): void })._openOverlay();
+        },
+      );
+      expect(last().dialogTag).toBe(OVERLAY_TAG);
+      const outer = await shown(card, at);
+      const inner = outer.shadowRoot!.querySelector<Card>('calendar-card-pro-dev')!;
+      inner.addEventListener('show-dialog', (ev) =>
+        requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+      );
+      inner.fitToWidth(1200);
+      await quiet(inner);
+      const rows = all(inner.shadowRoot, '.todo-row');
+      expect(rows.map((each) => text(each.querySelector('.todo-title')))).toContain('Milk');
+      const row = rows.find(
+        (each) => text(each.querySelector('.todo-title')) === 'Water the plants',
+      );
+      row!.querySelector<HTMLElement>('.todo-body')!.click();
+      await settle([inner]);
+      const details = (await shown(inner, at)).shadowRoot!;
+      const buttons = all(details, 'button').map(text);
+      expect([!!details.querySelector('textarea.title'), buttons.includes('Delete')]).toEqual([
+        edit,
+        remove,
+      ]);
+    },
+  );
 
   it('opens Grid, saying so, where its block names no layout', async () => {
     const at = home();

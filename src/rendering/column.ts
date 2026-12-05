@@ -13,6 +13,12 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import {
+  type DayBoundary,
+  type DaySeparator,
+  computeDayBoundaries,
+  resolveSeparator,
+} from './day-separators';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
@@ -26,90 +32,8 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 
 //-----------------------------------------------------------------------------
-// DAY BOUNDARIES
-//-----------------------------------------------------------------------------
-
-/**
- * Where each day sits relative to the one before it.
- */
-interface DayBoundary {
-  isNewWeek: boolean;
-
-  isNewMonth: boolean;
-}
-
-/**
- * Classify every day in a run by the boundaries it opens.
- *
- * Week boundaries compare week numbers, not weekday indices, so missing days under
- * `show_empty_days: false` do not hide the boundary.
- *
- * @param days - Days to classify, already grouped and in ascending date order
- * @returns One entry per day, index-aligned with the input
- */
-function computeDayBoundaries(days: Types.EventsByDay[]): DayBoundary[] {
-  return days.map((day, index) => {
-    const prevDay = index > 0 ? days[index - 1] : undefined;
-
-    return {
-      isNewWeek: !prevDay || day.weekNumber !== prevDay.weekNumber,
-      isNewMonth: Boolean(prevDay && day.monthNumber !== prevDay.monthNumber),
-    };
-  });
-}
-
-//-----------------------------------------------------------------------------
 // SEPARATORS
 //-----------------------------------------------------------------------------
-
-type SeparatorKind = 'day' | 'week' | 'month';
-
-interface ColumnSeparator {
-  kind: SeparatorKind;
-  width: string;
-  color: string;
-  /** The pill's number color, for a week separator that takes the pill's background. */
-  ink?: string;
-}
-
-/**
- * Decide which rule, if any, belongs in the gutter to the inline-start of a column.
- *
- * Precedence is month, then week, then day, matching list view. Each family is gated
- * on its own width: week-number pills live inside columns, while rules live between
- * columns, so there is no list-view-style collision to suppress.
- *
- * @param boundary - What this column opens relative to the one before it
- * @param config - Card configuration, already resolved for the column view
- * @param lanes - Whether the grid draws a row per lane, which rules its days where the card does
- *   not ({@link ViewConfig.daySeparatorRule})
- * @returns The rule to draw, or null when this gutter carries none
- */
-function resolveSeparator(
-  boundary: DayBoundary,
-  config: Types.Config,
-  lanes = false,
-): ColumnSeparator | null {
-  if (boundary.isNewMonth && !ViewConfig.isZeroLength(config.month_separator_width)) {
-    return {
-      kind: 'month',
-      width: config.month_separator_width,
-      color: config.month_separator_color,
-    };
-  }
-
-  if (boundary.isNewWeek && !ViewConfig.isZeroLength(config.week_separator_width)) {
-    return {
-      kind: 'week',
-      width: config.week_separator_width,
-      color: Leaves.weekSeparatorColor(config),
-      ink: Leaves.weekSeparatorInk(config),
-    };
-  }
-
-  const day = ViewConfig.daySeparatorRule(config, lanes);
-  return day ? { kind: 'day', ...day } : null;
-}
 
 /**
  * The widest line a lane's start can stand beside, as a CSS length (`ViewConfig.columnRuleWidths`).
@@ -144,8 +68,8 @@ function columnRuleWidth(config: Types.Config): string {
  * @param lanes - Whether the grid draws a row per lane
  * @returns Rendered separator
  */
-function renderColumnSeparator(
-  separator: ColumnSeparator,
+function renderDaySeparator(
+  separator: DaySeparator,
   columnIndex: number,
   gap: string,
   lanes = false,
@@ -594,7 +518,7 @@ export function renderColumnGroupedEvents(
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
     .filter(({ separator, index }) => separator !== null && index > 0)
     .map(({ separator, index }) =>
-      renderColumnSeparator(separator as ColumnSeparator, index + offset, gutter, lanes),
+      renderDaySeparator(separator as DaySeparator, index + offset, gutter, lanes),
     );
 
   return html`
