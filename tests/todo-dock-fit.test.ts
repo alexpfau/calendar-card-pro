@@ -221,6 +221,68 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     },
   );
 
+  /**
+   * Backlog item 663: Automatic opens the sidebar beside Columns or Grid only where they keep
+   * three days there (`TodoConfig.AUTO_DOCK_MIN_DAYS`). At 740 px a paging week keeps two days in
+   * the 468 px calendar column and four across the card, so Automatic leaves the four; at 800 px it
+   * keeps three in 528 px, and opens. Open docks wherever the layout keeps its form, two days
+   * included, and the sidebar button still opens it under Automatic.
+   */
+  /**
+   * Under `cramp` a fresh fit reports its floor whatever the width, so the cram check beside the
+   * sidebar is made afresh as well: asked with the floor as the layout on screen, it granted the
+   * band a crammed layout already drawn keeps, and Automatic opened into crammed columns 32px
+   * sooner than it opens beside the list fallback. Both now open at one line.
+   */
+  it('opens Automatic at the same line whether three days fall back or cramp', async () => {
+    const hass = home();
+    const lines: number[] = [];
+    for (const fallback of ['list', 'cramp']) {
+      const card = await mount(
+        {
+          view: 'column',
+          days_to_show: 7,
+          toolbar: { show: true },
+          todo_lists: [CHORES],
+          column: { min_days_to_show: 3, min_days_fallback: fallback },
+        },
+        hass,
+      );
+      let line = 0;
+      for (let width = 720; width <= 800 && !line; width += 1) {
+        await widen([card], width);
+        if (drawn(card).docked) line = width;
+      }
+      expect(drawn(card), fallback).toEqual({ view: 'column', days: 3, docked: true });
+      lines.push(line);
+      card.remove();
+    }
+    expect(lines[0]).toBeGreaterThan(TodoConfig.DOCK_MIN_WIDTH);
+    expect(lines[1]).toBe(lines[0]);
+  }, 120_000);
+
+  it('opens Automatic beside a paging week only where three days stay beside it', async () => {
+    const hass = home();
+    const week = { view: 'column', days_to_show: 7, toolbar: { show: true } };
+    const auto = await mount({ ...week, todo_lists: [CHORES] }, hass);
+    const open = await mount({ ...week, todo_lists: [CHORES], todos: { sidebar: 'open' } }, hass);
+    const plain = await mount(week, hass);
+
+    await widen([auto, open, plain], 740);
+    expect(drawn(plain)).toEqual({ view: 'column', days: 4, docked: false });
+    expect(drawn(auto)).toEqual({ view: 'column', days: 4, docked: false });
+    // A second measurement at the same width keeps it so: the four days on screen grant no
+    // margin to the two the calendar column would hold.
+    await widen([auto], 740);
+    expect(drawn(auto)).toEqual({ view: 'column', days: 4, docked: false });
+    expect(drawn(open)).toEqual({ view: 'column', days: 2, docked: true });
+    expect(auto.shadowRoot!.querySelector('.todos-button')).not.toBeNull();
+
+    await widen([auto, open, plain], 800);
+    expect(drawn(auto)).toEqual({ view: 'column', days: 3, docked: true });
+    expect(drawn(open)).toEqual({ view: 'column', days: 3, docked: true });
+  });
+
   it('docks a 7-day Grid at 960 px with fewer days beside the sidebar than across the card', async () => {
     const hass = home();
     const withLists = await mount({ view: 'grid', days_to_show: 7, todo_lists: [CHORES] }, hass);

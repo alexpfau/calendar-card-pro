@@ -456,7 +456,9 @@ todos:
 | `toolbar → todos`          | boolean | `true`  | The sidebar button, first in the toolbar, which shows or hides the sidebar for each viewer          |
 
 Where the sidebar fits, it starts the same way with or without a toolbar: Automatic (the default)
-opens it, except on a Month card under about 1,000 px; authors can choose Open or Closed instead. A
+opens it, except on a Month card under about 1,000 px, and beside Columns or Grid where they would
+drop below three days beside it, such as a week of columns under about 760 px; authors can choose
+Open or Closed instead. A
 toolbar adds the sidebar button, so each viewer can change it, and their device remembers. The
 [To-dos view](#the-to-dos-view)'s rail opens and closes with it, as one.
 
