@@ -848,8 +848,9 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   while the arrows stay where they are;
   a month that switches between its wide and narrow form as it does fades the new form in as it
   slides. Switching destinations in the To-dos view brings in the whole pane, including its
-  headings and list pictures. A tile beside the selected one slides in from its side; lists
-  and choices without a horizontal position fade in place. With reduced motion on, every
+  headings and list pictures. A tile beside the selected one slides in from its side. A tile or
+  list above or below the current choice slides in from the top or bottom, respectively.
+  Choices without a relative position fade in place. With reduced motion on, every
   change happens at once instead.
 
 ::: details When a Change Does Not Save

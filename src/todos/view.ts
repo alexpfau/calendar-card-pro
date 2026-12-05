@@ -242,7 +242,8 @@ export function createView(
   let focusPaged: string | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
-  let paneArrival: { side?: ReturnType<typeof kit.switchSide> } | undefined;
+  type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
+  let paneArrival: { direction?: PaneDirection } | undefined;
   /** The arrival a quick second choice takes over from. */
   let paneMotion: Animation | undefined;
   let changes = 0;
@@ -322,13 +323,13 @@ export function createView(
    * @param next - The destination
    * @param announce - Whether to say it in the status region
    * @param remember - Whether to remember it here; a handoff's is remembered with the body
-   * @param side - Where a destination in the same row sits
+   * @param direction - Where the chosen control sits relative to the selected one
    */
   const choose = (
     next: Destination,
     announce = true,
     remember = true,
-    side?: ReturnType<typeof kit.switchSide>,
+    direction?: PaneDirection,
   ) => {
     if (host.inert()) return;
     const model = session.shown();
@@ -346,7 +347,7 @@ export function createView(
       // A new pane is drawn where the viewer looked, not shifted under a press (R3-02).
       positions.clear();
       movedAt.clear();
-      paneArrival = { side };
+      paneArrival = { direction };
     }
     if (remember) host.store({ destination: next });
     if (announce) {
@@ -1600,23 +1601,30 @@ export function createView(
     ];
     const pick = (at: Destination) => (ev: Event) => {
       const button = ev.currentTarget as HTMLElement;
-      const current = button.parentElement?.querySelector<HTMLElement>(
-        '.todo-tile[aria-current="true"]',
-      );
-      const side =
-        current &&
-        button.matches('.todo-tile') &&
-        current.offsetLeft !== button.offsetLeft &&
-        current.offsetTop === button.offsetTop
-          ? kit.switchSide(current, button)
-          : undefined;
+      const current = button
+        .closest('.todo-rail, .todo-menu-choices')
+        ?.querySelector<HTMLElement>('button[data-at][aria-current="true"]');
+      let direction: PaneDirection | undefined;
+      if (current && current !== button) {
+        const from = current.getBoundingClientRect();
+        const to = button.getBoundingClientRect();
+        if (from.height && to.height) {
+          // A different row wins over a column change; list rows and tiles need not share a parent.
+          if (Math.abs(to.top - from.top) >= 1) {
+            direction = { axis: 'Y', side: to.top > from.top ? 1 : -1 };
+          } else if (Math.abs(to.left - from.left) >= 1) {
+            const side = kit.switchSide(current, button);
+            if (side !== undefined) direction = { axis: 'X', side };
+          }
+        }
+      }
       if (inMenu) {
         const dialog = button.closest('dialog');
         // A press's pick says the button is not to ring: in WebKit the menu's focus counts as the
         // keyboard's and carries over to it. Only a move carries the option, so it is left first.
         const pressed = (ev as MouseEvent).detail > 0;
         if (dialog) kit.menu.closeMenu(dialog, 'picked', pressed);
-        choose(at, true, true, side);
+        choose(at, true, true, direction);
         void Promise.resolve().then(() => {
           const button = root()?.querySelector<HTMLElement>('.todo-title-menu');
           if (!button) return;
@@ -1627,7 +1635,7 @@ export function createView(
         });
         return;
       }
-      choose(at, true, true, side);
+      choose(at, true, true, direction);
     };
     // Where the arrows left the stop while it is still drawn, else the selected choice.
     const stop =
@@ -2091,11 +2099,14 @@ export function createView(
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
       if (paneArrival) {
-        const { side } = paneArrival;
+        const { direction } = paneArrival;
         paneArrival = undefined;
         const pane = surface?.querySelector<HTMLElement>('.todo-pane');
         paneMotion?.cancel();
-        paneMotion = pane && !host.inert() ? kit.arriveFrom(pane, side) : undefined;
+        paneMotion =
+          pane && !host.inert()
+            ? kit.arriveFrom(pane, direction?.side, direction?.axis)
+            : undefined;
       }
       if (!surface) {
         paneMotion?.cancel();
