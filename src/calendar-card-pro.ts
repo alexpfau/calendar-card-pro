@@ -11699,6 +11699,7 @@ class CalendarCardPro extends LitElement {
             : TodoConfig.fullSizeReachable(this.config, this._todoSetup)),
       },
       openerCardId: this._todoHost.cardId,
+      draftOwner: this._todoHost,
       surface: this._todosShown ? 'todos' : 'calendar',
       // Its left column's state where it docks a sidebar or the viewer chose one; otherwise the
       // overlay decides as a card does.

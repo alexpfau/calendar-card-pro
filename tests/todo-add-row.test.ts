@@ -1774,6 +1774,42 @@ describe('a draft', () => {
     expect(await collected(gc, draft!)).toBe(true);
   });
 
+  it('is shared with the card’s full-size overlay, even while the card is off the page', async () => {
+    const at = home();
+    const card = await onList(CHORES, at);
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const { config, todos } = requests[requests.length - 1].dialogParams as {
+      config: Record<string, unknown>;
+      todos: unknown;
+    };
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = { close() {}, hidden: [], todos };
+    inner.setConfig(config);
+    inner.hass = at.hass;
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([inner, card]);
+    $(inner, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
+    await settle([inner]);
+    expect(field(inner).value).toBe('Bins in');
+    // The card leaves the page and comes back while the overlay is open.
+    card.remove();
+    await settle([card, inner]);
+    await type(inner, field(inner), 'Bins in and out');
+    document.body.appendChild(card);
+    await settle([card, inner]);
+    expect(field(card).value).toBe('Bins in and out');
+    await type(card, field(card), 'Bins out');
+    await settle([inner]);
+    expect(field(inner).value).toBe('Bins out');
+  });
+
   it('is a card’s own, never another card’s', async () => {
     const at = home();
     const first = await onList(CHORES, at);
