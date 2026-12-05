@@ -1148,6 +1148,9 @@ export class EventPopover extends Shell.PopoverShell {
     const color = this._calendar(draft.calendarId)?.color ?? params.color ?? 'var(--primary-color)';
     const place = this._place;
     const titleText = this._displayed('title');
+    const details = params.mode !== 'new';
+    const back = details && !!params.attach;
+    const exitLabel = this._t(back ? 'back' : 'close');
 
     return html`
       <dialog
@@ -1177,13 +1180,15 @@ export class EventPopover extends Shell.PopoverShell {
           >
             ${titleText || this._t('summary')}
           </h2>
-          ${
-            params.mode === 'new'
-              ? html`<button class="btn reveal" @click=${() => this._requestClose('discard')}>
-                  ${this._t('close')}
-                </button>`
-              : this._renderDetailsExit(params)
-          }
+          <button
+            class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+            type=${details ? 'button' : nothing}
+            aria-label=${details ? exitLabel : nothing}
+            title=${details ? exitLabel : nothing}
+            @click=${() => this._requestClose('discard')}
+          >
+            ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
+          </button>
           <div class="group">
             <span class="bar"></span>
             <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
@@ -1243,16 +1248,24 @@ export class EventPopover extends Shell.PopoverShell {
     const label = this._t(back ? 'back' : 'close');
     return html`<button
       type="button"
-      class=${back ? 'btn details-exit details-back' : 'btn details-exit'}
+      class=${this._detailsExitClass(back)}
       aria-label=${label}
       title=${label}
       @click=${() => this._requestClose('discard')}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      ${this._renderDetailsExitContent(back, label)}
+    </button>`;
+  }
+
+  private _detailsExitClass(back: boolean): string {
+    return back ? 'btn details-exit details-back' : 'btn details-exit';
+  }
+
+  private _renderDetailsExitContent(back: boolean, label: string): TemplateResult {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d=${back ? mdiChevronLeft : mdiClose}></path>
       </svg>
-      ${back ? label : nothing}
-    </button>`;
+      ${back ? label : nothing}`;
   }
 
   /**
