@@ -200,9 +200,9 @@ const TODO_TEMPLATES = /[\\/]src[\\/]todos[\\/].*\.ts$/;
  * browser renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace
  * or a semicolon (see `collapseTemplateWhitespace`).
  *
- * Not the card's: its `html` templates are left as written, because there whitespace beside a
- * text node is part of the list view's snapshots (AGENTS.md); its `css` templates are collapsed by
- * `collapseCssWhitespace`.
+ * Not the card's: whitespace beside a text node there is part of the list view's snapshots
+ * (AGENTS.md), so `collapseCssWhitespace` collapses its `css` templates and only the inside of
+ * its `html` templates' tags.
  *
  * Under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces` a browser draws such a run as
  * written, so the collapse would change what is drawn there. Each file is therefore checked first
@@ -253,19 +253,22 @@ function collapseHtmlWhitespace(sources) {
 
 /**
  * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
- * above all, which `collapseHtmlWhitespace` does not reach in this build. Their contents are string
- * literals too, so once `stripCssComments` has taken the comments out, the indentation of what is
- * left shipped as written: about 28 KB raw on the card, 2 KB gzip -9.
+ * above all, which `collapseHtmlWhitespace` does not reach in this build, and inside the tags of
+ * every other `html` template. Their contents are string literals too, so once `stripCssComments`
+ * has taken the comments out, the indentation of what is left shipped as written: about 28 KB raw
+ * on the card's stylesheets, 2 KB gzip -9, and about 9 KB raw, 1.3 KB gzip -9, between the
+ * attributes of its tags.
  *
  * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
  * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
  * values, and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
  * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
- * is, and the card's `html` templates are left alone, because whitespace beside a text node there
- * is part of the list view's snapshots (AGENTS.md).
+ * is. That text is left as written, because whitespace beside a text node is part of the list
+ * view's snapshots (AGENTS.md); only a run inside a tag, between its attributes and outside
+ * quotes, becomes one space, and such a run never reaches the DOM.
  *
- * Invisible to `stylesheet.test.ts`, which reads `cssText` from source; the collapse itself is
- * tested in `compact-payloads.test.ts`.
+ * Invisible to `stylesheet.test.ts` and the DOM suites, which read source; the collapse itself is
+ * tested in `compact-payloads.test.ts`, and on the built card in `card-template-whitespace.test.ts`.
  *
  * @param htmlSources - The files this build's `collapseHtmlWhitespace` collapses whole, if any
  * @returns The plugin
@@ -275,7 +278,7 @@ function collapseCssWhitespace(htmlSources) {
     name: 'collapse-css-whitespace',
     transform(code, id) {
       if (!/[\\/]src[\\/].*\.ts$/.test(id) || htmlSources?.test(id)) return null;
-      const out = collapseTemplateWhitespace(code, id, { html: false });
+      const out = collapseTemplateWhitespace(code, id, { html: 'tags' });
       return out === null ? null : { code: out, map: null };
     },
   };

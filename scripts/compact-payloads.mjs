@@ -959,10 +959,13 @@ function templateChunks(template, ast) {
  * nested template is a template of its own.
  *
  * `css` templates are collapsed too (see `cssEdits`), and `{ html: false }` collapses those
- * alone: the card's `html` templates keep their whitespace, which its snapshots depend on.
+ * alone. `{ html: 'tags' }` collapses an `html` template's runs only inside a tag, between its
+ * attributes and outside quotes, where no run reaches the DOM: the card's text keeps its
+ * whitespace, which its snapshots depend on, and its tags lose their indentation.
  */
 export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
   if (!(html && code.includes('html`')) && !code.includes('css`')) return null;
+  const tagsOnly = html === 'tags';
   const ast = parse(code, id);
   const edits = [];
   walk(ast, (node) => {
@@ -997,7 +1000,7 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
         if (ASCII_SPACE.test(ch)) {
           let j = i;
           while (j < end && ASCII_SPACE.test(code[j])) j++;
-          if (code.slice(i, j).includes('\n') && code.slice(i, j) !== ' ') {
+          if (code.slice(i, j).includes('\n') && (!tagsOnly || state === 'tag')) {
             edits.push([i, j]);
           }
           i = j - 1;
