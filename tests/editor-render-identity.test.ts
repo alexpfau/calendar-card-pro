@@ -26,7 +26,9 @@ import {
   entry,
   fakeHass,
   formOf,
+  goEntry,
   goOverview,
+  keysOf,
   mountEditor,
   openPageOf,
   openPanels,
@@ -94,6 +96,22 @@ afterEach(() => {
 function drawnHere(editor: HTMLElement): FormElement[] {
   return [...editor.shadowRoot!.querySelectorAll<FormElement>('ha-form')];
 }
+
+it('drops a removed calendar’s memo slots without invalidating a surviving form', async () => {
+  const editor = await mountEditor(CONFIG);
+  const [anna, ben] = keysOf(editor, 'entry');
+  const fields = 'calendar:name';
+  await openPageOf(editor, fields, entry(1));
+  const survivor = formOf(editor, fields, entry(1))!.data;
+  await openPageOf(editor, fields, entry(0));
+  const { _kept: memo } = editor as unknown as { _kept: ReadonlyMap<string, unknown> };
+  expect([...memo.keys()].some((slot) => slot.startsWith(`entry.${anna}.`))).toBe(true);
+  editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="entry-remove"]')!.click();
+  await editor.updateComplete;
+  expect([...memo.keys()].filter((slot) => slot.startsWith(`entry.${anna}.`))).toEqual([]);
+  await goEntry(editor, ben);
+  expect(formOf(editor, fields, entry(0))!.data).toBe(survivor);
+});
 
 describe.each<{
   name: string;

@@ -881,6 +881,7 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   protected override updated(): void {
+    this._pruneKept();
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.
@@ -1329,6 +1330,7 @@ export class CalendarCardProEditor extends LitElement {
 
   /** What each form input was last handed, by slot, with what it was made from (`_keep`). */
   private _kept = new Map<string, { readonly from: unknown; readonly value: unknown }>();
+  private _keptOwnerKeys?: ReadonlyArray<ReadonlyArray<number>>;
 
   /**
    * The forms the last render of the panels drew, opened or not, each as its schema and its data
@@ -2879,6 +2881,23 @@ export class CalendarCardProEditor extends LitElement {
     return value;
   }
 
+  /** Retires owner-specific form and color slots without invalidating other forms. */
+  private _pruneKept(): void {
+    const previous = this._keptOwnerKeys;
+    const { _entryKeys: entry, _buttonKeys: button, _todoListKeys: todo_list } = this;
+    if (previous?.[0] === entry && previous[1] === button && previous[2] === todo_list) return;
+    this._keptOwnerKeys = [entry, button, todo_list];
+    const keys = { entry, button, todo_list };
+    for (const slot of this._kept.keys()) {
+      const owner =
+        /^(entry|button|todo_list)\.(\d+)(?:\.|$)/.exec(slot) ??
+        /^color\.(entry|button|todo_list):(\d+)\|/.exec(slot);
+      if (owner && !keys[owner[1] as keyof typeof keys].includes(Number(owner[2]))) {
+        this._kept.delete(slot);
+      }
+    }
+  }
+
   /**
    * `_keep` for a value made from nothing but itself: a value equal to the one kept under its
    * slot hands back the kept object.
@@ -3831,7 +3850,13 @@ export class CalendarCardProEditor extends LitElement {
     const [hass, feed] = this._feed(schema, ctx.language);
     const label = fieldLabel(field, ctx.language);
     // Its label, helper and state words as the field's own form would carry them.
-    const text = this._fieldText(`${slot}.words`, field, ctx, show?.words);
+    const text = this._fieldText(
+      `${slot}.words`,
+      field,
+      ctx,
+      show?.words,
+      show?.describedBy === undefined,
+    );
     const workspace = ctx.workspace ?? ctx.view;
     // The field's own frame, captured as its raw form's is, so an edit the form sends late is
     // written for the owner and scope it was drawn for.
@@ -12237,7 +12262,7 @@ export class CalendarCardProEditor extends LitElement {
   private async _focusAfterRemove(at: number): Promise<void> {
     await this.updateComplete;
     const root = this.renderRoot;
-    const calendars = root.querySelectorAll('.cal-group');
+    const calendars = root.querySelectorAll('[data-calendar]');
     const calendar = calendars[Math.min(at, calendars.length - 1)];
     const target = calendar?.querySelector<HTMLElement>('.cal-body, .row-more');
     if (target) target.focus({ preventScroll: true });

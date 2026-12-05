@@ -119,6 +119,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_drawnLanguage',
     '_awaitedLanguage',
     '_kept',
+    '_keptOwnerKeys',
     '_drawn',
     '_drawnConditions',
     '_warmKey',

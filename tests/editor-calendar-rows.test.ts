@@ -453,6 +453,24 @@ describe('focus and announcements', () => {
     expect(focused(editor)).toBe('status-undo');
   });
 
+  it('keeps focus in Calendars after the removal line closes on a mixed card', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: [ANNA, BEN, LEO],
+      todo_lists: ['todo.chores', 'todo.shopping'],
+    });
+    const [, , leo] = keysOf(editor, 'entry');
+    await goEntry(editor, leo);
+    await press(editor, 'entry-remove');
+    expect(focused(editor)).toBe('status-undo');
+    // Close the line while its Undo has focus, as when a second write replaces it.
+    (editor as unknown as { _closeStatus(): void })._closeStatus();
+    await editor.updateComplete;
+    expect(
+      editor.shadowRoot!.activeElement?.closest('[data-calendar]')?.getAttribute('data-calendar'),
+    ).toBe(BEN);
+  });
+
   it('steps through every entry with Previous and Next Calendar, in list order', async () => {
     const editor = await mount([
       { entity: FAMILY, event_type: 'all_day' },

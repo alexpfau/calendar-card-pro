@@ -205,6 +205,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   const { key, keys, list, tomorrow = false } = spec;
   /** The list each of its rows was last seen on, so a row whose list leaves the model is known. */
   const listOf = new Map<string, string>();
+  let stopModality: (() => void) | undefined;
   let status = '';
   /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
   let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
@@ -304,6 +305,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         >`;
     },
     rows: () => {
+      // A calendar can open Overdue even when none of its days draw a to-do checkbox.
+      stopModality ??= session.trackModality();
       const now = session.shown();
       // A row completed here leaves once Home Assistant's list shows it done; one completed
       // elsewhere leaves at once, and a deleted one is gone (`leftPeek`). One whose list the filter
@@ -375,6 +378,9 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     ...(route && {
       route: () => (list ? route(`list:${list.id}`) : route(sectionRoute(key), key)),
     }),
-    closed: () => spec.closed(),
+    closed: () => {
+      stopModality?.();
+      spec.closed();
+    },
   };
 }
