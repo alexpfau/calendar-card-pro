@@ -62,7 +62,6 @@ import {
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
-import { fadeInParts } from './slide';
 import {
   countText,
   dueDay,
@@ -98,14 +97,6 @@ export const FOLD_IDLE_MS = 5_000;
 export const MOVED_GUARD_MS = 500;
 /** How many rows a destination or group mounts at a time (spec §7.6). */
 export const PAGE_ROWS = 30;
-/**
- * What a destination chosen draws at once while its to-dos fade in (backlog item 572): its
- * headings, a board card's header with its list's picture, a Completed group's head and a list's
- * fold row, and the board's probes, drawn nowhere. The pane's title, above them, never fades.
- */
-export const STILL_PARTS =
-  'h2, h3, .todo-card-head, .todo-group-head, .todo-fold-row, .todo-board-probes';
-
 /** The title menu's parts for the card's menu controller. */
 const MENU_PARTS: MenuParts = {
   kind: 'todos',
@@ -250,14 +241,10 @@ export function createView(
   /** The first row a "+N more" holding focus brought, which takes focus where the line goes. */
   let focusPaged: string | undefined;
   let restoreScroll = true;
-  /**
-   * Whether the pane's to-dos fade in once drawn: where to look changed in a view already drawn,
-   * from the rail, the title menu or a list's heading (backlog items 556 and 572). Not on a handoff
-   * from the sidebar, which switches the body, and the body fades in whole.
-   */
-  let fadePane = false;
-  /** The pane's fades playing, which a quick second choice takes over from. */
-  let paneFades: Animation[] = [];
+  /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
+  let paneArrival: { side?: ReturnType<typeof kit.switchSide> } | undefined;
+  /** The arrival a quick second choice takes over from. */
+  let paneMotion: Animation | undefined;
   let changes = 0;
   const kept = new Map<string, KeptRow>();
   const unfolded = new Set<string>();
@@ -335,8 +322,14 @@ export function createView(
    * @param next - The destination
    * @param announce - Whether to say it in the status region
    * @param remember - Whether to remember it here; a handoff's is remembered with the body
+   * @param side - Where a destination in the same row sits
    */
-  const choose = (next: Destination, announce = true, remember = true) => {
+  const choose = (
+    next: Destination,
+    announce = true,
+    remember = true,
+    side?: ReturnType<typeof kit.switchSide>,
+  ) => {
     if (host.inert()) return;
     const model = session.shown();
     railStop = undefined;
@@ -353,7 +346,7 @@ export function createView(
       // A new pane is drawn where the viewer looked, not shifted under a press (R3-02).
       positions.clear();
       movedAt.clear();
-      fadePane = true;
+      paneArrival = { side };
     }
     if (remember) host.store({ destination: next });
     if (announce) {
@@ -1593,6 +1586,7 @@ export function createView(
         at: 'all',
         name: s.all,
         icon: ICON_ALL,
+        // en-us-ignore: Home Assistant theme variable.
         disc: 'var(--blue-grey-color, #607d8b)',
         count: counts.all,
       },
@@ -1600,17 +1594,29 @@ export function createView(
         at: 'completed',
         name: s.completed,
         icon: ICON_COMPLETED,
+        // en-us-ignore: Home Assistant theme variable.
         disc: 'var(--grey-color, #9e9e9e)',
       },
     ];
     const pick = (at: Destination) => (ev: Event) => {
+      const button = ev.currentTarget as HTMLElement;
+      const current = button.parentElement?.querySelector<HTMLElement>(
+        '.todo-tile[aria-current="true"]',
+      );
+      const side =
+        current &&
+        button.matches('.todo-tile') &&
+        current.offsetLeft !== button.offsetLeft &&
+        current.offsetTop === button.offsetTop
+          ? kit.switchSide(current, button)
+          : undefined;
       if (inMenu) {
-        const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+        const dialog = button.closest('dialog');
         // A press's pick says the button is not to ring: in WebKit the menu's focus counts as the
         // keyboard's and carries over to it. Only a move carries the option, so it is left first.
         const pressed = (ev as MouseEvent).detail > 0;
         if (dialog) kit.menu.closeMenu(dialog, 'picked', pressed);
-        choose(at);
+        choose(at, true, true, side);
         void Promise.resolve().then(() => {
           const button = root()?.querySelector<HTMLElement>('.todo-title-menu');
           if (!button) return;
@@ -1621,7 +1627,7 @@ export function createView(
         });
         return;
       }
-      choose(at);
+      choose(at, true, true, side);
     };
     // Where the arrows left the stop while it is still drawn, else the selected choice.
     const stop =
@@ -1883,13 +1889,16 @@ export function createView(
     handoff: (next, from) => {
       if (!known(next)) return;
       handoff(next, false, from);
-      fadePane = false;
+      paneArrival = undefined;
+      paneMotion?.cancel();
     },
     reveal(row) {
       revealKey = row.key;
       if (row.done) unfolded.add(row.listId);
       choose(`list:${row.listId}`, false, false);
-      focusTitle = fadePane = false;
+      focusTitle = false;
+      paneArrival = undefined;
+      paneMotion?.cancel();
     },
     canAdd: () => session.shown().lists.some((list) => list.can.add),
 
@@ -2081,13 +2090,16 @@ export function createView(
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
-      const pane = fadePane ? surface?.querySelector<HTMLElement>('.todo-pane-body') : undefined;
-      fadePane = false;
-      if (pane) {
-        for (const fade of paneFades) fade.cancel();
-        paneFades = fadeInParts(pane, STILL_PARTS);
+      if (paneArrival) {
+        const { side } = paneArrival;
+        paneArrival = undefined;
+        const pane = surface?.querySelector<HTMLElement>('.todo-pane');
+        paneMotion?.cancel();
+        paneMotion = pane && !host.inert() ? kit.arriveFrom(pane, side) : undefined;
       }
       if (!surface) {
+        paneMotion?.cancel();
+        paneMotion = undefined;
         // The body switched away: the observer goes, and settled kept rows with it (spec §7.7).
         observer?.disconnect();
         observer = undefined;
@@ -2226,8 +2238,7 @@ export function createView(
       observer = undefined;
       cancelRedraw();
       motion.dispose();
-      for (const fade of paneFades) fade.cancel();
-      paneFades = [];
+      paneMotion?.cancel();
       rowDrag.dispose();
       addRows.dispose();
       session.watchers.delete(watch);

@@ -24,6 +24,7 @@ import { linkText } from './links';
 import * as Logger from './logger';
 import { monthHeading } from './paging';
 import { foldText } from './search';
+import { arriveFrom, switchSide } from './switch-motion';
 import { languageMark } from './text-direction';
 import { VERSION } from '../config/constants';
 import type * as Types from '../config/types';
@@ -129,6 +130,8 @@ const cardKit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger,
   menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
+  arriveFrom,
+  switchSide,
   languageMark,
   translations: getTranslations,
   todoLanguage: todoLanguageTable,

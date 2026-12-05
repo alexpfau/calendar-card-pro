@@ -14,18 +14,16 @@ import * as Constants from '../src/config/constants';
 import { DOCK_MIN_WIDTH } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { resolveColumnFit } from '../src/config/view';
+import { CardOverlay, MAX_WIDTH, OVERLAY_TAG, type OverlayParams } from '../src/rendering/overlay';
 import {
-  CardOverlay,
   FADE_IN_EASING,
   FADE_IN_MS,
+  GHOST_MS,
   GROW_EASING,
   GROW_FROM,
   GROW_MS,
-  MAX_WIDTH,
-  OVERLAY_TAG,
-  type OverlayParams,
-} from '../src/rendering/overlay';
-import { GHOST_MS, shellStyles } from '../src/rendering/popover-shell';
+  shellStyles,
+} from '../src/rendering/popover-shell';
 import * as EventUtils from '../src/utils/events';
 import * as ViewChoice from '../src/utils/view-choice';
 import '../src/calendar-card-pro';

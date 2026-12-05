@@ -32,10 +32,11 @@ import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
+import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 37;
+export const KIT_VERSION = 38;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -66,6 +67,9 @@ export interface TodoKit {
     closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
   };
+  /** The calendar switcher's motion and direction, shared with the sidebar. */
+  readonly arriveFrom: typeof arriveFrom;
+  readonly switchSide: typeof switchSide;
   /**
    * The mark the card's own text is drawn between where the dashboard runs the other way
    * (`utils/text-direction.ts` › `languageMark`).
@@ -235,7 +239,7 @@ export interface TodoHost {
    * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.
    */
-  openTodos(destination: string): void;
+  openTodos(destination: string, headline?: true): void;
   /** Opens the sidebar if it is available on this card, returning whether it shows. */
   openSearchSidebar(): boolean;
   /** Pages to a to-do's day without opening its details. */
@@ -530,12 +534,9 @@ export interface TodoRuntime {
    */
   overlayState?(host: TodoHost): Partial<OverlayTodos>;
   /**
-   * The card is about to change what motion plays out (backlog item 459): `left`, `◧` opening or
-   * closing the left column, which slides; `body`, a switch between the calendar and the To-dos
-   * view, whose new body fades in. Called before the change, which it measures, and played once
-   * the card has drawn it; nothing where the system asks for less motion.
+   * Measures the left column before ◧ opens or closes it, then slides it after the draw.
    */
-  motion?(host: TodoHost, change: 'left' | 'body'): void;
+  slideLeft?(host: TodoHost): void;
 }
 
 /** What `todos.js` exports. */

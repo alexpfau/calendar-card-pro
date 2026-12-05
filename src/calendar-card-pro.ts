@@ -105,6 +105,7 @@ import * as PrivateEvents from './utils/private-events';
 import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
+import { type SwitchSide, arrive, arriveFrom } from './utils/switch-motion';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
 import * as TitleFit from './utils/title-fit';
@@ -893,11 +894,7 @@ class CalendarCardPro extends LitElement {
    * finger came from, in either reading direction.
    */
   private _swipeArrival: { page: string | null; from: -1 | 1; step?: true } | null = null;
-  /**
-   * Whether the next update fades in the days: a layout a viewer picked, or what Reset brought
-   * back, as a switch between the calendar and the To-dos view does (backlog item 556).
-   */
-  private _layoutFade = false;
+  private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
    * closed (`_syncFormFade`).
@@ -1974,7 +1971,12 @@ class CalendarCardPro extends LitElement {
         if (!this.hasUpdated && this.config) this._refreshVisibility();
         return this._visibility.lists;
       },
-      openTodos: (destination) => this._showTodos(true, { destination }),
+      openTodos: (destination, headline) =>
+        this._showTodos(
+          true,
+          { destination },
+          headline ? (this._cardRightToLeft ? -1 : 1) : undefined,
+        ),
       openSearchSidebar: () => {
         if (!this._drawsSidebar && this._drawsTodosButton) this._toggleLeft();
         return this._drawsSidebar;
@@ -2124,14 +2126,6 @@ class CalendarCardPro extends LitElement {
   /** Whether the sidebar docks at the width measured last, and whether it shows (spec §6.2). */
   private _docked = false;
   private _sidebarShown = false;
-
-  /**
-   * Whether a viewer just opened the sidebar, by `◧`, which is the one time it fades in (spec
-   * §6.9): until it is next not drawn. A sidebar drawn again on the way back
-   * from the To-dos view, docked by a resize, reset or reconnected appears at once (backlog item
-   * 547).
-   */
-  private _sidebarOpening = false;
 
   /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
   private _storedSidebar?: boolean;
@@ -3575,8 +3569,9 @@ class CalendarCardPro extends LitElement {
    *
    * @param shown - Whether the To-dos view shows
    * @param also - What a handoff remembers with it, in the same write (spec §8.8)
+   * @param side - Where an explicit horizontal switch presses, absent on a handoff
    */
-  private _showTodos(shown: boolean, also?: TodoChoice.TodoChoice): void {
+  private _showTodos(shown: boolean, also?: TodoChoice.TodoChoice, side?: SwitchSide): void {
     const was = this._todosShown;
     // The outer height is held across the swap (spec §7.9): measured before it, in a host whose
     // height is intrinsic; released on the way back, the cold start's height with it.
@@ -3585,8 +3580,7 @@ class CalendarCardPro extends LitElement {
       this._todoHold = null;
       this._todoCold = false;
     }
-    // The new body fades in once drawn (backlog item 459).
-    if (shown !== was) this._todos?.motion?.(this._todoHost, 'body');
+    if (shown !== was) this._queueBodyArrival(side);
     this._todosShown = shown;
     this._storeTodoChoice({ surface: shown ? 'todos' : 'calendar', ...also });
     this._reconcileDock();
@@ -3701,9 +3695,11 @@ class CalendarCardPro extends LitElement {
       currentName: translations.layoutCurrent.replace('{view}', () => label),
       inert: this._isBeingEdited,
       fixed: true,
-      onSelect: (view) => {
+      onSelect: (view, side) => {
         const todos = view === 'todos';
-        if (!this._isBeingEdited && todos !== this._showsTodos) this._showTodos(todos);
+        if (!this._isBeingEdited && todos !== this._showsTodos) {
+          this._showTodos(todos, undefined, side);
+        }
       },
     };
   }
@@ -3795,7 +3791,7 @@ class CalendarCardPro extends LitElement {
       className: classes.join(' '),
       sidebar: this._drawsSidebar
         ? html`<aside
-            class=${this._sidebarOpening ? 'todo-sidebar opening' : 'todo-sidebar'}
+            class="todo-sidebar"
             id="todo-sidebar"
             role="region"
             aria-label=${name}
@@ -3888,11 +3884,8 @@ class CalendarCardPro extends LitElement {
   private _toggleLeft(): void {
     if (this._isBeingEdited) return;
     // Measured before it changes, so it slides from where it is (backlog item 459).
-    this._todos?.motion?.(this._todoHost, 'left');
+    this._todos?.slideLeft?.(this._todoHost);
     this._sidebarShown = this._storedSidebar = !this._sidebarShown;
-    // Pressed in the To-dos body, it opens the rail, and the sidebar met on the way back is not
-    // opening: `updated` lets go of this before then.
-    this._sidebarOpening = this._sidebarShown;
     this._storeTodoChoice({ sidebarOpen: this._sidebarShown });
     this._reconcileLeft();
     this.requestUpdate();
@@ -4192,7 +4185,6 @@ class CalendarCardPro extends LitElement {
    */
   private _deactivateTodos(): void {
     this._todosShown = false;
-    this._sidebarOpening = false;
     this._storedSidebar = undefined;
     this._heldSidebarMode = undefined;
     this._sidebarDecided = false;
@@ -5080,9 +5072,6 @@ class CalendarCardPro extends LitElement {
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
-    // Back on the page, the sidebar is drawn as it was, not opened: the update that connecting asks
-    // for drops the class before the browser paints, which would otherwise fade it in again.
-    this._sidebarOpening = false;
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
     this._todos?.release?.(this._todoHost);
     this._stopGridDisclosureObserver();
@@ -5141,6 +5130,7 @@ class CalendarCardPro extends LitElement {
     this._swipeArrival = null;
     this._swipeMotion?.cancel();
     this._swipeMotion = null;
+    this._bodyArrival = undefined;
 
     this._stopNowLineTimer();
     this._stopMidnightTimer();
@@ -8011,6 +8001,7 @@ class CalendarCardPro extends LitElement {
 
   updated(changedProps: PropertyValues) {
     this._syncNewShown();
+    if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
@@ -8021,7 +8012,6 @@ class CalendarCardPro extends LitElement {
       for (const surface of this._todoSurfaces.values()) surface.updated?.();
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
-      if (!this._drawsSidebar) this._sidebarOpening = false;
       if (sidebar && !this._drawsSidebar) {
         sidebar.dispose();
         this._todoSurfaces.delete('sidebar');
@@ -8065,6 +8055,9 @@ class CalendarCardPro extends LitElement {
       this._reconcileDock();
     }
     if ((changedProps.has('editMode') || changedProps.has('preview')) && this._isBeingEdited) {
+      this._bodyArrival = undefined;
+      this._swipeMotion?.cancel();
+      this._swipeMotion = null;
       this._carriedDay = null;
       if (this._monthSelection !== null || this._monthFocusDay !== null) {
         this._monthSelection = null;
@@ -8083,7 +8076,6 @@ class CalendarCardPro extends LitElement {
     this._syncClockTimer();
     this._syncVisibilityWatch();
     this._syncSwipeArrival();
-    this._syncLayoutFade();
     this._syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
     // draws re-measures neither, and neither does a clock repaint. A resize reaches
@@ -10953,6 +10945,7 @@ class CalendarCardPro extends LitElement {
       if (!sideways || prefersReducedMotion()) return;
       const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
       if (!element) return;
+      this._bodyArrival = undefined;
       this._swipeMotion?.cancel();
       this._swipeMotion = null;
       nudge = this._swipeNudge = { element, offset: 0 };
@@ -10976,37 +10969,14 @@ class CalendarCardPro extends LitElement {
     clearInlineTransform(nudge.element);
     if (nudge.offset === 0) return;
 
-    this._startSwipeMotion(
-      nudge.element,
-      [{ transform: `translateX(${nudge.offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
-      Constants.TIMING.SWIPE_SPRING_BACK,
-    );
-  }
-
-  /**
-   * Runs one piece of a swipe's motion on the content container, ending the one before it.
-   * Nothing runs under `prefers-reduced-motion`, asked here rather than once per gesture, since
-   * an arrival can start well after the swipe that asked for it.
-   *
-   * Ending an animation rejects its `finished` promise, and nothing here waits on it, so the
-   * rejection is caught where the animation starts: otherwise a swipe that interrupts the last
-   * one's spring-back, or an arrival that follows it, reports an unhandled rejection.
-   *
-   * It also ends any transition left on the days' opacity. Days waiting for another page dim
-   * through one (`.page-pending`), set and cleared around the update that starts an arrival, and
-   * once a script animation runs on the same property it outlives its class, in Chromium and
-   * WebKit alike: the days dropped to half opacity for 50 to 75 ms as the arrival ended.
-   *
-   * @param element - The content container
-   * @param keyframes - Where the motion starts and ends
-   * @param duration - How long it takes, in milliseconds
-   */
-  private _startSwipeMotion(element: HTMLElement, keyframes: Keyframe[], duration: number): void {
+    const { element, offset } = nudge;
     this._swipeMotion?.cancel();
     this._swipeMotion = null;
     if (typeof element.animate !== 'function' || prefersReducedMotion()) return;
-
-    const motion = element.animate(keyframes, { duration, easing: 'ease-out' });
+    const motion = element.animate(
+      [{ transform: `translateX(${offset.toFixed(1)}px)` }, { transform: 'translateX(0)' }],
+      { duration: Constants.TIMING.SWIPE_SPRING_BACK, easing: 'ease-out' },
+    );
     motion.finished?.catch(() => undefined);
     this._swipeMotion = motion;
     for (const running of element.getAnimations?.() ?? []) {
@@ -11045,70 +11015,46 @@ class CalendarCardPro extends LitElement {
     const offset =
       arrival.from *
       (arrival.step ? Constants.UI.STEP_ARRIVAL_OFFSET : Constants.UI.SWIPE_ARRIVAL_OFFSET);
-    this._startSwipeMotion(
-      element,
-      [
-        { transform: `translateX(${offset}px)`, opacity: Constants.UI.ARRIVAL_OPACITY },
-        { transform: 'translateX(0)', opacity: 1 },
-      ],
-      Constants.TIMING.SWIPE_ARRIVAL,
-    );
+    this._swipeMotion?.cancel();
+    this._swipeMotion = arrive(element, offset) ?? null;
   }
 
-  /**
-   * Has the body fade in once the next update draws it (`_syncLayoutFade`), in place of a page's
-   * slide asked for on the way: the days of a layout picked, or what Reset brought back.
-   */
-  private _fadeInLayout(): void {
+  /** Plays the next body (or just the days if the sidebar stays docked) after Lit draws it. */
+  private _queueBodyArrival(side?: SwitchSide, dockWas?: boolean): void {
     this._swipeArrival = null;
-    this._layoutFade = true;
+    this._bodyArrival = { side, dockWas };
   }
 
-  /**
-   * Fades in the days a layout or Reset just drew, or the To-dos view Reset brought back, before
-   * they paint: they rise `LAYOUT_FADE_RISE` from `ARRIVAL_OPACITY` over `LAYOUT_FADE`, the motion
-   * a switch between the calendar and the To-dos view makes (backlog item 556). The toolbar stays
-   * where it is. Nothing while the card is edited, or where the system asks for less motion
-   * (`_startSwipeMotion`).
-   */
-  private _syncLayoutFade(): void {
-    if (!this._layoutFade) return;
-    this._layoutFade = false;
-    const element = this.renderRoot.querySelector<HTMLElement>(
-      this._todosShown ? 'ha-card > .todo-view' : '.content-container',
-    );
-    if (!element || this._isBeingEdited) return;
-    this._startSwipeMotion(
-      element,
-      [
-        {
-          transform: `translateY(${Constants.UI.LAYOUT_FADE_RISE}px)`,
-          opacity: Constants.UI.ARRIVAL_OPACITY,
-        },
-        { transform: 'translateY(0)', opacity: 1 },
-      ],
-      Constants.TIMING.LAYOUT_FADE,
-    );
+  /** Plays before the paint of the new layout, without replaying on its later data updates. */
+  private _syncBodyArrival(): boolean {
+    const arrival = this._bodyArrival;
+    if (!arrival) return false;
+    this._bodyArrival = undefined;
+    if (this._isBeingEdited) return false;
+    const selector =
+      arrival.dockWas === this._drawsSidebar
+        ? '.content-container'
+        : 'ha-card > :is(.todo-view, .todo-dock, .content-container)';
+    const pane = this.renderRoot.querySelector<HTMLElement>(selector);
+    if (!pane) return false;
+    this._swipeArrival = null;
+    this._swipeMotion?.cancel();
+    this._swipeMotion = arriveFrom(pane, arrival.side) ?? null;
+    return true;
   }
 
   /**
    * Fades in the form a month just took as the sidebar beside it opened or closed
-   * (`_reconcileLeft`): from `ARRIVAL_OPACITY` over `LAYOUT_FADE`, a layout's fade without its
-   * rise, since the column's slide moves the calendar across as it plays. Opacity alone, so it
-   * plays beside the slide's own animation of the same element, both from the first frame that
-   * paints the new form (backlog item 607). Nothing while the card is edited, or where the system
-   * asks for less motion (`_startSwipeMotion`).
+   * (`_reconcileLeft`). The column's slide already moves the calendar, so the new form fades
+   * in place, from the first frame that paints it (backlog item 607).
    */
   private _syncFormFade(): void {
     if (!this._formFade) return;
     this._formFade = false;
     const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (!element || this._isBeingEdited) return;
-    this._startSwipeMotion(
-      element,
-      [{ opacity: Constants.UI.ARRIVAL_OPACITY }, { opacity: 1 }],
-      Constants.TIMING.LAYOUT_FADE,
-    );
+    this._swipeMotion?.cancel();
+    this._swipeMotion = arrive(element) ?? null;
   }
 
   /**
@@ -11376,6 +11322,9 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
+    this._bodyArrival = undefined;
+    this._swipeMotion?.cancel();
+    this._swipeMotion = null;
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
@@ -14608,7 +14557,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    const lane = this.renderRoot.querySelector<HTMLElement>('.toolbar-legend');
+    const lane = this.renderRoot.querySelector<HTMLElement>('.toolbar-legend:not([data-motion])');
     const chips = lane?.querySelector<HTMLElement>('.legend-chips');
     if (!lane || !chips) {
       // Folded: draw the chips again if the card is now wide enough for them.
@@ -15188,14 +15137,16 @@ class CalendarCardPro extends LitElement {
         redrawn.focus({ preventScroll: true });
         return;
       }
-      const chips = [...root.querySelectorAll<HTMLElement>('.legend-chip')];
+      const chips = [
+        ...root.querySelectorAll<HTMLElement>('.toolbar-legend:not([data-motion]) .legend-chip'),
+      ];
       const target =
         chips.find((chip) => chip.dataset.calendar === this._chipFoldedFrom) ?? chips[0];
       this._chipFoldedFrom = null;
       target?.focus({ preventScroll: true });
       return;
     }
-    if (root.querySelector('.legend-chip') !== null) return;
+    if (root.querySelector('.toolbar-legend:not([data-motion]) .legend-chip') !== null) return;
     const button = root.querySelector<HTMLElement>('.legend-button');
     if (button === null) return;
     this._chipFoldedFrom = before.chip;
@@ -15313,7 +15264,7 @@ class CalendarCardPro extends LitElement {
       name: translations.layout,
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._isBeingEdited && !this._previewCanSwitch,
-      onSelect: (view) => this._chooseView(view),
+      onSelect: (view, side) => this._chooseView(view, side),
     };
   }
 
@@ -15332,8 +15283,9 @@ class CalendarCardPro extends LitElement {
    * load has named yet, as a day selected on a narrow month at home does.
    *
    * @param view - The view picked
+   * @param side - Where its horizontal segment sits, absent on a menu pick
    */
-  private _chooseView(view: Types.SwitcherEntry): void {
+  private _chooseView(view: Types.SwitcherEntry, side?: SwitchSide): void {
     if (this._isBeingEdited) {
       if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
         this._setPreviewChoice(view);
@@ -15343,12 +15295,13 @@ class CalendarCardPro extends LitElement {
       return;
     }
     // To-dos, or a layout from the To-dos view, switches the body; a layout then goes on to be
-    // chosen as ever, the one already asked for included. The body fades in then (`_showTodos`),
-    // so the layout does not fade on top of it.
+    // chosen as ever, the one already asked for included. The body arrives once (`_showTodos`);
+    // the layout does not animate on top of it.
     const fromTodos = this._todosShown;
+    const dockWas = this._drawsSidebar;
     if (view === 'todos' || this._todosShown) {
       if (!this._switcherEntries.includes(view)) return;
-      this._showTodos(view === 'todos');
+      this._showTodos(view === 'todos', undefined, side);
       if (view === 'todos') return;
     }
     if (!this._switcherViews.includes(view)) return;
@@ -15373,10 +15326,10 @@ class CalendarCardPro extends LitElement {
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
     if (fit.view !== before) this._openOnDate(carried);
-    // A layout drawn in place of another fades in; a pick the width still draws as List does not.
-    if (fit.view !== before && !fromTodos) this._fadeInLayout();
+    // A layout drawn in place of another moves; a pick the width still draws as List does not.
     // Another layout may dock where this one did not, or the other way round.
     this._reconcileDock();
+    if (this._effectiveView !== before && !fromTodos) this._queueBodyArrival(side, dockWas);
     this.requestUpdate();
   }
 
@@ -15615,7 +15568,13 @@ class CalendarCardPro extends LitElement {
 
     Logger.debug('Resetting to the configuration');
     // What the days were, to fade them in where Reset brings back another layout, page or body.
-    const was = { view: this._effectiveView, page: this._pageRequested, todos: this._todosShown };
+    const was = {
+      view: this._effectiveView,
+      page: this._pageRequested,
+      todos: this._todosShown,
+      dock: this._drawsSidebar,
+      sidebar: this._drawsSidebar && this._todos?.chrome?.(this._todoHost).sidebarDiffers,
+    };
     if (this._configFingerprint !== null) {
       this._hiddenMatchesStorage = ViewChoice.forgetChoice(this._configFingerprint);
       // The to-do choices go with it: the body, the sidebar, the hidden lists (spec §8.8).
@@ -15672,9 +15631,16 @@ class CalendarCardPro extends LitElement {
     // again alone do not.
     if (
       this._todosShown !== was.todos ||
-      (!this._todosShown && (this._effectiveView !== was.view || this._pageRequested !== was.page))
+      (!this._todosShown &&
+        (this._effectiveView !== was.view ||
+          this._pageRequested !== was.page ||
+          this._drawsSidebar !== was.dock ||
+          was.sidebar))
     ) {
-      this._fadeInLayout();
+      this._queueBodyArrival(
+        undefined,
+        this._todosShown || was.todos || was.sidebar ? undefined : was.dock,
+      );
     }
     // The check belongs to the button; a card reset by its action alone has none to show it.
     if (this._wantsReset) this._confirmReset();

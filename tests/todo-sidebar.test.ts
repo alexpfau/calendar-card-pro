@@ -1385,42 +1385,24 @@ describe('◧ and the sidebar’s life', () => {
     expect(card.shadowRoot!.activeElement?.classList.contains('legend-button')).toBe(true);
   });
 
-  it('fades in only as a viewer opens it, drawn at once on the way back and after a reconnect', async () => {
+  it('keeps the sidebar open on the way back from To-dos and after a reconnect', async () => {
     const card = await mount(CARD, home());
     await measure(card);
-    const opening = () => $(card, '.todo-sidebar')!.classList.contains('opening');
-    // Shown by the card, as it first draws: at once.
-    expect(opening()).toBe(false);
+    const shown = () => $(card, '.todo-sidebar') !== null;
+    expect(shown()).toBe(true);
     await press(card, '.todos-button');
+    expect(shown()).toBe(false);
     await press(card, '.todos-button');
-    expect(opening()).toBe(true);
-    // Drawn again on the way back from the To-dos view: nothing opened it (backlog item 547).
+    expect(shown()).toBe(true);
     await press(card, '.view-switcher-segment[data-view="todos"]');
+    expect(shown()).toBe(false);
     await press(card, '.view-switcher-segment[data-view="month"]');
-    expect(opening()).toBe(false);
-    // Opened, then the card leaves the page and comes back: drawn as it was.
-    await press(card, '.todos-button');
-    await press(card, '.todos-button');
-    expect(opening()).toBe(true);
+    expect(shown()).toBe(true);
     card.remove();
     await settle([card]);
     document.body.appendChild(card);
     await settle([card]);
-    expect(opening()).toBe(false);
-  });
-
-  it('animates the sidebar only as a viewer opens it, and not at all under reduced motion', () => {
-    const animated = declarations(todoStyles(css).cssText)
-      .filter((each) => each.property === 'animation')
-      .flatMap((each) =>
-        each.selectors
-          .filter((selector) => /\.todo-sb(?![\w-])/.test(selector))
-          .map((selector) => `${each.at.join(' ')} | ${selector} | ${each.value}`),
-      );
-    expect(animated).toEqual([
-      ' | .todo-sidebar.opening > .todo-sb | todo-sb-in 120ms ease-out',
-      '@media (prefers-reduced-motion: reduce) | .todo-sidebar.opening > .todo-sb | none',
-    ]);
+    expect(shown()).toBe(true);
   });
 
   it('draws its blocks as it last measured them when it is made again, never unseen', async () => {

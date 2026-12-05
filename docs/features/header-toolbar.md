@@ -191,6 +191,9 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
   browser, never in the configuration. A change to the card's configuration returns every device
   to `view`, and the [reset button](#resetting-the-card) returns one.
+- **Horizontal buttons give the change a direction.** The new layout slides in from the side of
+  the button you chose. That direction reverses in right-to-left layouts. A choice from the
+  collapsed menu still fades in, and neither transition plays when the system asks for less motion.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see
@@ -232,9 +235,8 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   any width.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
-- **The new layout fades in,** as the To-dos view does, and so does what the
-  [reset button](#resetting-the-card) brings back. With reduced motion turned on in the device's
-  settings, it appears at once.
+- **Reset fades the restored view in place,** without a slide. With reduced motion turned on
+  in the device's settings, it appears at once.
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the

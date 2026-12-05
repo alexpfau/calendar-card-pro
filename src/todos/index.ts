@@ -106,7 +106,7 @@ export function install(kit: TodoKit): TodoRuntime {
     const view = views.get(host);
     if (view) view.handoff(destination, anchor);
     else handedTo.set(host, { destination, anchor });
-    host.openTodos(destination);
+    host.openTodos(destination, true);
   };
 
   const attachStyles = (root: ShadowRoot | Document) => {
@@ -251,10 +251,9 @@ export function install(kit: TodoKit): TodoRuntime {
     add(host, anchor) {
       views.get(host)?.add(anchor);
     },
-    motion(host, change) {
+    slideLeft(host) {
       if (!onPage(host)) return;
-      if (change === 'left') slideOf(host).left();
-      else slideOf(host).body();
+      slideOf(host).left();
     },
     sharedAdd(host, press) {
       return onPage(host) ? sharedAdd(sessionOf(host), press) : undefined;
