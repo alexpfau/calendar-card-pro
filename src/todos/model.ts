@@ -352,6 +352,18 @@ export function openRows(list: ListModel, kept: Kept): RowModel[] {
 }
 
 /**
+ * When a completed row was completed, where the provider says: a row reopened here keeps the
+ * time it had when pressed, which its write clears.
+ *
+ * @param row - The row
+ * @param kept - Rows kept in place
+ * @returns Epoch milliseconds, or undefined
+ */
+export function completedAt(row: RowModel, kept: Kept): number | undefined {
+  return kept.has(row.key) ? kept.get(row.key)!.completedAt : row.item.completedAt;
+}
+
+/**
  * A list's completed rows (spec §7.6): those with a known completion time first, newest first,
  * then the rest in provider order. A row checked elsewhere and kept there is left out, so nothing
  * shows twice; one reopened here and kept stays.
@@ -361,9 +373,7 @@ export function openRows(list: ListModel, kept: Kept): RowModel[] {
  * @returns The rows
  */
 export function completedRows(list: ListModel, kept: Kept): RowModel[] {
-  // A row reopened here keeps the completion time it had when pressed, which its write clears.
-  const at = (row: RowModel) =>
-    (kept.has(row.key) ? kept.get(row.key)!.completedAt : row.item.completedAt) ?? -Infinity;
+  const at = (row: RowModel) => completedAt(row, kept) ?? -Infinity;
   return list.rows
     .filter((row) => {
       const side = kept.get(row.key)?.side;

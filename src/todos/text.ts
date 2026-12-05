@@ -160,13 +160,13 @@ export function shortDate(day: Date, language: string, now: number): string {
 }
 
 /**
- * "Today" or "Tomorrow" in the card's language, capitalized as it stands alone.
+ * "Yesterday", "Today" or "Tomorrow" in the card's language, capitalized as it stands alone.
  *
  * @param language - The card's language
- * @param days - 0 for today, 1 for tomorrow
+ * @param days - −1 for yesterday, 0 for today, 1 for tomorrow
  * @returns The word
  */
-export function relativeDay(language: string, days: 0 | 1): string {
+export function relativeDay(language: string, days: -1 | 0 | 1): string {
   let made = relatives.get(language);
   if (!made) {
     try {
@@ -393,19 +393,107 @@ export function completedText(at: number, clock: Clock): string {
 }
 
 /**
- * A Scheduled group's heading (spec §7.4): Today and Tomorrow, a weekday's name through six days
- * ahead, then its date through thirteen, and beyond that its month, with the year outside the
- * current one.
+ * A day's key in Scheduled's and Completed's groups: `day:YYYY-MM-DD`.
  *
- * @param key - The group's key: `day:YYYY-MM-DD` or `month:YYYY-MM`
+ * @param day - The day
+ * @returns The key
+ */
+export function dayKey(day: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `day:${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+/** The day a `day:YYYY-MM-DD` key names, at noon. */
+function keyDay(key: string): Date {
+  const [y, m, d] = key.slice(4).split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/**
+ * The section a day falls in, seen from today, ahead for Scheduled or back for Completed beyond its
+ * thirty days (backlog item 720): a section of its own through six days away; then the rest of this month, where the
+ * week has not left it; then a section per month, through next year ahead or since last year
+ * back; and a section per year beyond. A week that runs into the next month leaves no "rest":
+ * its later days go under that month.
+ *
+ * @param day - The day
+ * @param now - The moment
+ * @param back - Whether it is counted back from today, as a completion is
+ * @returns `day:YYYY-MM-DD`, `rest:YYYY-MM`, `month:YYYY-MM` or `year:YYYY`
+ */
+function sectionOf(day: Date, now: number, back: boolean): string {
+  const away = Math.max(0, back ? -daysFrom(day, now) : daysFrom(day, now));
+  if (away <= 6) return dayKey(day);
+  const today = new Date(now);
+  const month = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  if (day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth()) {
+    return `rest:${month}`;
+  }
+  const years = Math.abs(day.getFullYear() - today.getFullYear());
+  return years <= 1 ? `month:${month}` : `year:${day.getFullYear()}`;
+}
+
+/**
+ * The section of Scheduled a dated due falls in (spec §7.4, backlog item 720): Overdue for an
+ * earlier day, as the To-dos view's Today heads them (backlog item 559), a time passed today
+ * staying in today's; then {@link sectionOf}'s, looking ahead.
+ *
+ * @param due - A dated due
+ * @param now - The moment
+ * @returns `overdue`, or a section's key
+ */
+export function scheduledSection(due: Due, now: number): string {
+  const day = dueDay(due)!;
+  return daysFrom(day, now) < 0 ? 'overdue' : sectionOf(day, now, false);
+}
+
+/**
+ * The section of Completed a completion time falls in (backlog item 720), as Reminders sections
+ * its Completed: today's own; Previous 7 Days, one to seven days back; Previous 30 Days, eight to
+ * thirty, so the two never share a day; then {@link sectionOf}'s months and years, looking back.
+ * A time ahead of the device's clock counts as today.
+ *
+ * @param at - When it was completed, epoch milliseconds
+ * @param now - The moment
+ * @returns `day:YYYY-MM-DD` for today, `previous7`, `previous30`, `month:YYYY-MM` or `year:YYYY`
+ */
+export function completedSection(at: number, now: number): string {
+  const when = new Date(Math.min(at, now));
+  const day = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 12);
+  const back = -daysFrom(day, now);
+  if (back <= 0) return dayKey(day);
+  if (back <= 7) return 'previous7';
+  if (back <= 30) return 'previous30';
+  return sectionOf(day, now, true);
+}
+
+/**
+ * A completion time's day key, a time ahead of the device's clock read as today's.
+ *
+ * @param at - Epoch milliseconds
+ * @param now - The moment
+ * @returns `day:YYYY-MM-DD`
+ */
+export function completedDay(at: number, now: number): string {
+  return dayKey(new Date(Math.min(at, now)));
+}
+
+/**
+ * A section's heading, but a "rest" section's, whose words are the caller's: a day's name, Today,
+ * Tomorrow or Yesterday where Intl has one, else its weekday; a month's, with its year outside the
+ * current one; a year's.
+ *
+ * @param key - `day:YYYY-MM-DD`, `month:YYYY-MM` or `year:YYYY`
  * @param clock - The card's language and moment
  * @returns The heading
  */
-export function scheduledHeading(key: string, clock: Clock): string {
-  const [kind, value] = key.split(':');
-  const [y, m, d] = value.split('-').map(Number);
+export function sectionHeading(key: string, clock: Clock): string {
   const { language, now } = clock;
-  if (kind === 'month') {
+  if (key.startsWith('year:')) {
+    return format(language, { year: 'numeric' }).format(Date.UTC(Number(key.slice(5)), 0, 1, 12));
+  }
+  if (key.startsWith('month:')) {
+    const [y, m] = key.slice(6).split('-').map(Number);
     const thisYear = y === new Date(now).getFullYear();
     return upperFirst(
       format(language, { month: 'long', ...(!thisYear && { year: 'numeric' }) }).format(
@@ -414,37 +502,38 @@ export function scheduledHeading(key: string, clock: Clock): string {
       language,
     );
   }
-  const day = new Date(y, m - 1, d, 12);
+  const day = keyDay(key);
   const days = daysFrom(day, now);
-  if (days <= 0) return relativeDay(language, 0);
-  if (days === 1) return relativeDay(language, 1);
-  return upperFirst(
-    format(
-      language,
-      days <= 6 ? { weekday: 'long' } : { weekday: 'long', month: 'long', day: 'numeric' },
-    ).format(calendarDay(day)),
-    language,
-  );
+  if (days >= -1 && days <= 1) return relativeDay(language, days as -1 | 0 | 1);
+  return upperFirst(format(language, { weekday: 'long' }).format(calendarDay(day)), language);
 }
 
 /**
- * The key of the Scheduled group a dated due falls in (spec §7.4): Overdue for an earlier day, as
- * the To-dos view's Today heads them (backlog item 559); its day from today through thirteen days
- * ahead, a time passed today in today's; and its month beyond that.
+ * The date beside a near day's heading, in quieter type: "Dec 7", "7. Dez.".
  *
- * @param due - A dated due
- * @param now - The moment
- * @returns `overdue`, `day:YYYY-MM-DD` or `month:YYYY-MM`
+ * @param key - `day:YYYY-MM-DD`
+ * @param language - The card's language
+ * @returns The date
  */
-export function scheduledGroup(due: Due, now: number): string {
-  const day = dueDay(due)!;
-  const days = daysFrom(day, now);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  if (days < 0) return 'overdue';
-  if (days <= 13) {
-    return `day:${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-  }
-  return `month:${day.getFullYear()}-${pad(day.getMonth() + 1)}`;
+export function headingDate(key: string, language: string): string {
+  return format(language, { month: 'short', day: 'numeric' }).format(calendarDay(keyDay(key)));
+}
+
+/**
+ * A day's small heading inside a longer section: "Wed, Dec 16", "Mi., 16. Dez.", its year left to
+ * the section's heading.
+ *
+ * @param key - `day:YYYY-MM-DD`
+ * @param language - The card's language
+ * @returns The heading
+ */
+export function dayHeading(key: string, language: string): string {
+  return upperFirst(
+    format(language, { weekday: 'short', month: 'short', day: 'numeric' }).format(
+      calendarDay(keyDay(key)),
+    ),
+    language,
+  );
 }
 
 /**

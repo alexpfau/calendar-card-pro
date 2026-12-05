@@ -26,6 +26,7 @@ export const TODO_DEFAULTS = {
   todo_lists: undefined,
   todos: {
     show_completed: true,
+    show_notes: true,
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 1,

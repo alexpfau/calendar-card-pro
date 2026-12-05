@@ -447,6 +447,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ bdi.todo-overdue-word',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
+        // Its notes (backlog item 720), the row's part as its title is.
+        '.todo-row[data-key] ⊃ span.todo-notes',
         '.todo-row[data-key] ⊃ span.todo-title',
         // A row's (i), which a pointer meets only on the row it opens (backlog item 502).
         '.todo-row[data-key] ⊃ svg.todo-icon',

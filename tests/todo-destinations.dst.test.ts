@@ -28,7 +28,16 @@ import {
   todayRows,
 } from '../src/todos/model';
 import type { TodoItem } from '../src/todos/store';
-import { type Clock, dueText, scheduledGroup, scheduledHeading } from '../src/todos/text';
+import {
+  type Clock,
+  completedDay,
+  completedSection,
+  dayHeading,
+  dueText,
+  headingDate,
+  scheduledSection,
+  sectionHeading,
+} from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
 import { formatTime } from '../src/utils/format';
 
@@ -156,29 +165,85 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
       ['its last minute', lastMinute(date)],
     ] as const;
 
-    it.each(moments)('groups Scheduled by day through 13 days, then by month, at %s', (_, now) => {
-      const group = (days: number, time = '') =>
-        scheduledGroup(parseDue(`${plusDays(date, days)}${time}`), now);
-      expect(group(0)).toBe(`day:${date}`);
-      expect(group(1)).toBe(`day:${plusDays(date, 1)}`);
-      expect(group(13)).toBe(`day:${plusDays(date, 13)}`);
-      expect(group(14)).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
-      expect(group(13, 'T23:30')).toBe(`day:${plusDays(date, 13)}`);
-      expect(group(14, 'T00:30')).toBe(`month:${plusDays(date, 14).slice(0, 7)}`);
-      // An earlier day's sit under Overdue, wherever their own day was (backlog item 559); one
-      // timed earlier today stays in today's group.
-      expect(group(-3)).toBe('overdue');
-      expect(group(-1, 'T23:30')).toBe('overdue');
-      expect(group(0, 'T00:00')).toBe(`day:${date}`);
-    });
+    /** The section a civil date `days` away falls in, from today's date alone (backlog item 720). */
+    const section = (days: number) => {
+      const day = plusDays(date, days);
+      const away = Math.abs(days);
+      if (away <= 6) return `day:${day}`;
+      if (day.slice(0, 7) === date.slice(0, 7)) return `rest:${day.slice(0, 7)}`;
+      const years = Math.abs(Number(day.slice(0, 4)) - Number(date.slice(0, 4)));
+      return years <= 1 ? `month:${day.slice(0, 7)}` : `year:${day.slice(0, 4)}`;
+    };
 
-    it.each(moments)('heads Scheduled’s groups by their distance from today, at %s', (_, now) => {
+    it.each(moments)(
+      'sections Scheduled by day through six days, then by month and year, at %s',
+      (_, now) => {
+        const group = (days: number, time = '') =>
+          scheduledSection(parseDue(`${plusDays(date, days)}${time}`), now);
+        for (const days of [0, 1, 6, 7, 13, 14, 40, 400, 800])
+          expect(group(days)).toBe(section(days));
+        expect(group(6, 'T23:30')).toBe(section(6));
+        expect(group(7, 'T00:30')).toBe(section(7));
+        // An earlier day's sit under Overdue, wherever their own day was (backlog item 559); one
+        // timed earlier today stays in today's section.
+        expect(group(-3)).toBe('overdue');
+        expect(group(-1, 'T23:30')).toBe('overdue');
+        expect(group(0, 'T00:00')).toBe(`day:${date}`);
+      },
+    );
+
+    /**
+     * Completed's section a civil date `days` back falls in, from today's date alone, as Reminders
+     * sections it: today's own, Previous 7 Days, Previous 30 Days, then months and years.
+     */
+    const back = (days: number) => {
+      if (days <= 0) return `day:${date}`;
+      if (days <= 7) return 'previous7';
+      if (days <= 30) return 'previous30';
+      const day = plusDays(date, -days);
+      const years = Number(date.slice(0, 4)) - Number(day.slice(0, 4));
+      return years <= 1 ? `month:${day.slice(0, 7)}` : `year:${day.slice(0, 4)}`;
+    };
+
+    it.each(moments)(
+      'sections Completed today, then by 7 and 30 days back, then by month and year, at %s',
+      (_, now) => {
+        // A completion at local noon of a day some days back, and at that day's first moment and
+        // last minute: across each zone's clock change, a count in 24-hour spans moves a day over
+        // the 7/8 or the 30/31 line.
+        const noon = (days: number) => firstMoment(plusDays(date, -days)) + 12 * 3_600_000;
+        for (const days of [0, 1, 7, 8, 30, 31, 40, 400, 800]) {
+          expect(completedSection(noon(days), now)).toBe(back(days));
+          expect(completedSection(firstMoment(plusDays(date, -days)), now)).toBe(back(days));
+          expect(completedSection(lastMinute(plusDays(date, -days)), now)).toBe(back(days));
+          expect(completedDay(noon(days), now)).toBe(`day:${plusDays(date, -days)}`);
+        }
+        // A time ahead of the device's clock counts as today.
+        expect(completedSection(now + 86_400_000, now)).toBe(`day:${date}`);
+        expect(completedDay(now + 86_400_000, now)).toBe(`day:${date}`);
+      },
+    );
+
+    it.each(moments)('heads the sections by their distance from today, at %s', (_, now) => {
       const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
-      const heading = (days: number) => scheduledHeading(`day:${plusDays(date, days)}`, clock);
+      const heading = (days: number) => sectionHeading(`day:${plusDays(date, days)}`, clock);
       expect(heading(0)).toBe('Today');
       expect(heading(1)).toBe('Tomorrow');
-      for (const days of [2, 6]) expect(heading(days)).toBe(names(plusDays(date, days)).weekday);
-      for (const days of [7, 13]) expect(heading(days)).toBe(names(plusDays(date, days)).long);
+      expect(heading(-1)).toBe('Yesterday');
+      for (const days of [2, 6, -2, -6]) {
+        expect(heading(days)).toBe(names(plusDays(date, days)).weekday);
+      }
+      for (const days of [0, 3, 9]) {
+        const day = plusDays(date, days);
+        expect(headingDate(`day:${day}`, 'en')).toBe(names(day).monthDay);
+        expect(dayHeading(`day:${day}`, 'en')).toBe(
+          `${names(day).abbreviated}, ${names(day).monthDay}`,
+        );
+      }
+      const year = Number(date.slice(0, 4));
+      expect(sectionHeading(`month:${year}-12`, clock)).toBe('December');
+      expect(sectionHeading(`month:${year + 1}-01`, clock)).toBe(`January ${year + 1}`);
+      expect(sectionHeading(`year:${year + 2}`, clock)).toBe(String(year + 2));
     });
 
     it.each(moments)('splits Today into overdue and due today, at %s', (_, now) => {

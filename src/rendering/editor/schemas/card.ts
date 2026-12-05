@@ -137,6 +137,8 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                   bool('show_completed'),
                 ]
               : []),
+            // A to-do's notes in the To-dos view, which a card with lists alone draws too.
+            bool('show_notes'),
             // The sidebar's text and spacing, and the To-dos view's list rail's, which a card with
             // lists alone draws too; a to-do's own title and its row are the sidebar's alone.
             select(

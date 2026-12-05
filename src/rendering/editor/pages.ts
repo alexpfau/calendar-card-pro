@@ -841,7 +841,11 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Under Full Size Only, the line leading to what full size opens with.
         key: 'heading.todos_view',
         extras: ['todos-full-size-link'],
-        fields: [['card:todos.view_in', A]],
+        // Then what the view draws of a to-do, its notes (backlog item 720), which most cards keep.
+        fields: [
+          ['card:todos.view_in', A],
+          ['card:todos.show_notes', A],
+        ],
       },
       {
         // How the sidebar and the rail look (backlog item 605): the density that sets every size,

@@ -209,6 +209,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['finished', 'checked'],
     todos: true,
   },
+  'todos.show_notes.aliases': {
+    field: 'show_notes',
+    scope: 'card',
+    queries: ['description', 'details'],
+    todos: true,
+  },
   'todos.allow_edit.aliases': {
     field: 'allow_edit',
     scope: 'card',
