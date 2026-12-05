@@ -1302,7 +1302,7 @@
   "time_grid.show_now_line": "현재 시각 표시선",
   "time_grid.show_now_line.helper": "현재 시각이 표시된 시간 범위를 벗어나면 숨겨집니다.",
   "time_grid.allday_band_max_rows": "종일 이벤트 최대 행 수",
-  "time_grid.allday_band_max_rows.helper": "행 수보다 배너가 많은 날은 마지막 행이 “+N개 더”로 바뀝니다.",
+  "time_grid.allday_band_max_rows.helper": "하루의 배너가 모두 들어가지 않으면 마지막 행에 “+N개 더”가 표시됩니다.",
   "time_grid.overlap_layout": "배치",
   "time_grid.overlap_layout.helper": "‘겹쳐 표시’는 더 긴 이벤트 안에서 시작하는 이벤트를 그 위에 겹쳐 그리고, ‘나란히 표시’는 열을 나눕니다.",
   "time_grid.overlap_layout.option.cascade.label": "겹쳐 표시",

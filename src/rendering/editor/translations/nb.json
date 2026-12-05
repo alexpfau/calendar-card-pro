@@ -817,7 +817,7 @@
   "time_grid.show_now_line": "Nå-linje",
   "time_grid.show_now_line.helper": "Skjules når klokken er utenfor timene som vises.",
   "time_grid.allday_band_max_rows": "Flest heldagsrader",
-  "time_grid.allday_band_max_rows.helper": "Har en dag flere bannere enn rader, blir siste rad til «+N til».",
+  "time_grid.allday_band_max_rows.helper": "Hvis ikke alle bannerne for en dag får plass, viser siste rad «+N til».",
   "time_grid.overlap_layout": "Plassering",
   "time_grid.overlap_layout.helper": "«Stablet» tegner en hendelse over en lengre hendelse den starter inni; «Side ved side» deler kolonnen.",
   "time_grid.overlap_layout.option.cascade.label": "Stablet",

@@ -815,7 +815,7 @@
   "time_grid.show_now_line": "Pašreizējā laika līnija",
   "time_grid.show_now_line.helper": "Tiek paslēpta, ja pašreizējais laiks ir ārpus rādītajām stundām.",
   "time_grid.allday_band_max_rows": "Visvairāk visas dienas rindu",
-  "time_grid.allday_band_max_rows.helper": "Ja dienā ir vairāk baneru nekā rindu, pēdējā rinda kļūst par „Vēl +N“.",
+  "time_grid.allday_band_max_rows.helper": "Ja ne visi dienas banerji ietilpst, pēdējā rindā tiek rādīts „Vēl +N“.",
   "time_grid.overlap_layout": "Izvietojums",
   "time_grid.overlap_layout.helper": "„Sakrauti“ attēlo notikumu pāri garākam notikumam, kurā tas sākas; „Blakus“ sadala kolonnu.",
   "time_grid.overlap_layout.option.cascade.label": "Sakrauti",

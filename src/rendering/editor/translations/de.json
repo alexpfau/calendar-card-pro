@@ -817,7 +817,7 @@
   "time_grid.show_now_line": "Jetzt-Linie",
   "time_grid.show_now_line.helper": "Wird ausgeblendet, wenn die aktuelle Uhrzeit außerhalb der angezeigten Stunden liegt.",
   "time_grid.allday_band_max_rows": "Maximale Ganztagszeilen",
-  "time_grid.allday_band_max_rows.helper": "Hat ein Tag mehr Banner als Zeilen, wird die letzte Zeile zu „+N mehr“.",
+  "time_grid.allday_band_max_rows.helper": "Passen nicht alle Banner eines Tages hinein, zeigt die letzte Zeile „+N mehr“.",
   "time_grid.overlap_layout": "Anordnung",
   "time_grid.overlap_layout.helper": "„Gestapelt“ zeichnet einen Termin über einen längeren, in dem er beginnt; „Nebeneinander“ teilt die Spalte auf.",
   "time_grid.overlap_layout.option.cascade.label": "Gestapelt",

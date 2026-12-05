@@ -38,11 +38,12 @@ in the List and Columns views already did. Both used to show the title alone. A 
 
 ### The All-Day Band Gives Its Last Row to "+N More"
 
-When a day has more banners than [`allday_band_max_rows`](/features/grid-view#all-day-events)
-allows, v6.2 dropped the ones past the cap and drew nothing for them. Now the last row of that
+When the banners of a day do not all fit within [`allday_band_max_rows`](/features/grid-view#all-day-events)
+rows, v6.2 dropped the ones past the cap and drew nothing for them. Now the last row of that
 day shows "+N more", counting the banners it cannot show, and a press on it opens the
-day's panel. That row holds no banner of its own, so a day with more banners than rows now shows
-one banner fewer. A day that only fills its rows keeps every banner. Raise the option to give the banners their rows back:
+day's panel. That row holds no banner of its own, so a day with "+N more" has one banner row
+fewer than in v6.2. A banner is drawn only where every day it spans has room for it, so a long banner that
+does not fit on one of its days is counted on each of them. Raise the option to give the banners their rows back:
 
 ```yaml
 time_grid:
@@ -73,9 +74,10 @@ the day. v6.2 closed the panel first.
 ### A Press in the Narrow Month's Day List Is Stricter
 
 On the narrow Month, a press on the day's name over its list runs
-[`day_tap_action`](/features/month-view#the-narrow-month), `add-event` included. A press between
+[`day_tap_action`](/features/month-view#the-narrow-month), `add-event` included. Where that day action is active, a press between
 or under the list's rows, on a day that has rows, runs nothing, not even the card's `tap_action`,
-so a tap that just misses a row never starts a new event or leaves the page. A day with no rows
+so a tap that just misses a row never starts a new event or leaves the page. Where the day action
+runs nothing, such a press is the card's `tap_action`, as anywhere off the days. A day with no rows
 still runs `day_tap_action`, and a tap on a day only selects it.
 
 ### Countdowns Move Whole in Columns
@@ -94,14 +96,14 @@ on in the device's settings, the layout changes without moving.
 
 The event popover drew its accent, in Save, links and focus rings, in a fixed blue. It now follows
 your theme's `--primary-color`, darkened or lightened only as far as text and rings need to read
-on the glass. The search panel's accent follows it the same way. See [Colors From Your Theme](/features/theming#colors-from-your-theme).
+on the glass. Browsers that cannot clamp it that way mix it toward black or white, or fall back to
+the panel's text color. The search panel's accent follows it the same way. See [Colors From Your Theme](/features/theming#colors-from-your-theme).
 
 ### Going Back to v6.2
 
 v7 saves no new `config_version` and renames no option, so the YAML of a card stays valid for
 v6.2. Options v6.2 does not read stay in it, unused: v6.2 draws no to-do lists and has no
-`minute_step`. A card with calendars and `view: todos` draws as a list there, with a warning in
-the browser console, and a card built only on to-do lists, with no calendars, shows v6.2's error
+`minute_step`. A card with calendars and `view: todos` draws as a list there, and a card built only on to-do lists, with no calendars, shows v6.2's error
 for a missing calendar.
 
 To install v6.2.0:
@@ -313,8 +315,8 @@ need attention.
        show_high_temp: true
    ```
 
-   The leftover `weather_entity` and layout `weather:` lines cause only a console warning in
-   v5.3, and v6 reads its own again if you come back.
+   v5.3 ignores the leftover `weather_entity` and layout `weather:` lines, and v6 reads its own
+   again if you come back.
 
 3. **The card loses its height.** v5.3 ignores `card_height` and `card_max_height`, so the card
    grows with its events again. When v6's editor sets **Card Height** to Fixed or Maximum, it
