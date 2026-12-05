@@ -39,7 +39,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { ringClicked, ringDown } from './ring';
+import { ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import { shownLists, todayBlocks } from './sidebar-model';
@@ -948,9 +948,11 @@ export function createCalendar(
    * run an event's calendar label takes. One binding, so a line without a label keeps its markup.
    */
   const leadOf = (session: Session, todo: DayTodo, overdue: boolean) => {
-    const bang = overdue ? html`<span class="todo-line-bang" aria-hidden="true">!</span>` : nothing;
+    const mark = overdue
+      ? svg`<svg class="todo-line-bang" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON_OVERDUE}></path></svg>`
+      : nothing;
     const label = session.label(todo.list);
-    return label === nothing ? bang : html`${bang}<span class="month-line-label">${label}</span>`;
+    return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
   };
 
   /** The tracks a day's events hold, a line set larger holding each of its own. */
@@ -1103,7 +1105,9 @@ export function createCalendar(
           aria-label=${denseName(session, todo)}
           data-todo-day=${day.key}
           data-key=${todo.row.key}
-          @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+          @pointerdown=${ringDown}
+          @pointermove=${ringHover}
+          @pointerleave=${ringHover}
           @keydown=${activateOnKey}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();

@@ -1106,6 +1106,21 @@ function renderCloseButton(button: CloseButton): TemplateResult {
  * @returns The icon
  */
 function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
+  if (view === 'todos') {
+    return html`<svg
+      class="view-switcher-icon"
+      viewBox=${TODOS_PICTOGRAM.viewBox}
+      fill="none"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d=${TODOS_PICTOGRAM.path} stroke-width="1.5"></path>
+      <circle cx="5" cy="10.5" r="2.5" stroke-width="1.3"></circle>
+    </svg>`;
+  }
   return html`<svg
     class="view-switcher-icon"
     viewBox=${VIEW_PICTOGRAM_VIEWBOX}
@@ -1113,7 +1128,7 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
     focusable="false"
   >
     <g fill="currentColor">
-      ${(view === 'todos' ? TODOS_PICTOGRAM : VIEW_PICTOGRAMS[view]).map(
+      ${VIEW_PICTOGRAMS[view].map(
         ([x, y, width, height, rx, opacity]) =>
           svg`<rect x=${x} y=${y} width=${width} height=${height} rx=${rx} opacity=${opacity ?? nothing}></rect>`,
       )}

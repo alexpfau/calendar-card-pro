@@ -11,7 +11,7 @@
  * Assistant's own (`hass.localize`), so it needs no translation of its own.
  */
 
-import { mdiMapMarkerOutline } from '@mdi/js';
+import { mdiChevronLeft, mdiClose, mdiMapMarkerOutline } from '@mdi/js';
 import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
@@ -91,6 +91,7 @@ const T = {
   edit: ['ui.common.edit', 'Edit'],
   cancel: ['ui.common.cancel', 'Cancel'],
   close: ['ui.common.close', 'Close'],
+  back: ['ui.common.back', 'Back'],
 } as const;
 
 type StringKey = keyof typeof T;
@@ -710,7 +711,7 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   /**
-   * Keeps Close or Edit Description where the keyboard revealed it, for the press under way. It
+   * Keeps an Add form's Close or Edit Description where the keyboard revealed it for the press. It
    * takes its room only while it has the keyboard's focus (`.reveal` in popover-shell.ts), and a
    * mouse's press moves the focus as it goes down: whatever was under it moved up by its height
    * before the press came up, the browser looked again for what was pressed and found the panel,
@@ -1176,9 +1177,13 @@ export class EventPopover extends Shell.PopoverShell {
           >
             ${titleText || this._t('summary')}
           </h2>
-          <button class="btn reveal" @click=${() => this._requestClose('discard')}>
-            ${this._t('close')}
-          </button>
+          ${
+            params.mode === 'new'
+              ? html`<button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                  ${this._t('close')}
+                </button>`
+              : this._renderDetailsExit(params)
+          }
           <div class="group">
             <span class="bar"></span>
             <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
@@ -1224,11 +1229,30 @@ export class EventPopover extends Shell.PopoverShell {
           class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
           style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
         >
-          ${Shell.renderGrabber(this._sheet)}${session.render(this._closer())}
+          ${Shell.renderGrabber(this._sheet)}${
+            session.carry ? nothing : this._renderDetailsExit(params)
+          }${session.render(this._closer())}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
     `;
+  }
+
+  private _renderDetailsExit(params: Model.PopoverParams): TemplateResult {
+    const back = !!params.attach || params.todoAboveDay === true;
+    const label = this._t(back ? 'back' : 'close');
+    return html`<button
+      type="button"
+      class=${back ? 'btn details-exit details-back' : 'btn details-exit'}
+      aria-label=${label}
+      title=${label}
+      @click=${() => this._requestClose('discard')}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d=${back ? mdiChevronLeft : mdiClose}></path>
+      </svg>
+      ${back ? label : nothing}
+    </button>`;
   }
 
   /**
@@ -2030,6 +2054,31 @@ export class EventPopover extends Shell.PopoverShell {
        stays here rather than in it. */
     .panel > * {
       flex-shrink: 0;
+    }
+    .btn.details-exit {
+      align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 28px;
+      min-block-size: 28px;
+      padding: 0;
+      border-radius: 50%;
+    }
+    .btn.details-back {
+      align-self: flex-start;
+      inline-size: auto;
+      padding-inline: 5px 10px;
+      gap: 2px;
+      border-radius: 14px;
+    }
+    .details-exit svg {
+      inline-size: 16px;
+      block-size: 16px;
+      fill: currentColor;
+    }
+    .details-back:dir(rtl) svg {
+      transform: scaleX(-1);
     }
     .title {
       font-size: 21px;

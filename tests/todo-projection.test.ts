@@ -1473,15 +1473,17 @@ describe('a calendar to-do that leaves', () => {
     await play(card);
     const shell = document.body.querySelector<HTMLElement>(EVENT_POPOVER_TAG)!;
     expect(shell.shadowRoot!.querySelector('dialog')?.open).toBe(true);
+    const back = shell.shadowRoot!.querySelector<HTMLButtonElement>('.details-exit')!;
+    expect(back.textContent?.trim()).toBe('Back');
+    expect(back.getAttribute('aria-label')).toBe('Back');
     await push(
       card,
       CHORES,
       BUSY.filter((item) => (item as { uid: string }).uid !== 'c5'),
     );
-    shell
-      .shadowRoot!.querySelector('dialog')!
-      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    back.click();
     await play(card, 500);
+    expect(panel.shadowRoot!.querySelector('dialog')?.open).toBe(true);
     const active = panel.shadowRoot!.activeElement as HTMLElement | null;
     expect(text(active?.querySelector('.todo-title'))).toBe('Errand 1');
   });
@@ -2092,6 +2094,34 @@ describe('a press on a wide month line', () => {
       expect(sent()).toEqual([]);
     },
   );
+
+  it('previews the ring action only for a mouse over the actionable hit area', async () => {
+    const { card, line, sent, shown } = await setUp();
+    const target = line();
+    const pointer = (type: string, pointerType: string, clientX: number) =>
+      target.dispatchEvent(new PointerEvent(type, { pointerType, clientX, bubbles: true }));
+    const hover = () => target.hasAttribute('data-ring-hover');
+
+    pointer('pointermove', 'mouse', ON_RING.x);
+    expect(hover()).toBe(true);
+    pointer('pointermove', 'mouse', ON_TITLE.x);
+    expect(hover()).toBe(false);
+    pointer('pointermove', 'mouse', ON_RING.x);
+    pointer('pointerleave', 'mouse', ON_RING.x);
+    expect(hover()).toBe(false);
+    for (const kind of ['touch', 'pen'] as const) {
+      pointer('pointermove', kind, ON_RING.x);
+      expect(hover()).toBe(false);
+      pointer('pointermove', 'mouse', ON_RING.x);
+      expect(hover()).toBe(true);
+      pressLine(target, kind, ON_RING);
+      expect(hover()).toBe(false);
+      await play(card);
+      document.body.querySelector(EVENT_POPOVER_TAG)?.remove();
+    }
+    expect(shown).toEqual([EVENT_POPOVER_TAG, EVENT_POPOVER_TAG]);
+    expect(sent()).toEqual([]);
+  });
 
   it('checks it off from a mouse on its ring, sent once the cancel window ends', async () => {
     const { card, line, sent, shown } = await setUp();
@@ -4410,32 +4440,6 @@ describe('what the to-do stylesheet keeps', () => {
       (element) => element.style.getPropertyValue('--calendar-card-title-max-lines') === '2',
     );
     expect(writer?.contains(title)).toBe(true);
-  });
-
-  it('shows a mouse over an open ring the dot it will draw, on a marker too, and no finger', () => {
-    const color = 'var(--calendar-card-todo-ring, var(--secondary-text-color))';
-    expect(
-      rules().filter((rule) => rule.selector.includes('.todo-line-ring:not(.done):hover')),
-    ).toEqual([
-      {
-        at: '@media (hover: hover) and (pointer: fine)',
-        selector: '.todo-checkable > .todo-line-ring:not(.done):hover',
-        declarations: [
-          `background: radial-gradient( circle, color-mix( in srgb, ${color} 50%, transparent ) 0 30%, transparent 32% )`,
-        ],
-      },
-    ]);
-    // A marker's target is drawn over it (::before): its ring is lifted over that, or a mouse over
-    // the ring is over the target, and the hover never reaches the ring.
-    expect(
-      rules().filter((rule) => rule.selector === '.todo-grid-marker > .todo-line-ring'),
-    ).toEqual([
-      {
-        at: '',
-        selector: '.todo-grid-marker > .todo-line-ring',
-        declarations: ['position: relative'],
-      },
-    ]);
   });
 
   it('starts a wide month’s mark after the week number it shares a cell with, short of the date', () => {

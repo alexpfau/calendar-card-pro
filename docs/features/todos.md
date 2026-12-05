@@ -801,17 +801,22 @@ the card it came from would open on, and what you add with there is not remember
 ## ✅ Checking Off & Editing
 
 Press a to-do's circle to check it off, and press it again within 3 seconds to take that back:
-only then is it sent to Home Assistant. A checked to-do stays where it is until the list has been
+only then is it sent to Home Assistant. A completed to-do has a check inside its circle; an overdue
+mark is a bullseye. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
 rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
+- On a dense Month or Grid line you can check off, the circle previews a check when you point at it with a mouse.
+  Click the circle to check off the to-do. A tap with a finger or pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
   place: beside the to-do's whole row, its circle included, in the sidebar, a peek, the To-dos
   view, the Day Panel and every layout but List; in List beside the end of its title, or beside its
   whole row where List's events are tinted. In a wide month, **Enter** or **Space** opens a
   focused to-do's details or the panel for a focused overdue entry or mark.
+- Use **×** to close Details, or **Back** to return to the Day Panel when you opened Details
+  from there. Unsaved changes are discarded.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.
