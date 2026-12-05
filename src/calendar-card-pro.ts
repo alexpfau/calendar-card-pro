@@ -14266,16 +14266,18 @@ class CalendarCardPro extends LitElement {
     // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
     // (backlog item 563).
     const links = new Map<string, string>();
+    // The overlay's lists are its opener's, links included, once the frame carries them: its own
+    // `todo_lists` is the opener's with the `overlay:` block's on top, which reaches nothing else.
+    const entries: readonly unknown[] =
+      this.overlayFrame?.todos?.lists ?? [this.config.todo_lists].flat();
     const lists = ids
       .filter((id) => listIds.has(id))
       .map((id) => {
-        const first = [this.config.todo_lists]
-          .flat()
-          .find(
-            (item) =>
-              (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
-              id,
-          );
+        const first = entries.find(
+          (item) =>
+            (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
+            id,
+        );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
         const link = written(entry.link_calendar);

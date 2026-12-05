@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import '../src/calendar-card-pro';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import * as OverlayConfig from '../src/config/overlay';
+import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 
@@ -345,5 +347,52 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect($(card, '.legend-chips')).toBeNull();
     expect($(card, '.legend-button')).not.toBeNull();
     expect(syncs.mock.calls.length).toBeLessThan(4);
+  });
+});
+
+// The overlay's configuration is the opener's with its `overlay:` block on top, and that block's
+// `todo_lists` reaches nothing else there: the overlay's lists, links included, are its opener's
+// (`OverlayTodos.lists`). Its filter groups them as those links say.
+describe('a list that belongs to a calendar, in the full-size overlay', () => {
+  it('shares the calendar’s chip its opener links it to, whatever the overlay block writes', async () => {
+    const unlinked = TODO_LISTS.map(({ entity, name }) => ({ entity, name }));
+    const config = OverlayConfig.overlayConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ENTITIES,
+      todo_lists: TODO_LISTS,
+      ...CHIPS,
+      overlay: { ...CHIPS, todo_lists: unlinked },
+    });
+    const ids = TODO_LISTS.map((list) => list.entity);
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+    };
+    inner.overlayFrame = {
+      close() {},
+      hidden: [],
+      todos: {
+        setup: { ...TodoConfig.NO_TODOS, kind: 'mixed', lists: ids },
+        openerCardId: '1',
+        surface: 'calendar',
+        hiddenLists: [],
+        lists: TODO_LISTS,
+      },
+    };
+    inner.setConfig(config);
+    inner.hass = hass();
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1400);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([inner]);
+    expect($$(inner, '.legend-chip').map((element) => element.dataset.calendar)).toEqual([
+      ANNA,
+      BEN_LIST,
+      LEO_LIST,
+      GROCERIES,
+      LANE,
+    ]);
+    // The configuration the frame shares is left as written.
+    expect(config.todo_lists).toEqual(unlinked);
   });
 });
