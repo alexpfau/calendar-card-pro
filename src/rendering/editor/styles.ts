@@ -65,8 +65,8 @@ export default css`
      where a yellow primary at 45% read 4.2:1 on the light theme. With that share it holds 4.5:1 on
      the card, its gray and every primary tint the sheet paints, for each of Material's primaries on
      the default themes (tests/editor-accent-ink.test.ts). Without color-mix() it is the text color
-     itself, which gives up only the hue. The primary stays where it is no text and already clears
-     3:1, as a fill, a border, a radio and a pressed ⓘ on the card do. Gated as the card's relative
+     itself, which gives up only the hue. The primary stays where it is no text: a fill, a border,
+     a radio, a check box's accent. Gated as the card's relative
      colors are (#731, #742). */
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
@@ -3333,7 +3333,7 @@ export default css`
      ⓘ and the target button answer for themselves. */
   .setting-info:active,
   .setting-target:active {
-    color: var(--primary-color);
+    color: var(--calendar-card-editor-accent-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {

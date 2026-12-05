@@ -2923,7 +2923,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        line and the rest of its check target, stays unwashed, so the wash never crosses the line
        into the date's gutter; the targets, the ring and the focus ring are the row's as before
        (RV3 19). A layer under the row's content, so its text stays on top; the row isolates it.
-       Where :has() is unknown the details button washes alone, which starts past the edge. */
+       Where :has() is unknown the details button washes alone, which starts past the edge. The
+       leading edge is square, as an event's wash is at its bar: the day line or the bar runs along
+       it. */
     .day-table td.todo-cell > .todo-row::before,
     .month-day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
@@ -2935,6 +2937,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-start-end-radius: inherit;
       border-end-end-radius: inherit;
       pointer-events: none;
+    }
+
+    /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
+       would start before the edge: the row's hover, which is the button's, washes the layer
+       instead, everywhere. */
+    @media (hover: hover) {
+      .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:hover {
+        background-color: transparent;
+      }
+
+      .day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .column-events > .todo-cell > .todo-row.todo-read-only:hover::before {
+        background-color: var(--todo-row-wash-hover);
+      }
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:active {
+      background-color: transparent;
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .column-events > .todo-cell > .todo-row.todo-read-only:active::before {
+      background-color: var(--todo-row-wash-pressed);
     }
 
     @supports selector(:has(*)) {

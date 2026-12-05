@@ -540,8 +540,9 @@ export const shellStyles = css`
      step back, a field's label, a prompt in an empty field, a tag. --dim stood for both, and a
      word in it read 2.5:1 on a light panel's field and 3.4:1 on a dark one. --dim-text holds 4.5:1
      on a field and on the glass, blurred or not: on a light panel over any page, on a dark one over
-     the default dark dashboard and anything up to a mid-gray behind it. It stays a step below the
-     panel's text. */
+     the default dark dashboard and anything up to a mid-gray behind it; and in an empty field of
+     its own fill in a cell under the pointer, a blank due date's, over the default dashboards. It
+     stays a step below the panel's text. */
   .light {
     --pop-bg: rgba(246, 246, 246, 0.82);
     --pop-edge: rgba(0, 0, 0, 0.12);
@@ -565,7 +566,7 @@ export const shellStyles = css`
     --cell-hover: rgba(255, 255, 255, 0.11);
     --text: rgba(255, 255, 255, 0.92);
     --dim: rgba(255, 255, 255, 0.42);
-    --dim-text: rgba(255, 255, 255, 0.68);
+    --dim-text: rgba(255, 255, 255, 0.74);
     --button: rgba(255, 255, 255, 0.13);
     --accent: var(--primary-color, #03a9f4);
     --accent-ink: rgba(255, 255, 255, 0.92);

@@ -3481,9 +3481,16 @@ describe('the words that step back', () => {
       const cell = rgba(last(scheme, '--cell')!);
       const ink = rgba(last(scheme, '--dim-text')!);
       const text = rgba(last(scheme, '--text')!);
+      const hover = rgba(last(scheme, '--cell-hover')!);
+      const button = rgba(last(scheme, '--button')!);
       for (const page of pages) {
         const pane = over(glass, [page, page, page]);
-        for (const ground of [over(cell, pane), pane]) {
+        // A blank due date or time: a prompt in a field of its own fill, in a cell under the
+        // pointer, over the default dashboards' page and card.
+        const blank = [17, 28, 250, 255].includes(page)
+          ? [over(button, over(hover, pane)), over(button, over(cell, pane))]
+          : [];
+        for (const ground of [over(cell, pane), pane, ...blank]) {
           expect(ratio(over(ink, ground), ground)).toBeGreaterThanOrEqual(4.5);
           // A step below the panel's own text, so a label still reads as one.
           expect(ratio(over(ink, ground), ground)).toBeLessThan(ratio(over(text, ground), ground));

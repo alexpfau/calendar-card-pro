@@ -10208,6 +10208,13 @@ export const cardStyles = css`
     opacity: 0.6;
   }
 
+  /* Today's tile is a fill with its own ink, measured whole (Month's two filled tiles, below), so
+     where today falls among another month's days it is not faded with them: at 60% its digits read
+     2.5:1 on the light card. Where the browser has no :has(), it fades as before. */
+  .month-day.other-month.today + .month-date:has(> .day.today-tile) {
+    opacity: 1;
+  }
+
   /* The week number, dimmed in the first cell's corner, across the date line from the date. It
      answers no press, which belongs to the day beneath it. */
   .month-week-number {
@@ -10360,15 +10367,17 @@ export const cardStyles = css`
     opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
 
-  /* The time is dimmed once. In its default ink, the secondary text, it already steps back, and
-     the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark one. So the
-     default fade, 60%, leaves it as it is, and a stronger fade takes it down only by what it adds
-     past the default: 30% draws it at half. A time in a color the card sets is faded as the title
-     is (--calendar-card-past-time-opacity, which the wide month writes with that color). */
+  /* The time is not faded as far as the title. In its default ink, the secondary text, it already
+     steps back, and the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark
+     one. So it takes the fade divided by 0.7: the default 60% draws it at 86%, 4.6:1 and 4.9:1,
+     still a step below the faded title (4.8:1 and 5.5:1), and a stronger fade takes it down with
+     the title, 30% drawing it at 43%; from 70% up it is whole. A time in a color the card sets is
+     faded as the title is (--calendar-card-past-time-opacity, which the wide month writes with that
+     color). */
   .month-line.past-event > .month-line-time {
     opacity: var(
       --calendar-card-past-time-opacity,
-      min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.6))
+      min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7))
     );
   }
 
@@ -10623,6 +10632,10 @@ export const cardStyles = css`
 
   .month-narrow .month-day.other-month > .month-date {
     opacity: 0.6;
+  }
+
+  .month-narrow .month-day.other-month.today > .month-date:has(> .day.today-tile) {
+    opacity: 1;
   }
 
   /* A narrow day's capsule: a 6px segment per event, so one event is a dot, growing to 36px at

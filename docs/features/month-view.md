@@ -556,7 +556,8 @@ inside `month:`; see
 
 - **Finished events** fade by
   [`past_event_opacity`](/features/event-content#past-events-display), `60` by default: a line's
-  title, label and time, and a row of the day's list, while the color stripe stays.
+  title and label, its time a little less, and a row of the day's list, while the color stripe
+  stays.
 - **An event under way** writes its time on its line in
   [`now_color`](/features/event-content#the-now-indicator) while `show_now_indicator` is on, and
   the day's list marks it as a list row does.

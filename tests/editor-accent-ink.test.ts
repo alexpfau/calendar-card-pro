@@ -111,11 +111,12 @@ describe('the editor’s accent ink', () => {
       '.result-go | color: var(--calendar-card-editor-accent-ink)',
       '.wizard-badge .icon | fill: var(--calendar-card-editor-accent-ink)',
       '.color-check | fill: var(--calendar-card-editor-accent-ink)',
+      // A pressed ⓘ: an icon, but a yellow primary is 1.2:1 on the light card.
+      '.setting-info:active, .setting-target:active | color: var(--calendar-card-editor-accent-ink)',
     ]);
-    // A pressed ⓘ is an icon on the card, where the primary clears the 3:1 an icon needs.
     expect(
       SHEET.filter((d) => PAINT.has(d.property) && d.value.includes('--primary-color')).map(line),
-    ).toEqual(['.setting-info:active, .setting-target:active | color: var(--primary-color)']);
+    ).toEqual([]);
   });
 
   it('is the card’s event ink, from the primary at two fifths, in three tiers', () => {

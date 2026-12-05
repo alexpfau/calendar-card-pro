@@ -61,17 +61,30 @@ describe('Month’s dimmed dates and times (RV3 20)', () => {
       }
   });
 
-  it('fades a past time in the default ink by what a stronger fade adds past the default', () => {
+  it('fades a past time in the default ink less than its title, at 4.5:1 and still below it', () => {
     const opacity = value('.month-line.past-event > .month-line-time', 'opacity');
-    const divisor = /\/ ([\d.]+)\)/.exec(opacity ?? '')?.[1];
     expect(opacity).toBe(
-      'var( --calendar-card-past-time-opacity, min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.6)) )',
+      'var( --calendar-card-past-time-opacity, min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.7)) )',
     );
-    // The default fade, so the default leaves the time whole and the time still reads 4.5:1.
-    expect(Number(divisor)).toBe(Config.DEFAULT_CONFIG.past_event_opacity / 100);
-    for (const { secondary, card } of THEMES) {
-      expect(contrast(secondary, card)).toBeGreaterThanOrEqual(4.5);
+    const divisor = Number(/\/ ([\d.]+)\)/.exec(opacity ?? '')?.[1]);
+    const fade = Config.DEFAULT_CONFIG.past_event_opacity / 100;
+    for (const { text, secondary, card } of THEMES) {
+      const time = contrast(over(secondary, Math.min(1, fade / divisor), card), card);
+      expect(time).toBeGreaterThanOrEqual(4.5);
+      expect(time).toBeLessThan(contrast(over(text, fade, card), card));
     }
+  });
+
+  it('keeps today’s filled tile whole among another month’s days', () => {
+    expect(
+      value('.month-day.other-month.today + .month-date:has(> .day.today-tile)', 'opacity'),
+    ).toBe('1');
+    expect(
+      value(
+        '.month-narrow .month-day.other-month.today > .month-date:has(> .day.today-tile)',
+        'opacity',
+      ),
+    ).toBe('1');
   });
 
   it('fades a time in a color the card sets as the title, by writing that on the wide month', () => {
