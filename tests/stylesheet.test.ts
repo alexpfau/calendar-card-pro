@@ -4091,10 +4091,12 @@ describe('the today tile', () => {
 
   it('rounds its corners in em, as a share of its height, so they stay round, not oval', () => {
     // A percentage radius on a tile that is not square is a share of the width across and
-    // of the height down, which draws every corner as an ellipse. The share is the narrow
-    // month's selected day's (month-narrow.test.ts), in plain round corners everywhere.
-    expect(em(declared('.day.today-tile', 'border-radius')) / height()).toBeCloseTo(0.6 / 1.75, 2);
-    expect(cardStyles.cssText).not.toContain('corner-shape');
+    // of the height down, which draws every corner as an ellipse.
+    expect(em(declared('.day.today-tile', 'border-radius')) / height()).toBeCloseTo(0.225, 3);
+    const squircle = bodyIn(atRuleBlock('@supports (corner-shape: squircle)'), '.day.today-tile');
+    expect(squircle).toContain('corner-shape: squircle;');
+    const radius = /border-radius: ([^;]+);/.exec(squircle)![1];
+    expect(em(radius) / height()).toBeCloseTo(0.38, 3);
   });
 
   it('draws proportional figures, so a 1 does not hang in a slot as wide as a 0', () => {

@@ -1134,15 +1134,11 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
     return html`<svg
       class="view-switcher-icon"
       viewBox=${TODOS_PICTOGRAM.viewBox}
-      fill="none"
-      stroke="currentColor"
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      fill="currentColor"
       aria-hidden="true"
       focusable="false"
     >
-      <path d=${TODOS_PICTOGRAM.path} stroke-width="1.5"></path>
-      <circle cx="5" cy="10.5" r="2.5" stroke-width="1.3"></circle>
+      <path d=${TODOS_PICTOGRAM.path}></path>
     </svg>`;
   }
   return html`<svg

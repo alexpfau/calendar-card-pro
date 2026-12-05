@@ -2380,35 +2380,26 @@ describe('today’s tile in the wide month', () => {
     ]);
   });
 
-  /**
-   * Backlog item 714: today's tile beside the narrow month's selected day read as a squarer shape,
-   * a squircle where the browser drew one. Today takes the selected day's plain round corners, the
-   * narrow form's own and every other tile's at the same share of its side.
-   */
-  it('rounds every today tile as the narrow month’s selected day, a squircle nowhere', () => {
-    const all = declarations(cardStyles.cssText);
-    expect(all.filter((d) => d.property === 'corner-shape')).toEqual([]);
-    expect(all.filter((d) => d.at.some((at) => at.includes('corner-shape')))).toEqual([]);
-    // The narrow form draws today and the selected day in one box, the one rule's corners.
-    const narrow = rule(NARROW_DAY);
-    expect([narrow.width, narrow.height, narrow['border-radius']]).toEqual([
-      '1.75em',
-      '1.75em',
-      '0.6em',
-    ]);
-    const radii = all.filter(
-      (d) => d.property === 'border-radius' && d.selectors.some((at) => at.includes('today-tile')),
-    );
-    expect(radii.map((d) => [d.selectors.join(), d.value])).toEqual([
-      ['.day.today-tile', '0.41em'],
-    ]);
-    // Every other tile, the wide month's included, takes that share of its own 1.2em height.
-    const share = (radius: string, side: string) => parseFloat(radius) / parseFloat(side);
-    expect(share('0.41em', rule('.day.today-tile').height)).toBeCloseTo(
-      share(narrow['border-radius'], narrow.height),
-      2,
-    );
-    expect(rule(WIDE_TILE)['border-radius']).toBeUndefined();
+  it('rounds its corners as the narrow tile does, short of a pill, and leaves the list’s', () => {
+    const SQUIRCLE = '@supports (corner-shape: squircle)';
+    const radius = (selector: string, at: readonly string[]) =>
+      declarations(cardStyles.cssText)
+        .filter(
+          (d) =>
+            d.property === 'border-radius' &&
+            d.selectors.includes(selector) &&
+            d.at.join() === at.join(),
+        )
+        .map((d) => d.value);
+    // With a squircle, the narrow tile's own corner; without one, its share of the side, since
+    // its 0.6em would round a 1.2em tile's ends into a pill.
+    const narrow = rule(NARROW_DAY)['border-radius'];
+    expect(narrow).toBe('0.6em');
+    expect(radius(WIDE_TILE, [SQUIRCLE])).toEqual([narrow]);
+    expect(radius(WIDE_TILE, [])).toEqual(['0.41em']);
+    // The control: the list's and the columns' tile keeps its corners.
+    expect(radius('.day.today-tile', [])).toEqual(['0.27em']);
+    expect(radius('.day.today-tile', [SQUIRCLE])).toEqual(['0.456em']);
   });
 
   it('reaches the wide month’s tile alone, whose digits take the ink it redefines', async () => {
@@ -2545,6 +2536,106 @@ describe('today’s tile selected in a narrow month', () => {
     expect(day(plain, 18).querySelector<HTMLElement>('.day.today-tile')!.style.color).toBe(
       'var(--calendar-card-today-indicator-ink)',
     );
+  });
+});
+
+/**
+ * Backlog item 716: the selected day's mark takes today's tile's shape in the narrow month, its
+ * continuous corners included, while today's tile keeps the one it has in every layout.
+ */
+describe('the selected day’s mark in a narrow month', () => {
+  const SQUIRCLE = '@supports (corner-shape: squircle)';
+  const SHAPE = ['width', 'height', 'border-radius', 'corner-shape'] as const;
+  const INITIAL = { width: 'auto', height: 'auto', 'border-radius': '0', 'corner-shape': 'round' };
+
+  /** A selector's specificity as one comparable number; enough for the card's selectors. */
+  const specificity = (selector: string): number => {
+    let rest = selector
+      .replace(/::[\w-]+(\([^)]*\))?/g, '')
+      .replace(/:where\([^)]*\)/g, '')
+      .replace(/:(not|is)\(/g, ' (');
+    const count = (pattern: RegExp) => {
+      const found = rest.match(pattern) ?? [];
+      rest = rest.replace(pattern, ' ');
+      return found.length;
+    };
+    const ids = count(/#[\w-]+/g);
+    const classes = count(/\.[\w-]+|\[[^\]]*\]|:[\w-]+(\([^)]*\))?/g);
+    const types = count(/[a-z][\w-]*/gi);
+    return ids * 1e4 + classes * 1e2 + types;
+  };
+
+  /**
+   * The box an element's shape is drawn in, as the cascade resolves it from the card's own
+   * stylesheet: outside any at-rule, plus the squircle's `@supports` blocks where the browser
+   * has one. Read as text, as `declarations` explains; happy-dom resolves no `@supports`.
+   */
+  const shape = (element: Element, squircle: boolean) => {
+    const won: Record<string, { rank: [number, number]; value: string }> = {};
+    for (const d of declarations(cardStyles.cssText)) {
+      if (!(SHAPE as readonly string[]).includes(d.property)) continue;
+      const atRules = d.at.join('|');
+      if (atRules !== '' && !(squircle && atRules === SQUIRCLE)) continue;
+      for (const selector of d.selectors) {
+        if (selector.includes('::') || !element.matches(selector)) continue;
+        const rank: [number, number] = [specificity(selector), d.index];
+        const held = won[d.property];
+        if (!held || rank[0] > held.rank[0] || (rank[0] === held.rank[0] && rank[1] > held.rank[1]))
+          won[d.property] = { rank, value: d.value };
+      }
+    }
+    return Object.fromEntries(SHAPE.map((p) => [p, won[p]?.value ?? INITIAL[p]]));
+  };
+
+  const numberBox = (card: CardUnderTest, date: number) =>
+    day(card, date).querySelector<HTMLElement>('.month-date > .day')!;
+
+  it('is today’s tile’s shape, continuous where the browser draws it and round where not', async () => {
+    const card = await mount({}, 375);
+    expect(selected(card)).toEqual(['18']);
+    const tile = numberBox(card, 18);
+    expect(tile.classList.contains('today-tile')).toBe(true);
+    const tileShape = { squircle: shape(tile, true), round: shape(tile, false) };
+    expect(tileShape).toEqual({
+      squircle: {
+        width: '1.75em',
+        height: '1.75em',
+        'border-radius': '0.6em',
+        'corner-shape': 'squircle',
+      },
+      round: {
+        width: '1.75em',
+        height: '1.75em',
+        'border-radius': '0.6em',
+        'corner-shape': 'round',
+      },
+    });
+
+    await tap(card, day(card, 12));
+    expect(selected(card)).toEqual(['12']);
+    const mark = numberBox(card, 12);
+    expect(mark.classList.contains('today-tile')).toBe(false);
+    // Today's tile, no longer selected, keeps its shape, and the mark takes it in both browsers.
+    expect({
+      squircle: shape(numberBox(card, 18), true),
+      round: shape(numberBox(card, 18), false),
+    }).toEqual(tileShape);
+    expect({ squircle: shape(mark, true), round: shape(mark, false) }).toEqual(tileShape);
+    // The control: a day neither selected nor today draws nothing, and keeps the plain corner.
+    expect(shape(numberBox(card, 11), true)['corner-shape']).toBe('round');
+  });
+
+  it('marks today selected without the tile in that shape too', async () => {
+    const card = await mount({ today_indicator: 'dot' }, 375);
+    expect(selected(card)).toEqual(['18']);
+    const mark = numberBox(card, 18);
+    expect(mark.classList.contains('today-tile')).toBe(false);
+    expect(shape(mark, true)).toEqual({
+      width: '1.75em',
+      height: '1.75em',
+      'border-radius': '0.6em',
+      'corner-shape': 'squircle',
+    });
   });
 });
 

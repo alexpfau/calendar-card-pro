@@ -2420,14 +2420,14 @@ export const cardStyles = css`
   }
 
   /* ===== The today tile: a tinted rounded rectangle behind today's day number =====
-     A little wider than tall, so two digits have room at their sides, with the corners of the
-     narrow month's selected day: plain round corners at 34% of its side, its 0.6em on 1.75em,
-     taken here as 0.41em of the tile's 1.2em height, in every layout and every browser. The
-     tile once took an iOS app icon's continuous corners, a squircle where the browser drew one,
-     and beside the narrow month's round selected day it read as a squarer shape of its own;
-     today and the selected day are one shape now (backlog item 714). The radius is written in
-     em, as a share of the tile's height: on a tile that is not square a percentage radius is a
-     share of the width across and of the height down, which would make every corner an ellipse.
+     A little wider than tall, so two digits have room at their sides, with the corners of
+     an iOS app icon, which Apple draws continuous ("squircle") and publishes no number for.
+     The community fit for that mask is a 22.37% radius with 60% corner smoothing; scored
+     against it pixel by pixel in Chromium, a plain 22.5% radius had the smallest area error
+     and corner-shape: squircle at 38% the closest curvature where the corner begins, so the
+     first is the floor and the second the upgrade below. Both are written in em, as those
+     shares of the tile's height: on a tile that is not square a percentage radius is a share
+     of the width across and of the height down, which would make every corner an ellipse.
 
      The tile takes layout space rather than being painted behind the digits, so it cannot
      overlap the weekday above it (no gap in the list cell) or stick out past a column's
@@ -2451,7 +2451,7 @@ export const cardStyles = css`
     width: 1.45em;
     height: 1.2em;
     margin: 0.15em auto;
-    border-radius: 0.41em;
+    border-radius: 0.27em;
     font-variant-numeric: proportional-nums;
     background: var(
       --calendar-card-today-indicator-wash,
@@ -2459,6 +2459,13 @@ export const cardStyles = css`
     );
     /* Home Assistant's own "text on the primary color" token, for the solid floor. */
     --calendar-card-today-indicator-ink: var(--text-primary-color, #fff);
+  }
+
+  @supports (corner-shape: squircle) {
+    .day.today-tile {
+      border-radius: 0.456em;
+      corner-shape: squircle;
+    }
   }
 
   /* Centered as a line, the digits sat about a pixel high: a line box spans the font's
@@ -10329,12 +10336,23 @@ export const cardStyles = css`
      ones on a wash, hence the weight. The ink is redefined rather than the color set, since the digits
      take it inline (Leaves.ownDateColors), so a today_day_color or weekend_day_color still wins as
      on every tile. Set on the tile alone, so what reads the wash and the ink from ha-card, the
-     week-number pill and the week separators, keeps the list's tile. Its corners are every tile's
-     (.day.today-tile), the narrow tile's share of its side. */
+     week-number pill and the week separators, keeps the list's tile.
+
+     Its corners are the narrow tile's too, short of a pill. With a squircle they are that tile's
+     own 0.6em, 9.6px at the month's 16px dates, half this tile's height. A plain corner of 0.6em
+     would round its ends into a pill, so without one it takes 0.41em, the narrow tile's 34% of
+     its side, of this tile's height. The list's tile keeps 0.27em and 0.456em. */
   .month-container:not(.month-narrow) .month-date > .day.today-tile {
     background: var(--calendar-card-today-indicator-color);
     font-weight: 600;
+    border-radius: 0.41em;
     --calendar-card-today-indicator-ink: var(--text-primary-color, #fff);
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-container:not(.month-narrow) .month-date > .day.today-tile {
+      border-radius: 0.6em;
+    }
   }
 
   /* Days of the months either side of the one the header names. Their events stay as they are;
@@ -10737,6 +10755,15 @@ export const cardStyles = css`
     background: var(--primary-text-color);
     color: var(--calendar-card-background-color, var(--card-background-color));
     font-weight: 600;
+  }
+
+  /* The mark takes today's tile's shape, so the two read as one shape in the same weeks (backlog
+     item 716): the box and the 0.6em corner above, both shared, and the tile's continuous corners
+     where the browser draws a squircle (.day.today-tile). Without one, both are plain round. */
+  @supports (corner-shape: squircle) {
+    .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
+      corner-shape: squircle;
+    }
   }
 
   /* Today's tile selected: filled, in the indicator's color, with Home Assistant's text on it.
