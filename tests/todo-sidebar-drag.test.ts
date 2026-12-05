@@ -97,6 +97,7 @@ async function measure(card: Card, height = 1000): Promise<void> {
   tell('[data-measure="row"]', 304, 44);
   tell('[data-measure="row2"]', 304, 60);
   tell('[data-measure="status"]', 304, 44);
+  tell('[data-measure="more"]', 304, 28);
   tell('[data-measure="room"]', 200, 20);
   tell('.todo-sb-due', 50, 18);
   await vi.advanceTimersByTimeAsync(20);
@@ -619,26 +620,27 @@ describe('the sidebar’s rows, dragged', () => {
     const { at, card, draw } = await sidebar();
     const errands = ['e1', 'e2', 'e3', 'e4'].map((uid, at) => pushed(uid, `Errand ${at + 1}`));
     at.fake.push(ERRANDS, errands);
-    at.fake.push(CHORES, CHORES_NOW);
+    at.fake.push(CHORES, [BINS, DUST, VACUUM]);
     await draw();
     await measure(card, 520);
     const more = (listId: string) =>
       text($(card, `.todo-sb [data-block-key="list:${listId}"] .todo-sb-more`));
-    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+2 more']);
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+1 more']);
     layOut(card, (y) => (y > 400 ? block(card, ERRANDS) : null));
-    // Dust goes, Vacuum comes up from under "+N more", then goes too, both onto Errands.
+    // Dust goes, Vacuum comes up from under "+1 more", then goes too, both onto Errands.
     await pointer(card, body(card, CHORES, 'u1'), { x: 10, y: 500 });
     expect(drawn(card, CHORES)).toEqual(['t1', 'u2']);
     await pointer(card, body(card, CHORES, 'u2'), { x: 10, y: 500 });
-    expect(drawn(card, CHORES)).toEqual(['t1', 'u3']);
-    // Refused in the order dropped, the block puts both rows back in their original places.
+    expect(drawn(card, CHORES)).toEqual(['t1']);
+    // Refused in the order dropped, Vacuum's add waiting for Dust's: each comes back, and the
+    // block draws its first two rows again, Vacuum under "+1 more".
     adds(at)[0].reject({ code: 'service_validation_error', message: 'Full' });
     await draw();
     expect(drawn(card, CHORES)).toEqual(['t1', 'u1']);
     expect(adds(at)).toHaveLength(2);
     adds(at)[1].reject({ code: 'service_validation_error', message: 'Full' });
     await draw();
-    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+2 more']);
+    expect([drawn(card, CHORES), more(CHORES)]).toEqual([['t1', 'u1'], '+1 more']);
   });
 
   it('draws a copy once where a move takes it up though its drop stood one in for it', async () => {

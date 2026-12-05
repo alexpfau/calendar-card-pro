@@ -35,6 +35,7 @@ import {
   fillWithMore,
   fit as fitRoom,
   room,
+  showLoneRows,
   todayFloors,
 } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
@@ -85,6 +86,8 @@ interface Readings {
   readonly row: number;
   readonly row2: number;
   readonly status: number;
+  /** A "+N more" line under a block cut short. */
+  readonly more: number;
   /** A one-line row's room for its title with no due word beside it. */
   readonly room: number;
   /** The widest due word Lists mode would draw. */
@@ -703,9 +706,16 @@ export function createSidebar(
       return [...fillFloors(counts, floors, space.rows, space.over).rows];
     };
     // Every block cut short draws "+N more" under its rows, which the room has to hold too.
-    return fillWithMore(counts, fit, rowPx).map((rows, at) =>
-      counts[at] - rows === 1 ? counts[at] : rows,
-    );
+    const rows = fillWithMore(counts, fit, measured.more);
+    const drawn = rows.reduce((sum, count) => sum + count, 0);
+    const cut = rows.filter((count, block) => count < counts[block]).length;
+    const spare =
+      measured.height -
+      blocks.length * measured.header -
+      statuses * measured.status -
+      drawn * rowPx -
+      cut * measured.more;
+    return showLoneRows(counts, rows, spare, rowPx, measured.more, floors);
   };
 
   /**
@@ -724,14 +734,12 @@ export function createSidebar(
     const todos = session.todos();
     const growth = SIDEBAR_GROWTH[densityOf(todos)];
     const rowPx = one ? readings.row : readings.row2;
-    const rows = counts.reduce(
-      (sum, count, at) => sum + count + Number(count < blocks[at].rows.length),
-      0,
-    );
+    const rows = counts.reduce((sum, count) => sum + count, 0);
     const used =
       blocks.length * readings.header +
       rows * rowPx +
-      blocks.filter((block) => block.status).length * readings.status;
+      blocks.filter((block) => block.status).length * readings.status +
+      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
     return fitRoom(readings.height, used, blocks.length, rows, {
       row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
       head: growth.head,
@@ -1526,6 +1534,7 @@ export function createSidebar(
           </button>
         </div>
         <div class="todo-sb-status" data-measure="status">M</div>
+        <button type="button" class="todo-sb-more" data-measure="more">M</button>
       </div>
       ${repeat(
         dues,
@@ -1557,11 +1566,12 @@ export function createSidebar(
       size('[data-measure="row"]', 'block'),
       size('[data-measure="row2"]', 'block'),
       size('[data-measure="status"]', 'block'),
+      size('[data-measure="more"]', 'block'),
       size('[data-measure="room"]', 'inline'),
       sizes.get(surface)?.inline,
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [height, header, row, row2, status, roomPx, width] = values as number[];
+    const [height, header, row, row2, status, more, roomPx, width] = values as number[];
     const due = Math.max(
       0,
       ...[...surface.querySelectorAll('.todo-sb-due')].map(
@@ -1580,6 +1590,7 @@ export function createSidebar(
       row,
       row2,
       status,
+      more,
       room: roomPx,
       due,
       dueLong,

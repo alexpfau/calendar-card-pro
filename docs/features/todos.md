@@ -487,9 +487,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   rest. In Today mode, **Today** always shows every to-do due today, however short the card;
   **Overdue** and **Coming Up** each keep at least `sidebar_min_rows` and share the rest. One that
   shows fewer than it holds says **+N more** under its rows, and a list's header counts its overdue
-  and open to-dos, **⊙ 1 · 6**. The line takes one to-do row's space on both touchscreens and
-  desktops, but only the label and its padding are tappable. If just one item is hidden, the
-  sidebar uses that space to show the item instead.
+  and open to-dos, **⊙ 1 · 6**. The line takes the same 28 px on touchscreens and desktops,
+  but only the label and its padding are tappable. Where a **+1 more** would hide only one
+  to-do, the to-do shows instead wherever it fits.
 - The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
   so on a short card Today may then sit below it, a scroll away.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a

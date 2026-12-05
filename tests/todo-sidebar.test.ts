@@ -159,6 +159,7 @@ interface Sizes {
   row?: number;
   row2?: number;
   status?: number;
+  more?: number;
   room?: number;
   due?: number;
   dueLong?: number;
@@ -173,6 +174,7 @@ async function measure(card: Card, sizes: Sizes = {}): Promise<void> {
     row = 44,
     row2 = 60,
     status = 44,
+    more = 28,
     room = 200,
     due = 50,
     dueLong = due,
@@ -187,6 +189,7 @@ async function measure(card: Card, sizes: Sizes = {}): Promise<void> {
   tell('[data-measure="row"]', width - 16, row);
   tell('[data-measure="row2"]', width - 16, row2);
   tell('[data-measure="status"]', width - 16, status);
+  tell('[data-measure="more"]', width - 16, more);
   tell('[data-measure="room"]', room, 20);
   tell('.todo-sb-due', due, 18);
   tell('.todo-sb-due-long', dueLong, 18);
@@ -479,7 +482,7 @@ describe('the sidebar', () => {
     // At its minimum until measured, one row by default.
     expect(drawn(card, `list:${CHORES}`)).toHaveLength(1);
     // 400 px less two 45 px headers leaves 7 rows of 44 px, for 11; both lists are cut, and
-    // their two row-pitch "+N more" lines leave 5: Chores 3, Shopping 2.
+    // their two 28 px "+N more" lines leave 5: Chores 3, Shopping 2.
     await measure(card, { height: 400 });
     expect($(card, '.todo-sb.unmeasured')).toBeNull();
     expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1']);
@@ -492,23 +495,27 @@ describe('the sidebar', () => {
     expect($(card, '.todo-sb-block[data-block-key] .todo-sb-more')).toBeNull();
   });
 
-  it('spends a "+1 more" slot on the last item without taking space from another list (625)', async () => {
-    const card = await mount(CARD, home(), 1200, {
-      chores: CHORE_ITEMS.slice(1),
-      shopping: [...SHOPPING_ITEMS, pushed('pears', 'Pears')],
-    });
-    // Ten row pitches: four items and one line per list, with Chores' line replaced by its fifth.
-    await measure(card, { height: 530 });
-    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1', 'p1']);
-    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk', 'eggs', 'bread', 'apples']);
+  it('shows a lone hidden row in place of "+1 more", from a list that stays cut short (625)', async () => {
+    const card = await mount(CARD, home());
+    // 542 px less two 45 px headers: the fill draws Chores 5 of 6 and Shopping 4 of 5, each with
+    // "+1 more", leaving no room. Shopping gives Chores a row, whose 44 px take Chores' line and
+    // 16 px of it: Chores whole, Shopping "+2 more", the same rows with one line fewer.
+    await measure(card, { height: 542 });
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1', 'p1', 'd1']);
+    expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk', 'eggs', 'bread']);
     expect($(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`)).toBeNull();
     expect(text($(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`))).toBe('+2 more');
+    // Where the row is no taller than the line, under a finger, it takes the line's place.
+    await measure(card, { height: 542, more: 44 });
+    expect($$(card, '.todo-sb-block[data-block-key] .todo-sb-more')).toHaveLength(1);
+    expect($$(card, '.todo-sb-more').map(text)).not.toContain('+1 more');
   });
 
   it('counts Today’s two-line rows and its status row as it decides a lone row (625)', async () => {
     // Four overdue to-dos, nothing today ("Nothing due today", a 44 px status row) and five coming
-    // up. 609 px less three 45 px headers and the status row leaves seven 60 px slots. Each
-    // cut block needs a line, but Overdue's line can show its last item instead.
+    // up. 609 px less three 45 px headers and the status row leaves 430 px: seven 60 px rows, so
+    // Overdue 3 and Coming Up 3, both cut, and their two 28 px lines leave six, at 3 and 3, with
+    // 14 px over. Overdue's last row needs 32 px more than its line, so Coming Up gives one.
     const chores = [
       ...[15, 16, 17, 18].map((day) =>
         pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
@@ -547,7 +554,9 @@ describe('the sidebar', () => {
   });
 
   it('shares Today mode’s room out to Overdue and Coming Up once Today is whole (559, 595)', async () => {
-    // Five overdue to-dos, two today, two coming up: eight row pitches, one of them for overflow.
+    // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
+    // two-line rows of 60 px. Today keeps its two, Coming Up its two, Overdue takes the three left,
+    // and with its "+N more" line taken out of the room it still has three: "+2 more".
     const overdue = [15, 16, 17, 18, 19].map((day) =>
       pushed(`o${day}`, `Overdue ${day}`, { due: `2026-11-${day}` }),
     );
@@ -560,7 +569,7 @@ describe('the sidebar', () => {
     ];
     const card = await mount(CARD, home(), 1200, { chores });
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    await measure(card, { height: 615 });
+    await measure(card, { height: 600 });
     const line = (key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
     expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
     expect(text(line('overdue'))).toBe('+2 more');
@@ -586,9 +595,9 @@ describe('the sidebar', () => {
     const line = (card: Card, key: string) => $(card, `[data-block-key="${key}"] > .todo-sb-more`);
     const card = await mount(CARD, home(), 1200, { chores: crowdedToday(), shopping: [] });
     await press(card, '.todo-sb-segment[data-mode="today"]');
-    // 915 px less three 45 px headers holds twelve 60 px rows plus Overdue's line: Today its six,
+    // 900 px less three 45 px headers holds twelve 60 px rows with Overdue's line: Today its six,
     // Coming Up all three, Overdue the three left of its five.
-    await measure(card, { height: 915 });
+    await measure(card, { height: 900 });
     expect(drawn(card, 'today')).toHaveLength(6);
     expect(drawn(card, 'overdue')).toEqual(['o15', 'o16', 'o17']);
     expect(text(line(card, 'overdue'))).toBe('+2 more');
@@ -802,7 +811,7 @@ describe('the sidebar', () => {
     await measure(card, { height: 400, room: 160, due: 50 });
     expect($(card, '.todo-sb.two-line')).not.toBeNull();
     expect(drawn(card, `list:${CHORES}`)).toHaveLength(2);
-    expect(drawn(card, `list:${SHOPPING}`)).toHaveLength(1);
+    expect(drawn(card, `list:${SHOPPING}`)).toHaveLength(2);
     // 172 − 50 − 8 = 114: still two lines, inside the band.
     await measure(card, { height: 400, room: 172, due: 50 });
     expect($(card, '.todo-sb.two-line')).not.toBeNull();
@@ -899,7 +908,7 @@ describe('the sidebar', () => {
     const at = home();
     const card = await mount(CARD, at);
     // Seven rows and both lists' "+N more" lines: Chores 4, Shopping 3.
-    await measure(card, { height: 486 });
+    await measure(card, { height: 460 });
     expect(drawn(card, `list:${CHORES}`)).toEqual(['w1', 'b1', 't1', 'v1']);
 
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] input`);
@@ -1747,13 +1756,13 @@ describe('the sidebar’s slots and geometry', () => {
 
   it('shares a cut sidebar’s spare room, its "+N more" lines counted, and keeps its panel full', async () => {
     const card = await mount(CARD, home());
-    // Two headers and eight row pitches (six items and two lines) use 442 px.
-    await measure(card, { height: 472 });
+    // 2 headers of 45, 6 rows of 44 and 2 lines of 28 use 410 of 437 px: 26 to share out.
+    await measure(card, { height: 437 });
     expect([drawn(card, `list:${CHORES}`).length, drawn(card, `list:${SHOPPING}`).length]).toEqual([
       3, 3,
     ]);
     expect($$(card, '.todo-sb-scroll > .todo-sb-block .todo-sb-more')).toHaveLength(2);
-    // The two overflow slots get the same growth as the six item slots.
+    // Rounding leaves 6 px. Keep the 4 px formerly given to the blocks below the last block.
     expect(fitOf(card)).toEqual({
       'give-row': '1px',
       'give-head': '3px',
@@ -1828,6 +1837,7 @@ describe('the sidebar’s slots and geometry', () => {
       '--todo-sb-one': 'max(24px, var(--todo-sb-row-height, 32px))',
       '--todo-sb-two-step': '6px',
       '--todo-sb-status': '34px',
+      '--todo-sb-more': '28px',
       '--todo-sb-chevron': '16px',
       '--todo-sb-add-icon': '18px',
       '--todo-sb-check-inset': '2px',
@@ -1874,7 +1884,7 @@ describe('the sidebar’s slots and geometry', () => {
     expect(declared('.todo-sb-more')).toMatchObject({
       'inline-size': 'max-content',
       'block-size': 'var(--todo-sb-more-target)',
-      'margin-block': 'calc((var(--todo-sb-pitch) - var(--todo-sb-more-target)) / 2)',
+      'margin-block': 'calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2)',
     });
   });
 
@@ -1949,7 +1959,7 @@ describe('the sidebar’s slots and geometry', () => {
         class="todo-sb-block"><div class="todo-sb-head"></div></section></div><div
         class="todo-sb-block"><div class="todo-row todo-sb-one" data-measure="row"><button
         class="todo-body"></button></div><div class="todo-sb-status" data-measure="status"></div>
-        </div></div>
+        <button class="todo-sb-more" data-measure="more"></button></div></div>
     </div></div>`;
     const growing = styleRules().filter((rule) => rule.body.includes('--todo-sb-give-'));
     const probes = [...card.querySelectorAll('.todo-sb-probes, .todo-sb-probes *')];
@@ -2986,19 +2996,16 @@ describe('a sidebar block’s peek', () => {
 
   it('stays open as its last hidden to-do is checked off in it, focus back on "+N more"', async () => {
     const at = home();
-    // Five to-dos for four slots: three drawn and two in the peek.
+    // Four to-dos, three drawn: "+1 more", the fourth's 44 px row 16 px more than its line and
+    // Shopping, cut short nowhere, with no row to give it (backlog item 625).
     const card = await mount(CARD, at, 1200, {
-      chores: CHORE_ITEMS.slice(1),
+      chores: CHORE_ITEMS.slice(2),
       shopping: SHOPPING_ITEMS.slice(0, 2),
     });
-    await measure(card, { height: 354 });
-    expect(text(more(card))).toBe('+2 more');
+    await measure(card, { height: 340 });
+    expect(text(more(card))).toBe('+1 more');
     const anchor = more(card)!;
     const panel = await peek(card, at, `list:${CHORES}`);
-    const chores = CHORE_ITEMS.slice(1).filter((item) => item.uid !== 'p1');
-    at.fake.push(CHORES, chores);
-    await settle([card, panel]);
-    expect(text(more(card))).toBe('+1 more');
     const ring = () =>
       bodyOf(panel, 'Vacuum')!
         .closest('.todo-row')!
@@ -3009,7 +3016,7 @@ describe('a sidebar block’s peek', () => {
     at.fake.calls[at.fake.calls.length - 1].resolve();
     at.fake.push(
       CHORES,
-      chores.map((item) =>
+      CHORE_ITEMS.slice(2).map((item) =>
         (item as { uid: string }).uid === 'v1' ? { ...item, status: 'completed' } : item,
       ),
     );
@@ -3539,7 +3546,7 @@ describe('a sidebar block’s peek', () => {
     const at = home();
     // Shopping holds one to-do, so it draws no "+N more".
     const card = await mount(CARD, at, 1200, { shopping: [SHOPPING_ITEMS[0]] });
-    await measure(card, { height: 340 });
+    await measure(card, { height: 325 });
     expect(drawn(card, `list:${SHOPPING}`)).toEqual(['milk']);
     expect(more(card)).not.toBeNull();
     // What the room left gives each part, and where the panel ends, held with the plan (605).

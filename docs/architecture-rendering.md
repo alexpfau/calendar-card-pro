@@ -341,8 +341,9 @@ the card's whole body.
   header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
   Both modes share it max-min fairly, each list or Today section keeping at least
   `todos.sidebar_min_rows` (`fillLists`); where the minimums do not fit, it scrolls. Each cut
-  block counts "+N more" as one item row (`fillWithMore`), matching the mode's measured pitch.
-  A block cut short by just one item uses that same slot to show the item.
+  block reserves the measured 28 px overflow line (`fillWithMore`) in both densities and
+  pointer modes. Only the label and its padding respond to a press. A block cut short by one
+  item shows it instead where the available space allows (`showLoneRows`).
   Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
   `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares

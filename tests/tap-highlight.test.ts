@@ -908,6 +908,7 @@ async function mountWithLists(
   sized('[data-measure="row"]', 304, 44);
   sized('[data-measure="row2"]', 304, 60);
   sized('[data-measure="status"]', 304, 44);
+  sized('[data-measure="more"]', 304, 28);
   sized('[data-measure="room"]', 200, 20);
   sized('.todo-sb-due', 50, 18);
   await new Promise((resolve) => setTimeout(resolve, 40));
