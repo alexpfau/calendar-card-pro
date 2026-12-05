@@ -620,6 +620,8 @@ export function itemSession(
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
   let submitted: MoveDraft | undefined;
+  /** The list a drop chose (`moveTo`), until it is offered and its required time is started. */
+  let droppedOn = moveTo;
   /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
   let lastList: ListModel | undefined;
   let dueOpen = false;
@@ -834,7 +836,11 @@ export function itemSession(
       return;
     }
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
+    // Only what the item's own list takes: a title, notes or a due drafted while another list
+    // was chosen stays out where it updates none of them (`render`'s drafted fields).
+    const updates = (list.mask & FEATURE.update) !== 0;
     if (
+      updates &&
       draft.summary !== undefined &&
       draft.summary.trim() &&
       draft.summary.trim() !== row.item.summary
@@ -842,13 +848,14 @@ export function itemSession(
       change.summary = draft.summary.trim();
     }
     if (
+      updates &&
       (list.mask & FEATURE.notes) !== 0 &&
       draft.description !== undefined &&
       (draft.description || null) !== row.item.description
     ) {
       change.description = draft.description || null;
     }
-    if (draft.due !== undefined) {
+    if (updates && list.keeps.date && draft.due !== undefined) {
       const due = dueFrom(draft.due, list);
       if (due === null) {
         touched = true;
@@ -976,17 +983,48 @@ export function itemSession(
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
           : nothing;
       const busy = phase === 'sending';
-      const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
+      // What the list the draft is shaped by can take of it: a title, notes or a due drafted while
+      // another list was chosen stays out where the item's own cannot update them, and comes back
+      // as that list is chosen again, as notes do on a list without them.
+      const ownUpdates = (list.mask & FEATURE.update) !== 0;
+      const draftedSummary = target || ownUpdates ? draft.summary : undefined;
+      const draftedNotes =
+        (target || ownUpdates) && (shape.mask & FEATURE.notes) !== 0
+          ? draft.description
+          : undefined;
+      const draftedDue = target || (ownUpdates && list.keeps.date) ? draft.due : undefined;
       const shown = {
-        summary: draft.summary ?? item.summary,
+        summary: draftedSummary ?? item.summary,
         description: draftedNotes !== undefined ? draftedNotes : item.description,
       };
-      const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
+      /**
+       * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
+       * and opens the field to show it: as the due is opened, as such a list is chosen, and as a
+       * drop onto one opens the popover with it chosen.
+       *
+       * @param to - The list the due goes to
+       */
+      const requireTime = (to: ListModel | undefined): void => {
+        // The list the due goes to can take it, as the field `canDue` opens for it would.
+        if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
+        if (!(to.id === listId ? updates : writable)) return;
+        const current = draft.due ?? draftOf(item.due, new Date(clock.now));
+        const started = withRequiredTime(current, to, clock.now);
+        if (started === current) return;
+        draft = { ...draft, due: started };
+        dueOpen = true;
+      };
+      // A list a drop chose, once it is offered, is chosen as the select chooses one.
+      if (droppedOn !== undefined && target?.id === droppedOn) {
+        droppedOn = undefined;
+        requireTime(target);
+      }
+      const dueDraft = draftedDue ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
-        (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
+        (draftedSummary !== undefined && draftedSummary.trim() !== item.summary) ||
         (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
-        (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
+        (draftedDue !== undefined && !sameDue(dueFrom(draftedDue, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
       // Save waits for a title, as the add form's Add does; Cancel takes back a cleared one.
@@ -1056,21 +1094,6 @@ export function itemSession(
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
-      /**
-       * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
-       * and opens the field to show it: as the due is opened, and as such a list is chosen.
-       *
-       * @param to - The list the due goes to
-       */
-      const requireTime = (to: ListModel | undefined): void => {
-        // The list the due goes to can take it, as the field `canDue` opens for it would.
-        if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
-        if (!(to.id === listId ? updates : writable)) return;
-        const started = withRequiredTime(dueDraft, to, clock.now);
-        if (started === dueDraft) return;
-        draft = { ...draft, due: started };
-        dueOpen = true;
-      };
 
       // Each growing field as tall as its text once drawn, where the browser cannot size it.
       queueMicrotask(() => growAll(drawnIn));
@@ -1189,6 +1212,7 @@ export function itemSession(
                       return;
                     }
                     draft = { ...draft, list: chosen };
+                    droppedOn = undefined;
                     requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
                   }}

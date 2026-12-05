@@ -432,6 +432,48 @@ describe('what a move draft carries', () => {
     ]);
   });
 
+  it('drops a title and due drafted for a move after returning to a list that updates nothing', async () => {
+    const { at, root, draw, pick, type, button } = await details('i1', { source: INBOX });
+    await pick(CHORES);
+    await type('textarea.title', 'Post both letters');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-27');
+    await pick(INBOX);
+    // Inbox takes neither: its own title and due are shown, and there is nothing to save.
+    expect(root.querySelector('textarea.title')).toBeNull();
+    expect(text(root.querySelector('.cell.title'))).toMatch(/^Post the letter\b/);
+    expect(text(root.querySelector('.todo-due-summary'))).toMatch(/25/);
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+    // Chosen again, the list that takes them brings both back.
+    await pick(CHORES);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe(
+      'Post both letters',
+    );
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+      '2026-11-27',
+    );
+  });
+
+  it('keeps a due drafted for a move out of an edit where the to-do’s own list keeps no dates', async () => {
+    const dated = pushed('m1', 'Milk', { due: '2026-11-23' });
+    const { at, root, draw, pick, type, press } = await details('m1', {
+      source: SHOPPING,
+      shopping: [dated],
+    });
+    await pick(CHORES);
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-24');
+    await pick(SHOPPING);
+    await type('textarea.title', 'Oat milk');
+    await press('Save');
+    expect(at.fake.calls.map((call) => [call.message.service, data(call)])).toEqual([
+      ['update_item', { item: 'm1', rename: 'Oat milk' }],
+    ]);
+  });
+
   it('shows the due it sent once a move settles', async () => {
     const { at, root, draw, pick, type, press } = await details('d1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();

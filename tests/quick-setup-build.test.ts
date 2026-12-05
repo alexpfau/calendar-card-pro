@@ -485,6 +485,42 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
     }
   });
 
+  it('keeps To-dos out of the full-size switcher where the card’s overlay: block had left it out', () => {
+    const opening = {
+      ...OPENING,
+      ...LISTS,
+      overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+    };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story.id, ONE_WEATHER));
+      const overlay = built.overlay as { toolbar?: Record<string, unknown> } | undefined;
+      const layouts = overlay?.toolbar?.view_switcher_layouts as unknown[];
+      expect(Array.isArray(layouts), story.id).toBe(true);
+      expect(layouts, story.id).not.toContain('todos');
+      // The rest of the story's full-size toolbar stays as the story writes it.
+      const storyToolbar = (story.shell().overlay as { toolbar?: object } | undefined)?.toolbar;
+      expect(overlay?.toolbar, story.id).toEqual({
+        ...storyToolbar,
+        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      });
+    }
+  });
+
+  it('writes no full-size layouts where the overlay: block offered To-dos or wrote none', () => {
+    for (const overlay of [{ toolbar: { view_switcher_layouts: ['grid', 'todos'] } }, {}]) {
+      const opening = { ...OPENING, ...LISTS, overlay };
+      for (const story of STORIES) {
+        const built = buildQuickSetupConfig(
+          opening,
+          initialAnswers(opening, story.id, ONE_WEATHER),
+        );
+        const toolbar = (built.overlay as { toolbar?: Record<string, unknown> } | undefined)
+          ?.toolbar;
+        expect(toolbar?.view_switcher_layouts, story.id).toBeUndefined();
+      }
+    }
+  });
+
   it('writes no layouts for a card that keeps To-dos for full size (backlog item 464)', () => {
     const kept = { ...OPENING, ...LISTS, todos: { view_in: 'full_size' } };
     for (const story of STORIES) {

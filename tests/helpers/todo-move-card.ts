@@ -117,6 +117,7 @@ export function useMoveCard(): void {
  * @param at - Its Home Assistant
  * @param chores - What Chores holds
  * @param inbox - What Inbox holds
+ * @param shopping - What Shopping holds
  * @returns The card
  */
 export async function mount(
@@ -124,6 +125,7 @@ export async function mount(
   at: Home,
   chores: unknown[] = CHORE_ITEMS,
   inbox: unknown[] = [LETTER],
+  shopping: unknown[] = [MILK],
 ): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA], ...config });
@@ -139,7 +141,7 @@ export async function mount(
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
   at.fake.push(CHORES, chores);
-  at.fake.push(SHOPPING, [MILK]);
+  at.fake.push(SHOPPING, shopping);
   at.fake.push(ERRANDS, []);
   at.fake.push(REPAIRS, []);
   at.fake.push(INBOX, inbox);
@@ -166,7 +168,7 @@ export const removes = service('remove_item');
  *
  * @param uid - The item
  * @param options - Its list, the card's configuration beside its lists, Home Assistant's registry,
- *   the destination the pane opens on, what Chores and Inbox hold, the row's key where it is not
+ *   the destination the pane opens on, what Chores, Inbox and Shopping hold, the row's key where it is not
  *   the uid's, and what happens before the popover first draws
  * @returns The card, its Home Assistant, the popover and its root, and ways to drive them
  */
@@ -179,6 +181,7 @@ export async function details(
     destination?: string;
     chores?: unknown[];
     inbox?: unknown[];
+    shopping?: unknown[];
     /** Where its details button is, `.todo-sidebar` or a calendar day, rather than the To-dos view. */
     within?: string;
     /** The lists the filter's chips hide first. */
@@ -194,7 +197,13 @@ export async function details(
   const config = options.hide
     ? { ...options.config, toolbar: { show: true, legend: 'chips' } }
     : options.config;
-  const card = await mount({ ...LIST_CARD, ...config }, at, options.chores, options.inbox);
+  const card = await mount(
+    { ...LIST_CARD, ...config },
+    at,
+    options.chores,
+    options.inbox,
+    options.shopping,
+  );
   for (const id of options.hide ?? []) {
     $(card, `.legend-chip[data-calendar="${id}"]`)!.click();
     await settle([card]);
