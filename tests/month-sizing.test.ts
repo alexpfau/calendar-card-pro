@@ -40,6 +40,7 @@ const NO_CONTROLS = {
   refresh: false,
   search: false,
   legend: false,
+  todos: false,
 } as const;
 
 /** Each control a toolbar can hold, alone. */
@@ -48,6 +49,7 @@ const ONE_CONTROL: ReadonlyArray<readonly [string, Types.ToolbarConfig]> = [
   ['add', { add_event: true }],
   ['reset', { reset: true }],
   ['refresh', { refresh: true }],
+  ['full size', { overlay: true }],
   ['the filter', { legend: 'chips' }],
   ['a button of its own', { buttons: [{ icon: 'mdi:home' }] }],
   ['a switcher of two layouts', { view_switcher: true, view_switcher_layouts: ['list'] }],
@@ -390,6 +392,16 @@ describe('the rows a card asks a Sections dashboard for', () => {
       { view: 'month', toolbar: { show: true, ...NO_CONTROLS, ...on } },
       12,
     ]),
+    [
+      'a month with only the to-do sidebar button on the toolbar',
+      {
+        view: 'month',
+        entities: ['calendar.anna'],
+        todo_lists: ['todo.shopping'],
+        toolbar: { show: true, ...NO_CONTROLS, todos: true },
+      },
+      12,
+    ],
     // Search is drawn only beside the date navigation, which it opens a match's day with.
     [
       'a month with a toolbar of search alone',

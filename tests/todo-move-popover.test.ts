@@ -419,6 +419,19 @@ describe('what a move draft carries', () => {
     expect(adds(at)).toHaveLength(1);
   });
 
+  it('does not save notes drafted for a move after returning to a list without notes', async () => {
+    const { at, root, pick, type, press } = await details('m1', { source: SHOPPING });
+    await pick(CHORES);
+    await type('textarea.notes', 'For the chores list');
+    await pick(SHOPPING);
+    expect(root.querySelector('textarea.notes')).toBeNull();
+    await type('textarea.title', 'Oat milk');
+    await press('Save');
+    expect(at.fake.calls.map((call) => [call.message.service, data(call)])).toEqual([
+      ['update_item', { item: 'm1', rename: 'Oat milk' }],
+    ]);
+  });
+
   it('shows the due it sent once a move settles', async () => {
     const { at, root, draw, pick, type, press } = await details('d1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();

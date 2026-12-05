@@ -7,7 +7,12 @@
  * `calendar-writes.ts` for why.
  */
 
-import { addDaysKeepingTime, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
+import {
+  addDaysKeepingTime,
+  getCalendarDayDiff,
+  getLocalDateKey,
+  startOfDay,
+} from '../utils/dates';
 
 //-----------------------------------------------------------------------------
 // TYPES
@@ -217,15 +222,9 @@ export function moveStart(times: EventTimes, start: Date): EventTimes {
 export function setAllDay(times: EventTimes, allDay: boolean, hour: number): EventTimes {
   if (allDay === times.allDay) return times;
   if (allDay) {
-    const startDay = new Date(
-      times.start.getFullYear(),
-      times.start.getMonth(),
-      times.start.getDate(),
-    );
-    const endAtMidnight =
-      times.end.getHours() === 0 && times.end.getMinutes() === 0 && times.end > times.start;
-    const endSource = endAtMidnight ? new Date(times.end.getTime() - 1) : times.end;
-    const endDay = new Date(endSource.getFullYear(), endSource.getMonth(), endSource.getDate());
+    const startDay = startOfDay(times.start);
+    const endAtDayStart = times.end > times.start && +times.end === +startOfDay(times.end);
+    const endDay = startOfDay(endAtDayStart ? new Date(times.end.getTime() - 1) : times.end);
     return { allDay: true, start: startDay, end: endDay < startDay ? startDay : endDay };
   }
   const start = new Date(
@@ -260,9 +259,9 @@ export function setAllDay(times: EventTimes, allDay: boolean, hour: number): Eve
 export function restoreTimes(times: EventTimes, before: EventTimes): EventTimes {
   const was = setAllDay(before, true, 0);
   const moved = getCalendarDayDiff(was.start, times.start);
-  const stretched = getCalendarDayDiff(was.end, times.end) - moved;
-  const start = addDaysKeepingTime(before.start, moved);
-  const end = addDaysKeepingTime(before.end, moved + stretched);
+  const endMoved = getCalendarDayDiff(was.end, times.end);
+  const start = moved === 0 ? before.start : addDaysKeepingTime(before.start, moved);
+  const end = endMoved === 0 ? before.end : addDaysKeepingTime(before.end, endMoved);
   return {
     allDay: false,
     start,

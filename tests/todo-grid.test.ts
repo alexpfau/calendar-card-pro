@@ -1104,6 +1104,28 @@ describe('Grid’s to-dos', () => {
     expect(text(panel.shadowRoot?.querySelector('.day-panel'))).toContain('Fair');
   });
 
+  it('keeps finished events in Grid overflow even when Month hides them', async () => {
+    moreEvents = ['Fair', 'Picnic'].map((summary) => ({
+      calendar: ANNA,
+      summary,
+      start: { date: '2026-06-16' },
+      end: { date: '2026-06-17' },
+    }));
+    const card = await mount({
+      todo_lists: [],
+      start_date: '2026-06-16',
+      time_grid: { allday_band_max_rows: 1, show_past_events: true },
+      month: { show_past_events: false },
+    });
+    expect(mores(card)[0]).toBe('0/1 +2 more');
+    $(card, '.grid-more')!.click();
+    await play(card);
+    const panel = document.body.querySelector(DAY_PANEL_TAG);
+    const rows = text(panel?.shadowRoot?.querySelector('.day-panel-rows'));
+    expect(rows).toContain('Fair');
+    expect(rows).toContain('Picnic');
+  });
+
   it('closes a Day Panel whose "+N more" moves to another day', async () => {
     const fairs = (date: string) =>
       ['Fair', 'Picnic'].map((summary) => ({

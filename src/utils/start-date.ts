@@ -285,12 +285,8 @@ export function getTimeWindow(
 
   start.setHours(0, 0, 0, 0);
 
-  // Built from local fields, so a window spanning a DST change still ends at midnight.
-  const end = new Date(start);
   const days = parseInt(daysToShow.toString()) || 3;
-  end.setDate(start.getDate() + days);
-
-  return { start, end };
+  return { start, end: addDays(start, days) };
 }
 
 /**
