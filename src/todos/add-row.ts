@@ -13,9 +13,10 @@
  * Ctrl or Cmd+Return close it, as Cancel does. Escape steps back: a native picker first, then the
  * draft, then the row; an open menu closes itself first.
  *
- * Drafts outlive the view: they are kept by card and row for as long as the page, so a draft
- * survives switching list, destination or layout, and the overlay's card, which shares its opener's
- * id, hands its drafts back to the card when it closes (backlog item 543).
+ * Drafts outlive the view: they are kept by card and row for as long as the card, so a draft
+ * survives switching list, destination or layout, and the card leaving the page and coming back;
+ * the overlay's card, which writes into its opener's, hands its drafts back to the card when it
+ * closes (backlog item 543).
  */
 
 import type { TemplateResult } from 'lit';
@@ -31,6 +32,7 @@ import {
   ICON_INFO,
   ICON_MENU,
 } from './icons';
+import type { TodoHost } from './kit';
 import type { ListModel } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
 import type { AddOperation } from './ops';
@@ -187,18 +189,26 @@ const MENU_PARTS: MenuParts = {
   page: 'layout-menu-page',
 };
 
+/** What a card keeps of its add rows for as long as it is on the page, or put back on it. */
+interface Book {
+  /** Its drafts, by row. */
+  readonly drafts: Map<string, Draft>;
+  /**
+   * The list its Today section rows last chose or sent to: the list every section's row starts on
+   * where it takes the section's to-dos.
+   */
+  remembered?: string;
+}
+
 /**
- * Every card's drafts on the page, by card id and row. The overlay's card takes its opener's id,
- * so a draft typed in either is the other's too; nothing is stored, so a reload ends them.
+ * Every card's book, by the host of the card that owns it (`Session.owner`): the overlay's card
+ * writes into its opener's, so a draft typed in either is the other's too. Held weakly, so a
+ * card's drafts go with the card rather than with any one view of it (RV1 finding 60); nothing is
+ * stored, so a reload ends them.
  */
-const drafts = new Map<string, Draft>();
+const books = new WeakMap<TodoHost, Book>();
 /** What draws each card's add rows again, by card id, so a draft typed in one shows in the other. */
 const redraws = new Map<string, Set<() => void>>();
-/**
- * The list each card's Today section rows last chose or sent to, by card id, for as long as the
- * page: the list every section's row starts on where it takes the section's to-dos.
- */
-const remembered = new Map<string, string>();
 
 /**
  * The days of a language's weekend, 0 for Sunday, from the browser's week data where it has it,
@@ -375,9 +385,18 @@ export function createAddRows(parts: AddRowParts): AddRows {
 
   const empty = (): DueDraft => draftOf(NO_DUE, new Date());
   const seedOf = (rowKey: string) => seeds.get(rowKey) ?? empty();
-  const keyOf = (rowKey: string) => `${host.cardId}\n${rowKey}`;
+  /** The book of the card that owns these rows, read anew as the overlay's opener may change. */
+  const book = (): Book => {
+    const owner = session.owner();
+    let kept = books.get(owner);
+    if (!kept) {
+      kept = { drafts: new Map() };
+      books.set(owner, kept);
+    }
+    return kept;
+  };
   const draftOfRow = (rowKey: string): Draft =>
-    drafts.get(keyOf(rowKey)) ?? { title: '', notes: '', due: seedOf(rowKey) };
+    book().drafts.get(rowKey) ?? { title: '', notes: '', due: seedOf(rowKey) };
   const stateOf = (rowKey: string): RowState => {
     let state = states.get(rowKey);
     if (!state) {
@@ -407,8 +426,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     let next: Draft = { ...draftOfRow(rowKey), ...change };
     const begunOn = sectionLists.get(rowKey);
     if (begunOn && !next.listId) next = { ...next, listId: begunOn };
-    if (holds(rowKey, next)) drafts.set(keyOf(rowKey), next);
-    else drafts.delete(keyOf(rowKey));
+    if (holds(rowKey, next)) book().drafts.set(rowKey, next);
+    else book().drafts.delete(rowKey);
     redrawAll();
   };
   const clear = (rowKey: string) => {
@@ -691,7 +710,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       openLater(rowKey, 'time');
       return;
     }
-    if (sectionLists.has(rowKey)) remembered.set(host.cardId, list.id);
+    if (sectionLists.has(rowKey)) book().remembered = list.id;
     const notes = list.keeps.notes ? draft.notes.trim() : '';
     const { data, bits } = addData(due, notes || null);
     const s = session.strings();
@@ -1265,7 +1284,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param listId - The list
    */
   const chooseList = (rowKey: string, listId: string) => {
-    remembered.set(host.cardId, listId);
+    book().remembered = listId;
     stateOf(rowKey).touched = false;
     if (holds(rowKey)) write(rowKey, { listId });
     else redrawAll();
@@ -1401,7 +1420,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // before the hour passed is stale rather than sent at a time no one chose (backlog item 546).
     const seed = seedDue
       ? draftOf(seedDue, new Date())
-      : section?.timed && !drafts.has(keyOf(rowKey))
+      : section?.timed && !book().drafts.has(rowKey)
         ? { ...draftOf(NO_DUE, new Date()), on: true, timeOn: true }
         : undefined;
     if (seed) seeds.set(rowKey, seed);
@@ -1655,14 +1674,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
     draw(list, place.key ?? list.id, place.due);
 
   const section = (place: SectionPlace): TemplateResult | undefined => {
-    const begunOn = drafts.get(keyOf(place.key))?.listId;
+    const begunOn = book().drafts.get(place.key)?.listId;
     const takes = place.lists.filter((each) => !each.reason).map((each) => each.list);
     const list =
       (begunOn === undefined
         ? undefined
         : (place.lists.find((each) => each.list.id === begunOn)?.list ??
           session.model().lists.find((each) => each.id === begunOn))) ??
-      takes.find((each) => each.id === remembered.get(host.cardId)) ??
+      takes.find((each) => each.id === book().remembered) ??
       takes[0];
     return list ? draw(list, place.key, place.due, place) : undefined;
   };

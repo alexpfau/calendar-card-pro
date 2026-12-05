@@ -92,8 +92,13 @@ export class Session {
     );
   }
 
-  /** The host of the card that owns what is pressed here: this one, or the overlay's opener. */
-  private owner(): TodoHost {
+  /**
+   * The host of the card that owns what is pressed and typed here: this one, or the overlay's
+   * opener while it holds a session.
+   *
+   * @returns The host
+   */
+  owner(): TodoHost {
     return this.host.ownsCheckoffs ? this.host : (this.owners(this.host.cardId) ?? this.host);
   }
 

@@ -8,6 +8,10 @@
  * fake.
  */
 
+import { setTimeout as wait } from 'node:timers/promises';
+import v8 from 'node:v8';
+import { runInNewContext } from 'node:vm';
+
 import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,7 +23,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { closeMenu } from '../src/rendering/menu';
 import { PRESS_CLICK_WAIT, presets, weekendDays } from '../src/todos/add-row';
-import { retire } from '../src/todos/motion';
+import { GLIDE_MS, retire } from '../src/todos/motion';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -102,6 +106,31 @@ afterEach(() => {
 async function loaded(card: Card): Promise<void> {
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
+}
+
+/** A weak reference: the runtime has `WeakRef`, the project's ES2017 library does not declare it. */
+interface Weak {
+  deref(): object | undefined;
+}
+const WeakRef = (globalThis as unknown as { WeakRef: new (target: object) => Weak }).WeakRef;
+
+/** Node's own collector, which a test can run only once V8 is told to expose it. */
+function collector(): () => void {
+  v8.setFlagsFromString('--expose-gc');
+  return runInNewContext('gc') as () => void;
+}
+
+/**
+ * Whether something held only weakly was collected. The collector runs between tasks, over long
+ * enough for happy-dom's animations, which hold their element, to finish on its real clock; the
+ * reference is read once, at the end, as reading it keeps its target for the rest of the job.
+ */
+async function collected(gc: () => void, ref: Weak): Promise<boolean> {
+  for (let pass = 0; pass < 10; pass++) {
+    await wait(GLIDE_MS / 2);
+    gc();
+  }
+  return ref.deref() === undefined;
 }
 
 /** A card on the To-dos view, on one list, every list delivered. */
@@ -1702,6 +1731,47 @@ describe('a draft', () => {
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
     await back();
+  });
+
+  it('stays with a card taken off the page and put back', async () => {
+    const card = await onList(CHORES, home());
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    card.remove();
+    await settle([card]);
+    document.body.appendChild(card);
+    await settle([card]);
+    expect(field(card).value).toBe('Bins in');
+  });
+
+  // RV1 finding 60: drafts were kept by card id for as long as the page, so every removed card's
+  // stayed. They now go with the card, which only a real collection can show.
+  it('goes once its card does', async () => {
+    const gc = collector();
+    const set = vi.spyOn(Map.prototype, 'set');
+    let card: Card | undefined = await onList(CHORES, home());
+    await open(card);
+    await type(card, field(card), 'Bins in');
+    // Found in a function of its own, so nothing but the reference is left holding it.
+    const draft = (() => {
+      const kept = set.mock.calls
+        .map((call) => call[1] as { title?: unknown } | undefined)
+        .find((value) => value?.title === 'Bins in');
+      set.mockClear();
+      set.mockRestore();
+      return kept && new WeakRef(kept);
+    })();
+    expect(draft).toBeDefined();
+    card.remove();
+    await settle([card]);
+    card = undefined;
+    document.body.replaceChildren();
+    // The recorder keeps every element it saw observed and every timer, which hold the card, as do
+    // the fake clock's pending timers, which a page's real ones would run and let go of.
+    recorder.uninstall();
+    recorder = new Recorder();
+    vi.clearAllTimers();
+    expect(await collected(gc, draft!)).toBe(true);
   });
 
   it('is a card’s own, never another card’s', async () => {
