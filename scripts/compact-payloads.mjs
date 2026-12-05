@@ -1570,15 +1570,15 @@ const UNKNOWN = '\u0000';
  * brace or a semicolon that opens or ends a rule or a declaration, and a run after a comma between
  * selectors or in a declaration's value. The scan reads each interpolation as the text it stands
  * for where the build can know it (`interpolatedCss`: a number or a same-file `const`), editing
- * none of it. Known means all of this:
- * every interpolation before the run was resolved, since an unknown one may be any fragment, an open
- * string or parenthesis included; the template has opened a rule, so it is no value fragment; every
- * block around it is a rule or a grouping at-rule, not a descriptor block such as `@property`'s;
- * it is not in a custom property, whose value keeps its whitespace, or an at-rule's prelude; a
- * comma's declaration holds no `var()`, `env()` or `attr()`, whose value the CSSOM keeps as
- * written, no `url()`, read whole to its `)`, and no unknown interpolation; and the template holds
- * no backslash other than a hex escape in a string (`plainEscapes`), since the scan reads escapes
- * raw.
+ * none of it. Known means all of this: every interpolation before the run was resolved, since an
+ * unknown one may be any fragment, an open string or parenthesis included; the template has opened
+ * a rule, so it is no value fragment; every block around it is a rule or a grouping at-rule, not a
+ * descriptor block such as `@property`'s; it is not in a custom property, whose value keeps its
+ * whitespace, or an at-rule's prelude; a comma's declaration holds no `var()`, `env()` or `attr()`,
+ * whose value the CSSOM keeps as written, no `url()`, read whole to its `)`, and no interpolation
+ * or comment marker; and the template holds no backslash other than a hex escape in a string
+ * (`plainEscapes`), since the scan reads escapes raw. After an interpolation the scan cannot
+ * resolve, only the collapse of line breaks above runs, as it always has.
  *
  * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
  * before this runs; this matters when `stripCssComments` is switched off to measure it.
@@ -1638,14 +1638,16 @@ function cssEdits(code, chunks, edits, pieces = []) {
   const structural = () => open.length === 0 && braces === 0;
   const valueBrace = () => braces > 0 || custom() || (lead === '' && !fresh);
   const inRules = () => blocks.every((kind) => kind !== 'other');
-  // Whether the declaration a comma is in holds a pending substitution, a url() or an unknown
-  // interpolation, read from its start to its end.
+  // Whether the declaration a comma is in holds a pending substitution, a url(), an
+  // interpolation or a comment marker, read from its start to its end.
   const substitutes = () => {
     let depth = 0;
     let q = null;
     let k = segment;
     for (; k < stream.length; k++) {
       const c = stream[k];
+      // An interpolation or a comment marker in it: the declaration is left alone.
+      if (place[k] === -1 || stream.startsWith('/*', k) || stream.startsWith('*/', k)) return true;
       if (q) {
         if (c === '\\') k++;
         else if (c === q) q = null;
@@ -1654,7 +1656,7 @@ function cssEdits(code, chunks, edits, pieces = []) {
       else if (c === ')' || c === ']') depth--;
       else if (depth <= 0 && /[;{}]/.test(c)) break;
     }
-    return /\b(?:var|env|attr|url)\(|\0/i.test(stream.slice(segment, k));
+    return /\b(?:var|env|attr|url)\(/i.test(stream.slice(segment, k));
   };
   const commaOk = () =>
     opened &&

@@ -506,8 +506,9 @@ authored translations, browser requirements and the two-file layout unchanged.
   descriptor block such as `@property`'s),
   outside a custom property's value or an at-rule's prelude, not in a declaration holding `var()`,
   `env()`, `attr()` or `url()`, and not in a template with an escape other than a hex code point in
-  a string. A stylesheet's whitespace is never drawn, and these leave every computed value and
-  every rule's CSSOM text as they were, so this constrains no source.
+  a string. After an interpolation it cannot resolve, only the collapse of line breaks above runs,
+  as it always has. A stylesheet's whitespace is never drawn, and these leave
+  every computed value and every rule's CSSOM text as they were, so this constrains no source.
 - **Guards.** The transforms reject duplicate or unknown keys, non-string values, unsupported
   source shapes and unsafe locale initializers. Tests compare unoptimized and compacted output
   across languages, thresholds and the suite's timezones; the source-only translation checks stay

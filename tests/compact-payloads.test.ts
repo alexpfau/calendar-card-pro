@@ -812,14 +812,20 @@ describe('template whitespace', () => {
   });
 
   it('keeps a space beside a css interpolation unless a brace or semicolon is on its other side', () => {
+    const known = 'const sheet = css`.b{}`; const w = 1; const x = 2; const y = 3; ';
     const code =
+      known +
       'css`\n  ${sheet}\n  .a {\n    width: ${w}px;\n    padding: ${x}px\n      ${y}px;\n  }\n`';
-    expect(run(code)).toBe('css`${sheet} .a {width: ${w}px;padding: ${x}px ${y}px;}`');
+    expect(run(code)).toBe(known + 'css`${sheet} .a{width: ${w}px;padding: ${x}px ${y}px;}`');
   });
 
   it('keeps a css string open across an interpolation inside it', () => {
     const code =
       "css`.a {\n  content: '${x}\n  y';\n  grid-template-areas:\n    'a b'\n    'c d';\n}`";
+    expect(run('const x = 1; ' + code)).toBe(
+      "const x = 1; css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`",
+    );
+    // Unresolved, only the line breaks collapse after it.
     expect(run(code)).toBe("css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
   });
 
@@ -839,13 +845,16 @@ describe('template whitespace', () => {
   });
 
   it('tightens one-line runs beside braces, semicolons and commas, but not every comma', () => {
+    const known = 'const v = css`.v{}`; const n = 4; ';
     const code =
+      known +
       'css`.a, .b { color: rgb(0, 0, 0) ; --c: 1px, 2px; } ' +
       '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;' +
       '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
     expect(run(code)).toBe(
-      'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
-        '@media (min-width: 1px), print{.d{x: y}} ${v}, a; ${n}: 1, 2;.e, .f {--g: 1, 2;}`',
+      known +
+        'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
+        '@media (min-width: 1px), print{.d{x: y}} ${v},a; ${n}: 1, 2;.e,.f{--g: 1, 2;}`',
     );
   });
 
@@ -883,8 +892,8 @@ describe('template whitespace', () => {
   it('resolves a name only where the file binds it once, as Lit would read it', () => {
     // The module-level P is not the P the template reads: a parameter shadows it.
     const source =
-      'const P = css`color: red;`; const Q = css`"`; ' +
-      'const make = (P) => css`.x{} .a { ${P} B, C ${Q}; }`; ' +
+      'const P = css`color: red;`; ' +
+      'const make = (P) => css`.x{} .a { ${P} B, C; d: e, f; }`; ' +
       'out = make(css`content: "x`).cssText;';
     const evaluate = (code: string) =>
       runInNewContext(code, {
@@ -906,9 +915,10 @@ describe('template whitespace', () => {
         out: '',
       });
     const before = evaluate(source);
-    expect(before).toContain('content: "x B, C "');
-    // The string Lit assembles keeps its contents exactly; only the space around the rules goes.
-    expect(evaluate(run(source) ?? source)).toContain('content: "x B, C "');
+    expect(before).toContain('content: "x B, C; d: e, f;');
+    // P is a parameter, so nothing after it is read as the module-level P; the string and the
+    // declaration after it reach Lit as written.
+    expect(evaluate(run(source) ?? source)).toContain('content: "x B, C; d: e, f;');
   });
 
   it("reads a comma's whole declaration, its nested semicolons included", () => {
@@ -917,6 +927,29 @@ describe('template whitespace', () => {
     expect(run(code)).toBe(
       'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: var(--f, black));}`',
     );
+  });
+
+  it('after an unresolved interpolation, only collapses line breaks, as it always has', () => {
+    // P may open a string, in which an escaped line break is part of the text Lit emits. The
+    // line-break collapse predates this rule set and collapses it; this pins that behavior as it
+    // was, not as fixed.
+    const code = "import { P } from './p'; css`.x{} .a { ${P} A\\\\\n B\";\n  d: e;\n}`";
+    expect(run(code)).toBe("import { P } from './p'; css`.x{} .a { ${P} A\\\\ B\";\n  d: e;\n}`");
+  });
+
+  it('leaves a declaration alone where an interpolation or a comment marker is in it', () => {
+    // `${SLASH}*` is a comment only once Lit joins it, so its `;` ends nothing.
+    const code =
+      'const SLASH = css`/`; css`.x{} .a { --rv: a, b; color: ${SLASH}* ; */ ' +
+      'if(style(--rv: a, b): var(--f, green); else: black); }`';
+    expect(run(code)).toBe(
+      'const SLASH = css`/`; css`.x{}.a{--rv: a, b;color: ${SLASH}* ; */ ' +
+        'if(style(--rv: a, b): var(--f, green); else: black);}`',
+    );
+    // A comment's own semicolon, where the comment pass has not run.
+    expect(
+      run('css`.x{} .a { color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black); }`'),
+    ).toBe('css`.x{}.a{color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black);}`');
   });
 
   it('leaves alone every one-line run whose whitespace could still be read', () => {
