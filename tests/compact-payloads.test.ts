@@ -808,34 +808,217 @@ describe('template whitespace', () => {
 
   it('tightens css around braces and semicolons and keeps a combinator as one space', () => {
     const code = "css`\n  .a\n  .b {\n    color: red;\n    content: 'x\n y';\n  }\n`";
-    expect(run(code)).toBe("css`.a .b {color: red;content: 'x\n y';}`");
+    expect(run(code)).toBe("css`.a .b{color: red;content: 'x\n y';}`");
   });
 
   it('keeps a space beside a css interpolation unless a brace or semicolon is on its other side', () => {
+    const known = 'const sheet = css`.b{}`; const w = 1; const x = 2; const y = 3; ';
     const code =
+      known +
       'css`\n  ${sheet}\n  .a {\n    width: ${w}px;\n    padding: ${x}px\n      ${y}px;\n  }\n`';
-    expect(run(code)).toBe('css`${sheet} .a {width: ${w}px;padding: ${x}px ${y}px;}`');
+    expect(run(code)).toBe(known + 'css`${sheet} .a{width: ${w}px;padding: ${x}px ${y}px;}`');
   });
 
   it('keeps a css string open across an interpolation inside it', () => {
     const code =
       "css`.a {\n  content: '${x}\n  y';\n  grid-template-areas:\n    'a b'\n    'c d';\n}`";
-    expect(run(code)).toBe("css`.a {content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
+    expect(run('const x = 1; ' + code)).toBe(
+      "const x = 1; css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`",
+    );
+    // Unresolved, only the line breaks collapse after it.
+    expect(run(code)).toBe("css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
   });
 
   it('keeps a css comment as written, so an apostrophe in it opens no string', () => {
     const code = "css`\n  /* it's\n     kept */\n  .a {\n    color: red;\n  }\n`";
-    expect(run(code)).toBe("css`/* it's\n     kept */ .a {color: red;}`");
+    expect(run(code)).toBe("css`/* it's\n     kept */ .a{color: red;}`");
   });
 
   it('collapses css alone when html is left as written', () => {
     const code = 'html`<p>\n  x</p>`; css`\n  .a {\n    color: red;\n  }\n`';
     expect(collapseTemplateWhitespace(code, 'probe.ts', { html: false })).toBe(
-      'html`<p>\n  x</p>`; css`.a {color: red;}`',
+      'html`<p>\n  x</p>`; css`.a{color: red;}`',
     );
     expect(
       collapseTemplateWhitespace('html`<p>\n  x</p>`', 'probe.ts', { html: false }),
     ).toBeNull();
+  });
+
+  it('tightens one-line runs beside braces, semicolons and commas, but not every comma', () => {
+    const known = 'const v = css`.v{}`; const n = 4; ';
+    const code =
+      known +
+      'css`.a, .b { color: rgb(0, 0, 0) ; --c: 1px, 2px; } ' +
+      '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;' +
+      '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
+    expect(run(code)).toBe(
+      known +
+        'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
+        '@media (min-width: 1px), print{.d{x: y}} ${v},a; ${n}: 1, 2;.e,.f{--g: 1, 2;}`',
+    );
+  });
+
+  it('tightens a stylesheet whose only escapes are hex code points in strings', () => {
+    expect(run("css`.x{} .a, .b { content: '\\\\200B, \\\\2026'; }`")).toBe(
+      "css`.x{}.a,.b{content: '\\\\200B, \\\\2026';}`",
+    );
+  });
+
+  it('reads an interpolation it can resolve, and stops at one it cannot', () => {
+    const local = 'const A = css`--a: 1, 2;`; const N = 4; ';
+    expect(run(`${local}const s = css\`.x{} .a { \${A} b: c, d; width: \${N}px ; }\`;`)).toBe(
+      `${local}const s = css\`.x{}.a{ \${A} b: c,d;width: \${N}px;}\`;`,
+    );
+    // A fragment that opens a string leaves what follows inside it until another closes it.
+    const quotes = 'const P = css`content: "x`; const Q = css`"`; ';
+    expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
+      `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
+    );
+    // An import, and a fragment holding a comment, which the comment pass turns into a space first.
+    expect(run("import { A } from './a'; css`.x{} .a { ${A} b: c, d; }`")).toBe(
+      "import { A } from './a'; css`.x{}.a{ ${A} b: c, d; }`",
+    );
+    const commented = 'const A = css`/* " ; */ --a: 1;`; ';
+    expect(run(`${commented}css\`.x{} .a { \${A} b: c, d; }\``)).toBe(
+      `${commented}css\`.x{}.a{ \${A} b: c, d; }\``,
+    );
+    // A declaration an unknown interpolation completes may hold a var(), so its commas stay.
+    expect(run('css`.x{} .a { b: c, d ${x}; }`')).toBe('css`.x{}.a{b: c, d ${x}; }`');
+    expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
+      'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
+    );
+  });
+
+  it('resolves a name only where the file binds it once, as Lit would read it', () => {
+    // The module-level P is not the P the template reads: a parameter shadows it.
+    const source =
+      'const P = css`color: red;`; ' +
+      'const make = (P) => css`.x{} .a { ${P} B, C; d: e, f; }`; ' +
+      'out = make(css`content: "x`).cssText;';
+    const evaluate = (code: string) =>
+      runInNewContext(code, {
+        css: (strings: TemplateStringsArray, ...values: Array<{ cssText: string } | number>) => ({
+          cssText: strings.raw.reduce(
+            (text, part, i) =>
+              text +
+              (i === 0
+                ? ''
+                : String(
+                    typeof values[i - 1] === 'object'
+                      ? (values[i - 1] as { cssText: string }).cssText
+                      : values[i - 1],
+                  )) +
+              part,
+            '',
+          ),
+        }),
+        out: '',
+      });
+    const before = evaluate(source);
+    expect(before).toContain('content: "x B, C; d: e, f;');
+    // P is a parameter, so nothing after it is read as the module-level P; the string and the
+    // declaration after it reach Lit as written.
+    expect(evaluate(run(source) ?? source)).toContain('content: "x B, C; d: e, f;');
+  });
+
+  it("reads a comma's whole declaration, its nested semicolons included", () => {
+    const code =
+      'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: var(--f, black)); }`';
+    expect(run(code)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: var(--f, black));}`',
+    );
+  });
+
+  it('after an unresolved interpolation, only collapses line breaks, as it always has', () => {
+    // P may open a string, in which an escaped line break is part of the text Lit emits. The
+    // line-break collapse predates this rule set and collapses it; this pins that behavior as it
+    // was, not as fixed.
+    const code = "import { P } from './p'; css`.x{} .a { ${P} A\\\\\n B\";\n  d: e;\n}`";
+    expect(run(code)).toBe("import { P } from './p'; css`.x{} .a { ${P} A\\\\ B\";\n  d: e;\n}`");
+  });
+
+  it('leaves a declaration alone where an interpolation or a comment marker is in it', () => {
+    // `${SLASH}*` is a comment only once Lit joins it, so its `;` ends nothing.
+    const code =
+      'const SLASH = css`/`; css`.x{} .a { --rv: a, b; color: ${SLASH}* ; */ ' +
+      'if(style(--rv: a, b): var(--f, green); else: black); }`';
+    expect(run(code)).toBe(
+      'const SLASH = css`/`; css`.x{}.a{--rv: a, b;color: ${SLASH}* ; */ ' +
+        'if(style(--rv: a, b): var(--f, green); else: black);}`',
+    );
+    // A NUL in the static text, which the browser reads as U+FFFD.
+    const nul = 'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: \u0000); }`';
+    expect(run(nul)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: \u0000);}`',
+    );
+    // A comment's own semicolon, where the comment pass has not run.
+    expect(
+      run('css`.x{} .a { color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black); }`'),
+    ).toBe('css`.x{}.a{color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black);}`');
+  });
+
+  it('leaves alone every one-line run whose whitespace could still be read', () => {
+    for (const [code, out] of [
+      // A value fragment, perhaps interpolated into a custom property, and its ends.
+      ['css` rgba(0, 0, 0, 0.5) `', 'css` rgba(0, 0, 0, 0.5) `'],
+      // A var() fallback keeps its leading space, which `+var(` needs.
+      [
+        'css`.x{} .a { width: calc(10px +var(--x, 5px)); }`',
+        'css`.x{}.a{width: calc(10px +var(--x, 5px));}`',
+      ],
+      // Inside parentheses and a custom property's value, a semicolon or brace ends nothing.
+      [
+        'css`.x{} .a { --bg: url(data:a;b,c), x; --o: { a: 1, b: 2 }; b: url(a;b, c); }`',
+        'css`.x{}.a{--bg: url(data:a;b,c), x;--o: { a: 1, b: 2 };b: url(a;b, c);}`',
+      ],
+      // After an interpolation, which may have emitted a declaration, until the next one.
+      ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2; }`'],
+      // Braces and brackets in a custom property's value, or in a value fragment, end nothing.
+      [
+        'css`.x{} .a { --o: foo { a: 1 } bar; --arr: [a; b, c]; }`',
+        'css`.x{}.a{--o: foo { a: 1 } bar;--arr: [a; b, c];}`',
+      ],
+      ['css`{ a: 1, b: 2 }`', 'css`{ a: 1, b: 2 }`'],
+      ['css`{ a: 1 } bar { b: 2, c: 3 }`', 'css`{ a: 1 } bar { b: 2, c: 3 }`'],
+      // After an interpolation a brace may open a custom property's value.
+      ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 }; }`'],
+      // A comment split by an interpolation stays a comment for the escape check.
+      [
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+      ],
+      // An interpolation may open a string or a parenthesis, so nothing after it is tightened.
+      ['css`.x{} .a { ${p} A; B, C ${q}; }`', 'css`.x{}.a{ ${p} A; B, C ${q}; }`'],
+      ['css`.x{} .a { color: rgb(1,\n ${v}, 3); }`', 'css`.x{}.a{color: rgb(1, ${v}, 3); }`'],
+      // An unquoted url() is one token to its `)`, a `]` in it included.
+      [
+        'css`.x{} .a { b: url(data:x,a], d) , e; --v: url(data:,a]}) , r, g; }`',
+        'css`.x{}.a{b: url(data:x,a], d) , e;--v: url(data:,a]}) , r, g;}`',
+      ],
+      // A quote in an unquoted url() opens no string, so a real string after it stays one.
+      ['css`.x{} .a { b: url(x"y); c: "p, q"; }`', 'css`.x{}.a{b: url(x"y);c: "p, q";}`'],
+      // A bracket closes only a bracket.
+      ['css`.x{} .a { --v: f(] ; c, d); }`', 'css`.x{}.a{--v: f(] ; c, d);}`'],
+      // A descriptor block, and a condition reading a custom property.
+      [
+        'css`.x{} @property --r { syntax: "*"; inherits: false; initial-value: a, b; } @container style(--r: a, b) { .a { b: c, d; } }`',
+        'css`.x{}@property --r{ syntax: "*"; inherits: false; initial-value: a, b; }@container style(--r: a, b){.a{b: c,d;}}`',
+      ],
+      // A declaration with a pending substitution keeps its commas, wherever they stand.
+      ['css`.x{} .a { b: rgb(0, 0, 0) var(--c); }`', 'css`.x{}.a{b: rgb(0, 0, 0) var(--c);}`'],
+      [
+        'css`.x{} .a { b: calc(1px +env(--c, 2px)), d; }`',
+        'css`.x{}.a{b: calc(1px +env(--c, 2px)), d;}`',
+      ],
+      ['css`.x{} .a { b: attr(data-c, "d") , e; }`', 'css`.x{}.a{b: attr(data-c, "d") , e;}`'],
+      // A template with an escape is collapsed only as before.
+      [
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+      ],
+    ]) {
+      expect(run(code) ?? code, code).toBe(out);
+    }
   });
 
   it('touches nothing outside html and css tagged templates', () => {

@@ -507,18 +507,17 @@ export const TOOLBAR_FILLS_WITHOUT_COLOR_MIX = css`--calendar-card-toolbar-fill:
 
 /**
  * The view switcher's selected segment's color, described where `.card-toolbar` sets it (below),
- * and the color it takes in a dark color scheme where light-dark() is known; shared with the
- * sidebar's Today | Lists switch, drawn outside the toolbar (`todo-styles.ts`, backlog item 528).
- * Written as `TOOLBAR_FILLS` is, so the card's stylesheet keeps the bytes it had.
+ * and the color it takes in a dark color scheme where light-dark() is known. Written as
+ * `TOOLBAR_FILLS` is, so the card's stylesheet keeps the bytes it had.
  */
 // prettier-ignore
-export const TOOLBAR_SELECTED = css`--calendar-card-toolbar-selected: var(
+const TOOLBAR_SELECTED = css`--calendar-card-toolbar-selected: var(
       --calendar-card-background-color,
       var(--card-background-color)
     );`;
 
 // prettier-ignore
-export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected: light-dark(
+const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected: light-dark(
         var(--calendar-card-background-color, var(--card-background-color)),
         color-mix(
           in srgb,
@@ -528,7 +527,7 @@ export const TOOLBAR_SELECTED_LIGHT_DARK = css`--calendar-card-toolbar-selected:
       );`;
 
 /** The shadow a selected segment is raised out of its track with, a value alone. */
-export const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
+const SELECTED_SEGMENT_SHADOW = css`0 1px 3px rgba(0, 0, 0, 0.25)`;
 
 /** Base styles for the card component. */
 export const cardStyles = css`
@@ -712,13 +711,11 @@ export const cardStyles = css`
     hyphens: auto;
 
     scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE/Edge */
   }
 
   .content-container:hover {
     scrollbar-width: thin; /* Firefox */
     scrollbar-color: var(--secondary-text-color) transparent; /* Firefox */
-    -ms-overflow-style: auto; /* IE/Edge */
   }
 
   /* ----- Pinned rows -----

@@ -261,7 +261,8 @@ function collapseHtmlWhitespace(sources) {
  *
  * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
  * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
- * values, and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
+ * values; a one-line run goes beside a brace or a semicolon too, and any run after a comma, except
+ * where its whitespace can still be read (`cssEdits`); and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
  * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
  * is. That text is left as written, because whitespace beside a text node is part of the list
  * view's snapshots (AGENTS.md); only a run inside a tag, between its attributes and outside
