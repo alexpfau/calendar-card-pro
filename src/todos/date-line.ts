@@ -1,20 +1,15 @@
 /**
- * Where today's overdue entry goes by a day header's date line: Grid's rule, which Columns follows
- * (backlog item 632). The entry comes right after the line's last part, the number, the month, or
- * the weather where there is one, a gap clear of it, and the date's own weather gives way for it.
- * Only where the line leaves no room for it does the entry take a second line under the date.
- * Both layouts read the line off the page and ask {@link onDateLine}; neither has a rule of its own.
+ * Grid and Columns pin today's overdue entry beside the number and above the month (item 709).
+ * If the whole target cannot fit there, it stands under the date instead.
  */
 
-/** The gap between the date's line and the overdue entry after it, and after the entry. */
-export const MARK_GAP = 4;
+const MARK_GAP = 4;
+const EDGE_GAP = 3;
+const MONTH_GAP = 2;
 
-/** What draws on a date's line before its weather, which gives way to an entry: number, month. */
-export const DATE_LINE_FIXED = '.column-date-content > .day, .column-date-content > .month';
-
-/** What draws on a day header's date line: its number, its month and its weather. */
-export const DATE_LINE =
-  '.column-date-content > .day, .column-date-content > .month, .column-date-content > .weather';
+/** The parts of the date whose sizes can affect the overdue target. */
+export const DATE_PARTS =
+  '.column-date-content > :is(.day, .month, .weekday, .weather, .today-indicator-container.inline)';
 
 /**
  * Where a part of the date's line draws its text: its box inside its inline padding, which the
@@ -25,7 +20,7 @@ export const DATE_LINE =
  * @param laid - Takes a box read off the page to layout pixels ({@link layoutScale})
  * @returns Its ink's box, in layout pixels
  */
-export const inkBox = (part: Element, laid: (box: DOMRect) => DOMRect): DOMRect => {
+const inkBox = (part: Element, laid: (box: DOMRect) => DOMRect): DOMRect => {
   const box = laid(part.getBoundingClientRect());
   const style = getComputedStyle(part);
   const left = parseFloat(style.paddingLeft) || 0;
@@ -50,69 +45,92 @@ export const layoutScale = (element: HTMLElement): number => {
   return laid > 0 && drawn > 0 ? drawn / laid : 1;
 };
 
-/** Where an entry goes by a header's date line. */
-export interface DateLinePlace {
-  /** On the line, after its last part, or on a second line under it. */
+/** Where an entry goes by a header's date. */
+interface DateLinePlace {
+  /** Beside the number, or on a second line under the date. */
   readonly place: 'date' | 'below';
-  /**
-   * The offset from the header's inline start: after the line, else where the line starts, so a
-   * second line stands under it.
-   */
+  /** The offset from the header's logical start. */
   readonly inline: number;
-  /** On the line, how far the line's lowest part stands above the header's bottom; else 0. */
+  /** How far the target's bottom stands above the header's bottom. */
   readonly block: number;
-  /**
-   * On the line, how far the line's lowest part stands above the date's own bottom, which no
-   * padding of the header moves; else 0.
-   */
+  /** How far the target's bottom stands above the date's bottom, independent of header padding. */
   readonly rise: number;
-  /** The parts of the line, which a font or a theme can widen with nothing redrawn. */
+  /** The parts whose sizes can change without a redraw. */
   readonly parts: readonly Element[];
 }
 
 /**
- * Where an entry goes by a header's date line, read off the page: after the line where its header
- * leaves it a gap and its own width on either side, else on a second line.
- *
- * A part drawn empty has no box and takes no room. The weather is part of the line, since an entry
- * placed after the month alone was drawn over it.
+ * Fits the overdue target in the slot beside the number. Weather can rule out a fit, but does not
+ * determine the slot's position. The weekday spans two tracks; only its text takes up the slot.
  *
  * @param cell - The header's box, in layout pixels
  * @param date - The header's date, `.column-date-content`
  * @param width - The entry's width on one line
+ * @param height - The entry's height
  * @param rtl - Whether the header runs right to left
  * @param laid - Takes a box read off the page to layout pixels ({@link layoutScale})
- * @param selector - What counts as the line, {@link DATE_LINE} unless told
  * @returns Where the entry goes
  */
-export function onDateLine(
+export function placeDateMark(
   cell: DOMRect,
   date: HTMLElement,
   width: number,
+  height: number,
   rtl: boolean,
   laid: (box: DOMRect) => DOMRect,
-  selector: string = DATE_LINE,
 ): DateLinePlace {
-  const parts = [...date.querySelectorAll(selector)];
-  const boxes = parts
-    .map((part) => inkBox(part, laid))
-    .filter((box) => box.width > 0 && box.height > 0);
-  const line = boxes.length ? boxes : [laid(date.getBoundingClientRect())];
-  const edge = rtl
-    ? cell.right - Math.min(...line.map((box) => box.left))
-    : Math.max(...line.map((box) => box.right)) - cell.left;
-  const lead = rtl
-    ? cell.right - Math.max(...line.map((box) => box.right))
-    : Math.min(...line.map((box) => box.left)) - cell.left;
-  if (cell.width - edge >= width + 2 * MARK_GAP) {
-    const bottom = Math.max(...line.map((box) => box.bottom));
-    return {
-      place: 'date',
-      inline: Math.round(edge + MARK_GAP),
-      block: Math.max(0, Math.round(cell.bottom - bottom)),
-      rise: Math.max(0, Math.round(laid(date.getBoundingClientRect()).bottom - bottom)),
-      parts,
-    };
+  const parts = [...date.querySelectorAll(DATE_PARTS)];
+  const day = parts.find((part) => part.classList.contains('day'));
+  const dateBox = laid(date.getBoundingClientRect());
+  const number = day ? laid(day.getBoundingClientRect()) : dateBox;
+  const lead = rtl ? cell.right - number.right : number.left - cell.left;
+  const below: DateLinePlace = {
+    place: 'below',
+    inline: Math.max(0, Math.round(lead)),
+    block: 0,
+    rise: 0,
+    parts,
+  };
+  if (!day || number.width <= 0 || height <= 0) return below;
+  const edge = rtl ? cell.right - number.left : number.right - cell.left;
+  const inline = Math.ceil(edge + MARK_GAP);
+  if (inline + width + EDGE_GAP > cell.width) return below;
+
+  const month = parts.find((part) => part.classList.contains('month'));
+  const bottom = Math.min(
+    dateBox.bottom,
+    (month ? laid(month.getBoundingClientRect()).top : number.top + number.height / 2) - MONTH_GAP,
+  );
+  const left = rtl ? cell.right - inline - width : cell.left + inline;
+  // Account for rounding either consumer's offset to a layout pixel.
+  const top = bottom - height - 1;
+  if (top < dateBox.top) return below;
+  for (const part of parts) {
+    if (part === day || part === month) continue;
+    let box: DOMRect;
+    if (part.classList.contains('weekday')) {
+      const range = part.ownerDocument.createRange();
+      range.selectNodeContents(part);
+      box = laid(range.getBoundingClientRect?.() ?? part.getBoundingClientRect());
+    } else {
+      box = inkBox(part, laid);
+    }
+    if (
+      box.width > 0 &&
+      box.height > 0 &&
+      box.left < left + width &&
+      box.right > left &&
+      box.top < bottom &&
+      box.bottom > top
+    ) {
+      return below;
+    }
   }
-  return { place: 'below', inline: Math.max(0, Math.round(lead)), block: 0, rise: 0, parts };
+  return {
+    place: 'date',
+    inline,
+    block: Math.max(0, Math.ceil(cell.bottom - bottom)),
+    rise: Math.ceil(dateBox.bottom - bottom),
+    parts,
+  };
 }

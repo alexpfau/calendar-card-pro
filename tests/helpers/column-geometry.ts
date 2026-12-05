@@ -2,8 +2,7 @@
  * Columns laid out as a browser would, where `todos.js` measures it (`src/todos/column-entry.ts`):
  * happy-dom computes no layout. Each day's header is a set width wide (`setColumnWidth`) from
  * x = 0, a day's date line is its number (40 px), its month (24 px, 6 px after) and, where it draws
- * one, its weather (a set width, 6 px after the month), which gives way, as its track does, to room
- * the date keeps at its end (`padding-inline-end`); the overdue entry is a set width. A header that
+ * one, its weather (a set width, 6 px after the month); the overdue entry is a set width. A header that
  * runs right to left is laid out from its right edge. A day's header is 50 px tall while its entry
  * is on the date's line, and 28 px taller while the entry is under it or not yet placed, as the
  * stylesheet's padding makes it. Where a transform draws the card scaled (`setDrawnScale`), every
@@ -28,11 +27,15 @@ const rect = (left: number, top: number, width: number, height: number) =>
 
 let columnWidth = 200;
 let weatherWidth = 0;
+let weatherTop = 31;
 let entryWidth = 30;
 let lineLead = 0;
 let lineEndInset = 0;
 let lineDrop = 0;
 let drawnScale = 1;
+let dayWidth = 40;
+let monthTop = 32;
+let weekdayWidth = 0;
 
 /** Sets how wide each day's header is. */
 export function setColumnWidth(width: number): void {
@@ -42,6 +45,11 @@ export function setColumnWidth(width: number): void {
 /** Sets how wide a day's weather is on the date's line; 0 has it drawn empty. */
 export function setColumnWeatherWidth(width: number): void {
   weatherWidth = width;
+}
+
+/** Sets the top of the weather box, as a taller condition icon would. */
+export function setColumnWeatherTop(top: number): void {
+  weatherTop = top;
 }
 
 /** Sets how far into its header a date's line starts, as a laned header's inset does. */
@@ -69,8 +77,14 @@ export function setEntryWidth(width: number): void {
   entryWidth = width;
 }
 
+/** Sets the day box, the top of the month, and the weekday's text width. */
+export function setColumnDateParts(day: number, month: number, weekday: number): void {
+  dayWidth = day;
+  monthTop = month;
+  weekdayWidth = weekday;
+}
+
 /** The parts of a date's line: where each starts along the line, and how wide it is. */
-const DAY_WIDTH = 40;
 const MONTH_WIDTH = 24;
 const GAP = 6;
 
@@ -111,24 +125,25 @@ export function layOutColumns(): () => void {
       );
     }
     if (element.matches('.column-date-content')) {
-      return along(0, columnWidth - lineLead - lineEndInset, 20, 25 + lineDrop);
+      return along(0, columnWidth - lineLead - lineEndInset, 0, 45 + lineDrop);
     }
     if (element.matches('.todo-entry-date')) return rect(0, 0, entryWidth, 24);
     if (!header) return real.call(element);
-    if (element.matches('.column-date-content > .day')) return along(0, DAY_WIDTH, 20, 25);
+    if (element.matches('.column-date-content > .weekday')) return along(0, weekdayWidth, 0, 16);
+    if (element.matches('.column-date-content > .day')) return along(0, dayWidth, 20, 25);
     if (element.matches('.column-date-content > .month')) {
-      return along(DAY_WIDTH + GAP, MONTH_WIDTH, 25, 12);
+      return along(dayWidth + GAP, MONTH_WIDTH, monthTop, 12);
     }
     if (element.matches('.column-date-content > .weather')) {
-      const start = DAY_WIDTH + GAP + MONTH_WIDTH + GAP;
-      const kept = parseFloat(
-        element.closest<HTMLElement>('.column-date-content')!.style.paddingInlineEnd,
-      );
-      // Chromium can round a fractional padding down to a layout unit.
-      const padding = Number.isFinite(kept) ? Math.floor(kept * 64) / 64 : 0;
-      const room = columnWidth - lineLead - lineEndInset - start - padding;
+      const start = dayWidth + GAP + MONTH_WIDTH + GAP;
+      const room = columnWidth - lineLead - lineEndInset - start;
       // An empty one has no size, as a browser draws an empty grid item.
-      return along(start, Math.max(0, Math.min(weatherWidth, room)), 25, weatherWidth > 0 ? 20 : 0);
+      return along(
+        start,
+        Math.max(0, Math.min(weatherWidth, room)),
+        weatherTop,
+        weatherWidth > 0 ? 45 - weatherTop : 0,
+      );
     }
     return real.call(element);
   };
@@ -144,6 +159,15 @@ export function layOutColumns(): () => void {
       box.height * drawnScale,
     );
   });
+  const rangeRect = Range.prototype.getBoundingClientRect;
+  const range = vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Range,
+  ) {
+    const element = this.commonAncestorContainer;
+    return element instanceof HTMLElement && element.matches('.column-date-content > .weekday')
+      ? element.getBoundingClientRect()
+      : rangeRect.call(this);
+  });
   const laid = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!.get!;
   const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
     this: HTMLElement,
@@ -152,9 +176,12 @@ export function layOutColumns(): () => void {
   });
   return () => {
     spy.mockRestore();
+    range.mockRestore();
     width.mockRestore();
     drawnScale = 1;
+    weatherTop = 31;
     lineEndInset = 0;
     lineDrop = 0;
+    setColumnDateParts(40, 32, 0);
   };
 }

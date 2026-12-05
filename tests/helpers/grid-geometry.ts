@@ -131,21 +131,16 @@ export function layOutGrid(): () => void {
     const header = element.closest('.grid-day-header');
     if (header && element.matches('.day, .month, .column-date-content, .column-day-header')) {
       const cell = layoutOf(header as HTMLElement);
-      return element.matches('.column-day-header')
-        ? rect(cell.left, 0, 150, 50)
-        : rect(cell.left, 20, dateWidth, 25);
+      if (element.matches('.column-day-header')) return rect(cell.left, 0, 150, 50);
+      if (element.matches('.month')) return rect(cell.left + dateWidth + 6, 32, 24, 12);
+      if (element.matches('.column-date-content')) return rect(cell.left, 0, 150, 45);
+      return rect(cell.left, 20, dateWidth, 25);
     }
     if (header && element.matches('.weather')) {
       const cell = layoutOf(header as HTMLElement);
-      const kept = parseFloat(
-        element.closest<HTMLElement>('.column-date-content')?.style.paddingInlineEnd ?? '',
-      );
-      const width = Math.max(
-        0,
-        Math.min(weatherWidth, cell.width - dateWidth - 6 - (Number.isFinite(kept) ? kept : 0)),
-      );
+      const width = Math.max(0, Math.min(weatherWidth, cell.width - dateWidth - 36));
       // An empty one has no size, at its area's start, as a browser draws an empty grid item.
-      return rect(cell.left + dateWidth + 6, 25, width, weatherWidth > 0 ? 20 : 0);
+      return rect(cell.left + dateWidth + 36, 31, width, weatherWidth > 0 ? 14 : 0);
     }
     if (element.matches('.todo-grid-mark')) {
       const parts = element.classList.contains('below') ? 1 : element.childElementCount;

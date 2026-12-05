@@ -829,40 +829,18 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     await opened(free, $(free, 'button.todo-grid-entry')!);
   });
 
-  it('puts today’s overdue entry right after its date, on the date’s line, keeping its room', async () => {
+  it('puts today’s overdue entry beside the number without reserving weather space', async () => {
     unlayOut = layOutGrid();
     const card = await mount({ todos: { sidebar: 'open' } }, 1600);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    // The date's line ends 60px into its 150px column; the entry starts 4px after it, at its bottom.
-    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '5px']);
-    // Its line keeps the entry's 30px and a gap on either side; no other day's keeps any.
-    const room = $$(card, '.grid-day-header .column-date-content').map(
-      (date) => date.style.paddingInlineEnd,
-    );
-    expect(room[0]).toBe('38px');
-    expect(room.slice(1).every((each) => each === '')).toBe(true);
-    // Which holds its weather to the weather's own track, so the weather truncates there rather
-    // than run, at its own width, under the entry.
-    const dates = $$(card, '.grid-day-header .column-date-content');
-    expect(dates.map((date) => date.hasAttribute('data-todo-room'))).toEqual(
-      dates.map((_, index) => index === 0),
-    );
-    // As a Columns day's date holds it beside the overdue count there.
-    for (const selector of [
-      '.column-date-content[data-todo-room] > .weather',
-      '.day-column:has(> .todo-entry-date) .column-date-content > .weather',
-    ]) {
-      expect(
-        declarations(todoStyles(css).cssText)
-          .filter((each) => each.selectors.includes(selector))
-          .map((each) => `${each.property}: ${each.value}`),
-        selector,
-      ).toEqual(['max-inline-size: 100%']);
+    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '20px']);
+    for (const date of $$(card, '.grid-day-header .column-date-content')) {
+      expect(date.style.paddingInlineEnd).toBe('');
     }
   });
 
-  it('puts the entry after the day’s weather, never over it', async () => {
+  it('puts the entry at the end of the number and above the month with weather', async () => {
     setWeatherWidth(40);
     unlayOut = layOutGrid();
     const card = await mount(
@@ -876,11 +854,10 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    // The date's line ends at 60px, the weather 6px after it and 40 wide; the entry 4px after that.
-    expect(mark.style.marginInlineStart).toBe('110px');
+    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '20px']);
   });
 
-  it('keeps the entry beside the weather where it is wide, the weather giving way', async () => {
+  it('does not shorten the weather to make room for the entry', async () => {
     setWeatherWidth(70);
     unlayOut = layOutGrid();
     const card = await mount(
@@ -891,10 +868,10 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       },
       1600,
     );
-    // 70px after the date would reach 136px; the line keeps 38px, so the weather takes 46.
+    expect($(card, '.grid-day-header .weather')!.getBoundingClientRect().width).toBe(54);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    expect(mark.style.marginInlineStart).toBe('116px');
+    expect(mark.style.marginInlineStart).toBe('64px');
   });
 
   it('measures in layout pixels while a transform scales the card, as the full-size overlay grows (backlog item 591)', async () => {
@@ -916,13 +893,11 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       mark().classList.contains('below'),
       mark().style.marginInlineStart,
       mark().style.marginBlockEnd,
-      $(card, '.grid-day-header .column-date-content')!.style.paddingInlineEnd,
     ];
-    // As at full size: after the weather, at the line's bottom, its room kept.
-    expect(placed()).toEqual([false, '110px', '5px', '38px']);
+    expect(placed()).toEqual([false, '64px', '20px']);
     setDrawnScale(1);
     await play(card, 100);
-    expect(placed()).toEqual([false, '110px', '5px', '38px']);
+    expect(placed()).toEqual([false, '64px', '20px']);
 
     // On a second line, where the date leaves it no room: as far under the dates as at full size.
     setDateWidth(140);
@@ -963,7 +938,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect([markers(timed), mores(timed)]).toEqual(drawn);
   });
 
-  it('keeps the entry after its date where the day’s weather draws nothing', async () => {
+  it('keeps the same slot where the day’s weather draws nothing', async () => {
     unlayOut = layOutGrid();
     const card = await mount(
       {
@@ -979,7 +954,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
   });
 
-  it('moves the entry after the weather a forecast brings once it was measured', async () => {
+  it('keeps the entry in the same slot when a forecast arrives later', async () => {
     setWeatherWidth(40);
     heldForecast = [];
     unlayOut = layOutGrid();
@@ -995,10 +970,10 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     for (const send of heldForecast) send();
     await play(card);
     expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
-    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
   });
 
-  it('measures again when the weather’s own size is reported changed, the markers shown', async () => {
+  it('keeps the slot and timed markers when resized weather still fits underneath', async () => {
     setWeatherWidth(30);
     unlayOut = layOutGrid();
     const card = await mount(
@@ -1009,7 +984,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       },
       1600,
     );
-    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('100px');
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
     const weather = $(card, '.grid-day-header .weather')!;
     expect(deliverWidth(weather, 30, 20)).toBeGreaterThan(0);
     await play(card, 100);
@@ -1019,18 +994,17 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
     expect(stale().every((each) => !each)).toBe(true);
     await play(card, 100);
-    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('110px');
+    expect($(card, '.todo-grid-mark')!.style.marginInlineStart).toBe('64px');
   });
 
-  it('takes a second line under the dates where the number and the month leave it no room', async () => {
+  it('takes a second line under the dates where the number leaves too little room', async () => {
     setDateWidth(140);
     unlayOut = layOutGrid();
     const card = await mount({ todos: { sidebar: 'open' } }, 1600);
     const mark = () => $(card, '.todo-grid-mark')!;
     expect(mark().classList.contains('below')).toBe(true);
     expect(mark().style.marginBlockStart).toBe('50px');
-    // Off the date's line, which keeps no room for it, and within its own column.
-    expect($(card, '.grid-day-header .column-date-content')!.style.paddingInlineEnd).toBe('');
+    // Off the date's line and within its own column.
     expect(styleOf(mark(), 'max-inline-size')).toBe('calc(100% - 0px)');
     card.requestUpdate();
     await play(card, 100);
@@ -1057,7 +1031,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mark().classList.contains('below')).toBe(false);
     expect(deliverWidth(mark(), 30, 24)).toBeGreaterThan(0);
     await play(card, 100);
-    // A larger font widens it past the 90px the date leaves it, with nothing redrawn.
+    // A larger font widens it past the 86px available after the date, with nothing redrawn.
     setMarkPartWidth(90);
     deliverWidth(mark(), 90, 24);
     const stale = () => $$(card, '.todo-grid-day').map((layer) => layer.hasAttribute('data-stale'));
