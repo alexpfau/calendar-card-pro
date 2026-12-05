@@ -361,7 +361,11 @@ describe('the To-dos view', () => {
     // size and line height, so neither the host's nor the overlay's moves it.
     expect(of('.todo-rail .todo-tiles')).toEqual([
       ['--todo-tile-inline', '8.5em'],
-      ['grid-template-columns', 'repeat(auto-fill, min(100%, var(--todo-tile-inline)))'],
+      [
+        'grid-template-columns',
+        'repeat( auto-fill, min(100%, max(7.8em, min(var(--todo-tile-inline), calc((100% - 6px) / 2)))) )',
+      ],
+      ['grid-auto-rows', '1fr'],
       ['gap', '6px'],
       ['font-size', '14px'],
       ['line-height', '1.6'],
@@ -715,14 +719,20 @@ describe('the To-dos view', () => {
   /** A card whose filter is chips, which a test presses to hide a list. */
   const CHIPS_CARD = { ...LIST_CARD, toolbar: { show: true, legend: 'chips' } };
   const chip = (id: string) => `.legend-chip[data-calendar="${id}"]`;
-  /** Shows or hides a calendar or list through the filter's menu, the To-dos view's form (708). */
+  /**
+   * Shows or hides a calendar or list through the filter's menu, the To-dos view's form (708):
+   * opened by its button, as a viewer opens it, and closed again.
+   */
   const toggleInMenu = async (card: Card, id: string) => {
-    const check = $<HTMLInputElement>(
-      card,
-      `.toolbar-start .legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+    await press(card, '.toolbar-start .legend-button');
+    const dialog = $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!;
+    expect(dialog.open).toBe(true);
+    const check = dialog.querySelector<HTMLInputElement>(
+      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
     )!;
-    check.checked = !check.checked;
-    check.dispatchEvent(new Event('change', { bubbles: true }));
+    check.click();
+    await settle([card]);
+    dialog.close();
     await settle([card]);
   };
   const boardCards = (card: Card) =>
@@ -883,16 +893,16 @@ describe('the To-dos view', () => {
     expect(calendar[calendar.length - 1]).toBe('room');
 
     // The To-dos view draws the button in that room's place and no chips, so the start group
-    // holds as many controls as the calendar's and the plan is one.
+    // holds as many controls as the calendar's, in the same places, and the plan is one.
+    const order = (kinds: string[]) => kinds.filter((kind) => kind !== 'room' && kind !== 'filter');
     await press(card, '[data-view="todos"]');
     expect($(card, '.legend-chip')).toBeNull();
     expect($(card, '.toolbar-heading')?.classList.contains('chips-shown') ?? false).toBe(false);
     const todos = start();
     expect(todos.filter((kind) => kind === 'filter')).toHaveLength(1);
-    expect(todos.filter((kind) => kind !== 'room')).toHaveLength(
-      calendar.filter((kind) => kind !== 'room').length + 1,
-    );
-    expect(todos.indexOf('filter')).toBeLessThan(todos.indexOf('add'));
+    expect(todos).toHaveLength(calendar.length);
+    expect(order(todos)).toEqual(order(calendar));
+    expect(todos.indexOf('filter')).toBe(calendar.indexOf('room'));
 
     // Back on the calendar, the chips again.
     await press(card, '[data-view="list"]');

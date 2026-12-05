@@ -577,7 +577,7 @@ describe('Card & Header on a card with lists', () => {
       ].map((each) => each.textContent?.trim()),
     ).toEqual([
       'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
-      'Also hides to-do lists from the calendar view; the To-dos view always shows them.',
+      'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
     ]);
 
     // The button is on by default: off is written, on again is no line.
@@ -1003,7 +1003,7 @@ describe('the card opened full size, and a card with lists alone (backlog item 6
       'Pressed controls show in the toolbar. Search needs Date Navigation. Sidebar Button shows or hides the to-do sidebar and the To-dos view’s list rail, together, where the card is wide enough. Add Button adds an event or a to-do, whichever the card can write.',
     );
     expect(hints).toContain(
-      'Also hides to-do lists from the calendar view; the To-dos view always shows them.',
+      'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
     );
   });
 

@@ -374,7 +374,8 @@ export interface HeaderToolbar {
   /**
    * The filter button's room, where the calendar body draws the filter as chips alone but the
    * To-dos view, which never draws them, draws its button (backlog item 708): kept empty in the
-   * calendar, so one fold plan serves both.
+   * calendar and holding the button in the To-dos view, at the start group's end in both
+   * (`renderStartGroup`), so one fold plan serves both and a switch moves nothing.
    */
   filterSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
@@ -865,8 +866,12 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (rendered === SLOT && control.kind !== 'todos') {
-      // The control keeps its place, empty, beside its room's at the end.
+    if (
+      (rendered === SLOT && control.kind !== 'todos') ||
+      (control.kind === 'filter' && toolbar.filterSlot)
+    ) {
+      // The control keeps its place, empty, beside its room's at the end. The filter's room
+      // holds its button in the To-dos view (backlog item 708), so a switch moves nothing.
       drawn.push([key, nothing]);
       rooms.push([`room:${key}`, rendered]);
     } else drawn.push([key, rendered]);

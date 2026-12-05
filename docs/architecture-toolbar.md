@@ -279,7 +279,10 @@ fits (`railButton`).
   draws the filter as its button whatever `legend` says, never the chips, which crowded its
   heading (backlog item 708, `foldedLegend` and `drawsLegendChips` in `toolbar.ts`). Where the
   calendar body draws chips alone, it keeps the button's room (`filterSlot`, `_keepsFilterRoom`)
-  on a card whose To-dos view is reachable, so both bodies plan the same start group. The chips
+  on a card whose To-dos view is reachable, so both bodies plan the same start group, and the
+  To-dos body draws the button in that room, at the group's end, so nothing before it moves. The
+  room counts toward the switcher's words in the calendar too, so such a card drops them one
+  control's width earlier than it did. The chips
   are measured and folded on the calendar's heading row alone (`_syncLegendFit`), a frame after
   the card returns to it; a switch of bodies never folds or unfolds them. Focus on a chip that
   folds goes to the filter's button, and focus on the button when they unfold goes back to that
