@@ -7135,12 +7135,23 @@ export const cardStyles = css`
     content: '';
     position: absolute;
     z-index: -1;
-    inset-block: 0;
+    inset-block: 0 1px;
     inset-inline: 8px 0;
     border-start-start-radius: var(--calendar-card-lane-band-radius);
     border-start-end-radius: var(--calendar-card-lane-band-radius);
-    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* One stroke over the whole band, including the sideways-sticky corner (z-index: 2).
+     A stroke on each surface can overlap or snap to a different pixel under the week number. */
+  .lane-matrix > .lane-heads::after {
+    content: '';
+    position: absolute;
+    z-index: 3;
+    inset-block-end: 0;
+    inset-inline: 8px 0;
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
     pointer-events: none;
   }
 
@@ -7204,7 +7215,7 @@ export const cardStyles = css`
 
   /* While the lanes scroll under the dates, the dates' ground covers what passes under it,
      the lines included, down to the next date, and the rail stays with the dates. The corner
-     over them carries the band's start, with its rounded corner and its rule. Each date's ground
+     over them carries the band's rounded start. Each date's ground
      reaches past the rows to the next date (its tail): under the date, and in the strip beside it
      that carries the rail. What stands between two dates, a rule, a week's row or a month's
      name, is drawn over that ground, as the next date is over the little the tail overshoots. */
@@ -7273,10 +7284,9 @@ export const cardStyles = css`
   .lane-matrix-scrolls > .lane-heads > .lane-corner::before {
     content: '';
     position: absolute;
-    inset-block: 0;
+    inset-block: 0 1px;
     inset-inline: 8px 0;
     border-start-start-radius: var(--calendar-card-lane-band-radius);
-    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-band);
     pointer-events: none;
   }
@@ -7286,11 +7296,10 @@ export const cardStyles = css`
   .lane-matrix-scrolls > .lane-heads > .lane-corner::after {
     content: '';
     position: absolute;
-    inset-block: 0;
+    inset-block: 0 1px;
     inset-inline-end: calc(-0.5 * (var(--calendar-card-lane-gap) + 1px));
     inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
     box-sizing: border-box;
-    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-band);
     pointer-events: none;
   }
