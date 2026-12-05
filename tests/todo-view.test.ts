@@ -2424,22 +2424,29 @@ describe('the to-do popover', () => {
     expect(text($(card, '.todo-status'))).not.toContain('Dust the');
   });
 
-  it('says a refusal for a write that was never sent in words, never as the card’s token (backlog item 584)', async () => {
-    const { at, card, root } = await details();
-    // A check-off held on the item: Save finds it busy.
-    root.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
-    await settle([card]);
-    const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
-    title.value = 'Dust the bookshelves';
-    title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-    await settle([card]);
-    button(root, 'Save')!.click();
-    await settle([card]);
-    expect(text(root.querySelector('[role="alert"]'))).toBe(
-      "Not saved: Another change to it isn't finished yet.",
-    );
-    expect(at.fake.calls).toEqual([]);
-  });
+  it.each(['Save', 'Delete'])(
+    'says a synchronous refusal for %s only in Details',
+    async (action) => {
+      const { at, card, root } = await details();
+      // A check-off held on the item: Save finds it busy.
+      root.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
+      await settle([card]);
+      const previousStatus = text($(card, '.todo-status'));
+      if (action === 'Save') {
+        await rename(card, root);
+      } else {
+        button(root, 'Delete')!.click();
+        await settle([card]);
+        root.querySelector<HTMLButtonElement>('.ask .btn.danger')!.click();
+      }
+      await settle([card]);
+      expect(text(root.querySelector('[role="alert"]'))).toBe(
+        "Not saved: Another change to it isn't finished yet.",
+      );
+      expect(text($(card, '.todo-status'))).toBe(previousStatus);
+      expect(at.fake.calls).toEqual([]);
+    },
+  );
 
   it('says the item is gone when a snapshot drops it, and offers no save', async () => {
     const { at, card, root } = await details();

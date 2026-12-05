@@ -1862,6 +1862,7 @@ class CalendarCardPro extends LitElement {
 
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
   private _todos?: TodoRuntime | null;
+  private _todoInstall?: Promise<void>;
 
   /**
    * Settles once every part the first draw waits for is in or refused, or `FIRST_PAINT_HOLD` has
@@ -4919,6 +4920,7 @@ class CalendarCardPro extends LitElement {
         if (this.isConnected) this.requestUpdate();
       },
     );
+    this._todoInstall = installed;
     // Settled once the runtime is installed or refused above, or its handler threw. A runtime
     // already here, or refused, holds nothing.
     if (this._todos === undefined) this._holdFirstPaint('todos', installed);
@@ -5061,6 +5063,13 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind !== 'none') {
       // Refused before, as on a dropped connection, it is asked for again (the loader forgets it).
       if (this._todos === null) this._loadTodos();
+      else if (
+        this._todos === undefined &&
+        this._todoInstall &&
+        !this._firstPaintWaits.has('todos')
+      ) {
+        this._holdFirstPaint('todos', this._todoInstall);
+      }
       this._todos?.attachStyles(this.shadowRoot!);
       adoptTodoSeams(this.shadowRoot!);
       this._todos?.sync?.(this._todoHost);
@@ -5119,9 +5128,8 @@ class CalendarCardPro extends LitElement {
     super.disconnectedCallback();
     // A card removed before it drew waits for nothing: the update it holds runs now, its timer
     // ends, and Lit is free to schedule the next (`scheduleUpdate` holds no card off the page).
-    // Put back before it drew, as a dashboard moving its cards does, it asks for its language
-    // again when it connects (`connectedCallback`), under a hold for what is left of the one
-    // timeout: the deadline stays.
+    // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
+    // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);

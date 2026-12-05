@@ -361,6 +361,21 @@ describe('a card with lists, on a page after one that showed them', () => {
     await release();
   });
 
+  it('waits for todos.js after a card is removed and reattached before its first draw', async () => {
+    const at = home();
+    const release = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    card.remove();
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames).toHaveLength(0);
+    await release();
+    await settle([card]);
+    expect(frames[0]?.sidebar).toBe(1);
+  });
+
   it('reads its kept to-dos with a hass that arrives as todos.js installs', async () => {
     const at = home();
     await earlierPage(at);
