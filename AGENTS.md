@@ -750,7 +750,9 @@ All three builds also collapse the indentation in every `css` template in `src/`
 (`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
 constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
 a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
-are not touched, because whitespace beside a text node there is part of its snapshots. One
+lose only the indentation inside their tags, between attributes and outside quotes, which never
+reaches the DOM; whitespace beside a text node there is part of its snapshots and is kept.
+`tests/card-template-whitespace.test.ts` parses every template in `src/` both ways. One
 thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
 `cssText` in a built card reads as one line where the source has several.
 
@@ -767,8 +769,12 @@ file that draws the element. A rule that keeps whitespace on a selector naming n
 element, such as `:host`, fails the build too, since the gate cannot tell what it reaches.
 
 The editor build also renames the undecorated `private` and `protected` members of
-`element.ts` (`rollup.config.mjs` › `editorPrivateMembers`), so never read one by its name as a
-string; the build refuses to start if one appears as a whole string literal in `src/`. The
+`element.ts` and its `@state()` fields (`rollup.config.mjs` › `editorPrivateMembers`), so never
+read one by its name as a string; the build refuses to start if one appears as a whole string
+literal in `src/`. A `@state()` field's decorator hands Lit its name as a string, which
+`keyEditorStates` marks for terser to rename with the member, and `check:bundle` fails on an
+editor in which one survives: Lit and the element would disagree on the name and the editor would
+stop redrawing for that state, with nothing thrown. The
 editor's and the to-do file's tests import source, so neither step is visible to them; compare a
 built bundle when changing either.
 

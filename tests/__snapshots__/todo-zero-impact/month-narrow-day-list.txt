@@ -26,8 +26,6 @@ todos: policy and lock: dom 1, activity 1
         #text "\n      "
         #comment "?lit$#$"
         #text "\n\n      "
-        #comment " Title is always rendered with the same structure, even if empty.\n           A templated title holds the h1 open from first paint, so the header\n           does not gain 16px of margin the moment its value arrives. That is a\n           claim about the *pending* window only: once a value is in hand the\n           header behaves exactly as it would for a static title of the same\n           text, so a template resolving to an empty string collapses back to\n           the zero-height placeholder rather than leaving an empty heading\n           taking up space forever. "
-        #text "\n      "
         <div class="header-container has-toolbar">
           #text "\n        "
           #comment "?lit$#$"
@@ -729,8 +727,6 @@ todos: policy and lock: dom 1, activity 1
           #comment "?"
           #text "\n      "
         #text "\n\n      "
-        #comment " Content container is always present "
-        #text "\n      "
         <div class="content-container">
           #comment "?lit$#$"
           #text "\n    "
@@ -1711,8 +1707,6 @@ todos: policy and lock: dom 1, activity 1
         #text "\n      "
         #comment "?lit$#$"
         #text "\n\n      "
-        #comment " Title is always rendered with the same structure, even if empty.\n           A templated title holds the h1 open from first paint, so the header\n           does not gain 16px of margin the moment its value arrives. That is a\n           claim about the *pending* window only: once a value is in hand the\n           header behaves exactly as it would for a static title of the same\n           text, so a template resolving to an empty string collapses back to\n           the zero-height placeholder rather than leaving an empty heading\n           taking up space forever. "
-        #text "\n      "
         <div class="header-container has-toolbar">
           #text "\n        "
           #comment "?lit$#$"
@@ -2414,8 +2408,6 @@ todos: policy and lock: dom 1, activity 1
           #comment "?"
           #text "\n      "
         #text "\n\n      "
-        #comment " Content container is always present "
-        #text "\n      "
         <div class="content-container">
           #comment "?lit$#$"
           #text "\n    "
