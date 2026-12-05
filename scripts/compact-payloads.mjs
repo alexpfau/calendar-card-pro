@@ -1433,8 +1433,8 @@ export function preTextViolations(code, id, rules) {
  * beside one keeps a space unless its other side is a brace or a semicolon. A string the
  * interpolation sits inside stays open across it.
  *
- * A run on one line goes too where it sits beside a brace or a semicolon, or after a comma, none of
- * which whitespace beside changes. Not after a comma in a custom property's value, which keeps its
+ * A run on one line goes too where it sits beside a brace or a semicolon, and any run after a
+ * comma, none of which whitespace beside changes. Not after a comma in a custom property's value, which keeps its
  * whitespace in its computed value, nor in an at-rule's prelude, which keeps it in its condition
  * text, nor where the declaration starts with an interpolation, which may name a custom property.
  *
@@ -1491,7 +1491,10 @@ function cssEdits(code, chunks, edits) {
       while (j < end && ASCII_SPACE.test(code[j])) j++;
       const run = code.slice(i, j);
       if (run.includes('\n')) {
-        const tightBefore = i === start ? !afterValue : /[{};]/.test(code[i - 1]);
+        const tightBefore =
+          i === start
+            ? !afterValue
+            : /[{};]/.test(code[i - 1]) || (code[i - 1] === ',' && commaFree);
         const tightAfter = j === end ? !beforeValue : /[{}]/.test(code[j]);
         const tight = tightBefore || tightAfter;
         if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);

@@ -841,10 +841,11 @@ describe('template whitespace', () => {
   it('tightens one-line runs beside braces, semicolons and commas, but not every comma', () => {
     const code =
       'css`.a, .b { color: rgb(0, 0, 0) ; --c: 1px, 2px; } ' +
-      '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;`';
+      '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;' +
+      '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
     expect(run(code)).toBe(
       'css`.a,.b{color: rgb(0,0,0);--c: 1px, 2px;}' +
-        '@media (min-width: 1px), print{.d{x: y}}${v}, a;${n}: 1, 2;`',
+        '@media (min-width: 1px), print{.d{x: y}}${v}, a;${n}: 1, 2;.e,.f{--g: 1, 2;}`',
     );
   });
 
