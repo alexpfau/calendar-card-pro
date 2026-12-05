@@ -22,6 +22,7 @@ import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
 import { todoStrings } from '../src/todos/strings';
 import { intlLocales } from '../src/translations/intl-locales';
+import { arriveFrom, switchSide } from '../src/utils/switch-motion';
 import * as Loader from '../src/utils/todos-loader';
 
 // The card's own import of the loader is this mock, which runs the real one unless a test says
@@ -46,6 +47,8 @@ const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  arriveFrom,
+  switchSide,
   languageMark: () => '',
   translations: () => ({}) as never,
   todoLanguage: () => undefined,
@@ -104,8 +107,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   36: ['5ca89c7d3c9003ee'],
   // The to-do Details renderer places the shell's exit after its focus heading.
   37: ['684a1f5918d364e0'],
+  // Contents arrive as one block, without an outgoing copy (backlog item 704).
+  38: ['b78b4a6e80e12820'],
   // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
-  38: ['7b84be953514a9a3'],
+  39: ['2ff6e9daf0706dbe'],
 };
 
 describe('the kit version', () => {

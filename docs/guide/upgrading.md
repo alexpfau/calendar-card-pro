@@ -87,10 +87,10 @@ the column wraps between its words, and the middot stays at the end of the line 
 could wrap the countdown between its words. See
 [Progress Bar & Countdown](/features/column-view#progress-bar-countdown).
 
-### Layouts Fade in
+### Layouts Slide in
 
-A card fades and rises into a new layout over a fraction of a second. With reduced motion turned
-on in the device's settings, the layout changes without moving.
+The new layout slides in from the side of the button you chose, like a page turn. A pick from
+the collapsed menu fades in place. With reduced motion on, both changes happen at once.
 
 ### The Popover Follows Your Theme's Primary Color
 
