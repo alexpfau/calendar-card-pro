@@ -833,7 +833,7 @@
   "toolbar.add_event.todos": "추가 버튼",
   "toolbar.legend": "캘린더 필터",
   "toolbar.legend.helper": "이 기기에서 캘린더를 숨깁니다. 칩은 자리가 부족하면 메뉴로 대체됩니다.",
-  "toolbar.legend.helper_todos": "할 일 목록도 캘린더 보기에서 숨깁니다. 할 일 보기에는 항상 표시됩니다.",
+  "toolbar.legend.helper_todos": "할 일 목록도 숨깁니다. 할 일 보기에서도 마찬가지이며, 그곳에서 필터는 항상 메뉴입니다.",
   "toolbar.todos": "사이드바 버튼",
   "toolbar.todos.helper": "카드가 충분히 넓을 때 할 일 사이드바와 할 일 보기의 목록 영역을 함께 표시하거나 숨깁니다.",
   "toolbar.todos.aliases": "사이드바, 사이드 패널, 도크, 레일, sidebar",

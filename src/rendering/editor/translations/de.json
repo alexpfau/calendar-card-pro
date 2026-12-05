@@ -943,7 +943,7 @@
   "toolbar.add_event.todos": "Knopf „Hinzufügen“",
   "toolbar.legend": "Kalenderfilter",
   "toolbar.legend.helper": "Blendet Kalender auf diesem Gerät aus. Wo die Kalender-Chips nicht passen, erscheint stattdessen das Menü.",
-  "toolbar.legend.helper_todos": "Blendet auch To-do-Listen in der Kalenderansicht aus; die Ansicht „Aufgaben“ zeigt sie immer.",
+  "toolbar.legend.helper_todos": "Blendet auch To-do-Listen aus, auch in der Ansicht „Aufgaben“, die den Filter immer als Menü zeigt.",
   "toolbar.todos": "Seitenleisten-Knopf",
   "toolbar.todos.helper": "Blendet die Aufgaben-Seitenleiste und die Listenleiste der Ansicht „Aufgaben“ gemeinsam ein oder aus, wo die Karte breit genug ist.",
   "toolbar.todos.aliases": "Seitenleiste, Seitenpanel, Sidebar, Dock, Leiste, Listenleiste",

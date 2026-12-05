@@ -942,7 +942,7 @@
   "toolbar.add_event.todos": "Tlačidlo „Pridať“",
   "toolbar.legend": "Filter kalendárov",
   "toolbar.legend.helper": "Skryje kalendáre na tomto zariadení. Ak sa nezmestia všetky tlačidlá, namiesto nich sa zobrazí ponuka.",
-  "toolbar.legend.helper_todos": "Skryje aj zoznamy úloh v zobrazení kalendára; zobrazenie „Úlohy“ ich zobrazuje vždy.",
+  "toolbar.legend.helper_todos": "Skryje aj zoznamy úloh, aj v zobrazení „Úlohy“, kde je filter vždy ponukou.",
   "toolbar.todos": "Tlačidlo bočného panela",
   "toolbar.todos.helper": "Zobrazí alebo skryje naraz bočný panel úloh a lištu zoznamov v zobrazení „Úlohy“, ak je karta dostatočne široká.",
   "toolbar.todos.aliases": "bočný panel, postranný panel, sidebar, dok, lišta zoznamov",

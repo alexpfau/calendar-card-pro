@@ -8,7 +8,7 @@ import * as Types from '../../../config/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
-import { VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
+import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
@@ -26,7 +26,7 @@ import { viewForWorkspace } from '../workspace';
  */
 function viewArtwork(view: Types.SwitcherEntry): string {
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_PICTOGRAM_VIEWBOX}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX}">` +
     `<g fill="#8b8b8b">${pictogramMarkup(view)}</g></svg>`
   );
 }

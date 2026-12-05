@@ -1645,7 +1645,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Hides calendars on this device. Chips fall back to the menu where they do not fit.',
   // A second line under Calendar Filter's forms on a card with to-do lists.
   'toolbar.legend.helper_todos':
-    'Also hides to-do lists from the calendar view; the To-dos view always shows them.',
+    'Also hides to-do lists, in the To-dos view too, where the filter is always a menu.',
   // The to-do sidebar's button, first in the toolbar on a card with to-do lists.
   'toolbar.todos': 'Sidebar Button',
   'toolbar.todos.helper':

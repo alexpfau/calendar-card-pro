@@ -363,9 +363,9 @@ export interface HeaderToolbar {
   todosSlot?: boolean;
   /**
    * The To-dos view's body (spec §7.10): the calendar body's controls and fold plan, unchanged, the
-   * filter included, which hides lists there too (backlog item 670); the heading row holding the
-   * title and the filter's chips, `◧` toggling the rail, + adding a to-do, and search finding the
-   * to-dos (backlog item 530).
+   * filter included, which hides lists there too (backlog item 670) and is always its button there
+   * (backlog item 708); the heading row holding the title, `◧` toggling the rail, + adding a to-do,
+   * and search finding the to-dos (backlog item 530).
    */
   body?: 'todos';
   /** `◧` for the To-dos view's rail, where the rail can show; its slot stays empty otherwise. */
@@ -378,6 +378,13 @@ export interface HeaderToolbar {
    * plan serves both.
    */
   addSlot?: boolean;
+  /**
+   * The filter button's room, where the calendar body draws the filter as chips alone but the
+   * To-dos view, which never draws them, draws its button (backlog item 708): kept empty in the
+   * calendar and holding the button in the To-dos view, at the start group's end in both
+   * (`renderStartGroup`), so one fold plan serves both and a switch moves nothing.
+   */
+  filterSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
   titled?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
@@ -656,9 +663,9 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 
 /**
  * The start group's controls in the order the action row draws them: `◧` on a card with to-do
- * lists, the filter's button where the filter is folded, add, then the configuration's own buttons
- * in the order written, in both bodies (backlog item 670). The planner folds from the end of this
- * list, and never its pinned controls.
+ * lists, the filter's button where the filter is folded or its room (`filterSlot`), add, then the
+ * configuration's own buttons in the order written, in both bodies (backlog item 670). The planner
+ * folds from the end of this list, and never its pinned controls.
  *
  * @param toolbar - The controls the card wants
  * @returns The start group's controls
@@ -666,7 +673,7 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 export function startControls(toolbar: Omit<HeaderToolbar, 'labeled'>): StartControl[] {
   return [
     ...(toolbar.todos ? [{ kind: 'todos' as const }] : []),
-    ...(foldedLegend(toolbar) ? [{ kind: 'filter' as const }] : []),
+    ...(foldedLegend(toolbar) || toolbar.filterSlot ? [{ kind: 'filter' as const }] : []),
     ...(toolbar.addEvent || toolbar.addSlot ? [{ kind: 'add' as const }] : []),
     ...(toolbar.customButtons ?? []).map((_button, index) => ({ kind: 'button' as const, index })),
   ];
@@ -690,7 +697,8 @@ function renderStartControl(
       return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
-      return legend ? renderLegendButton(legend) : nothing;
+      if (legend) return renderLegendButton(legend);
+      return toolbar.filterSlot ? SLOT : nothing;
     }
     case 'add': {
       const add = addButtonOf(toolbar);
@@ -865,8 +873,12 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (rendered === SLOT && control.kind !== 'todos') {
-      // The control keeps its place, empty, beside its room's at the end.
+    if (
+      (rendered === SLOT && control.kind !== 'todos') ||
+      (control.kind === 'filter' && toolbar.filterSlot)
+    ) {
+      // The control keeps its place, empty, beside its room's at the end. The filter's room
+      // holds its button in the To-dos view (backlog item 708), so a switch moves nothing.
       drawn.push([key, nothing]);
       rooms.push([`room:${key}`, rendered]);
     } else drawn.push([key, rendered]);
@@ -1113,6 +1125,21 @@ function renderCloseButton(button: CloseButton): TemplateResult {
  * @returns The icon
  */
 function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
+  if (view === 'todos') {
+    return html`<svg
+      class="view-switcher-icon"
+      viewBox=${TODOS_PICTOGRAM.viewBox}
+      fill="none"
+      stroke="currentColor"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d=${TODOS_PICTOGRAM.path} stroke-width="1.5"></path>
+      <circle cx="5" cy="10.5" r="2.5" stroke-width="1.3"></circle>
+    </svg>`;
+  }
   return html`<svg
     class="view-switcher-icon"
     viewBox=${VIEW_PICTOGRAM_VIEWBOX}
@@ -1120,7 +1147,7 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
     focusable="false"
   >
     <g fill="currentColor">
-      ${(view === 'todos' ? TODOS_PICTOGRAM : VIEW_PICTOGRAMS[view]).map(
+      ${VIEW_PICTOGRAMS[view].map(
         ([x, y, width, height, rx, opacity]) =>
           svg`<rect x=${x} y=${y} width=${width} height=${height} rx=${rx} opacity=${opacity ?? nothing}></rect>`,
       )}
@@ -1700,24 +1727,27 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
- * The legend, when its button is drawn in the action row: folded, or beside chips that hold a
- * person's (`drawsFilterButton`).
+ * The legend, when its button is drawn in the action row: folded, beside chips that hold a
+ * person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
+ * `legend` says (backlog item 708).
  *
  * @param toolbar - The controls the card wants
  * @returns The legend, or undefined when it draws no button or is not drawn at all
  */
 function foldedLegend(toolbar: HeaderToolbar): CalendarLegend | undefined {
-  return toolbar.legend && drawsFilterButton(toolbar.legend) ? toolbar.legend : undefined;
+  if (!toolbar.legend) return undefined;
+  return toolbar.body === 'todos' || drawsFilterButton(toolbar.legend) ? toolbar.legend : undefined;
 }
 
 /**
- * Whether the toolbar draws the legend's chips, in the middle of the heading row.
+ * Whether the toolbar draws the legend's chips, in the middle of the heading row: never in the
+ * To-dos body, where they crowded the view's title (backlog item 708).
  *
  * @param toolbar - The controls the card wants
- * @returns True when the legend is on and not folded
+ * @returns True when the legend is on and not folded, in the calendar body
  */
 export function drawsLegendChips(toolbar: HeaderToolbar): boolean {
-  return toolbar.legend !== undefined && !toolbar.legend.folded;
+  return toolbar.legend !== undefined && !toolbar.legend.folded && toolbar.body !== 'todos';
 }
 
 /**
@@ -1817,8 +1847,8 @@ function renderActionRow(
  * @returns The row
  */
 function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): TemplateResult {
-  // The To-dos body's heading row holds the title and the filter's chips, which hide lists there
-  // too (backlog item 670); the month and the dates act on the calendar (spec §7.10). The title
+  // The To-dos body's heading row holds the title alone: the filter is its button there (backlog
+  // item 708), and the month and the dates act on the calendar (spec §7.10). The title
   // stays the small label it is over the month, over the To-dos view's own heading, so a switch
   // restyles nothing.
   const todos = toolbar.body === 'todos';
@@ -1941,12 +1971,12 @@ export function renderHeaderToolbar(
 }
 
 /**
- * Whether the heading row is drawn: always, but in the To-dos body of a card without a title or
- * the filter's chips, where it would hold nothing (spec §7.10).
+ * Whether the heading row is drawn: always, but in the To-dos body of a card without a title,
+ * where it would hold nothing (spec §7.10).
  *
  * @param toolbar - The controls the card wants
  * @returns True to draw it
  */
 function drawsHeadingRow(toolbar: HeaderToolbar): boolean {
-  return toolbar.body !== 'todos' || toolbar.titled === true || drawsLegendChips(toolbar);
+  return toolbar.body !== 'todos' || toolbar.titled === true;
 }

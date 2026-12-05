@@ -944,7 +944,7 @@
   "toolbar.add_event.todos": "Knapp «Legg til»",
   "toolbar.legend": "Kalenderfilter",
   "toolbar.legend.helper": "Skjuler kalendere på denne enheten. «Brikker» faller tilbake på menyen der de ikke får plass.",
-  "toolbar.legend.helper_todos": "Skjuler også gjøremålslister i kalendervisningen; visningen «Gjøremål» viser dem alltid.",
+  "toolbar.legend.helper_todos": "Skjuler også gjøremålslister, også i visningen «Gjøremål», der filteret alltid er en meny.",
   "toolbar.todos": "Sidepanelknapp",
   "toolbar.todos.helper": "Viser eller skjuler sidepanelet for gjøremål og listefeltet i visningen «Gjøremål», samtidig, der kortet er bredt nok.",
   "toolbar.todos.aliases": "sidepanel, sidefelt, sidebar, dokk, listefelt",

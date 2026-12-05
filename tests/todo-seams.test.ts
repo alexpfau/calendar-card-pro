@@ -2194,13 +2194,12 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     const tokens =
       /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)\)/;
     for (const decl of states) {
-      // A wash cleared where the row takes it, a dot coming on an open ring, the confirming
-      // button's own error ink, or a card token. Without color-mix() an accent cannot be made
-      // translucent, so a gray stands in, as the card's own does.
+      // A wash cleared where the row takes it, the confirming button's own error ink,
+      // or a card token. Without color-mix() an accent cannot be made translucent,
+      // so a gray stands in, as the card's own does.
       const allowed =
         decl.value === 'transparent' ||
         decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
-        decl.selectors.some((selector) => selector.includes('.todo-line-ring')) ||
         (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
           decl.value.includes('var(--todo-error-ink)')) ||
         tokens.test(decl.value);

@@ -942,7 +942,7 @@
   "toolbar.add_event.todos": "Mygtukas „Pridėti“",
   "toolbar.legend": "Kalendorių filtras",
   "toolbar.legend.helper": "Šiame įrenginyje paslepia kalendorius. Kur mygtukai netelpa, vietoj jų rodomas meniu.",
-  "toolbar.legend.helper_todos": "Taip pat paslepia užduočių sąrašus kalendoriaus rodinyje; rodinys „Užduotys“ juos rodo visada.",
+  "toolbar.legend.helper_todos": "Taip pat paslepia užduočių sąrašus, ir rodinyje „Užduotys“, kur filtras visada yra meniu.",
   "toolbar.todos": "Šoninės juostos mygtukas",
   "toolbar.todos.helper": "Kartu rodo arba paslepia užduočių šoninę juostą ir rodinio „Užduotys“ sąrašų juostą, kai kortelė pakankamai plati.",
   "toolbar.todos.aliases": "šoninė juosta, šoninis skydelis, dokas, juosta, sąrašų juosta, sidebar",
