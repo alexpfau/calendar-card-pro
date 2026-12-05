@@ -4736,12 +4736,15 @@ describe('days that scroll sideways (backlog item 663)', () => {
     expect(z('.grid-boundary')).toBeLessThan(z(axis));
     expect(z(axis)).toBeLessThan(band);
     expect(band).toBeLessThan(z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'));
-    // The grid's corners take a press, which reaches no day: the rows they are drawn on carry none.
-    for (const selector of [
-      'ha-card.days-scroll .grid-container > .grid-head::before',
-      'ha-card.days-scroll .grid-container > .grid-allday-row::before',
-    ]) {
+    // The grid's corners, drawn only over an axis, take a press, which reaches no day: the rows
+    // they are drawn on carry none. They meet rather than overlap, the head's rows and the band's.
+    const head = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before';
+    const bandCorner = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before';
+    for (const selector of [head, bandCorner]) {
       expect(declared(selector, 'pointer-events'), selector).toBe('auto');
+      expect(declared(selector, 'position'), selector).toBe('sticky');
     }
+    expect(declared(head, 'grid-row')).toBe('1 / -1');
+    expect(declared(bandCorner, 'grid-row')).toBe('3');
   });
 });

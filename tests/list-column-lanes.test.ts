@@ -604,8 +604,8 @@ it('defines one divider spanning the laned List header above its sticky corner',
 describe('columns drawing lanes', () => {
   it('takes a press on the names and their corner while the days scroll under them', async () => {
     // Crammed, the days scroll sideways under the lane names and the corner over the band
-    // (backlog item 663). A press there reaches no day it covers, as one on an event does not;
-    // the same point on the grid itself reaches the day under it.
+    // (backlog item 663). A press there reaches no day it covers, not even for the card's own
+    // `add-event`, which walks past events; the same point on the grid reaches the day under it.
     const { card } = await mount(
       { view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } },
       200,
@@ -624,11 +624,14 @@ describe('columns drawing lanes', () => {
       height: 400,
     } as DOMRect);
     const at = { x: 30, y: 100 };
-    const hit = (element: Element) =>
-      Activation.findDayHit(Activation.composedPathOf(element), null, at);
-    expect(hit(grid)?.element).toBe(today);
-    for (const element of [$(card, '.column-grid > .lane-header')!, ...corners]) {
-      expect(hit(element), element.className).toBeUndefined();
+    // Walked past events too, as the card's own `add-event` reads a press.
+    for (const throughEvents of [false, true]) {
+      const hit = (element: Element) =>
+        Activation.findDayHit(Activation.composedPathOf(element), null, at, throughEvents);
+      expect(hit(grid)?.element).toBe(today);
+      for (const element of [$(card, '.column-grid > .lane-header')!, ...corners]) {
+        expect(hit(element), `${element.className} ${throughEvents}`).toBeUndefined();
+      }
     }
 
     // With room for its days nothing scrolls, and no corner is drawn.

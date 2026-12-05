@@ -286,9 +286,28 @@ describe('the grid shares one column template', () => {
     expect(grid.style.overflowX).toBe('');
     expect(grid.tabIndex).toBe(-1);
     expect(crammed.querySelectorAll('.grid-day-body')).toHaveLength(7);
+    // Its corners cover the axis it pins; with no axis drawn there is none to cover.
+    expect(grid.classList.contains('axis-pinned')).toBe(true);
+    const bare = buildConfig({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: {
+        min_days_to_show: 7,
+        min_days_fallback: 'cramp',
+        axis_width: '60px',
+        show_axis_labels: false,
+      },
+    });
+    const noAxis = requireElement<HTMLElement>(
+      renderGrid(events, bare, null, undefined, undefined, false, true),
+      '.grid-container',
+    );
+    expect(noAxis.querySelector('.grid-axis')).toBeNull();
+    expect(noAxis.classList.contains('axis-pinned')).toBe(false);
 
     const roomy = requireElement<HTMLElement>(renderGrid(events, config), '.grid-container');
     expect(roomy.style.gridTemplateColumns).toBe('128px repeat(7, minmax(0, 1fr))');
+    expect(roomy.classList.contains('axis-pinned')).toBe(false);
   });
 
   it('places every row against that template by column and row', () => {

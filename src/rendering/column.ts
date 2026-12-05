@@ -524,7 +524,7 @@ export function renderColumnGroupedEvents(
             html`<span
               class="lane-corner lane-corner-${row}"
               aria-hidden="true"
-              .calendarCardDaySlot=${Activation.COVERED}
+              .calendarCardDaySlot=${Activation.OFF_DAYS}
             ></span>`,
         )
       : [];
@@ -595,7 +595,7 @@ export function renderColumnGroupedEvents(
         ),
       )}
       ${[...corners, ...separators]}${heads.map((head, index) =>
-        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.COVERED),
+        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.OFF_DAYS),
       )}
     </div>
   `;

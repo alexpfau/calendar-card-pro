@@ -2123,12 +2123,14 @@ export function renderGridGroupedEvents(
   // this container: one scroller for both directions keeps the head pinned, and WebKit leaves a
   // sticky axis behind in a right-to-left grid that scrolls itself. Only while it does: a cramp
   // grid with room for its days fits them as any grid does.
+  // Its corners cover the axis only where one is drawn (`axis-pinned`): without labels the axis
+  // track holds nothing, and scrolls away with the days.
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
 
   return html`
     <div
-      class="grid-container"
+      class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,

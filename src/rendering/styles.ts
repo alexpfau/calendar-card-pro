@@ -6930,7 +6930,7 @@ export const cardStyles = css`
      beside it to the rail, which it carries in place of the rail that would scroll away, its name
      where it stood. A corner over the band carries the band's start, the header row's half
      sticking with the day headers while they are pinned. Names and corners take a press, which
-     reaches no day they cover (Activation.COVERED). One rung each, from the bottom: the names over
+     reaches no day they cover (Activation.OFF_DAYS). One rung each, from the bottom: the names over
      the days, the lines between lanes over the names, the pinned day headers over both, and the
      corner over all. */
   ha-card.days-scroll .column-grid.with-lanes {
@@ -7560,7 +7560,9 @@ export const cardStyles = css`
      reach the card's edges, which the area would clip on one side, so its tracks start where they
      do unscrolled. The hour axis stays at the start of the area on the card's own ground, so the
      hours stay readable beside whichever days are in view, with a corner over it in the head's
-     rows and the band's, so the headers and banners scrolled past pass under it.
+     rows and another in the band's, so the headers and banners scrolled past pass under it. Only
+     where the axis is drawn (axis-pinned): without labels its track holds nothing to keep. The
+     two corners meet rather than overlap, or a translucent ground would be laid twice.
 
      The axis and both corners stand a rung above the body's ladder (the closing rule at 3), and
      the pinned rows a rung above where they otherwise stand, so the hours scroll under the pinned
@@ -7572,21 +7574,29 @@ export const cardStyles = css`
   }
 
   ha-card.days-scroll .grid-container > .grid-axis,
-  ha-card.days-scroll .grid-container > .grid-head::before,
-  ha-card.days-scroll .grid-container > .grid-allday-row::before {
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before,
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before {
     position: sticky;
     inset-inline-start: 0;
     z-index: 4;
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
 
-  ha-card.days-scroll .grid-container > .grid-head::before,
-  ha-card.days-scroll .grid-container > .grid-allday-row::before {
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before,
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before {
     content: '';
     grid-column: 1;
-    grid-row: 1 / -1;
     /* Taking a press, which reaches no day: neither row carries one. */
     pointer-events: auto;
+  }
+
+  /* The head's rows, and the band's own below them. */
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before {
+    grid-row: 1 / -1;
+  }
+
+  ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before {
+    grid-row: 3;
   }
 
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {

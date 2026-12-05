@@ -127,8 +127,8 @@ list. With `cramp` and no `min_days_to_show`, the card keeps every day and scrol
 
 - With [lanes](#a-row-per-calendar), each row's name stays at the start while the days scroll.
 - The day headers stay at the top while the events scroll up, as they do on any column card.
-- On a touch screen a sideways swipe scrolls the days rather than
-  [paging](/features/header-toolbar#paging-through-dates); the arrows still page.
+- On a touch screen a sideways swipe scrolls the days, and a fresh swipe past a settled scroll edge
+  [turns the page](/features/header-toolbar#paging-through-dates). The arrows still page.
 
 ::: warning Changed in v7
 `cramp` used to narrow the days to fit the card, down to a few pixels each, until their dates
