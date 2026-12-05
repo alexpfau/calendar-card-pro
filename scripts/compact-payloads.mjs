@@ -1431,12 +1431,18 @@ export function preTextViolations(code, id, rules) {
  */
 function plainEscapes(code, chunks) {
   let quote = null;
+  let comment = false;
   for (const [start, end] of chunks) {
     for (let i = start; i < end; i++) {
       const ch = code[i];
-      if (!quote && code.startsWith('/*', i)) {
-        const close = code.indexOf('*/', i + 2);
-        i = close === -1 || close >= end ? end : close + 1;
+      if (comment) {
+        if (code.startsWith('*/', i)) {
+          comment = false;
+          i++;
+        }
+      } else if (!quote && code.startsWith('/*', i)) {
+        comment = true;
+        i++;
       } else if (ch === '\\') {
         if (!quote || code[i + 1] !== '\\' || !/[0-9a-f]/i.test(code[i + 2] ?? '')) return false;
         i++;
@@ -1476,19 +1482,27 @@ function cssEdits(code, chunks, edits) {
   const plain = plainEscapes(code, chunks);
   let quote = null;
   let comment = false;
-  // Whether a block has opened yet, the first character of the current declaration, selector or
-  // prelude, whether an interpolation came in it, and the functions open around the scan.
+  // Whether a rule has opened yet; the first character of the current declaration, selector or
+  // prelude, whether it follows a brace or a semicolon rather than the template's start, and
+  // whether an interpolation came in it; the depth of braces inside a value; and the parentheses
+  // and brackets open around the scan, by the function each belongs to.
   let opened = false;
   let lead = '';
+  let fresh = false;
   let interpolated = false;
   let braces = 0;
   const open = [];
   const begin = () => {
     lead = '';
+    fresh = true;
     interpolated = false;
   };
   const custom = () => lead === '-';
-  const structural = () => open.length === 0 && (!custom() || braces === 0);
+  // Whether a brace or a semicolon here ends or opens a rule or a declaration.
+  const structural = () => open.length === 0 && braces === 0;
+  // Whether a brace here opens a block in a value rather than a rule: in a custom property, after
+  // an interpolation, or where nothing has said this is a stylesheet.
+  const valueBrace = () => braces > 0 || custom() || interpolated || (lead === '' && !fresh);
   const commaFree = () =>
     plain &&
     opened &&
@@ -1526,9 +1540,10 @@ function cssEdits(code, chunks, edits) {
       }
       if (!ASCII_SPACE.test(ch)) {
         if (ch === '(') open.push(/[\w-]*$/.exec(code.slice(start, i))[0]);
-        else if (ch === ')') open.pop();
-        else if (open.length === 0 && custom() && ch === '{') braces++;
-        else if (open.length === 0 && custom() && braces > 0 && ch === '}') braces--;
+        else if (ch === '[') open.push('[');
+        else if (ch === ')' || ch === ']') open.pop();
+        else if (open.length === 0 && ch === '{' && valueBrace()) braces++;
+        else if (open.length === 0 && ch === '}' && braces > 0) braces--;
         else if (structural() && /[{};]/.test(ch)) {
           if (ch === '{') opened = true;
           begin();
@@ -1550,7 +1565,11 @@ function cssEdits(code, chunks, edits) {
         plain &&
         i > start &&
         j < end &&
-        (afterComma || (structural() && (/[{};]/.test(code[i - 1]) || /[{};]/.test(code[j]))))
+        (afterComma ||
+          (structural() &&
+            !interpolated &&
+            (lead !== '' || fresh) &&
+            (custom() ? /[;}]/.test(code[j]) : /[{};]/.test(code[i - 1]) || /[{};]/.test(code[j]))))
       ) {
         edits.push([i, j, '']);
       }

@@ -814,7 +814,7 @@ describe('template whitespace', () => {
   it('keeps a space beside a css interpolation unless a brace or semicolon is on its other side', () => {
     const code =
       'css`\n  ${sheet}\n  .a {\n    width: ${w}px;\n    padding: ${x}px\n      ${y}px;\n  }\n`';
-    expect(run(code)).toBe('css`${sheet} .a{width: ${w}px;padding: ${x}px ${y}px;}`');
+    expect(run(code)).toBe('css`${sheet} .a {width: ${w}px;padding: ${x}px ${y}px;}`');
   });
 
   it('keeps a css string open across an interpolation inside it', () => {
@@ -867,10 +867,23 @@ describe('template whitespace', () => {
       // Inside parentheses and a custom property's value, a semicolon or brace ends nothing.
       [
         'css`.x{} .a { --bg: url(data:a;b,c), x; --o: { a: 1, b: 2 }; b: url(a;b, c); }`',
-        'css`.x{}.a{--bg: url(data:a;b,c), x;--o:{ a: 1, b: 2 };b: url(a;b, c);}`',
+        'css`.x{}.a{--bg: url(data:a;b,c), x;--o: { a: 1, b: 2 };b: url(a;b, c);}`',
       ],
       // After an interpolation, which may have emitted a declaration, until the next one.
       ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2;}`'],
+      // Braces and brackets in a custom property's value, or in a value fragment, end nothing.
+      [
+        'css`.x{} .a { --o: foo { a: 1 } bar; --arr: [a; b, c]; }`',
+        'css`.x{}.a{--o: foo { a: 1 } bar;--arr: [a; b, c];}`',
+      ],
+      ['css`{ a: 1, b: 2 }`', 'css`{ a: 1, b: 2 }`'],
+      // After an interpolation a brace may open a custom property's value.
+      ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 };}`'],
+      // A comment split by an interpolation stays a comment for the escape check.
+      [
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+      ],
       // A template with an escape is collapsed only as before.
       [
         'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
