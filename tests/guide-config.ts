@@ -7,9 +7,9 @@
  * or two pages, drift apart. A copy would keep passing while the published page went wrong.
  *
  * The parser understands only the subset the pages use: flat card-level keys, nested
- * mappings such as `list:`, `time_grid:` or `weather: event:`, and an `entities:` block
- * sequence of flat mappings. It is deliberately not a YAML implementation, and it rejects rather than
- * guesses: a line that fits none of those shapes is an error, not something to skip.
+ * mappings such as `list:`, `time_grid:` or `weather: event:`, and block sequences of flat
+ * mappings under `entities:` and `todo_lists:`. It is deliberately not a YAML implementation.
+ * A line that fits none of those shapes is an error, not something to skip.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,25 +72,32 @@ export function readGuideCard(path: string): GuideCard {
   const cards = yamlBlocks(path).filter((b) => /^type:\s*custom:calendar-card-pro$/m.test(b));
   expect(cards, `${path} should contain exactly one complete card example`).toHaveLength(1);
 
+  return parseGuideCard(cards[0], path);
+}
+
+/** Parse the YAML inside a complete story card's code fence. */
+export function parseGuideCard(yaml: string, path: string): GuideCard {
   const config: Record<string, unknown> = {};
   const entities: GuideBlock[] = [];
-  let inEntities = false;
+  let sequence: GuideBlock[] | undefined;
   // The open mappings under a card-level key, innermost last, each with its key's indent.
   let nested: { indent: number; map: Record<string, unknown> }[] = [];
 
-  for (const line of cards[0].split('\n')) {
+  for (const line of yaml.split('\n')) {
     if (!line.trim() || /^\s*#/.test(line)) continue;
 
     // A key at the left margin always belongs to the card, which is also what ends the
-    // `entities:` list when card-level keys follow it, as `time_grid:` does on the grid page.
-    if (/^entities:\s*$/.test(line)) {
-      inEntities = true;
+    // current list when card-level keys follow it, as `time_grid:` does on the grid page.
+    const list = line.match(/^(entities|todo_lists):\s*$/);
+    if (list) {
+      sequence = list[1] === 'entities' ? entities : [];
+      if (list[1] === 'todo_lists') config.todo_lists = sequence;
       nested = [];
       continue;
     }
     const open = line.match(/^([a-z_]+):\s*$/);
     if (open) {
-      inEntities = false;
+      sequence = undefined;
       const map: Record<string, unknown> = {};
       config[open[1]] = map;
       nested = [{ indent: 0, map }];
@@ -98,22 +105,24 @@ export function readGuideCard(path: string): GuideCard {
     }
     const top = line.match(/^([a-z_]+):\s*(.+)$/);
     if (top) {
-      inEntities = false;
+      sequence = undefined;
       nested = [];
       config[top[1]] = scalar(top[2]);
       continue;
     }
 
-    if (inEntities) {
+    if (sequence) {
       const item = line.match(/^\s*-\s+([a-z_]+):\s*(.+)$/);
       if (item) {
-        entities.push({ [item[1]]: scalar(item[2]) });
+        sequence.push({ [item[1]]: scalar(item[2]) });
         continue;
       }
       const field = line.match(/^\s+([a-z_]+):\s*(.+)$/);
       if (field) {
-        expect(entities.length, `a field appeared before any entity: ${line}`).toBeGreaterThan(0);
-        entities[entities.length - 1][field[1]] = scalar(field[2]);
+        expect(sequence.length, `a field appeared before any list entry: ${line}`).toBeGreaterThan(
+          0,
+        );
+        sequence[sequence.length - 1][field[1]] = scalar(field[2]);
         continue;
       }
     } else if (nested.length > 0) {
