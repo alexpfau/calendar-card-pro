@@ -2697,7 +2697,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
-    /* The button hugs its text; its margins complete the measured overflow slot. */
+    /* The button hugs its text; its margins complete the slot unless the label is taller. */
     .todo-sb-more {
       --todo-sb-more-target: max(18px, calc(1em * var(--todo-sb-meta-leading) + 4px));
       display: flex;
@@ -2706,7 +2706,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inline-size: max-content;
       max-inline-size: calc(100% - var(--todo-lead) + 4px);
       block-size: var(--todo-sb-more-target);
-      margin-block: calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2);
+      margin-block: max(0px, calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2));
       margin-inline: calc(var(--todo-lead) - 4px) 0;
       padding: 2px 4px;
       border: 0;
@@ -2722,7 +2722,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-probes .todo-sb-more {
-      block-size: var(--todo-sb-more);
+      block-size: max(var(--todo-sb-more), var(--todo-sb-more-target));
       margin-block: 0;
     }
 

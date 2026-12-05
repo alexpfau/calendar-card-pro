@@ -326,7 +326,7 @@ export function createSidebar(
   // THE HOLD (spec §6.6)
   //---------------------------------------------------------------------------
 
-  let keepSlots = false;
+  let keepSlotsUntil = 0;
   let deferredCount = false;
   let savedAdd: { anchor: Element; block: string } | undefined;
   let countFrame: number | undefined;
@@ -340,25 +340,39 @@ export function createSidebar(
     });
   }
 
-  /** Starts the quiet window, optionally keeping the slots of a check-off, drag or peek. */
-  function touch(preserveSlots = false): void {
-    if (disposed) return;
-    keepSlots ||= preserveSlots;
-    idleUntil = Date.now() + HOLD_IDLE_MS;
+  /** The two windows can end separately when a plain interaction follows a protected one. */
+  function scheduleIdle(): void {
     clearTimeout(idle);
+    const next = keepSlotsUntil || idleUntil;
+    if (!next) return;
     idle = setTimeout(() => {
       idle = undefined;
-      keepSlots = false;
-      savedAdd = undefined;
+      const now = Date.now();
+      if (keepSlotsUntil <= now) keepSlotsUntil = 0;
+      if (idleUntil <= now) {
+        idleUntil = 0;
+        savedAdd = undefined;
+      }
+      scheduleIdle();
       host.requestUpdate();
-    }, HOLD_IDLE_MS);
+    }, next - Date.now());
+  }
+
+  /** Starts the quiet window, optionally protecting the slots of an interaction. */
+  function touch(preserveSlots = false): void {
+    if (disposed) return;
+    idleUntil = Date.now() + HOLD_IDLE_MS;
+    if (preserveSlots) keepSlotsUntil = idleUntil;
+    scheduleIdle();
   }
 
   /** Lets go at once: a mode switched, the filter changed what it shows. */
   const release = () => {
     plan = undefined;
     idleUntil = 0;
-    keepSlots = false;
+    keepSlotsUntil = 0;
+    clearTimeout(idle);
+    idle = undefined;
     deferredCount = false;
     savedAdd = undefined;
     pressed.clear();
@@ -413,7 +427,7 @@ export function createSidebar(
 
   /**
    * Whether the sidebar is held now: a press, keyboard focus or a popover of its own, a check-off
-   * on its way, or less than 5 s since the last of them ended.
+   * on its way, or a quiet window that still applies to this change.
    *
    * @param model - The model
    * @param countChanged - Whether a block gained or lost rows
@@ -425,7 +439,12 @@ export function createSidebar(
     // The Add form returns focus to its button, which keeps its place in the block. Do not let
     // that focus or the quiet window keep a newly saved item out of both the block and its peek.
     if (keyboardInside() && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
-    return Date.now() < idleUntil && (!countChanged || keepSlots);
+    const now = Date.now();
+    if (!countChanged) return now < idleUntil;
+    if (now >= keepSlotsUntil) return false;
+    return (
+      !addGrew || !!plan?.blocks.some((block) => block.slots.some((key) => checkedHere.has(key)))
+    );
   };
 
   /**
@@ -1073,8 +1092,10 @@ export function createSidebar(
     pointerDown = undefined;
     document.removeEventListener('pointerup', stopPointer, true);
     document.removeEventListener('pointercancel', stopPointer, true);
-    touch();
-    retryCount();
+    const canceled = ev?.type === 'pointercancel';
+    touch(canceled);
+    // Native scrolling cancels pointer tracking before the gesture has finished.
+    if (!canceled) retryCount();
     if (ev?.type === 'pointerup' && gesture && !host.inert() && !rowDrag.busy()) {
       const { x, y, side, from, to } = gesture;
       const across = -side * (ev.clientX - x);
@@ -1486,7 +1507,8 @@ export function createSidebar(
   /**
    * The hidden probes the sidebar is measured by: a header, in a block whole with the gap under it
    * (a block's chrome), each kind of row, and every due word Lists mode would draw, laid out as the
-   * real ones are and never planned. A one-line row is
+   * real ones are and never planned. The count measures a header whose secondary text is taller
+   * than its title. A one-line row is
    * measured with a due word beside its title, which a large time size makes the taller, and its
    * title's room on a row of its own, with none. Each is built of the
    * elements the real one is, buttons included: a button is drawn border-box, so a span in its
@@ -1505,7 +1527,7 @@ export function createSidebar(
         <section class="todo-sb-block">
           <div class="todo-sb-head">
             <h3 class="todo-sb-heading">
-              <button type="button" class="todo-route">${head}M</button>
+              <button type="button" class="todo-route">${head}M</button>${countsOf(0, 1)}
             </h3>
           </div>
         </section>
