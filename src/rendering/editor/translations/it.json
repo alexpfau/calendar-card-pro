@@ -813,7 +813,7 @@
   "time_grid.show_now_line": "Linea dell’ora corrente",
   "time_grid.show_now_line.helper": "Nascosta quando l’ora corrente cade fuori dalle ore mostrate.",
   "time_grid.allday_band_max_rows": "Max righe tutto il giorno",
-  "time_grid.allday_band_max_rows.helper": "I banner oltre questo numero di righe non vengono mostrati.",
+  "time_grid.allday_band_max_rows.helper": "Se non tutti i banner di un giorno entrano, l’ultima riga mostra «+N in più».",
   "time_grid.overlap_layout": "Disposizione",
   "time_grid.overlap_layout.helper": "«Impilati» disegna un evento sopra uno più lungo in cui inizia; «Affiancati» divide la colonna.",
   "time_grid.overlap_layout.option.cascade.label": "Impilati",
