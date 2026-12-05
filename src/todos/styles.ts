@@ -3341,8 +3341,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
        out of sight and in its name: on today's date in List and Columns (backlog item 493), under
-       the date in List's date column, after the date's line in a Columns day's header, as Grid's is,
-       the header keeping room for it; beside the day's title in the Day Panel and the Day List
+       the date in List's date column, beside the day number in Columns as in Grid, or under the
+       date when the badge won't fit; beside the day's title in the Day Panel and the Day List
        (backlog item 553). */
     .todo-entry {
       position: relative;
@@ -3441,15 +3441,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-inline: auto;
     }
 
-    /* A Columns day's overdue entry stands after its date's line, as Grid's does (backlog item
-       632): the card reads where the line ends and writes the entry's offset from its day's start
-       as --calendar-card-todo-entry-inline, how far the line's bottom stands above its date's as
+    /* A Columns day's overdue entry stands beside its day number, as Grid's does. The card
+       writes the entry's offset from its day's start as --calendar-card-todo-entry-inline, and
+       how far the entry's bottom stands above its date's as
        --calendar-card-todo-entry-rise, and the place it took as data-todo-place (column-entry.ts).
-       It is drawn over the last 24px of the header's content, its bottom --todo-entry-drop above
-       the header's: the padding the header keeps below its date, plus the rise. The day's date
-       keeps room for it at its end, so its weather truncates there. Where the line leaves no room,
-       or until the card has measured it, the entry stands under the date instead, in room the
-       header keeps for it. The line is the card's to read: no query here could, and a container
+       Its bottom is --todo-entry-drop above the header's: the padding below its date plus the
+       rise. Until measured or where the slot is too small, the entry stands under the date in room
+       the header keeps for it. The slot is the card's to read: no query here could, and a container
        query would make the day column a container, whose layout containment ends a subgrid in
        Chromium, so today's lanes took rows of their own and fell out of line with every other
        day's (backlog item 508). */
@@ -3459,19 +3457,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-sizing: border-box;
       align-self: flex-start;
       block-size: 24px;
+      min-inline-size: 24px;
+      justify-content: center;
       margin-block: calc(-24px - var(--todo-entry-drop)) var(--todo-entry-drop);
       margin-inline: var(--calendar-card-todo-entry-inline, 0px) 0;
+      padding-inline: 3px;
     }
 
     .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header {
       padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
     }
 
-    /* A date that keeps room for the overdue entry holds its weather to the weather's own track, so
-       the weather truncates there: placed at its track's start, it would otherwise keep its
-       min-content width and run under the entry. */
+    /* Keep the date's weather in its own track without reserving space for the overdue entry. */
     .day-column:has(> .todo-entry-date) .column-date-content > .weather,
-    .column-date-content[data-todo-room] > .weather {
+    .grid-head:has(> .todo-grid-mark) > .grid-day-header.today .column-date-content > .weather {
       max-inline-size: 100%;
     }
 
@@ -4488,16 +4487,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 1em;
     }
 
-    /* Today's overdue entry after its date, where the band has no row for it: a 24px target on
-       the date's line, which keeps room for it so the weather gives way, else, where the number and
-       the month alone leave none, on a second line; the card's measurement says which. Above the
+    /* Today's overdue entry where the band has no row for it: a 24px target beside the number or
+       on a second line below the date; the card's measurement says which. Above the
        date's own box, which spans its header at z-index 2 and would take every press on its line;
        the mark takes none but its button's. */
     .todo-grid-mark {
       z-index: 3;
       display: flex;
       align-items: center;
-      align-self: end;
+      align-self: start;
       justify-self: start;
       gap: 2px;
       min-inline-size: 0;
@@ -4512,7 +4510,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        day's; the card bounds it to the column (grid.ts). Too wide for it, its glyph wraps above its
        number. */
     .todo-grid-mark.below {
-      align-self: start;
       flex-wrap: wrap;
     }
 
