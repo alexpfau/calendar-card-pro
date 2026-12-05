@@ -822,7 +822,7 @@
   "time_grid.show_now_line": "現在時刻の線",
   "time_grid.show_now_line.helper": "現在時刻が表示中の時間帯に含まれないときは表示されません。",
   "time_grid.allday_band_max_rows": "終日欄の最大行数",
-  "time_grid.allday_band_max_rows.helper": "この行数を超えるバナーは表示されません。",
+  "time_grid.allday_band_max_rows.helper": "その日のバナーがすべて収まらない場合は、最後の行に「他N件」と表示されます。",
   "time_grid.overlap_layout": "配置",
   "time_grid.overlap_layout.helper": "「重ねる」は、長い予定の途中で始まる予定をその上に重ねて表示します。「横に並べる」は日の列を分割します。",
   "time_grid.overlap_layout.option.cascade.label": "重ねる",

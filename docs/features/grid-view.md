@@ -421,7 +421,7 @@ time_grid:
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
   after its title, "Weekend away (3 days)", as a total where the banner shows only some of the
   event's days, cut off at the card's edge or with days left out of it, "(5 days total)".
-- A day with more banners than rows gives its last row to **+N more**, which counts the all-day
+- Where not all of a day's banners fit, its last row shows **+N more**, which counts the all-day
   events it cannot show and opens the day's panel, so a week of long events cannot push the hours
   off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
   one crossing such a day is counted on each of its days, as Month counts a bar. Positive

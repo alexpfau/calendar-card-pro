@@ -816,7 +816,7 @@
   "time_grid.show_now_line": "Nu-linje",
   "time_grid.show_now_line.helper": "Döljs när den aktuella tiden ligger utanför timmarna som visas.",
   "time_grid.allday_band_max_rows": "Flest heldagsrader",
-  "time_grid.allday_band_max_rows.helper": "Banderoller utöver så här många rader visas inte.",
+  "time_grid.allday_band_max_rows.helper": "Om inte alla banderoller för en dag ryms visar sista raden ”+N till”.",
   "time_grid.overlap_layout": "Placering",
   "time_grid.overlap_layout.helper": "Staplade ritar en händelse ovanpå en längre händelse som den börjar inuti; Sida vid sida delar upp kolumnen.",
   "time_grid.overlap_layout.option.cascade.label": "Staplade",

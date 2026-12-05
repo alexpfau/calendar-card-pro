@@ -816,7 +816,7 @@
   "time_grid.show_now_line": "Čiara aktuálneho času",
   "time_grid.show_now_line.helper": "Skryje sa, keď aktuálny čas spadá mimo zobrazených hodín.",
   "time_grid.allday_band_max_rows": "Najviac celodenných riadkov",
-  "time_grid.allday_band_max_rows.helper": "Bannery nad tento počet riadkov sa nezobrazia.",
+  "time_grid.allday_band_max_rows.helper": "Ak sa nezmestia všetky bannery dňa, posledný riadok zobrazí „+N navyše“.",
   "time_grid.overlap_layout": "Usporiadanie",
   "time_grid.overlap_layout.helper": "„Na sebe“ vykreslí udalosť cez dlhšiu udalosť, v ktorej začína; „Vedľa seba“ rozdelí stĺpec.",
   "time_grid.overlap_layout.option.cascade.label": "Na sebe",
