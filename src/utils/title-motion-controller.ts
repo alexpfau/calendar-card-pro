@@ -48,7 +48,7 @@ export function supportsTitleMotion(): boolean {
 /** Coordinates admission and one-time native clock alignment, never frame-by-frame movement. */
 export class TitleMotionController {
   private readonly _targets = new Map<HTMLElement, TitleTarget>();
-  private readonly _active = new Map<HTMLElement, ActiveTitle>();
+  private readonly _activeTitles = new Map<HTMLElement, ActiveTitle>();
   private readonly _cohort = new TitleMotionCohort<HTMLElement>();
   private readonly _intersections: IntersectionObserver;
   private readonly _motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -166,7 +166,7 @@ export class TitleMotionController {
       }
     }
 
-    const retired = [...this._active]
+    const retired = [...this._activeTitles]
       .filter(([, { animation }]) => animation.playState === 'idle')
       .map(([content]) => content);
     for (const content of retired) {
@@ -183,10 +183,10 @@ export class TitleMotionController {
   }
 
   private _withdraw(content: HTMLElement): void {
-    const active = this._active.get(content);
+    const active = this._activeTitles.get(content);
     if (active && this._targets.has(active.title)) active.title.setAttribute(MODE, 'pending');
     this._clearTiming(content);
-    this._active.delete(content);
+    this._activeTitles.delete(content);
   }
 
   private _bindLeader(): void {
@@ -223,7 +223,7 @@ export class TitleMotionController {
       this._cancelFrame();
       if (!this._cohort.pending || this._cohort.empty) return;
       if (this._leader) {
-        const timing = this._active.get(this._leader)?.animation.effect?.getComputedTiming();
+        const timing = this._activeTitles.get(this._leader)?.animation.effect?.getComputedTiming();
         if (
           typeof timing?.progress !== 'number' ||
           !Number.isFinite(timing.progress) ||
@@ -287,9 +287,9 @@ export class TitleMotionController {
       this._useFallback('Native title animation clocks could not be aligned.', error);
       return;
     }
-    this._active.clear();
+    this._activeTitles.clear();
     for (const { content, animation } of effects) {
-      this._active.set(content, { title: targets.get(content)!, animation: animation! });
+      this._activeTitles.set(content, { title: targets.get(content)!, animation: animation! });
     }
     this._bindLeader();
     Logger.debug('Title motion cohort committed; native startTime aligned once per member', {
@@ -328,8 +328,8 @@ export class TitleMotionController {
     this._stopLeader = undefined;
     this._leader = undefined;
     this._generation += 1;
-    for (const content of this._active.keys()) this._clearTiming(content);
-    this._active.clear();
+    for (const content of this._activeTitles.keys()) this._clearTiming(content);
+    this._activeTitles.clear();
     this._cohort.clear();
     for (const title of this._targets.keys()) {
       title.setAttribute(MODE, 'pending');
