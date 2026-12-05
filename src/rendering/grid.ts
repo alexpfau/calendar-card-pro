@@ -1900,8 +1900,9 @@ export function gridDrawsRing(
  * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
  *   an even slice of every day's hours
  * @param openDay - Opens a day's panel from its "+N more" in the all-day band
- * @param scrollDays - Whether the grid holds its days below `min_day_width` under `cramp`, which
- *   then keep that width and scroll sideways inside the container
+ * @param scrollDayPx - The width each day keeps while the grid holds its days below
+ *   `min_day_width` under `cramp` and the events area scrolls them sideways, `0` while they
+ *   fit
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -1920,7 +1921,7 @@ export function renderGridGroupedEvents(
   fillsCard = false,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   openDay?: (date: Date, button: HTMLElement) => void,
-  scrollDays = false,
+  scrollDayPx = 0,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2117,26 +2118,19 @@ export function renderGridGroupedEvents(
     fillsCard || (config.height != null && config.height !== '' && config.height !== 'auto');
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
   // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
-  // included (`resolveMinDayWidth`), and scrolls sideways, its hour axis staying put
-  // (`.grid-container.days-scroll`, backlog item 663). Only while it does: a cramp grid with room
-  // for its days fits them as any grid does, and pins its head.
-  const scrolls = scrollDays;
-  const dayFloor = scrolls ? `${ViewConfig.resolveMinDayWidth(config, 'grid')}px` : '0';
-
-  // The container is a scroll region while it scrolls, so it is focusable for a keyboard user. It
-  // is deliberately left unnamed — naming it needs a new string in all 35 card languages, and
-  // axe's scrollable-region-focusable is satisfied by the tab stop alone; a name there is APG best
-  // practice, not a conformance requirement. The all-day band never scrolls on its own: it keeps
-  // its rows under any height, so it is read through its banners and needs no tab stop of its
-  // own.
+  // included (`resolveMinDayWidth`), and the events area scrolls them sideways, as it scrolls
+  // Columns', the hour axis staying put (`ha-card.days-scroll`, backlog item 663). The area, not
+  // this container: one scroller for both directions keeps the head pinned, and WebKit leaves a
+  // sticky axis behind in a right-to-left grid that scrolls itself. Only while it does: a cramp
+  // grid with room for its days fits them as any grid does.
+  const scrolls = scrollDayPx > 0;
+  const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
 
   return html`
     <div
-      class=${scrolls ? 'grid-container days-scroll' : 'grid-container'}
-      tabindex=${scrolls ? '0' : nothing}
+      class="grid-container"
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
-        ...(scrolls ? { overflowX: 'auto' } : {}),
         columnGap: gutter,
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and

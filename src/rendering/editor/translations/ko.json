@@ -423,7 +423,7 @@
   "narrow_fit.option.cramp.label": "일수를 유지하고 가로로 스크롤",
   "column.min_day_width": "최소 일자 열 너비",
   "column.min_days_to_show": "최소 일수",
-  "column.min_days_to_show.helper": "나란히 표시할 최소 일수입니다. 설정하지 않으면 1입니다.",
+  "column.min_days_to_show.helper": "나란히 표시할 최소 일수입니다.",
   "column.day_header_gap": "일자 헤더 간격",
   "time_grid.day_header_gap": "일자 헤더 간격",
   "panel.calendars": "캘린더",

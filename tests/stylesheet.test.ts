@@ -4700,27 +4700,41 @@ describe("the control for the card's tap", () => {
 });
 
 describe('days that scroll sideways (backlog item 663)', () => {
-  it('scrolls crammed Columns in the events area, the lane names staying at its start', () => {
+  it('scrolls crammed days in the events area, each grid as wide as its tracks', () => {
+    // One scroller for Columns and Grid, which keeps the pinned rows pinned; a grid only as wide
+    // as the area would carry a sticky name or axis away with it.
     expect(declared('ha-card.days-scroll .content-container', 'overflow-x')).toBe('auto');
-    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
-    expect(declared(lane, 'position')).toBe('sticky');
-    expect(declared(lane, 'inset-inline-start')).toBe('0');
-    expect(declared(lane, 'background-color')).toBe('var(--calendar-card-lane-paper)');
+    for (const grid of [
+      'ha-card.days-scroll .column-grid',
+      'ha-card.days-scroll .grid-container',
+    ]) {
+      expect(declared(grid, 'min-width'), grid).toBe('min-content');
+    }
+    expect(declared('ha-card.days-scroll .grid-container', 'margin-inline')).toBe('0');
   });
 
-  it("keeps a crammed grid's hour axis and the corner above it at the strip's start", () => {
-    for (const selector of [
-      '.grid-container.days-scroll > .grid-axis',
-      '.grid-container.days-scroll > .grid-allday-row::before',
-    ]) {
+  it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
+    const z = (selector: string) => Number(declared(selector, 'z-index'));
+    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
+    const corner = 'ha-card.days-scroll .column-grid.with-lanes::before';
+    const axis = 'ha-card.days-scroll .grid-container > .grid-axis';
+    for (const selector of [lane, corner, axis]) {
       expect(declared(selector, 'position'), selector).toBe('sticky');
       expect(declared(selector, 'inset-inline-start'), selector).toBe('0');
-      expect(declared(selector, 'background-color'), selector).toBe(
-        'var(--calendar-card-background-color, var(--card-background-color))',
-      );
     }
-    expect(declared('.grid-container.days-scroll > .grid-allday-row::before', 'grid-column')).toBe(
-      '1',
+    expect(declared(lane, 'align-self')).toBe('stretch');
+    // Columns: names under the lines between lanes, under the pinned headers, under the corner.
+    const rule = z('ha-card.days-scroll .column-grid.with-lanes > .lane-rule');
+    const header = z(
+      'ha-card.days-scroll .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header',
     );
+    expect(z(lane)).toBeLessThan(rule);
+    expect(rule).toBeLessThan(header);
+    expect(header).toBeLessThan(z(corner));
+    // Grid: the axis over the body's closing rule, under the pinned band, under the pinned head.
+    const band = z('ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned]');
+    expect(z('.grid-boundary')).toBeLessThan(z(axis));
+    expect(z(axis)).toBeLessThan(band);
+    expect(band).toBeLessThan(z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'));
   });
 });

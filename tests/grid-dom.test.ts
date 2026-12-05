@@ -125,7 +125,7 @@ function renderGrid(
       fillsCard,
       [],
       undefined,
-      scrollDays,
+      scrollDays ? ViewConfig.resolveMinDayWidth(config, 'grid') : 0,
     ),
     container,
   );
@@ -281,16 +281,14 @@ describe('the grid shares one column template', () => {
     const grid = requireElement<HTMLElement>(crammed, '.grid-container');
 
     expect(grid.style.gridTemplateColumns).toBe('128px repeat(7, minmax(100px, 1fr))');
-    expect(grid.style.overflowX).toBe('auto');
-    expect(grid.classList.contains('days-scroll')).toBe(true);
-    expect(grid.tabIndex).toBe(0);
+    // The events area scrolls them, as it scrolls Columns' (`days-scroll` on the card), and takes
+    // the tab stop; the grid itself scrolls nothing.
+    expect(grid.style.overflowX).toBe('');
+    expect(grid.tabIndex).toBe(-1);
     expect(crammed.querySelectorAll('.grid-day-body')).toHaveLength(7);
 
     const roomy = requireElement<HTMLElement>(renderGrid(events, config), '.grid-container');
     expect(roomy.style.gridTemplateColumns).toBe('128px repeat(7, minmax(0, 1fr))');
-    expect(roomy.style.overflowX).toBe('');
-    expect(roomy.classList.contains('days-scroll')).toBe(false);
-    expect(roomy.tabIndex).toBe(-1);
   });
 
   it('places every row against that template by column and row', () => {

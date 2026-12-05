@@ -755,7 +755,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // --- Columns' fit ---------------------------------------------------------
   'column.min_day_width': 'Minimum Day Width',
   'column.min_days_to_show': 'Down To',
-  'column.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
+  // No default named: unset, the floor is one only with date navigation and not under Keep the
+  // days, scroll sideways, where it is every day (`resolveMinDaysToShow`); the row's own value says.
+  'column.min_days_to_show.helper': 'The fewest days side by side.',
   'column.day_header_gap': 'Day Header Gap',
   'time_grid.day_header_gap': 'Day Header Gap',
 

@@ -147,7 +147,8 @@ choice:
   day as columns or turns into a list.
 - **Keep the days, scroll sideways** writes `min_days_fallback: cramp`. **Down To**, every day
   unless you lower it, sets `min_days_to_show`: the card drops columns down to that number, then
-  scrolls those sideways.
+  scrolls those sideways. A **Down To** you lowered under **Show fewer days, then a list** stays
+  when you switch.
 
 **Minimum Day Width**, beside it, is `min_day_width`. Opening the editor rewrites nothing: any
 combination of the two options reads as one of the three choices. Under the headings,

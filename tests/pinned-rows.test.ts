@@ -204,22 +204,30 @@ describe('the grid head and band pinned over the hours (D54)', () => {
     expect(margin(card)).toBe('76px');
   });
 
-  it('never pins a crammed grid, whose own sideways scrolling is the nearest', async () => {
+  it('keeps pinning a grid whose days come to scroll sideways', async () => {
     const card = await mount({
       card_max_height: '260px',
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 3 },
     });
-    // Too narrow for three days at min_day_width, so they scroll sideways (backlog item 663); the
-    // pin the grid had before the width arrived lets go.
+    const head = $(card, '.grid-head');
+    const band = $(card, '.grid-allday-row');
+    const observer = pinObserver(card, head);
+    // Too narrow for three days at min_day_width, so they scroll sideways (backlog item 663), in
+    // the events area, which stays the one scroll container the rows can stick to.
     card._handleWidthMeasured(200);
     await card.updateComplete;
-    expect($(card, '.grid-head').parentElement!.style.overflowX).toBe('auto');
-    expect(
-      RecordingResizeObserver.instances.some(
-        (observer) => !observer.disconnected && observer.observed.includes($(card, '.grid-head')),
-      ),
-    ).toBe(false);
-    expect(pinned($(card, '.grid-head'))).toBeNull();
+    expect(card.shadowRoot!.querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+    expect(head.parentElement!.style.overflowX).toBe('');
+    expect(observer.disconnected).toBe(false);
+    heights([
+      [head, 75],
+      [band, 99],
+    ]);
+    area(card, 162, 460);
+    observer.fire();
+    expect(pinned(head)).toBe('');
+    expect(pinned(band)).toBe('');
+    expect(margin(card)).toBe('99px');
   });
 
   it('lets go of the area, and its margin, once the grid is gone', async () => {

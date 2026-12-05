@@ -581,7 +581,7 @@ describe('host keyboard handling', () => {
   // because the thing under test is which element the keystroke started from — and the
   // direct-call cases above pass a synthetic object with neither target nor currentTarget,
   // so they are blind to it by construction.
-  it('leaves Space to the grid scroll region it was aimed at', async () => {
+  it('leaves Space to the scroll region it was aimed at', async () => {
     // The listener sits on <ha-card> and keydown bubbles, so before the guard this ran the
     // card's tap action instead of paging the scroller — the one affordance the tab stop
     // exists to provide.
@@ -591,11 +591,11 @@ describe('host keyboard handling', () => {
       tap_action: { action: 'more-info' },
       time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp' },
     });
-    // Too narrow for seven days at min_day_width, so they scroll sideways.
+    // Too narrow for seven days at min_day_width, so the events area scrolls them sideways.
     card._handleWidthMeasured(300);
     await card.updateComplete;
 
-    const region = card.shadowRoot?.querySelector<HTMLElement>('.grid-container');
+    const region = card.shadowRoot?.querySelector<HTMLElement>('.content-container');
     expect(region).toBeTruthy();
     expect(region?.tabIndex).toBe(0);
 

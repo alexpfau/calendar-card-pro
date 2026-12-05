@@ -82,7 +82,7 @@ function renderGrid(config: Types.Config, scrollDays = false): HTMLElement {
       false,
       lanes,
       undefined,
-      scrollDays,
+      scrollDays ? ViewConfig.resolveMinDayWidth(config, 'grid') : 0,
     ),
     container,
   );

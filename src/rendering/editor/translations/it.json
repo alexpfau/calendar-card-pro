@@ -456,7 +456,7 @@
   "narrow_fit.option.cramp.label": "Mantieni i giorni, scorri di lato",
   "column.min_day_width": "Larghezza minima giorno",
   "column.min_days_to_show": "Almeno",
-  "column.min_days_to_show.helper": "Il numero minimo di giorni affiancati; 1 se non impostato.",
+  "column.min_days_to_show.helper": "Il numero minimo di giorni affiancati.",
   "column.day_header_gap": "Spazio sotto l’intestazione",
   "time_grid.day_header_gap": "Spazio sotto l’intestazione",
   "panel.calendars": "Calendari",

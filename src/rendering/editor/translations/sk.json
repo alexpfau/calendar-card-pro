@@ -458,7 +458,7 @@
   "narrow_fit.option.cramp.label": "Ponechať dni, posúvať do strán",
   "column.min_day_width": "Minimálna šírka dňa",
   "column.min_days_to_show": "Najmenej dní",
-  "column.min_days_to_show.helper": "Najmenší počet dní vedľa seba; ak nie je nastavené, 1.",
+  "column.min_days_to_show.helper": "Najmenší počet dní vedľa seba.",
   "column.day_header_gap": "Medzera pod hlavičkou",
   "time_grid.day_header_gap": "Medzera hlavičky dňa",
   "panel.calendars": "Kalendáre",

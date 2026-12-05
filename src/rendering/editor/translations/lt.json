@@ -458,7 +458,7 @@
   "narrow_fit.option.cramp.label": "Palikti dienas, slinkti į šonus",
   "column.min_day_width": "Mažiausias dienos plotis",
   "column.min_days_to_show": "Ne mažiau kaip",
-  "column.min_days_to_show.helper": "Mažiausias dienų skaičius greta; nenustačius – 1.",
+  "column.min_days_to_show.helper": "Mažiausias dienų skaičius greta.",
   "column.day_header_gap": "Dienos antraštės tarpas",
   "time_grid.day_header_gap": "Dienos antraštės tarpas",
   "panel.calendars": "Kalendoriai",

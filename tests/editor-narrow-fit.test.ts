@@ -13,7 +13,7 @@ import * as View from '../src/config/view';
 import { walkSchema } from '../src/rendering/editor/panels';
 import * as Routing from '../src/rendering/editor/routing';
 import { NARROW_FIT_CHOICES, buildLayoutSchema } from '../src/rendering/editor/schemas/layout';
-import { toStoredConfig } from '../src/rendering/editor/value';
+import { columnFormBlock, timeGridFormBlock, toStoredConfig } from '../src/rendering/editor/value';
 
 const LAYOUTS = [
   ['column', 'column'],
@@ -167,6 +167,19 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
       ).selector.number.max;
     expect(max({})).toBe(4);
     expect(max({ min_days_fallback: 'cramp' })).toBe(5);
+  });
+
+  it('shows a stored floor past the days as the card holds it, and keeps it stored', () => {
+    // Five stored on three days: the card holds three, and Down To stops at three.
+    const config = card(view, { min_days_fallback: 'cramp', min_days_to_show: 5 });
+    const block = (view === 'column' ? columnFormBlock : timeGridFormBlock)(config);
+    expect(block.min_days_to_show).toBe(3);
+    expect(config[View.OVERRIDE_BLOCK_BY_VIEW[view]!]).toMatchObject({ min_days_to_show: 5 });
+    // A floor the card reads as written is shown as written.
+    const held = card(view, { min_days_fallback: 'cramp', min_days_to_show: 2 });
+    expect((view === 'column' ? columnFormBlock : timeGridFormBlock)(held).min_days_to_show).toBe(
+      2,
+    );
   });
 
   it('offers the three choices on a one-day layout, with nothing to shed', () => {

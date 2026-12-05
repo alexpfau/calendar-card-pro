@@ -260,8 +260,8 @@ fewer days, down to `min_days_to_show` (one unless set; Columns keeps every day 
 `cramp` and where the toolbar has no date navigation), in a window kept as close to today as the configured range
 allows (`visibleDayWindowStart`). Below that floor `min_days_fallback` decides: `list` falls back to
 List, and `cramp` holds the floor with each day at `min_day_width` (`resolveMinDayWidth`) and
-scrolls it sideways (`_daysScroll`): Grid inside `.grid-container`, its axis sticky, and Columns in
-the events area under `ha-card.days-scroll`, its lane names sticky. `config/view.ts` owns this
+scrolls it sideways (`_daysScroll`) in the events area under `ha-card.days-scroll`, Grid's axis and
+Columns' lane names sticky at its start and their rows above the days pinned as in any grid. `config/view.ts` owns this
 resolution and its hysteresis, so resizing does not flip layouts back and forth. Month never falls
 back: below `month → min_day_width` a day, it draws its narrow form, with a hysteresis of its own
 (`utils/month-day.ts`).

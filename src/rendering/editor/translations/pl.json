@@ -457,7 +457,7 @@
   "narrow_fit.option.cramp.label": "Zachowaj dni, przewijaj w bok",
   "column.min_day_width": "Minimalna szerokość dnia",
   "column.min_days_to_show": "Co najmniej",
-  "column.min_days_to_show.helper": "Najmniejsza liczba dni obok siebie; 1, gdy nie ustawiono.",
+  "column.min_days_to_show.helper": "Najmniejsza liczba dni obok siebie.",
   "column.day_header_gap": "Odstęp nagłówka dnia",
   "time_grid.day_header_gap": "Odstęp nagłówka dnia",
   "panel.calendars": "Kalendarze",

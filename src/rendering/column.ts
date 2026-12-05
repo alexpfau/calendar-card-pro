@@ -496,7 +496,8 @@ function buildWeekRows(
  *   on a day adds nothing
  * @param heads - The lanes drawn (`lanes`): a track at the start naming each, and a row per lane
  *   across the days; none for the plain columns
- * @param scrollDays - Whether the days keep `min_day_width` and scroll sideways
+ * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
+ *   fit
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -508,12 +509,10 @@ export function renderColumnGroupedEvents(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
-  scrollDays = false,
+  scrollDayPx = 0,
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
-  const dayTrack = scrollDays
-    ? `minmax(${ViewConfig.resolveMinDayWidth(config, 'column')}px, 1fr)`
-    : 'minmax(0, 1fr)';
+  const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;

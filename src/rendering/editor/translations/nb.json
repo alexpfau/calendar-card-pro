@@ -459,7 +459,7 @@
   "narrow_fit.option.cramp.label": "Behold dagene, rull sidelengs",
   "column.min_day_width": "Minste dagbredde",
   "column.min_days_to_show": "Ned til",
-  "column.min_days_to_show.helper": "Minste antall dager side om side; 1 når ikke angitt.",
+  "column.min_days_to_show.helper": "Minste antall dager side om side.",
   "column.day_header_gap": "Avstand under dagoverskrift",
   "time_grid.day_header_gap": "Dagoverskriftsavstand",
   "panel.calendars": "Kalendere",

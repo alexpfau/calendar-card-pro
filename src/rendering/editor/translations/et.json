@@ -457,7 +457,7 @@
   "narrow_fit.option.cramp.label": "Säilita päevad, keri külgsuunas",
   "column.min_day_width": "Päeva vähim laius",
   "column.min_days_to_show": "Vähemalt",
-  "column.min_days_to_show.helper": "Vähim arv päevi kõrvuti; määramata korral 1.",
+  "column.min_days_to_show.helper": "Vähim arv päevi kõrvuti.",
   "column.day_header_gap": "Päevapäise vahe",
   "time_grid.day_header_gap": "Päevapäise vahe",
   "panel.calendars": "Kalendrid",

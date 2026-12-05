@@ -6918,11 +6918,96 @@ export const cardStyles = css`
     overflow-x: auto;
   }
 
+  /* As wide as its tracks, not the area: a sticky row name or hour axis stays inside the grid's
+     box, which would otherwise end at the area's width and take them along past it. */
+  ha-card.days-scroll .column-grid,
+  ha-card.days-scroll .grid-container {
+    min-width: min-content;
+  }
+
+  /* Crammed Columns' lanes keep their names at the start, as List's dates stay while its lanes
+     scroll: each name down its whole row on the paper it stands on, with the strip beside it up to
+     the rail, which it carries in place of the rail that would scroll away (two shadows, which
+     the name's own overflow does not clip). A corner over the band carries the band's start, the
+     header row's half sticking with the day headers while they are pinned. One rung each, from
+     the bottom: the names over the days, the lines between lanes over the names, the pinned day
+     headers over both, and the corner over all. */
+  ha-card.days-scroll .column-grid.with-lanes {
+    --calendar-card-lane-gutter-half: calc(0.5 * (var(--calendar-card-column-gap) + 1px));
+  }
+
+  ha-card.days-scroll .column-grid.with-lanes > .lane-rail {
+    display: none;
+  }
+
   ha-card.days-scroll .column-grid.with-lanes > .lane-header {
     position: sticky;
     inset-inline-start: 0;
-    z-index: 2;
+    z-index: 1;
+    align-self: stretch;
     background-color: var(--calendar-card-lane-paper);
+    box-shadow:
+      calc(var(--calendar-card-lane-gutter-half) - 1px) 0 0 0 var(--calendar-card-lane-paper),
+      var(--calendar-card-lane-gutter-half) 0 0 0 var(--calendar-card-lane-head-rule);
+  }
+
+  ha-card.days-scroll .column-grid.with-lanes > .lane-header:dir(rtl) {
+    box-shadow:
+      calc(1px - var(--calendar-card-lane-gutter-half)) 0 0 0 var(--calendar-card-lane-paper),
+      calc(-1 * var(--calendar-card-lane-gutter-half)) 0 0 0 var(--calendar-card-lane-head-rule);
+  }
+
+  ha-card.days-scroll .column-grid.with-lanes > .lane-rule {
+    position: relative;
+    z-index: 2;
+  }
+
+  ha-card.days-scroll .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header {
+    z-index: 3;
+  }
+
+  /* Out over the strip to where the rail runs below, as List's corner reaches. */
+  ha-card.days-scroll .column-grid.with-lanes::before,
+  ha-card.days-scroll .column-grid.with-lanes::after {
+    content: '';
+    grid-column: 1;
+    align-self: stretch;
+    margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
+    background-color: var(--calendar-card-lane-band);
+    pointer-events: none;
+  }
+
+  /* The week numbers' row, up into the grid's top padding as the band reaches. */
+  ha-card.days-scroll .column-grid.with-lanes::before {
+    grid-row: 1;
+    margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+  }
+
+  /* The headers' row, down by the band's rule into the first lane's row. */
+  ha-card.days-scroll .column-grid.with-lanes::after {
+    grid-row: 2;
+    margin-block-end: -1px;
+    border-block-end: 1px solid var(--calendar-card-lane-head-rule);
+  }
+
+  /* Pinned, on the ground the pinned headers take (Pinned rows): the band where the area has
+     not scrolled, the card's own background once it has, or always without scroll timelines. */
+  ha-card.days-scroll .column-grid.with-lanes[data-pinned]::after {
+    top: 0;
+    background-color: var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  @supports (animation-timeline: scroll()) {
+    ha-card.days-scroll .column-grid.with-lanes[data-pinned]::after {
+      background-color: var(--calendar-card-lane-band);
+      animation: calendar-card-pinned-ground linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0px 1px;
+    }
   }
 
   .lane-matrix-scrolls > .lane-day > .date-column,
@@ -7478,33 +7563,45 @@ export const cardStyles = css`
        twenty-four heavier hour lines. That is the whole reason the two are separate keys. */
   }
 
-  /* A crammed grid keeps each day at min_day_width and scrolls sideways inside .grid-container
-     (backlog item 663). The hour axis stays at the start of the scrolling strip on the card's own
-     ground, so the hours stay readable beside whichever days are in view, and the inset before it
-     takes the same ground, or the days would show through it as they scroll by. */
-  .grid-container.days-scroll > .grid-axis,
-  .grid-container.days-scroll > .grid-allday-row::before {
+  /* A crammed grid keeps each day at min_day_width and the events area scrolls them sideways,
+     as it scrolls crammed Columns (backlog item 663). The grid drops the margin and padding that
+     reach the card's edges, which the area would clip on one side, so its tracks start where they
+     do unscrolled. The hour axis stays at the start of the area on the card's own ground, so the
+     hours stay readable beside whichever days are in view, with a corner over it in the head's
+     rows and the band's, so the headers and banners scrolled past pass under it.
+
+     The axis and both corners stand a rung above the body's ladder (the closing rule at 3), and
+     the pinned rows a rung above where they otherwise stand, so the hours scroll under the pinned
+     band and head as they do in every grid, axis included. Inside a pinned row its corner is on
+     that row's own ladder, above its headers or banners. */
+  ha-card.days-scroll .grid-container {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  ha-card.days-scroll .grid-container > .grid-axis,
+  ha-card.days-scroll .grid-container > .grid-head::before,
+  ha-card.days-scroll .grid-container > .grid-allday-row::before {
     position: sticky;
     inset-inline-start: 0;
-    z-index: 3;
+    z-index: 4;
     background-color: var(--calendar-card-background-color, var(--card-background-color));
-    box-shadow: calc(-1 * var(--calendar-card-grid-inset)) 0 0 0
-      var(--calendar-card-background-color, var(--card-background-color));
   }
 
-  .grid-container.days-scroll > .grid-axis:dir(rtl),
-  .grid-container.days-scroll:dir(rtl) > .grid-allday-row::before {
-    box-shadow: var(--calendar-card-grid-inset) 0 0 0
-      var(--calendar-card-background-color, var(--card-background-color));
-  }
-
-  /* The corner over the axis, above the day headers and the all-day band, which hold nothing
-     there: the same ground, so headers and banners scrolled past it pass under it. */
-  .grid-container.days-scroll > .grid-allday-row::before {
+  ha-card.days-scroll .grid-container > .grid-head::before,
+  ha-card.days-scroll .grid-container > .grid-allday-row::before {
     content: '';
     grid-column: 1;
     grid-row: 1 / -1;
     pointer-events: none;
+  }
+
+  ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
+    z-index: 5;
+  }
+
+  ha-card.days-scroll .grid-container > .grid-head[data-pinned] {
+    z-index: 6;
   }
 
   /* ----- Time axis ----- */
@@ -7727,9 +7824,9 @@ export const cardStyles = css`
      too. With the band pinned its box grounds the head's rows as well, so the head lays none of
      its own, or a translucent background would be laid twice there.
 
-     A crammed grid is never pinned and scrolls its head with the hours as before: it scrolls
-     sideways, which makes .grid-container a scroll container in both axes, and a sticky box
-     sticks to its nearest scroll container, which here never scrolls vertically. */
+     A crammed grid pins as any grid does: its days scroll sideways in the events area too
+     (ha-card.days-scroll), the one scroll container both ways, where the pinned rows move up a
+     rung each, over its sticky axis (backlog item 663). */
   .grid-head[data-pinned],
   .grid-allday-row[data-pinned] {
     position: sticky;

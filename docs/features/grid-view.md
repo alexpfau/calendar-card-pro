@@ -881,7 +881,8 @@ In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, 
 **When Too Narrow** choices as
 [column view's](/features/column-view#setting-it-in-the-visual-editor). Grid's **Keep the days,
 scroll sideways** also writes `min_days_to_show` at the number of days shown, since Grid would
-otherwise drop days down to one before scrolling them.
+otherwise drop days down to one before scrolling them, unless a lower **Down To** is already set,
+which stays.
 
 ::: warning Dropped Days Are Not Marked
 The card does not draw a marker saying days before or after the visible ones were hidden. If

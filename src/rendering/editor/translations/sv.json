@@ -459,7 +459,7 @@
   "narrow_fit.option.cramp.label": "Behåll dagarna, rulla i sidled",
   "column.min_day_width": "Minsta dagbredd",
   "column.min_days_to_show": "Ned till",
-  "column.min_days_to_show.helper": "Minsta antal dagar sida vid sida; 1 när inget är angivet.",
+  "column.min_days_to_show.helper": "Minsta antal dagar sida vid sida.",
   "column.day_header_gap": "Avstånd under dagrubrik",
   "time_grid.day_header_gap": "Avstånd för dagrubrik",
   "panel.calendars": "Kalendrar",

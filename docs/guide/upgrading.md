@@ -109,9 +109,10 @@ under about 760 px keeps its days and leaves the sidebar to its button. See
 
 A card with `min_days_fallback: cramp` in `column:` or `time_grid:` no longer narrows its days to
 fit. Each keeps `min_day_width`, and the days scroll sideways, the hours or each row's name staying
-at the start; v6.2 squeezed Columns until the dates overlapped and gave a grid day 2rem. In the
-editor, **When Too Narrow** offers three choices: **Keep the days, scroll sideways** now holds
-v6.2's **Custom**, with **Down To**, and **Below That** is gone. See
+at the start, and a grid's dates stay at the top while its hours scroll, as in any grid; v6.2
+squeezed Columns until the dates overlapped, and gave a grid day 2rem and let its dates scroll
+away. In the editor, **When Too Narrow** offers three choices: **Keep the days, scroll sideways**
+now holds v6.2's **Custom**, with **Down To**, and **Below That** is gone. See
 [When Even the Fewest Columns Will Not Fit](/features/column-view#when-even-the-fewest-columns-will-not-fit).
 
 ### Layouts Slide in

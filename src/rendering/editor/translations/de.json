@@ -459,7 +459,7 @@
   "narrow_fit.option.cramp.label": "Tage behalten, seitlich scrollen",
   "column.min_day_width": "Minimale Tagesbreite",
   "column.min_days_to_show": "Mindestens",
-  "column.min_days_to_show.helper": "Wie viele Tage mindestens nebeneinander stehen; ohne Wert 1.",
+  "column.min_days_to_show.helper": "Wie viele Tage mindestens nebeneinander stehen.",
   "column.day_header_gap": "Tagesüberschrift-Abstand",
   "time_grid.day_header_gap": "Tagesüberschrift-Abstand",
   "panel.calendars": "Kalender",

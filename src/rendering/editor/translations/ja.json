@@ -461,7 +461,7 @@
   "narrow_fit.option.cramp.label": "日数を保って横にスクロール",
   "column.min_day_width": "1日の最小幅",
   "column.min_days_to_show": "最少日数",
-  "column.min_days_to_show.helper": "横に並べる最少の日数です。未設定時は1。",
+  "column.min_days_to_show.helper": "横に並べる最少の日数です。",
   "column.day_header_gap": "日付ヘッダー下の間隔",
   "time_grid.day_header_gap": "日付ヘッダー下の間隔",
   "panel.calendars": "カレンダー一覧",

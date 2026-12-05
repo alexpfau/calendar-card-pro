@@ -331,6 +331,30 @@ describe('a calendar every entry of which is hidden', () => {
     expect(chipIds(card)).toEqual([BEN, FAMILY]);
   });
 
+  it('widens no crammed grid day for its lane', async () => {
+    // Three lanes of 40px would need 120px a day; with Anna's and Family's hidden one lane is
+    // left, so each crammed day keeps its own 100px while the days scroll (backlog item 663).
+    const card = await mount({
+      view: 'grid',
+      entities: [
+        { entity: ANNA, visibility: BEN_ONLY } as never,
+        BEN,
+        { entity: FAMILY, visibility: BEN_ONLY } as never,
+      ],
+      time_grid: {
+        lanes: true,
+        min_days_fallback: 'cramp',
+        min_days_to_show: 3,
+        min_day_width: 100,
+      },
+    });
+    (card as unknown as { _handleWidthMeasured(px: number): void })._handleWidthMeasured(200);
+    await settle(card);
+    expect(root(card).querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+    const grid = root(card).querySelector<HTMLElement>('.grid-container')!;
+    expect(grid.style.gridTemplateColumns).toContain('repeat(3, minmax(100px, 1fr))');
+  });
+
   it('is not offered to add or move an event to', async () => {
     const card = await mount();
 
