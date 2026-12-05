@@ -80,8 +80,12 @@ export interface TodoPopoverSession {
    * The panel's content.
    *
    * @param close - Closes the popover, as Cancel does
+   * @param detailsExit - The shell's exit button, drawn directly after the Details heading
    */
-  render(close: () => void): import('lit').TemplateResult;
+  render(
+    close: () => void,
+    detailsExit?: import('lit').TemplateResult,
+  ): import('lit').TemplateResult;
   /** Ends the session: on close, on detach, or when another takes its place. */
   dispose(): void;
   /** The dialog's accessible name, "To-do: Water the plants". */

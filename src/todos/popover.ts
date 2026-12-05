@@ -943,7 +943,7 @@ export function itemSession(
       held.input = undefined;
       held.step = undefined;
     },
-    render(closeIt) {
+    render(closeIt, detailsExit) {
       const { html, nothing } = session.kit.lit;
       const strings = session.strings();
       const clock = session.clock();
@@ -1073,7 +1073,7 @@ export function itemSession(
         <h2 id="popover-title" class="visually-hidden" tabindex="-1" autofocus>
           ${strings.todo}: ${shown.summary}
         </h2>
-        ${gone ? html`<div class="error" role="alert">${strings.itemGone}</div>` : nothing}
+        ${detailsExit}${gone ? html`<div class="error" role="alert">${strings.itemGone}</div>` : nothing}
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">

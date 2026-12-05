@@ -818,7 +818,8 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
   whole row where List's events are tinted. In a wide month, **Enter** or **Space** opens a
   focused to-do's details or the panel for a focused overdue entry or mark.
 - Use **×** to close Details, or **Back** to return to the Day Panel when you opened Details
-  from there. Unsaved changes are discarded.
+  from there. When Details opens, **Tab** goes to that button first. Unsaved changes are discarded
+  when you exit this way.
 - In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
   to take that back, and says when it was completed where the list records that.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.

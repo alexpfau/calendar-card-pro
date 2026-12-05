@@ -671,9 +671,9 @@ export function createCalendar(
     host.openPopover(
       {
         attach: ended.attach,
-        render: (close) => {
+        render: (close, detailsExit) => {
           panels.set(session, { status: panels.get(session)?.status ?? '', close });
-          return inner.render?.(close) ?? nothing;
+          return inner.render?.(close, detailsExit) ?? nothing;
         },
         get label() {
           return ended.label;

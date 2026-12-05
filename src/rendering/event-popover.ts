@@ -1234,9 +1234,10 @@ export class EventPopover extends Shell.PopoverShell {
           class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
           style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
         >
-          ${Shell.renderGrabber(this._sheet)}${
-            session.carry ? nothing : this._renderDetailsExit(params)
-          }${session.render(this._closer())}
+          ${Shell.renderGrabber(this._sheet)}${session.render(
+            this._closer(),
+            session.carry ? undefined : this._renderDetailsExit(params),
+          )}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>

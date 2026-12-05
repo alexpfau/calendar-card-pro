@@ -1459,6 +1459,31 @@ describe('a calendar to-do that leaves', () => {
     expect(text(inPanel()?.querySelector('.todo-title'))).toBe('Errand 1');
   });
 
+  it.each(['Close', 'Back'])(
+    'puts %s first after the autofocus heading in to-do Details',
+    async (label) => {
+      lists[CHORES] = BUSY;
+      const stacked = label === 'Back';
+      const card = await mount({ view: stacked ? 'month' : 'list' }, 1200);
+      const scope = stacked
+        ? (await openPanelOn(card, '2026-06-18')).shadowRoot!
+        : card.shadowRoot!;
+      const opener = [...scope.querySelectorAll<HTMLElement>('.todo-body, .todo-line')].find(
+        (row) => text(row.querySelector('.todo-title')) === 'Pack the swim bag',
+      )!;
+      opener.click();
+      await play(card);
+      const root = document.body.querySelector<HTMLElement>(EVENT_POPOVER_TAG)!.shadowRoot!;
+      const heading = root.querySelector('h2[autofocus]')!;
+      const exit = root.querySelector<HTMLButtonElement>('.details-exit')!;
+      const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+      expect(root.activeElement).toBe(heading);
+      expect(exit.getAttribute('aria-label')).toBe(label);
+      expect(heading.nextElementSibling).toBe(exit);
+      expect(exit.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
   it('hands focus in the Day Panel down its rows as details close whose row left meanwhile (backlog item 643)', async () => {
     lists[CHORES] = BUSY;
     const card = await mount({ view: 'month' }, 1200);
