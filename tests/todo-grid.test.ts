@@ -731,6 +731,19 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(mores(card)).toEqual(['1/1 +1 more']);
   });
 
+  it('names the first passed time without naming one list for a collapsed group', async () => {
+    vi.setSystemTime(new Date('2026-06-17T10:35:00Z'));
+    unlayOut = layOutGrid();
+    lists = {
+      [CHORES]: [pushed('early', 'Feed the cat', { due: '2026-06-17T10:30:00Z' })],
+      [SHOPPING]: [pushed('later', 'Buy bread', { due: '2026-06-17T10:40:00Z' })],
+    };
+    const card = await mount();
+    const label = $(card, '.todo-grid-group')!.getAttribute('aria-label');
+    expect(label).toMatch(/^Feed the cat · 10:30 has passed\. · \+1 more/);
+    expect(label).not.toMatch(/Chores|Shopping/);
+  });
+
   it('opens a marker’s details, and the Day Panel from a collapsed marker or the mark', async () => {
     unlayOut = layOutGrid();
     const card = await mount();

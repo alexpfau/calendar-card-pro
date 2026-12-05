@@ -1228,7 +1228,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             rowKey,
             'time',
             time
-              ? `todo-picker is-set${stale === 'time' ? ' todo-overdue' : ''}`
+              ? `todo-picker is-set${stale === 'time' ? ' is-error' : ''}`
               : error
                 ? 'todo-picker is-error'
                 : 'todo-picker',

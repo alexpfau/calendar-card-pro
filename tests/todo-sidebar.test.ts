@@ -1940,16 +1940,23 @@ describe('the sidebar’s slots and geometry', () => {
     expect(text($(card, '.todo-sb-segment[aria-pressed="true"]'))).toMatch(/^Today/);
   });
 
-  it('puts a to-do whose time has passed today before the day’s date-only ones', async () => {
+  it('keeps date-only and timed to-dos in order when a due time passes', async () => {
+    vi.setSystemTime(new Date('2026-11-20T08:59:00Z'));
     const card = await mount(CARD, home(), 1200, {
       chores: [
         pushed('a', 'Bins out', { due: '2026-11-20' }),
-        pushed('b', 'Call the plumber', { due: '2026-11-20T08:00:00Z' }),
+        pushed('b', 'Call the plumber', { due: '2026-11-20T09:00:00Z' }),
         pushed('c', 'Water the plants', { due: '2026-11-19' }),
       ],
     });
     await measure(card);
-    expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'b', 'a']);
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'a', 'b']);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    await measure(card);
+
+    expect(text($(card, `[data-block-key="list:${CHORES}"]`))).toContain('9:00 has passed.');
+    expect(drawn(card, `list:${CHORES}`)).toEqual(['c', 'a', 'b']);
   });
 
   it('sets every count beside a heading or a label smaller than it, in regular weight', async () => {

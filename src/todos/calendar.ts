@@ -355,10 +355,7 @@ export function createCalendar(
     const value = projectOnce(session);
     const hold = entryHolds.get(session);
     if (!hold) return value;
-    if (value.overdue > 0) {
-      hold.count = value.overdue;
-      return value;
-    }
+    if (value.settled > 0) hold.count = value.settled;
     return { ...value, overdue: hold.count, entryPlace: true };
   };
 

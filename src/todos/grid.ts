@@ -31,7 +31,7 @@ import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
 import { ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
-import { countNumber, dayName } from './text';
+import { countNumber, dayName, timePassedText } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
 
 /** A day slot a press there never adds on, as every event's is (`activation.ts` › `COVERED`). */
@@ -394,9 +394,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     }
     // "Title · +1 more" (spec §4.4), opening the day's Day Panel.
     const more = h.moreText(session, placed.ids.length - 1);
-    const title = first.todo.row.due.timePassed
-      ? h.denseName(session, first.todo)
-      : first.todo.row.item.summary;
+    const { row } = first.todo;
+    const passed = timePassedText(
+      row.item.due,
+      row.due,
+      session.clock(),
+      session.strings().timePassed,
+    );
+    const title = passed ? `${row.item.summary} · ${passed}` : row.item.summary;
     return html`<button
       type="button"
       class=${classesOf('todo-grid-marker todo-grid-group', first.todo, false)}

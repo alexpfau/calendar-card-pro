@@ -2727,6 +2727,37 @@ describe('the overdue entry', () => {
     }
   });
 
+  it('keeps the badge at two while its peek still holds a checked row', async () => {
+    const card = await mount({ view: 'list', days_to_show: 7 }, 1200);
+    vi.spyOn(card.hass as unknown as { callWS(m: unknown): unknown }, 'callWS').mockImplementation(
+      (message) =>
+        (message as { service?: string }).service === 'update_item'
+          ? Promise.resolve(null)
+          : new Promise(() => {}),
+    );
+    await press(card);
+    const count = () => text($(card, '.todo-entry-words'));
+    const heading = () => text(panelRoot()!.querySelector('.todo-visually-hidden'));
+    const ring = panelRoot()!.querySelector<HTMLInputElement>('.todo-peek input.todo-ring')!;
+    expect([count(), heading()]).toEqual(['2 overdue', '2 to-dos']);
+
+    ring.focus();
+    ring.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+    ring.click();
+    await play(card);
+
+    expect(ring.checked).toBe(true);
+    expect(peekRows()).toEqual(['Milk', 'Water the plants']);
+    expect([count(), heading()]).toEqual(['2 overdue', '2 to-dos']);
+
+    ring.blur();
+    await play(card, TODO_GRACE_MS + 100);
+    await push(card, SHOPPING, [pushed('s1', 'Milk', { due: '2026-06-15', status: 'completed' })]);
+
+    expect(peekRows()).toEqual(['Water the plants']);
+    expect([count(), heading()]).toEqual(['1 overdue', '1 to-do']);
+  });
+
   it.each([
     ['mark', 'open', 'Enter'],
     ['mark', 'open', ' '],

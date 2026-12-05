@@ -270,8 +270,10 @@ todos:
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one
-  off there, or press it for its details. The count stays where it is until the panel closes, and
-  the panel's name opens Today in the [To-dos view](#the-to-dos-view), where the card offers it.
+  off there, or press it for its details. The badge keeps counting a checked to-do until Home
+  Assistant confirms it. If the last overdue to-do is checked off, the badge stays in place until
+  the panel closes. The panel's name opens Today in the [To-dos view](#the-to-dos-view), where the
+  card offers it.
   In the day's panel, the count turns that panel to the overdue to-dos, and **Back** above them,
   Escape or Home Assistant's Back returns to the day. A to-do timed earlier today stays on today,
   with **9:00 has passed** instead of an overdue mark. The narrow lines in Wide Month and Grid use
