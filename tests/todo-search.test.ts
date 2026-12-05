@@ -416,6 +416,26 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
   });
 
+  it('rings and focuses a Grid pill when neither list surface is available', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({
+      ...LIST_CARD,
+      view: 'grid',
+      days_to_show: 2,
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    expect($(card, '.todo-cal[data-todo-day="2026-11-24"][data-key]')).toBeNull();
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+    const pill = $(card, '.todo-grid-pill.todo-search-ring[data-todo-day="2026-11-24"]');
+    expect(pill?.querySelector('.todo-grid-title')?.textContent).toBe('Buy a watering can');
+    expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
+
   it('rings a month’s to-do drawn only behind its day’s "+N more" in that day’s panel (backlog item 680)', async () => {
     const at = home();
     // Chores at Anna's 2: each of its to-dos holds two of a day's lines, so on the 24th the to-do
