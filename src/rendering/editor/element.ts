@@ -1290,9 +1290,10 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * A key per toolbar button, in the list's order, so each button keeps its own row, open or
-   * closed, through a move and through the removal of another.
+   * closed, through a move and through the removal of another. Replace the array on edits so
+   * `_pruneKept` can detect retired owners.
    */
-  private _buttonKeys: number[] = [];
+  private _buttonKeys: ReadonlyArray<number> = [];
 
   private _nextButtonKey = 0;
 
@@ -12468,7 +12469,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param length - How many buttons the list holds
    * @returns A key per button, in order
    */
-  private _buttonKeysFor(length: number): number[] {
+  private _buttonKeysFor(length: number): ReadonlyArray<number> {
     if (this._buttonKeys.length !== length) {
       this._buttonKeys = Array.from({ length }, () => this._nextButtonKey++);
       this._openButtons = new Set();
@@ -12524,7 +12525,9 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._writeButtons(Buttons.moveButtonTo(written, index, to))) return;
-        keys.splice(to, 0, ...keys.splice(index, 1));
+        const next = [...keys];
+        next.splice(to, 0, ...next.splice(index, 1));
+        this._buttonKeys = next;
         done = true;
       },
       `button:${moved}`,
@@ -12576,7 +12579,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         if (!this._writeButtons(Buttons.removeButton(written, index))) return;
 
-        keys.splice(index, 1);
+        this._buttonKeys = keys.filter((_key, at) => at !== index);
         this._showStatus(
           {
             kind: 'button',
@@ -12605,7 +12608,7 @@ export class CalendarCardProEditor extends LitElement {
       () => {
         if (!this._writeButtons(Buttons.addButton(written))) return;
 
-        keys.push(key);
+        this._buttonKeys = [...keys, key];
         this._openButtons = new Set([...this._openButtons, key]);
       },
       `button:${key}`,

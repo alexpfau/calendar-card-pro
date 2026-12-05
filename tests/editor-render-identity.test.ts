@@ -113,6 +113,36 @@ it('drops a removed calendar’s memo slots without invalidating a surviving for
   expect(formOf(editor, fields, entry(0))!.data).toBe(survivor);
 });
 
+it('drops a removed toolbar button’s memo slots without invalidating a surviving form', async () => {
+  const editor = await mountEditor({
+    ...CONFIG,
+    toolbar: {
+      ...CONFIG.toolbar,
+      buttons: [...CONFIG.toolbar.buttons, { icon: 'mdi:lightbulb', name: 'Lights' }],
+    },
+  });
+  const [home, lights] = keysOf(editor, 'button');
+  const field = 'button:name';
+  await openPageOf(editor, field, button(0));
+  await openPageOf(editor, field, button(1));
+  const survivor = formOf(editor, field, button(1))!;
+  const before = inputsOf([survivor]);
+  const { _kept: memo } = editor as unknown as { _kept: ReadonlyMap<string, unknown> };
+  const retiredSlots = () => [...memo.keys()].filter((slot) => slot.startsWith(`button.${home}.`));
+  expect(retiredSlots().length).toBeGreaterThan(0);
+  const row = editor.shadowRoot!.querySelector(`.button-row[data-button-key="${home}"]`)!;
+  [...row.querySelectorAll('button')]
+    .find((control) => control.textContent?.trim() === 'Remove')!
+    .click();
+  await editor.updateComplete;
+
+  expect(keysOf(editor, 'button')).toEqual([lights]);
+  expect(retiredSlots()).toEqual([]);
+  const remaining = formOf(editor, field, button(0))!;
+  expect(remaining).toBe(survivor);
+  expect(moved(before, inputsOf([remaining]))).toEqual([]);
+});
+
 describe.each<{
   name: string;
   workspace?: string;
