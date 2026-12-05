@@ -331,6 +331,9 @@ while the editor is open, else as a menu.
 - **The chips show only where all of them fit** between the month and the arrows. Where they do
   not, the card draws exactly what `legend: menu` draws, never some of the chips, and they come
   back once the card is wide enough again, as when a tablet is turned.
+- **The To-dos view draws the menu's button**, never the chips, so they never crowd the view's
+  heading. The calendar's layouts keep the chips; see
+  [The To-dos View](/features/todos#the-to-dos-view).
 - **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
   closed menu still says so.
 - **To-do lists come after the calendars** on a card with them, under a heading of their own in the

@@ -943,7 +943,7 @@
   "toolbar.add_event.todos": "Knapp ”Lägg till”",
   "toolbar.legend": "Kalenderfilter",
   "toolbar.legend.helper": "Döljer kalendrar på den här enheten. Brickorna faller tillbaka på menyn där de inte får plats.",
-  "toolbar.legend.helper_todos": "Döljer även att-göra-listor i kalendervyn; vyn ”Att göra” visar dem alltid.",
+  "toolbar.legend.helper_todos": "Döljer även att-göra-listor, även i vyn ”Att göra”, där filtret alltid är en meny.",
   "toolbar.todos": "Sidofältsknapp",
   "toolbar.todos.helper": "Visar eller döljer sidofältet med uppgifter och listfältet i vyn ”Att göra”, tillsammans, där kortet är tillräckligt brett.",
   "toolbar.todos.aliases": "sidofält, sidopanel, sidebar, docka, listfält",

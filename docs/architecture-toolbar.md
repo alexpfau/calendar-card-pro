@@ -275,18 +275,23 @@ fits (`railButton`).
   `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
   `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
 - **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
-  (`_todosBodyToolbar`): the filter is drawn as the calendar body draws it, its button or its chips
-  in the heading row, since it hides lists there too. The To-dos body folds the chips where its own
-  heading row cannot hold them (`_foldLegendInTodos`), and draws them again once the card is as
-  wide as the fold said they need, as the calendar body does; a switch of bodies alone never
-  unfolds them, so it never flips the plan. Focus on a chip that folds goes to the filter's
-  button, and focus on the button when they unfold goes back to that chip, else the first
-  (`_handFocusFromChips`). The magnifier finds events and to-dos, as in a layout, the heading row holds the
-  title and the chips, and + adds a to-do to a list the filter shows (`todoAdd`,
+  (`_todosBodyToolbar`), the filter included, since it hides lists there too. The To-dos body
+  draws the filter as its button whatever `legend` says, never the chips, which crowded its
+  heading (backlog item 708, `foldedLegend` and `drawsLegendChips` in `toolbar.ts`). Where the
+  calendar body draws chips alone, it keeps the button's room (`filterSlot`, `_keepsFilterRoom`)
+  on a card whose To-dos view is reachable, so both bodies plan the same start group, and the
+  To-dos body draws the button in that room, at the group's end, so nothing before it moves. The
+  room counts toward the switcher's words in the calendar too, so such a card drops them one
+  control's width earlier than it did. The chips
+  are measured and folded on the calendar's heading row alone (`_syncLegendFit`), a frame after
+  the card returns to it; a switch of bodies never folds or unfolds them. Focus on a chip that
+  folds goes to the filter's button, and focus on the button when they unfold goes back to that
+  chip, else the first (`_handFocusFromChips`). The magnifier finds events and to-dos, as in a
+  layout, the heading row holds the title, and + adds a to-do to a list the filter shows (`todoAdd`,
   `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
   body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
   list that could take one; the room reads every list (`TodoChrome.canAdd`), so the filter never
-  moves the switcher. Such a room goes at the start group's end, after the menu button
+  moves the switcher. Such a room, +'s or the filter's, goes at the start group's end, after the menu button
   (`renderStartGroup`), where it reads as the space before the switcher rather than a gap between
   two buttons. The group keeps its width, so the switcher stays where it is; the configuration's
   own buttons and the menu button after the room close up by one place, which a gap would

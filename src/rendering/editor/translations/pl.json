@@ -941,7 +941,7 @@
   "toolbar.add_event.todos": "Przycisk „Dodaj”",
   "toolbar.legend": "Filtr kalendarzy",
   "toolbar.legend.helper": "Ukrywa kalendarze na tym urządzeniu. „Przyciski”, które się nie mieszczą, zastępuje menu.",
-  "toolbar.legend.helper_todos": "Ukrywa też listy zadań w widoku kalendarza; widok „Zadania” zawsze je pokazuje.",
+  "toolbar.legend.helper_todos": "Ukrywa też listy zadań, również w widoku „Zadania”, gdzie filtr ma zawsze postać menu.",
   "toolbar.todos": "Przycisk paska bocznego",
   "toolbar.todos.helper": "Pokazuje lub ukrywa jednocześnie pasek boczny zadań i pasek list w widoku „Zadania”, gdy karta jest wystarczająco szeroka.",
   "toolbar.todos.aliases": "pasek boczny, panel boczny, sidebar, dok, pasek list",

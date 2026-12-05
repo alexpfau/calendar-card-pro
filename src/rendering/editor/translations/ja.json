@@ -949,7 +949,7 @@
   "toolbar.add_event.todos": "追加ボタン",
   "toolbar.legend": "カレンダーフィルター",
   "toolbar.legend.helper": "この端末でカレンダーを非表示にできます。チップが収まらない場合はメニューで表示されます。",
-  "toolbar.legend.helper_todos": "ToDoリストもカレンダー表示で非表示になります。ToDoビューには常に表示されます。",
+  "toolbar.legend.helper_todos": "ToDoリストも非表示にします。ToDoビューでも同様で、そこではフィルターは常にメニューです。",
   "toolbar.todos": "サイドバーボタン",
   "toolbar.todos.helper": "カードの幅が十分な場合に、ToDoのサイドバーとToDoビューのリスト欄をまとめて表示・非表示にします。",
   "toolbar.todos.aliases": "サイドバー, サイドパネル, ドック, レール, sidebar",

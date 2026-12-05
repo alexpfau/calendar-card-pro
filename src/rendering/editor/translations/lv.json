@@ -942,7 +942,7 @@
   "toolbar.add_event.todos": "Poga „Pievienot“",
   "toolbar.legend": "Kalendāru filtrs",
   "toolbar.legend.helper": "Šajā ierīcē paslēpj kalendārus. Ja pogas neietilpst, to vietā tiek rādīta izvēlne.",
-  "toolbar.legend.helper_todos": "Paslēpj arī darāmo lietu sarakstus kalendāra skatā; skats „Uzdevumi“ tos rāda vienmēr.",
+  "toolbar.legend.helper_todos": "Paslēpj arī darāmo lietu sarakstus, arī skatā „Uzdevumi“, kur filtrs vienmēr ir izvēlne.",
   "toolbar.todos": "Sānjoslas poga",
   "toolbar.todos.helper": "Kopā parāda vai paslēpj uzdevumu sānjoslu un skata „Uzdevumi“ sarakstu joslu, ja karte ir pietiekami plata.",
   "toolbar.todos.aliases": "sānjosla, sānu panelis, doks, josla, sarakstu josla, sidebar",
