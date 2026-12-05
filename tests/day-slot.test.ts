@@ -181,6 +181,55 @@ describe('nearestDayAt', () => {
     // Not laid out: nothing to clip by.
     expect(Activation.daysInView(scrollport({ left: 0, width: 0 }, 0, 0), axis)).toBeUndefined();
   });
+
+  it('passes over a sliver a fractional scroll leaves of a day under the axis', () => {
+    // Left to right: the axis covers 0 to 50, and a scroll of 99.6 px leaves 0.4 px of the first
+    // day beside it.
+    const area = scrollport({ left: 0, width: 250 }, 0, 250);
+    const axis = node(undefined, { left: 0, top: 0, width: 50, height: 900 });
+    const day = (date: number, left: number) =>
+      node(Activation.timeSlot(DAY(date), 420, 1320), { left, top: 0, width: 100, height: 900 });
+    const ltr = [day(17, -49.6), day(18, 50.4), day(19, 150.4)];
+    const inView = Activation.daysInView(area, axis);
+    expect(Activation.nearestDayAt(ltr, 25, inView)?.element).toBe(ltr[1]);
+    // Right to left, mirrored: the axis covers 200 to 250, and the first day keeps 0.4 px of it.
+    const rtlAxis = node(undefined, { left: 200, top: 0, width: 50, height: 900 });
+    const rtl = [day(17, 199.6), day(18, 99.6), day(19, -0.4)];
+    expect(Activation.nearestDayAt(rtl, 225, Activation.daysInView(area, rtlAxis))?.element).toBe(
+      rtl[1],
+    );
+    // A sliver is still a day where it is the only one in view.
+    expect(Activation.nearestDayAt([ltr[0]], 25, inView)?.element).toBe(ltr[0]);
+  });
+
+  it('never reaches past the scrollport where its width is a fraction', () => {
+    // Drawn 250.69 px wide from 14, laid out 250 wide: scaled back, the arithmetic lands at
+    // 264.69000000000005, a hair past the box's edge at 264.69.
+    const at = 14.000000000000002;
+    const width = 250.69;
+    const edge = at + width;
+    const area = node(undefined, { left: at, top: 0, width, height: 900 });
+    Object.defineProperty(area, 'clientLeft', { value: 0 });
+    Object.defineProperty(area, 'clientWidth', { value: 250 });
+    Object.defineProperty(area, 'offsetWidth', { value: 250 });
+    const inView = Activation.daysInView(area, null)!;
+    expect(inView.right).toBe(edge);
+    // A day starting at the box's far edge is out of view: a drop past it keeps to the last day
+    // in view, left to right and right to left.
+    const day = (date: number, left: number) =>
+      node(Activation.timeSlot(DAY(date), 420, 1320), { left, top: 0, width: 100, height: 900 });
+    const ltr = [day(18, edge - 100), day(19, edge)];
+    expect(Activation.nearestDayAt(ltr, 400, inView)?.element).toBe(ltr[0]);
+    // Right to left, a day ending at the box's start edge is out of view the same way.
+    const rtlArea = node(undefined, { left: at, top: 0, width, height: 900 });
+    Object.defineProperty(rtlArea, 'clientLeft', { value: 0 });
+    Object.defineProperty(rtlArea, 'clientWidth', { value: 250 });
+    Object.defineProperty(rtlArea, 'offsetWidth', { value: 250 });
+    const rtlView = Activation.daysInView(rtlArea, null)!;
+    expect(rtlView.left).toBe(at);
+    const rtl = [day(18, at), day(19, at - 100)];
+    expect(Activation.nearestDayAt(rtl, -50, rtlView)?.element).toBe(rtl[0]);
+  });
 });
 
 describe('findDayHit', () => {

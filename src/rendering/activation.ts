@@ -550,6 +550,9 @@ export function spanPct(
   };
 }
 
+/** Narrower than this, a column's part in view is a sliver left by scrolling, in pixels. */
+const SLIVER = 1;
+
 /**
  * The day whose column is nearest a point, among a grid's day elements of one kind, and the
  * element: the one whose column holds it, else the nearest by its edges, so a drag past the
@@ -569,7 +572,12 @@ export function nearestDayAt(
   inView?: { readonly left: number; readonly right: number },
 ):
   { element: Element; timestamp: number; band?: { startMin: number; endMin: number } } | undefined {
-  let best: { element: Element; distance: number; slot: DaySlot } | undefined;
+  type Best = { element: Element; distance: number; slot: DaySlot };
+  let best: Best | undefined;
+  // A column scrolled all but out of view keeps a sliver at the edge, from a fractional scroll or
+  // the browser's rounding of a layout to fractions of a pixel: it counts only where nothing else
+  // is in view, or it would take every drop on the axis beside it.
+  let sliver: Best | undefined;
   for (const element of elements) {
     const slot = daySlotOn(element);
     if (!slot || (slot.kind !== 'day' && slot.kind !== 'time')) continue;
@@ -579,8 +587,13 @@ export function nearestDayAt(
       : box;
     if (rect.right <= rect.left) continue;
     const distance = x < rect.left ? rect.left - x : x >= rect.right ? x - rect.right + 1 : 0;
-    if (!best || distance < best.distance) best = { element, distance, slot };
+    if (inView && rect.right - rect.left < SLIVER) {
+      if (!sliver || distance < sliver.distance) sliver = { element, distance, slot };
+    } else if (!best || distance < best.distance) {
+      best = { element, distance, slot };
+    }
   }
+  best ??= sliver;
   if (!best) return undefined;
   const { element, slot } = best;
   if (slot.kind === 'time') {
@@ -613,8 +626,9 @@ export function daysInView(
   const box = area.getBoundingClientRect();
   const width = (area as HTMLElement).offsetWidth;
   const scale = width > 0 ? box.width / width : 1;
-  let left = box.left + area.clientLeft * scale;
-  let right = left + area.clientWidth * scale;
+  // Never past the box, which a fraction of a pixel in the arithmetic would reach.
+  let left = Math.max(box.left, box.left + area.clientLeft * scale);
+  let right = Math.min(box.right, left + area.clientWidth * scale);
   const hours = axis?.getBoundingClientRect();
   if (hours && hours.right > hours.left) {
     // Pinned at the area's start: its left edge in a left-to-right card, its right in a
