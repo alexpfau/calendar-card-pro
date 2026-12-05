@@ -487,8 +487,9 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   rest. In Today mode, **Today** always shows every to-do due today, however short the card;
   **Overdue** and **Coming Up** each keep at least `sidebar_min_rows` and share the rest. One that
   shows fewer than it holds says **+N more** under its rows, and a list's header counts its overdue
-  and open to-dos, **⊙ 1 · 6**. Where a **+1 more** would hide only one to-do, the to-do shows
-  instead wherever it fits.
+  and open to-dos, **⊙ 1 · 6**. The line takes at least 28 px on touchscreens and desktops,
+  growing if the label needs more room. Only the label and its padding are tappable. Where a
+  **+1 more** would hide only one to-do, the to-do shows instead wherever it fits.
 - The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
   so on a short card Today may then sit below it, a scroll away.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
@@ -507,8 +508,10 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - In Lists mode, [drag a to-do](#drag-drop) up or down to reorder its list, or onto another list's
   block to move it there.
 - While you check something off, keep a finger on the sidebar, use the keyboard in it or have a
-  to-do's details open, nothing in it moves. Once it has been left alone for 5 seconds, it fills
-  its room again.
+  to-do's details open, the sidebar keeps the rows in place. Saving from **+** refits the list as
+  the form closes, so **+N more** can appear right away. Other changes to a block's item count
+  refit it as soon as the sidebar is free, without waiting for a resize. After a check-off, drag,
+  peek, or touch scroll, the sidebar can keep its slots for 5 seconds to give you time to finish.
 - The viewer's mode is remembered on their device, as the sidebar's open or closed state is when
   the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
@@ -562,9 +565,9 @@ todos:
   `--calendar-card-todo-overdue`, and a done to-do keeps `--calendar-card-todo-completed-ink`.
 
 ::: details When the Spacing Changes
-While you check something off or otherwise use the sidebar, its spacing holds with its rows, and
-settles 5 seconds after you leave it. When to-dos come or go it eases into the new spacing, unless
-the device asks for reduced motion; a new card size takes effect at once.
+The sidebar keeps its spacing while it holds its rows. When it refits for a change in item count,
+it eases into the new spacing unless the device asks for reduced motion. A new card size takes
+effect at once.
 :::
 
 ::: details Where the Sidebar Does Not Show

@@ -17,7 +17,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
-import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { EVENT_POPOVER_TAG, type EventPopover } from '../src/rendering/event-popover';
 import { GAP, placeAt } from '../src/rendering/popover-shell';
 import { SETTLED_CLEAR_MS, TODO_GRACE_MS, modality } from '../src/todos/checkoff';
 import { stepsFontSize } from '../src/todos/density';
@@ -1013,6 +1013,151 @@ describe('the sidebar', () => {
     expect(drawn(card, `list:${CHORES}`)[0]).toBe('(gone w1)');
   });
 
+  it('refits on save when the sidebar Add tips a full block into overflow', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, todo_lists: [SHOPPING] }, at);
+    const block = `list:${SHOPPING}`;
+    const more = () => text($(card, `[data-block-key="${block}"] > .todo-sb-more`));
+    await measure(card, { height: 45 + 5 * 44 });
+    expect(drawn(card, block)).toHaveLength(5);
+    expect(more()).toBeUndefined();
+
+    const add = $<HTMLButtonElement>(card, `[data-block-key="${block}"] .todo-add-to`)!;
+    modality.keyboard = true;
+    add.focus();
+    add.click();
+    await settle([card]);
+    const params = requests.find((request) => request.dialogTag === EVENT_POPOVER_TAG)!
+      .dialogParams as PopoverParams;
+    const dialog = document.createElement(EVENT_POPOVER_TAG) as EventPopover;
+    dialog.hass = at.hass;
+    dialog.showDialog(params);
+    document.body.appendChild(dialog);
+    await settle([card, dialog]);
+    const title = dialog.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    title.value = 'Pears';
+    title.dispatchEvent(new Event('input'));
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(at.fake.calls[0].message).toMatchObject({
+      service: 'add_item',
+      service_data: { item: 'Pears' },
+    });
+    at.fake.calls[0].resolve();
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('pears', 'Pears')]);
+    await settle([card, dialog]);
+    expect(drawn(card, block)).toHaveLength(4);
+    expect(more()).toBe('+2 more');
+  });
+
+  it.each(['lists', 'today'] as const)(
+    'refits %s across the overflow threshold on subscription pushes without a resize',
+    async (mode) => {
+      const at = home();
+      const card = await mount(
+        { ...CARD, todo_lists: [CHORES], todos: { sidebar_mode: mode } },
+        at,
+        1200,
+        { chores: [] },
+      );
+      const rows = Array.from({ length: 5 }, (_, i) =>
+        pushed(`row-${i}`, `Task ${i + 1}`, { due: '2026-11-19' }),
+      );
+      const block = mode === 'lists' ? `list:${CHORES}` : 'overdue';
+      const more = () => text($(card, `[data-block-key="${block}"] > .todo-sb-more`));
+      at.fake.push(CHORES, rows);
+      await settle([card]);
+      await measure(card, {
+        height: mode === 'lists' ? 45 + 5 * 44 : 2 * 45 + 44 + 5 * 60,
+      });
+      expect(drawn(card, block)).toHaveLength(5);
+      expect(more()).toBeUndefined();
+
+      // A push during a press waits for release, not the five-second quiet window.
+      $(card, '.todo-sb')!.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+      );
+      const sixth = pushed('sixth', 'Another task', { due: '2026-11-19' });
+      at.fake.push(CHORES, [...rows, sixth]);
+      await settle([card]);
+      expect(drawn(card, block)).toHaveLength(5);
+      expect(more()).toBeUndefined();
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(16);
+      await settle([card]);
+      expect(drawn(card, block)).toHaveLength(4);
+      expect(more()).toBe('+2 more');
+
+      at.fake.push(CHORES, [...rows, { ...sixth, status: 'completed' }]);
+      await settle([card]);
+      expect(drawn(card, block)).toHaveLength(5);
+      expect(more()).toBeUndefined();
+    },
+  );
+
+  it('keeps the plan through a touch scroll without extending it on an ordinary release', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, todo_lists: [SHOPPING] }, at);
+    const block = `list:${SHOPPING}`;
+    const more = () => text($(card, `[data-block-key="${block}"] > .todo-sb-more`));
+    await measure(card, { height: 45 + 5 * 44 });
+    const down = () =>
+      $(card, '.todo-sb')!.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 1 }),
+      );
+    const end = (type: string) =>
+      document.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 1 }));
+    down();
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('pears', 'Pears')]);
+    await settle([card]);
+    end('pointercancel');
+    await vi.advanceTimersByTimeAsync(4_000);
+    await settle([card]);
+    expect(drawn(card, block)).toHaveLength(5);
+    expect(more()).toBeUndefined();
+
+    down();
+    end('pointerup');
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS - 4_000);
+    await settle([card]);
+    expect(drawn(card, block)).toHaveLength(4);
+    expect(more()).toBe('+2 more');
+  });
+
+  it('fits fewer rows when the overflow label needs a taller measured slot', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, todo_lists: [SHOPPING] }, at);
+    const block = `list:${SHOPPING}`;
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('pears', 'Pears')]);
+    await settle([card]);
+    const height = 45 + 5 * 44 + 28;
+    await measure(card, { height });
+    expect(drawn(card, block)).toHaveLength(5);
+    await measure(card, { height, more: 52 });
+    expect(drawn(card, block)).toHaveLength(4);
+    expect(text($(card, `[data-block-key="${block}"] > .todo-sb-more`))).toBe('+2 more');
+  });
+
+  it('holds overflow while a keyboard user is on Add without a save', async () => {
+    const at = home();
+    const card = await mount({ ...CARD, todo_lists: [SHOPPING] }, at);
+    const block = `list:${SHOPPING}`;
+    const more = () => text($(card, `[data-block-key="${block}"] > .todo-sb-more`));
+    await measure(card, { height: 45 + 5 * 44 });
+    modality.keyboard = true;
+    const add = $<HTMLButtonElement>(card, `[data-block-key="${block}"] .todo-add-to`)!;
+    add.focus();
+    at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('pears', 'Pears')]);
+    await settle([card]);
+    expect(drawn(card, block)).toHaveLength(5);
+    expect(more()).toBeUndefined();
+
+    add.blur();
+    await vi.advanceTimersByTimeAsync(16);
+    await settle([card]);
+    expect(drawn(card, block)).toHaveLength(4);
+    expect(more()).toBe('+2 more');
+  });
+
   it('draws Today mode’s three sections, its rows naming the list, Coming Up as Tomorrow', async () => {
     const at = home();
     const card = await mount(CARD, at);
@@ -1764,7 +1909,7 @@ describe('the sidebar’s slots and geometry', () => {
     });
   });
 
-  it('makes the Add, the mode tabs and "+N more" 44px under a finger, in either density, and only then', () => {
+  it('makes only the headers, Add and mode tabs 44px under a finger, not "+N more"', () => {
     const coarse = declarations(todoStyles(css).cssText)
       .filter(
         (decl) =>
@@ -1776,11 +1921,18 @@ describe('the sidebar’s slots and geometry', () => {
     expect(coarse).toEqual([
       [both, '--todo-sb-tab-height', '44px'],
       [both, '--todo-sb-head', '44px'],
-      [both, '--todo-sb-more', '44px'],
     ]);
     // A mouse keeps each density's own sizes, pinned above.
-    expect(declared('.todo-sb.todo-surface')['--todo-sb-more']).toBe('28px');
     expect(declared('.todo-sb.todo-surface')['--todo-sb-head']).toBe('32px');
+    expect(declared('.todo-sb-more')).toMatchObject({
+      'inline-size': 'max-content',
+      'block-size': 'var(--todo-sb-more-target)',
+      'margin-block': 'max(0px, calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2))',
+    });
+    expect(declared('.todo-sb-probes .todo-sb-more')).toMatchObject({
+      'block-size': 'max(var(--todo-sb-more), var(--todo-sb-more-target))',
+      'margin-block': '0',
+    });
   });
 
   it('pads a list’s card where it is drawn and where the fill measures it, and names it at its density’s size', async () => {
@@ -1800,6 +1952,10 @@ describe('the sidebar’s slots and geometry', () => {
         expect(winning(block, 'padding-inline'), density).toBe('var(--todo-sb-pad-inline)');
         expect(winning(block, 'padding-block-start'), density).toBe('var(--todo-sb-pad-top)');
       }
+      const headerCount = drawnBlock.querySelector('.todo-sb-head .todo-counts')!;
+      const measuredCount = headProbe.querySelector('.todo-sb-head .todo-counts');
+      expect(measuredCount?.textContent?.trim()).toBe('1');
+      expect(winning(measuredCount!, 'font-size')).toBe(winning(headerCount, 'font-size'));
       expect(winning(headProbe, 'padding-block-end'), density).toBe('var(--todo-sb-foot)');
       expect(winning(drawnBlock, 'padding-block-end'), density).toBe(
         'calc(var(--todo-sb-foot) + var(--todo-sb-give-foot, 0px))',
@@ -1825,7 +1981,9 @@ describe('the sidebar’s slots and geometry', () => {
     at.fake.push(SHOPPING, SHOPPING_ITEMS.slice(0, 2));
     await settle([card]);
     expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
-    await letGo(card);
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(16);
+    await settle([card]);
     // One row more takes 44 px, leaving 19 px to share over 28 px of growth.
     expect(fitOf(card)).toEqual({
       'give-row': '1px',
@@ -1835,7 +1993,8 @@ describe('the sidebar’s slots and geometry', () => {
       'panel-end': '',
     });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(true);
-    // A new size is a new measurement, drawn at once.
+    // A new size is a new measurement, drawn without easing once the quiet window ends.
+    await vi.advanceTimersByTimeAsync(HOLD_IDLE_MS);
     await measure(card, { height: 360 });
     expect(fitOf(card)).toEqual({ ...first, 'panel-end': '' });
     expect($(card, '.todo-sb')!.classList.contains('todo-sb-ease')).toBe(false);
@@ -2730,6 +2889,44 @@ describe('a sidebar block’s peek', () => {
       : text(active?.querySelector('.todo-title') ?? null);
   };
   const more = (card: Card) => $(card, `[data-block-key="list:${CHORES}"] > .todo-sb-more`);
+
+  it.each([500, 2_000])(
+    'refits a saved Add %i ms after opening it during a peek hold',
+    async (wait) => {
+      const at = home();
+      const card = await mount(CARD, at);
+      await measure(card, { height: 2 * 45 + 10 * 44 });
+      const block = `list:${SHOPPING}`;
+      const shoppingMore = () => text($(card, `[data-block-key="${block}"] > .todo-sb-more`));
+      expect(drawn(card, block)).toHaveLength(5);
+      expect(shoppingMore()).toBeUndefined();
+      const panel = await peek(card, at, `list:${CHORES}`);
+      panel.shadowRoot!.querySelector<HTMLButtonElement>('.day-panel-close')!.click();
+      await vi.advanceTimersByTimeAsync(4_000);
+
+      const add = $<HTMLButtonElement>(card, `[data-block-key="${block}"] .todo-add-to`)!;
+      add.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+      document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+      add.click();
+      await settle([card]);
+      const params = requests.find((request) => request.dialogTag === EVENT_POPOVER_TAG)!
+        .dialogParams as PopoverParams;
+      const dialog = document.createElement(EVENT_POPOVER_TAG) as EventPopover;
+      dialog.hass = at.hass;
+      dialog.showDialog(params);
+      document.body.appendChild(dialog);
+      await vi.advanceTimersByTimeAsync(wait);
+      await settle([card, dialog]);
+      const title = dialog.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.title')!;
+      title.value = 'Pears';
+      title.dispatchEvent(new Event('input'));
+      title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      at.fake.calls[0].resolve();
+      at.fake.push(SHOPPING, [...SHOPPING_ITEMS, pushed('pears', 'Pears')]);
+      await settle([card, dialog]);
+      expect(shoppingMore()).toBe('+2 more');
+    },
+  );
 
   it('shows every to-do a list holds, two lines a row, its name opening the list', async () => {
     const at = home();

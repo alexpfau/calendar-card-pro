@@ -788,6 +788,11 @@ describe('the sidebar’s rows, dragged', () => {
     expect(drawn(card, CHORES)).toEqual(['t1', 'u3', '(gone u2)', 'u1']);
     expect(card.shadowRoot!.activeElement).toBe(body(card, CHORES, 'u1'));
     expect($(card, '[data-grabbed]')).toBeNull();
+
+    body(card, CHORES, 'u1').blur();
+    await vi.advanceTimersByTimeAsync(16);
+    await draw();
+    expect(drawn(card, CHORES)).toEqual(['t1', 'u3', '(gone u2)', 'u1']);
   });
 
   it('puts a held row back once its list is reordered elsewhere, and picks up none by the old order', async () => {

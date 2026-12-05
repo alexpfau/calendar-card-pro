@@ -50,7 +50,7 @@ export interface RowDragOptions {
    * drop onto a list that would lose something opens them.
    */
   readonly openDetails: (row: RowModel, anchor: Element, moveTo: string) => void;
-  /** A pointer lifted a row, or the drag ended. */
+  /** A pointer lifted a row, or a pointer or keyboard drag ended. */
   readonly moved: (lifted: boolean) => void;
   /** A reorder sent from here went out or settled: the order its list draws changed. */
   readonly reordered?: (listId: string) => void;
@@ -696,6 +696,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     if (!held) return;
     grab = undefined;
     clearGrab(held.group);
+    options.moved(false);
     if (say) {
       session.announce(
         fill(strings().reorderPutBack, {
@@ -724,6 +725,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
       putBack(true);
       return;
     }
+    options.moved(false);
     if (row && list && held.at !== held.from && reorderable(list, row)) {
       const previous = previousFor(ownOrder(list), held.uid, held.run, held.at);
       if (previous !== undefined) reorder(list, row, previous);

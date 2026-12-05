@@ -340,9 +340,10 @@ the card's whole body.
 - **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
   header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
   Both modes share it max-min fairly, each list or Today section keeping at least
-  `todos.sidebar_min_rows` (`fillLists`) and each cut short taking a "+N more" line out of the room
-  (`fillWithMore`); where the minimums do not fit, it scrolls. A block a "+1 more" would cut by one
-  row draws that row instead where the room, or a row from a block that stays cut short, holds it
+  `todos.sidebar_min_rows` (`fillLists`); where the minimums do not fit, it scrolls. Each cut
+  block reserves the measured overflow line (`fillWithMore`) in both densities and pointer
+  modes: at least 28 px, or more if the label needs it. Only the label and its padding respond
+  to a press. A block cut short by one item shows it instead where the available space allows
   (`showLoneRows`).
   Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
@@ -356,7 +357,9 @@ the card's whole body.
   formerly added to headers and feet, preserving the scroll extent on fractional measurements.
   The panel (`.todo-sb::before`) still reaches the foot.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
-  same reading.
+  same reading. Item count changes reuse the existing reading and can replace the plan without
+  waiting out a tap's quiet window. A successful sidebar Add releases its own hold before the
+  form's closing animation.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
@@ -368,11 +371,13 @@ the card's whole body.
   column's, and its blocks the density's room under it, in every layout, so the scroller keeps all
   the room the heading leaves. The lanes' band beside it takes the blocks' corners, which the card
   writes on the dock (`--todo-dock-radius`, `_syncDockRadius`); its top is not the first block's.
-- **Held still.** While a viewer works in it (a press, keyboard focus, an open popover or a
-  check-off in flight), every block keeps its rows by key, a row that leaves keeps a placeholder of
-  its height, and anything new waits; `HOLD_IDLE_MS` after the last, the room is shared out again,
-  once. What the viewer did there draws at once all the same: a reorder sorts its block's run
-  (`resort`), and a row dropped onto another list (`row-drag.ts` › `project`) leaves its block
+- **Held still.** During a press, keyboard focus, an open popover, a drag, or a check-off in flight,
+  blocks keep their rows by key, and a row that leaves keeps a placeholder of its height. A plain
+  release lets a pending count change refit as soon as the sidebar is free. A check-off, drag, peek,
+  or pointer cancellation (such as a touch scroll) protects slots for `HOLD_IDLE_MS`; plain
+  interactions do not extend that protection. A saved Add can refit through that window unless a
+  checked-off row is still kept in its slot. Reorders and moves still draw at once: a reorder sorts
+  its block's run (`resort`), and a row dropped onto another list (`row-drag.ts` › `project`) leaves its block
   without a placeholder, the next hidden row taking its slot, and stands in the other list's block
   where that list will draw it until its move ends, when each block draws what its list holds
   (`land`, `settleLanding`). The end undoes only what its own drop changed, since another drop may

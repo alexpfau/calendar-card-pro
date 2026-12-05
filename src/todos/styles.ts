@@ -2306,7 +2306,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb.todo-surface.density-compact {
         --todo-sb-tab-height: 44px;
         --todo-sb-head: 44px;
-        --todo-sb-more: 44px;
       }
     }
 
@@ -2698,32 +2697,33 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
-    /* "+N more" under a block cut short, in the secondary text's size, starting under the titles:
-       one line, as its probe measures it, and an emptied one held keeps that line's height
-       (::before). */
+    /* The button hugs its text; its margins complete the slot unless the label is taller. */
     .todo-sb-more {
+      --todo-sb-more-target: max(18px, calc(1em * var(--todo-sb-meta-leading) + 4px));
       display: flex;
       align-items: center;
       box-sizing: border-box;
-      inline-size: 100%;
-      min-block-size: var(--todo-sb-more);
-      margin: 0;
-      padding-block: 0;
-      padding-inline: var(--todo-lead) 8px;
+      inline-size: max-content;
+      max-inline-size: calc(100% - var(--todo-lead) + 4px);
+      block-size: var(--todo-sb-more-target);
+      margin-block: max(0px, calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2));
+      margin-inline: calc(var(--todo-lead) - 4px) 0;
+      padding: 2px 4px;
       border: 0;
       border-radius: 8px;
       background: none;
       color: var(--todo-sb-meta-color, var(--secondary-text-color));
       font: inherit;
       font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
       text-align: start;
       white-space: nowrap;
       overflow: hidden;
     }
 
-    .todo-sb-more:empty::before {
-      content: 'M';
-      visibility: hidden;
+    .todo-sb-probes .todo-sb-more {
+      block-size: max(var(--todo-sb-more), var(--todo-sb-more-target));
+      margin-block: 0;
     }
 
     button.todo-sb-more {
