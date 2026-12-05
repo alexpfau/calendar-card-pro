@@ -26,7 +26,9 @@ import {
   entry,
   fakeHass,
   formOf,
+  goEntry,
   goOverview,
+  keysOf,
   mountEditor,
   openPageOf,
   openPanels,
@@ -94,6 +96,52 @@ afterEach(() => {
 function drawnHere(editor: HTMLElement): FormElement[] {
   return [...editor.shadowRoot!.querySelectorAll<FormElement>('ha-form')];
 }
+
+it('drops a removed calendar’s memo slots without invalidating a surviving form', async () => {
+  const editor = await mountEditor(CONFIG);
+  const [anna, ben] = keysOf(editor, 'entry');
+  const fields = 'calendar:name';
+  await openPageOf(editor, fields, entry(1));
+  const survivor = formOf(editor, fields, entry(1))!.data;
+  await openPageOf(editor, fields, entry(0));
+  const { _kept: memo } = editor as unknown as { _kept: ReadonlyMap<string, unknown> };
+  expect([...memo.keys()].some((slot) => slot.startsWith(`entry.${anna}.`))).toBe(true);
+  editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="entry-remove"]')!.click();
+  await editor.updateComplete;
+  expect([...memo.keys()].filter((slot) => slot.startsWith(`entry.${anna}.`))).toEqual([]);
+  await goEntry(editor, ben);
+  expect(formOf(editor, fields, entry(0))!.data).toBe(survivor);
+});
+
+it('drops a removed toolbar button’s memo slots without invalidating a surviving form', async () => {
+  const editor = await mountEditor({
+    ...CONFIG,
+    toolbar: {
+      ...CONFIG.toolbar,
+      buttons: [...CONFIG.toolbar.buttons, { icon: 'mdi:lightbulb', name: 'Lights' }],
+    },
+  });
+  const [home, lights] = keysOf(editor, 'button');
+  const field = 'button:name';
+  await openPageOf(editor, field, button(0));
+  await openPageOf(editor, field, button(1));
+  const survivor = formOf(editor, field, button(1))!;
+  const before = inputsOf([survivor]);
+  const { _kept: memo } = editor as unknown as { _kept: ReadonlyMap<string, unknown> };
+  const retiredSlots = () => [...memo.keys()].filter((slot) => slot.startsWith(`button.${home}.`));
+  expect(retiredSlots().length).toBeGreaterThan(0);
+  const row = editor.shadowRoot!.querySelector(`.button-row[data-button-key="${home}"]`)!;
+  [...row.querySelectorAll('button')]
+    .find((control) => control.textContent?.trim() === 'Remove')!
+    .click();
+  await editor.updateComplete;
+
+  expect(keysOf(editor, 'button')).toEqual([lights]);
+  expect(retiredSlots()).toEqual([]);
+  const remaining = formOf(editor, field, button(0))!;
+  expect(remaining).toBe(survivor);
+  expect(moved(before, inputsOf([remaining]))).toEqual([]);
+});
 
 describe.each<{
   name: string;

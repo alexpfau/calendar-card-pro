@@ -11730,12 +11730,20 @@ class CalendarCardPro extends LitElement {
     }
     const first = this._shownEntries[0];
     const firstId = typeof first === 'string' ? first : first?.entity;
+    const config = OverlayConfig.overlayConfig(this._rawConfig);
+    const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
+    if (todos && !todos.lists) {
+      // A cold overlay resolves the opener's lists and settings until the frame can carry them.
+      config.todo_lists = this._rawConfig.todo_lists;
+      if ('todos' in this._rawConfig) config.todos = this._rawConfig.todos;
+      else delete config.todos;
+    }
     const params: Overlay.OverlayParams = {
       cardTag: this.localName,
-      config: OverlayConfig.overlayConfig(this._rawConfig),
+      config,
       day: this._dateInView(),
       hidden: [...this._activeHiddenCalendars],
-      ...(this._todoSetup.kind !== 'none' && { todos: this._overlayTodos() }),
+      ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
       from: origin ?? originOf(this),

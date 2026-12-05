@@ -2829,6 +2829,47 @@ describe('Clear, at the end of a Completed heading', () => {
     expect(text($(card, '.todo-status'))).toBe('Removed 0 of 1 Not confirmed yet');
   });
 
+  it('resets an unsubmitted confirmation and settled progress when leaving the destination', async () => {
+    const { at, card } = await onChores();
+    const chores = `.todo-rail-row[data-at="list:${CHORES}"]`;
+    const leave = () => press(card, '.todo-tile[data-at="completed"]');
+    await press(card, '.todo-clear');
+    await leave();
+    expect($(card, '.todo-confirm')).toBeNull();
+    await press(card, chores);
+    expect($(card, '.todo-confirm')).toBeNull();
+    expect(at.fake.calls).toEqual([]);
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    at.fake.calls[0].reject({ code: 'service_validation_error', message: 'Locked' });
+    await settle([card]);
+    expect(text($(card, '.todo-progress'))).toContain('Locked');
+    await leave();
+    await press(card, chores);
+    expect($(card, '.todo-progress')).toBeNull();
+  });
+
+  it.each([false, true])(
+    'keeps a running Clear disabled and shows the result only in view (away: %s)',
+    async (away) => {
+      const { at, card } = await onChores();
+      const chores = `.todo-rail-row[data-at="list:${CHORES}"]`;
+      const leave = () => press(card, '.todo-tile[data-at="all"]');
+      await press(card, '.todo-clear');
+      await press(card, '.todo-danger');
+      await leave();
+      await press(card, chores);
+      expect($(card, '.todo-clear')?.hasAttribute('disabled')).toBe(true);
+      expect(at.fake.calls).toHaveLength(1);
+      if (away) await leave();
+      at.fake.calls[0].reject({ code: 'service_validation_error', message: 'Locked' });
+      await settle([card]);
+      if (away) await press(card, chores);
+      expect($(card, '.todo-clear')?.hasAttribute('disabled')).toBe(false);
+      expect(text($(card, '.todo-progress'))).toBe(away ? undefined : 'Removed 0 of 1 Locked');
+    },
+  );
+
   it('says a refusal in words, Home Assistant’s message as it sent it (backlog item 584)', async () => {
     for (const [refusal, said] of [
       [{ code: 'service_validation_error' }, 'Removed 0 of 1 No reason was given.'],

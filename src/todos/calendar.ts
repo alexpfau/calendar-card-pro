@@ -17,6 +17,7 @@ import type { ElementPart } from 'lit/directive.js';
 
 import { deepActive, inClosedDialog } from './checkoff';
 import { createColumnEntry } from './column-entry';
+import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_OVERDUE } from './icons';
 import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
@@ -527,6 +528,23 @@ export function createCalendar(
   //---------------------------------------------------------------------------
   // PRESSES
   //---------------------------------------------------------------------------
+
+  /** Activates a dense Month control without giving it a separate Tab stop. */
+  const activateOnKey = (ev: KeyboardEvent) => {
+    if (
+      ev.defaultPrevented ||
+      ev.altKey ||
+      ev.ctrlKey ||
+      ev.metaKey ||
+      isComposing(ev) ||
+      (ev.key !== 'Enter' && ev.key !== ' ')
+    ) {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!ev.repeat) (ev.currentTarget as HTMLElement).click();
+  };
 
   /** Says something where the press was: the Day Panel's region, or the card's (spec §16). */
   const announce = (session: Session, inPanel: boolean, text: string) => {
@@ -1066,6 +1084,7 @@ export function createCalendar(
           style=${at(plan.entryTrack)}
           aria-label=${session.inDirection(overdueWords(session, day.overdue))}
           data-todo-day=${day.key}
+          @keydown=${activateOnKey}
           @click=${(ev: Event) => pressEntry(day, ev)}
           .calendarCardDaySlot=${COVERED}
         >
@@ -1108,6 +1127,7 @@ export function createCalendar(
           data-todo-day=${day.key}
           data-key=${todo.row.key}
           @pointerdown=${(ev: PointerEvent) => ringDown(ev)}
+          @keydown=${activateOnKey}
           @click=${(ev: MouseEvent) => {
             ev.stopPropagation();
             if (ringClicked(ev)) checkRing(session, todo, ev.currentTarget as Element);
@@ -1174,6 +1194,7 @@ export function createCalendar(
             tabindex="-1"
             aria-haspopup="dialog"
             aria-label=${overdueName}
+            @keydown=${activateOnKey}
             @click=${(ev: Event) => pressEntry(day, ev)}
             .calendarCardDaySlot=${COVERED}
             >${glyph()}<span class="todo-mark-overdue-n"

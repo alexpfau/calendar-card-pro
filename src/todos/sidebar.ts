@@ -1769,7 +1769,13 @@ export function createSidebar(
         if (!element.isConnected) {
           observer?.unobserve(element);
           observed.delete(element);
-          sizes.delete(element);
+          if (
+            sizes.delete(element) &&
+            measuredHere &&
+            element.matches('.todo-sb-due, .todo-sb-due-long')
+          ) {
+            schedule();
+          }
         }
       }
       for (const element of watched) {
