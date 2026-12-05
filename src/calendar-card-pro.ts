@@ -4129,10 +4129,12 @@ class CalendarCardPro extends LitElement {
       TodoConfig.AUTO_DOCK_MIN_DAYS,
       ViewConfig.layoutDays(this._fitConfig, view),
     );
+    // Crammed is asked afresh too: under `cramp` a fresh fit reports its floor, and asking with
+    // that as the layout on screen would grant it the band a cramp already drawn keeps.
     return (
       fit.view === view &&
       fit.columns >= least &&
-      !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, fit)
+      !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, { view, columns: 0 })
     );
   }
 
@@ -15396,6 +15398,7 @@ class CalendarCardPro extends LitElement {
       currentName: translations.layoutCurrent.replace('{view}', () => current),
       inert: this._isBeingEdited && !this._previewCanSwitch,
       onSelect: (view) => this._chooseView(view),
+      onReturn: () => this._chooseView(layout, true),
     };
   }
 
@@ -15405,8 +15408,9 @@ class CalendarCardPro extends LitElement {
    * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
    * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
    * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
-   * card whose `view` is List is the way back to it; pressing it from the To-dos view only
-   * returns to the calendar, as the collapsed pill's press back does, and keeps the pick.
+   * card whose `view` is List is the way back to it, from the To-dos view too. The collapsed
+   * pill's press back from To-dos (`returning`) only returns to the calendar and keeps the pick,
+   * since the pill shows the list without naming it as a choice.
    *
    * The date in view comes along (`_dateInView`, `_openOnDate`) whenever the drawn layout changes,
    * and from home with nothing selected the next view opens on its own home. Every view draws from
@@ -15415,8 +15419,9 @@ class CalendarCardPro extends LitElement {
    * load has named yet, as a day selected on a narrow month at home does.
    *
    * @param view - The view picked
+   * @param returning - True for the collapsed pill's press back from To-dos, which picks nothing
    */
-  private _chooseView(view: Types.SwitcherEntry): void {
+  private _chooseView(view: Types.SwitcherEntry, returning = false): void {
     if (this._isBeingEdited) {
       if (this._previewCanSwitch && this._switcherEntries.includes(view)) {
         this._setPreviewChoice(view);
@@ -15435,10 +15440,11 @@ class CalendarCardPro extends LitElement {
       if (view === 'todos') return;
     }
     if (!this._switcherViews.includes(view)) return;
-    // Back from To-dos onto the list standing in for the layout asked for, as the collapsed
-    // pill returns: the calendar is back, and the pick stays for when there is room (backlog item
-    // 663). The pill shows the layout drawn, so its press names the list, not a new pick.
-    if (fromTodos && view === this._effectiveView && view !== this.requestedView) return;
+    // The collapsed pill's press back from To-dos onto the list standing in for the layout asked
+    // for: the calendar is back, and the pick stays for when there is room (backlog item 663).
+    // The pill shows the layout drawn, so its press names the list, not a new pick; the List
+    // segment of a switcher that has room for one is a pick, from To-dos as anywhere.
+    if (returning && view === this._effectiveView && view !== this.requestedView) return;
 
     const choice = view === this.config.view ? null : view;
     if (this._configFingerprint !== null) {

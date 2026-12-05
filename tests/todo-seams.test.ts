@@ -486,6 +486,35 @@ describe('a card with lists', () => {
     expect(card.effectiveView).toBe('column');
   });
 
+  /**
+   * The other half: a switcher with room for its segments draws List as a segment of its own, and
+   * a press on it from To-dos is a pick, as anywhere else. Only the collapsed pill's press back
+   * picks nothing (backlog item 663).
+   */
+  it('makes the list the pick when its own segment is pressed from To-dos', async () => {
+    const card = await mount(
+      { ...LIST_CARD, view: 'list', days_to_show: 7, toolbar: { show: true, navigation: false } },
+      1200,
+    );
+    $(card, '[data-view="column"]')!.click();
+    await settle([card]);
+    deliverWidth(card, 600);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect($(card, '.view-switcher-pill')).toBeNull();
+    expect([card.requestedView, card.effectiveView]).toEqual(['column', 'list']);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, '.view-switcher-segment[data-view="list"]')!.click();
+    await settle([card]);
+    expect($(card, '.todo-view')).toBeNull();
+    expect(card.requestedView).toBe('list');
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    expect(card.effectiveView).toBe('list');
+  });
+
   it('returns from To-dos on the pill’s first press, and opens its menu on the next', async () => {
     const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
     const card = await mount({ ...LIST_CARD, view: 'month' }, 300);

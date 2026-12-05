@@ -258,6 +258,12 @@ export interface ViewSwitcher {
    */
   fixed?: boolean;
   onSelect: (view: Types.SwitcherEntry) => void;
+  /**
+   * The split pill's press while To-dos shows, which returns to the calendar and picks nothing:
+   * the pill shows the layout drawn, the list where it stands in for a held pick, so a press on
+   * it is no choice of the list (backlog item 663). `onSelect` with the pill's layout where absent.
+   */
+  onReturn?: () => void;
 }
 
 /** What the card hands the wrapper for the month heading, drawn whenever the toolbar is. */
@@ -1255,7 +1261,9 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
     if (returns) {
-      if (!switcher.inert) switcher.onSelect(switcher.selected);
+      if (switcher.inert) return;
+      if (switcher.onReturn) switcher.onReturn();
+      else switcher.onSelect(switcher.selected);
       return;
     }
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;

@@ -228,6 +228,39 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
    * keeps three in 528 px, and opens. Open docks wherever the layout keeps its form, two days
    * included, and the sidebar button still opens it under Automatic.
    */
+  /**
+   * Under `cramp` a fresh fit reports its floor whatever the width, so the cram check beside the
+   * sidebar is made afresh as well: asked with the floor as the layout on screen, it granted the
+   * band a crammed layout already drawn keeps, and Automatic opened into crammed columns 32px
+   * sooner than it opens beside the list fallback. Both now open at one line.
+   */
+  it('opens Automatic at the same line whether three days fall back or cramp', async () => {
+    const hass = home();
+    const lines: number[] = [];
+    for (const fallback of ['list', 'cramp']) {
+      const card = await mount(
+        {
+          view: 'column',
+          days_to_show: 7,
+          toolbar: { show: true },
+          todo_lists: [CHORES],
+          column: { min_days_to_show: 3, min_days_fallback: fallback },
+        },
+        hass,
+      );
+      let line = 0;
+      for (let width = 720; width <= 800 && !line; width += 1) {
+        await widen([card], width);
+        if (drawn(card).docked) line = width;
+      }
+      expect(drawn(card), fallback).toEqual({ view: 'column', days: 3, docked: true });
+      lines.push(line);
+      card.remove();
+    }
+    expect(lines[0]).toBeGreaterThan(TodoConfig.DOCK_MIN_WIDTH);
+    expect(lines[1]).toBe(lines[0]);
+  }, 120_000);
+
   it('opens Automatic beside a paging week only where three days stay beside it', async () => {
     const hass = home();
     const week = { view: 'column', days_to_show: 7, toolbar: { show: true } };
