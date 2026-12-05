@@ -1,6 +1,6 @@
 {
   "needsVersion": "Kræver Home Assistant {version} eller nyere",
-  "notSetUp": "Huskelister er ikke sat op i Home Assistant.",
+  "notSetUp": "Opgavelister er ikke sat op i Home Assistant.",
   "unavailable": "Utilgængelig",
   "event": "Begivenhed",
   "todo": "Opgave",
@@ -10,8 +10,8 @@
     "other": "{count} forfaldne"
   },
   "overdueShowMore": {
-    "one": "Vis {count} forfalden mere",
-    "other": "Vis {count} forfaldne mere"
+    "one": "Vis {count} forfalden til",
+    "other": "Vis {count} forfaldne til"
   },
   "overdueShowLess": "Vis færre",
   "todoCount": {
@@ -72,7 +72,7 @@
   "lists": "Lister",
   "sidebarShows": "Vis",
   "comingUp": "Kommende",
-  "listsHidden": "Alle huskelister er skjult af filteret.",
+  "listsHidden": "Alle opgavelister er skjult af filteret.",
   "showLists": "Vis lister",
   "shownCount": {
     "one": "{count} vist",

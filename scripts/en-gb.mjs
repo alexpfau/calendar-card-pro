@@ -87,7 +87,7 @@ const matchCase = (source, replacement) =>
     : replacement;
 
 /**
- * Rewrites one American string as British English.
+ * Rewrites one American string as British English without changing interpolation keys.
  *
  * Longest source first, so `colors` is not consumed by `color` and left as `colours`
  * with a stray `s`.
@@ -98,7 +98,9 @@ const matchCase = (source, replacement) =>
 export function britishise(text) {
   let out = text;
   for (const [us, uk] of [...SUBSTITUTIONS].sort((a, b) => b[0].length - a[0].length)) {
-    out = out.replace(new RegExp(`\\b${us}\\b`, 'gi'), (m) => matchCase(m, uk));
+    out = out.replace(new RegExp(`\\{\\w+\\}|\\b${us}\\b`, 'gi'), (m) =>
+      m.startsWith('{') ? m : matchCase(m, uk),
+    );
   }
   return out;
 }

@@ -1,7 +1,7 @@
 {
   "needsVersion": "Home Assistant {version} 以降が必要です",
   "notSetUp": "Home AssistantでToDoリストが設定されていません。",
-  "unavailable": "切断",
+  "unavailable": "利用不可",
   "event": "予定",
   "todo": "ToDo",
   "overdue": "期限切れ",
@@ -50,7 +50,7 @@
   "reasonEditing": "ダッシュボードを編集中です。",
   "reasonNotOnCard": "このToDoのリストはこのカードにありません。",
   "reasonUnknown": "理由は示されませんでした。",
-  "descriptionNotKept": "{list}では説明を保存できません。",
+  "descriptionNotKept": "{list}ではメモを保存できません。",
   "timeNotKept": "{list}では時刻を保存できません。",
   "dateNotKept": "{list}では日付を保存できません。",
   "clearProgress": "{total}件中{done}件を削除済み",

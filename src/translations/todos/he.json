@@ -56,7 +56,7 @@
   "reasonEditing": "לוח הבקרה נמצא בעריכה.",
   "reasonNotOnCard": "הרשימה שלה כבר לא נמצאת בכרטיס הזה.",
   "reasonUnknown": "לא צוינה סיבה.",
-  "descriptionNotKept": "הרשימה {list} לא שומרת תיאורים.",
+  "descriptionNotKept": "הרשימה {list} לא שומרת הערות.",
   "timeNotKept": "הרשימה {list} לא שומרת שעות.",
   "dateNotKept": "הרשימה {list} לא שומרת תאריכים.",
   "clearProgress": "הוסרו {done} מתוך {total}",

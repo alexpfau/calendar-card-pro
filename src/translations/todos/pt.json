@@ -91,6 +91,6 @@
   "reopenToMove": "Reabra a tarefa para movê-la para outra lista.",
   "mayStopRepeating": "{list} pode deixar de repetir esta tarefa.",
   "reorderPosition": "{title}, posição {position} de {total}.",
-  "reorderKeys": "Use as setas para mover a tarefa, Espaço para a soltar e Esc para a devolver ao lugar.",
+  "reorderKeys": "Use as setas para mover a tarefa, Espaço para soltá-la e Esc para devolvê-la ao lugar.",
   "reorderPutBack": "{title} devolvida ao lugar, posição {position} de {total}."
 }

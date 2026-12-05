@@ -53,7 +53,7 @@
   "reasonConnection": "Ryšys su Home Assistant sistema nutrūko.",
   "reasonLoading": "Sąrašas buvo įkeliamas iš naujo.",
   "reasonBusy": "Kitas jos pakeitimas dar nebaigtas.",
-  "reasonEditing": "Skydelis redaguojamas.",
+  "reasonEditing": "Prietaisų skydelis redaguojamas.",
   "reasonNotOnCard": "Jos sąrašo šioje kortelėje nebėra.",
   "reasonUnknown": "Priežastis nenurodyta.",
   "descriptionNotKept": "Sąrašas „{list}“ nesaugo pastabų.",
@@ -96,5 +96,5 @@
   "mayStopRepeating": "Sąrašas „{list}“ gali nustoti kartoti šią užduotį.",
   "reorderPosition": "{title}, padėtis {position} iš {total}.",
   "reorderKeys": "Rodyklės perkelia užduotį, tarpas ją paleidžia, Escape grąžina ją atgal.",
-  "reorderPutBack": "{title} grąžinta atgal, padėtis {position} iš {total}."
+  "reorderPutBack": "Užduotis „{title}“ grąžinta į vietą, padėtis {position} iš {total}."
 }

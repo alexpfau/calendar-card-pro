@@ -10,7 +10,7 @@
     "other": "{count} in ritardo"
   },
   "overdueShowMore": {
-    "one": "Mostra {count} altro in ritardo",
+    "one": "Mostra {count} altra in ritardo",
     "other": "Mostra altri {count} in ritardo"
   },
   "overdueShowLess": "Mostra meno",
@@ -22,9 +22,9 @@
   "time": "Ora",
   "readOnly": "Sola lettura",
   "addOnly": "Solo aggiunta",
-  "completed": "Completato",
+  "completed": "Completata",
   "open": "Da fare",
-  "noStatus": "Nessuna condizione",
+  "noStatus": "Nessuno stato",
   "addToList": "Aggiungi a {list}",
   "notes": "Note",
   "thisWeekend": "Questo fine settimana",

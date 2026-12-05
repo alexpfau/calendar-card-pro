@@ -381,7 +381,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   //
   // The composed color control (`colors.ts`, `views/color.ts`). The rows Follow the card, Follow
   // Home Assistant, Calendar Accent Color and Row Text Color reuse their dropdown options' words.
-  // A placeholder is never `{color}`: the en-GB derivation would spell it `{colour}`.
   'color.default': 'Default',
   // A to-do list's color until one is chosen: the one the card picks for it.
   'color.automatic': 'Automatic',
