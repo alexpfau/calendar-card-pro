@@ -1338,10 +1338,16 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): Templ
       @click=${onClick}
       ${popupWhile(!returns)}
     >
-      ${renderViewPictogram(switcher.selected)}
+      ${
+        // The raised split pill's stand-ins share its pictogram's binding, so a card without lists
+        // draws the pill exactly as before.
+        switcher.pillPressed === 'true'
+          ? html`${renderViewPictogram(switcher.selected)}${SURFACE_PROBES}`
+          : renderViewPictogram(switcher.selected)
+      }
       <svg class="view-switcher-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d=${mdiMenuDown}></path></svg
-      >${switcher.pillPressed === 'true' ? SURFACE_PROBES : nothing}
+        <path d=${mdiMenuDown}></path>
+      </svg>
     </button>
     <dialog
       class="layout-menu"
@@ -1468,9 +1474,9 @@ function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): Templat
 const SELECTED_SURFACE = '--calendar-card-toolbar-selected-surface';
 
 /**
- * Two hidden stand-ins inside the selected segment, or the split's raised layout pill, which the stylesheet gives that segment's
- * own colors and the theme's page color, so `paintSelectedView` can read both as the browser
- * resolves them. They are drawn with the segment rather than added when read: the card's
+ * Two hidden stand-ins inside the selected segment, or the split's raised layout pill, which the
+ * stylesheet gives that segment's own colors and the theme's page color, so `paintSelectedView`
+ * can read both as the browser resolves them. They are drawn with the segment rather than added when read: the card's
  * mutation observers take an element added or removed anywhere in the card for a change of the
  * grid's structure, and refit every block for it.
  */

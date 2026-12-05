@@ -174,6 +174,12 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The open sidebar button steps over its own fill.
       'seams | .todos-button.pressed:hover | step',
       'seams | .todos-button.pressed:active | step',
+      // The split's layout pill, as an unselected segment and, raised, as the open sidebar button
+      // (backlog item 713).
+      "seams | .view-switcher.split .view-switcher-pill[aria-pressed='false']:hover | step",
+      "seams | .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover | step",
+      "seams | .view-switcher.split .view-switcher-pill[aria-pressed='false']:active | step",
+      "seams | .view-switcher.split .view-switcher-pill[aria-pressed='true']:active | step",
       // The button opening a person's split in the filter's menu rests on nothing beside the
       // person's row, and steps as the row washes (backlog items 563, 571).
       'seams | .legend-menu-disclose:hover | step',
