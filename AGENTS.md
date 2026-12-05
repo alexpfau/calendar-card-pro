@@ -394,7 +394,7 @@ rather than a skip — a dropdown labeled outside the string table is untranslat
 treating it as out of scope is how a gate silently stops covering the thing it was written
 for.
 
-### The suite runs as five projects, and the split is load-bearing
+### The suite runs as six projects, and the split is load-bearing
 
 `vitest.config.mjs` defines a `projects` array, so `npm test` runs the same files under
 more than one timezone:
@@ -406,6 +406,7 @@ more than one timezone:
 | `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`                            |
 | `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`                            |
 | `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`                            |
+| `dst-santiago` | `America/Santiago` | `tests/list-repeated-evening.dst.test.ts` only      |
 
 The UTC pin on `unit` is deliberate and must stay — without it a date renders one way
 locally and another in CI. But UTC is also the **only zone with no DST transitions**, so any
@@ -438,7 +439,12 @@ one as one, and an event running past the spring change lost its last day.
 `tests/all-day-multiday-split.dst.test.ts` pins them, and planting either fix's revert fails
 only `dst-azores`. When you add a zone, say which failure mode it is the only one able to see.
 
-**Every `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
+**Santiago repeats 23:xx rather than an hour earlier in the day.** It runs only the List
+split regression: in the repeated hour, constructing the first day's end as local 23:59
+selects its first occurrence, before an event that started in the second. The other projects
+do not repeat that hour and cannot expose that defect.
+
+**Every general `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
 Its summer offset is zero, so a fixture meant to read differently from UTC belongs in January,
 where every zone here is off UTC; a June one proves nothing there. Its spring day has no 00:00,
 so a "midnight" is the day's first moment, 01:00 on that day, and a helper that steps a `Date`

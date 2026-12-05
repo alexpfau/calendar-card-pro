@@ -9,7 +9,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import '../src/calendar-card-pro';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
+import * as OverlayConfig from '../src/config/overlay';
+import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import * as TodoLists from '../src/todos/config';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
 
 // The card's own load of todos.js never settles here, so the lists are named and colored from
@@ -345,5 +348,86 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect($(card, '.legend-chips')).toBeNull();
     expect($(card, '.legend-button')).not.toBeNull();
     expect(syncs.mock.calls.length).toBeLessThan(4);
+  });
+});
+
+// The overlay's configuration is the opener's with its `overlay:` block on top, and that block's
+// `todo_lists` reaches nothing else there: the overlay's lists, links included, are its opener's
+// as the opener resolved them (`OverlayTodos.lists`). Its filter groups them as those links say.
+describe('a list that belongs to a calendar, in the full-size overlay', () => {
+  /**
+   * The overlay's card on its opener's lists, the opener showing these calendars.
+   *
+   * @param opener - The opener's calendars
+   * @returns The card, and the configuration its frame shares
+   */
+  async function overlay(opener: unknown[]) {
+    const unlinked = TODO_LISTS.map(({ entity, name }) => ({ entity, name }));
+    const config = OverlayConfig.overlayConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ENTITIES,
+      todo_lists: TODO_LISTS,
+      ...CHIPS,
+      overlay: { ...CHIPS, todo_lists: unlinked },
+    });
+    const written = structuredClone(config.todo_lists);
+    const lists = TodoLists.resolveLinks(
+      TodoLists.normalizeTodoLists(TODO_LISTS),
+      opener as Types.EntityConfig[],
+    );
+    const inner = document.createElement('calendar-card-pro-dev') as Card & {
+      overlayFrame?: unknown;
+      config: Types.Config;
+    };
+    inner.overlayFrame = {
+      close() {},
+      hidden: [],
+      todos: {
+        setup: { ...TodoConfig.NO_TODOS, kind: 'mixed', lists: lists.map((list) => list.entity) },
+        openerCardId: '1',
+        surface: 'calendar',
+        hiddenLists: [],
+        lists,
+      },
+    };
+    inner.setConfig(config);
+    inner.hass = hass();
+    document.body.appendChild(inner);
+    await settle([inner]);
+    deliverWidth(inner, 1400);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([inner]);
+    // The configuration the frame shares is left as written.
+    expect([config.todo_lists, inner.config.todo_lists]).toEqual([written, written]);
+    return inner;
+  }
+  const chips = (card: Card) => $$(card, '.legend-chip').map((element) => element.dataset.calendar);
+
+  it('shares the calendar’s chip its opener links it to, whatever the overlay block writes', async () => {
+    const inner = await overlay(ENTITIES);
+    expect(chips(inner)).toEqual([ANNA, BEN_LIST, LEO_LIST, GROCERIES, LANE]);
+  });
+
+  it('keeps its own chip where its opener does not show the calendar it names', async () => {
+    const inner = await overlay(ENTITIES.filter((entity) => entity !== ANNA));
+    expect(chips(inner)).toEqual([ANNA, CHORES, HOMEWORK, BEN_LIST, LEO_LIST, GROCERIES, LANE]);
+  });
+});
+
+describe('a link written with spaces around it', () => {
+  it('is read as the lists read it', async () => {
+    const card = await mount({
+      ...CHIPS,
+      todo_lists: TODO_LISTS.map((list) =>
+        list.link_calendar ? { ...list, link_calendar: ` ${list.link_calendar} ` } : list,
+      ),
+    });
+    expect($$(card, '.legend-chip').map((element) => element.dataset.calendar)).toEqual([
+      ANNA,
+      BEN_LIST,
+      LEO_LIST,
+      GROCERIES,
+      LANE,
+    ]);
   });
 });

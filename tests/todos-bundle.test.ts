@@ -103,8 +103,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   34: ['e06395333ea0e694'],
   // The to-do strings arrive in the card's language file, handed over unread (backlog item 686).
   35: ['56201a0f69b83556'],
+  // A card's add-row drafts are kept by a token the overlay's frame shares (RV1 finding 60).
+  36: ['5ca89c7d3c9003ee'],
   // The sidebar shares the card's directional switch motion (backlog item 700).
-  36: ['b53bf2503ea44ad1'],
+  37: ['701918fbb23b00bd'],
 };
 
 describe('the kit version', () => {

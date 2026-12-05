@@ -393,6 +393,7 @@ export function readEventSnapshot(
   instanceId: string,
   store: CacheStore = 'persistent',
 ): Types.EventSnapshot | null {
+  if (store === 'persistent') sweepStoredEvents();
   const request = resolveRequest(hass, config, instanceId, store);
   const entry = readStoredEntry(store, request.cacheKey);
   if (!entry) return null;
@@ -434,6 +435,7 @@ export async function fetchEventData(
   store: CacheStore = 'persistent',
   onPartial?: (partial: Types.EventFetchResult) => void,
 ): Promise<Types.EventFetchResult> {
+  if (store === 'persistent') sweepStoredEvents();
   const request = resolveRequest(hass, config, instanceId, store);
 
   if (load === 'cache') {
@@ -481,7 +483,13 @@ export async function fetchEventData(
 
   try {
     const entry = await inFlight.promise;
-    return resultFromEntry(entry, entry.events, config, request.firstDayOfWeek);
+    return {
+      ...resultFromEntry(entry, entry.events, config, request.firstDayOfWeek),
+      writeGeneration: inFlight.writeGeneration,
+      answeredCalendars: [...inFlight.settled]
+        .filter(([, events]) => events !== null)
+        .map(([id]) => id),
+    };
   } finally {
     if (watcher) inFlight.watchers.delete(watcher);
   }
@@ -635,7 +643,8 @@ function startRawFetch(
   load: EventLoad,
 ): InFlightRequest {
   const seq = ++requestSeq;
-  latestRequestSeq.set(`${request.store}|${request.cacheKey}`, seq);
+  const sequenceKey = `${request.store}|${request.cacheKey}`;
+  latestRequestSeq.set(sequenceKey, seq);
 
   const inFlight = {
     writeGeneration: currentWriteGeneration(),
@@ -652,6 +661,7 @@ function startRawFetch(
       if (inFlightRawFetches.get(request.signature) === inFlight) {
         inFlightRawFetches.delete(request.signature);
       }
+      if (latestRequestSeq.get(sequenceKey) === seq) latestRequestSeq.delete(sequenceKey);
     },
   );
   inFlightRawFetches.set(request.signature, inFlight);
@@ -821,12 +831,7 @@ function notYetDue(
   for (const entityId of entityIds) {
     const live = LiveCalendars.peek(hass, entityId, request.window);
     if (live?.state === 'live' && !live.reconnecting) continue;
-    if (previous.failedEntities?.includes(entityId)) {
-      if (typeof previous.retryAt === 'number' && now < previous.retryAt) kept.add(entityId);
-      continue;
-    }
-    const lastLoaded = lastSuccessOf(previous, entityId);
-    if (lastLoaded !== undefined && now - lastLoaded < getCacheDuration(config)) kept.add(entityId);
+    if (now < calendarAttemptAt(previous, entityId, getCacheDuration(config))) kept.add(entityId);
   }
   return kept;
 }
@@ -947,7 +952,7 @@ function retryDelayMs(failureCount: number, config: Types.Config): number {
 /**
  * When the card should next ask Home Assistant for the payload in an entry.
  *
- * A healthy entry is due one refresh interval after it was written. Its own shorter TTL
+ * A healthy calendar is due one refresh interval after it last answered. Its own shorter TTL
  * (an empty result) is deliberately ignored here: that TTL decides whether a card that
  * appears refetches, but polling an empty calendar every 15 seconds would cost far more
  * than it could ever catch.
@@ -957,13 +962,26 @@ function retryDelayMs(failureCount: number, config: Types.Config): number {
  * @returns Epoch milliseconds
  */
 function nextAttemptAt(entry: Types.CacheEntry, config: Types.Config | undefined): number {
-  const interval = entry.timestamp + getCacheDuration(config);
-  if (entry.failedEntities?.length) {
-    // The shared retry deadline, but never later than this caller's own interval: the
-    // backoff was capped by whichever card's interval started the failing request.
-    return typeof entry.retryAt === 'number' ? Math.min(entry.retryAt, interval) : entry.timestamp;
+  const interval = getCacheDuration(config);
+  let deadline = entry.timestamp + interval;
+  for (const entityId of entry.failedEntities ?? []) {
+    deadline = Math.min(deadline, calendarAttemptAt(entry, entityId, interval));
   }
-  return interval;
+  for (const entityId of Object.keys(entry.lastSuccess ?? {})) {
+    deadline = Math.min(deadline, calendarAttemptAt(entry, entityId, interval));
+  }
+  return deadline;
+}
+
+/** When this calendar, whether healthy or in backoff, is next due. */
+function calendarAttemptAt(entry: Types.CacheEntry, entityId: string, interval: number): number {
+  if (entry.failedEntities?.includes(entityId)) {
+    // The shared retry deadline, capped by this caller's own refresh interval.
+    return typeof entry.retryAt === 'number'
+      ? Math.min(entry.retryAt, entry.timestamp + interval)
+      : entry.timestamp;
+  }
+  return (lastSuccessOf(entry, entityId) ?? -Infinity) + interval;
 }
 
 /**
@@ -1000,13 +1018,10 @@ function isEntryDue(
 
   if (entry.expired) return true;
 
-  if (entry.failedEntities?.length) {
-    return now >= nextAttemptAt(entry, config);
-  }
-
-  const ttl =
-    typeof entry.ttlMs === 'number' && entry.ttlMs > 0 ? entry.ttlMs : getCacheDuration(config);
-  return now - entry.timestamp >= ttl;
+  return (
+    now >= nextAttemptAt(entry, config) ||
+    (typeof entry.ttlMs === 'number' && entry.ttlMs > 0 && now - entry.timestamp >= entry.ttlMs)
+  );
 }
 
 /**
@@ -2714,18 +2729,15 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
     const startDateTime = new Date(event.start.dateTime);
     const endDateTime = new Date(event.end.dateTime);
 
-    const firstDayEnd = new Date(startDateTime);
-    firstDayEnd.setHours(23, 59, 59, 999);
-
     // Midnight opens the next date but occupies no time there. Keep a one-day event
-    // whole, preserving its actual end instead of replacing it with 23:59:59.999.
-    const nextDayStart = new Date(firstDayEnd.getTime() + 1);
+    // whole. A day with a repeated 23:xx hour ends after its second pass through it.
+    const nextDayStart = Dates.addDays(startDateTime, 1);
 
     if (nextDayStart < endDateTime) {
       const firstDaySegment: Types.CalendarEventData = {
         ...event,
         start: { dateTime: startDateTime.toISOString() },
-        end: { dateTime: firstDayEnd.toISOString() },
+        end: { dateTime: new Date(nextDayStart.getTime() - 1).toISOString() },
         _isMultiDaySegment: true,
         _sourceStart: sourceStart,
         _sourceEnd: sourceEnd,
@@ -2733,21 +2745,11 @@ function splitMultiDayEvent(event: Types.CalendarEventData): Types.CalendarEvent
       };
       segments.push(firstDaySegment);
 
-      const middleStart = new Date(startDateTime);
-      middleStart.setDate(middleStart.getDate() + 1);
-      middleStart.setHours(0, 0, 0, 0);
+      const lastDayStart = Dates.startOfDay(endDateTime);
 
-      const lastDayStart = new Date(endDateTime);
-      lastDayStart.setHours(0, 0, 0, 0);
-
-      for (
-        let date = new Date(middleStart);
-        date < lastDayStart;
-        date.setDate(date.getDate() + 1)
-      ) {
+      for (let date = nextDayStart; date < lastDayStart; date = Dates.addDays(date, 1)) {
         const currentDateStr = FormatUtils.getLocalDateKey(date);
-        const nextDate = new Date(date);
-        nextDate.setDate(nextDate.getDate() + 1);
+        const nextDate = Dates.addDays(date, 1);
         const nextDateStr = FormatUtils.getLocalDateKey(nextDate);
 
         const middleDaySegment: Types.CalendarEventData = {
@@ -3800,6 +3802,30 @@ function writeCacheEntry(key: string, entry: Types.CacheEntry): boolean {
   }
 }
 
+const sweptStores = new WeakSet<Storage>();
+
+/** Take a snapshot of the key list before a reader removes entries from it. */
+function eventCacheKeys(storage: Storage): string[] {
+  const keys: string[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key?.startsWith(Constants.CACHE.EVENT_CACHE_KEY_PREFIX)) keys.push(key);
+  }
+  return keys;
+}
+
+/** Sweep once per page, including orphaned entries no current configuration reads. */
+function sweepStoredEvents(): void {
+  try {
+    const storage = localStorage;
+    if (sweptStores.has(storage)) return;
+    for (const key of eventCacheKeys(storage)) readCacheEntry(key);
+    sweptStores.add(storage);
+  } catch (error) {
+    Logger.warn('Could not sweep cached events:', error);
+  }
+}
+
 /**
  * Mark every stored window holding a calendar a write may have touched as due, so the next
  * card to draw one fetches it again.
@@ -3828,17 +3854,9 @@ export function expireStoredCalendars(
     if (request.store === 'persistent' && concerns(request.calendars)) request.expired = true;
   }
 
-  const keys: string[] = [];
+  let keys: string[];
   try {
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (
-        key?.startsWith(Constants.CACHE.EVENT_CACHE_KEY_PREFIX) &&
-        key.endsWith(Constants.VERSION.CURRENT)
-      ) {
-        keys.push(key);
-      }
-    }
+    keys = eventCacheKeys(localStorage).filter((key) => key.endsWith(Constants.VERSION.CURRENT));
   } catch (error) {
     Logger.warn('Could not list cached events:', error);
     return;
@@ -3950,7 +3968,7 @@ function isCacheEntryShape(value: unknown): value is Types.CacheEntry {
 export function readCacheEntry(key: string): Types.CacheEntry | null {
   try {
     const item = localStorage.getItem(key);
-    if (!item) return null;
+    if (item === null) return null;
 
     const parsed: unknown = JSON.parse(item);
 

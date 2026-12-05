@@ -116,8 +116,13 @@ one-off events.
   The key begins with the card's query identity (`_instanceIdForPage`), which counts the first day
   of the week by the same rule (`firstDayKeyPart`), resolved from the profile as it is now, so cards
   asking for one window share one entry and a profile that moves the week starts a new query.
-- **Lifetime.** An entry is due one `refresh_interval` after its fetch, or after 15 seconds when
-  every calendar answered empty (`EMPTY_RESULTS_CACHE_DURATION_SECONDS`).
+- **Lifetime.** A calendar is due one `refresh_interval` after its last successful load. A
+  live update that carries a polled calendar's events forward does not restart its clock.
+  An entry where every calendar answered empty is fresh for up to 15 seconds on appearance
+  (`EMPTY_RESULTS_CACHE_DURATION_SECONDS`); that shorter lifetime does not schedule polling.
+- **Cleanup.** The page's first persistent cache load removes malformed entries and entries at
+  least 24 hours old, including keys for earlier versions and configurations no card uses now.
+  Stale entries still eligible to draw are kept.
 - **Failures.** Each entry records which calendars failed and when to retry, so every card sharing
   it follows one backoff: 1 minute, doubling up to the refresh interval. A failing calendar keeps
   its last loaded events for up to 24 hours from its own load, while the calendars that answered
@@ -126,7 +131,8 @@ one-off events.
   stands in (`_failureCountHint`), and only for the query it was counted for.
 - **`refresh_on_navigate`.** An appearing card refetches in the background only with it on, no
   calendar failing, and data at least 5 seconds old.
-- **One writer.** Only the newest request for a key writes the cache.
+- **One writer.** Only the newest request for a key writes the cache. It releases its sequence
+  when it settles; an older request is not allowed to write afterward.
 
 ::: warning Two Freshness Guards
 The cache's one-writer rule does not protect a card. Each card also discards a response its own
@@ -231,6 +237,11 @@ or reuse an old id on reconnect. Hence `ANSWER_TIMEOUT`, `RECONNECT_TIMEOUT` and
 after a push. `STATE_PUSH_TIMEOUT` remakes a subscription that stays silent after its calendar's
 state changed (`observeStates`), because one stays bound to an entity its integration replaced.
 :::
+
+The visibility-condition subscriptions (`utils/core-conditions.ts`) send a new request on
+`ready` instead of relying on automatic resubscription. Each keeps its last answer until the new
+socket pushes an answer or explicitly refuses the request; an unsubscribe from the old socket
+never runs on the new one.
 
 ## ☑️ To-do Lists
 
@@ -364,6 +375,13 @@ rule it protects: **a refresh for a write never accepts work started before the 
 4. `calendar-changes.ts` announces the change with the generation, so every other card showing the
    calendar refreshes the same way, and an open search is told (`calendarsChanged`).
 
-The popover closes once Home Assistant has saved, without waiting for the refresh. The generation
-lives on `globalThis` under a registered symbol, because a development build and a release on one
-dashboard each have their own copy of `events.ts`.
+The popover closes once Home Assistant has saved, without waiting for the refresh. Grid's temporary
+block is replaced only by a complete, current load started since the write that has an answer
+from the destination calendar. A slow or failed answer there keeps the block; a failure elsewhere
+does not. If a cached draw supersedes a refresh before it commits, it still asks for an answer
+or waits for the destination's scheduled retry. If the connection drops before Home Assistant
+acknowledges Add, the popover offers Close only and the card requests a refresh, since repeating
+the write could create a duplicate.
+
+The generation lives on `globalThis` under a registered symbol, because a development build
+and a release on one dashboard each have their own copy of `events.ts`.

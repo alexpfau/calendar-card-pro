@@ -17,14 +17,12 @@
  *   connection comes back, as Home Assistant may have been upgraded;
  * - the connection is down: asked again when it comes back.
  *
- * Unsubscribing follows the rule `close` in `utils/live-calendars.ts` describes for the websocket
- * library Home Assistant shipped up to 2026.10, which sends an unsubscribe made while the
- * connection is down, or after it came back but before the subscription pushed, to the wrong
- * place: it waits for a push in the connection's current life, and core pushes as soon as it
- * subscribes.
+ * The card resubscribes itself on `ready`. The websocket client's automatic resubscribe
+ * rejects the original, already-settled promise if core refuses it on the new socket.
  */
 import * as Logger from './logger';
 import type { CoreAnswer, VisibilityCondition } from './visibility';
+import { connectionLost } from './websocket-errors';
 import type * as Types from '../config/types';
 
 type Connection = NonNullable<Types.Hass['connection']>;
@@ -38,13 +36,12 @@ interface CorePush {
 /** One question to core, and what it answered. */
 interface Question {
   readonly key: string;
+  readonly condition: VisibilityCondition;
   answer: CoreAnswer | undefined;
-  /** Not sent: Home Assistant refused the command, or the connection was down. */
-  refused: boolean;
-  /** Set once no entry asks it any more; it is unsubscribed as soon as that is safe. */
+  /** Set once this question is removed or replaced. */
   closed: boolean;
-  /** The life of the connection (`ConnectionLife.epoch`) in which it last pushed, or -1. */
-  pushedIn: number;
+  /** The socket handling this request. */
+  readonly epoch: number;
   unsubscribe: Promise<(() => void) | null>;
 }
 
@@ -107,10 +104,17 @@ export class CoreConditions {
 
   private readonly questions = new Map<string, Question>();
 
-  private readonly onReady = (): void => this._retryRefused();
+  private readonly onReady = (): void => {
+    const connection = this.connection;
+    if (!connection) return;
+    for (const question of [...this.questions.values()]) {
+      this._close(question);
+      this._ask(connection, question.key, question.condition, question.answer);
+    }
+  };
 
   /**
-   * @param changed - Called when an answer changes, or a refused question can be asked again
+   * @param changed - Called when an answer changes
    */
   constructor(private readonly changed: () => void) {}
 
@@ -162,41 +166,45 @@ export class CoreConditions {
     this.connection = null;
   }
 
-  private _ask(connection: Connection, key: string, condition: VisibilityCondition): void {
+  private _ask(
+    connection: Connection,
+    key: string,
+    condition: VisibilityCondition,
+    answer?: CoreAnswer,
+  ): void {
     const life = lifeOf(connection);
     const question: Question = {
       key,
-      answer: undefined,
-      refused: false,
+      condition,
+      answer,
       closed: false,
-      pushedIn: -1,
+      epoch: life.epoch,
       unsubscribe: Promise.resolve(null),
     };
     this.questions.set(key, question);
-    if (life.support === 'no' || connection.connected === false) {
-      question.refused = true;
+    if (connection.connected === false) return;
+    if (life.support === 'no') {
+      this._replaceAnswer(question, undefined);
       return;
     }
 
     question.unsubscribe = connection
-      .subscribeMessage<CorePush>((push) => this._receive(question, life, push), {
-        type: 'subscribe_condition',
-        condition,
-      })
+      .subscribeMessage<CorePush>(
+        (push) => this._receive(question, push),
+        { type: 'subscribe_condition', condition },
+        { resubscribe: false },
+      )
       .then(
         (unsubscribe) => {
-          life.support = 'yes';
-          return (): void => {
-            void Promise.resolve()
-              .then(unsubscribe)
-              .catch(() => undefined);
-          };
+          if (question.epoch === life.epoch) life.support = 'yes';
+          return unsubscribe;
         },
-        (error: { code?: unknown; message?: unknown } | undefined) => {
-          const code = typeof error?.code === 'string' ? error.code : undefined;
+        (error: unknown) => {
+          if (question.closed || connectionLost(error)) return null;
+          const reason = error as { code?: unknown; message?: unknown } | null | undefined;
+          const code = typeof reason?.code === 'string' ? reason.code : undefined;
           if (code !== undefined && REFUSALS.has(code)) {
             life.support = 'no';
-            question.refused = true;
             if (!life.warned) {
               life.warned = true;
               Logger.warn(
@@ -205,31 +213,22 @@ export class CoreConditions {
                   'state held for a while) stay hidden; that needs Home Assistant 2026.10.',
               );
             }
+            this._replaceAnswer(question, undefined);
             return null;
           }
           life.support = 'yes';
           Logger.warn(
             `Visibility: Home Assistant cannot judge ${JSON.stringify(condition)}: ` +
-              `${String(error?.message ?? code ?? 'no reason given')}. Its calendar stays hidden.`,
+              `${String(reason?.message ?? code ?? 'no reason given')}. Its calendar stays hidden.`,
           );
-          if (!question.closed) {
-            question.answer = 'error';
-            this.changed();
-          }
+          this._replaceAnswer(question, 'error');
           return null;
         },
       );
   }
 
-  private _receive(question: Question, life: ConnectionLife, push: CorePush): void {
-    question.pushedIn = life.epoch;
-    if (question.closed) {
-      // The unsubscribe `_close` could not send safely; this push shows it now can. In a task of
-      // its own, as `receive` in `utils/live-calendars.ts` sends it: after a reconnect the library
-      // takes the new id only once the answer it is still processing has been handled.
-      setTimeout(() => void question.unsubscribe.then((unsubscribe) => unsubscribe?.()), 0);
-      return;
-    }
+  private _receive(question: Question, push: CorePush): void {
+    if (question.closed) return;
     let answer: CoreAnswer | undefined;
     // `null` is core's answer for a condition a templated `enabled` switched off.
     if (typeof push?.result === 'boolean' || push?.result === null) {
@@ -244,7 +243,11 @@ export class CoreConditions {
         );
       }
     }
-    if (answer === undefined || answer === question.answer) return;
+    if (answer !== undefined) this._replaceAnswer(question, answer);
+  }
+
+  private _replaceAnswer(question: Question, answer: CoreAnswer | undefined): void {
+    if (answer === question.answer) return;
     question.answer = answer;
     this.changed();
   }
@@ -254,20 +257,15 @@ export class CoreConditions {
     question.closed = true;
     this.questions.delete(question.key);
     const connection = this.connection;
-    if (question.refused || !connection) return;
-    if (connection.connected !== false && question.pushedIn === lifeOf(connection).epoch) {
-      void question.unsubscribe.then((unsubscribe) => unsubscribe?.());
-    }
-  }
-
-  /** Forgets what was refused, so the next sync asks it again, now the connection is back. */
-  private _retryRefused(): void {
-    let retried = false;
-    for (const question of [...this.questions.values()]) {
-      if (!question.refused) continue;
-      this.questions.delete(question.key);
-      retried = true;
-    }
-    if (retried) this.changed();
+    if (!connection) return;
+    void question.unsubscribe
+      .then((unsubscribe) => {
+        if (connection.connected !== false && question.epoch === lifeOf(connection).epoch) {
+          return unsubscribe?.();
+        }
+      })
+      .catch((error: unknown) =>
+        Logger.warn('Could not unsubscribe a visibility condition:', error),
+      );
   }
 }

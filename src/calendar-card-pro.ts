@@ -1004,6 +1004,8 @@ class CalendarCardPro extends LitElement {
     started: boolean;
     /** Whether the pointer has had it anywhere but where it was. */
     left: boolean;
+    /** Whether the event cannot fit on the day under the pointer. */
+    blocked: boolean;
     /** The day element under the pointer, for the popover to open beside. */
     under: Element | null;
   } | null = null;
@@ -1034,6 +1036,8 @@ class CalendarCardPro extends LitElement {
     saved: boolean;
     /** Whether the refresh after its save has put the card's events on it (`_newArrived`). */
     arrived: boolean;
+    /** A complete response older than this write cannot replace the block. */
+    writeGeneration?: number;
     /**
      * For an event a drag moves rather than a new one: which it is, and the event as Home
      * Assistant returned it, which the block is drawn from at its new times.
@@ -1053,8 +1057,6 @@ class CalendarCardPro extends LitElement {
   private _newHosts = new Map<Element, HTMLElement>();
   /** The new event's blocks the grid's fitting observes, to be forgotten once they go. */
   private _newObserved = new Set<HTMLElement>();
-  /** Takes a saved new event's block away if the events bringing the real one are slow. */
-  private _newTimer?: number;
   /**
    * Until when the `touchend` of a finger that just opened the popover or the overlay is refused,
    * which keeps the mouse events and click a browser derives from it off that panel
@@ -1246,17 +1248,18 @@ class CalendarCardPro extends LitElement {
    * home while this card is paged away, or a card on another view (`expireStoredCalendars`).
    *
    * @param changed - The calendars the change may have touched
-   * @param committed - Called once this card's refresh has put the events on it
+   * @param shown - The Grid placeholder waiting for a replacement load, if any
    */
   private _refreshAfterWrite(
     changed: CalendarChanges.ChangedCalendars,
-    committed?: () => void,
+    shown?: NonNullable<CalendarCardPro['_newShown']>,
   ): undefined {
     this._markHomeStaleIfAway();
     const hass = this.safeHass;
     EventUtils.expireStoredCalendars((ids) => CalendarChanges.touchesCalendars(changed, ids, hass));
     const writeGeneration = EventUtils.advanceWriteGeneration();
-    void this.refreshEvents(writeGeneration).then(() => committed?.());
+    if (shown) shown.writeGeneration = writeGeneration;
+    void this.refreshEvents(writeGeneration);
     this._search?.calendarsChanged();
     CalendarChanges.announceCalendarsChanged(this, changed, writeGeneration);
   }
@@ -1912,12 +1915,17 @@ class CalendarCardPro extends LitElement {
   private _makeTodoHost(): TodoHost {
     const ownId = String((todoHosts += 1));
     const opener = () => this.overlayFrame?.todos?.openerCardId;
+    const openersDrafts = () => this.overlayFrame?.todos?.draftOwner;
+    const ownDrafts = {};
     return {
       get cardId() {
         return opener() ?? ownId;
       },
       get ownsCheckoffs() {
         return opener() === undefined;
+      },
+      get draftOwner() {
+        return openersDrafts() ?? ownDrafts;
       },
       hass: () => this.hass,
       setup: () => this._todoSetup,
@@ -9310,7 +9318,7 @@ class CalendarCardPro extends LitElement {
   private _syncNewShown(): void {
     const shown = this._newShown;
     if (!shown) return;
-    if (this._draftContext() !== shown.context) {
+    if ((this._draft && !this._drawsNewEvents) || this._draftContext() !== shown.context) {
       if (this._drawingPress) this._draftStillShown();
       else this._dropNew();
       return;
@@ -9369,8 +9377,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What the grid shows now, as far as a draft depends on it: the view, the page, whether a tap
-   * on a day still adds, and the days drawn.
+   * What the grid shows now, as far as a draft depends on it: the view, page, edit mode,
+   * day action and slots. A load failure may disable new Adds but does not displace a saved
+   * block on the same slots.
    *
    * @returns A string that changes whenever any of them does
    */
@@ -9381,7 +9390,14 @@ class CalendarCardPro extends LitElement {
     });
     // The lanes too, so hiding or regrouping one ends a press drawing or moving in it.
     const lanes = this._shownLanes.map((lane) => lane.key).join('\u0000');
-    return [this.effectiveView, this._pageShown, this._drawsNewEvents, lanes, ...days].join('|');
+    return [
+      this.effectiveView,
+      this._pageShown,
+      this._isBeingEdited,
+      DayActions.dayActionKind(this.config.day_tap_action),
+      lanes,
+      ...days,
+    ].join('|');
   }
 
   /**
@@ -9392,7 +9408,8 @@ class CalendarCardPro extends LitElement {
    */
   private _draftStillShown(): boolean {
     if (!this._drawingPress || !this._newShown) return false;
-    if (this._draftContext() === this._newShown.context) return true;
+    if ((!this._draft || this._drawsNewEvents) && this._draftContext() === this._newShown.context)
+      return true;
     Logger.debug('The days an event was drawn on are gone; throwing the press away');
     this._endGesture();
     return false;
@@ -9695,10 +9712,6 @@ class CalendarCardPro extends LitElement {
     this._newShown = null;
     this._markMoveOrigin();
     this._openBandForNew(false);
-    if (this._newTimer !== undefined) {
-      clearTimeout(this._newTimer);
-      this._newTimer = undefined;
-    }
     this._newBlocksMoved();
   }
 
@@ -9738,38 +9751,18 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The popover adding the new event has closed. Thrown away, its block goes at once; saved,
-   * it stays until the card's events bring the real event, or a few seconds if they are slow.
+   * it stays until a successful load replaces it or the card leaves those Grid slots.
    */
   private _newClosed(): void {
     const shown = this._newShown;
     if (!shown?.inPopover) return;
     shown.inPopover = false;
-    if (!shown.saved || shown.arrived) {
-      this._dropNew();
-      return;
-    }
-    this._awaitArrival(shown);
+    if (!shown.saved || shown.arrived) this._dropNew();
   }
 
   /**
-   * Keeps a saved block until the refresh after its save brings the real event
-   * (`_newArrived`), or a few seconds if the refresh is slow.
-   *
-   * @param shown - The block saved
-   */
-  private _awaitArrival(shown: NonNullable<CalendarCardPro['_newShown']>): void {
-    if (this._newShown !== shown || shown.arrived) return;
-    if (this._newTimer !== undefined) clearTimeout(this._newTimer);
-    this._newTimer = window.setTimeout(() => {
-      this._newTimer = undefined;
-      if (this._newShown === shown) this._dropNew();
-    }, Constants.TIMING.NEW_EVENT_HOLD);
-  }
-
-  /**
-   * The refresh after the new event was saved has put the card's events on it, the real event
-   * among them: its block goes, or goes as the popover closes if it is still open. Only that
-   * refresh counts, since any other may have started before the save and not carry the event.
+   * A full load committed the saved calendar's answer without carrying its stale events.
+   * The block goes, or goes as the popover closes if it is still open.
    *
    * @param shown - The block the saved event was added from
    */
@@ -10061,6 +10054,7 @@ class CalendarCardPro extends LitElement {
       },
       started: false,
       left: false,
+      blocked: false,
       under: body,
     };
   }
@@ -10122,6 +10116,11 @@ class CalendarCardPro extends LitElement {
     };
     const times = GridMove.movedTimes(move.times, move.grab, at);
     move.under = day.element;
+    move.blocked = times === undefined;
+    if (!times) {
+      move.left = true;
+      return;
+    }
     if (GridDraft.sameSpan(shown.times, times)) return;
     shown.times = times;
     if (!GridDraft.sameSpan(times, move.times)) move.left = true;
@@ -10168,10 +10167,12 @@ class CalendarCardPro extends LitElement {
       updated: (...ids) => {
         if (this._newShown === shown) {
           shown.saved = true;
+          shown.calendarId = ids[0] ?? move.key.entityId;
           this._markMoveOrigin();
         }
-        return this._refreshAfterWrite({ ids: ids.length ? ids : [move.key.entityId] }, () =>
-          this._newArrived(shown),
+        return this._refreshAfterWrite(
+          { ids: ids.length ? ids : [move.key.entityId] },
+          this._newShown === shown ? shown : undefined,
         );
       },
       closed: () => {
@@ -10209,8 +10210,7 @@ class CalendarCardPro extends LitElement {
       return;
     }
     Logger.debug(`Moved an event of ${entityId}`);
-    this._refreshAfterWrite({ ids: [entityId] }, () => this._newArrived(shown));
-    this._awaitArrival(shown);
+    this._refreshAfterWrite({ ids: [entityId] }, this._newShown === shown ? shown : undefined);
     const translations = Localize.getTranslations(this.effectiveLanguage);
     this._notify(
       GridMove.movedMessage(
@@ -10674,7 +10674,9 @@ class CalendarCardPro extends LitElement {
     const liftedForNothing = move !== null && !move.left && !this._holdRunsFor(tapTarget);
     if (move && moved && move.left) {
       // Let go where it was taken from, it stays; anywhere else it is moved there.
-      if (!GridDraft.sameSpan(moved.times, move.times)) {
+      if (move.blocked) {
+        this._notify(Writes.invalidDurationMessage(this.safeHass));
+      } else if (!GridDraft.sameSpan(moved.times, move.times)) {
         this._releasePressFocus();
         this._dropMove(move, moved, ev);
       }
@@ -11767,6 +11769,7 @@ class CalendarCardPro extends LitElement {
             : TodoConfig.fullSizeReachable(this.config, this._todoSetup)),
       },
       openerCardId: this._todoHost.cardId,
+      draftOwner: this._todoHost.draftOwner,
       surface: this._todosShown ? 'todos' : 'calendar',
       // Its left column's state where it docks a sidebar or the viewer chose one; otherwise the
       // overlay decides as a card does.
@@ -11971,9 +11974,19 @@ class CalendarCardPro extends LitElement {
     }
 
     const ageMs = snapshot ? Date.now() - snapshot.fetchedAt : Infinity;
+    const savedBlock = this._newShown;
+    // A cached draw can supersede the write's reload after its response was cached but before
+    // it committed. Ask for an answer this load can commit; a fresh snapshot proves no write
+    // generation. If the destination failed, leave its scheduled retry in charge.
+    const needsWriteAnswer =
+      savedBlock?.writeGeneration !== undefined &&
+      !savedBlock.arrived &&
+      savedBlock.calendarId !== undefined &&
+      !snapshot?.failedEntities.includes(savedBlock.calendarId);
     const needsNetwork =
       !snapshot ||
       snapshot.inFlight ||
+      needsWriteAnswer ||
       (load !== 'reprocess' && snapshot.due) ||
       (isAppearLoad &&
         config.refresh_on_navigate === true &&
@@ -12054,6 +12067,16 @@ class CalendarCardPro extends LitElement {
         page,
         config,
       );
+      const shown = this._newShown;
+      if (
+        shown?.writeGeneration !== undefined &&
+        result.writeGeneration !== undefined &&
+        result.writeGeneration >= shown.writeGeneration &&
+        shown.calendarId &&
+        result.answeredCalendars?.includes(shown.calendarId)
+      ) {
+        this._newArrived(shown);
+      }
 
       this.isLoading = false;
       this._scheduleRefresh(result.nextAttemptAt ?? Date.now() + this._refreshIntervalMs());
@@ -13265,7 +13288,7 @@ class CalendarCardPro extends LitElement {
     }
 
     // Only the block this press drew carries on into the popover. Any other is left from an
-    // earlier one, still open or waiting on its saved event, and gives way, its timer with it.
+    // earlier one, still open or waiting on its saved event, and gives way.
     let shown = this._draft ? this._newShown : null;
     if (!shown) this._dropNew();
     if (showNew && this._drawsNewEvents) {
@@ -13300,12 +13323,16 @@ class CalendarCardPro extends LitElement {
       updated: (...ids) => {
         shared?.added('event');
         const saved = follows && shown && this._newShown === shown ? shown : null;
-        if (saved) saved.saved = true;
+        if (saved) {
+          saved.saved = true;
+          saved.calendarId = ids[0] ?? saved.calendarId;
+        }
         return this._refreshAfterWrite(
           ids.length ? { ids } : { feature: Writes.CREATE_EVENT_FEATURE },
-          saved ? () => this._newArrived(saved) : undefined,
+          saved ?? undefined,
         );
       },
+      unconfirmed: (id) => this._refreshAfterWrite({ ids: [id] }),
       changed: follows
         ? (draft) => {
             if (this._newShown === shown) this._followNew(draft);
@@ -14334,19 +14361,25 @@ class CalendarCardPro extends LitElement {
     // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
     // (backlog item 563).
     const links = new Map<string, string>();
+    // The overlay's lists are its opener's, links resolved as the opener read them, once the frame
+    // carries them: its own `todo_lists` is the opener's with the `overlay:` block's on top, which
+    // reaches nothing else.
+    const resolved = this.overlayFrame?.todos?.lists;
+    const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
     const lists = ids
       .filter((id) => listIds.has(id))
       .map((id) => {
-        const first = [this.config.todo_lists]
-          .flat()
-          .find(
-            (item) =>
-              (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
-              id,
-          );
+        const first = entries.find(
+          (item) =>
+            (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) ===
+            id,
+        );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
-        const link = written(entry.link_calendar);
+        // Read as the lists' model reads it (`todos/config.ts` › `normalizeTodoLists`).
+        const link = resolved
+          ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
+          : written(entry.link_calendar)?.trim();
         if (link !== undefined) links.set(id, link);
         return {
           id,

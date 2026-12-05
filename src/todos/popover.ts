@@ -27,6 +27,7 @@ import {
 } from './move';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
+import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
 import { completedText, dueLong, fill } from './text';
 import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
@@ -547,6 +548,26 @@ function dueEditor(
 type Phase = 'edit' | 'sending' | 'delete' | 'unknown' | 'moving' | 'settled';
 
 /**
+ * Whether two items read alike in every field the popover shows: two that do are drawn the same,
+ * so neither can be told from the other, and one that does not is another item.
+ *
+ * @param a - An item
+ * @param b - Another
+ * @returns Whether they read alike
+ */
+function sameRecord(a: TodoItem, b: TodoItem): boolean {
+  return (
+    a.uid === b.uid &&
+    a.summary === b.summary &&
+    a.description === b.description &&
+    a.state === b.state &&
+    a.noStatus === b.noStatus &&
+    a.completedAt === b.completedAt &&
+    sameDue(a.due, b.due)
+  );
+}
+
+/**
  * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
  * Delete, edited in place, Cancel and Save once something changed. Where the item can move (spec
  * §12.1), its list is a select: choosing another re-gates the draft by that list, and Save moves
@@ -606,17 +627,66 @@ export function itemSession(
   let gone = false;
   let last: RowModel | undefined;
   let open = false;
-  const watch = () => update();
+  /** Every change to the lists is read as it comes, so none can slip past between two draws. */
+  const watch = () => {
+    follow();
+    update();
+  };
   session.watchers.add(watch);
   session.filterWatchers.add(watch);
 
   /** Whether the title was cleared, which is never written: Save waits for a title again. */
   const blank = () => draft.summary !== undefined && !draft.summary.trim();
 
-  const find = () => {
+  /**
+   * A to-do without an identity as it was pressed, and the places of every item of its list that
+   * reads exactly as it does. Its key names a place, which the next item takes once it goes, so the
+   * item there is still taken for it only while it reads as this one did and no copy of it came,
+   * went or moved, which would leave which one is which unknown: anything else freezes the popover
+   * (spec §11.3, RV1 finding 57).
+   */
+  let pinned: { readonly item: TodoItem; readonly places: string } | undefined;
+  const placesOf = (list: ListModel, item: TodoItem) =>
+    list.rows
+      .filter((each) => sameRecord(each.item, item))
+      .map((each) => each.item.providerIndex)
+      .join();
+
+  /**
+   * The item's list, and its row while the popover is still on it: never once it froze, so no
+   * item that takes its key later is shown or written to in its place (spec §11.3).
+   */
+  const find = (): { list?: ListModel; row?: RowModel } => {
     const list = session.model().lists.find((each) => each.id === listId);
-    return { list, row: list?.rows.find((row) => row.key === key) };
+    const row = gone ? undefined : list?.rows.find((each) => each.key === key);
+    if (!list || !row || row.item.identity) return { list, row };
+    pinned ??= { item: row.item, places: placesOf(list, row.item) };
+    const still = sameRecord(row.item, pinned.item) && placesOf(list, row.item) === pinned.places;
+    return { list, row: still ? row : undefined };
   };
+
+  /**
+   * Reads the lists now: the item and its list as last seen, and whether the popover froze. Its
+   * uid left the list, or the list left the card: frozen, never rebound to another item (spec
+   * §11.3). A popover that moved the item is exempt: the uid leaving is its own step (spec §12.3),
+   * and it keeps saying how its move went.
+   *
+   * @returns The item's list and row, while the popover is on it
+   */
+  const follow = (): { list?: ListModel; row?: RowModel } => {
+    const found = find();
+    if (found.row) last = found.row;
+    if (found.list) lastList = found.list;
+    if (!found.row && last && !moving) {
+      gone = true;
+      // A delete asked about the item no longer has one to delete.
+      if (phase === 'delete') phase = 'edit';
+    }
+    return found;
+  };
+  // Taken as it is pressed, so a change before the popover first draws freezes it on this item
+  // rather than opening it on the one that took its place.
+  follow();
 
   /**
    * The lists a move reads: the item's own and those the filter shows, so a list it hides is never
@@ -877,13 +947,7 @@ export function itemSession(
       const { html, nothing } = session.kit.lit;
       const strings = session.strings();
       const clock = session.clock();
-      const { list: foundList, row: found } = find();
-      if (found) last = found;
-      if (foundList) lastList = foundList;
-      // Its uid left the list while open, or the list left the card: frozen, never rebound to
-      // another item (spec §11.3). A popover that moved the item is exempt: the uid leaving is its
-      // own step (spec §12.3), and it keeps saying how its move went.
-      if (!found && last && !moving) gone = true;
+      const { list: foundList, row: found } = follow();
       const row = found ?? last;
       const list = foundList ?? lastList;
       if (!list || !row) return html``;
