@@ -434,6 +434,124 @@ function part(card: CardUnderTest, selector: string): HTMLElement {
   return el;
 }
 
+describe('swiping across the view switcher', () => {
+  const point = (
+    target: EventTarget,
+    type: string,
+    clientX: number,
+    clientY = 120,
+    options: PointerEventInit = {},
+  ) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX,
+        clientY,
+        ...options,
+      }),
+    );
+
+  function flick(target: HTMLElement, dx: number, options?: PointerEventInit): void {
+    const x = 150;
+    point(target, 'pointerdown', x, 120, options);
+    point(target, 'pointermove', x + dx / 2, 121, options);
+    point(target, 'pointerup', x + dx, 122, options);
+  }
+
+  it.each(['ltr', 'rtl'])(
+    'steps both ways in offered order in %s, without wrapping',
+    async (dir) => {
+      const raw: Partial<Types.Config> = {
+        toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'grid'] },
+      };
+      const card = await mount(raw);
+      await measure(card, WIDE);
+      switcher(card)!.style.direction = dir;
+      const towardNext = dir === 'ltr' ? -65 : 65;
+      const list = segment(card, 'list');
+      const grid = segment(card, 'grid');
+      flick(list, towardNext);
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid');
+      expect(readViewChoice(configFingerprint(configFor(raw)))).toBe('grid');
+      flick(list, towardNext);
+      list.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+      );
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid'); // No wrap or click on the segment under the finger.
+      flick(grid, -towardNext, { pointerType: 'pen' });
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('list');
+      grid.focus();
+      grid.click();
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid');
+      expect(card.shadowRoot!.activeElement).toBe(grid);
+    },
+  );
+
+  it('swipes a collapsed pill without opening its menu, then leaves a tap alone', async () => {
+    const card = await mount({
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'grid'] },
+    });
+    const pill = part(card, '.view-switcher-pill');
+    const menu = card.shadowRoot!.querySelector<HTMLDialogElement>('.layout-menu')!;
+    const click = () =>
+      pill.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+      );
+    flick(pill, -65);
+    click();
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('grid');
+    expect(menu.open).toBe(false);
+    flick(pill, 2);
+    click();
+    expect(menu.open).toBe(true);
+  });
+
+  it('can swipe past a picked layout that still draws as List', async () => {
+    const card = await mount({
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'column', 'grid'] },
+    });
+    await measure(card, NARROW);
+    flick(segment(card, 'list'), -65);
+    await card.updateComplete;
+    expect(card.requestedView).toBe('column');
+    expect(drawnView(card)).toBe('list');
+
+    flick(segment(card, 'list'), -65);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('grid');
+  });
+
+  it('ignores mouse drags, screen edges, scrolls, cancel and multiple contacts', async () => {
+    const card = await mount({ toolbar: SWITCHER_ONLY });
+    await measure(card, WIDE);
+    const track = switcher(card)!;
+    flick(track, -70, { pointerType: 'mouse' });
+    flick(track, -47);
+    point(track, 'pointerdown', window.innerWidth - 10);
+    point(track, 'pointerup', window.innerWidth - 80);
+    point(track, 'pointerdown', 150);
+    point(track, 'pointermove', 145, 150);
+    point(track, 'pointerup', 80);
+    point(track, 'pointerdown', 150);
+    point(track, 'pointercancel', 110);
+    point(track, 'pointerup', 80);
+    point(track, 'pointerdown', 150);
+    point(document.body, 'pointerdown', 200, 120, { isPrimary: false, pointerId: 8 });
+    point(track, 'pointerup', 80);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+  });
+});
+
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
