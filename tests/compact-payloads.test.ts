@@ -865,6 +865,8 @@ describe('template whitespace', () => {
     expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
       `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
     );
+    // A declaration an unknown interpolation completes may hold a var(), so its commas stay.
+    expect(run('css`.x{} .a { b: c, d ${x}; }`')).toBe('css`.x{}.a{b: c, d ${x}; }`');
     expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
       'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
     );
