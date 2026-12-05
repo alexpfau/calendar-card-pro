@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/calendar-card-pro';
 import { buildConfig } from './fixtures';
 import type * as Types from '../src/config/types';
+import * as Logger from '../src/utils/logger';
 import { NOT_LOADED_RETRIES } from '../src/utils/weather';
 
 interface SubRecord {
@@ -25,6 +26,7 @@ interface SubRecord {
   entityId: string;
   emit: (forecast: Array<Record<string, unknown>>) => void;
   unsubscribed: number;
+  onUnsubscribe?: () => void | Promise<void>;
 }
 
 interface CardElement extends HTMLElement {
@@ -108,6 +110,7 @@ function makeConnection() {
         subs.push(record);
         return () => {
           record.unsubscribed += 1;
+          return record.onUnsubscribe?.();
         };
       },
     },
@@ -457,6 +460,63 @@ describe('weather subscriptions: across a reconnect', () => {
     expect(conn.subs[0].unsubscribed).toBe(2);
     expect(conn.subs[1].unsubscribed).toBe(0);
   });
+
+  it('coalesces late forecast pushes while unsubscribe is awaiting acknowledgment', async () => {
+    const { card, conn } = await mountLive();
+    const sub = conn.subs[0];
+    let acknowledge!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      acknowledge = resolve;
+    });
+    sub.onUnsubscribe = () => pending;
+
+    try {
+      card._cleanupWeatherSubscriptions();
+      expect(sub.unsubscribed).toBe(1);
+      sub.emit(LATER);
+      sub.emit(LATER);
+      sub.emit(LATER);
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(sub.unsubscribed).toBe(1);
+      expect(condition(card)).toBe('sunny');
+    } finally {
+      acknowledge();
+    }
+  });
+
+  it.each([
+    ['not_found', false],
+    ['unknown_error', true],
+  ])(
+    'handles an unsubscribe rejected with %s and retries on a later stale push',
+    async (code, logged) => {
+      const { card, conn } = await mountLive();
+      const sub = conn.subs[0];
+      const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+      const error = { code, message: 'Unsubscribe failed' };
+      sub.onUnsubscribe = async () => {
+        if (sub.unsubscribed === 1) throw error;
+      };
+
+      try {
+        card._cleanupWeatherSubscriptions();
+        await vi.advanceTimersByTimeAsync(10);
+        if (logged) {
+          expect(warn).toHaveBeenCalledWith('Failed to unsubscribe weather forecast', error);
+        } else {
+          expect(warn).not.toHaveBeenCalled();
+        }
+
+        sub.emit(LATER);
+        await vi.advanceTimersByTimeAsync(10);
+        expect(sub.unsubscribed).toBe(2);
+        expect(condition(card)).toBe('sunny');
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 
   it('subscribes again after Home Assistant refused the first attempt for an entity not loaded', async () => {
     const mounted = mount({ entity: 'weather.home', position: 'date' }, 2);
