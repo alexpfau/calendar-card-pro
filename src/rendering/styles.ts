@@ -6926,12 +6926,13 @@ export const cardStyles = css`
   }
 
   /* Crammed Columns' lanes keep their names at the start, as List's dates stay while its lanes
-     scroll: each name down its whole row on the paper it stands on, with the strip beside it up to
-     the rail, which it carries in place of the rail that would scroll away (two shadows, which
-     the name's own overflow does not clip). A corner over the band carries the band's start, the
-     header row's half sticking with the day headers while they are pinned. One rung each, from
-     the bottom: the names over the days, the lines between lanes over the names, the pinned day
-     headers over both, and the corner over all. */
+     scroll: each name down its whole row on the paper it stands on, reaching over the strip
+     beside it to the rail, which it carries in place of the rail that would scroll away, its name
+     where it stood. A corner over the band carries the band's start, the header row's half
+     sticking with the day headers while they are pinned. Names and corners take a press, which
+     reaches no day they cover (Activation.COVERED). One rung each, from the bottom: the names over
+     the days, the lines between lanes over the names, the pinned day headers over both, and the
+     corner over all. */
   ha-card.days-scroll .column-grid.with-lanes {
     --calendar-card-lane-gutter-half: calc(0.5 * (var(--calendar-card-column-gap) + 1px));
   }
@@ -6945,16 +6946,10 @@ export const cardStyles = css`
     inset-inline-start: 0;
     z-index: 1;
     align-self: stretch;
+    margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
+    padding-inline-end: calc(var(--calendar-card-lane-gutter-half) + 1px);
+    border-inline-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-paper);
-    box-shadow:
-      calc(var(--calendar-card-lane-gutter-half) - 1px) 0 0 0 var(--calendar-card-lane-paper),
-      var(--calendar-card-lane-gutter-half) 0 0 0 var(--calendar-card-lane-head-rule);
-  }
-
-  ha-card.days-scroll .column-grid.with-lanes > .lane-header:dir(rtl) {
-    box-shadow:
-      calc(1px - var(--calendar-card-lane-gutter-half)) 0 0 0 var(--calendar-card-lane-paper),
-      calc(-1 * var(--calendar-card-lane-gutter-half)) 0 0 0 var(--calendar-card-lane-head-rule);
   }
 
   ha-card.days-scroll .column-grid.with-lanes > .lane-rule {
@@ -6967,9 +6962,7 @@ export const cardStyles = css`
   }
 
   /* Out over the strip to where the rail runs below, as List's corner reaches. */
-  ha-card.days-scroll .column-grid.with-lanes::before,
-  ha-card.days-scroll .column-grid.with-lanes::after {
-    content: '';
+  .column-grid.with-lanes > .lane-corner {
     grid-column: 1;
     align-self: stretch;
     margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
@@ -6977,18 +6970,17 @@ export const cardStyles = css`
     inset-inline-start: 0;
     z-index: 4;
     background-color: var(--calendar-card-lane-band);
-    pointer-events: none;
   }
 
   /* The week numbers' row, up into the grid's top padding as the band reaches. */
-  ha-card.days-scroll .column-grid.with-lanes::before {
+  .column-grid.with-lanes > .lane-corner-week {
     grid-row: 1;
     margin-block-start: calc(-1 * (var(--calendar-card-lane-band-pad-top) + 1px));
     border-start-start-radius: var(--calendar-card-lane-band-radius);
   }
 
   /* The headers' row, down by the band's rule into the first lane's row. */
-  ha-card.days-scroll .column-grid.with-lanes::after {
+  .column-grid.with-lanes > .lane-corner-head {
     grid-row: 2;
     margin-block-end: -1px;
     border-block-end: 1px solid var(--calendar-card-lane-head-rule);
@@ -6996,13 +6988,13 @@ export const cardStyles = css`
 
   /* Pinned, on the ground the pinned headers take (Pinned rows): the band where the area has
      not scrolled, the card's own background once it has, or always without scroll timelines. */
-  ha-card.days-scroll .column-grid.with-lanes[data-pinned]::after {
+  .column-grid.with-lanes[data-pinned] > .lane-corner-head {
     top: 0;
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
 
   @supports (animation-timeline: scroll()) {
-    ha-card.days-scroll .column-grid.with-lanes[data-pinned]::after {
+    .column-grid.with-lanes[data-pinned] > .lane-corner-head {
       background-color: var(--calendar-card-lane-band);
       animation: calendar-card-pinned-ground linear both;
       animation-timeline: scroll(nearest block);
@@ -7593,7 +7585,8 @@ export const cardStyles = css`
     content: '';
     grid-column: 1;
     grid-row: 1 / -1;
-    pointer-events: none;
+    /* Taking a press, which reaches no day: neither row carries one. */
+    pointer-events: auto;
   }
 
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {

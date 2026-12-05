@@ -4716,7 +4716,7 @@ describe('days that scroll sideways (backlog item 663)', () => {
   it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
     const z = (selector: string) => Number(declared(selector, 'z-index'));
     const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
-    const corner = 'ha-card.days-scroll .column-grid.with-lanes::before';
+    const corner = '.column-grid.with-lanes > .lane-corner';
     const axis = 'ha-card.days-scroll .grid-container > .grid-axis';
     for (const selector of [lane, corner, axis]) {
       expect(declared(selector, 'position'), selector).toBe('sticky');
@@ -4736,5 +4736,12 @@ describe('days that scroll sideways (backlog item 663)', () => {
     expect(z('.grid-boundary')).toBeLessThan(z(axis));
     expect(z(axis)).toBeLessThan(band);
     expect(band).toBeLessThan(z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'));
+    // The grid's corners take a press, which reaches no day: the rows they are drawn on carry none.
+    for (const selector of [
+      'ha-card.days-scroll .grid-container > .grid-head::before',
+      'ha-card.days-scroll .grid-container > .grid-allday-row::before',
+    ]) {
+      expect(declared(selector, 'pointer-events'), selector).toBe('auto');
+    }
   });
 });

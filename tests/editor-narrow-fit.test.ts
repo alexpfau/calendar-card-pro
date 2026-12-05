@@ -175,6 +175,10 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
     const block = (view === 'column' ? columnFormBlock : timeGridFormBlock)(config);
     expect(block.min_days_to_show).toBe(3);
     expect(config[View.OVERRIDE_BLOCK_BY_VIEW[view]!]).toMatchObject({ min_days_to_show: 5 });
+    const quoted = card(view, { min_days_fallback: 'cramp', min_days_to_show: '5' });
+    expect((view === 'column' ? columnFormBlock : timeGridFormBlock)(quoted).min_days_to_show).toBe(
+      3,
+    );
     // A floor the card reads as written is shown as written.
     const held = card(view, { min_days_fallback: 'cramp', min_days_to_show: 2 });
     expect((view === 'column' ? columnFormBlock : timeGridFormBlock)(held).min_days_to_show).toBe(

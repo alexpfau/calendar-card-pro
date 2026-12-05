@@ -513,6 +513,21 @@ export function renderColumnGroupedEvents(
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
   const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
+  // While the days scroll under the lane names, the corner over the band at the names' start,
+  // which a press on must not reach the day it covers, as a press on a name must not (backlog
+  // item 663).
+  // Drawn among the day rules, in their binding, so a card whose days fit has the DOM it had.
+  const corners =
+    scrollDayPx > 0 && heads.length > 0
+      ? (['week', 'head'] as const).map(
+          (row) =>
+            html`<span
+              class="lane-corner lane-corner-${row}"
+              aria-hidden="true"
+              .calendarCardDaySlot=${Activation.COVERED}
+            ></span>`,
+        )
+      : [];
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
@@ -579,7 +594,9 @@ export function renderColumnGroupedEvents(
           heads,
         ),
       )}
-      ${separators}${heads.map((head, index) => LaneRender.renderLaneHeader(head, index, 3 + index))}
+      ${[...corners, ...separators]}${heads.map((head, index) =>
+        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.COVERED),
+      )}
     </div>
   `;
 }

@@ -980,8 +980,8 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
 }
 
 /**
- * Down To as the card reads it, where the stored floor is a number the card clamps: above the
- * day count, below one or fractional. Down To's selector stops at the day count, so a stored
+ * Down To as the card reads it, where the stored floor is a number the card clamps, quoted or
+ * not: above the day count, below one or fractional. Down To's selector stops at the day count, so a stored
  * `5` on three days would show past its own end, where the card holds three. Only what the form
  * shows: the YAML keeps the line until the field is edited (backlog item 663).
  *
@@ -997,9 +997,16 @@ function shownFloor(
 ): { min_days_to_show?: number } {
   if (!Helpers.isConfigBlock(block)) return {};
   const stored = (block as Record<string, unknown>).min_days_to_show;
-  if (typeof stored !== 'number') return {};
+  // A quoted number is read as the card reads it; any other text is left as written.
+  const parsed =
+    typeof stored === 'number'
+      ? stored
+      : typeof stored === 'string' && stored.trim() !== ''
+        ? Number(stored)
+        : NaN;
+  if (!Number.isFinite(parsed)) return {};
   const resolved = ViewConfig.resolveMinDaysToShow(config as Types.Config, view);
-  return stored === resolved ? {} : { min_days_to_show: resolved };
+  return parsed === resolved ? {} : { min_days_to_show: resolved };
 }
 
 /**

@@ -4624,15 +4624,16 @@ class CalendarCardPro extends LitElement {
    * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
    * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
    * sideways (backlog item 663), in the events area (`days-scroll` on the card), so the rows it
-   * pins stay pinned.
+   * pins stay pinned. Asked of the fit drawn, which in the editor's preview is the preview's own
+   * rather than the dashboard's.
    */
   private get _daysScroll(): boolean {
     const view = this.effectiveView;
     return (
       (view === 'grid' || view === 'column') &&
       ViewConfig.columnFitCrams(view, this._fitConfig, this._measuredWidthPx, {
-        view: this._effectiveView,
-        columns: this._columnCount,
+        view,
+        columns: this._shownColumnCount,
       })
     );
   }

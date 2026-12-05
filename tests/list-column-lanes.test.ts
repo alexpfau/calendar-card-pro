@@ -5,6 +5,7 @@ import { declarations as cssDeclarations } from './helpers/css-declarations';
 import type { PopoverRequest } from './popover-spy';
 import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
+import * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
 import '../src/calendar-card-pro';
@@ -601,6 +602,41 @@ it('defines one divider spanning the laned List header above its sticky corner',
 });
 
 describe('columns drawing lanes', () => {
+  it('takes a press on the names and their corner while the days scroll under them', async () => {
+    // Crammed, the days scroll sideways under the lane names and the corner over the band
+    // (backlog item 663). A press there reaches no day it covers, as one on an event does not;
+    // the same point on the grid itself reaches the day under it.
+    const { card } = await mount(
+      { view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } },
+      200,
+    );
+    expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(true);
+    const grid = $(card, '.column-grid.with-lanes')!;
+    const corners = $$(card, '.column-grid > .lane-corner');
+    expect(corners).toHaveLength(2);
+    const [today] = $$(card, '.column-grid > .day-column');
+    vi.spyOn(today, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: 200,
+      top: 0,
+      bottom: 400,
+      width: 200,
+      height: 400,
+    } as DOMRect);
+    const at = { x: 30, y: 100 };
+    const hit = (element: Element) =>
+      Activation.findDayHit(Activation.composedPathOf(element), null, at);
+    expect(hit(grid)?.element).toBe(today);
+    for (const element of [$(card, '.column-grid > .lane-header')!, ...corners]) {
+      expect(hit(element), element.className).toBeUndefined();
+    }
+
+    // With room for its days nothing scrolls, and no corner is drawn.
+    await resize(card, 1200);
+    expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(false);
+    expect($$(card, '.column-grid > .lane-corner')).toHaveLength(0);
+  });
+
   it('draws a row per lane across the days, a track at their start naming each', async () => {
     const { card } = await mount({ view: 'column' });
     const grid = $(card, '.column-grid.with-lanes')!;
