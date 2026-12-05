@@ -11,10 +11,9 @@ export function scrollEdges(event: PointerEvent): readonly ScrollEdge[] {
   for (const element of event.composedPath()) {
     if (element === event.currentTarget) break;
     if (!(element instanceof HTMLElement)) continue;
-    const width = element.scrollWidth - element.clientWidth;
-    if (width <= 0) continue;
     const { direction, overflowX } = getComputedStyle(element);
     if (overflowX !== 'auto' && overflowX !== 'scroll') continue;
+    const width = element.scrollWidth - element.clientWidth;
     edges.push({
       element,
       left: element.scrollLeft,
@@ -31,16 +30,13 @@ export function pullsPastEdge(edges: readonly ScrollEdge[], dx: number): boolean
     edges.length > 0 &&
     edges.every(({ element, left, min, max }) => {
       const range = max - min;
+      if (!element.isConnected || element.scrollWidth - element.clientWidth !== range) return false;
+      // When the days fit, an outward swipe can start in either direction.
+      if (range === 0) return true;
       const tolerance = Math.min(1, range / 3);
       const edge = dx > 0 ? min : max;
-      const atEdge = (position: number) =>
-        position >= min && position <= max && Math.abs(position - edge) <= tolerance;
-      return (
-        element.isConnected &&
-        element.scrollWidth - element.clientWidth === range &&
-        atEdge(left) &&
-        atEdge(element.scrollLeft)
-      );
+      // The integer range can round inward from a fractional resting offset.
+      return Math.abs(left - edge) <= tolerance && Math.abs(element.scrollLeft - edge) <= tolerance;
     })
   );
 }

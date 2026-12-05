@@ -823,6 +823,8 @@ describe('where a swipe pages nothing at all', () => {
     await settle(card);
     expect(range(card)).toBe(HOME);
 
+    // Chromium can settle a fraction outside the integer range at a fractional device scale.
+    grid.scrollLeft = 100.048;
     pointer(grid, 'pointerdown', 600, 300);
     expect(touchMove(grid, 565, 302)).toBe(true);
     expect(touchMove(grid, 560, 355)).toBe(false);
@@ -838,6 +840,35 @@ describe('where a swipe pages nothing at all', () => {
     pointer(grid, 'pointerup', 480, 309);
     await settle(card);
     expect(range(card)).toBe(NEXT);
+  });
+
+  it('takes a fresh swipe from either side of a crammed grid that fits without overflow', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 380);
+    const grid = scrollOwner(card.shadowRoot!.querySelector<HTMLElement>('.grid-container')!, 0);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 598, 324)).toBe(false);
+    pointer(grid, 'pointermove', 598, 390);
+    pointer(grid, 'pointerup', 598, 390);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    for (const [start, first, end, page] of [
+      [600, 565, 480, NEXT],
+      [480, 515, 600, HOME],
+    ] as const) {
+      pointer(grid, 'pointerdown', start, 300);
+      expect(touchMove(grid, first, 302)).toBe(true);
+      pointer(grid, 'pointermove', end, 309);
+      pointer(grid, 'pointerup', end, 309);
+      await settle(card);
+      expect(range(card)).toBe(page);
+    }
   });
 
   it('checks nested owners in the physical direction, including a one-pixel RTL range', async () => {
@@ -1290,7 +1321,7 @@ describe('the motion of a swipe', () => {
     });
   });
 
-  it('slides a page the arrows turned to in on a crammed grid, which takes no swipe', async () => {
+  it('slides a page the arrows turned to in on a grid without CSS swipe paging', async () => {
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
     const card = await mount({ view: 'grid', time_grid: crammed });
     await measure(card, 300);

@@ -63,9 +63,10 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   it, since a scroll container does not honor a restriction it only inherits. List lanes and a
   crammed grid that scroll sideways keep native touch behavior. The pager can take the first
   clear outward move of a new contact only when all horizontal scroll owners below the card
-  were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A contact that
-  starts away from an edge, or while it is bouncing past one, cannot page. The swipe's motion
-  runs through the Web Animations API, so the grid's structure observers see nothing.
+  were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A scroll
+  container whose days fit counts as resting at both edges. A contact that starts away from an
+  edge, or while it is bouncing past one, cannot page. The swipe's motion runs through the Web
+  Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event`, a hold on an empty grid slot, or a mouse dragged
   there, draws a new event (`_startDraft`), and the popover opens on it at release; Escape, a second
   contact or a render showing other days (`_draftStillShown`) throws it away. Only such a card binds
