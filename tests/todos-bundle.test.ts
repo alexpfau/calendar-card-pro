@@ -111,6 +111,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   38: ['b78b4a6e80e12820'],
   // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
   39: ['2ff6e9daf0706dbe'],
+  // To-dos destinations can arrive along the vertical axis (backlog item 712).
+  40: ['fa05f15753d62e73'],
 };
 
 describe('the kit version', () => {
