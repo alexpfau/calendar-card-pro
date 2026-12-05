@@ -78,8 +78,38 @@ export function install(kit: TodoKit): TodoRuntime {
    * day's "+N more" (backlog item 680), and until when: the panel's rows draw it ringed.
    */
   const panelRings = new WeakMap<TodoHost, { key: string; until: number }>();
-  const cancelSearchReveal = (host: TodoHost) => {
+  /**
+   * Stops a pending pick's watch for the user's own input (`watchPick`), once it is revealed or
+   * let go.
+   */
+  const pickWatches = new WeakMap<TodoHost, () => void>();
+  const endPick = (host: TodoHost) => {
     searchPicks.delete(host);
+    pickWatches.get(host)?.();
+    pickWatches.delete(host);
+  };
+  /** Whether the reveal itself is moving focus, which is no reason to let the pick go. */
+  let revealing = false;
+  /**
+   * Lets a pick go the moment the user does anything before it is revealed: a press, a key, or
+   * focus moved elsewhere. A reveal still waiting for its row must never take focus from where the
+   * user has since put it.
+   *
+   * @param host - The card
+   */
+  const watchPick = (host: TodoHost) => {
+    pickWatches.get(host)?.();
+    const letGo = () => {
+      if (!revealing) cancelSearchReveal(host);
+    };
+    const events = ['pointerdown', 'keydown', 'focusin'] as const;
+    for (const type of events) window.addEventListener(type, letGo, true);
+    pickWatches.set(host, () => {
+      for (const type of events) window.removeEventListener(type, letGo, true);
+    });
+  };
+  const cancelSearchReveal = (host: TodoHost) => {
+    endPick(host);
     panelRings.delete(host);
     searchRings.get(host)?.();
     sidebars.get(host)?.clearReveal();
@@ -279,21 +309,29 @@ export function install(kit: TodoKit): TodoRuntime {
       // A list the filter hides is hidden in either body (backlog item 670).
       if (host.hiddenLists().includes(list.id)) {
         return;
-      } else if (setup.reachable || setup.kind === 'todo-only' || views.has(host)) {
-        searchPicks.set(host, { row, surface: 'view', until });
-        views.get(host)?.reveal(row);
-        host.openTodos(`list:${list.id}`);
-      } else if (host.openSearchSidebar()) {
-        searchPicks.set(host, { row, surface: 'sidebar', until });
-        sidebars.get(host)?.reveal(row);
-      } else if (
-        row.due.dayKey &&
-        (!row.done || session.todos().show_completed) &&
-        session.lists().some((each) => each.entity === list.id && each.show_in_calendar)
-      ) {
-        searchPicks.set(host, { row, surface: 'calendar', until });
-        host.openSearchDay(row.due.dayKey);
       }
+      // What the pick opens moves focus as it draws, which is the reveal's own doing.
+      revealing = true;
+      try {
+        if (setup.reachable || setup.kind === 'todo-only' || views.has(host)) {
+          searchPicks.set(host, { row, surface: 'view', until });
+          views.get(host)?.reveal(row);
+          host.openTodos(`list:${list.id}`);
+        } else if (host.openSearchSidebar()) {
+          searchPicks.set(host, { row, surface: 'sidebar', until });
+          sidebars.get(host)?.reveal(row);
+        } else if (
+          row.due.dayKey &&
+          (!row.done || session.todos().show_completed) &&
+          session.lists().some((each) => each.entity === list.id && each.show_in_calendar)
+        ) {
+          searchPicks.set(host, { row, surface: 'calendar', until });
+          host.openSearchDay(row.due.dayKey);
+        }
+      } finally {
+        revealing = false;
+      }
+      if (searchPicks.has(host)) watchPick(host);
     },
     searchUpdated(host) {
       const pick = searchPicks.get(host);
@@ -314,12 +352,22 @@ export function install(kit: TodoKit): TodoRuntime {
       const row = Array.from(root.querySelectorAll<HTMLElement>(`${selector}[data-key]`)).find(
         (element) => element.dataset.key === pick.row.key && !element.closest(STAGED),
       );
-      // A month that draws the to-do only behind its day's "+N more", once the page shows the day:
-      // its Day Panel, the row ringed there and focus on it, as an event's is (backlog item 680).
+      // A month that draws the to-do only behind its day's "+N more", once the page shows the day,
+      // or a grid that draws it there or in a collapsed marker, once it has measured the day: its
+      // Day Panel, the row ringed there and focus on it, as an event's is (backlog item 680).
       if (!row && pick.surface === 'calendar' && pick.row.due.dayKey) {
+        const holder = calendar.gridHolder(host, pick.row.key);
+        if (holder === 'wait') return;
         panelRings.set(host, { key: pick.row.key, until: Date.now() + 2000 });
-        if (host.openSearchPanel(pick.row.due.dayKey)) {
-          searchPicks.delete(host);
+        revealing = true;
+        let opened: boolean;
+        try {
+          opened = host.openSearchPanel(pick.row.due.dayKey, holder?.anchor);
+        } finally {
+          revealing = false;
+        }
+        if (opened) {
+          endPick(host);
           const timer = setTimeout(() => cancelSearchReveal(host), 2000);
           searchRings.set(host, () => {
             clearTimeout(timer);
@@ -338,10 +386,15 @@ export function install(kit: TodoKit): TodoRuntime {
         ? row
         : row?.querySelector<HTMLElement>('.todo-body');
       if (!row || !focus) return;
-      focus.focus({ preventScroll: true });
+      revealing = true;
+      try {
+        focus.focus({ preventScroll: true });
+      } finally {
+        revealing = false;
+      }
       // The sidebar draws its first rows hidden until it has measured their fit.
       if (root.activeElement !== focus) return;
-      searchPicks.delete(host);
+      endPick(host);
       row.classList.add('todo-search-ring');
       row.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       const clear = () => {

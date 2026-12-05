@@ -20,6 +20,7 @@ import type { CalendarDay } from './calendar';
 import { DATE_PARTS, layoutScale, placeDateMark } from './date-line';
 import {
   type Box,
+  type GridBandPlan,
   type MarkerPlan,
   type PlacedMarker,
   markerHeight,
@@ -112,6 +113,8 @@ interface GridState {
    * checked off is a status, which never moves the band (spec §4.4).
    */
   entries: ReadonlySet<string>;
+  /** The band's plan the leaf last drew: which date-only to-dos have a pill there. */
+  band?: GridBandPlan;
   /** Each day's "+N more" row as the leaf last planned it, and as the page last drew it. */
   moreRows?: string;
   moreRowsDrawn?: string;
@@ -130,6 +133,12 @@ export interface GridParts {
   moved(session: Session): boolean;
   /** After the card's update: where its markers and marks go, read off the page. */
   measure(session: Session): void;
+  /**
+   * Where Grid holds a to-do it draws no pill or marker of its own for: the day's "+N more" that
+   * counts it, or the collapsed marker it joined. `wait` until the page has drawn and measured its
+   * day; null where Grid draws it alone, or does not draw it.
+   */
+  holder(session: Session, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
 }
 
 /**
@@ -503,6 +512,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     );
     // A "+N more" that opens or leaves a band row moves the hours, as a pill does: told against
     // what the page last drew, so the last plan of a render decides.
+    state.band = band;
     state.moreRows = band.columns.map((column) => column?.more?.row ?? 0).join();
     state.moreMoved = state.moreRowsDrawn !== undefined && state.moreRows !== state.moreRowsDrawn;
     const bandItems: Array<readonly [string, TemplateResult]> = [];
@@ -870,5 +880,39 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       return true;
     },
     measure,
+    holder(session, key) {
+      const state = states.get(session);
+      const root = session.host.root();
+      if (session.host.calendar().view !== 'grid') return null;
+      if (!state?.input || !state.band || !root) return 'wait';
+      const column = state.days.findIndex((day) => day?.todos.some((todo) => todo.row.key === key));
+      const day = state.days[column];
+      if (!day) return 'wait';
+      const todo = day.todos.find((each) => each.row.key === key)!;
+      // The band's "+N more" in the day's column, after the hour axis (`renderBandMore`).
+      const more = () => {
+        const button = [...root.querySelectorAll<HTMLElement>('.grid-more')].find(
+          (each) => each.style.gridColumn === String(column + 2),
+        );
+        return button ? { anchor: button } : 'wait';
+      };
+      if (todo.minute === null) {
+        const pills = state.band.columns[column]?.pills ?? [];
+        return pills.some((pill) => pill.todo.row.key === key) ? null : more();
+      }
+      const times = state.timed[column];
+      if (!times?.slotted.some((slot) => slot.todo.row.key === key)) return null;
+      const placed = state.placed.get(day.key);
+      if (!placed || placed.sig !== times.sig) return 'wait';
+      if (placed.plan.hidden.includes(key)) return more();
+      const groups = placed.plan.markers.filter((marker) => marker.ids.length > 1);
+      const at = groups.findIndex((marker) => marker.ids.includes(key));
+      if (at < 0) return null;
+      // Drawn in the plan's order, one layer a day.
+      const group = root.querySelectorAll<HTMLElement>(
+        `.todo-grid-day[data-column="${column}"] .todo-grid-group`,
+      )[at];
+      return group ? { anchor: group } : 'wait';
+    },
   };
 }

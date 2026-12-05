@@ -122,6 +122,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   41: ['8c08a4c953c88b83'],
   // Scheduled's and Completed's section strings (backlog item 720).
   42: ['1c3b6b47312260fd'],
+  // Grid opens a search pick's Day Panel from what holds the to-do on its day.
+  43: ['83765d62a357657b'],
 };
 
 describe('the kit version', () => {

@@ -1989,7 +1989,7 @@ class CalendarCardPro extends LitElement {
         return this._drawsSidebar;
       },
       openSearchDay: (day) => this._pickSearchDay(day),
-      openSearchPanel: (day) => this._openSearchPanel(day),
+      openSearchPanel: (day, anchor) => this._openSearchPanel(day, anchor),
       showLists: () => this._showLists(),
       calendar: () => this._todoCalendar(),
       emptyDay: (date) =>
@@ -14103,18 +14103,25 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the Day Panel of a month's day on the page for a to-do a search picked that the page
-   * draws only behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an
-   * event: a narrow month's from its Day List's "+N more", a wide month's from the day's cell,
-   * focus starting on the row the panel rings.
+   * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
+   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
+   * month's from its Day List's "+N more", a wide month's from the day's cell, and Grid's from the
+   * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
+   * @param anchor - Grid's: what holds the to-do on the day
    * @returns Whether it opened
    */
-  private _openSearchPanel(key: string): boolean {
-    if (this.effectiveView !== 'month' || this._isBeingEdited || this.isLoading) return false;
+  private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
+    if (this._isBeingEdited || this.isLoading) return false;
     const [year, month, date] = key.split('-').map(Number);
     const day = new Date(year, month - 1, date);
+    if (this.effectiveView === 'grid') {
+      if (!anchor?.isConnected) return false;
+      this._openDayPanel(day, anchor, true, true);
+      return true;
+    }
+    if (this.effectiveView !== 'month') return false;
     if (this._drawsNarrowMonth) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
