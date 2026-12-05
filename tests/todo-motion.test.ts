@@ -206,14 +206,14 @@ async function mount(at: Home, config: Record<string, unknown> = {}): Promise<Ca
 const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
   card.shadowRoot!.querySelector<T>(selector);
 
-function expectArrival(target: Element | null, offset = 0) {
+function expectArrival(target: Element | null, offset = 0, axis = 'X') {
   expect(target).not.toBeNull();
   expect(played.map((each) => each.target)).toEqual([target]);
   expect(played[0].keyframes).toEqual(
     offset
       ? [
-          { opacity: 0.25, transform: `translateX(${offset}px)` },
-          { opacity: 1, transform: 'translateX(0)' },
+          { opacity: 0.25, transform: `translate${axis}(${offset}px)` },
+          { opacity: 1, transform: `translate${axis}(0)` },
         ]
       : [{ opacity: 0.25 }, { opacity: 1 }],
   );
@@ -484,22 +484,67 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played).toEqual([]);
   });
 
-  it('slides between adjacent rail tiles and fades on a vertical change', async () => {
-    const card = await mount(home());
+  it('follows rail tile and list positions, preferring the row over the column', async () => {
+    const GROCERIES = 'todo.groceries';
+    const card = await mount(home({ ...LISTS, [GROCERIES]: 'Groceries' }), {
+      todo_lists: [CHORES, GROCERIES],
+    });
     await opened(card, 'today');
     const rail = $(card, '.todo-rail')!;
     const mark = (at: string, left: number, top: number) => {
       const node = rail.querySelector(`[data-at="${at}"]`)!;
-      Object.defineProperties(node, { offsetLeft: { value: left }, offsetTop: { value: top } });
+      Object.defineProperty(node, 'getBoundingClientRect', {
+        configurable: true,
+        value: () => new DOMRect(left, top, 80, 40),
+      });
     };
     mark('today', 0, 0);
     mark('scheduled', 100, 0);
     mark('all', 0, 60);
+    mark(`list:${CHORES}`, 0, 120);
+    mark(`list:${GROCERIES}`, 0, 160);
     await press(card, '.todo-rail [data-at="scheduled"]');
     expectArrival($(card, '.todo-pane'), 20);
+    for (const [at, offset] of [
+      ['all', 20],
+      [`list:${CHORES}`, 20],
+      [`list:${GROCERIES}`, 20],
+      [`list:${CHORES}`, -20],
+      ['today', -20],
+    ] as const) {
+      played.length = 0;
+      await press(card, `.todo-rail [data-at="${at}"]`);
+      expectArrival($(card, '.todo-pane'), offset, 'Y');
+    }
+
     played.length = 0;
+    rail.style.direction = 'rtl';
+    await press(card, '.todo-rail [data-at="scheduled"]');
+    expectArrival($(card, '.todo-pane'), -20);
+    played.length = 0;
+    reduce = true;
     await press(card, '.todo-rail [data-at="all"]');
-    expectArrival($(card, '.todo-pane'));
+    expect(played).toEqual([]);
+    expect(rail.querySelector('[data-at="all"][aria-current="true"]')).not.toBeNull();
+  });
+
+  it('uses the title menu rows when the rail is closed and returns focus to the title', async () => {
+    const card = await mount(home());
+    await opened(card, 'all');
+    await pressFrame(card, '[aria-controls="todo-rail"]');
+    await pressFrame(card, '.todo-title-menu');
+    const current = $(card, '.todo-menu [data-at="all"]')!;
+    const list = $(card, `.todo-menu [data-at="list:${CHORES}"]`)!;
+    Object.defineProperty(current, 'getBoundingClientRect', {
+      value: () => new DOMRect(10, 40, 80, 35),
+    });
+    Object.defineProperty(list, 'getBoundingClientRect', {
+      value: () => new DOMRect(10, 120, 160, 35),
+    });
+    played.length = 0;
+    await press(card, `.todo-menu [data-at="list:${CHORES}"]`);
+    expectArrival($(card, '.todo-pane'), 20, 'Y');
+    expect(card.shadowRoot!.activeElement).toBe($(card, '.todo-title-menu'));
   });
 
   it('folds Today’s Overdue at once, with no leaving rows, its button kept in view (595)', async () => {

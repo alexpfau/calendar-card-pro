@@ -109,6 +109,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   37: ['684a1f5918d364e0'],
   // Contents arrive as one block, without an outgoing copy (backlog item 704).
   38: ['b78b4a6e80e12820'],
+  // To-dos destinations can arrive along the vertical axis (backlog item 712).
+  39: ['67a6e2ade2d458bb'],
 };
 
 describe('the kit version', () => {
