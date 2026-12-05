@@ -548,11 +548,10 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       .sort();
     expect(readers).toEqual([
       'rendering/column.ts: day_header_separator_color',
-      'rendering/column.ts: month_separator_color',
+      'rendering/day-separators.ts: month_separator_color',
       'rendering/grid.ts: allday_band_line_color',
       'rendering/grid.ts: day_header_separator_color',
       'rendering/grid.ts: hour_line_color',
-      'rendering/grid.ts: month_separator_color',
       'rendering/grid.ts: today_background_color',
       'rendering/grid.ts: weekend_background_color',
       'rendering/lanes.ts: lane_separator_color',

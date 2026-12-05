@@ -4,12 +4,11 @@
 
 import { FULL_SIZE_KEY } from './full-size';
 import type { HaFormSchema } from './ha-form';
-import { EDITOR_STRINGS, interpolate } from './strings';
+import { EDITOR_STRINGS } from './strings';
 import { EDITOR_HELD_STRINGS } from './translations/held';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import { intlLocales } from '../../translations/intl-locales';
-import { hasOwn } from '../../utils/helpers';
 
 /**
  * Turns a config key into readable text, as a last resort.
@@ -116,7 +115,6 @@ export function computeHelper(
   view: Types.EffectiveView,
   schema: HaFormSchema,
   path: ReadonlyArray<string> = [],
-  direct = false,
 ): string | undefined {
   const key = stringKey(schema, path);
   const own = lookup(language, `${key}.helper`) ?? fallbackHelper(language, schema);
@@ -126,41 +124,13 @@ export function computeHelper(
   // page edits.
   const note = key.startsWith(`${FULL_SIZE_KEY}.`)
     ? undefined
-    : (applicabilityNote(language, schema.name, view) ??
-      (direct ? undefined : divergentDefaultNote(language, schema.name, view)));
+    : applicabilityNote(language, schema.name, view);
 
   if (note === undefined) {
     return own;
   }
 
   return own === undefined ? note : `${note} ${own}`;
-}
-
-/**
- * States that the current view has already decided an option, whatever is set above.
- *
- * @param language - Effective language code
- * @param key - Config key
- * @param view - View the card is configured to render
- * @returns The note, or `undefined` when the view takes the option as configured
- */
-function divergentDefaultNote(
-  language: string,
-  key: string,
-  view: Types.EffectiveView,
-): string | undefined {
-  const defaults = ViewConfig.DEFAULT_OVERRIDES_BY_VIEW[view];
-  if (defaults === undefined || !hasOwn(defaults, key)) {
-    return undefined;
-  }
-
-  const specific = lookup(language, `view_default.${view}.${key}`);
-  if (specific !== undefined) return specific;
-
-  const fallback = lookup(language, `view_default.${view}`);
-  if (fallback === undefined) return undefined;
-
-  return interpolate(fallback, { value: String(defaults[key]) });
 }
 
 /**

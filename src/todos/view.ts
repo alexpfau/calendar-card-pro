@@ -51,7 +51,14 @@ import {
 } from './model';
 import { createRowMotion } from './motion';
 import type { AddOperation } from './ops';
-import { type AddSeed, addSession, checkoffText, itemSession, reasonText } from './popover';
+import {
+  type AddSeed,
+  addSession,
+  checkoffPress,
+  checkoffText,
+  itemSession,
+  reasonText,
+} from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { createRowDrag, findRow } from './row-drag';
 import type { Session } from './session';
@@ -441,19 +448,8 @@ export function createView(
     }
     const checkoffs = session.consumer.checkoffs;
     const result: PressResult =
-      checkoffs?.press({
-        listId: row.listId,
-        uid: row.item.uid,
-        current: row.done ? 'completed' : 'open',
-        cardId: host.cardId,
-        by: session.consumer,
-        checkbox: box,
-        gate: session.gate(row.listId),
-        settled: (settledIntent) =>
-          host.announce(
-            session.inDirection(`${row.item.summary}: ${checkoffText(settledIntent, strings())}`),
-          ),
-      }) ?? 'ignored';
+      checkoffs?.press(checkoffPress(session, row, (text) => host.announce(text), box)) ??
+      'ignored';
     // Kept by what it was when first pressed, so a later press on it moves nothing either.
     if (result === 'held' && !kept.has(row.key)) {
       kept.set(
