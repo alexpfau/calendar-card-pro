@@ -8,7 +8,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { css } from 'lit';
+
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { layOutMonthList } from './helpers/month-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -17,6 +20,7 @@ import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { TODO_STRINGS } from '../src/todos/strings';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -434,6 +438,46 @@ describe('to-dos in a calendar layout’s search', () => {
     const pill = $(card, '.todo-grid-pill.todo-search-ring[data-todo-day="2026-11-24"]');
     expect(pill?.querySelector('.todo-grid-title')?.textContent).toBe('Buy a watering can');
     expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
+
+  it('keeps a ringed Grid pill or marker ringed in forced colors, and steady under keyboard focus', () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    /**
+     * The value that wins for a property on an element of these classes, in these states and
+     * under these media, among the sheet's rules made of classes and those states alone.
+     */
+    const winner = (classes: string[], states: string[], media: string[], property: string) => {
+      let best: { weight: number; index: number; value: string } | undefined;
+      for (const decl of sheet) {
+        if (decl.property !== property) continue;
+        if (!decl.at.every((at) => media.includes(at))) continue;
+        for (const selector of decl.selectors) {
+          const parts = selector.match(/[.:][\w-]+/g) ?? [];
+          if (parts.join('') !== selector) continue;
+          const ok = parts.every((part) =>
+            part.startsWith('.') ? classes.includes(part.slice(1)) : states.includes(part),
+          );
+          if (!ok) continue;
+          const weight = parts.length;
+          if (
+            !best ||
+            weight > best.weight ||
+            (weight === best.weight && decl.index > best.index)
+          ) {
+            best = { weight, index: decl.index, value: decl.value };
+          }
+        }
+      }
+      return best?.value;
+    };
+    const forced = ['@media (forced-colors: active)'];
+    for (const kind of ['todo-grid-pill', 'todo-grid-marker']) {
+      const ringed = [kind, 'todo-cal', 'todo-search-ring'];
+      expect(winner(ringed, [], forced, 'outline')).toBe('2px solid Highlight');
+      expect(winner([kind, 'todo-cal'], [], forced, 'outline')).toBe('1px solid CanvasText');
+      expect(winner(ringed, [':focus-visible'], [], 'animation')).toBe('none');
+      expect(winner(ringed, [], [], 'animation')).toBe('ccp-search-ring 2s ease-out forwards');
+    }
   });
 
   it('rings a month’s to-do drawn only behind its day’s "+N more" in that day’s panel (backlog item 680)', async () => {

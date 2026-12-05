@@ -40,6 +40,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
+    /* A Grid pill or marker takes focus itself, and its focus ring is the search ring's own
+       outline, so with keyboard focus the ring stays rather than fading away and coming back. */
+    .todo-grid-pill.todo-search-ring:focus-visible,
+    .todo-grid-marker.todo-search-ring:focus-visible {
+      animation: none;
+    }
+
     /* The event and time sizes as the card's host inherits them, before a layout writes its own
        on ha-card: what a CSS-wide keyword in event_font_size or time_font_size reaches for on
        the to-do regions, as it does on ha-card in a layout that keeps the top-level value. */
@@ -4900,6 +4907,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-pill,
       .todo-grid-marker {
         outline: 1px solid CanvasText;
+      }
+      /* A pill or marker picked from search keeps its ring over that outline. */
+      .todo-grid-pill.todo-search-ring,
+      .todo-grid-marker.todo-search-ring {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
       }
       .todo-line-ring {
         border-color: CanvasText;
