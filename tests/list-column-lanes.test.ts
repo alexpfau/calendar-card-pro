@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import type { PopoverRequest } from './popover-spy';
 import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
@@ -574,6 +575,29 @@ describe('a list drawing lanes, its weeks numbered', () => {
     });
     expect(declarations('.lane-matrix > .lane-heads[data-pinned]')['z-index']).toBe('3');
   });
+});
+
+it('defines one divider spanning the laned List header above its sticky corner', () => {
+  const sheet = cssDeclarations(cardStyles.cssText);
+  const line = sheet.filter(
+    (decl) =>
+      decl.selectors.some((selector) => /\.lane-heads.*::(before|after)$/.test(selector)) &&
+      decl.property === 'border-block-end',
+  );
+  expect(line.map(({ selectors, value }) => [selectors, value])).toEqual([
+    [['.lane-matrix > .lane-heads::after'], '1px solid var(--calendar-card-lane-head-rule)'],
+  ]);
+
+  const value = (selector: string, property: string) =>
+    sheet.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+  const header = '.lane-matrix > .lane-heads';
+  const divider = line[0].selectors[0];
+  expect(value(header, 'isolation')).toBe('isolate');
+  expect(value(divider, 'position')).toBe('absolute');
+  expect(value(divider, 'inset-inline')).toBe(value(`${header}::before`, 'inset-inline'));
+  expect(Number(value(divider, 'z-index'))).toBeGreaterThan(
+    Number(value('.lane-matrix-scrolls > .lane-heads > .lane-corner', 'z-index')),
+  );
 });
 
 describe('columns drawing lanes', () => {
