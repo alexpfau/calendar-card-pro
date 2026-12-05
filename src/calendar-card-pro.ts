@@ -5056,8 +5056,6 @@ class CalendarCardPro extends LitElement {
     this._stopWidthObserver();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
-    // Back on the page, the sidebar is drawn as it was, not opened: the update that connecting asks
-    // for drops the class before the browser paints, which would otherwise fade it in again.
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
     this._todos?.release?.(this._todoHost);
     this._stopGridDisclosureObserver();

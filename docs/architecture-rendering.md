@@ -360,8 +360,8 @@ the card's whole body.
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
   else as the observer first reports it, which comes after layout and before the paint and
   corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
-  readings wait for the next frame, together. It fades in only as a viewer opens
-  it, by ◧, which marks its region `opening` until it is next not drawn.
+  readings wait for the next frame, together. When the viewer presses ◧, `playLeft` in
+  `todos/slide.ts` fades the sidebar in as it slides open and out as it slides closed.
 - **Docked.** The sidebar's heading starts at the top of the dock, level with the calendar
   column's, and its blocks the density's room under it, in every layout, so the scroller keeps all
   the room the heading leaves. The lanes' band beside it takes the blocks' corners, which the card

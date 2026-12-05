@@ -1114,24 +1114,31 @@ describe('the left column slides, the body fades (backlog item 459)', () => {
     expect($(card, '.todo-card-head img')?.getAttribute('decoding')).toBe('sync');
   });
 
-  it('brings in the body from To-dos’ side on a sidebar headline link', async () => {
-    const card = await mount(home(), { todos: { sidebar: 'open' } });
-    // The To-dos view once, on a list, and back: the view stands ready, and the handoff to Today
-    // changes where it looks.
-    await pressFrame(card, '[data-view="todos"]');
-    await pressFrame(card, `.todo-rail [data-at="${CSS.escape(`list:${CHORES}`)}"]`);
-    await pressFrame(card, '[data-view="month"]');
-    await vi.advanceTimersByTimeAsync(1_000);
-    await settle([card]);
-    played.length = 0;
-    await pressFrame(card, '.todo-sb-segment[data-mode="today"]');
-    played.length = 0;
-    await pressFrame(card, '[data-block-key="today"] h3 .todo-route');
-    expect($(card, 'ha-card > .todo-view')).not.toBeNull();
-    expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('today');
-    expect(on($(card, '.todo-pane'))).toEqual([]);
-    expectArrival($(card, 'ha-card > .todo-view'), 20);
-  });
+  it.each([
+    { direction: 'ltr', offset: 20 },
+    { direction: 'rtl', offset: -20 },
+  ])(
+    'brings in the body from To-dos’ side on a $direction sidebar headline link',
+    async ({ direction, offset }) => {
+      const card = await mount(home(), { todos: { sidebar: 'open' } });
+      // The To-dos view once, on a list, and back: the view stands ready, and the handoff to Today
+      // changes where it looks.
+      await pressFrame(card, '[data-view="todos"]');
+      await pressFrame(card, `.todo-rail [data-at="${CSS.escape(`list:${CHORES}`)}"]`);
+      await pressFrame(card, '[data-view="month"]');
+      $(card, 'ha-card')!.style.direction = direction;
+      await vi.advanceTimersByTimeAsync(1_000);
+      await settle([card]);
+      played.length = 0;
+      await pressFrame(card, '.todo-sb-segment[data-mode="today"]');
+      played.length = 0;
+      await pressFrame(card, '[data-block-key="today"] h3 .todo-route');
+      expect($(card, 'ha-card > .todo-view')).not.toBeNull();
+      expect($(card, '.todo-rail [aria-current="true"]')?.dataset.at).toBe('today');
+      expect(on($(card, '.todo-pane'))).toEqual([]);
+      expectArrival($(card, 'ha-card > .todo-view'), offset);
+    },
+  );
 
   it('fades in once the body Reset brings back, either way', async () => {
     const toolbar = { show: true, reset: true };
