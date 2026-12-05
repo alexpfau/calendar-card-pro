@@ -4475,7 +4475,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       z-index: 3;
       display: flex;
       align-items: center;
-      align-self: end;
+      align-self: start;
       justify-self: start;
       gap: 2px;
       min-inline-size: 0;
@@ -4490,7 +4490,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        day's; the card bounds it to the column (grid.ts). Too wide for it, its glyph wraps above its
        number. */
     .todo-grid-mark.below {
-      align-self: start;
       flex-wrap: wrap;
     }
 

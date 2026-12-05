@@ -172,7 +172,7 @@ export function layOutColumns(): () => void {
   const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.matches('.day-column') ? columnWidth : laid.call(this);
+    return this.matches('.day-column') ? Math.round(columnWidth) : laid.call(this);
   });
   return () => {
     spy.mockRestore();

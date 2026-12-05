@@ -20,6 +20,7 @@ import {
   layOutGrid,
   setDateWidth,
   setDrawnScale,
+  setFallbackHeight,
   setMarkPartWidth,
   setPlaneHeight,
   setWeatherWidth,
@@ -834,7 +835,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     const card = await mount({ todos: { sidebar: 'open' } }, 1600);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '20px']);
+    expect([mark.style.marginInlineStart, mark.style.marginBlockStart]).toEqual(['64px', '6px']);
     for (const date of $$(card, '.grid-day-header .column-date-content')) {
       expect(date.style.paddingInlineEnd).toBe('');
     }
@@ -854,7 +855,7 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect($$(card, '.grid-day-header .weather').length).toBeGreaterThan(0);
     const mark = $(card, '.todo-grid-mark')!;
     expect(mark.classList.contains('below')).toBe(false);
-    expect([mark.style.marginInlineStart, mark.style.marginBlockEnd]).toEqual(['64px', '20px']);
+    expect([mark.style.marginInlineStart, mark.style.marginBlockStart]).toEqual(['64px', '6px']);
   });
 
   it('does not shorten the weather to make room for the entry', async () => {
@@ -892,12 +893,12 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     const placed = () => [
       mark().classList.contains('below'),
       mark().style.marginInlineStart,
-      mark().style.marginBlockEnd,
+      mark().style.marginBlockStart,
     ];
-    expect(placed()).toEqual([false, '64px', '20px']);
+    expect(placed()).toEqual([false, '64px', '6px']);
     setDrawnScale(1);
     await play(card, 100);
-    expect(placed()).toEqual([false, '64px', '20px']);
+    expect(placed()).toEqual([false, '64px', '6px']);
 
     // On a second line, where the date leaves it no room: as far under the dates as at full size.
     setDateWidth(140);
@@ -1022,6 +1023,38 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
       '.todo-grid-mark.below > * { flex-wrap: wrap }',
       '.todo-grid-mark.below > * { max-inline-size: 100% }',
     ]);
+  });
+
+  it('places the entry at the final offset on the first draw after widening', async () => {
+    setDateWidth(140);
+    setFallbackHeight(24);
+    unlayOut = layOutGrid();
+    const card = await mount({ todos: { sidebar: 'open' } }, 1600);
+    const mark = () => $(card, '.todo-grid-mark')!;
+    expect(mark().classList.contains('below')).toBe(true);
+    expect($(card, '.grid-day-header')!.getBoundingClientRect().height).toBe(74);
+
+    const styles: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const { oldValue } of records) if (oldValue) styles.push(oldValue);
+    });
+    observer.observe(mark(), { attributeFilter: ['style'], attributeOldValue: true });
+    setDateWidth(60);
+    expect(deliverWidth($(card, '.grid-day-header.today')!, 150, 74)).toBeGreaterThan(0);
+    await settle([card]);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    observer.disconnect();
+    expect(mark().classList.contains('below')).toBe(false);
+    const height = $(card, '.grid-day-header')!.getBoundingClientRect().height;
+    const first = document.createElement('div').style;
+    first.cssText = [...styles, mark().style.cssText].find(
+      (style) => !style.includes('max-inline-size'),
+    )!;
+    const top = first.marginBlockEnd
+      ? height - parseFloat(first.marginBlockEnd) - mark().getBoundingClientRect().height
+      : parseFloat(first.marginBlockStart);
+    expect(top).toBe(6);
   });
 
   it('measures again when the entry’s own size is reported changed, the markers shown', async () => {

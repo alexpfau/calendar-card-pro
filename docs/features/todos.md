@@ -264,8 +264,9 @@ todos:
 - While any list holds a to-do overdue from an earlier day, today carries a count of them, such as
   **⊙ 2** under today's date in List, and beside the day number in Columns. In Grid and Columns
   headers, the icon and localized count move below the date if the badge cannot fit beside the
-  number. Weather does not push the badge sideways. Wide Month and Grid's all-day band can show
-  **2 overdue** at the top of today.
+  number. Weather does not push the badge sideways. Where the badge shares the weather's
+  horizontal space, it sits above the weather, even when the month label is hidden. Wide Month
+  and Grid's all-day band can show **2 overdue** at the top of today.
   The day's panel shows it as **⊙ 2** beside today's title, and a narrow month's list under its
   weeks beside the selected day's, as **Today · ⊙ 2** on another day. It opens a panel at the count
   with every overdue to-do, oldest first, as the sidebar's **+N more** opens its section: check one

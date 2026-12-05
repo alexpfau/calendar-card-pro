@@ -6,6 +6,7 @@
 const MARK_GAP = 4;
 const EDGE_GAP = 3;
 const MONTH_GAP = 2;
+const WEATHER_GAP = 1;
 
 /** The parts of the date whose sizes can affect the overdue target. */
 export const DATE_PARTS =
@@ -34,7 +35,7 @@ const inkBox = (part: Element, laid: (box: DOMRect) => DOMRect): DOMRect => {
  * `_position`), and no resize reports it, so a measurement taken during the grow, then written back
  * as a margin or a padding, which are layout pixels, would stay that much too small until something
  * else resized (backlog item 591). Every box a measurement reads is divided by it. 1 where nothing is
- * laid out to compare with.
+ * laid out to compare with, or the difference is within the resolution of `offsetWidth`.
  *
  * @param element - The element, wide enough that its rounded `offsetWidth` errs by a hair
  * @returns The scale
@@ -42,7 +43,7 @@ const inkBox = (part: Element, laid: (box: DOMRect) => DOMRect): DOMRect => {
 export const layoutScale = (element: HTMLElement): number => {
   const laid = element.offsetWidth;
   const drawn = element.getBoundingClientRect().width;
-  return laid > 0 && drawn > 0 ? drawn / laid : 1;
+  return laid > 0 && drawn > 0 && Math.abs(drawn - laid) > 1 ? drawn / laid : 1;
 };
 
 /** Where an entry goes by a header's date. */
@@ -51,7 +52,7 @@ interface DateLinePlace {
   readonly place: 'date' | 'below';
   /** The offset from the header's logical start. */
   readonly inline: number;
-  /** How far the target's bottom stands above the header's bottom. */
+  /** How far the target's top stands below the header's top. */
   readonly block: number;
   /** How far the target's bottom stands above the date's bottom, independent of header padding. */
   readonly rise: number;
@@ -60,8 +61,8 @@ interface DateLinePlace {
 }
 
 /**
- * Fits the overdue target in the slot beside the number. Weather can rule out a fit, but does not
- * determine the slot's position. The weekday spans two tracks; only its text takes up the slot.
+ * Fits the overdue target in the slot beside the number, lifting it over weather only where their
+ * tracks meet. The weekday spans two tracks; only its text takes up the slot.
  *
  * @param cell - The header's box, in layout pixels
  * @param date - The header's date, `.column-date-content`
@@ -97,16 +98,24 @@ export function placeDateMark(
   if (inline + width + EDGE_GAP > cell.width) return below;
 
   const month = parts.find((part) => part.classList.contains('month'));
-  const bottom = Math.min(
+  const weather = parts.find((part) => part.classList.contains('weather'));
+  const left = rtl ? cell.right - inline - width : cell.left + inline;
+  const acrossSlot = (box: DOMRect) =>
+    box.width > 0 && box.height > 0 && box.left < left + width && box.right > left;
+  let bottom = Math.min(
     dateBox.bottom,
     (month ? laid(month.getBoundingClientRect()).top : number.top + number.height / 2) - MONTH_GAP,
   );
-  const left = rtl ? cell.right - inline - width : cell.left + inline;
+  if (weather) {
+    const box = inkBox(weather, laid);
+    if (acrossSlot(box)) bottom = Math.min(bottom, box.top - (month ? WEATHER_GAP : MONTH_GAP));
+  }
   // Account for rounding either consumer's offset to a layout pixel.
-  const top = bottom - height - 1;
+  const targetTop = bottom - height;
+  const top = targetTop - 1;
   if (top < dateBox.top) return below;
   for (const part of parts) {
-    if (part === day || part === month) continue;
+    if (part === day || part === month || part === weather) continue;
     let box: DOMRect;
     if (part.classList.contains('weekday')) {
       const range = part.ownerDocument.createRange();
@@ -115,21 +124,14 @@ export function placeDateMark(
     } else {
       box = inkBox(part, laid);
     }
-    if (
-      box.width > 0 &&
-      box.height > 0 &&
-      box.left < left + width &&
-      box.right > left &&
-      box.top < bottom &&
-      box.bottom > top
-    ) {
+    if (acrossSlot(box) && box.top < bottom && box.bottom > top) {
       return below;
     }
   }
   return {
     place: 'date',
     inline,
-    block: Math.max(0, Math.ceil(cell.bottom - bottom)),
+    block: Math.max(0, Math.floor(targetTop - cell.top)),
     rise: Math.ceil(dateBox.bottom - bottom),
     parts,
   };

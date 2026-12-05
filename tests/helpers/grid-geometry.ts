@@ -83,6 +83,14 @@ export function setWeatherWidth(width: number): void {
 /** How wide each part of a day's mark is: 30 px unless told. */
 let markPartWidth = 30;
 
+/** Sets the extra row height while a mark is below, stretching the outer day headers. */
+let fallbackHeight = 0;
+
+/** Sets the extra row height a fallback mark contributes. */
+export function setFallbackHeight(height: number): void {
+  fallbackHeight = height;
+}
+
 /** Sets how wide each part of a day's mark is, as a font or a theme changes it. */
 export function setMarkPartWidth(width: number): void {
   markPartWidth = width;
@@ -126,7 +134,13 @@ export function layOutGrid(): () => void {
     if (element.matches('.grid-day-body'))
       return rect(60 + index(element, '.grid-day-body') * 150, 100, 150, planeHeight);
     if (element.matches('.grid-day-header')) {
-      return rect(60 + index(element, '.grid-day-header') * 150, 0, 150, 50);
+      const hasFallback = element.parentElement?.querySelector('.todo-grid-mark.below');
+      return rect(
+        60 + index(element, '.grid-day-header') * 150,
+        0,
+        150,
+        50 + (hasFallback ? fallbackHeight : 0),
+      );
     }
     const header = element.closest('.grid-day-header');
     if (header && element.matches('.day, .month, .column-date-content, .column-day-header')) {
@@ -213,5 +227,6 @@ export function layOutGrid(): () => void {
     spy.mockRestore();
     width.mockRestore();
     drawnScale = 1;
+    fallbackHeight = 0;
   };
 }

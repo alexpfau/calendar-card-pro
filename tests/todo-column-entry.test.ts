@@ -241,6 +241,33 @@ describe.each([
     expect(entryOf(card)).toMatchObject({ place: 'date', inline: '44px', rise: '15px' });
   });
 
+  it('keeps the slot on either side of the rounded track width with weather', async () => {
+    setColumnDateParts(40, 32.75, 0);
+    setColumnWeatherWidth(40);
+    setColumnWeatherTop(30.75);
+    setEntryWidth(34);
+    setColumnWidth(149.594);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX });
+    for (const width of [149.594, 150, 150.406, 150.594]) {
+      setColumnWidth(width);
+      card.requestUpdate();
+      await play(card, 100);
+      expect(entryOf(card), `${width}px track`).toMatchObject({ place: 'date', inline: '44px' });
+    }
+  });
+
+  it('fits beside the number and above the weather without a month label', async () => {
+    setColumnWeatherWidth(40);
+    setColumnWeatherTop(29.75);
+    setEntryWidth(34);
+    unlayOut = layOutColumns();
+    const card = await mount({ ...config, ...WX, show_month: false });
+    expect($(card, '.column-date-content > .month')).toBeNull();
+    expect($(card, '.column-date-content > .weather')).not.toBeNull();
+    expect(entryOf(card)).toEqual({ place: 'date', inline: '44px', rise: '18px' });
+  });
+
   it('fits beside a picker-size day tile and below the date if weekday text occupies the slot', async () => {
     setColumnDateParts(35, 29, 22);
     unlayOut = layOutColumns();

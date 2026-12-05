@@ -305,11 +305,9 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const block = head.block[column] ?? 0;
     const inline = head.inline[column] ?? 0;
     const below = head.place[column] === 'below';
-    // On the second line it wraps within its own column, never over the next day's.
-    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; ${
-      below
-        ? `margin-block-start: ${block}px; max-inline-size: calc(100% - ${inline}px)`
-        : `margin-block-end: ${block}px`
+    // Anchor from the row's start: a second line stretches the row, not the date slot.
+    const style = `grid-column: ${column + 2}; grid-row: 2; margin-inline-start: ${inline}px; margin-block-start: ${block}px; ${
+      below ? `max-inline-size: calc(100% - ${inline}px)` : ''
     }`;
     const count = (value: number) =>
       session.inDirection(countNumber(session.host.language(), value));
