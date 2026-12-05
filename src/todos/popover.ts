@@ -12,7 +12,7 @@
 import type { TemplateResult } from 'lit';
 import type { ChildPart } from 'lit/directive.js';
 
-import type { Intent } from './checkoff';
+import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, timeFieldStep } from './due';
 import type { TodoKit } from './kit';
@@ -241,6 +241,35 @@ export function checkoffText(intent: Intent | undefined, strings: TodoStrings): 
     : intent?.state === 'unconfirmed' || intent?.state === 'unknown'
       ? strings.notConfirmed
       : '';
+}
+
+/**
+ * The check-off a press on a row asks for, as every surface sends it: the row's list and item,
+ * what it shows now, and its outcome said in the session's direction where the press was.
+ *
+ * @param session - The surface's session
+ * @param row - The row, whose item has a `uid`
+ * @param say - Where the outcome is said
+ * @param checkbox - The checkbox pressed, where there is one
+ * @returns The request
+ */
+export function checkoffPress(
+  session: Session,
+  row: RowModel,
+  say: (text: string) => void,
+  checkbox?: Element,
+): Press {
+  return {
+    listId: row.listId,
+    uid: row.item.uid!,
+    current: row.done ? 'completed' : 'open',
+    cardId: session.host.cardId,
+    by: session.consumer,
+    ...(checkbox ? { checkbox } : {}),
+    gate: session.gate(row.listId),
+    settled: (intent) =>
+      say(session.inDirection(`${row.item.summary}: ${checkoffText(intent, session.strings())}`)),
+  };
 }
 
 /** What a write's later outcomes are told to, once its popover may have gone ({@link laterOutcome}). */
