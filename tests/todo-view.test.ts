@@ -935,6 +935,33 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement).toBe(after);
   });
 
+  it('tries the switcher’s words again when the filter’s room comes or goes (708)', async () => {
+    // The room is a control of the action row, as the button it keeps a place for is.
+    const card = await mount(CHIPS_CARD, home(), 1400);
+    const signature = (controls: Record<string, unknown>) =>
+      (
+        card as unknown as { _toolbarLabelSignature(controls: unknown): string }
+      )._toolbarLabelSignature(controls);
+    expect(signature({ filterSlot: true })).not.toBe(signature({}));
+  });
+
+  it('names each tile in the card’s language, and breaks a name too long for its tile (707)', async () => {
+    const card = await mount({ ...CHIPS_CARD, language: 'de' }, home(), 1400);
+    await press(card, '[data-view="todos"]');
+    const names = $$(card, '.todo-rail .todo-tile-name');
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.map((name) => name.getAttribute('lang'))).toEqual(names.map(() => 'de'));
+    const sheet = declarations(todoStyles(css).cssText).filter(
+      (decl) => !decl.at.length && decl.selectors.includes('.todo-tile-name'),
+    );
+    expect(sheet.map((decl) => [decl.property, decl.value])).toEqual(
+      expect.arrayContaining([
+        ['hyphens', 'auto'],
+        ['overflow-wrap', 'anywhere'],
+      ]),
+    );
+  });
+
   it('keeps no room for the filter where the calendar draws its button anyway (708)', async () => {
     // A menu draws its button in both bodies; so do chips that fold, or that hold a person's.
     const menu = await mount(

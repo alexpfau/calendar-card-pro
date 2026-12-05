@@ -612,8 +612,9 @@ view: todos
   beside the small switcher, while the To-dos view shows.
 - With a toolbar, the calendar filter is here too, as its button, and it
   [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
-  `legend: chips` the view still draws the button alone, after **+**, so the chips never crowd its
-  heading. The buttons stay where they are when you switch.
+  `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
+  **+** where the calendar draws the button beside the chips or in their place, and after **+**
+  where it draws the chips alone. The buttons stay where they are when you switch.
 - With a toolbar, the title is the small label over the view's heading, beside the rail, as it sits
   over the month beside the sidebar.
 - The rail and the to-dos scroll on their own. A scroll that reaches the end goes on to the
