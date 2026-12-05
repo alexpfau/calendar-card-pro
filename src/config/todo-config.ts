@@ -75,8 +75,8 @@ export interface OverlayTodos {
   /** The lists the opener's filter hides. */
   readonly hiddenLists: ReadonlyArray<string>;
   /**
-   * What keeps the add-row drafts the two cards share, the opener's to-do host: carried here, so
-   * they stay shared while the opener is off the page (RV1 finding 60).
+   * What keeps the add-row drafts the two cards share, the opener's token (`TodoHost.draftOwner`):
+   * carried here, so they stay shared while the opener is off the page (RV1 finding 60).
    */
   readonly draftOwner?: object;
 }

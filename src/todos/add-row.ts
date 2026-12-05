@@ -200,10 +200,10 @@ interface Book {
 }
 
 /**
- * Every card's book, by the card's to-do host: the overlay's card writes into its opener's, which
- * its frame carries (`OverlayTodos.draftOwner`), so a draft typed in either is the other's too.
- * Held weakly, so a card's drafts go with the card rather than with any one view of it (RV1
- * finding 60); nothing is stored, so a reload ends them.
+ * Every card's book, by its token (`TodoHost.draftOwner`): the overlay's card writes into its
+ * opener's, so a draft typed in either is the other's too. Held weakly, so a card's drafts go with
+ * the card and its overlay rather than with any one view of it (RV1 finding 60); nothing is
+ * stored, so a reload ends them.
  */
 const books = new WeakMap<object, Book>();
 /** What draws each card's add rows again, by card id, so a draft typed in one shows in the other. */
@@ -386,7 +386,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const seedOf = (rowKey: string) => seeds.get(rowKey) ?? empty();
   /** The book of the card that owns these rows, read anew as the overlay's frame may change. */
   const book = (): Book => {
-    const owner = host.frame()?.draftOwner ?? host;
+    const owner = host.draftOwner;
     let kept = books.get(owner);
     if (!kept) {
       kept = { drafts: new Map() };
