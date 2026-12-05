@@ -10200,9 +10200,12 @@ export const cardStyles = css`
   }
 
   /* Days of the months either side of the one the header names. Their events stay as they are;
-     only the date steps back. */
+     only the date steps back, once: to 60%, as a past event does, where the default date ink still
+     reads 4.5:1 on Home Assistant's default light and dark cards (at 45% it read 3.0:1 and 3.7:1),
+     and stays below a weekend's secondary ink. A color or a past fade the card sets for the date
+     still applies, under this one. */
   .month-day.other-month + .month-date {
-    opacity: 0.45;
+    opacity: 0.6;
   }
 
   /* The week number, dimmed in the first cell's corner, across the date line from the date. It
@@ -10355,6 +10358,18 @@ export const cardStyles = css`
   /* Past events dim as a row's content does (.past-event .event-content), the stripe kept. */
   .month-line.past-event > :not(.event-accent-bar) {
     opacity: var(--calendar-card-past-event-opacity, 0.6);
+  }
+
+  /* The time is dimmed once. In its default ink, the secondary text, it already steps back, and
+     the past fade on top of it read 2.7:1 on the light card and 3.1:1 on the dark one. So the
+     default fade, 60%, leaves it as it is, and a stronger fade takes it down only by what it adds
+     past the default: 30% draws it at half. A time in a color the card sets is faded as the title
+     is (--calendar-card-past-time-opacity, which the wide month writes with that color). */
+  .month-line.past-event > .month-line-time {
+    opacity: var(
+      --calendar-card-past-time-opacity,
+      min(1, calc(var(--calendar-card-past-event-opacity, 0.6) / 0.6))
+    );
   }
 
   /* "+N more", on a day's last line: plain secondary text in the titles' size, starting where
@@ -10599,8 +10614,15 @@ export const cardStyles = css`
     }
   }
 
+  /* Another month's day steps back as on the wide form: its date to 60%, once, and its marks,
+     which are no text, to 45%. A weekend's date does not also step back to the secondary text
+     there (renderNarrowDay), which took it to 2.0:1. */
   .month-narrow .month-day.other-month > * {
     opacity: 0.45;
+  }
+
+  .month-narrow .month-day.other-month > .month-date {
+    opacity: 0.6;
   }
 
   /* A narrow day's capsule: a 6px segment per event, so one event is a dot, growing to 36px at

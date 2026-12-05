@@ -4046,12 +4046,13 @@ describe('what the to-do stylesheet keeps', () => {
       )?.declarations,
     ).toEqual(['--day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.33))']);
     // The ring's check target centered on the bar: its inset plus half its width, less half the
-    // 26px target. The Day Panel's and the Day List's rows have an axis of their own.
+    // 26px target, as the row's overhang before the day's content, which its margin takes back.
+    // The Day Panel's and the Day List's rows have an axis of their own.
     expect(of('.day-line .month-day-table td.todo-cell > .todo-row')).toEqual([]);
     for (const table of tables.slice(0, 1)) {
       expect(of(`${table}.todo-cell > .todo-row`)).toEqual([
         [
-          'margin-inline-start: calc( var(--calendar-card-event-accent-bar-inset, 0px) + var(--calendar-card-line-width-vertical) / 2 - 13px )',
+          '--todo-row-overhang: calc( 13px - var(--calendar-card-event-accent-bar-inset, 0px) - var( --calendar-card-line-width-vertical ) / 2 )',
         ],
       ]);
     }
@@ -4406,11 +4407,14 @@ describe('what the to-do stylesheet keeps', () => {
       '.column-events > .todo-cell',
     ]) {
       expect(of(`${cell} > .todo-row`)).toEqual([
+        // 8px before the day's content, which its margin takes back.
+        '--todo-row-overhang: 8px',
         // At least 24px tall, so a check target never reaches into the next row.
         'min-block-size: 24px',
-        'margin-inline-start: -8px',
-        // Its hover and press wash a pill (backlog item 525).
+        'margin-inline-start: calc(-1 * var(--todo-row-overhang))',
+        // Its hover and press wash a pill from the content's edge (backlog item 525, RV3 19).
         'border-radius: 9999px',
+        'isolation: isolate',
       ]);
       // Its ring set on its title's first line by the shared rule, its target 24px tall from it
       // (backlog item 512, tests/todo-sidebar.test.ts).
@@ -4594,7 +4598,7 @@ describe('what the to-do stylesheet keeps', () => {
     ]);
     // A to-do's check target centered on it, a one-line row as tall as a one-line event's.
     expect(of('.day-axis .month-day-table td.todo-cell > .todo-row')).toEqual([
-      'margin-inline-start: calc(var(--todo-day-axis) - 13px)',
+      '--todo-row-overhang: calc(13px - var(--todo-day-axis))',
     ]);
     expect(of('.day-axis .month-day-table td.todo-cell-todo > .todo-row')).toEqual([
       'min-block-size: calc( 2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--todo-day-event-size, 14px) )',

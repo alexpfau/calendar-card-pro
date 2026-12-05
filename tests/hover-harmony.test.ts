@@ -204,6 +204,20 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-fold:active::before | wash',
       'todos | .todo-sb-head .todo-add-to:active::before | wash',
       'todos | .todo-card-head .todo-add-to:active::before | wash',
+      // A to-do's row on a calendar day washes from the day's content edge, as an event does,
+      // not across its check target's overhang before it: the row clears, a layer under it washes.
+      'todos | .day-table td.todo-cell > .todo-row:has(> .todo-body:hover) | clear',
+      'todos | .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover) | clear',
+      'todos | .column-events > .todo-cell > .todo-row:has(> .todo-body:hover) | clear',
+      'todos | .day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before | wash',
+      'todos | .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before | wash',
+      'todos | .column-events > .todo-cell > .todo-row:has(> .todo-body:hover)::before | wash',
+      'todos | .day-table td.todo-cell > .todo-row:has(> .todo-body:active) | clear',
+      'todos | .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active) | clear',
+      'todos | .column-events > .todo-cell > .todo-row:has(> .todo-body:active) | clear',
+      'todos | .day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before | wash',
+      'todos | .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before | wash',
+      'todos | .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before | wash',
       // The Day Panel's way back from Overdue's peek, as the panel's Close answers.
       'todos | .day-panel-back:hover | wash',
       'todos | .day-panel-back:active | wash',
@@ -297,6 +311,44 @@ describe('every hover and press, by family (backlog item 558)', () => {
           }),
       );
     expect(mismatched).toEqual([]);
+  });
+
+  it('starts a calendar to-do row’s wash at the day’s content edge, past its overhang (RV3 19)', () => {
+    const todos = declarations(todoStyles(css).cssText);
+    const ROWS = [
+      '.day-table td.todo-cell > .todo-row',
+      '.month-day-table td.todo-cell > .todo-row',
+      '.column-events > .todo-cell > .todo-row',
+    ];
+    // The row reaches before the edge by its overhang, whatever sets it, and the wash starts that
+    // far in, so the two cannot part: an overhang changed for the day line or the Day Panel's axis
+    // moves the wash with the row.
+    const margins = todos.filter(
+      (d) =>
+        d.property === 'margin-inline-start' &&
+        d.selectors.some((s) => ROWS.includes(s) || s === '.todo-cell > .todo-row'),
+    );
+    expect(margins.map((d) => d.value)).toEqual([
+      'calc(-1 * var(--todo-row-overhang))',
+      'calc(-1 * var(--todo-row-overhang))',
+    ]);
+    const overhangs = todos.filter((d) => d.property === '--todo-row-overhang');
+    expect(overhangs.every((d) => d.selectors.every((s) => / > \.todo-row$/.test(s)))).toBe(true);
+    const wash = todos.filter((d) => ROWS.some((row) => d.selectors.includes(`${row}::before`)));
+    expect(wash.map((d) => `${d.property}: ${d.value}`)).toEqual([
+      "content: ''",
+      'position: absolute',
+      'z-index: -1',
+      'inset-block: 0',
+      'inset-inline: max(0px, var(--todo-row-overhang)) 0',
+      'border-start-end-radius: inherit',
+      'border-end-end-radius: inherit',
+      'pointer-events: none',
+    ]);
+    // The row stacks the layer under its own content.
+    expect(
+      todos.filter((d) => d.property === 'isolation' && d.selectors.includes(ROWS[0])),
+    ).toHaveLength(1);
   });
 
   it('gives every control that answers the pointer a press too', () => {

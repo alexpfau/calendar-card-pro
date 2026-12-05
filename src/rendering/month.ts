@@ -1219,6 +1219,20 @@ function cellStyle(config: Types.Config): Readonly<Record<string, string>> {
 }
 
 /**
+ * How a past line's time fades, written on the wide month only where the card sets the times' color:
+ * then it fades as the title does. In the default ink, already a step back, the stylesheet fades it
+ * only past the default fade (".month-line-time"), so it is dimmed once.
+ *
+ * @param config - Card configuration, resolved for month
+ * @returns The property to write on the month, or none
+ */
+export function pastTimeProperties(config: Types.Config): Record<string, string> {
+  return config.time_color === DEFAULT_CONFIG.time_color
+    ? {}
+    : { '--calendar-card-past-time-opacity': 'var(--calendar-card-past-event-opacity)' };
+}
+
+/**
  * The weekend's and today's tints as the month's custom properties, which a day's cell reads in
  * either form. Each is written only where it paints, so the stylesheet's transparent fallback is
  * the off state, as Grid's are, and the shipped mix takes its floor where the browser has no
@@ -1347,7 +1361,12 @@ export function renderMonthGroupedEvents(
       role="grid"
       lang=${language}
       aria-label=${page.name}
-      style=${styleMap({ ...tintProperties(config), ...cellStyle(config), ...page.style })}
+      style=${styleMap({
+        ...tintProperties(config),
+        ...pastTimeProperties(config),
+        ...cellStyle(config),
+        ...page.style,
+      })}
     >
       ${renderWeekdays(weeks[0].starts, config, language, hass)}
       ${weeks.map((week, index) =>
@@ -1509,14 +1528,16 @@ function renderNarrowDay(
   // whether or not it is selected; the fill redefines the ink. Any other selected day's mark
   // sets its own. Off the tile, today is drawn as any other day, in today_day_color where one is
   // named: Month marks today with the tile or not at all. A weekend's number steps back to the
-  // secondary text, as a phone's month does, unless the card names a weekend color for it. Any
-  // other number takes the card's day color from the stylesheet (`Leaves.inlineCardValue`).
+  // secondary text, as a phone's month does, unless the card names a weekend color for it; in
+  // another month it steps back by that month's fade alone, as a weekday's does, so it is dimmed
+  // once. Any other number takes the card's day color from the stylesheet
+  // (`Leaves.inlineCardValue`).
   const ink = todayTile
     ? own.day
     : selected
       ? undefined
       : (isToday && config.today_day_color) ||
-        (isWeekendDay
+        (isWeekendDay && (config.weekend_day_color || !otherMonth)
           ? config.weekend_day_color || 'var(--secondary-text-color)'
           : Leaves.inlineCardValue(config.day_color));
   // Under `month → start: week` no day is dimmed and the heading names one month, so nothing else

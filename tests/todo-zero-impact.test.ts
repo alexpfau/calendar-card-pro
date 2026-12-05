@@ -32,6 +32,10 @@
  * The card-wide Grid gap and Columns phrase fixes (backlog items 684 and 632) update only the
  * adopted eager stylesheet fingerprint in these records. Their DOM and activity remain exact;
  * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
+ * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
+ * the event popover's and the editor's stylesheets, and take the inline secondary ink off another
+ * month's weekend numbers in the narrow month, four of them in `month-narrow-day-list`, which now
+ * step back by that month's fade alone; `tests/month-ink.test.ts` holds what they read.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *

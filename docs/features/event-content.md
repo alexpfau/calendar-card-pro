@@ -1106,6 +1106,9 @@ time_grid:
 - Only the contents dim: titles, labels, pictures, icons and the detail rows still shown.
   Backgrounds and accent bars stay as they are, and colors do not change underneath. To restyle
   the dimming, see [Past Event Opacity](/features/theming#past-event-opacity).
+- In a month's days a time in its default color is already a step back, so it is dimmed once:
+  `60` leaves it as it is, and a lower value takes it down only by what it adds past `60`, so `30`
+  draws it at half. A `time_color` you set dims with the title.
 - An event becomes past after its displayed end, not when it starts. Today's all-day events
   stay at full strength until the next local midnight.
 - In list and column view an empty-day notice dims too, once its whole local date has ended:

@@ -833,17 +833,14 @@ export class SearchPanel extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
-    /* The secondary ink of the words that tell results apart, a day and a month: at least 4.5:1
-       over the glass on the light and the dark card, where the shell's --dim, which keeps to
-       icons and placeholders, reached 2.5:1 on a light card. The dark glass is more opaque here
-       than the shell's, so a bright page behind it does not lift it out of that. */
+    /* The words that tell results apart, a day and a month, and the field's prompt, step back in
+       the shell's --dim-text, its icons in --dim. The dark glass is more opaque here than the
+       shell's, so a bright page behind it does not lift it out of that. */
     .light {
       --mark: rgba(255, 204, 0, 0.45);
-      --dim-text: rgba(0, 0, 0, 0.62);
     }
     .dark {
       --mark: rgba(255, 214, 10, 0.24);
-      --dim-text: rgba(255, 255, 255, 0.68);
       --pop-bg: rgba(44, 44, 46, 0.94);
     }
     .panel.search {
@@ -949,7 +946,7 @@ export class SearchPanel extends Shell.PopoverShell {
       appearance: none;
     }
     .field-input::placeholder {
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .field-clear {
       flex: none;

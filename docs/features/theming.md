@@ -166,9 +166,14 @@ dims a finished event reads:
 | `.past-event .event-content`                                                              | an event in List, Columns and Grid, and in a month's day list |
 | `.grid-banner.past-event .grid-banner-title`, `.grid-banner.past-event .grid-banner-time` | Grid's banners and Month's bars                               |
 | `.month-line.past-event > :not(.event-accent-bar)`                                        | Month's lines                                                 |
+| `.month-line.past-event > .month-line-time`                                               | a Month line's time, by its own rule (below)                  |
 
 - Backgrounds and accent bars do not dim, and `.past-event` stays on a finished event even at
   `100`.
+- A Month line's time in the default `time_color` reads
+  `min(1, var(--calendar-card-past-event-opacity) / 0.6)`, so it is dimmed only past the default;
+  with a `time_color` set, the card writes `--calendar-card-past-time-opacity` and it dims as the
+  title does.
 - `100` turns off the card's own dimming only: colors and badge fills keep their own
   translucency, so it is no contrast guarantee. `0` makes the content transparent without
   hiding the event.

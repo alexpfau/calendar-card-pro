@@ -380,14 +380,20 @@ export function walkShard(url: string): void {
         // once; the index's resolvers run for every combination either side reads.
         for (const { form, node, path, field, reads } of fresh) {
           if (resolved.has(reads)) continue;
+          const setting = (form as unknown as Element).closest?.('.setting') ?? null;
+          const drawn = form.computeLabel(node, form.data, { path });
+          // An entity picker under a head row draws no label of its own, Home Assistant's being a
+          // line above the field: the head names it, so the head is what it is labeled by.
+          const headed =
+            drawn === '' && 'selector' in node && 'entity' in node.selector
+              ? setting?.querySelector('.setting-label')?.textContent?.trim()
+              : undefined;
           const answer = {
-            label: form.computeLabel(node, form.data, { path }),
+            label: headed ?? drawn,
             // A setting under a head row keeps its helper behind ⓘ, its form drawing none.
             helper:
               form.computeHelper(node, { path }) ??
-              ((form as unknown as Element).closest?.('.setting') ?? null)
-                ?.querySelector(':scope > .setting-help')
-                ?.textContent?.trim(),
+              setting?.querySelector(':scope > .setting-help')?.textContent?.trim(),
           };
           resolved.set(reads, answer);
           // The control: a field's form binds the label path it had in its panel, which `ha-form`
