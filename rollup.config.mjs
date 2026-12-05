@@ -200,9 +200,9 @@ const TODO_TEMPLATES = /[\\/]src[\\/]todos[\\/].*\.ts$/;
  * browser renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace
  * or a semicolon (see `collapseTemplateWhitespace`).
  *
- * Not the card's: its `html` templates are left as written, because there whitespace beside a
- * text node is part of the list view's snapshots (AGENTS.md); its `css` templates are collapsed by
- * `collapseCssWhitespace`.
+ * Not the card's: whitespace beside a text node there is part of the list view's snapshots
+ * (AGENTS.md), so `collapseCssWhitespace` collapses its `css` templates and only the inside of
+ * its `html` templates' tags.
  *
  * Under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces` a browser draws such a run as
  * written, so the collapse would change what is drawn there. Each file is therefore checked first
@@ -253,19 +253,22 @@ function collapseHtmlWhitespace(sources) {
 
 /**
  * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
- * above all, which `collapseHtmlWhitespace` does not reach in this build. Their contents are string
- * literals too, so once `stripCssComments` has taken the comments out, the indentation of what is
- * left shipped as written: about 28 KB raw on the card, 2 KB gzip -9.
+ * above all, which `collapseHtmlWhitespace` does not reach in this build, and inside the tags of
+ * every other `html` template. Their contents are string literals too, so once `stripCssComments`
+ * has taken the comments out, the indentation of what is left shipped as written: about 28 KB raw
+ * on the card's stylesheets, 2 KB gzip -9, and about 9 KB raw, 1.3 KB gzip -9, between the
+ * attributes of its tags.
  *
  * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
  * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
  * values, and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
  * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
- * is, and the card's `html` templates are left alone, because whitespace beside a text node there
- * is part of the list view's snapshots (AGENTS.md).
+ * is. That text is left as written, because whitespace beside a text node is part of the list
+ * view's snapshots (AGENTS.md); only a run inside a tag, between its attributes and outside
+ * quotes, becomes one space, and such a run never reaches the DOM.
  *
- * Invisible to `stylesheet.test.ts`, which reads `cssText` from source; the collapse itself is
- * tested in `compact-payloads.test.ts`.
+ * Invisible to `stylesheet.test.ts` and the DOM suites, which read source; the collapse itself is
+ * tested in `compact-payloads.test.ts`, and on the built card in `card-template-whitespace.test.ts`.
  *
  * @param htmlSources - The files this build's `collapseHtmlWhitespace` collapses whole, if any
  * @returns The plugin
@@ -275,7 +278,7 @@ function collapseCssWhitespace(htmlSources) {
     name: 'collapse-css-whitespace',
     transform(code, id) {
       if (!/[\\/]src[\\/].*\.ts$/.test(id) || htmlSources?.test(id)) return null;
-      const out = collapseTemplateWhitespace(code, id, { html: false });
+      const out = collapseTemplateWhitespace(code, id, { html: 'tags' });
       return out === null ? null : { code: out, map: null };
     },
   };
@@ -299,12 +302,25 @@ function refuseQuoted(path, names) {
 }
 
 /**
+ * The editor element's `private` members declared with `@state()`. Lit reads each by the name
+ * its decorator passes as a string, which `keyEditorStates` marks for terser so the string is
+ * renamed with the member.
+ *
+ * @param root - The sources to read
+ * @returns The names
+ */
+export function editorStateMembers(root = 'src') {
+  const element = readFileSync(join(root, 'rendering/editor/element.ts'), 'utf8');
+  return [...new Set([...element.matchAll(/@state\(\) private (_\w+)/g)].map((m) => m[1]))];
+}
+
+/**
  * The editor element's own members that terser may rename: every `private` or `protected`
- * member of `element.ts` declared without a decorator. Terser leaves property names alone by
- * default, so each of these reached the bundle in full, hundreds of times. Renaming is
- * consistent across the bundle, and nothing outside it reads them: Home Assistant uses the
- * element's public members only. A decorated member is left out, because its decorator names
- * it in a string Lit reads.
+ * member of `element.ts` declared without a decorator, and every `private` one declared with
+ * `@state()` (`editorStateMembers`). Terser leaves property names alone by default, so each of
+ * these reached the bundle in full, hundreds of times. Renaming is consistent across the bundle,
+ * and nothing outside it reads them: Home Assistant uses the element's public members only. Any
+ * other decorated member is left out, because its decorator names it in a string Lit reads.
  *
  * A name written in quotes anywhere in `src/` would be read by its string and break once
  * renamed, so the build refuses to start rather than ship that.
@@ -313,6 +329,7 @@ function refuseQuoted(path, names) {
  */
 function editorPrivateMembers() {
   const element = readFileSync('src/rendering/editor/element.ts', 'utf8');
+  const states = new Set(editorStateMembers());
   const decorated = new Set(
     [...element.matchAll(/@\w+\([^)]*\)\s*(?:(?:private|protected|public|accessor) )*(_\w+)/g)].map(
       (match) => match[1],
@@ -324,9 +341,11 @@ function editorPrivateMembers() {
         ...element.matchAll(
           /^ {2}(?:private|protected) (?:readonly )?(?:async )?(?:get |set )?(_\w+)/gm,
         ),
-      ].map((match) => match[1]),
+      ]
+        .map((match) => match[1])
+        .concat([...states]),
     ),
-  ].filter((name) => !decorated.has(name));
+  ].filter((name) => !decorated.has(name) || states.has(name));
   const renamed = new Set(names);
   (function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -336,6 +355,36 @@ function editorPrivateMembers() {
     }
   })('src');
   return new RegExp(`^(?:${names.join('|')})$`);
+}
+
+/**
+ * Marks the name each `@state()` decorator of the editor element passes to Lit as a property
+ * key, `/*@__KEY__*\/"_x"`, so terser renames the string with the member and Lit defines the
+ * reactive property under the name the element reads. Runs before terser. Each name must appear
+ * quoted exactly once in the chunk, as the decorator's argument, or the build fails rather than
+ * rename a member Lit or anything else still reads by its old name.
+ *
+ * @returns The plugin
+ */
+function keyEditorStates() {
+  return {
+    name: 'key-editor-states',
+    renderChunk(code) {
+      let out = code;
+      for (const name of editorStateMembers()) {
+        const quoted = out.split(`"${name}"`).length - 1;
+        const site = new RegExp(`(\\.prototype,\\s*)"${name}"`, 'g');
+        const sites = [...out.matchAll(site)].length;
+        if (quoted !== 1 || sites !== 1) {
+          this.error(
+            `${name} is quoted ${quoted} times in the editor chunk, ${sites} of them as a decorator's argument; exactly one, the decorator's, can be renamed`,
+          );
+        }
+        out = out.replace(site, `$1/*@__KEY__*/"${name}"`);
+      }
+      return { code: out, map: null };
+    },
+  };
 }
 
 /** Where the editor's sources live, which the card's renaming leaves to the editor's own. */
@@ -622,6 +671,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false, tod
       mainFields: ['browser', 'module', 'main'],
     }),
     commonjs(),
+    ...(editor ? [keyEditorStates()] : []),
     terser({
       // Ensure production optimizations
       compress: {

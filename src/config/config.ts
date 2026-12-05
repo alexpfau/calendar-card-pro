@@ -2146,7 +2146,8 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
   };
 }
 
-const PICKER_DAYS = 3;
+/** The day count the card picker's stub writes (`getStubConfig`), which Quick Setup reads. */
+export const PICKER_DAYS = 3;
 const PICKER_ACCENTS = ['#1e88e5', '#f4511e', '#0b8f6a'] as const;
 
 /** Rebuild the picker starter from its recorded calendar IDs, without looking at live states. */

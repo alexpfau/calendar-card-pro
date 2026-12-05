@@ -1741,7 +1741,7 @@ const RELATIVE_FONT_SIZE_STEP: ReadonlyMap<string, number> = new Map([
  * Safari cannot parse at all — and a regular expression it cannot parse stops the card
  * from loading.
  */
-const KEYWORD_IN_VALUE = new RegExp(
+const KEYWORD_IN_VALUE = /*#__PURE__*/ new RegExp(
   `(^|[^\\w-])(${[...ABSOLUTE_FONT_SIZE_PX.keys(), ...RELATIVE_FONT_SIZE_STEP.keys(), 'initial'].join('|')})(?![\\w-])`,
   'gi',
 );
@@ -1876,7 +1876,7 @@ const RENDERED_KEYWORD_PX: ReadonlyMap<string, number> = new Map([
  * `--large-text` is left alone. A captured prefix rather than a lookbehind, as for
  * {@link KEYWORD_IN_VALUE}.
  */
-const RENDERED_KEYWORD_IN_VALUE = new RegExp(
+const RENDERED_KEYWORD_IN_VALUE = /*#__PURE__*/ new RegExp(
   `(^|[^\\w-])(${[...RENDERED_KEYWORD_PX.keys()].join('|')})(?![\\w-])`,
   'gi',
 );

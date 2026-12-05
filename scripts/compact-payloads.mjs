@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { SUBSTITUTIONS, deriveEnGb } from './en-gb.mjs';
+
 export const EDITOR_TRANSLATION_GLOB = '**/src/rendering/editor/translations/*.json';
 const DECODER_ID = '\0compact-editor-strings:decoder';
 const RELATIVE_KEYS = [
@@ -375,6 +377,35 @@ export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
   });
 }
 
+/**
+ * British English as the editor build emits it: the en-GB derivation run over the English strings
+ * the editor already holds, rather than a vector with a slot for every key. Only the substitutions
+ * that change one of today's strings are written, longest first as `britishise` applies them, and
+ * the build fails unless that reproduces `deriveEnGb` over the whole list. `en-GB.json` stays the
+ * authoring record, which `check:i18n` holds to the same derivation.
+ *
+ * @param entries - The English strings, by key
+ * @param stringsPath - `strings.ts`, which the emitted module imports `EDITOR_STRINGS` from
+ * @param id - The JSON file, for a failure
+ * @returns The module's source
+ */
+export function britishDerivationSource(entries, stringsPath, id) {
+  const values = [...entries.values()];
+  const rules = [...SUBSTITUTIONS]
+    .sort((a, b) => b[0].length - a[0].length)
+    .filter(([us]) => values.some((value) => new RegExp(`\\b${us}\\b`, 'i').test(value)));
+  const derive =
+    `s=>{const r=${JSON.stringify(rules)},o={};for(const k of Object.keys(s)){let v=s[k];` +
+    'for(const[u,b]of r)v=v.replace(RegExp("\\\\b"+u+"\\\\b","gi"),m=>m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
+    'if(v!==s[k])o[k]=v}return o}';
+  const strings = Object.fromEntries(entries);
+  const emitted = new Function(`return ${derive}`)()(strings);
+  if (JSON.stringify(emitted) !== JSON.stringify(deriveEnGb(strings))) {
+    fail(id, 'The emitted British derivation differs from deriveEnGb');
+  }
+  return `import{EDITOR_STRINGS as s}from${JSON.stringify(stringsPath)};export default(${derive})(s);`;
+}
+
 /** Compact emitted payloads only; the on-disk English and JSON remain authoring sources. */
 export function compactEditorStrings(root = process.cwd()) {
   const absoluteRoot = path.resolve(root);
@@ -422,6 +453,10 @@ export function compactEditorStrings(root = process.cwd()) {
             code.slice(current.object.end),
           map: null,
         };
+      }
+      if (BUILT_IN_EDITOR_LANGUAGES.includes(path.basename(id, '.json'))) {
+        parseEditorTranslation(code, english.keys, id);
+        return { code: britishDerivationSource(english.entries, stringsPath, id), map: null };
       }
       return {
         code: `${prefix}export default ${binding}(${JSON.stringify(parseEditorTranslation(code, english.keys, id))});`,
@@ -935,6 +970,10 @@ export function compactDayjsLocales(root = process.cwd()) {
 // HTML and CSS whitespace only: a no-break space is text, and collapsing one would change it.
 const ASCII_SPACE = /[ \t\n\f\r]/;
 
+/** A backslash escape, or an element whose text a `<` cannot end (`collapseTemplateWhitespace`). */
+const UNSURE_FOR_TAGS =
+  /\\|<(?:iframe|noembed|noframes|noscript|plaintext|script|style|textarea|title|xmp)\b/i;
+
 /**
  * The static text of a template literal, as `[start, end)` ranges of `code` between its
  * backticks and interpolations.
@@ -959,10 +998,13 @@ function templateChunks(template, ast) {
  * nested template is a template of its own.
  *
  * `css` templates are collapsed too (see `cssEdits`), and `{ html: false }` collapses those
- * alone: the card's `html` templates keep their whitespace, which its snapshots depend on.
+ * alone. `{ html: 'tags' }` collapses an `html` template's runs only inside a tag, between its
+ * attributes and outside quotes, where no run reaches the DOM: the card's text keeps its
+ * whitespace, which its snapshots depend on, and its tags lose their indentation.
  */
 export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
   if (!(html && code.includes('html`')) && !code.includes('css`')) return null;
+  const tagsOnly = html === 'tags';
   const ast = parse(code, id);
   const edits = [];
   walk(ast, (node) => {
@@ -979,6 +1021,12 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
     }
     if (!html) return;
     const chunks = templateChunks(node.template, ast);
+    // The scan reads the source, and Lit the cooked strings: an escape can open a quote the scan
+    // does not see (`\u0022`), and inside a raw-text element a `<` opens no tag. Tags-only mode
+    // leaves such a template as written rather than guess.
+    if (tagsOnly && chunks.some(([start, end]) => UNSURE_FOR_TAGS.test(code.slice(start, end)))) {
+      return;
+    }
     let state = 'text';
     for (const [start, end] of chunks) {
       for (let i = start; i < end; i++) {
@@ -997,7 +1045,7 @@ export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
         if (ASCII_SPACE.test(ch)) {
           let j = i;
           while (j < end && ASCII_SPACE.test(code[j])) j++;
-          if (code.slice(i, j).includes('\n') && code.slice(i, j) !== ' ') {
+          if (code.slice(i, j).includes('\n') && (!tagsOnly || state === 'tag')) {
             edits.push([i, j]);
           }
           i = j - 1;

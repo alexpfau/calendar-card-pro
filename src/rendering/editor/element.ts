@@ -420,7 +420,7 @@ const START_DATE_EXPRESSION: FieldId = 'content:start_date_offset';
 
 /** Tapping an Event Opens It, which gives way to a line while another action is stored. */
 
-const { WORD_LIST_FIELDS } = WordLists;
+const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 
 /** What a color control is drawn for (`element.ts` › `_renderColor`). */
 interface ColorArgs {

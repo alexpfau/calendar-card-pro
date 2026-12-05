@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import buildConfigs, { createBuildPlugins } from '../rollup.config.mjs';
 import {
   EDITOR_TRANSLATION_GLOB,
+  britishDerivationSource,
   collapseTemplateWhitespace,
   compactDayjsLocales,
   compactEditorStrings,
@@ -762,6 +763,28 @@ describe('front-coded key vector', () => {
 
   it('fails closed on a key the one-digit prefix cannot carry', () => {
     expect(() => frontCodeKeys(['1st.label'])).toThrow(/front-coding/);
+  });
+});
+
+describe('British English in the editor build', () => {
+  const strings = new Map([
+    ['a', 'Color'],
+    ['b', 'Two colors in gray'],
+    ['c', 'Centered'],
+    ['d', 'Plain'],
+  ]);
+  const source = britishDerivationSource(strings, '/x/strings.ts', 'en-GB.json');
+
+  it('writes only the substitutions that change a string, and reproduces deriveEnGb', () => {
+    const rules = JSON.parse(/const r=(\[.*?\]\]),/.exec(source)![1]) as string[][];
+    expect(rules.map(([us]) => us)).toEqual(['centered', 'colors', 'color', 'gray']);
+    const derived = runInNewContext(
+      source
+        .replace(/^import\{EDITOR_STRINGS as s\}from"[^"]*";/, '')
+        .replace('export default', 'out='),
+      { s: Object.fromEntries(strings) },
+    );
+    expect(derived).toEqual({ a: 'Colour', b: 'Two colours in grey', c: 'Centred' });
   });
 });
 
