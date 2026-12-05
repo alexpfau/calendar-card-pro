@@ -115,10 +115,11 @@ reading the snapshot diff and committing it, never `vitest -u`.
   paint, which a fade or slide can create. In Safari, a lane's face painted blank that way for 40
   to 85 ms on each layout switch while its ring and name painted at once. The attribute makes the
   browser decode as it paints; Chromium decodes while rastering and is unchanged by it.
-  `tests/picture-surfaces.test.ts` fails on an `<img>`, `createElement('img')` or `new Image()`
-  anywhere else in `src/`. A clone of a drawn picture keeps the attribute. A transition that keeps
-  a picture in place should leave it out of what it fades or moves, as the To-dos view's headings
-  are (`STILL_PARTS`).
+  `tests/picture-surfaces.test.ts` scans the TypeScript syntax tree for image tags in strings
+  and templates, image creation calls regardless of tag casing, and `Image` constructors,
+  including `window.Image`, `globalThis.Image`, and `self.Image`, outside that template.
+  A clone of a drawn picture keeps the attribute. A transition that keeps a picture in place
+  should leave it out of what it fades or moves, as the To-dos view's headings are (`STILL_PARTS`).
 
 ::: warning Grid Structure Observers
 The card's mutation observers take any element added to or removed from the card for a change in
