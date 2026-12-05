@@ -3638,7 +3638,16 @@ function widthFallbackDefaults(view: Types.EffectiveView): Readonly<Record<strin
   return VIEW_BLOCKS[view]?.onlyDefaults ?? COLUMN_DEFAULTS;
 }
 
-function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): number {
+/**
+ * The narrowest a day may be in Columns or Grid, in pixels: its `min_day_width`, with what lanes
+ * add (a grid day's slices, a column day's start room). Every fit reads it, and so does a crammed
+ * layout's day track, which holds it and scrolls sideways (backlog item 663).
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - Columns or Grid
+ * @returns The width in pixels
+ */
+export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): number {
   const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
   const fallback = widthFallbackDefaults(view).min_day_width;
   const defaultValue = typeof fallback === 'number' ? fallback : COLUMN_DEFAULTS.min_day_width;
@@ -3977,9 +3986,8 @@ export function resolveMinDaysFallback(
  *   `min_days_to_show` reads as whatever it resolves to.
  * - `list`: falls back to List at once, keeping every day or none: a floor written at the layout's
  *   day count or above it.
- * - `cramp`: keeps every day, narrower than `min_day_width`: `min_days_fallback: cramp` with the
- *   floor unset, which then means every day, or written at the day count or above.
- * - `custom`: any other combination, which sheds to a floor and then keeps that many narrower.
+ * - `cramp`: `min_days_fallback: cramp`, which sheds days down to its floor, every day where it is
+ *   unset, then keeps that many at `min_day_width` and scrolls them sideways (backlog item 663).
  *
  * Read from what is written as well as what it resolves to, so no combination reads as a choice
  * that would write it otherwise. Pure.
@@ -3991,11 +3999,11 @@ export function resolveMinDaysFallback(
 export function narrowFit(
   config: Types.Config,
   view: Types.EffectiveView,
-): 'fewer' | 'list' | 'cramp' | 'custom' {
+): 'fewer' | 'list' | 'cramp' {
+  if (resolveMinDaysFallback(config, view) === 'cramp') return 'cramp';
   const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
   const floorWritten = !!overrides && Helpers.hasOwn(overrides, 'min_days_to_show');
   const everyDay = resolveMinDaysToShow(config, view) >= configuredDays(config, view);
-  if (resolveMinDaysFallback(config, view) === 'cramp') return everyDay ? 'cramp' : 'custom';
   return floorWritten && everyDay ? 'list' : 'fewer';
 }
 
@@ -4434,10 +4442,10 @@ function fittedColumns(
 
 /**
  * Whether a day-column view on screen is crammed: holding its `min_days_to_show` floor with
- * columns narrower than `min_day_width`, which only `min_days_fallback: cramp` does. Asked
- * with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
- * layout drawn, inside the same hysteresis band. A grid crammed this far scrolls sideways
- * once its days reach their floor.
+ * columns narrower than `min_day_width` would be, which only `min_days_fallback: cramp` does.
+ * Asked with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
+ * layout drawn, inside the same hysteresis band. Its days then keep `min_day_width` and scroll
+ * sideways (`_daysScroll`, backlog item 663).
  *
  * @param view - The day-column view on screen
  * @param config - Merged configuration, defaults already applied
@@ -4648,7 +4656,8 @@ export function describeMonthWidths(config: Types.Config): MonthWidths {
  * What one layout draws at a card width on a fresh load:
  *
  * - `days`: that many days, in its own layout (List draws its own count at every width);
- * - `narrower`: that many days, narrower than `min_day_width` (`min_days_fallback: cramp`);
+ * - `narrower`: that many days, held at `min_day_width` and scrolling sideways
+ *   (`min_days_fallback: cramp`);
  * - `list`: List in its place, with List's own count of days;
  * - `month`: a month, in the form given.
  *

@@ -731,7 +731,7 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('leaves a crammed grid its sideways scroll, and swipes a crammed column view', async () => {
+  it('leaves crammed Grid and Columns their sideways scroll, and swipes either with room', async () => {
     // Seven days that will not go below seven: at 300px every one is narrower than
     // min_day_width, so cramp holds them all and the grid scrolls sideways.
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
@@ -751,10 +751,25 @@ describe('where a swipe pages nothing at all', () => {
     await settle(grid);
     expect(range(grid)).toBe(NEXT);
 
+    // Crammed Columns scroll their days sideways in the events area too (backlog item 663).
     document.body.innerHTML = '';
     const column = await mount({ view: 'column', column: crammed });
     await measure(column, 300);
     expect(column.effectiveView).toBe('column');
+    expect(haCard(column).classList.contains('days-scroll')).toBe(true);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(140px, 1fr))');
+    expect(haCard(column).classList.contains('swipe-paging')).toBe(false);
+    swipe(content(column), ...LEFT);
+    await settle(column);
+    expect(range(column)).toBe(HOME);
+
+    await measure(column, 1200);
+    expect(haCard(column).classList.contains('days-scroll')).toBe(false);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(0, 1fr))');
     expect(haCard(column).classList.contains('swipe-paging')).toBe(true);
     swipe(content(column), ...LEFT);
     await settle(column);

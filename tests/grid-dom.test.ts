@@ -97,6 +97,7 @@ function renderGrid(
   weatherForecasts: Types.WeatherForecasts | undefined = undefined,
   overflowStripPct?: number,
   fillsCard = false,
+  scrollDays = false,
 ): HTMLElement {
   // Both of these mirror what the card host does, and skipping either renders something
   // the card never would. `groupEventsByDay` resolves per-view overrides, so grouping
@@ -122,6 +123,9 @@ function renderGrid(
       undefined,
       false,
       fillsCard,
+      [],
+      undefined,
+      scrollDays,
     ),
     container,
   );
@@ -264,21 +268,29 @@ describe('the grid shares one column template', () => {
     expect(grid?.style.overflowX).toBe('');
   });
 
-  it('keeps positive, horizontally scrollable tracks when cramp runs out of width', () => {
-    const container = renderGrid(
-      [timed(17, '09:00', '10:00', 'Standup')],
-      buildConfig({
-        view: 'grid',
-        days_to_show: 7,
-        time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp', axis_width: '128px' },
-      }),
-    );
-    const grid = requireElement<HTMLElement>(container, '.grid-container');
+  it('keeps each day at min_day_width and scrolls sideways when cramp runs out of width', () => {
+    // Backlog item 663: a crammed grid's days hold min_day_width rather than a 2rem floor, and
+    // only while crammed; with room, a grid configured to cramp fits its days as any grid does.
+    const config = buildConfig({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp', axis_width: '128px' },
+    });
+    const events = [timed(17, '09:00', '10:00', 'Standup')];
+    const crammed = renderGrid(events, config, null, undefined, undefined, false, true);
+    const grid = requireElement<HTMLElement>(crammed, '.grid-container');
 
-    expect(grid.style.gridTemplateColumns).toBe('128px repeat(7, minmax(2rem, 1fr))');
+    expect(grid.style.gridTemplateColumns).toBe('128px repeat(7, minmax(100px, 1fr))');
     expect(grid.style.overflowX).toBe('auto');
+    expect(grid.classList.contains('days-scroll')).toBe(true);
     expect(grid.tabIndex).toBe(0);
-    expect(container.querySelectorAll('.grid-day-body')).toHaveLength(7);
+    expect(crammed.querySelectorAll('.grid-day-body')).toHaveLength(7);
+
+    const roomy = requireElement<HTMLElement>(renderGrid(events, config), '.grid-container');
+    expect(roomy.style.gridTemplateColumns).toBe('128px repeat(7, minmax(0, 1fr))');
+    expect(roomy.style.overflowX).toBe('');
+    expect(roomy.classList.contains('days-scroll')).toBe(false);
+    expect(roomy.tabIndex).toBe(-1);
   });
 
   it('places every row against that template by column and row', () => {

@@ -1900,6 +1900,8 @@ export function gridDrawsRing(
  * @param lanes - The lanes each day is divided among (`lanes`), in order, or none: each takes
  *   an even slice of every day's hours
  * @param openDay - Opens a day's panel from its "+N more" in the all-day band
+ * @param scrollDays - Whether the grid holds its days below `min_day_width` under `cramp`, which
+ *   then keep that width and scroll sideways inside the container
  * @returns Rendered grid
  */
 export function renderGridGroupedEvents(
@@ -1918,6 +1920,7 @@ export function renderGridGroupedEvents(
   fillsCard = false,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   openDay?: (date: Date, button: HTMLElement) => void,
+  scrollDays = false,
 ): TemplateResult {
   if (gridDays.length === 0) {
     return html`<div class="grid-container"></div>`;
@@ -2113,13 +2116,14 @@ export function renderGridGroupedEvents(
   const fixedHeight =
     fillsCard || (config.height != null && config.height !== '' && config.height !== 'auto');
   const bodyFloor = `calc(${bandHours} * min(${Constants.UI.GRID_MIN_HOUR_HEIGHT}, ${hourHeight}))`;
-  // Cramp trades readability for keeping days, not for losing zero-width tracks.
-  // Below two root-font units per day, preserve the tracks and scroll horizontally. A day drawing
-  // lanes keeps two for each of them, so no lane is cramped to nothing either.
-  const cramp = ViewConfig.resolveMinDaysFallback(config, 'grid') === 'cramp';
-  const crampFloor = lanes.length > 1 ? `calc(${lanes.length} * 2rem)` : '2rem';
+  // A grid holding its days below `min_day_width` under `cramp` keeps each at that width, lanes
+  // included (`resolveMinDayWidth`), and scrolls sideways, its hour axis staying put
+  // (`.grid-container.days-scroll`, backlog item 663). Only while it does: a cramp grid with room
+  // for its days fits them as any grid does, and pins its head.
+  const scrolls = scrollDays;
+  const dayFloor = scrolls ? `${ViewConfig.resolveMinDayWidth(config, 'grid')}px` : '0';
 
-  // The container is a scroll region while cramped, so it is focusable for a keyboard user. It
+  // The container is a scroll region while it scrolls, so it is focusable for a keyboard user. It
   // is deliberately left unnamed — naming it needs a new string in all 35 card languages, and
   // axe's scrollable-region-focusable is satisfied by the tab stop alone; a name there is APG best
   // practice, not a conformance requirement. The all-day band never scrolls on its own: it keeps
@@ -2128,11 +2132,11 @@ export function renderGridGroupedEvents(
 
   return html`
     <div
-      class="grid-container"
-      tabindex=${cramp ? '0' : nothing}
+      class=${scrolls ? 'grid-container days-scroll' : 'grid-container'}
+      tabindex=${scrolls ? '0' : nothing}
       style=${styleMap({
-        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${cramp ? crampFloor : '0'}, 1fr))`,
-        ...(cramp ? { overflowX: 'auto' } : {}),
+        gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
+        ...(scrolls ? { overflowX: 'auto' } : {}),
         columnGap: gutter,
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and

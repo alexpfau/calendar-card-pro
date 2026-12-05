@@ -4089,8 +4089,8 @@ class CalendarCardPro extends LitElement {
    * Whether a layout keeps its form at a calendar column this wide (spec §6.2): a list's room, and
    * for Columns and Grid their own form, fitted at the calendar column's width as the card fits
    * its own width. They may draw fewer days there, as a narrower card does, but docking never sends
-   * either into its fallback: not to List, and not into columns narrower than `min_day_width`
-   * under `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
+   * either into its fallback: not to List, and not into days that scroll sideways under
+   * `min_days_fallback: cramp`. Asked of the layout the card asks for, never of a fallback it
    * is drawing: a Columns card drawn as a list beside the sidebar would otherwise read as a list
    * that fits there, and keep the sidebar that made it one. A month keeps it at any width from the
    * dock's, in the form the calendar column gives it: narrow beside the sidebar where a wide one
@@ -4600,9 +4600,8 @@ class CalendarCardPro extends LitElement {
    *
    * It comes with the arrows, so a swipe always has a press beside it that does the same. Not
    * while the card is being edited, where the arrows do nothing either, and not while it shows
-   * a crammed grid, whose days scroll sideways under the finger instead: one holding its
-   * `min_days_to_show` floor below `min_day_width` under `min_days_fallback: cramp`
-   * (`columnFitCrams`). A grid configured to cramp that has room for its days swipes. Nor while
+   * crammed Columns or Grid, whose days scroll sideways under the finger instead (`_daysScroll`).
+   * A layout configured to cramp that has room for its days swipes. Nor while
    * the To-dos view is the body, a to-do-only card's always: it draws no days to turn, and a
    * flick on it, its heading included, must not page the calendar hidden behind it (spec §16).
    * Everywhere else the card keeps the browser's own touch behavior: a card that does not swipe
@@ -4613,15 +4612,26 @@ class CalendarCardPro extends LitElement {
       this._wantsNavigation &&
       !this._isBeingEdited &&
       !this._showsTodos &&
-      // A list's lanes scrolling sideways take a sideways finger, as a crammed grid's days do.
+      // A list's lanes scrolling sideways take a sideways finger, as crammed days do.
       !this._listLanesScroll &&
-      !(
-        this.effectiveView === 'grid' &&
-        ViewConfig.columnFitCrams('grid', this._fitConfig, this._measuredWidthPx, {
-          view: this._effectiveView,
-          columns: this._columnCount,
-        })
-      )
+      !this._daysScroll
+    );
+  }
+
+  /**
+   * Whether Columns or Grid on screen holds its `min_days_to_show` floor below `min_day_width`
+   * under `min_days_fallback: cramp` (`columnFitCrams`): its days then keep that width and scroll
+   * sideways (backlog item 663). Grid scrolls inside `.grid-container`, Columns in the events area
+   * (`days-scroll` on the card), so the day headers it pins stay pinned.
+   */
+  private get _daysScroll(): boolean {
+    const view = this.effectiveView;
+    return (
+      (view === 'grid' || view === 'column') &&
+      ViewConfig.columnFitCrams(view, this._fitConfig, this._measuredWidthPx, {
+        view: this._effectiveView,
+        columns: this._columnCount,
+      })
     );
   }
 
@@ -12493,6 +12503,7 @@ class CalendarCardPro extends LitElement {
           CardSize.fillsCard(this.config, 'grid', this._holdsSectionsSlot),
           this._laneHeads(this._shownLanes),
           (day, button) => this._openDayPanel(day, button, false, true),
+          this._daysScroll,
         );
       }
 
@@ -12525,6 +12536,7 @@ class CalendarCardPro extends LitElement {
             this._eventsActivatable,
             dayAdd,
             this._laneHeads(this._shownLanes),
+            this._daysScroll,
           )
         : Render.renderGroupedEvents(
             days,
@@ -12648,6 +12660,7 @@ class CalendarCardPro extends LitElement {
       this._weatherStale(Date.now()),
       this._listLanesScroll,
       this._todoStructure(),
+      this._daysScroll && this.effectiveView === 'column',
     );
   }
 

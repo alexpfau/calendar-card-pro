@@ -278,8 +278,9 @@ time_grid:
 - A card already drawing its lanes side by side keeps them until it is 16px narrower than they
   need, and one that scrolls them draws them side by side again only once it is 16px wider, so a
   card resting at the threshold settles.
-- Under `min_days_fallback: cramp`, a grid that keeps its days narrower than its lanes need keeps
-  at least `2rem` for each lane, and scrolls sideways below that.
+- Under `min_days_fallback: cramp`, a grid that holds more days than fit keeps each lane its
+  `min_lane_width` and scrolls sideways, and Columns keeps each day `min_day_width` and scrolls,
+  each row's name staying at the start.
 - A column or grid card too narrow for its days falls back to list view, which draws lanes there
   if `lanes` is on for list view, and the plain list if `list: { lanes: false }`.
 - List and column view draw their lanes with CSS subgrid, which needs Chrome 117 or Safari 16. An

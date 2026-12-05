@@ -239,6 +239,9 @@ export interface TapControl {
  * @param weatherStale Whether the forecast drawn is out of date (`weather-stale`), which dims it
  * @param lanesScroll Whether a list's lanes scroll sideways (`lanes-scroll`), which the events
  * area then does under its pinned dates
+ * @param todo The card's to-do surfaces, where it has lists
+ * @param daysScroll Whether Columns holds its days at `min_day_width` under `cramp` and the
+ * events area scrolls them sideways (`days-scroll`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -286,6 +289,7 @@ export function renderMainCardStructure(
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
   todo?: TodoStructure,
+  daysScroll: boolean = false,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -340,6 +344,7 @@ export function renderMainCardStructure(
     swipePaging ? 'swipe-paging' : '',
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
+    daysScroll ? 'days-scroll' : '',
   ]
     .filter((cls) => cls !== '')
     .join(' ');

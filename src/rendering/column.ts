@@ -481,7 +481,9 @@ function buildWeekRows(
  * Render grouped events as side-by-side day columns.
  *
  * Tracks use `minmax(0, 1fr)` so long titles wrap instead of forcing the grid wider
- * than the card. Every item is placed explicitly because auto-placement would move
+ * than the card, except while the card holds its days below `min_day_width` under `cramp`:
+ * each then keeps that width and the events area scrolls sideways (`days-scroll` on the card,
+ * backlog item 663). Every item is placed explicitly because auto-placement would move
  * day columns when separator overlays claim the same grid row.
  *
  * @param days - Days to render, already grouped and sorted
@@ -494,6 +496,7 @@ function buildWeekRows(
  *   on a day adds nothing
  * @param heads - The lanes drawn (`lanes`): a track at the start naming each, and a row per lane
  *   across the days; none for the plain columns
+ * @param scrollDays - Whether the days keep `min_day_width` and scroll sideways
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -505,8 +508,12 @@ export function renderColumnGroupedEvents(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  scrollDays = false,
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
+  const dayTrack = scrollDays
+    ? `minmax(${ViewConfig.resolveMinDayWidth(config, 'column')}px, 1fr)`
+    : 'minmax(0, 1fr)';
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
@@ -526,8 +533,8 @@ export function renderColumnGroupedEvents(
       class=${lanes ? 'column-grid with-lanes' : 'column-grid'}
       style=${styleMap({
         gridTemplateColumns: lanes
-          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, minmax(0, 1fr))`
-          : `repeat(${days.length}, minmax(0, 1fr))`,
+          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, ${dayTrack})`
+          : `repeat(${days.length}, ${dayTrack})`,
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,

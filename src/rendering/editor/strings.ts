@@ -663,7 +663,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'width_table.columns': '{count} columns',
   'width_table.columns_one': '1 column',
   'width_table.as_list': 'as a list',
-  'width_table.cramped': '{count} columns, narrower than the minimum',
+  'width_table.cramped': '{count} columns, scrolling sideways',
   'width_table.at_least': '\u2265 {width} px',
   'width_table.below': '< {width} px',
   'width_table.hysteresis':
@@ -686,8 +686,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'fit_summary.width_sections': '{width} px · Sections column',
   'fit_summary.days': '{count} days',
   'fit_summary.days_one': '1 day',
-  'fit_summary.narrower': '{count} days, narrower',
-  'fit_summary.narrower_one': '1 day, narrower',
+  'fit_summary.narrower': '{count} days, scrolling sideways',
+  'fit_summary.narrower_one': '1 day, scrolling sideways',
   'fit_summary.list': 'List, {count} days',
   'fit_summary.list_one': 'List, 1 day',
   'fit_summary.month_wide': 'Wide',
@@ -743,23 +743,19 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
 
   // --- Fit to width ---------------------------------------------------------
   //
-  // One choice over Down To and Below That, which stay stored in the layout's block, so a
-  // combination no choice names reads Custom and is kept as written.
+  // One choice over `min_days_fallback` and Down To, which stay stored in the layout's block, so
+  // every combination reads as one of the three and is kept as written (backlog item 663).
   narrow_fit: 'When Too Narrow',
   'narrow_fit.helper': 'The list uses List’s own settings.',
   'narrow_fit.aliases': 'fewest day columns, column density, fall back to list',
   'narrow_fit.option.fewer.label': 'Show fewer days, then a list',
   'narrow_fit.option.list.label': 'Show a list',
-  'narrow_fit.option.cramp.label': 'Keep the days, narrower',
-  'narrow_fit.option.custom.label': 'Custom',
+  'narrow_fit.option.cramp.label': 'Keep the days, scroll sideways',
 
   // --- Columns' fit ---------------------------------------------------------
   'column.min_day_width': 'Minimum Day Width',
   'column.min_days_to_show': 'Down To',
   'column.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
-  'column.min_days_fallback': 'Below That',
-  'column.min_days_fallback.option.list.label': 'Fall back to a list',
-  'column.min_days_fallback.option.cramp.label': 'Keep the columns, narrower',
   'column.day_header_gap': 'Day Header Gap',
   'time_grid.day_header_gap': 'Day Header Gap',
 
@@ -1385,9 +1381,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
-  'time_grid.min_days_fallback': 'Below That',
-  'time_grid.min_days_fallback.option.list.label': 'Fall back to a list',
-  'time_grid.min_days_fallback.option.cramp.label': 'Keep the grid, narrower',
   'time_grid.start_time': 'First Hour',
   'time_grid.start_time.helper': 'As HH:mm. Events entirely before it are not drawn at all.',
   'time_grid.end_time': 'Last Hour',

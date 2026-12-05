@@ -69,14 +69,14 @@ export function buildDisplayViewSchema(language: string, todos = false): HaFormS
   ];
 }
 
-/** When Too Narrow's choices, in the order they read: the default first, Custom last. */
-export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp', 'custom'] as const;
+/** When Too Narrow's choices, in the order they read: the default first. */
+export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
 
 /**
  * How a side-by-side layout fits a narrow card: When Too Narrow, one choice over the two options
  * below it (`Synthetic.SYNTHETIC_FIELDS.narrow_fit`), and Minimum Day Width, how narrow a day may
- * get. Down To, the fewest days, is built while the choice sheds days or is Custom; Below That,
- * what happens past them, only while it is Custom. The choice is a top-level field, since the
+ * get. Down To, the fewest days, is built while the choice sheds days or scrolls them sideways.
+ * The choice is a top-level field, since the
  * editor routes a synthetic field from there into the block of the layout being edited; the rest
  * are stored in that block.
  *
@@ -109,26 +109,18 @@ function densityFields(
       selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
     },
   ];
-  // Down To stops a day short of the day count: shedding to every day sheds none, which is what
-  // Show a List and Keep the Days, Narrower write, so reaching it would switch the choice under
-  // the field being edited. A one-day layout has nothing to shed.
+  // Under Show Fewer Days, Down To stops a day short of the day count: shedding to every day
+  // sheds none, which is what Show a List writes, so reaching it would switch the choice under the
+  // field being edited. Scrolling sideways keeps its choice at any floor, every day included. A
+  // one-day layout has nothing to shed.
   const days = Math.floor(daysToShow);
-  if ((fit === 'fewer' || fit === 'custom') && days > 1) {
+  if ((fit === 'fewer' || fit === 'cramp') && days > 1) {
     block.push({
       name: 'min_days_to_show',
-      selector: { number: { min: 1, max: days - 1, step: 1 } },
+      selector: { number: { min: 1, max: fit === 'cramp' ? days : days - 1, step: 1 } },
     });
   }
-  if (fit === 'custom') {
-    block.push(
-      select(language, 'min_days_fallback', ['list', 'cramp'], `${blockKey}.min_days_fallback`),
-    );
-  }
-  // A one-day layout has nothing to shed to, so no Custom, unless it already reads so.
-  const choices = NARROW_FIT_CHOICES.filter(
-    (choice) => choice !== 'custom' || daysToShow > 1 || fit === 'custom',
-  );
-  return [select(language, 'narrow_fit', choices), blockScope(blockKey, block)];
+  return [select(language, 'narrow_fit', [...NARROW_FIT_CHOICES]), blockScope(blockKey, block)];
 }
 
 /**

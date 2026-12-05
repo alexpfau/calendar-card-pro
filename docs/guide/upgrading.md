@@ -107,6 +107,13 @@ beside it, so a week of columns
 under about 760 px keeps its days and leaves the sidebar to its button. See
 [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
+A card with `min_days_fallback: cramp` in `column:` or `time_grid:` no longer narrows its days to
+fit. Each keeps `min_day_width`, and the days scroll sideways, the hours or each row's name staying
+at the start; v6.2 squeezed Columns until the dates overlapped and gave a grid day 2rem. In the
+editor, **When Too Narrow** offers three choices: **Keep the days, scroll sideways** now holds
+v6.2's **Custom**, with **Down To**, and **Below That** is gone. See
+[When Even the Fewest Columns Will Not Fit](/features/column-view#when-even-the-fewest-columns-will-not-fit).
+
 ### Layouts Slide in
 
 The new layout slides in from the side of the button you chose, like a page turn. A pick from

@@ -282,7 +282,7 @@ describe('the fit summary', () => {
     ]);
   });
 
-  it('names the list a layout falls back to, and days kept narrower', () => {
+  it('names the list a layout falls back to, and days that scroll sideways', () => {
     const fallback = summary({ view: 'column', days_to_show: 7, column: { min_days_to_show: 7 } });
     expect(fallback?.rows[0].cells).toEqual(['List, 7 days']);
     const narrower = summary({
@@ -290,7 +290,7 @@ describe('the fit summary', () => {
       days_to_show: 7,
       time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
     });
-    expect(narrower?.rows[0].cells).toEqual(['7 days, narrower']);
+    expect(narrower?.rows[0].cells).toEqual(['7 days, scrolling sideways']);
   });
 
   it('agrees with the width each layout’s table lists', () => {

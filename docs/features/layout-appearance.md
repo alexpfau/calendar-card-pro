@@ -89,8 +89,9 @@ card_height: 600px
 - **The day headers and the all-day band stay at the top** while the hours scroll under them, so
   an all-day event stays in sight, as long as together they take at most two thirds of the events
   area. Past that the day headers stay alone and the band scrolls under them with the hours; where
-  the headers alone would take more, everything scrolls. Under `min_days_fallback: cramp` nothing
-  stays. On a translucent card background the hours show faintly through them as they pass
+  the headers alone would take more, everything scrolls. While
+  [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards) scrolls the days sideways,
+  nothing stays. On a translucent card background the hours show faintly through them as they pass
   under.
 
 **→ [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is)** — `hour_height` and when a fixed height takes over.

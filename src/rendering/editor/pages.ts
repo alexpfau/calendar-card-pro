@@ -714,8 +714,6 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['layout:narrow_fit', E],
           ['layout:column.min_days_to_show', withMode('layout:narrow_fit')],
           ['layout:time_grid.min_days_to_show', withMode('layout:narrow_fit')],
-          ['layout:column.min_days_fallback', withMode('layout:narrow_fit')],
-          ['layout:time_grid.min_days_fallback', withMode('layout:narrow_fit')],
           ['layout:column.min_day_width', A],
           ['layout:time_grid.min_day_width', A],
           // Lanes, once a layout has them: no narrower than this each, or Grid's day goes and

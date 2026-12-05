@@ -6910,6 +6910,21 @@ export const cardStyles = css`
     overflow-x: auto;
   }
 
+  /* Crammed Columns keep each day at min_day_width and the events area scrolls them sideways
+     (backlog item 663): one scroller for both directions, so the day headers it pins stay pinned.
+     A row's name stays at the area's start on the paper it stands on, so each row is still named
+     beside whichever days are in view. */
+  ha-card.days-scroll .content-container {
+    overflow-x: auto;
+  }
+
+  ha-card.days-scroll .column-grid.with-lanes > .lane-header {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+    background-color: var(--calendar-card-lane-paper);
+  }
+
   .lane-matrix-scrolls > .lane-day > .date-column,
   .lane-matrix-scrolls > .lane-heads > .lane-corner {
     position: sticky;
@@ -7461,6 +7476,35 @@ export const cardStyles = css`
        It is deliberately NOT day_separator_width, which is the vertical rule between two
        days -- somebody widening those is asking for heavier day boundaries, not for
        twenty-four heavier hour lines. That is the whole reason the two are separate keys. */
+  }
+
+  /* A crammed grid keeps each day at min_day_width and scrolls sideways inside .grid-container
+     (backlog item 663). The hour axis stays at the start of the scrolling strip on the card's own
+     ground, so the hours stay readable beside whichever days are in view, and the inset before it
+     takes the same ground, or the days would show through it as they scroll by. */
+  .grid-container.days-scroll > .grid-axis,
+  .grid-container.days-scroll > .grid-allday-row::before {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 3;
+    background-color: var(--calendar-card-background-color, var(--card-background-color));
+    box-shadow: calc(-1 * var(--calendar-card-grid-inset)) 0 0 0
+      var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  .grid-container.days-scroll > .grid-axis:dir(rtl),
+  .grid-container.days-scroll:dir(rtl) > .grid-allday-row::before {
+    box-shadow: var(--calendar-card-grid-inset) 0 0 0
+      var(--calendar-card-background-color, var(--card-background-color));
+  }
+
+  /* The corner over the axis, above the day headers and the all-day band, which hold nothing
+     there: the same ground, so headers and banners scrolled past it pass under it. */
+  .grid-container.days-scroll > .grid-allday-row::before {
+    content: '';
+    grid-column: 1;
+    grid-row: 1 / -1;
+    pointer-events: none;
   }
 
   /* ----- Time axis ----- */

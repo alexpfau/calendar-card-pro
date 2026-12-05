@@ -41,6 +41,7 @@ interface CardUnderTest extends HTMLElement {
   isInitialLoad: boolean;
   handleAction(actionConfig: unknown): void;
   _handlePointerDown(ev: PointerEvent): void;
+  _handleWidthMeasured(widthPx: number): void;
   _handlePointerMove(ev: PointerEvent): void;
   _handlePointerUp(ev: PointerEvent): void;
   _handlePointerCancel(ev: PointerEvent): void;
@@ -590,6 +591,9 @@ describe('host keyboard handling', () => {
       tap_action: { action: 'more-info' },
       time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp' },
     });
+    // Too narrow for seven days at min_day_width, so they scroll sideways.
+    card._handleWidthMeasured(300);
+    await card.updateComplete;
 
     const region = card.shadowRoot?.querySelector<HTMLElement>('.grid-container');
     expect(region).toBeTruthy();

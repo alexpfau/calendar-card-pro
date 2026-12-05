@@ -76,18 +76,18 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
     ['a floor below the days', { min_days_to_show: 2 }, 'fewer'],
     ['a floor at the days', { min_days_to_show: 3 }, 'list'],
     ['a floor past the days', { min_days_to_show: 7 }, 'list'],
-    ['narrower, a floor of one', { min_days_fallback: 'cramp', min_days_to_show: 1 }, 'custom'],
-    ['narrower, a floor at the days', { min_days_fallback: 'cramp', min_days_to_show: 3 }, 'cramp'],
-    ['narrower below a floor', { min_days_fallback: 'cramp', min_days_to_show: 2 }, 'custom'],
+    ['sideways, a floor of one', { min_days_fallback: 'cramp', min_days_to_show: 1 }, 'cramp'],
+    ['sideways, a floor at the days', { min_days_fallback: 'cramp', min_days_to_show: 3 }, 'cramp'],
+    ['sideways below a floor', { min_days_fallback: 'cramp', min_days_to_show: 2 }, 'cramp'],
     ['a list written out', { min_days_fallback: 'list', min_days_to_show: 2 }, 'fewer'],
   ])('reads %s as %s', (_name, block, choice) => {
     expect(shown(card(view, block), view)).toBe(choice);
   });
 
-  it('reads narrower with no floor written as the layout resolves it', () => {
-    expect(shown(card(view, { min_days_fallback: 'cramp' }), view)).toBe(
-      SHEDS_UNSET[view] ? 'custom' : 'cramp',
-    );
+  it('reads scrolling sideways with no floor written, whatever floor the layout resolves', () => {
+    // Grid's unset floor is one, Columns' every day; both read as the one choice (backlog item
+    // 663), Down To telling them apart.
+    expect(shown(card(view, { min_days_fallback: 'cramp' }), view)).toBe('cramp');
   });
 
   it('reads each choice back after picking it from every other, writing only its block', () => {
@@ -119,33 +119,15 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
         : { min_days_fallback: 'cramp' },
     );
     expect(stored('fewer')).toEqual({});
-    // Custom sheds to the layout's own floor, a day short of the days at most, then narrower.
-    // Grid's is its default, which the stored block leaves out; Columns' default under cramp is
-    // every day, so its one is written.
-    expect(stored('custom')).toEqual(
-      SHEDS_UNSET[view]
-        ? { min_days_fallback: 'cramp' }
-        : { min_days_fallback: 'cramp', min_days_to_show: 1 },
-    );
-    expect(shown(pick(card(view), view, 'custom'), view)).toBe('custom');
   });
 
-  it('starts Custom at the layout’s own floor whether or not the card pages', () => {
-    // Columns' unset floor is every day on a card that does not page, which is no floor to
-    // start Custom from; it starts at the one it sheds to where the card does.
-    const week = buildConfig({ view, days_to_show: 7 });
-    expect(toStoredConfig(pick(week, view, 'custom'))[blockKey]).toEqual(
-      SHEDS_UNSET[view]
-        ? { min_days_fallback: 'cramp' }
-        : { min_days_fallback: 'cramp', min_days_to_show: 1 },
-    );
-  });
-
-  it('keeps a floor below the days between Custom and fewer days, and drops one that sheds none', () => {
-    const custom = card(view, { min_days_fallback: 'cramp', min_days_to_show: 3 }, 5);
-    expect(toStoredConfig(pick(custom, view, 'fewer'))[blockKey]).toEqual({ min_days_to_show: 3 });
+  it('keeps a floor below the days between scrolling and fewer days, and drops one that sheds none', () => {
+    const sideways = card(view, { min_days_fallback: 'cramp', min_days_to_show: 3 }, 5);
+    expect(toStoredConfig(pick(sideways, view, 'fewer'))[blockKey]).toEqual({
+      min_days_to_show: 3,
+    });
     const fewer = card(view, { min_days_to_show: 3 }, 5);
-    expect(toStoredConfig(pick(fewer, view, 'custom'))[blockKey]).toEqual({
+    expect(toStoredConfig(pick(fewer, view, 'cramp'))[blockKey]).toEqual({
       min_days_fallback: 'cramp',
       min_days_to_show: 3,
     });
@@ -153,22 +135,41 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
     expect(toStoredConfig(pick(list, view, 'fewer'))[blockKey] ?? {}).toEqual({});
   });
 
-  it('builds Down To with fewer days and Custom, Below That with Custom alone', () => {
+  it('builds Down To with fewer days and scrolling, and never Below That', () => {
     expect(built(card(view), view)).toContain('min_days_to_show');
-    expect(built(card(view), view)).not.toContain('min_days_fallback');
-    const custom = card(view, { min_days_fallback: 'cramp', min_days_to_show: 2 });
-    expect(built(custom, view)).toEqual(
-      expect.arrayContaining(['min_days_to_show', 'min_days_fallback']),
-    );
     for (const block of [
-      { min_days_to_show: 3 },
+      { min_days_fallback: 'cramp', min_days_to_show: 2 },
       { min_days_fallback: 'cramp', min_days_to_show: 3 },
     ]) {
-      expect(built(card(view, block), view)).not.toContain('min_days_to_show');
+      expect(built(card(view, block), view)).toContain('min_days_to_show');
+    }
+    expect(built(card(view, { min_days_to_show: 3 }), view)).not.toContain('min_days_to_show');
+    for (const block of [{}, { min_days_fallback: 'cramp', min_days_to_show: 2 }]) {
+      expect(built(card(view, block), view)).not.toContain('min_days_fallback');
     }
   });
 
-  it('offers no Custom on a one-day layout, which has nothing to shed', () => {
+  it('lets Down To reach every day while scrolling, and a day short of it with fewer days', () => {
+    const max = (block: Record<string, unknown>) =>
+      (
+        [
+          ...walkSchema(
+            buildLayoutSchema({
+              view,
+              workspace: view,
+              config: Routing.workspaceConfig(card(view, block, 5), view),
+              language: 'en',
+            }),
+          ),
+        ].find(({ node }) => node.name === 'min_days_to_show')!.node as unknown as {
+          selector: { number: { max: number } };
+        }
+      ).selector.number.max;
+    expect(max({})).toBe(4);
+    expect(max({ min_days_fallback: 'cramp' })).toBe(5);
+  });
+
+  it('offers the three choices on a one-day layout, with nothing to shed', () => {
     const one = buildConfig({ view, days_to_show: 1 });
     const ctx = {
       view,

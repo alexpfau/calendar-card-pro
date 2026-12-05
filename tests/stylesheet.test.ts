@@ -4698,3 +4698,29 @@ describe("the control for the card's tap", () => {
     expect(declared('ha-card:focus-visible', 'outline')).not.toBe('');
   });
 });
+
+describe('days that scroll sideways (backlog item 663)', () => {
+  it('scrolls crammed Columns in the events area, the lane names staying at its start', () => {
+    expect(declared('ha-card.days-scroll .content-container', 'overflow-x')).toBe('auto');
+    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
+    expect(declared(lane, 'position')).toBe('sticky');
+    expect(declared(lane, 'inset-inline-start')).toBe('0');
+    expect(declared(lane, 'background-color')).toBe('var(--calendar-card-lane-paper)');
+  });
+
+  it("keeps a crammed grid's hour axis and the corner above it at the strip's start", () => {
+    for (const selector of [
+      '.grid-container.days-scroll > .grid-axis',
+      '.grid-container.days-scroll > .grid-allday-row::before',
+    ]) {
+      expect(declared(selector, 'position'), selector).toBe('sticky');
+      expect(declared(selector, 'inset-inline-start'), selector).toBe('0');
+      expect(declared(selector, 'background-color'), selector).toBe(
+        'var(--calendar-card-background-color, var(--card-background-color))',
+      );
+    }
+    expect(declared('.grid-container.days-scroll > .grid-allday-row::before', 'grid-column')).toBe(
+      '1',
+    );
+  });
+});

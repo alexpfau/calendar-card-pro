@@ -113,7 +113,7 @@ The list shows List's own `days_to_show`, not the column layout's; see
 
 `min_days_fallback` decides what happens at the very bottom. The default, `list`, gives up
 the column layout — the behavior described above. Set it to `cramp` and the card holds at
-`min_days_to_show` columns instead, letting them narrow past `min_day_width`:
+`min_days_to_show` columns instead, each still `min_day_width` wide, and the days scroll sideways:
 
 ```yaml
 column:
@@ -121,10 +121,20 @@ column:
   min_days_fallback: cramp
 ```
 
-Use `cramp` when the column layout matters more to you than legibility at extreme widths —
-on a phone-width card, for example, where two cramped columns still beat a long list. It can
-produce a card too cramped to read; that is the trade. With `cramp` and no `min_days_to_show`,
-the card keeps every day and narrows them all.
+Use `cramp` when the column layout matters more to you than seeing every day at once — on a
+phone-width card, for example, where a week of readable columns to scroll through beats a long
+list. With `cramp` and no `min_days_to_show`, the card keeps every day and scrolls through them.
+
+- With [lanes](#a-row-per-calendar), each row's name stays at the start while the days scroll.
+- The day headers stay at the top while the events scroll up, as they do on any column card.
+- On a touch screen a sideways swipe scrolls the days rather than
+  [paging](/features/header-toolbar#paging-through-dates); the arrows still page.
+
+::: warning Changed in v7
+`cramp` used to narrow the days to fit the card, down to a few pixels each, until their dates
+overlapped. Each day now keeps `min_day_width`, and the days scroll sideways instead. See
+[Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
+:::
 
 ### Setting It in the Visual Editor
 
@@ -135,13 +145,12 @@ choice:
   number of days shown, which **Down To** sets.
 - **Show a list** writes `min_days_to_show` at the number of days shown, so the card keeps every
   day as columns or turns into a list.
-- **Keep the days, narrower** writes `min_days_fallback: cramp`.
-- **Custom** writes `min_days_fallback: cramp` with a `min_days_to_show` below the number of days
-  shown, which **Below That** and **Down To** set: the card drops columns down to that number,
-  then keeps those narrower.
+- **Keep the days, scroll sideways** writes `min_days_fallback: cramp`. **Down To**, every day
+  unless you lower it, sets `min_days_to_show`: the card drops columns down to that number, then
+  scrolls those sideways.
 
 **Minimum Day Width**, beside it, is `min_day_width`. Opening the editor rewrites nothing: any
-combination of the two options reads as one of the four choices. Under the headings,
+combination of the two options reads as one of the three choices. Under the headings,
 **At Common Card Widths** shows what each layout the card can show draws on a phone, in a
 Sections column and on wider cards, and **This card renders** gives the width each number of
 columns needs; see [Narrow Cards](/features/editor#narrow-cards).

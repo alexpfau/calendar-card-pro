@@ -32,6 +32,7 @@ interface Card extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   readonly updateComplete: Promise<boolean>;
+  _handleWidthMeasured(widthPx: number): void;
 }
 
 class RecordingResizeObserver {
@@ -206,12 +207,16 @@ describe('the grid head and band pinned over the hours (D54)', () => {
   it('never pins a crammed grid, whose own sideways scrolling is the nearest', async () => {
     const card = await mount({
       card_max_height: '260px',
-      time_grid: { min_days_fallback: 'cramp' },
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 3 },
     });
+    // Too narrow for three days at min_day_width, so they scroll sideways (backlog item 663); the
+    // pin the grid had before the width arrived lets go.
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
     expect($(card, '.grid-head').parentElement!.style.overflowX).toBe('auto');
     expect(
-      RecordingResizeObserver.instances.some((observer) =>
-        observer.observed.includes($(card, '.grid-head')),
+      RecordingResizeObserver.instances.some(
+        (observer) => !observer.disconnected && observer.observed.includes($(card, '.grid-head')),
       ),
     ).toBe(false);
     expect(pinned($(card, '.grid-head'))).toBeNull();

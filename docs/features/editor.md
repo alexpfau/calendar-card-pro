@@ -357,8 +357,8 @@ and the second the Maximum Height that Card Height sets; see
 ### Narrow Cards
 
 **Narrow Cards**, on Size & Spacing, decides what the card draws where it is too narrow for its
-days: **When Too Narrow** for Columns and Grid, with **Down To** and **Below That** where a choice
-needs them, and each layout's **Minimum Day Width**, Month's included. On Month's page the heading
+days: **When Too Narrow** for Columns and Grid, with **Down To** where a choice needs it, and
+each layout's **Minimum Day Width**, Month's included. On Month's page the heading
 reads **Wide or Narrow Month**, since its Minimum Day Width chooses between Month's two forms. The
 choices, and the YAML each writes, are under
 [Setting It in the Visual Editor](/features/column-view#setting-it-in-the-visual-editor).
@@ -366,7 +366,7 @@ choices, and the YAML each writes, are under
 Under the headings, **At Common Card Widths** lists what each layout the card can show draws at
 390 px, a phone; 480 px, a Sections column; 768 px and 1,280 px. That is the layout it opens in
 and those the layout switcher offers, each drawing for example **3 days**, **List, 7 days**,
-**7 days, narrower**, or for Month **Wide** or **Narrow**. It is left out where the card draws the
+**7 days, scrolling sideways**, or for Month **Wide** or **Narrow**. It is left out where the card draws the
 same at every width, as a List-only card does.
 
 Under it, on Columns', Grid's and Month's own pages, **This card renders** gives that layout's

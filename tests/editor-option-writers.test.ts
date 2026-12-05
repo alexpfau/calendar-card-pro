@@ -79,11 +79,8 @@ const SHARED: Readonly<Record<string, ReadonlyArray<ReadonlyArray<FieldId>>>> = 
   allday_badge_color: [['events:allday_badge_color', 'events:allday_badge_color_mode']],
   card_height: [['layout:fixed_height', 'layout:height_mode']],
   card_max_height: [['layout:maximum_height', 'layout:height_mode']],
-  // When Too Narrow and the two it chooses over, in Columns' block and in Grid's.
-  min_days_fallback: [
-    ['layout:column.min_days_fallback', 'layout:narrow_fit'],
-    ['layout:narrow_fit', 'layout:time_grid.min_days_fallback'],
-  ],
+  // When Too Narrow and Down To, which it builds under it, in Columns' block and in Grid's; its
+  // other option, min_days_fallback, it writes alone (backlog item 663).
   min_days_to_show: [
     ['layout:column.min_days_to_show', 'layout:narrow_fit'],
     ['layout:narrow_fit', 'layout:time_grid.min_days_to_show'],
