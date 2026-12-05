@@ -8,10 +8,6 @@
  * fake.
  */
 
-import { setTimeout as wait } from 'node:timers/promises';
-import v8 from 'node:v8';
-import { runInNewContext } from 'node:vm';
-
 import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +19,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { closeMenu } from '../src/rendering/menu';
 import { PRESS_CLICK_WAIT, presets, weekendDays } from '../src/todos/add-row';
-import { GLIDE_MS, retire } from '../src/todos/motion';
+import { retire } from '../src/todos/motion';
 import { todoStyles } from '../src/todos/styles';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -106,31 +102,6 @@ afterEach(() => {
 async function loaded(card: Card): Promise<void> {
   await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
   await settle([card]);
-}
-
-/** A weak reference: the runtime has `WeakRef`, the project's ES2017 library does not declare it. */
-interface Weak {
-  deref(): object | undefined;
-}
-const WeakRef = (globalThis as unknown as { WeakRef: new (target: object) => Weak }).WeakRef;
-
-/** Node's own collector, which a test can run only once V8 is told to expose it. */
-function collector(): () => void {
-  v8.setFlagsFromString('--expose-gc');
-  return runInNewContext('gc') as () => void;
-}
-
-/**
- * Whether something held only weakly was collected. The collector runs between tasks, over long
- * enough for happy-dom's animations, which hold their element, to finish on its real clock; the
- * reference is read once, at the end, as reading it keeps its target for the rest of the job.
- */
-async function collected(gc: () => void, ref: Weak): Promise<boolean> {
-  for (let pass = 0; pass < 10; pass++) {
-    await wait(GLIDE_MS / 2);
-    gc();
-  }
-  return ref.deref() === undefined;
 }
 
 /** A card on the To-dos view, on one list, every list delivered. */
@@ -1744,36 +1715,6 @@ describe('a draft', () => {
     expect(field(card).value).toBe('Bins in');
   });
 
-  // RV1 finding 60: drafts were kept by card id for as long as the page, so every removed card's
-  // stayed. They now go with the card, which only a real collection can show.
-  it('goes once its card does', async () => {
-    const gc = collector();
-    const set = vi.spyOn(Map.prototype, 'set');
-    let card: Card | undefined = await onList(CHORES, home());
-    await open(card);
-    await type(card, field(card), 'Bins in');
-    // Found in a function of its own, so nothing but the reference is left holding it.
-    const draft = (() => {
-      const kept = set.mock.calls
-        .map((call) => call[1] as { title?: unknown } | undefined)
-        .find((value) => value?.title === 'Bins in');
-      set.mockClear();
-      set.mockRestore();
-      return kept && new WeakRef(kept);
-    })();
-    expect(draft).toBeDefined();
-    card.remove();
-    await settle([card]);
-    card = undefined;
-    document.body.replaceChildren();
-    // The recorder keeps every element it saw observed and every timer, which hold the card, as do
-    // the fake clock's pending timers, which a page's real ones would run and let go of.
-    recorder.uninstall();
-    recorder = new Recorder();
-    vi.clearAllTimers();
-    expect(await collected(gc, draft!)).toBe(true);
-  });
-
   it('is shared with the card’s full-size overlay, even while the card is off the page', async () => {
     const at = home();
     const card = await onList(CHORES, at);
@@ -1798,10 +1739,17 @@ describe('a draft', () => {
     $(inner, `.todo-rail-row[data-at="list:${CHORES}"]`)!.click();
     await settle([inner]);
     expect(field(inner).value).toBe('Bins in');
-    // The card leaves the page and comes back while the overlay is open.
+    // The card leaves the page and comes back while the overlay is open. Off the page, it is no
+    // longer drawn for the overlay's drafts: its rows let go of it.
     card.remove();
     await settle([card, inner]);
-    await type(inner, field(inner), 'Bins in and out');
+    const repaint = vi.spyOn(card as unknown as { _repaintInPlace(): void }, '_repaintInPlace');
+    try {
+      await type(inner, field(inner), 'Bins in and out');
+      expect(repaint).not.toHaveBeenCalled();
+    } finally {
+      repaint.mockRestore();
+    }
     document.body.appendChild(card);
     await settle([card, inner]);
     expect(field(card).value).toBe('Bins in and out');
@@ -2193,6 +2141,45 @@ describe('Today in sections (backlog item 546)', () => {
     expect(said(card, 'afternoon')[1]).toBe('12:00, Timed');
     // Timed takes nothing Any Time adds, so Any Time starts on the first list that does.
     expect(said(card, 'anyTime')[1]).toBe('Today, Chores');
+  });
+
+  // RV1 finding 60: a card's drafts and the list its section rows chose were kept in page-wide
+  // maps by card id, which nothing cleared. They are kept on a book held weakly by a token of the
+  // card's own, which its overlay's frame carries, so they go with the card and its overlay.
+  it('keeps the drafts and the list chosen with the card, by a token its overlay shares', async () => {
+    const books: Array<
+      [unknown, { drafts?: Map<string, { title: string }>; remembered?: string }]
+    > = [];
+    const set = vi.spyOn(WeakMap.prototype, 'set');
+    let card: Card;
+    try {
+      card = await onToday(home(), '2026-11-20T10:40:00Z');
+      await openRow(card, 'anyTime');
+      await listMenu(card, 'anyTime');
+      await pickList(card, 'anyTime', 'Tasks');
+      await type(card, fieldOf(card, 'anyTime'), 'Bins in');
+      for (const [key, value] of set.mock.calls) {
+        if ((value as { drafts?: unknown } | null)?.drafts instanceof Map) {
+          books.push([key, value as (typeof books)[number][1]]);
+        }
+      }
+    } finally {
+      set.mockRestore();
+    }
+    const owner = (card as unknown as { _todoHost: { draftOwner: object } })._todoHost.draftOwner;
+    expect(books).toHaveLength(1);
+    const [key, book] = books[0];
+    expect(key).toBe(owner);
+    expect(book.remembered).toBe(TASKS);
+    expect([...book.drafts!.values()].map((draft) => [draft.title, draft])).toEqual([
+      ['Bins in', expect.objectContaining({ listId: TASKS })],
+    ]);
+    // The overlay is handed the same token, and so writes into the same book.
+    (card as unknown as { _openOverlay(): void })._openOverlay();
+    const { todos } = requests[requests.length - 1].dialogParams as {
+      todos: { draftOwner?: object };
+    };
+    expect(todos.draftOwner).toBe(owner);
   });
 
   /** What a section's open row draws among its pickers, by their words. */
