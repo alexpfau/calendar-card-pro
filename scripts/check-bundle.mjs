@@ -30,7 +30,7 @@ import {
   parseEnglishStrings,
   validateDayjsUsage,
 } from './compact-payloads.mjs';
-import { cardPrivateMembers } from '../rollup.config.mjs';
+import { cardPrivateMembers, editorStateMembers } from '../rollup.config.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -1713,6 +1713,39 @@ function exportedConstants(ast) {
 }
 
 /**
+ * Check the editor element's `@state()` members in an emitted editor, dev or production. The
+ * build renames each with the string its decorator hands Lit (`keyEditorStates` in
+ * `rollup.config.mjs`); a name left behind in either place means Lit and the element disagree on
+ * it, and the editor stops redrawing when that state changes, with nothing thrown.
+ *
+ * @param file - The editor bundle
+ * @param ast - Its AST
+ * @returns The sentence for the success line
+ */
+function checkEditorStates(file, ast) {
+  const names = new Set(editorStateMembers(join(ROOT, 'src')));
+  const left = new Set();
+  walk(ast.body, (node) => {
+    if (node.type === 'Literal' && names.has(node.value)) left.add(node.value);
+    if (node.type === 'MemberExpression' && !node.computed && names.has(node.property.name)) {
+      left.add(node.property.name);
+    }
+  });
+  if (names.size === 0) {
+    error(`dist/${file}`, 'could not be checked: element.ts declares no @state() member');
+  }
+  if (left.size) {
+    error(
+      `dist/${file}`,
+      `still names ${[...left].slice(0, 5).join(', ')}, which the build renames with the string ` +
+        "its @state() decorator hands Lit. Lit and the element then disagree on the member's " +
+        'name and the editor stops redrawing for it; see keyEditorStates() in rollup.config.mjs',
+    );
+  }
+  return ` ${file}: none of its ${names.size} @state() names survives.`;
+}
+
+/**
  * Check renamed private members in the emitted production card or to-do bundle.
  *
  * The build renames them by a rule over the source (`cardPrivateMembers` in `rollup.config.mjs`),
@@ -1929,6 +1962,7 @@ function main() {
 
     if (variant && file === variant.editor) {
       checkEditorLanguageUrls(file, ast, variant);
+      renamedLines.push(checkEditorStates(file, ast));
       continue;
     }
 

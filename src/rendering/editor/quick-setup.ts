@@ -91,9 +91,6 @@ const FRESH_KEYS: ReadonlySet<string> = new Set([
  */
 const TODO_KEYS: ReadonlyArray<string> = ['todo_lists', 'todos'];
 
-/** The day count the card picker's stub writes (`getStubConfig`). */
-const STUB_DAYS = Config.getStubConfig({}).days_to_show;
-
 /**
  * Whether the overview offers Quick Setup's banner: the intact picker starter, or a plain
  * card with at most one calendar and no saved choices beyond the default day count.
@@ -109,7 +106,7 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
 function isPlainFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
-  if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== STUB_DAYS) return false;
+  if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== Config.PICKER_DAYS) return false;
   if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return false;
   return Object.keys(raw).every(
     (key) => FRESH_KEYS.has(key) || key.startsWith('_') || !ownedByCard(key),

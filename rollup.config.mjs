@@ -302,12 +302,25 @@ function refuseQuoted(path, names) {
 }
 
 /**
+ * The editor element's `private` members declared with `@state()`. Lit reads each by the name
+ * its decorator passes as a string, which `keyEditorStates` marks for terser so the string is
+ * renamed with the member.
+ *
+ * @param root - The sources to read
+ * @returns The names
+ */
+export function editorStateMembers(root = 'src') {
+  const element = readFileSync(join(root, 'rendering/editor/element.ts'), 'utf8');
+  return [...new Set([...element.matchAll(/@state\(\) private (_\w+)/g)].map((m) => m[1]))];
+}
+
+/**
  * The editor element's own members that terser may rename: every `private` or `protected`
- * member of `element.ts` declared without a decorator. Terser leaves property names alone by
- * default, so each of these reached the bundle in full, hundreds of times. Renaming is
- * consistent across the bundle, and nothing outside it reads them: Home Assistant uses the
- * element's public members only. A decorated member is left out, because its decorator names
- * it in a string Lit reads.
+ * member of `element.ts` declared without a decorator, and every `private` one declared with
+ * `@state()` (`editorStateMembers`). Terser leaves property names alone by default, so each of
+ * these reached the bundle in full, hundreds of times. Renaming is consistent across the bundle,
+ * and nothing outside it reads them: Home Assistant uses the element's public members only. Any
+ * other decorated member is left out, because its decorator names it in a string Lit reads.
  *
  * A name written in quotes anywhere in `src/` would be read by its string and break once
  * renamed, so the build refuses to start rather than ship that.
@@ -316,6 +329,7 @@ function refuseQuoted(path, names) {
  */
 function editorPrivateMembers() {
   const element = readFileSync('src/rendering/editor/element.ts', 'utf8');
+  const states = new Set(editorStateMembers());
   const decorated = new Set(
     [...element.matchAll(/@\w+\([^)]*\)\s*(?:(?:private|protected|public|accessor) )*(_\w+)/g)].map(
       (match) => match[1],
@@ -327,9 +341,11 @@ function editorPrivateMembers() {
         ...element.matchAll(
           /^ {2}(?:private|protected) (?:readonly )?(?:async )?(?:get |set )?(_\w+)/gm,
         ),
-      ].map((match) => match[1]),
+      ]
+        .map((match) => match[1])
+        .concat([...states]),
     ),
-  ].filter((name) => !decorated.has(name));
+  ].filter((name) => !decorated.has(name) || states.has(name));
   const renamed = new Set(names);
   (function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -339,6 +355,36 @@ function editorPrivateMembers() {
     }
   })('src');
   return new RegExp(`^(?:${names.join('|')})$`);
+}
+
+/**
+ * Marks the name each `@state()` decorator of the editor element passes to Lit as a property
+ * key, `/*@__KEY__*\/"_x"`, so terser renames the string with the member and Lit defines the
+ * reactive property under the name the element reads. Runs before terser. Each name must appear
+ * quoted exactly once in the chunk, as the decorator's argument, or the build fails rather than
+ * rename a member Lit or anything else still reads by its old name.
+ *
+ * @returns The plugin
+ */
+function keyEditorStates() {
+  return {
+    name: 'key-editor-states',
+    renderChunk(code) {
+      let out = code;
+      for (const name of editorStateMembers()) {
+        const quoted = out.split(`"${name}"`).length - 1;
+        const site = new RegExp(`(\\.prototype,\\s*)"${name}"`, 'g');
+        const sites = [...out.matchAll(site)].length;
+        if (quoted !== 1 || sites !== 1) {
+          this.error(
+            `${name} is quoted ${quoted} times in the editor chunk, ${sites} of them as a decorator's argument; exactly one, the decorator's, can be renamed`,
+          );
+        }
+        out = out.replace(site, `$1/*@__KEY__*/"${name}"`);
+      }
+      return { code: out, map: null };
+    },
+  };
 }
 
 /** Where the editor's sources live, which the card's renaming leaves to the editor's own. */
@@ -625,6 +671,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false, tod
       mainFields: ['browser', 'module', 'main'],
     }),
     commonjs(),
+    ...(editor ? [keyEditorStates()] : []),
     terser({
       // Ensure production optimizations
       compress: {

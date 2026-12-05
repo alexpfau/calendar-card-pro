@@ -121,7 +121,7 @@ export function dayFields(timestamp: number, minute?: number): Record<DayField, 
 //-----------------------------------------------------------------------------
 
 /** Fills a day's fields into an action; see `actionFiller` for the rules. */
-const fillDay = actionFiller(DAY_FIELDS, NO_FREE_TEXT);
+const fillDay = /*#__PURE__*/ actionFiller(DAY_FIELDS, NO_FREE_TEXT);
 
 /**
  * A day action with the tapped day's fields filled in, for Home Assistant to run, or undefined

@@ -864,7 +864,7 @@ export const HA_TAB_KEYS = ['search.ha_tab.layout', 'search.ha_tab.visibility'] 
  */
 function haTabRows(ctx: SearchCtx): SearchEntry[] {
   const { t, language } = ctx;
-  const { lookup } = EditorLocalize;
+  const lookup = EditorLocalize.lookup;
   const tabs: ReadonlyArray<readonly [HaTab, string, string, Texts]> = [
     [
       'layout',
@@ -1192,7 +1192,7 @@ function listPageRow(
   ctx: SearchCtx,
 ): SearchEntry {
   const name = TodoList.listName(owner.entry, ctx.hass);
-  const { lookup } = EditorLocalize;
+  const lookup = EditorLocalize.lookup;
   const key = TODO_LIST_PAGE.titleKey;
   return {
     target: { kind: 'todo-list', key: owner.key },
