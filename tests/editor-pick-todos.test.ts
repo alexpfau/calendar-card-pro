@@ -193,12 +193,12 @@ async function mount(
     }
   };
   tell('.todo-sb', 320, 500);
-  tell('.todo-sb-scroll', 304, 400);
+  // Short enough to draw a real "+N more", not just its former hidden size probe.
+  tell('.todo-sb-scroll', 304, 300);
   tell('[data-measure="head"]', 304, 45);
   tell('[data-measure="row"]', 304, 44);
   tell('[data-measure="row2"]', 304, 60);
   tell('[data-measure="status"]', 304, 44);
-  tell('[data-measure="more"]', 304, 28);
   tell('[data-measure="room"]', 200, 20);
   tell('.todo-sb-due', 50, 18);
   await vi.advanceTimersByTimeAsync(20);

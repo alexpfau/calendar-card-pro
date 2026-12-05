@@ -35,7 +35,6 @@ import {
   fillWithMore,
   fit as fitRoom,
   room,
-  showLoneRows,
   todayFloors,
 } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
@@ -86,8 +85,6 @@ interface Readings {
   readonly row: number;
   readonly row2: number;
   readonly status: number;
-  /** A "+N more" line under a block cut short. */
-  readonly more: number;
   /** A one-line row's room for its title with no due word beside it. */
   readonly room: number;
   /** The widest due word Lists mode would draw. */
@@ -297,7 +294,7 @@ export function createSidebar(
       ),
     moved: (lifted) => {
       if (lifted) clearSwipe();
-      touch();
+      touch(true);
     },
     reordered: (listId) => {
       resorts.add(listId);
@@ -326,13 +323,30 @@ export function createSidebar(
   // THE HOLD (spec §6.6)
   //---------------------------------------------------------------------------
 
-  /** Something the viewer did here ended: the sidebar stays as it is for 5 s more. */
-  function touch(): void {
+  let keepSlots = false;
+  let deferredCount = false;
+  let savedAdd: { anchor: Element; block: string } | undefined;
+  let countFrame: number | undefined;
+
+  /** Let the click following a release establish its own hold before retrying the fit. */
+  function retryCount(): void {
+    if (disposed || !deferredCount || countFrame !== undefined) return;
+    countFrame = requestAnimationFrame(() => {
+      countFrame = undefined;
+      if (deferredCount) host.requestUpdate();
+    });
+  }
+
+  /** Starts the quiet window, optionally keeping the slots of a check-off, drag or peek. */
+  function touch(preserveSlots = false): void {
     if (disposed) return;
+    keepSlots ||= preserveSlots;
     idleUntil = Date.now() + HOLD_IDLE_MS;
     clearTimeout(idle);
     idle = setTimeout(() => {
       idle = undefined;
+      keepSlots = false;
+      savedAdd = undefined;
       host.requestUpdate();
     }, HOLD_IDLE_MS);
   }
@@ -341,6 +355,9 @@ export function createSidebar(
   const release = () => {
     plan = undefined;
     idleUntil = 0;
+    keepSlots = false;
+    deferredCount = false;
+    savedAdd = undefined;
     pressed.clear();
     checkedHere.clear();
     checkedInPeek.clear();
@@ -386,7 +403,7 @@ export function createSidebar(
         if (now - sentAt < HOLD_SENT_MS) continue;
       }
       pressed.delete(key);
-      touch();
+      touch(true);
     }
     return pressed.size > 0;
   };
@@ -396,14 +413,17 @@ export function createSidebar(
    * on its way, or less than 5 s since the last of them ended.
    *
    * @param model - The model
+   * @param countChanged - Whether a block gained or lost rows
+   * @param addGrew - Whether the destination of a saved Add gained a row
    * @returns Whether it is
    */
-  const held = (model: Model) =>
-    pending(model) ||
-    pointerDown !== undefined ||
-    popovers > 0 ||
-    keyboardInside() ||
-    Date.now() < idleUntil;
+  const held = (model: Model, countChanged: boolean, addGrew: boolean) => {
+    if (pending(model) || pointerDown !== undefined || popovers > 0 || rowDrag.busy()) return true;
+    // The Add form returns focus to its button, which keeps its place in the block. Do not let
+    // that focus or the quiet window keep a newly saved item out of both the block and its peek.
+    if (keyboardInside() && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
+    return Date.now() < idleUntil && (!countChanged || keepSlots);
+  };
 
   /**
    * A reorder made here went out or settled: its list's block draws its undated rows in the order
@@ -683,16 +703,9 @@ export function createSidebar(
       return [...fillFloors(counts, floors, space.rows, space.over).rows];
     };
     // Every block cut short draws "+N more" under its rows, which the room has to hold too.
-    const rows = fillWithMore(counts, fit, measured.more);
-    const drawn = rows.reduce((sum, count) => sum + count, 0);
-    const cut = rows.filter((count, block) => count < counts[block]).length;
-    const spare =
-      measured.height -
-      blocks.length * measured.header -
-      statuses * measured.status -
-      drawn * rowPx -
-      cut * measured.more;
-    return showLoneRows(counts, rows, spare, rowPx, measured.more, floors);
+    return fillWithMore(counts, fit, rowPx).map((rows, at) =>
+      counts[at] - rows === 1 ? counts[at] : rows,
+    );
   };
 
   /**
@@ -711,12 +724,14 @@ export function createSidebar(
     const todos = session.todos();
     const growth = SIDEBAR_GROWTH[densityOf(todos)];
     const rowPx = one ? readings.row : readings.row2;
-    const rows = counts.reduce((sum, count) => sum + count, 0);
+    const rows = counts.reduce(
+      (sum, count, at) => sum + count + Number(count < blocks[at].rows.length),
+      0,
+    );
     const used =
       blocks.length * readings.header +
       rows * rowPx +
-      blocks.filter((block) => block.status).length * readings.status +
-      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
+      blocks.filter((block) => block.status).length * readings.status;
     return fitRoom(readings.height, used, blocks.length, rows, {
       row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
       head: growth.head,
@@ -765,7 +780,25 @@ export function createSidebar(
     }
     const shown = lists.map((list) => list.id).join('\n');
     if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
-    if (!plan || plan.provisional || !held(model)) {
+    const previous = plan;
+    const countChanged =
+      !!previous &&
+      (fresh.length !== previous.blocks.length ||
+        fresh.some(
+          (block, at) =>
+            block.key !== previous.blocks[at].key ||
+            block.rows.length !== previous.blocks[at].holds.length,
+        ));
+    const addGrew =
+      !!savedAdd &&
+      fresh.some(
+        (block, at) =>
+          block.key === savedAdd?.block &&
+          block.rows.length > (previous?.blocks[at]?.holds.length ?? 0),
+      );
+    if (!plan || plan.provisional || !held(model, countChanged, addGrew)) {
+      deferredCount = false;
+      if (addGrew) savedAdd = undefined;
       const counts = share(fresh, mode);
       const one = mode === 'lists' && !twoLine;
       const next = fitOf(fresh, counts, one);
@@ -805,6 +838,7 @@ export function createSidebar(
         }),
       };
     } else {
+      deferredCount = countChanged;
       for (const listId of resorts) plan = resort(plan, model, listId);
       if (peeking) plan = leaveUnderPeek(plan, model, fresh);
     }
@@ -887,7 +921,7 @@ export function createSidebar(
       }
     }
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
-    touch();
+    touch(true);
     host.requestUpdate();
   };
 
@@ -898,16 +932,31 @@ export function createSidebar(
    * @param anchor - What opened it
    */
   const openPopover = (inner: TodoPopoverSession, anchor: Element) => {
-    if (host.inert()) return;
+    if (host.inert()) {
+      inner.dispose();
+      return;
+    }
     popovers += 1;
-    host.openPopover(
-      whenEnded(inner, () => {
-        popovers -= 1;
-        touch();
-        host.requestUpdate();
-      }),
-      anchor,
-    );
+    let ended = false;
+    const endHold = () => {
+      if (ended) return;
+      ended = true;
+      popovers -= 1;
+      touch();
+      host.requestUpdate();
+    };
+    host.openPopover(whenEnded(inner, endHold), anchor);
+    return endHold;
+  };
+
+  /** A saved Add releases its own hold before the closing animation. */
+  const openAdd = (listId: string, anchor: Element) => {
+    savedAdd = undefined;
+    const inner = addSession(session, { listId, due: NO_DUE, seeded: false }, (add) => {
+      savedAdd = { anchor, block: `list:${add.listId}` };
+      endHold?.();
+    });
+    const endHold = openPopover(inner, anchor);
   };
 
   /**
@@ -952,7 +1001,7 @@ export function createSidebar(
           if (row && inFlight(row)) checkedHere.add(each);
         }
         checkedInPeek.clear();
-        touch();
+        touch(true);
         host.requestUpdate();
       },
     });
@@ -1017,6 +1066,7 @@ export function createSidebar(
     document.removeEventListener('pointerup', stopPointer, true);
     document.removeEventListener('pointercancel', stopPointer, true);
     touch();
+    retryCount();
     if (ev?.type === 'pointerup' && gesture && !host.inert() && !rowDrag.busy()) {
       const { x, y, side, from, to } = gesture;
       const across = -side * (ev.clientX - x);
@@ -1242,11 +1292,7 @@ export function createSidebar(
               type="button"
               class="todo-add-to"
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
-              @click=${(ev: Event) =>
-                openPopover(
-                  addSession(session, { listId: list.id, due: NO_DUE, seeded: false }),
-                  ev.currentTarget as Element,
-                )}
+              @click=${(ev: Event) => openAdd(list.id, ev.currentTarget as Element)}
             >
               ${svg(ICON_PLUS)}
             </button>`
@@ -1480,7 +1526,6 @@ export function createSidebar(
           </button>
         </div>
         <div class="todo-sb-status" data-measure="status">M</div>
-        <button type="button" class="todo-sb-more" data-measure="more">M</button>
       </div>
       ${repeat(
         dues,
@@ -1512,12 +1557,11 @@ export function createSidebar(
       size('[data-measure="row"]', 'block'),
       size('[data-measure="row2"]', 'block'),
       size('[data-measure="status"]', 'block'),
-      size('[data-measure="more"]', 'block'),
       size('[data-measure="room"]', 'inline'),
       sizes.get(surface)?.inline,
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [height, header, row, row2, status, more, roomPx, width] = values as number[];
+    const [height, header, row, row2, status, roomPx, width] = values as number[];
     const due = Math.max(
       0,
       ...[...surface.querySelectorAll('.todo-sb-due')].map(
@@ -1536,7 +1580,6 @@ export function createSidebar(
       row,
       row2,
       status,
-      more,
       room: roomPx,
       due,
       dueLong,
@@ -1674,6 +1717,8 @@ export function createSidebar(
         @focusout=${(ev: FocusEvent) => {
           touch();
           rowDrag.focusout(ev);
+          if (ev.target === savedAdd?.anchor) savedAdd = undefined;
+          retryCount();
         }}
         @focusin=${(ev: FocusEvent) => {
           const target = ev.target as HTMLElement;
@@ -1919,6 +1964,7 @@ export function createSidebar(
       motion.dispose();
       modeMotion?.cancel();
       clearTimeout(idle);
+      if (countFrame !== undefined) cancelAnimationFrame(countFrame);
       for (const timer of sentTimers) clearTimeout(timer);
       sentTimers.clear();
       cancelFrame?.();

@@ -2268,7 +2268,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-sb-one: max(24px, var(--todo-sb-row-height, 32px));
       --todo-sb-two-step: 6px;
       --todo-sb-status: 34px;
-      --todo-sb-more: 28px;
       --todo-sb-chevron: 16px;
       --todo-sb-add-icon: 18px;
       --todo-sb-check-inset: 2px;
@@ -2306,7 +2305,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb.todo-surface.density-compact {
         --todo-sb-tab-height: 44px;
         --todo-sb-head: 44px;
-        --todo-sb-more: 44px;
       }
     }
 
@@ -2698,32 +2696,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
-    /* "+N more" under a block cut short, in the secondary text's size, starting under the titles:
-       one line, as its probe measures it, and an emptied one held keeps that line's height
-       (::before). */
+    /* The button hugs its text; its margins complete the same pitch the item rows take. */
     .todo-sb-more {
+      --todo-sb-more-target: calc(1em * var(--todo-sb-meta-leading) + 4px);
+      --todo-sb-pitch: calc(var(--todo-sb-row) + var(--todo-sb-give-row, 0px));
       display: flex;
       align-items: center;
       box-sizing: border-box;
-      inline-size: 100%;
-      min-block-size: var(--todo-sb-more);
-      margin: 0;
-      padding-block: 0;
-      padding-inline: var(--todo-lead) 8px;
+      inline-size: max-content;
+      max-inline-size: calc(100% - var(--todo-lead) + 4px);
+      block-size: var(--todo-sb-more-target);
+      margin-block: calc((var(--todo-sb-pitch) - var(--todo-sb-more-target)) / 2);
+      margin-inline: calc(var(--todo-lead) - 4px) 0;
+      padding: 2px 4px;
       border: 0;
       border-radius: 8px;
       background: none;
       color: var(--todo-sb-meta-color, var(--secondary-text-color));
       font: inherit;
       font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
       text-align: start;
       white-space: nowrap;
       overflow: hidden;
-    }
-
-    .todo-sb-more:empty::before {
-      content: 'M';
-      visibility: hidden;
     }
 
     button.todo-sb-more {
@@ -2860,9 +2855,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        one a measurement made is drawn at once, as the fill's new rows are. */
     .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
     .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+    .todo-sb-ease .todo-sb-more,
     .todo-sb-ease .todo-rows > .todo-row,
     .todo-sb-ease .todo-rows > .todo-row > .todo-body {
-      transition-property: min-block-size, margin-block-end, padding-block-end;
+      transition-property: min-block-size, margin-block-start, margin-block-end, padding-block-end;
       transition-duration: 280ms;
       transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
     }
@@ -2870,6 +2866,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     @media (prefers-reduced-motion: reduce) {
       .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
       .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+      .todo-sb-ease .todo-sb-more,
       .todo-sb-ease .todo-rows > .todo-row,
       .todo-sb-ease .todo-rows > .todo-row > .todo-body {
         transition: none;

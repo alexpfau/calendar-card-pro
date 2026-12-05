@@ -340,10 +340,9 @@ the card's whole body.
 - **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
   header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
   Both modes share it max-min fairly, each list or Today section keeping at least
-  `todos.sidebar_min_rows` (`fillLists`) and each cut short taking a "+N more" line out of the room
-  (`fillWithMore`); where the minimums do not fit, it scrolls. A block a "+1 more" would cut by one
-  row draws that row instead where the room, or a row from a block that stays cut short, holds it
-  (`showLoneRows`).
+  `todos.sidebar_min_rows` (`fillLists`); where the minimums do not fit, it scrolls. Each cut
+  block counts "+N more" as one item row (`fillWithMore`), matching the mode's measured pitch.
+  A block cut short by just one item uses that same slot to show the item.
   Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
 - **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
   `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares
@@ -356,7 +355,10 @@ the card's whole body.
   formerly added to headers and feet, preserving the scroll extent on fractional measurements.
   The panel (`.todo-sb::before`) still reaches the foot.
   The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
-  same reading.
+  same reading. Item count changes reuse the existing reading and can replace the plan without
+  waiting out a tap's quiet window. An active interaction, or the quiet window after a check-off,
+  drag, or peek, still protects the slots. A successful sidebar Add releases its own hold before
+  the form's closing animation.
   A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
   reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
   first sidebar takes its reading before its first frame is painted: at once where it is laid out,
