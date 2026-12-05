@@ -8,7 +8,9 @@
  * card, an own compact budget, an own allowlist and an unreadable pattern (refused by words,
  * allowed by type); the blocklist merge; the Match Against lock; the two parts in the entry's place,
  * All-Day first, with their labels and colors; one undo step; and the preview the card is shown on
- * the way, which Cancel and Escape take back.
+ * the way, which Cancel and Escape take back. Mounted alone, the editor finds no preview beside it
+ * and sends each preview to Home Assistant; beside the card's preview it draws them on the card
+ * and writes nothing until Split (`editor-preview-host.test.ts`).
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
