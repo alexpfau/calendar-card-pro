@@ -6,9 +6,8 @@
  * Assistant and its dialog manager are fakes; every name is invented.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
 import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
