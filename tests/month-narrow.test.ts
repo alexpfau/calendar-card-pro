@@ -2573,7 +2573,9 @@ describe('the selected day’s mark in a narrow month', () => {
   const shape = (element: Element, squircle: boolean) => {
     const won: Record<string, { rank: [number, number]; value: string }> = {};
     for (const d of declarations(cardStyles.cssText)) {
-      if (!(SHAPE as readonly string[]).includes(d.property)) continue;
+      // Every corner property, longhands included, so one that squares a single corner is seen.
+      const corner = /radius|corner/.test(d.property);
+      if (!(SHAPE as readonly string[]).includes(d.property) && !corner) continue;
       const atRules = d.at.join('|');
       if (atRules !== '' && !(squircle && atRules === SQUIRCLE)) continue;
       for (const selector of d.selectors) {
@@ -2584,7 +2586,11 @@ describe('the selected day’s mark in a narrow month', () => {
           won[d.property] = { rank, value: d.value };
       }
     }
-    return Object.fromEntries(SHAPE.map((p) => [p, won[p]?.value ?? INITIAL[p]]));
+    const longhands = Object.keys(won).filter((p) => !(SHAPE as readonly string[]).includes(p));
+    return {
+      ...Object.fromEntries(SHAPE.map((p) => [p, won[p]?.value ?? INITIAL[p]])),
+      ...Object.fromEntries(longhands.map((p) => [p, won[p].value])),
+    };
   };
 
   const numberBox = (card: CardUnderTest, date: number) =>
@@ -2623,6 +2629,13 @@ describe('the selected day’s mark in a narrow month', () => {
     expect({ squircle: shape(mark, true), round: shape(mark, false) }).toEqual(tileShape);
     // The control: a day neither selected nor today draws nothing, and keeps the plain corner.
     expect(shape(numberBox(card, 11), true)['corner-shape']).toBe('round');
+    // A month's 1st, whose box widens to name its month, keeps the two marks one shape too.
+    mark.classList.add('month-first');
+    numberBox(card, 18).classList.add('month-first');
+    for (const squircle of [true, false]) {
+      expect(shape(mark, squircle)).toEqual(shape(numberBox(card, 18), squircle));
+      expect(shape(mark, squircle).width).toBe('auto');
+    }
   });
 
   it('marks today selected without the tile in that shape too', async () => {
