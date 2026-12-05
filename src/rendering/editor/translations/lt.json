@@ -994,7 +994,7 @@
   "todos.sidebar_min_rows.helper": "Režimu „Sąrašai“ kiekvienas sąrašas, o režimu „Šiandien“ kiekviena skiltis turi bent tiek eilučių, ir tik tada šoninę juostą galima slinkti.",
   "todos.sidebar_min_rows.aliases": "eilutės, elementai sąraše, kiek",
   "todos.view_in": "Kur siūloma",
-  "todos.view_in.helper": "Pasirinkus „Tik visu dydžiu“, rodinys „Užduotys“ ir „Užduotys“ perjungiklyje rodomi tik atidarius kortelę visu dydžiu.",
+  "todos.view_in.helper": "Pasirinkus „Tik visu dydžiu“, rodinys „Užduotys“ ir „Užduotys“ perjungiklyje rodomi tik atidarius kortelę visu dydžiu. Pati kortelė tada rodo užduotis jų dienomis ir šoninėje juostoje.",
   "todos.view_in.option.card.label": "Kortelėje ir visu dydžiu",
   "todos.view_in.option.full_size.label": "Tik visu dydžiu",
   "todos.view_in.aliases": "maža kortelė, kompaktiška kortelė, perdanga, overlay, užduočių įrašas",

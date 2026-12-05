@@ -1012,7 +1012,7 @@
   "todos.sidebar_todo_color.helper": "Avatud ülesanded külgribal. Tehtud ülesanded jäävad tuhmistatud värvi.",
   "todos.sidebar_secondary_font_size": "Lisateksti fondi suurus",
   "todos.sidebar_secondary_color": "Lisateksti värv",
-  "todos.sidebar_secondary_color.helper": "Sama tekst. Tähtaja ületamist tähistav tekst ja vastavad arvud jäävad senist värvi.",
+  "todos.sidebar_secondary_color.helper": "Sama tekst. Tähtaja ületamist tähistav tekst ja vastavad arvud jäävad üle tähtaja värvi.",
   "todos.sidebar_row_height": "Rea kõrgus",
   "todos.sidebar_row_height.helper": "Iga üherealine rida külgribal, mida saab tervenisti puudutada ülesande tehtuks märkimiseks, vähemalt 24 px. Read jäävad sellisteks, olgu ruumi kui palju tahes; pealkirjad ja vahed sobituvad ikka ruumiga.",
   "todos.sidebar_row_height.aliases": "puuteala, puudutusala, rea suurus",

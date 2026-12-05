@@ -11,7 +11,7 @@
   },
   "overdueShowMore": {
     "one": "Mostra {count} altra in ritardo",
-    "other": "Mostra altri {count} in ritardo"
+    "other": "Mostra altre {count} in ritardo"
   },
   "overdueShowLess": "Mostra meno",
   "todoCount": {
@@ -22,7 +22,7 @@
   "time": "Ora",
   "readOnly": "Sola lettura",
   "addOnly": "Solo aggiunta",
-  "completed": "Completata",
+  "completed": "Completato",
   "open": "Da fare",
   "noStatus": "Nessuno stato",
   "addToList": "Aggiungi a {list}",
