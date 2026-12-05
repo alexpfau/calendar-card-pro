@@ -96,20 +96,27 @@ describe('timed spans across a clock change', () => {
 });
 
 describe('times given back after all day, across a clock change', () => {
-  it('keeps the later instance of a repeated hour when the dates were not moved', () => {
-    const fall = clockChanges().find(
-      (date) =>
-        new Date(2026, date.getMonth(), date.getDate() + 1).getTime() - date.getTime() > 86_400_000,
-    )!;
-    let end = new Date(fall);
-    while (end.getTimezoneOffset() === fall.getTimezoneOffset()) {
-      end = new Date(end.getTime() + 60_000);
-    }
-    const start = new Date(end.getTime() + 15 * 60_000);
-    end = new Date(end.getTime() + 45 * 60_000);
-    const before = { allDay: false, start, end };
-    expect(restoreTimes(setAllDay(before, true, 0), before)).toEqual(before);
-  });
+  it.each([
+    ['before the repeated hour', -105],
+    ['in the second instance of the repeated hour', 15],
+  ])(
+    'keeps the later end time for an event starting %s when the dates were not moved',
+    (_, startMinutes) => {
+      const fall = clockChanges().find(
+        (date) =>
+          new Date(2026, date.getMonth(), date.getDate() + 1).getTime() - date.getTime() >
+          86_400_000,
+      )!;
+      let end = new Date(fall);
+      while (end.getTimezoneOffset() === fall.getTimezoneOffset()) {
+        end = new Date(end.getTime() + 60_000);
+      }
+      const start = new Date(end.getTime() + startMinutes * 60_000);
+      end = new Date(end.getTime() + 45 * 60_000);
+      const before = { allDay: false, start, end };
+      expect(restoreTimes(setAllDay(before, true, 0), before)).toEqual(before);
+    },
+  );
 
   it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Atlantic/Azores')(
     'does not count a day with no midnight when a timed event ends at its first instant',

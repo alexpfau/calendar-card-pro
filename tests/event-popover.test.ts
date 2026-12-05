@@ -1224,6 +1224,30 @@ describe('links', () => {
 });
 
 describe('the map', () => {
+  it('does not add a pin when focusing an unchanged location with a text replacement', async () => {
+    const storedLocation = 'Riverside Pool, Main St 12';
+    const { el, root } = await open(
+      { entry: { ...SWIM, location: storedLocation } },
+      { states: POOL_ZONE },
+    );
+    const location = root.querySelector<HTMLInputElement>('.with-pin input')!;
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('focus'));
+    await el.updateComplete;
+    expect(location.value).toBe(storedLocation);
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.map-link')).not.toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+  });
+
   it('does not show the original map after the location changes in the draft', async () => {
     const { el, root, type } = await open({}, { states: POOL_ZONE });
     await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
@@ -2291,15 +2315,19 @@ describe('moving to another calendar', () => {
   });
 
   it('offers nothing more to write once it is in both calendars, after the delete failed', async () => {
-    const { el, root, writes, updated, closed } = await open(
+    const { el, root, writes, updated, closed, type } = await open(
       { calendars: [BEN, ANNA] },
       {
+        states: POOL_ZONE,
         write: async (message) =>
           message.type === 'calendar/event/delete'
             ? Promise.reject({ message: 'Not found' })
             : undefined,
       },
     );
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    await type('.with-pin input', 'Community Center');
+    root.querySelector('.with-pin input')!.dispatchEvent(new Event('blur'));
     await pick(root, el, 'calendar.anna');
     save(el);
     await vi.waitFor(() =>
@@ -2308,6 +2336,10 @@ describe('moving to another calendar', () => {
     expect(updated.mock.calls).toEqual([['calendar.anna']]);
     expect(root.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(root.querySelector('.foot')).toBeNull();
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')?.getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Community%20Center',
+    );
 
     expect(save(el)).toBe(true);
     expect(writes().map((w) => w.type)).toEqual(['calendar/event/create', 'calendar/event/delete']);

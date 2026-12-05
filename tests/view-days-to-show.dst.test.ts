@@ -210,6 +210,7 @@ describe('a view drawing fewer days than the card loads', () => {
       expect(drawn(EventUtils.groupEventsByDay([last, next], config, true, 'en', 'list'))).toEqual([
         ['Last minute', '2026-03-29'],
       ]);
+      expect(drawn(EventUtils.groupEventsByDay([next], config, true, 'en', 'list'))).toEqual([]);
     },
   );
 });
