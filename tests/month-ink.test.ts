@@ -75,16 +75,9 @@ describe('Month’s dimmed dates and times (RV3 20)', () => {
     }
   });
 
-  it('keeps today’s filled tile whole among another month’s days', () => {
-    expect(
-      value('.month-day.other-month.today + .month-date:has(> .day.today-tile)', 'opacity'),
-    ).toBe('1');
-    expect(
-      value(
-        '.month-narrow .month-day.other-month.today > .month-date:has(> .day.today-tile)',
-        'opacity',
-      ),
-    ).toBe('1');
+  it('keeps today whole among another month’s days, its filled tile with it', () => {
+    expect(value('.month-day.other-month.today + .month-date', 'opacity')).toBe('1');
+    expect(value('.month-narrow .month-day.other-month.today > .month-date', 'opacity')).toBe('1');
   });
 
   it('fades a time in a color the card sets as the title, by writing that on the wide month', () => {

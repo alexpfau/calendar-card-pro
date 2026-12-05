@@ -10208,10 +10208,10 @@ export const cardStyles = css`
     opacity: 0.6;
   }
 
-  /* Today's tile is a fill with its own ink, measured whole (Month's two filled tiles, below), so
-     where today falls among another month's days it is not faded with them: at 60% its digits read
-     2.5:1 on the light card. Where the browser has no :has(), it fades as before. */
-  .month-day.other-month.today + .month-date:has(> .day.today-tile) {
+  /* Today is not faded among another month's days. Its tile is a fill with its own ink, measured
+     whole (Month's two filled tiles, below), and at 60% its digits read 2.5:1 on the light card;
+     without the tile, today's number is still the day the card is about. */
+  .month-day.other-month.today + .month-date {
     opacity: 1;
   }
 
@@ -10634,7 +10634,7 @@ export const cardStyles = css`
     opacity: 0.6;
   }
 
-  .month-narrow .month-day.other-month.today > .month-date:has(> .day.today-tile) {
+  .month-narrow .month-day.other-month.today > .month-date {
     opacity: 1;
   }
 
