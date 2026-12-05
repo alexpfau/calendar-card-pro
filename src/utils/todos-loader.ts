@@ -26,7 +26,7 @@ import { monthHeading } from './paging';
 import { foldText } from './search';
 import { arriveFrom, switchSide } from './switch-motion';
 import { languageMark } from './text-direction';
-import { VERSION } from '../config/constants';
+import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
@@ -132,6 +132,11 @@ const cardKit = (): TodoKit => ({
   menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
   arriveFrom,
   switchSide,
+  swipe: {
+    distance: UI.SWIPE_MIN_DISTANCE,
+    ratio: UI.SWIPE_MIN_SLOPE_RATIO,
+    edge: UI.SWIPE_EDGE_GUARD,
+  },
   languageMark,
   translations: getTranslations,
   todoLanguage: todoLanguageTable,

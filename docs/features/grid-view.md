@@ -868,9 +868,9 @@ time_grid:
   - `list`, the default, switches to the list layout.
   - `cramp` keeps the grid and lets the columns become narrower than `min_day_width`. At extreme
     widths each day keeps a `2rem` floor and the grid scrolls sideways rather than collapsing
-    days to nothing; the axis and day gaps keep their sizes. On a touch screen a swipe across a
-    crammed grid scrolls rather than [paging](/features/header-toolbar#paging-through-dates);
-    the arrows still page.
+    days to nothing; the axis and day gaps keep their sizes. A touch swipe scrolls the days, and
+    a fresh swipe past a settled scroll edge [turns the page](/features/header-toolbar#paging-through-dates).
+    The arrows still page.
 - The days that stay always include today, and they move on at midnight.
 - Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
   it, so the grid may show fewer of them there. Where it would switch to the list layout or cram

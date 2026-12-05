@@ -114,6 +114,8 @@ export interface RowDrag {
   reorderable(list: ListModel, row: RowModel): boolean;
   /** Whether a pointer holds a row lifted, or the keyboard holds one. */
   busy(): boolean;
+  /** Refuses the click from a gesture the surface just handled. */
+  swallowClick(): void;
   /** What a drop that did not land says, until the next press. */
   notice(): string | undefined;
   /** Says nothing more about a drop. */
@@ -835,6 +837,7 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     drawKey: (key) => aliases.get(key) ?? key,
     reorderable,
     busy: () => dragging || !!grab,
+    swallowClick: () => drag?.swallow(),
     notice: () => notice,
     clearNotice: () => {
       if (notice === undefined) return;

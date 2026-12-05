@@ -472,6 +472,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
 - Switching between Today and Lists slides the new sidebar content, headings included, in from the
   side of the tab you chose. The tabs stay put. Nothing moves when the system
   asks for less motion or when you open a to-do from a search result.
+- On a touchscreen, swipe sideways across the sidebar to switch modes. Swipe up or down to scroll
+  the list, or hold a to-do in Lists mode before dragging it.
 - Its top is level with the top of the calendar beside it, its Today and Lists tabs first, and
   its first list, or Today's first section, just under them. Its shaded panel always runs on to
   the bottom of the card.

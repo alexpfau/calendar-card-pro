@@ -2412,6 +2412,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       scrollbar-gutter: stable;
     }
 
+    .todo-sb.swipe-modes,
+    .todo-sb.swipe-modes .todo-sb-scroll {
+      touch-action: pan-y;
+      touch-action: pan-y pinch-zoom;
+    }
+
     .todo-sb.unmeasured .todo-sb-block,
     .todo-sb.unmeasured .todo-sb-hidden {
       visibility: hidden;

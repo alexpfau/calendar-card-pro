@@ -36,7 +36,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 38;
+export const KIT_VERSION = 40;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -70,6 +70,8 @@ export interface TodoKit {
   /** The calendar switcher's motion and direction, shared with the sidebar. */
   readonly arriveFrom: typeof arriveFrom;
   readonly switchSide: typeof switchSide;
+  /** The calendar pager's touch thresholds, also used to switch sidebar modes. */
+  readonly swipe: { readonly distance: number; readonly ratio: number; readonly edge: number };
   /**
    * The mark the card's own text is drawn between where the dashboard runs the other way
    * (`utils/text-direction.ts` › `languageMark`).

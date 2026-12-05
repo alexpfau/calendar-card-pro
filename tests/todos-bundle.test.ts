@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
-import { VERSION } from '../src/config/constants';
+import { UI, VERSION } from '../src/config/constants';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -49,6 +49,11 @@ const kit = (): TodoKit => ({
   menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
   arriveFrom,
   switchSide,
+  swipe: {
+    distance: UI.SWIPE_MIN_DISTANCE,
+    ratio: UI.SWIPE_MIN_SLOPE_RATIO,
+    edge: UI.SWIPE_EDGE_GUARD,
+  },
   languageMark: () => '',
   translations: () => ({}) as never,
   todoLanguage: () => undefined,
@@ -109,6 +114,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   37: ['684a1f5918d364e0'],
   // Contents arrive as one block, without an outgoing copy (backlog item 704).
   38: ['b78b4a6e80e12820'],
+  // The sidebar uses the calendar pager's touch thresholds (backlog item 710).
+  40: ['00711062f1235f8f'],
 };
 
 describe('the kit version', () => {
