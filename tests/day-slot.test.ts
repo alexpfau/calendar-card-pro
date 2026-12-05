@@ -174,6 +174,10 @@ describe('nearestDayAt', () => {
       left: 15,
       right: 200,
     });
+    // Scaled to 80%, as a full-size card is while it opens: the scrollport in the viewport.
+    const scaled = scrollport({ left: 0, width: 200 }, 0, 250);
+    Object.defineProperty(scaled, 'offsetWidth', { value: 250 });
+    expect(Activation.daysInView(scaled, null)).toEqual({ left: 0, right: 200 });
     // Not laid out: nothing to clip by.
     expect(Activation.daysInView(scrollport({ left: 0, width: 0 }, 0, 0), axis)).toBeUndefined();
   });

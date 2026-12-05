@@ -973,6 +973,8 @@ class CalendarCardPro extends LitElement {
    * running `hold_action` (`_startDraft`).
    */
   private _pointerDraftFrom: GridDraft.DraftAnchor | null = null;
+  /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
+  private _dragScrollLeft: number | null = null;
   /** The new event the active press is drawing, if any; see `_startDraft`. */
   private _draft: {
     readonly anchor: GridDraft.DraftAnchor;
@@ -9428,6 +9430,7 @@ class CalendarCardPro extends LitElement {
     if (!anchor || this._draft) return;
     this._dropNew();
     this._draft = { anchor, moved: false, under: this._pointerDayHit?.element ?? null };
+    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
     this._newShown = {
       times: anchor.allDay
         ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
@@ -10181,6 +10184,7 @@ class CalendarCardPro extends LitElement {
     if (!move || move.started || this._draft) return;
     this._dropNew();
     move.started = true;
+    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
     this._washDay(undefined);
     if (this._holdIndicator) {
       Feedback.removeHoldIndicator(this._holdIndicator);
@@ -10210,10 +10214,21 @@ class CalendarCardPro extends LitElement {
    * @returns The viewport span, or undefined without an events area
    */
   private _gridDaysInView(): { left: number; right: number } | undefined {
+    const area = this._daysArea();
+    this._dragScrollLeft = area?.scrollLeft ?? null;
     return Activation.daysInView(
-      this.renderRoot.querySelector('.content-container'),
+      area,
       this.renderRoot.querySelector('.grid-container > .grid-axis'),
     );
+  }
+
+  /**
+   * The events area, which scrolls a crammed grid's days sideways.
+   *
+   * @returns The area, or null before it is drawn
+   */
+  private _daysArea(): Element | null {
+    return this.renderRoot.querySelector('.content-container');
   }
 
   /**
@@ -10798,9 +10813,13 @@ class CalendarCardPro extends LitElement {
     };
     const actions = this._cardActions(this._pointerAddContext, origin);
     let ranOffEvents = false;
-    // Where the pointer is let go, read again: the days may have scrolled since its last move.
-    if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
-    else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
+    // The days scrolled since the drag last placed its day: read it again where it is let go.
+    const scrolled = this._dragScrollLeft;
+    this._dragScrollLeft = null;
+    if (scrolled !== null && (this._daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
+      if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
+      else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
+    }
     const move = this._move?.started && this._draftStillShown() ? this._move : null;
     const moved = move ? this._newShown : null;
     const draft = this._draftStillShown() ? this._draft : null;

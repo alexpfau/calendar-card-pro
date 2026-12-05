@@ -607,10 +607,14 @@ export function daysInView(
   area: Element | null,
   axis: Element | null,
 ): { left: number; right: number } | undefined {
-  // Its scrollport: inside its borders, and short of a vertical scrollbar that takes room.
+  // Its scrollport: inside its borders, and short of a vertical scrollbar that takes room. Those
+  // are measured unscaled, and the box in the viewport, where a full-size card opening is scaled.
   if (!area || !(area.clientWidth > 0)) return undefined;
-  let left = area.getBoundingClientRect().left + area.clientLeft;
-  let right = left + area.clientWidth;
+  const box = area.getBoundingClientRect();
+  const width = (area as HTMLElement).offsetWidth;
+  const scale = width > 0 ? box.width / width : 1;
+  let left = box.left + area.clientLeft * scale;
+  let right = left + area.clientWidth * scale;
   const hours = axis?.getBoundingClientRect();
   if (hours && hours.right > hours.left) {
     // Pinned at the area's start: its left edge in a left-to-right card, its right in a

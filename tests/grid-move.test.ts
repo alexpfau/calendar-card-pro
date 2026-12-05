@@ -165,17 +165,24 @@ const origin = (card: Card, title: string) =>
  * A crammed grid's events area, 250 px wide, scrolling its days under an hour axis pinned 50 px
  * wide at its start (backlog item 663).
  */
-function pinAxis(card: Card) {
+function pinAxis(card: Card): { scrollTo(left: number): void } {
   const area = card.shadowRoot!.querySelector('.content-container')!;
   placeAt(area, { left: 0, top: 0, width: 250, height: 1000 });
   Object.defineProperty(area, 'clientLeft', { configurable: true, value: 0 });
   Object.defineProperty(area, 'clientWidth', { configurable: true, value: 250 });
+  let scrollLeft = 0;
+  Object.defineProperty(area, 'scrollLeft', { configurable: true, get: () => scrollLeft });
   placeAt(card.shadowRoot!.querySelector('.grid-container > .grid-axis')!, {
     left: 0,
     top: 80,
     width: 50,
     height: 900,
   });
+  return {
+    scrollTo: (left) => {
+      scrollLeft = left;
+    },
+  };
 }
 
 function placeAt(
@@ -510,7 +517,7 @@ describe('moving an event in a grid by drag', () => {
 
   it('reads the day again where it is let go, after the days scrolled under it', async () => {
     const { card, writes } = await mount(DETAILS, [DENTIST, LUNCH]);
-    pinAxis(card);
+    const area = pinAxis(card);
     // Unscrolled: June 17 in view beside the axis, June 18 after it.
     const place = (offset: number) => {
       for (const [index, body] of bodies(card).entries()) {
@@ -524,6 +531,7 @@ describe('moving an event in a grid by drag', () => {
     pointer(lunch, 'pointermove', 100, Y(15, 30));
     expect(drawn(card)).toEqual([bodies(card)[0]]);
     // Scrolled while held: June 17 goes under the axis, June 18 under the pointer.
+    area.scrollTo(100);
     place(-50);
     pointer(lunch, 'pointerup', 100, Y(15, 30));
     await settle();
@@ -533,6 +541,35 @@ describe('moving an event in a grid by drag', () => {
         event: expect.objectContaining({
           dtstart: '2026-06-18T15:00:00Z',
           dtend: '2026-06-18T16:00:00Z',
+        }),
+      }),
+    ]);
+  });
+
+  it('keeps the day the last move placed where nothing scrolled before the release', async () => {
+    const { card, writes } = await mount(DETAILS, [DENTIST, LUNCH]);
+    pinAxis(card);
+    const place = (offset: number) => {
+      for (const [index, body] of bodies(card).entries()) {
+        placeAt(body, { left: offset + index * 100, top: 80, width: 100, height: 900 });
+      }
+    };
+    place(50);
+    const lunch = block(card, 'Lunch');
+    pointer(lunch, 'pointerdown', 200, Y(12, 30));
+    pointer(lunch, 'pointermove', 200, Y(12, 50));
+    pointer(lunch, 'pointermove', 100, Y(15, 30));
+    // The boxes read differently at the release, the area unscrolled: the drop is where it was
+    // drawn, on June 17, not read again.
+    place(-50);
+    pointer(lunch, 'pointerup', 100, Y(15, 30));
+    await settle();
+    expect(writes()).toEqual([
+      expect.objectContaining({
+        uid: 'uid-lunch',
+        event: expect.objectContaining({
+          dtstart: '2026-06-17T15:00:00Z',
+          dtend: '2026-06-17T16:00:00Z',
         }),
       }),
     ]);
