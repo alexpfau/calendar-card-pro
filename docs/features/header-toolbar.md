@@ -227,9 +227,11 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   close to today as the range allows, or from the first day of a page the
   [date navigation](#paging-through-dates) has moved to. Month always draws six whole weeks; see
   [Month View](/features/month-view).
-- **A layout too narrow to draw stays picked.** The switcher still marks it, and draws it once the
-  card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable at
-  any width.
+- **A layout too narrow to draw stays picked.** Where the card draws a list in its place, the
+  switcher marks List, so it always marks what you see, and the layout you picked comes back once
+  the card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable
+  at any width; pressing List there makes List your pick. A switcher that does not offer List
+  keeps marking the layout picked.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
 - **The new layout fades in,** as the To-dos view does, and so does what the

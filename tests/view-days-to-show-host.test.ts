@@ -339,7 +339,9 @@ describe('days_to_show per view', () => {
     expect(card.effectiveView).toBe('column');
     expect(drawnDays(card)).toBe(5);
 
-    await measure(card, 300);
+    // Narrower than one column: a card already drawing columns keeps one down to 156px, half a
+    // band under the 172px a single day needs (backlog item 663).
+    await measure(card, 150);
     expect(card.effectiveView).toBe('list');
     expect(drawnDays(card)).toBe(14);
     expect(range(card)).toBe(`Jun 15${TO}28`);

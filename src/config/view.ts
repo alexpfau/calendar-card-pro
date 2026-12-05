@@ -941,16 +941,17 @@ export const COLUMN_DEFAULTS = {
 
 /**
  * The fewest day columns Columns sheds to while `min_days_to_show` is unset and the card pages:
- * two. One column is a single day, which the list draws better, with every day, so below two the
- * card falls back to it. Never more than the layout's own `days_to_show`. A card without the date
- * navigation keeps every day or falls back to the list instead, since nothing would reach a day it
- * shed (`resolveMinDaysToShow`).
+ * one, as Grid's. A card that pages keeps the layout its switcher marks down to a single day
+ * rather than turning into a list, so a phone too narrow for two days with lanes shows one day
+ * with a row per calendar (backlog item 663). Never more than the layout's own `days_to_show`. A
+ * card without the date navigation keeps every day or falls back to the list instead, since
+ * nothing would reach a day it shed (`resolveMinDaysToShow`).
  *
  * Not in {@link COLUMN_DEFAULTS}, because it is not the default everywhere: under
  * `min_days_fallback: cramp` an unset floor is every day, so "keep the columns, narrower" keeps
  * them all (`resolveMinDaysToShow`). `check:docs` reads the number from this line.
  */
-export const COLUMN_MIN_DAYS_DEFAULT = 2;
+export const COLUMN_MIN_DAYS_DEFAULT = 1;
 
 /**
  * Defaults for grid-only options.
@@ -1048,8 +1049,8 @@ export const TIME_GRID_DEFAULTS = {
   min_day_width: 100,
 
   // A one-column grid is a useful day view with a now line, so grid sheds columns down to
-  // one by default. Column view stops at two (`COLUMN_MIN_DAYS_DEFAULT`), because one text
-  // column is a single day, which the list draws better.
+  // one by default, with or without the date navigation. Column view sheds to one too, but only
+  // where the card pages (`COLUMN_MIN_DAYS_DEFAULT`).
   min_days_to_show: 1,
 
   // Preserves the wholesale fallback unless a user explicitly opts into cramping.

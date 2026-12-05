@@ -756,7 +756,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // --- Columns' fit ---------------------------------------------------------
   'column.min_day_width': 'Minimum Day Width',
   'column.min_days_to_show': 'Down To',
-  'column.min_days_to_show.helper': 'The fewest days side by side; 2 while unset.',
+  'column.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'column.min_days_fallback': 'Below That',
   'column.min_days_fallback.option.list.label': 'Fall back to a list',
   'column.min_days_fallback.option.cramp.label': 'Keep the columns, narrower',
@@ -1721,7 +1721,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'heading.todos_changing': 'Changing To-dos',
   'todos.sidebar': 'Sidebar',
   'todos.sidebar.helper':
-    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
+    'Beside the calendar, and as the To-dos view’s list rail, where the card is wide enough. Automatic opens it, except on Month cards under about 1,000 px and beside Columns or Grid where fewer than three days would stay; choose Open to show it there too. It starts this way with or without a toolbar; the toolbar’s sidebar button lets each viewer change it, and their device remembers.',
   'todos.sidebar.option.auto.label': 'Automatic',
   'todos.sidebar.option.open.label': 'Open',
   'todos.sidebar.option.closed.label': 'Closed',

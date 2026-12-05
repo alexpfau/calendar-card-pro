@@ -227,8 +227,9 @@ export interface ViewSwitcher {
   /** Every view, in the switcher's order. */
   views: ReadonlyArray<ViewOption>;
   /**
-   * The entry marked as current: the layout asked for, which a narrow card may draw as a list, or
-   * To-dos while that view shows.
+   * The entry marked as current: the layout drawn, which is List where a narrow card draws the
+   * list in place of the layout asked for and the switcher offers List, or To-dos while that view
+   * shows.
    */
   selected: Types.SwitcherEntry;
   /**
@@ -1126,8 +1127,9 @@ function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
  *
  * Native buttons in a group, each a toggle with `aria-pressed`, so every segment is its own
  * tab stop and Enter and Space work without any key handling of ours. Every view stays
- * pressable at any width: one the card is too narrow for is drawn as a list while it stays
- * marked, so the bar keeps its shape as a tablet turns and never strands a view.
+ * pressable at any width, so the bar keeps its shape as a tablet turns and never strands a view;
+ * the one raised is the one drawn, List where the list stands in for a layout the card is too
+ * narrow for.
  *
  * Each view is its word, which says what a pictogram cannot, wherever the card is wide enough for
  * all three; narrower, each is its pictogram, named by its word for assistive technology and as

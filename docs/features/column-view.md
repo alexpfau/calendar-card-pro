@@ -21,19 +21,20 @@ row under **Layouts** chooses the layout the card opens with. Select the **Colum
 edit column view's own values, including its column-only options, without changing the card.
 
 Column view is responsive by design. On a card too narrow for every configured day, one with the
-toolbar's date navigation draws fewer columns, down to two, keeping today, and pages to the rest;
+toolbar's date navigation draws fewer columns, down to one, keeping today, and pages to the rest;
 a card without it keeps every day as columns or falls back to the list layout. See
 [Showing Fewer Columns on Narrow Cards](#showing-fewer-columns-on-narrow-cards).
 
 On a card with [to-do lists](/features/todos#on-calendar-days), each column holds the day's dated
 to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns fit
 the room left beside it as they fit a narrower card, so they may show fewer days; where they would
-fall back to the list layout or cram their days, the sidebar stays out.
+fall back to the list layout or cram their days, the sidebar stays out, and its Automatic setting
+opens it only where three days stay beside it.
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 
 A card too narrow for all its days drops columns one at a time, down to `min_days_to_show`, so a
-week stays side by side on a tablet and still reads as columns on a phone. Unset, that is two on a
+week stays side by side on a tablet and still reads as columns on a phone. Unset, that is one on a
 card with the toolbar's [date navigation](/features/header-toolbar#paging-through-dates), whose
 arrows and swipe page to the days dropped, and every day on a card without it, which therefore
 keeps its days or turns into a list.
@@ -59,12 +60,13 @@ narrows, and only falls back to the list layout once even three columns will not
 days shown to keep every day: the card then draws all of them as columns, or as a list where they
 do not fit.
 
-::: warning Changed in v6
-Before v6, a card without `min_days_to_show` kept every day as columns, or turned into a list.
-Now a card with the toolbar's date navigation drops columns down to two first; a card without it
-behaves as before. To keep the old behavior with date navigation, set `column.min_days_to_show`
-to your `days_to_show`. See
-[What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-on-an-existing-card).
+::: warning Changed in v7
+v6 dropped columns down to two, then drew a list, so a card with
+[lanes](#a-row-per-calendar) turned into a list on a phone. v7 drops them down to one, so that
+card shows today with a row per calendar. To keep v6's two, set `column.min_days_to_show: 2`; to
+keep every day or draw a list, as before v6, set it to your `days_to_show`. A card without date
+navigation behaves as before. See
+[Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
 :::
 
 The columns that stay always include today. They start at today and run forward, reaching

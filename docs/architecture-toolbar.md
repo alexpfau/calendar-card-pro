@@ -124,10 +124,11 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   configuration, so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
   never deleted on edit, since no card learns which configuration it replaced.
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
-  requested view marked (`requestedView`), not the effective one: a pick the card is too narrow
-  for draws the list while its own segment stays marked, so a switcher never strands a layout and
-  a phone always has the way back from Month. Reset counts a held pick whatever it draws
-  (`_viewChoiceShows`).
+  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
+  is marked, so the bar never says one layout over another (backlog item 663). The pick is held
+  (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
+  always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
+  else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
 - **A pick fades in.** A pick that draws another layout fades the days in as a switch to the
   To-dos view fades its body (`_fadeInLayout`, `_syncLayoutFade`): rising `UI.LAYOUT_FADE_RISE`
   from `UI.ARRIVAL_OPACITY` over `TIMING.LAYOUT_FADE`, numbers `tests/todo-motion.test.ts` holds

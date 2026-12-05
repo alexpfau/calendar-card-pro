@@ -121,23 +121,23 @@ describe.each(LAYOUTS)('When Too Narrow on %s', (view, blockKey) => {
     expect(stored('fewer')).toEqual({});
     // Custom sheds to the layout's own floor, a day short of the days at most, then narrower.
     // Grid's is its default, which the stored block leaves out; Columns' default under cramp is
-    // every day, so its two is written.
+    // every day, so its one is written.
     expect(stored('custom')).toEqual(
       SHEDS_UNSET[view]
         ? { min_days_fallback: 'cramp' }
-        : { min_days_fallback: 'cramp', min_days_to_show: 2 },
+        : { min_days_fallback: 'cramp', min_days_to_show: 1 },
     );
     expect(shown(pick(card(view), view, 'custom'), view)).toBe('custom');
   });
 
   it('starts Custom at the layout’s own floor whether or not the card pages', () => {
     // Columns' unset floor is every day on a card that does not page, which is no floor to
-    // start Custom from; it starts at the two it sheds to where the card does.
+    // start Custom from; it starts at the one it sheds to where the card does.
     const week = buildConfig({ view, days_to_show: 7 });
     expect(toStoredConfig(pick(week, view, 'custom'))[blockKey]).toEqual(
       SHEDS_UNSET[view]
         ? { min_days_fallback: 'cramp' }
-        : { min_days_fallback: 'cramp', min_days_to_show: 2 },
+        : { min_days_fallback: 'cramp', min_days_to_show: 1 },
     );
   });
 

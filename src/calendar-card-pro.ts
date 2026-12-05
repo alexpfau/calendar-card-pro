@@ -4069,6 +4069,7 @@ class CalendarCardPro extends LitElement {
       widthPx,
       choice ? this._storedSidebar : undefined,
       this._sidebarDecided ? this._sidebarShown : true,
+      (calendarPx) => this._layoutRoomy(view, calendarPx),
     );
     this._sidebarDecided = true;
     return before !== `${this._docked}${this._sidebarShown}`;
@@ -4104,6 +4105,34 @@ class CalendarCardPro extends LitElement {
     const docked = fit(calendarPx);
     return (
       docked.view === view && !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, docked)
+    );
+  }
+
+  /**
+   * Whether Columns or Grid keeps {@link TodoConfig.AUTO_DOCK_MIN_DAYS} days at a calendar column
+   * this wide, or every day where it shows fewer: where the sidebar's `auto` opens it beside
+   * them (`TodoConfig.sidebarOpens`). A layout that falls back or crams there keeps none.
+   *
+   * Fitted afresh, as a card first opened at that width fits, never with the margin the layout on
+   * screen keeps: undocked, that layout holds more days than it would beside the sidebar, and its
+   * margin let a second measurement at the same width open the sidebar the first kept closed.
+   * `sidebarOpens` holds the line with the dock's own hysteresis instead.
+   *
+   * @param view - The layout asked for, or the configured one while the card is being edited
+   * @param calendarPx - The calendar column's width
+   * @returns Whether it keeps that many days
+   */
+  private _layoutRoomy(view: Types.EffectiveView, calendarPx: number): boolean {
+    if (view !== 'column' && view !== 'grid') return true;
+    const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, calendarPx, null);
+    const least = Math.min(
+      TodoConfig.AUTO_DOCK_MIN_DAYS,
+      ViewConfig.layoutDays(this._fitConfig, view),
+    );
+    return (
+      fit.view === view &&
+      fit.columns >= least &&
+      !ViewConfig.columnFitCrams(view, this._fitConfig, calendarPx, fit)
     );
   }
 
@@ -15335,11 +15364,14 @@ class CalendarCardPro extends LitElement {
    * The view switcher, when the card asks for one.
    *
    * It offers `view` and the views `view_switcher_layouts` names (`_switcherViews`), every one of
-   * them pressable at any width, and marks the layout asked for (`requestedView`). A layout the
-   * card is too narrow for stays marked while the list draws in its place, so the switcher never
+   * them pressable at any width, and marks the layout drawn (`effectiveView`): where the card is
+   * too narrow for the layout asked for and the list draws in its place, List is marked, so the
+   * bar never says one layout while another draws (backlog item 663). The layout asked for stays
+   * pressable, and comes back by itself once there is room. Where the switcher does not offer the
+   * list, it marks the layout asked for, as it has no segment for what draws. The switcher never
    * hides a layout and never strands one that fits: a card offering Columns and Month alone still
    * reaches Month on a phone, and comes back to Columns from it. While the card is being edited it
-   * marks `view` unless the paired editor preview has picked a layout of its own.
+   * marks the layout the preview draws.
    *
    * @returns Switcher description for the wrapper, or undefined for none
    */
@@ -15352,7 +15384,9 @@ class CalendarCardPro extends LitElement {
       label: translations[view === 'todos' ? 'viewTodos' : Toolbar.VIEW_LABEL_KEYS[view]],
     }));
 
-    const layout = this._isBeingEdited ? this._previewLayout : this.requestedView;
+    const asked = this._isBeingEdited ? this._previewLayout : this.requestedView;
+    const drawn = this.effectiveView;
+    const layout = drawn !== asked && this._switcherViews.includes(drawn) ? drawn : asked;
     const current = views.find((option) => option.view === layout)?.label ?? '';
     return {
       views,
@@ -15369,9 +15403,9 @@ class CalendarCardPro extends LitElement {
    * Shows another view on this device, and remembers it there.
    *
    * A pick is fitted by `resolveColumnFitIfPicked`, which draws the list where the card is too
-   * narrow for the view; the pick stays marked on the switcher and is drawn once there is room.
-   * Pressing the view already asked for while the list stands in for it changes nothing. Pressing
-   * List there makes the list the choice, so the mark moves to it.
+   * narrow for the view; the switcher then marks List, which draws, and the pick is drawn once
+   * there is room (backlog item 663). Pressing List there makes the list the choice, which on a
+   * card whose `view` is List is the way back to it.
    *
    * The date in view comes along (`_dateInView`, `_openOnDate`) whenever the drawn layout changes,
    * and from home with nothing selected the next view opens on its own home. Every view draws from
@@ -15573,7 +15607,9 @@ class CalendarCardPro extends LitElement {
       (this._docked &&
         this._storedSidebar !== undefined &&
         this._sidebarShown !==
-          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true)) ||
+          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true, (px) =>
+            this._layoutRoomy(this.effectiveView, px),
+          )) ||
       // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
       // first, as the To-dos view is made before `◧` reads its rail: made again later in the render
       // that draws it, it was not here to ask, and Reset waited for the next render.
@@ -15585,9 +15621,9 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether a layout picked with the switcher is held: one other than `view` (`_chooseView`
-   * never stores `view` itself). It counts whatever it draws, since the switcher marks it, so a
-   * pick the card is too narrow for, drawn as the same list the configuration draws there too,
-   * is still something a reset undoes: the mark goes back to `view`.
+   * never stores `view` itself). It counts whatever it draws, since the pick is held, so a pick
+   * the card is too narrow for, drawn as the same list the configuration draws there too, is
+   * still something a reset undoes: the layout asked for goes back to `view`.
    */
   private get _viewChoiceShows(): boolean {
     return this._viewChoice !== null;
