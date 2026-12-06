@@ -368,6 +368,26 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     expect(played.filter((each) => each.target.matches('[data-key]'))).toEqual([]);
   });
 
+  it('hands focus on at once from a "+N more" that plays its way out', async () => {
+    const at = home();
+    const card = await mount(at);
+    const items = Array.from({ length: 31 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`));
+    at.fake.push(CHORES, items);
+    await settle([card]);
+    await opened(card, `list:${CHORES}`);
+    const more = $(card, '.todo-more')!;
+    expect(more.textContent?.trim()).toBe('+1 more');
+    more.focus();
+    at.fake.push(CHORES, items.slice(1));
+    await settle([card]);
+    // Its copy is still playing, and focus has gone to the pane's title already.
+    expect($(card, '.todo-pane-body [data-motion="leave"]')).not.toBeNull();
+    expect($(card, '.todo-pane-body .todo-more:not([data-motion] *, [data-motion])')).toBeNull();
+    const title = $(card, '.todo-title-menu') ?? $(card, '#todo-pane-title[tabindex]');
+    expect(title).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(title);
+  });
+
   it('opens room for a row that arrives, and fades it in', async () => {
     const at = home();
     const card = await mount(at);

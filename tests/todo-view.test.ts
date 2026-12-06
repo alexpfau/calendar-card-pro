@@ -3554,6 +3554,27 @@ describe('"+N more" in the To-dos view (backlog item 643)', () => {
     await settle([card]);
     expect(card.shadowRoot!.activeElement).toBe(row);
   });
+
+  it('leaves focus that moved to the toolbar where it is', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const items = Array.from({ length: 31 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`));
+    at.fake.push(SHOPPING, items);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    $(card, '.todo-more')!.focus();
+    // The toolbar's To-do Lists button, outside the view's own surface.
+    const button = $(card, '.toolbar-actions .todos-button')!;
+    expect(button).not.toBeNull();
+    expect($(card, '.todo-view-surface')!.contains(button)).toBe(false);
+    button.focus();
+    expect(card.shadowRoot!.activeElement).toBe(button);
+    at.fake.push(SHOPPING, items.slice(1));
+    await settle([card]);
+    expect($(card, '.todo-more')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(button);
+  });
 });
 
 describe('todos.js refused (backlog item 646)', () => {
