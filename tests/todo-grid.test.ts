@@ -1148,6 +1148,37 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     expect(rows).toContain('Picnic');
   });
 
+  it.each([false, true])(
+    'lists ongoing Grid banners with Month banners off (duplicates: %s)',
+    async (duplicates) => {
+      moreEvents = ['Fair', duplicates ? 'Fair' : 'Picnic', 'Finished'].map((summary, index) => ({
+        calendar: index === 1 ? BEN : ANNA,
+        summary,
+        start: { dateTime: '2026-06-15T09:00:00Z' },
+        end: { dateTime: summary === 'Finished' ? '2026-06-16T18:00:00Z' : '2026-06-18T18:00:00Z' },
+      }));
+      const card = await mount({
+        todo_lists: [],
+        start_date: '2026-06-16',
+        time_grid: {
+          allday_band_max_rows: 1,
+          multiday_banners: true,
+          show_past_events: false,
+          filter_duplicates: false,
+        },
+        month: { multiday_banners: false, filter_duplicates: true },
+      });
+      expect(mores(card)[0]).toBe('0/1 +2 more');
+      $(card, '.grid-more')!.click();
+      await play(card);
+      const panel = document.body.querySelector(DAY_PANEL_TAG);
+      const rows = text(panel?.shadowRoot?.querySelector('.day-panel-rows'));
+      expect(rows.match(/Fair/g)).toHaveLength(duplicates ? 2 : 1);
+      if (!duplicates) expect(rows).toContain('Picnic');
+      expect(rows).not.toContain('Finished');
+    },
+  );
+
   it('closes a Day Panel whose "+N more" moves to another day', async () => {
     const fairs = (date: string) =>
       ['Fair', 'Picnic'].map((summary) => ({

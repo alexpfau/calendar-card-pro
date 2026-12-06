@@ -190,9 +190,10 @@ export function withTime(date: Date, value: string): Date | undefined {
  *
  * @param times - The span
  * @param start - The new start
+ * @param edit - A date edit keeps the wall-clock span; a time edit keeps the elapsed span
  * @returns The moved span
  */
-export function moveStart(times: EventTimes, start: Date): EventTimes {
+export function moveStart(times: EventTimes, start: Date, edit?: 'date'): EventTimes {
   if (times.allDay) {
     return {
       allDay: true,
@@ -200,11 +201,23 @@ export function moveStart(times: EventTimes, start: Date): EventTimes {
       end: addDaysKeepingTime(start, getCalendarDayDiff(times.start, times.end)),
     };
   }
-  return {
-    allDay: false,
-    start,
-    end: new Date(start.getTime() + (times.end.getTime() - times.start.getTime())),
-  };
+  const elapsed = times.end.getTime() - times.start.getTime();
+  let end = new Date(start.getTime() + elapsed);
+  if (edit === 'date' && getCalendarDayDiff(times.start, start) !== 0) {
+    const wallDuration =
+      elapsed + (times.start.getTimezoneOffset() - times.end.getTimezoneOffset()) * 60_000;
+    const wallEnd = new Date(start);
+    wallEnd.setHours(
+      start.getHours(),
+      start.getMinutes(),
+      start.getSeconds(),
+      start.getMilliseconds() + wallDuration,
+    );
+    // A skipped hour can reverse the bounds, and a repeated hour can give a valid original
+    // span a nonpositive wall duration. Keep elapsed time when the wall span cannot be moved.
+    if (elapsed <= 0 || wallEnd > start) end = wallEnd;
+  }
+  return { allDay: false, start, end };
 }
 
 /**
