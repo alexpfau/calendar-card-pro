@@ -1015,8 +1015,9 @@ export function itemSession(
         const current = draft.due ?? draftOf(item.due, new Date(clock.now));
         const started = withRequiredTime(current, to, clock.now);
         if (started === current) return;
+        // A time started on a due already drafted keeps where that was drafted.
+        if (draft.due === undefined || to.id === listId) drafted('due', to.id !== listId);
         draft = { ...draft, due: started };
-        drafted('due', to.id !== listId);
         dueOpen = true;
       };
       // A list a drop chose, once it is offered, is chosen as the select chooses one.
@@ -1028,8 +1029,9 @@ export function itemSession(
       // another list was chosen stays out once the item's own is chosen again where that cannot
       // update them, and comes back with the other list, as notes do on a list without them.
       const ownUpdates = (list.mask & FEATURE.update) !== 0;
+      // Outside editing, what was sent or asked about stays shown as it was drafted.
       const kept = (field: 'summary' | 'description' | 'due', can: boolean) =>
-        moveIntent || can || !forMove.has(field);
+        phase !== 'edit' || moveIntent || can || !forMove.has(field);
       const draftedSummary = kept('summary', ownUpdates) ? draft.summary : undefined;
       const draftedNotes =
         kept('description', ownUpdates) && (shape.mask & FEATURE.notes) !== 0
