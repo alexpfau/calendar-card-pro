@@ -2228,22 +2228,40 @@ export class CalendarCardProEditor extends LitElement {
    * button away with the hint, focus goes to what it changed, else to the heading of the place
    * shown, as after Undo (`_focusRestored`), never to the page.
    *
+   * @param focus - The `data-focus` key of the hint's button
    * @param run - The action
    * @param targets - What it changed, best first, read once the change has rendered
    */
-  private _hintAction(run: () => void, targets: () => ReadonlyArray<string>): void {
+  private _hintAction(focus: string, run: () => void, targets: () => ReadonlyArray<string>): void {
     const root = this.renderRoot as ShadowRoot;
-    const held = root.activeElement?.closest('[data-hint]') ?? null;
+    const deepActive = (): Element | null => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return active;
+    };
+    const pressed = deepActive();
+    const held =
+      pressed instanceof HTMLElement && pressed.dataset.focus === focus && root.contains(pressed);
     run();
-    if (!held) return;
+    if (!held || !(pressed instanceof HTMLElement)) return;
     void this.updateComplete.then(() => {
-      if (root.activeElement?.isConnected) return;
+      const now = deepActive();
+      // Focus that fell to the editor's own host, or a host above it, has gone nowhere.
+      let lost = now === null || now === document.body;
+      for (let node: Node | null = this; !lost && node;) {
+        if (node === now) lost = true;
+        node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+      }
+      // Another control took focus, or the pressed button is still there: nothing to restore. A
+      // hint drawn in its place by position reuses the node under another action's key.
+      if (!lost && now !== pressed) return;
+      if (now === pressed && pressed.isConnected && pressed.dataset.focus === focus) return;
       Focus.focusFirst(root, [
         ...targets(),
         '.page-title',
         '.page-group .heading',
         '.row-group .heading',
-      ]);
+      ])?.scrollIntoView?.({ block: 'nearest' });
     });
   }
 
@@ -7646,6 +7664,7 @@ export class CalendarCardProEditor extends LitElement {
               focus: `lock-reset:${name}`,
               onPress: () =>
                 this._hintAction(
+                  `lock-reset:${name}`,
                   () =>
                     this._commit(
                       this._string(ctx, 'history.reset', { setting }),
@@ -10212,6 +10231,7 @@ export class CalendarCardProEditor extends LitElement {
             focus: `move-to-lists:${entity}`,
             onPress: () =>
               this._hintAction(
+                `move-to-lists:${entity}`,
                 () => this._moveToLists(entity),
                 () => {
                   const key = TodoList.listRows(this._todoListState()).find(
@@ -10257,6 +10277,7 @@ export class CalendarCardProEditor extends LitElement {
             const list = Todos.todoSetupOf(this._config!, this._rawConfig).rawSwitcher;
             if (list === undefined) return;
             this._hintAction(
+              `add-todos-to-switcher:${where}`,
               () =>
                 this._commit(this._string(ctx, 'hint.add_todos_to_switcher'), undefined, () =>
                   this._writeYaml((raw) =>
@@ -10337,6 +10358,7 @@ export class CalendarCardProEditor extends LitElement {
           focus: `add-todos-to-full-size-switcher:${where}`,
           onPress: () => {
             this._hintAction(
+              `add-todos-to-full-size-switcher:${where}`,
               () =>
                 this._commit(
                   this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
@@ -12202,6 +12224,7 @@ export class CalendarCardProEditor extends LitElement {
           focus: 'hide-from-calendar',
           onPress: () =>
             this._hintAction(
+              'hide-from-calendar',
               () =>
                 this._commit(
                   this._string(ctx, 'history.change_for', {
