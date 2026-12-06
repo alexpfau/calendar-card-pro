@@ -273,11 +273,8 @@ export function drawnIn(
 export interface Occurrence {
   /** Its row's display copy: the first day's, where it is split into days. */
   event: Types.CalendarEventData;
-  /**
-   * The local midnight of the day this copy is first drawn on, where the event's days are drawn
-   * more than one way and this is not the first (`occurrencesIn`); undefined otherwise.
-   */
-  from?: Date;
+  /** The timestamp of the first day this copy is drawn on, even if it starts earlier. */
+  drawnDay: number;
   /** When it starts and ends, as Home Assistant wrote them, and as instants. */
   startPoint: Types.CalendarEventData['start'];
   endPoint: Types.CalendarEventData['end'];
@@ -336,19 +333,8 @@ export function occurrencesIn(days: ReadonlyArray<Types.EventsByDay>): Occurrenc
           const drawn = blocks.get(event._matchedConfig);
           const way = drawnAs(event);
           if (drawn?.has(way)) continue;
-          if (drawn) {
-            drawn.add(way);
-            occurrences.push({
-              event,
-              from: new Date(day.timestamp),
-              startPoint,
-              endPoint,
-              start,
-              end,
-            });
-            continue;
-          }
-          blocks.set(event._matchedConfig, new Set([way]));
+          if (drawn) drawn.add(way);
+          else blocks.set(event._matchedConfig, new Set([way]));
         } else {
           const signature = JSON.stringify([
             event._entityId,
@@ -363,7 +349,7 @@ export function occurrencesIn(days: ReadonlyArray<Types.EventsByDay>): Occurrenc
           signatures.add(signature);
         }
       }
-      occurrences.push({ event, startPoint, endPoint, start, end });
+      occurrences.push({ event, drawnDay: day.timestamp, startPoint, endPoint, start, end });
     }
   }
   return occurrences;

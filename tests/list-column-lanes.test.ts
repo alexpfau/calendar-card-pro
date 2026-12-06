@@ -259,12 +259,17 @@ describe('a list drawing lanes', () => {
     expect(tracks()).toBe('max-content repeat(2, minmax(0, 1fr))');
     expect(haCard().classList.contains('lanes-scroll')).toBe(false);
     expect(haCard().classList.contains('swipe-paging')).toBe(true);
+    expect($(card, '.content-container')!.hasAttribute('tabindex')).toBe(false);
 
     await resize(card, 260);
     expect(tracks()).toBe('max-content repeat(2, minmax(112px, 1fr))');
     expect($(card, '.lane-matrix')!.classList.contains('lane-matrix-scrolls')).toBe(true);
     expect(haCard().classList.contains('lanes-scroll')).toBe(true);
     expect(haCard().classList.contains('swipe-paging')).toBe(false);
+    expect($(card, '.content-container')!.getAttribute('tabindex')).toBe('0');
+
+    await resize(card, 1200);
+    expect($(card, '.content-container')!.hasAttribute('tabindex')).toBe(false);
   });
 
   it('tells a scrolling matrix where its dates end and how wide the area is, for the notice', async () => {

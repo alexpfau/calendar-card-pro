@@ -24,7 +24,7 @@ import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-poly
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
-import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
+import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { forgetIntlFormats } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
@@ -1123,6 +1123,112 @@ describe('what a term finds', () => {
 //-----------------------------------------------------------------------------
 
 describe('picking a result', () => {
+  it.each(['grid', 'column'] as const)(
+    'rings and focuses the first drawn day in %s when the event starts on a hidden day',
+    async (view) => {
+      const overnight = view === 'grid';
+      calendars[ANNA] = [
+        overnight
+          ? timed('2026-06-21T22:30:00Z', '2026-06-22T09:00:00Z', 'Retreat')
+          : { summary: 'Retreat', start: { date: '2026-06-20' }, end: { date: '2026-06-24' } },
+      ];
+      const card = await mount(
+        configFor({
+          view,
+          start_date: 'start_of_week',
+          first_day_of_week: 'monday',
+          entities: overnight ? [ANNA] : [{ entity: ANNA, days_of_week: 'weekdays' }],
+          time_grid: { start_time: '07:00', end_time: '22:00' },
+          event_tap_action: { action: 'details' },
+        }),
+        { width: 1500 },
+      );
+      await openSearch(card);
+      const row = rowFor('retreat', 'Retreat');
+      const date = new Date(row.start).toISOString().slice(0, 10);
+      expect(date).toBe(overnight ? '2026-06-21' : '2026-06-20');
+      await pickWithKeyboard(card, 'retreat');
+      await afterClose(card);
+
+      expect(row.day).toBe('2026-06-22');
+      expect(ringed(card)).toContain('Retreat');
+      expect(focused(card)?.closest('.search-ring')).not.toBeNull();
+    },
+  );
+
+  it('recognizes Grid home when narrowing brings it to the open page', async () => {
+    calendars[ANNA].push(timed('2026-06-17T08:00:00Z', '2026-06-17T09:00:00Z', 'Standup'));
+    const card = await mount(
+      configFor({
+        view: 'grid',
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        time_grid: { min_day_width: 100, show_past_events: false },
+      }),
+      { width: 900 },
+    );
+    // A layout switch can open Grid on a date inside its home week.
+    (card as unknown as { _goToPage(day: Date): void })._goToPage(new Date('2026-06-17T00:00:00Z'));
+    await settle(card);
+    expect(root(card).querySelector('.grid-container')!.textContent).toContain('Standup');
+
+    await measure(card, 380);
+    expect(root(card).querySelector('.grid-container')!.textContent).not.toContain('Standup');
+  });
+
+  it('opens the wide Month overflow panel on the first day that draws the result', async () => {
+    const allDay = (summary: string, start: string, end: string): RawEvent => ({
+      summary,
+      start: { date: start },
+      end: { date: end },
+    });
+    calendars[ANNA] = [
+      ...['Alpha', 'Beta', 'Gamma', 'Delta'].map((title) =>
+        allDay(title, '2026-06-22', '2026-06-25'),
+      ),
+      allDay('Retreat', '2026-06-20', '2026-06-24'),
+    ];
+    const card = await mount(
+      configFor({
+        view: 'month',
+        entities: [{ entity: ANNA, days_of_week: 'weekdays' }],
+        event_tap_action: { action: 'details' },
+      }),
+      { width: 1500 },
+    );
+    const requested = vi.fn();
+    card.addEventListener('show-dialog', (event) => {
+      const { dialogTag, dialogParams } = (
+        event as CustomEvent<{ dialogTag: string; dialogParams: DayPanelParams }>
+      ).detail;
+      if (dialogTag === DAY_PANEL_TAG) requested(dialogParams.title, dialogParams.focusRinged);
+    });
+    await openSearch(card);
+    await pickWithKeyboard(card, 'retreat');
+    await afterClose(card);
+
+    expect(requested.mock.calls).toEqual([['Monday, June 22, 2026', true]]);
+  });
+
+  it('reveals an ongoing event inside the search window without changing its dates', async () => {
+    calendars[ANNA] = [
+      { summary: 'Retreat', start: { date: '2025-06-16' }, end: { date: '2025-06-19' } },
+    ];
+    const card = await mount(configFor({ event_tap_action: { action: 'details' } }));
+    await openSearch(card);
+    const row = rowFor('retreat', 'Retreat');
+    expect([row.start, row.end, row.day]).toEqual([
+      Date.parse('2025-06-16'),
+      Date.parse('2025-06-19'),
+      '2025-06-17',
+    ]);
+    await pickWithKeyboard(card, 'retreat');
+    await afterClose(card);
+
+    expect(ringed(card)).toContain('Retreat');
+    expect(focused(card)?.closest('.search-ring')).not.toBeNull();
+  });
+
   it.each([
     ['list', 'td.event.search-ring'],
     ['column', '.column-events > .event.search-ring'],

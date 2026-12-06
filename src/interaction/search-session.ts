@@ -448,11 +448,10 @@ export class SearchSession implements SearchSource {
       return cache.get(key)!;
     };
 
-    return ({ event, from, startPoint, endPoint, start, end }) => {
+    return ({ event, drawnDay, startPoint, endPoint, start, end }) => {
       const entityId = event._entityId ?? '';
       const startDay = FormatUtils.getLocalDateKey(start);
-      // A way of drawing the event that starts on a later day is picked there, where it is drawn.
-      const day = from ? FormatUtils.getLocalDateKey(from) : startDay;
+      const day = FormatUtils.getLocalDateKey(new Date(drawnDay));
       const title = event.summary ?? '';
       const location = event.location ?? '';
       const merged = event._mergedFrom && event._mergedFrom.length > 1 ? event._mergedFrom : null;

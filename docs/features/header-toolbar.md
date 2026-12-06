@@ -701,8 +701,9 @@ calendar answers, the search finds the events the card already holds.
 - **A [private calendar's](/features/core-settings#keeping-a-calendar-private) events read
   Private,** in the popover as on the card, so their own words are never found.
 - **The layout on screen decides which days and events are drawn,** since a pick turns the card to
-  a day in that layout. In the [grid](/features/grid-view#choosing-the-hours-the-card-shows) a
-  timed event outside the hours from `start_time` to `end_time` is not found.
+  the first day the layout draws the event, even if it started on an earlier day. In the
+  [grid](/features/grid-view#choosing-the-hours-the-card-shows) a timed event is not found if
+  none of its days overlap the hours from `start_time` to `end_time`.
 - **`show_past_events` does not apply.** A search spans its own two years, whatever days the card
   shows.
 - **A result** shows its calendar's color, its title, and its day, time and location, with what
