@@ -717,14 +717,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
           pending.set(rowKey, left);
         } else if (add.outcome === 'rejected' || add.outcome === 'blocked') {
           entry.failed = reasonText(add.reason, session.strings());
-          host.announce(
-            session.inDirection(
-              `${title}: ${fill(session.strings().saveFailed, { reason: entry.failed })}`,
-            ),
+          // Said on the opener once the full-size card that sent it has closed.
+          session.announce(
+            `${title}: ${fill(session.strings().saveFailed, { reason: entry.failed })}`,
           );
         } else if (add.outcome === 'unknown' || add.outcome === 'unconfirmed') {
           entry.uncertainAt = parts.changes() + 1;
-          host.announce(session.inDirection(`${title}: ${session.strings().notConfirmed}`));
+          session.announce(`${title}: ${session.strings().notConfirmed}`);
         }
         host.requestUpdate();
       },

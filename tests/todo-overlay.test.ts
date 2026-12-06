@@ -557,6 +557,75 @@ describe('the full-size card of a card with lists', () => {
     );
   });
 
+  it('announces a refused quick add on the opener after full size closes', async () => {
+    const at = home();
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'todos', toolbar: { show: true }, overlay: { view: 'todos' } },
+      at,
+    );
+    const inner = await overlay(card, at);
+    inner
+      .shadowRoot!.querySelector<HTMLElement>(`.todo-rail-row[data-at="list:${CHORES}"]`)!
+      .click();
+    await quiet(inner, card);
+    const field = inner.shadowRoot!.querySelector<HTMLTextAreaElement>('.todo-add-field')!;
+    field.focus();
+    field.value = 'Bins in';
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await quiet(inner, card);
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await quiet(inner, card);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([{ item: 'Bins in' }]);
+
+    document.body
+      .querySelector<HTMLElement & { closeDialog(): boolean }>(OVERLAY_TAG)!
+      .closeDialog();
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    expect(inner.isConnected).toBe(false);
+    at.fake.calls[0].reject({ code: 'service_validation_error', message: 'Locked' });
+    await quiet(card);
+    expect(text(card.shadowRoot!.querySelector('.todo-status'))).toBe('Bins in: Not saved: Locked');
+  });
+
+  it('announces Remove Completed Items’ count on the opener after full size closes', async () => {
+    const at = home();
+    const card = await mount(
+      { todo_lists: [CHORES], view: 'todos', toolbar: { show: true }, overlay: { view: 'todos' } },
+      at,
+    );
+    const inner = await overlay(card, at);
+    const items = [
+      pushed('w1', 'Water the plants', { due: '2026-11-21' }),
+      pushed('c1', 'Clean the windows', { status: 'completed' }),
+    ];
+    at.fake.push(CHORES, items);
+    await quiet(inner, card);
+    inner.shadowRoot!.querySelector<HTMLElement>('.todo-rail [data-at="completed"]')!.click();
+    await quiet(inner, card);
+    inner.shadowRoot!.querySelector<HTMLElement>(`.todo-clear[data-list="${CHORES}"]`)!.click();
+    await quiet(inner, card);
+    inner.shadowRoot!.querySelector<HTMLElement>('.todo-danger')!.click();
+    await quiet(inner, card);
+    expect(at.fake.calls.map((call) => call.message.service_data)).toEqual([{ item: 'c1' }]);
+
+    document.body
+      .querySelector<HTMLElement & { closeDialog(): boolean }>(OVERLAY_TAG)!
+      .closeDialog();
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    expect(inner.isConnected).toBe(false);
+    at.fake.calls[0].resolve(null);
+    at.fake.push(CHORES, [items[0]]);
+    await quiet(card);
+    expect(text(card.shadowRoot!.querySelector('.todo-status'))).toBe('Removed 1 of 1');
+  });
+
   it('opens a card without lists on what an unknown block view always opened on', async () => {
     const at = home();
     const card = await mount(
