@@ -369,10 +369,17 @@ const QUICK_SETUP_STEPS: ReadonlyArray<QuickSetupStep> = [
   'review',
 ];
 
-/** Where focus goes once Quick Setup closes without Apply's status line: back to its button. */
+/**
+ * Where focus goes once Quick Setup closes without Apply's status line: back to its button, else,
+ * where a search hides it, to the search's Clear, else to the heading of the place shown.
+ */
 const QUICK_SETUP_OPENER: ReadonlyArray<string> = [
   '[data-focus="quick-setup"]',
   '[data-quick-setup-open]',
+  '[data-focus="search-clear"]',
+  '.page-title',
+  '.page-group .heading',
+  '.row-group .heading',
 ];
 
 /**
@@ -12993,10 +13000,7 @@ export class CalendarCardProEditor extends LitElement {
               type="button"
               class="text-button"
               data-quick-setup-cancel
-              @click=${() => {
-                this._cancelQuickSetup();
-                this._focusSoon(QUICK_SETUP_OPENER);
-              }}
+              @click=${() => this._keepFocusAsQuickSetupCloses(this._cancelQuickSetup)}
             >
               ${this._string(ctx, 'quick_setup.cancel')}
             </button>
@@ -13020,7 +13024,7 @@ export class CalendarCardProEditor extends LitElement {
                       class="text-button filled"
                       data-quick-setup-apply
                       ?disabled=${!ready}
-                      @click=${this._applyQuickSetup}
+                      @click=${() => this._keepFocusAsQuickSetupCloses(this._applyQuickSetup)}
                     >
                       ${this._string(ctx, 'quick_setup.apply')}
                     </button>`
@@ -13483,6 +13487,29 @@ export class CalendarCardProEditor extends LitElement {
     this._send(preview);
   }
 
+  /**
+   * Runs a press of Quick Setup's Cancel or Apply, which takes away the button that held focus,
+   * and puts focus back on Quick Setup's button where it fell to nothing, as Escape does; an
+   * Apply's status line takes it first. Focus a mouse press left on a control outside the editor,
+   * as Safari's does, stays there.
+   *
+   * @param run - The press's action
+   */
+  private _keepFocusAsQuickSetupCloses(run: () => void): void {
+    const deepActive = (): Element | null => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return active;
+    };
+    run();
+    if (this._quickSetup !== undefined) return;
+    void this.updateComplete.then(() => {
+      const now = deepActive();
+      if (now !== null && now !== document.body && now !== this) return;
+      Focus.focusFirst(this.renderRoot, QUICK_SETUP_OPENER);
+    });
+  }
+
   /** Closes Quick Setup and puts the card back exactly as it was when Quick Setup opened. */
   private _cancelQuickSetup = (): void => {
     const session = this._quickSetup;
@@ -13520,12 +13547,8 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       session.openingSnapshot,
     );
-    // An Apply that changed nothing is no step, and its line would offer to undo another. Quick
-    // Setup has closed all the same, and its Apply with it.
-    if (!applied) {
-      this._focusSoon(QUICK_SETUP_OPENER);
-      return;
-    }
+    // An Apply that changed nothing is no step, and its line would offer to undo another.
+    if (!applied) return;
     this._showStatus(
       { kind: 'story', text: this._string(ctx, 'status.applied', { story }), at: 0 },
       this._string(ctx, 'announce.applied', { story }),
