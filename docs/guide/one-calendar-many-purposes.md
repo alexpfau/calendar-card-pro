@@ -1,6 +1,6 @@
 # Hallway Agenda
 
-Anna, Ben and their baby son Leo, the invented family of [the Family Hub](/guide/family-calendar), keep a tablet in the hallway that everyone walks past. It shows the next three days from calendars that mix several kinds of event: whose birthday it is, whether the trash goes out, who is out this evening and when Ben is busy, without saying on the screen what his meetings are about.
+Anna, Ben and their baby son Leo, the invented family of [the Family Hub](/guide/family-calendar), keep a tablet in the hallway that everyone walks past. It shows the next three days from calendars that mix several kinds of event: whose birthday it is, whether the trash goes out, who is out this evening and when Ben is busy, without saying on the screen what his meetings are about. Beside them stand the family's errands, what to take or do on the way out.
 
 ## 🖼️ See It
 
@@ -16,7 +16,7 @@ Each all-day event is a filled pill: Leo's daycare closure in his green, collect
 
 ## 📋 Copy the Card
 
-Replace the entity ids with your own, `weather.home` included, and each `person.*` label with a person from your Home Assistant. The lines above `entities:` speak for the whole card; the blocks below them are per calendar.
+Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` label with a person from your Home Assistant. The lines above `entities:` speak for the whole card; the blocks under it are per calendar, and `todo_lists` and `todos` at the end hold the errands.
 
 The blocks rely on how the events are written in the calendars:
 
@@ -110,6 +110,15 @@ entities:
     show_in_legend: false # for everyone, so the filter never hides it
     label: 🗑️
     accent_color: '#b388ff'
+
+# 👜 Errands — what to take or do on the way out
+todo_lists:
+  - entity: todo.errands
+    name: Errands
+    label: 👜
+todos:
+  show_completed: false
+  view_in: full_size
 ```
 
 ## 🗂️ Calendars & Event Blocks
@@ -148,6 +157,14 @@ So _🎂 Grandma's birthday (70)_ reads **🎂 Grandma (70)** in 2026, and **�
 ### A Reminder That Retires Itself
 
 Collection day is only useful before the truck comes. The trash pickup calendar holds nothing else, so its one block needs no filter, and [`allday_expires_at`](/features/filtering#retiring-all-day-events-during-the-day) retires the row at 11:00. It acts only where finished events are hidden, as a list hides them by default, so it does nothing in the Family Hub's grid ([The All-Day Band](/guide/family-calendar#the-all-day-band)). `replace_pattern: '🗑️ '` takes the emoji out of the title, now that it is the label. For each bin's next pickup on a card of its own, see [Bin Day](/guide/bin-day).
+
+### Errands on the Way Out
+
+A hallway is where the house is left, so the card carries one to-do list, **Errands**: what to take along or do while out, such as the parcel to post or Leo's rain boots for daycare. Each errand with a due date stands on its day among the events, after the all-day pills, led by its 👜 and with a circle to check it off as someone heads out. The list holds errands only; the chores and the shopping list belong on the [Family Hub](/guide/family-calendar#to-do-lists) and [Chores & Shopping](/guide/chores-and-shopping).
+
+- [`show_completed: false`](/features/todos#on-calendar-days) lets a checked errand leave its day after the 3 seconds it can be taken back, as collection day leaves at 11:00.
+- An overdue errand is marked ⊙, and today counts them, such as **⊙ 1**, opening a panel of them.
+- [`view_in: full_size`](/features/todos#the-to-dos-view-full-size-only) keeps the To-dos view for the card opened full size, so the hallway list draws no switcher of its own. The tablet is too narrow for the sidebar, which docks full size wherever there is room.
 
 ### Three People, One Card
 
@@ -197,7 +214,7 @@ The lines above `entities:` apply to every block at once, so a box, a color or a
 ::: details The Filter, Paging & Search
 
 - A swipe pages too.
-- The filter lists five calendars, not eight blocks: hiding Ben's work hides both halves, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) gives it no row and keeps it on screen whatever is hidden. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them.
+- The filter lists five calendars, not eight blocks, then the Errands list under **To-do lists**: hiding Ben's work hides both halves, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) gives it no row and keeps it on screen whatever is hidden. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them.
 - The magnifier finds an event a year back or ahead, such as the next birthday, and searches titles as the card draws them, so a _Busy_ event is found as Busy, never by its meeting's name.
 
 :::
@@ -252,7 +269,7 @@ entities:
 
 [`label_image_size`](/features/core-settings#sizing-a-picture-label) draws each face larger, and a title that wraps keeps its later lines clear of it. A [`label` written as a list](/features/core-settings#combining-a-picture-an-icon-text) draws its parts in order, so both work blocks show Ben's face and a briefcase, while his own plans keep his face alone. The 🎂, 👨‍👩‍👦 and 🗑️ labels keep the size of the text, and a face inside an all-day pill keeps the pill's height.
 
-### Read Only on a Shared Screen
+### Read-Only Events on a Shared Screen
 
 A tap opens the event in the card's popover, where it can be [changed and deleted](/features/actions#narrowing-what-the-popover-offers) if the calendar allows. The _Busy_ block's events never can, being private; on a screen everyone walks past, `allow_event_edit: false` and `allow_event_delete: false` take both out for the rest. To stop adding too, set `add_event: false` under `toolbar`, which the card opened full size takes as well, and `action: none` for the `day_tap_action` under `overlay:`, because full size adds an event on a tap on a day unless told otherwise:
 
@@ -265,6 +282,8 @@ overlay:
   day_tap_action:
     action: none
 ```
+
+Errands stay checkable either way. To keep them from being renamed or deleted, add `allow_edit: false` and `allow_delete: false` under `todos:`; see [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
 
 ## 🔀 Combining the Techniques
 
@@ -280,6 +299,7 @@ Every block on this page also works in grid view, apart from the all-day layer, 
 - [Calendars](/features/core-settings) and [Filtering & Text Replacement](/features/filtering): every per-calendar option
 - [Event Content & Display](/features/event-content): the all-day badge and birthday ages
 - [Header Toolbar](/features/header-toolbar): the filter, paging, search and refresh
+- [To-dos](/features/todos): lists on the days, checking off and the To-dos view
 - [Tapping an Event](/features/actions#tapping-an-event): the event popover
 - [Configuration Reference](/reference/configuration): every option
 - [Example Stories](/reference/examples): every story
