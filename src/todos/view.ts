@@ -614,11 +614,8 @@ export function createView(
           done: progress.done,
           total: progress.total,
         });
-        host.announce(
-          session.inDirection(
-            uncertain(progress) ? `${counted} ${strings().notConfirmed}` : counted,
-          ),
-        );
+        // Said on the opener once the full-size card that started it has closed.
+        session.announce(uncertain(progress) ? `${counted} ${strings().notConfirmed}` : counted);
         host.requestUpdate();
       },
     );
