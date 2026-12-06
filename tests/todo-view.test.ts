@@ -807,6 +807,24 @@ describe('the To-dos view', () => {
     expect($(card, '.toolbar-start .add-event-button')).not.toBeNull();
   });
 
+  it('ends a confirmation once the filter hides every list, rather than bring it back', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="completed"]');
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    expect($(card, '.todo-confirm')).not.toBeNull();
+    // Shopping first, which leaves Chores' confirmation drawn, then Chores: every list hidden.
+    await toggleInMenu(card, SHOPPING);
+    expect($(card, '.todo-confirm')).not.toBeNull();
+    await toggleInMenu(card, CHORES);
+    expect($(card, '.todo-pane-body .todo-sb-hidden')).not.toBeNull();
+    await press(card, '.todo-pane-body .todo-sb-hidden button');
+    expect($(card, `.todo-clear[data-list="${CHORES}"]`)).not.toBeNull();
+    expect($(card, '.todo-confirm')).toBeNull();
+    expect(at.fake.calls).toEqual([]);
+  });
+
   it('tells an open add form a list another card hid, keeping a choice made before (670)', async () => {
     const at = home();
     const card = await mount(CHIPS_CARD, at, 1400);
@@ -2997,6 +3015,21 @@ describe('Clear, at the end of a Completed heading', () => {
     await settle([card]);
     expect($(card, `[data-group="fold:${CHORES}"]`)).toBeNull();
     expect(text($(card, '.todo-progress'))).toBe('Removed 1 of 1');
+  });
+
+  it('keeps a Clear’s focus in its own card when another card’s list draws again', async () => {
+    const { at, card } = await onChores();
+    const other = await mount(LIST_CARD, at);
+    await press(other, '[data-view="todos"]');
+    await press(other, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, '.todo-clear');
+    const cancel = $(card, '.todo-confirm-cancel');
+    expect(card.shadowRoot!.activeElement).toBe(cancel);
+    // A push both cards draw: the confirmation's list still holds its completed to-do.
+    at.fake.push(CHORES, [...CHORE_ITEMS, pushed('n1', 'Feed the cat')]);
+    await settle([card, other]);
+    expect(document.activeElement).toBe(card);
+    expect(card.shadowRoot!.activeElement).toBe(cancel);
   });
 
   it('says a removal no snapshot confirmed, in its line and in the card (backlog item 584)', async () => {

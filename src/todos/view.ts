@@ -297,6 +297,11 @@ export function createView(
 
   const strings = () => session.strings();
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-view-surface') ?? null;
+  /** Whether focus is on this view's Remove Completed Items controls, never another card's. */
+  const focusOnClear = (selector: string) => {
+    const active = deepActive();
+    return !!active && !!root()?.contains(active) && !!active.closest(selector);
+  };
   /** The pane's scroller, whose rows leave and arrive in place (backlog item 459). */
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
   const motion = createRowMotion(() => host.inert());
@@ -1591,8 +1596,7 @@ export function createView(
     completedByDate = false;
     // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
     // in this draw, when a list empties or the to-dos stop having times: `updated` hands it on.
-    if (deepActive()?.closest('.todo-clear-menu, .todo-clear, .todo-confirm'))
-      clearFocusHeld = true;
+    if (focusOnClear('.todo-clear-menu, .todo-clear, .todo-confirm')) clearFocusHeld = true;
     // A confirmation whose list holds nothing it can remove any more asks no longer.
     if (
       confirming &&
@@ -1602,7 +1606,7 @@ export function createView(
     }
     if (!groups.length) {
       return model.lists.some((list) => list.status === 'loading')
-        ? spinner()
+        ? html`${clearReports(model, new Set())}${spinner()}`
         : html`${clearReports(model, new Set())}
             <p class="todo-empty">${s.noCompleted}</p>`;
     }
@@ -1796,7 +1800,7 @@ export function createView(
     const unfoldedNow = unfolded.has(list.id);
     // Focus on Clear or its confirmation may lose what holds it in this draw, as a push empties
     // Completed: `updated` hands it on. A confirmation with nothing it can remove asks no longer.
-    if (deepActive()?.closest('.todo-clear, .todo-confirm')) clearFocusHeld = true;
+    if (focusOnClear('.todo-clear, .todo-confirm')) clearFocusHeld = true;
     if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
       confirming = undefined;
     }
@@ -2230,6 +2234,13 @@ export function createView(
         host.setup().kind === 'todo-only' &&
         !!list &&
         titled === list.name.trim().toLocaleLowerCase();
+      // A confirmation whose list the filter hides asks no longer, every list hidden included.
+      if (
+        confirming &&
+        !model.lists.some((each) => each.id === confirming!.listId && each.can.delete)
+      ) {
+        confirming = undefined;
+      }
       // Every list hidden by the filter: a line saying so and Show Lists, as the sidebar draws
       // (spec §6.8), never a blank pane (backlog item 670).
       const content = !model.lists.length

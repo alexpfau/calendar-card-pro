@@ -523,4 +523,37 @@ describe('Completed by date', () => {
     expect($(card, `[data-group="completed:${SHOPPING}"] .todo-confirm`)).not.toBeNull();
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
   });
+
+  it('keeps a run’s line beside a list still loading', async () => {
+    const at = home();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: [CHORES, SHOPPING],
+      view: 'month',
+      toolbar: { show: true },
+    });
+    card.hass = at.hass;
+    document.body.appendChild(card);
+    await settle([card]);
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((each) => each.value));
+    await settle([card]);
+    // Shopping has not answered yet.
+    at.fake.push(CHORES, [...OPEN, DONE[5]]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-rail [data-at="completed"]');
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    await press(card, '.todo-danger');
+    // The removal's push lands before Home Assistant's reply to it.
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    expect(text($(card, '.todo-progress'))).toBe('Removed 1 of 1');
+  });
 });
