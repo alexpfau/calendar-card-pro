@@ -2827,6 +2827,29 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'inset: 0',
       'margin: auto',
     ]);
+    // Every check drawn in a ring beside words, the grid's and the month's included: an in-flow
+    // one gave a checked or hovered ring its own bottom as its baseline, and the ring stood about
+    // 0.17em under its title.
+    const checks = new Map<string, string[]>();
+    for (const decl of all.filter(({ at: rule }) => rule.length === 0)) {
+      for (const selector of decl.selectors) {
+        if (!/\.todo-(?:line-)?ring\b[^ >+~]*::before$/.test(selector)) continue;
+        checks.set(selector, [...(checks.get(selector) ?? []), `${decl.property}: ${decl.value}`]);
+      }
+    }
+    const drawn = [...checks].filter(([, decls]) => decls.some((d) => d.startsWith('content: ')));
+    expect(drawn.map(([selector]) => selector)).toEqual(
+      expect.arrayContaining([
+        '.todo-ring::before',
+        '.todo-line-ring.done::before',
+        '.todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before',
+      ]),
+    );
+    for (const [selector, decls] of drawn) {
+      expect(decls, selector).toEqual(
+        expect.arrayContaining(['position: absolute', 'inset: 0', 'margin: auto']),
+      );
+    }
   });
 
   it('draws a ring in its title’s font, the same size in every engine, its target 24px+', () => {

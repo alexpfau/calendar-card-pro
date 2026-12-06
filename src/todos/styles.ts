@@ -4115,9 +4115,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
     }
 
+    /* Laid over the ring rather than in it, as a view's check is: an in-flow check would give the
+       ring its baseline, and a checked or hovered ring would drop 0.17em below its title. */
     .todo-line-ring.done::before,
     .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before {
       content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
       inline-size: 0.52em;
       block-size: 0.52em;
       clip-path: var(--todo-check-shape);
