@@ -432,6 +432,130 @@ describe('what a move draft carries', () => {
     ]);
   });
 
+  it('drops a title and due drafted for a move after returning to a list that updates nothing', async () => {
+    const { at, root, draw, pick, type, button } = await details('i1', { source: INBOX });
+    await pick(CHORES);
+    await type('textarea.title', 'Post both letters');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-27');
+    await pick(INBOX);
+    // Inbox takes neither: its own title and due are shown, and there is nothing to save.
+    expect(root.querySelector('textarea.title')).toBeNull();
+    expect(text(root.querySelector('.cell.title'))).toMatch(/^Post the letter\b/);
+    expect(text(root.querySelector('.todo-due-summary'))).toMatch(/25/);
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+    // Chosen again, the list that takes them brings both back.
+    await pick(CHORES);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.title')!.value).toBe(
+      'Post both letters',
+    );
+    expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
+      '2026-11-27',
+    );
+  });
+
+  /** Gives the card a `hass` where a list supports other features. */
+  const features = async (
+    opened: Awaited<ReturnType<typeof details>>,
+    listId: string,
+    mask: number,
+  ) => {
+    const hass = opened.card.hass!;
+    const state = hass.states[listId];
+    opened.card.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        [listId]: { ...state, attributes: { ...state.attributes, supported_features: mask } },
+      },
+    } as typeof hass;
+    await opened.draw();
+  };
+
+  it('drops notes drafted for a move on a list that keeps notes but updates nothing', async () => {
+    const opened = await details('i1', { source: INBOX });
+    const { at, root, pick, type, button } = opened;
+    // Inbox keeps notes now, and still updates nothing.
+    await features(opened, INBOX, 3 | 64);
+    await pick(CHORES);
+    await type('textarea.notes', 'Stamps in the drawer');
+    await pick(INBOX);
+    expect(root.querySelector('.cell.notes')).toBeNull();
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('keeps notes drafted for a move set aside on a list that updates, once it starts keeping notes', async () => {
+    const opened = await details('m1', { source: SHOPPING });
+    const { at, root, pick, type, button } = opened;
+    await pick(CHORES);
+    await type('textarea.notes', 'Oat, not soy');
+    await pick(SHOPPING);
+    // Shopping keeps notes now.
+    await features(opened, SHOPPING, 15 | 64);
+    (opened.element as unknown as { requestUpdate(): void }).requestUpdate();
+    await opened.draw();
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('sends no part of an edit made where it is once its list stops keeping dates', async () => {
+    const opened = await details('w1');
+    const { at, root, draw, type, press } = opened;
+    await type('textarea.title', 'Water the ferns');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-24');
+    await features(opened, CHORES, 127 - 16 - 32);
+    await press('Save');
+    expect(at.fake.calls.filter((call) => call.message.service === 'update_item')).toEqual([]);
+  });
+
+  it('keeps showing the title it sent while the write is on its way', async () => {
+    const opened = await details('d1');
+    const { at, root, type, pick, press } = opened;
+    await pick(SHOPPING);
+    await type('textarea.title', 'Dust the top shelves');
+    await pick(CHORES);
+    await press('Save');
+    expect(at.fake.calls.map((call) => call.message.service)).toEqual(['update_item']);
+    await features(opened, CHORES, 127 - 4);
+    // Drawn again, as anything that redraws the popover would.
+    (opened.element as unknown as { requestUpdate(): void }).requestUpdate();
+    await opened.draw();
+    expect(text(root.querySelector('.cell.title'))).toMatch(/^Dust the top shelves\b/);
+  });
+
+  it('shows the title it moves while moving from a list that updates nothing', async () => {
+    const { root, pick, type, press } = await details('i1', { source: INBOX });
+    await pick(CHORES);
+    await type('textarea.title', 'Post both letters');
+    await press('Save');
+    expect(text(root.querySelector('.foot [role="status"]'))).toBe('Moving…');
+    expect(text(root.querySelector('.cell.title'))).toMatch(/^Post both letters\b/);
+  });
+
+  it('keeps a due drafted for a move out of an edit where the to-do’s own list keeps no dates', async () => {
+    const dated = pushed('m1', 'Milk', { due: '2026-11-23' });
+    const { at, root, draw, pick, type, press } = await details('m1', {
+      source: SHOPPING,
+      shopping: [dated],
+    });
+    await pick(CHORES);
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-24');
+    await pick(SHOPPING);
+    await type('textarea.title', 'Oat milk');
+    await press('Save');
+    expect(at.fake.calls.map((call) => [call.message.service, data(call)])).toEqual([
+      ['update_item', { item: 'm1', rename: 'Oat milk' }],
+    ]);
+  });
+
   it('shows the due it sent once a move settles', async () => {
     const { at, root, draw, pick, type, press } = await details('d1');
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();

@@ -620,6 +620,14 @@ export function itemSession(
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
   let submitted: MoveDraft | undefined;
+  /** The list a drop chose (`moveTo`), until it is offered and its required time is started. */
+  let droppedOn = moveTo;
+  /**
+   * What was drafted while another list was chosen that the item's own list cannot take, set
+   * aside as that list is chosen again, so Save neither shows for it nor sends it, and drafted
+   * again as another list is chosen.
+   */
+  let setAside: { summary?: string; description?: string | null; due?: DueDraft } = {};
   /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
   let lastList: ListModel | undefined;
   let dueOpen = false;
@@ -707,6 +715,7 @@ export function itemSession(
 
   const close = (closeIt: () => void) => {
     draft = {};
+    setAside = {};
     closeIt();
   };
 
@@ -972,6 +981,28 @@ export function itemSession(
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
           : nothing;
       const busy = phase === 'sending';
+      /**
+       * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
+       * and opens the field to show it: as the due is opened, as such a list is chosen, and as a
+       * drop onto one opens the popover with it chosen.
+       *
+       * @param to - The list the due goes to
+       */
+      const requireTime = (to: ListModel | undefined): void => {
+        // The list the due goes to can take it, as the field `canDue` opens for it would.
+        if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
+        if (!(to.id === listId ? updates : writable)) return;
+        const current = draft.due ?? draftOf(item.due, new Date(clock.now));
+        const started = withRequiredTime(current, to, clock.now);
+        if (started === current) return;
+        draft = { ...draft, due: started };
+        dueOpen = true;
+      };
+      // A list a drop chose, once it is offered, is chosen as the select chooses one.
+      if (droppedOn !== undefined && target?.id === droppedOn) {
+        droppedOn = undefined;
+        requireTime(target);
+      }
       const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
         summary: draft.summary ?? item.summary,
@@ -1053,19 +1084,33 @@ export function itemSession(
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
       /**
-       * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
-       * and opens the field to show it: as the due is opened, and as such a list is chosen.
+       * Sets aside, as the item's own list is chosen again, what was drafted that it cannot take: a
+       * title, notes or a due where it updates nothing, notes where it keeps none, a due where it
+       * keeps no dates. Chosen again, another list drafts it once more, where nothing has been
+       * drafted in its place.
        *
-       * @param to - The list the due goes to
+       * @param own - Whether the item's own list is chosen
        */
-      const requireTime = (to: ListModel | undefined): void => {
-        // The list the due goes to can take it, as the field `canDue` opens for it would.
-        if (!to || busy || !to.keeps.date || !session.todos().allow_edit) return;
-        if (!(to.id === listId ? updates : writable)) return;
-        const started = withRequiredTime(dueDraft, to, clock.now);
-        if (started === dueDraft) return;
-        draft = { ...draft, due: started };
-        dueOpen = true;
+      const shapeFor = (own: boolean): void => {
+        if (!own) {
+          draft = { ...setAside, ...draft };
+          setAside = {};
+          return;
+        }
+        const takes = (list.mask & FEATURE.update) !== 0;
+        const { summary, description, due, ...rest } = draft;
+        const out = {
+          ...(summary !== undefined && !takes && { summary }),
+          ...(description !== undefined && !(takes && list.keeps.notes) && { description }),
+          ...(due !== undefined && !(takes && list.keeps.date) && { due }),
+        };
+        setAside = { ...setAside, ...out };
+        draft = {
+          ...rest,
+          ...(summary !== undefined && !('summary' in out) && { summary }),
+          ...(description !== undefined && !('description' in out) && { description }),
+          ...(due !== undefined && !('due' in out) && { due }),
+        };
       };
 
       // Each growing field as tall as its text once drawn, where the browser cannot size it.
@@ -1185,6 +1230,8 @@ export function itemSession(
                       return;
                     }
                     draft = { ...draft, list: chosen };
+                    droppedOn = undefined;
+                    shapeFor(chosen === listId);
                     requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
                   }}

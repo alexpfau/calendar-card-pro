@@ -367,8 +367,9 @@ export function buildQuickSetupConfig(
  * reachable and the story writes its own layouts, `todos` joins them; where the card had left
  * To-dos out of its switcher, the story's layouts are written without it, so that choice
  * survives a story that writes none (spec §18.7). A card whose `todos.view_in` keeps the view for
- * the full-size card left nothing out of its switcher, so a story writing none stays so. A card
- * without lists keeps exactly what it did before.
+ * the full-size card left nothing out of its switcher, so a story writing none stays so. The same
+ * holds full size: an `overlay.toolbar.view_switcher_layouts` that left To-dos out keeps it out of
+ * the full-size switcher the story writes. A card without lists keeps exactly what it did before.
  *
  * @param opening - The configuration as Quick Setup found it
  * @param desired - The configuration being built, changed in place
@@ -401,6 +402,26 @@ export function carryTodoChoices(
     toolbar.view_switcher_layouts = [...ViewConfig.VIEWS];
   }
   if (Object.keys(toolbar).length > 0) desired.toolbar = toolbar;
+
+  // The full-size card's switcher, which a story writes anew with the rest of `overlay:`: one the
+  // card wrote without To-dos left it out there (`_overlayTodos`), so the story's layouts, or the
+  // full-size default every layout where it writes none, are written without it too. A card that
+  // is its to-dos offers them full size whatever the list says.
+  const overlay = Helpers.isConfigBlock(opening.overlay) ? opening.overlay : undefined;
+  const fullSize =
+    overlay && Helpers.isConfigBlock(overlay.toolbar)
+      ? overlay.toolbar.view_switcher_layouts
+      : undefined;
+  if (setup.kind !== 'mixed' || !Array.isArray(fullSize) || fullSize.includes('todos')) return;
+  const desiredOverlay = Helpers.isConfigBlock(desired.overlay) ? { ...desired.overlay } : {};
+  const fullSizeToolbar = Helpers.isConfigBlock(desiredOverlay.toolbar)
+    ? { ...desiredOverlay.toolbar }
+    : {};
+  const storyLayouts = fullSizeToolbar.view_switcher_layouts;
+  fullSizeToolbar.view_switcher_layouts = Array.isArray(storyLayouts)
+    ? storyLayouts.filter((layout) => layout !== 'todos')
+    : [...ViewConfig.VIEWS];
+  desired.overlay = { ...desiredOverlay, toolbar: fullSizeToolbar };
 }
 
 /**

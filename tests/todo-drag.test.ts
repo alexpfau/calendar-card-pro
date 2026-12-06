@@ -17,6 +17,7 @@ import {
   INBOX,
   LIST_CARD,
   MILK,
+  REPAIRS,
   SHOPPING,
   adds,
   home,
@@ -975,6 +976,40 @@ describe('a pointer', () => {
     const root = element.shadowRoot!;
     expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
+  });
+
+  it('starts the time a list requires when a date-only to-do is dropped on it, as choosing it does', async () => {
+    const { at, card, dialogs } = await onTodos(`list:${CHORES}`);
+    const repairs = $(card, `.todo-rail-row[data-at="list:${REPAIRS}"]`)!;
+    layOut(card, (y) => (y > 400 ? repairs : null));
+    await pointer(card, body(card, CHORES, 't1'), { x: 10, y: 500 });
+    expect(at.fake.calls).toEqual([]);
+    expect(dialogs).toHaveLength(1);
+    const request = dialogs[0] as { dialogTag: string; dialogParams: unknown };
+    const element = document.createElement(request.dialogTag) as Card & {
+      showDialog(params: unknown): void;
+    };
+    element.hass = at.hass;
+    element.showDialog(request.dialogParams);
+    document.body.appendChild(element);
+    // Its first frame, before any redraw: the time is there, and Save ready.
+    await element.updateComplete;
+    const root = element.shadowRoot!;
+    const first = root.querySelector<HTMLInputElement>('input[type="time"]');
+    expect(first?.value).toBe('10:00');
+    await settle([element, card]);
+    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(REPAIRS);
+    // Due on the 22nd, two days from now at 10:00: this hour, on its day, ready to save.
+    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
+    const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      (each) => text(each) === 'Save',
+    );
+    expect(save?.disabled).toBe(false);
+    save!.click();
+    await settle([element, card]);
+    expect(adds(at).map((call) => call.message.service_data)).toEqual([
+      { item: 'Bins out', due_datetime: '2026-11-22T10:00:00+00:00' },
+    ]);
   });
 
   it('reorders a board card’s own rows, its own card under the pointer', async () => {
