@@ -2223,6 +2223,30 @@ export class CalendarCardProEditor extends LitElement {
     void this.updateComplete.then(() => Focus.focusFirst(this.renderRoot, selectors));
   }
 
+  /**
+   * Runs a hint's action. Where the hint's button held focus and the change it makes takes the
+   * button away with the hint, focus goes to what it changed, else to the heading of the place
+   * shown, as after Undo (`_focusRestored`), never to the page.
+   *
+   * @param run - The action
+   * @param targets - What it changed, best first, read once the change has rendered
+   */
+  private _hintAction(run: () => void, targets: () => ReadonlyArray<string>): void {
+    const root = this.renderRoot as ShadowRoot;
+    const held = root.activeElement?.closest('[data-hint]') ?? null;
+    run();
+    if (!held) return;
+    void this.updateComplete.then(() => {
+      if (root.activeElement?.isConnected) return;
+      Focus.focusFirst(root, [
+        ...targets(),
+        '.page-title',
+        '.page-group .heading',
+        '.row-group .heading',
+      ]);
+    });
+  }
+
   /** Takes the last step back. */
   private _undo = (): void => this._step('undo');
 
@@ -7621,11 +7645,15 @@ export class CalendarCardProEditor extends LitElement {
               name: this._string(ctx, 'reset.named', { label: setting }),
               focus: `lock-reset:${name}`,
               onPress: () =>
-                this._commit(
-                  this._string(ctx, 'history.reset', { setting }),
-                  undefined,
-                  () => this._applyReset({ kind: 'path', path: ['todos', name] }, [id]),
-                  `field:${id}`,
+                this._hintAction(
+                  () =>
+                    this._commit(
+                      this._string(ctx, 'history.reset', { setting }),
+                      undefined,
+                      () => this._applyReset({ kind: 'path', path: ['todos', name] }, [id]),
+                      `field:${id}`,
+                    ),
+                  () => [`[data-field="${CSS.escape(id)}"]`],
                 ),
             },
           ],
@@ -10182,7 +10210,19 @@ export class CalendarCardProEditor extends LitElement {
             label: this._string(ctx, 'hint.move_to_todo_lists'),
             name: this._string(ctx, 'hint.move_to_todo_lists_named', { name }),
             focus: `move-to-lists:${entity}`,
-            onPress: () => this._moveToLists(entity),
+            onPress: () =>
+              this._hintAction(
+                () => this._moveToLists(entity),
+                () => {
+                  const key = TodoList.listRows(this._todoListState()).find(
+                    (row) => row.entity === entity,
+                  )?.key;
+                  return [
+                    ...(key === undefined ? [] : [Focus.byFocusKey(`todo-row:${key}`)]),
+                    '[data-heading="todo_lists"] > .heading',
+                  ];
+                },
+              ),
           },
         ],
         `among-calendars:${entity}`,
@@ -10216,8 +10256,14 @@ export class CalendarCardProEditor extends LitElement {
           onPress: () => {
             const list = Todos.todoSetupOf(this._config!, this._rawConfig).rawSwitcher;
             if (list === undefined) return;
-            this._commit(this._string(ctx, 'hint.add_todos_to_switcher'), undefined, () =>
-              this._writeYaml((raw) => TodoYaml.withSwitcher(raw, { list: [...list, 'todos'] })),
+            this._hintAction(
+              () =>
+                this._commit(this._string(ctx, 'hint.add_todos_to_switcher'), undefined, () =>
+                  this._writeYaml((raw) =>
+                    TodoYaml.withSwitcher(raw, { list: [...list, 'todos'] }),
+                  ),
+                ),
+              () => this._hintPlace(where),
             );
             this._say(this._string(ctx, 'hint.todos_added_to_switcher'));
           },
@@ -10225,6 +10271,17 @@ export class CalendarCardProEditor extends LitElement {
       ],
       'not-in-switcher',
     );
+  }
+
+  /**
+   * Where focus goes after a switcher hint's button took the hint away: the To-do Lists heading
+   * on the overview, the page's title on the To-dos page.
+   *
+   * @param where - Where the hint was drawn
+   * @returns The selectors, best first
+   */
+  private _hintPlace(where: 'overview' | 'page'): ReadonlyArray<string> {
+    return where === 'overview' ? ['[data-heading="todo_lists"] > .heading'] : ['.page-title'];
   }
 
   /**
@@ -10279,10 +10336,17 @@ export class CalendarCardProEditor extends LitElement {
           label: this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
           focus: `add-todos-to-full-size-switcher:${where}`,
           onPress: () => {
-            this._commit(this._string(ctx, 'hint.add_todos_to_full_size_switcher'), undefined, () =>
-              this._writeYaml((raw) =>
-                TodoYaml.withSwitcher(raw, { list: [...written, 'todos'] }, true),
-              ),
+            this._hintAction(
+              () =>
+                this._commit(
+                  this._string(ctx, 'hint.add_todos_to_full_size_switcher'),
+                  undefined,
+                  () =>
+                    this._writeYaml((raw) =>
+                      TodoYaml.withSwitcher(raw, { list: [...written, 'todos'] }, true),
+                    ),
+                ),
+              () => this._hintPlace(where),
             );
             this._say(this._string(ctx, 'hint.todos_added_to_full_size_switcher'));
           },
@@ -12137,14 +12201,18 @@ export class CalendarCardProEditor extends LitElement {
           label: this._string(ctx, 'hint.hide_from_calendar'),
           focus: 'hide-from-calendar',
           onPress: () =>
-            this._commit(
-              this._string(ctx, 'history.change_for', {
-                setting: this._string(ctx, 'todo_list.show_in_calendar'),
-                name,
-              }),
-              undefined,
-              () => this._writeFieldValue({ kind: 'todo_list', key }, SHOW_IN_CALENDAR, false),
-              `field:${SHOW_IN_CALENDAR}`,
+            this._hintAction(
+              () =>
+                this._commit(
+                  this._string(ctx, 'history.change_for', {
+                    setting: this._string(ctx, 'todo_list.show_in_calendar'),
+                    name,
+                  }),
+                  undefined,
+                  () => this._writeFieldValue({ kind: 'todo_list', key }, SHOW_IN_CALENDAR, false),
+                  `field:${SHOW_IN_CALENDAR}`,
+                ),
+              () => [`[data-field="${CSS.escape(SHOW_IN_CALENDAR)}"]`],
             ),
         },
       ],

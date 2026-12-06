@@ -987,6 +987,82 @@ describe('the hints a card with lists can need', () => {
       todo_lists: ['todo.chores'],
     });
   });
+
+  it.each([
+    [
+      'Reset on a lock written as neither on nor off',
+      card({ todo_lists: ['todo.chores'], todos: { allow_edit: 'no' } }),
+      'todos',
+      'lock-reset:allow_edit',
+      '[data-field="card:todos.allow_edit"]',
+    ],
+    [
+      'Add To-dos to Switcher under the To-do Lists block',
+      card({
+        todo_lists: ['todo.chores'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      undefined,
+      'add-todos-to-switcher:overview',
+      '[data-heading="todo_lists"] > .heading',
+    ],
+    [
+      'Add To-dos to Switcher on the To-dos page',
+      card({
+        todo_lists: ['todo.chores'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      'todos',
+      'add-todos-to-switcher:page',
+      '.page-title',
+    ],
+    [
+      'Add To-dos to Full-Size Switcher',
+      card({
+        todo_lists: ['todo.chores'],
+        todos: { view_in: 'full_size' },
+        tap_action: { action: 'overlay' },
+        overlay: { toolbar: { view_switcher_layouts: ['list', 'month'] } },
+      }),
+      undefined,
+      'add-todos-to-full-size-switcher:overview',
+      '[data-heading="todo_lists"] > .heading',
+    ],
+    [
+      'Hide From Calendar',
+      card({ entities: ['calendar.anna', 'calendar.ben'], todo_lists: ['todo.chores'] }),
+      'todo-row:0',
+      'hide-from-calendar',
+      '[data-field="todo_list:show_in_calendar"]',
+    ],
+    [
+      'Move to To-do Lists',
+      card({ entities: ['calendar.anna', 'todo.groceries'], todo_lists: ['todo.chores'] }),
+      undefined,
+      'move-to-lists:todo.groceries',
+      '[data-focus="todo-row:1"]',
+    ],
+  ] as const)(
+    'keeps focus in the editor after %s takes its hint away',
+    async (_name, config, open, focus, lands) => {
+      const editor = await mountEditor(config, {
+        hass: hass({
+          entities: {
+            'todo.chores': { entity_id: 'todo.chores', platform: 'todoist' },
+            'calendar.ben': { entity_id: 'calendar.ben', platform: 'todoist' },
+          },
+        }),
+      });
+      if (open === 'todos') await goPage(editor, 'todos');
+      else if (open !== undefined) await press(editor, open);
+      const button = control(editor, focus)!;
+      button.focus();
+      await press(editor, focus);
+      await editor.updateComplete;
+      expect(control(editor, focus)).toBeNull();
+      expect(editor.shadowRoot!.activeElement).toBe(editor.shadowRoot!.querySelector(lands));
+    },
+  );
 });
 
 describe('the hints a card needs before it has a list (backlog item 583)', () => {
