@@ -281,7 +281,11 @@ describe('the Small Card, Big Picture card behaves as its page describes', () =>
     const card = await mountStory(CARD, WEEK);
     await tap(card, haCard(card));
     const root = shadow(await fullSize());
-    expect(root.querySelectorAll('.legend-chip')).toHaveLength(5);
+    // A chip per calendar, Anna's and Ben's lists sharing theirs, and one each for the two lists
+    // that belong to no calendar.
+    expect(
+      [...root.querySelectorAll('.legend-chip')].map((chip) => chip.textContent?.trim()),
+    ).toEqual(['Anna', 'Ben', 'Leo', 'Family', 'Trash pickup', 'Household', 'Shopping']);
     expect(root.querySelector('.add-event-button')).not.toBeNull();
     expect(root.querySelector('.search-button')).not.toBeNull();
     expect(root.querySelector('.overlay-button')).toBeNull();

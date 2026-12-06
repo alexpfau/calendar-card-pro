@@ -1,6 +1,6 @@
 # Family Hub
 
-Anna, Ben and their baby son Leo are an invented family with a tablet on the kitchen wall, a family dashboard and the same card on their phones. Wherever it is, it answers one question: who is busy when over the next few days, and which plans do they share? Each device picks its own layout and remembers it.
+Anna, Ben and their baby son Leo are an invented family with a tablet on the kitchen wall, a family dashboard and the same card on their phones. Wherever it is, it answers one question: who is busy when over the next few days, and which plans do they share? Beside the plans it holds the family's to-do lists, each person's on their own days and the shopping list a glance away. Each device picks its own layout and remembers it.
 
 ## 🖼️ See It
 
@@ -28,7 +28,7 @@ Smart-Live's video review of v5, in German, shows grid view on a family calendar
 
 ## 📋 Copy the Card
 
-Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` label with someone from **Settings → People**, and `weather.home` with your weather entity. A person's picture shows as Home Assistant stores it, square; [A Face for Every Calendar](#a-face-for-every-calendar) shows how to make faces round.
+Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` label with someone from **Settings → People**, `weather.home` with your weather entity, and each `todo.*` with a to-do list of your own. A person's picture shows as Home Assistant stores it, square; [A Face for Every Calendar](#a-face-for-every-calendar) shows how to make faces round.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -67,6 +67,19 @@ entities:
     name: Trash pickup
     lane: Home
     accent_color: '#b388ff'
+todo_lists:
+  - entity: todo.anna
+    link_calendar: calendar.anna
+  - entity: todo.ben
+    link_calendar: calendar.ben
+  - entity: todo.household
+    name: Household
+    label: mdi:home
+    lane: Home
+  - entity: todo.shopping
+    name: Shopping
+    label: mdi:cart
+    show_in_calendar: false
 list:
   days_to_show: 3
   event_background_opacity: 15
@@ -97,12 +110,12 @@ month:
 ```
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Each calendar gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Each calendar gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there. Quick Setup adds no to-do lists: add yours with **Add To-do List** beside Add Calendar, and set **Belongs To** on each list's page.
 :::
 
 ## 🧭 Across Different Screens
 
-`view: grid` is only where the card starts. The toolbar's switcher offers List, Columns, Grid and Month, and each device remembers its own choice until the card is edited, so the wall stays on Grid while a phone keeps List. Each layout answers its own question: Grid when things happen, Columns and the wall's List whose plans they are, and Month the weeks ahead. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
+`view: grid` is only where the card starts. The toolbar's switcher offers List, Columns, Grid, Month and To-dos, and each device remembers its own choice until the card is edited, so the wall stays on Grid while a phone keeps List. Each layout answers its own question: Grid when things happen, Columns and the wall's List whose plans they are, Month the weeks ahead, and To-dos what is left to do. See [Switching Between Layouts](/features/header-toolbar#switching-between-layouts).
 
 <video class="clip portrait" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone.mp4" poster="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/journey_family_hub_phone_poster.jpg" width="430" height="860" loop muted playsinline controls preload="metadata" aria-label="The same card on a phone, in grid view for Monday to Wednesday: a finger switches it to List, its events tinted in each person's color, swipes to Thursday to Saturday, taps Friday's date and adds Swim lesson on Anna's calendar at 11:00, deletes it, swipes back, unchecks Ben in the filter menu so the filter button shows a dot, searches for zoo and picks the zoo trip on Thursday, October 15, and presses Reset, which brings back the grid, today and every calendar"></video><br>
 
@@ -128,11 +141,12 @@ In Month, `start: week` and `weeks: 4` show the four weeks from this one on, rat
 
 With `show: true`, `toolbar` adds two rows of controls:
 
-- **Add** opens a new event in the card's popover, on the first calendar in `entities` that accepts new events and is not hidden on this device: Anna's while hers is shown, not the Family calendar. With every such calendar hidden, it starts on the first of them anyway. Where more than one calendar accepts new events, the popover lets you pick another before saving. Add appears only while some calendar [accepts new events](/features/actions#what-each-integration-allows). See [Add Event Button](/features/actions#add-event-button).
+- **The sidebar button**, first in the row, shows or hides the to-do sidebar on this device. A phone has no room for the sidebar, so it shows no button. See [The Sidebar](/features/todos#the-sidebar).
+- **Add** opens the card's add form with **Event | To-do** at the top, on Event the first time and afterward on whichever this device last added with. A new event goes on the first calendar in `entities` that accepts new events and is not hidden on this device: Anna's while hers is shown, not the Family calendar. With every such calendar hidden, it starts on the first of them anyway. A new to-do goes on the first list the filter shows that keeps dates. Either can be changed in the form before saving. Add appears while some calendar [accepts new events](/features/actions#what-each-integration-allows) or some list takes new to-dos. See [Add Event Button](/features/actions#add-event-button) and [Adding Events & To-dos](/features/todos#adding-events-to-dos).
 - **Refresh** loads the events now.
 - **Search**, the magnifier at the end of the row, finds an event a year back or ahead, and a pick turns the card to that day. See [Searching the Card](/features/header-toolbar#searching-the-card).
 - **The month**, under the title _Family_, opens a date picker. The arrows beside it page by the days on screen, a week on the wall and three on a phone, and the house returns to today. On a touch screen a swipe across the days pages too. See [Paging Through Dates](/features/header-toolbar#paging-through-dates).
-- **The chips** from `legend: chips` are the key to the colors, and each hides its calendar on this device. Each prints its calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card), so a calendar its integration named after an account still reads _Anna_. Where they do not all fit, as on a phone, they fold into the filter button, a menu with a checkbox per calendar under Show all and Hide all. See [Showing & Hiding Calendars](/features/header-toolbar#showing-hiding-calendars).
+- **The chips** from `legend: chips` are the key to the colors, and each hides its calendar on this device. Each prints its calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card), so a calendar its integration named after an account still reads _Anna_. Where they do not all fit, as on a phone, they fold into the filter button, a menu with a checkbox per calendar under Show all and Hide all. Anna's and Ben's chips stand for their to-dos as well as their events, and Household and Shopping each have a chip with a small ring; the filter button stays beside the chips, where each person's calendar and list can be hidden apart. See [Showing & Hiding Calendars](/features/header-toolbar#showing-hiding-calendars) and [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
 - **Reset** is off by default; `reset: true` turns it on for a shared wall. It appears once someone on this device has paged away, switched layouts or hidden a calendar, and one press puts it all back for whoever walks up next. See [Resetting the Card](/features/header-toolbar#resetting-the-card).
 
 ### Adding & Moving on the Wall
@@ -154,6 +168,23 @@ Five calendars go in, and each is listed once:
 | `calendar.trash_pickup` | the recycling and trash collection days                     | 1      |
 
 Nothing is filtered, because each calendar means one thing. A plan two or three of them share sits on each of their calendars, which is what lets the card draw it once with every face on it. A calendar that mixes several kinds of event can still feed the card, split into blocks as the [Hallway Agenda](/guide/one-calendar-many-purposes#calendars-event-blocks) splits its own. Local, Google and CalDAV calendars all display the same way.
+
+## ☑️ To-do Lists
+
+Four lists go in, one per person and two for the household:
+
+| List             | Holds                            | Where it shows                            |
+| ---------------- | -------------------------------- | ----------------------------------------- |
+| `todo.anna`      | what Anna has to do              | Anna's days and lane, the sidebar, To-dos |
+| `todo.ben`       | what Ben has to do               | Ben's days and lane, the sidebar, To-dos  |
+| `todo.household` | the chores that belong to no one | the Home lane, the sidebar, To-dos        |
+| `todo.shopping`  | what to buy, with no dates       | the sidebar and To-dos only               |
+
+[`link_calendar`](/features/todos#linking-a-list-to-a-calendar) gives Anna's and Ben's lists their calendar's face, color, lane and chip, so in Columns and the wall's List _Call the garage_ stands in Anna's lane, under her face in the lane's header, beside her dentist visit; Grid, Month, a phone's List, the sidebar and To-dos put her face on the row itself. `lane: Home` puts the household's chores in the Home lane there, with the family's plans and the collection days, and `show_in_calendar: false` keeps the shopping list off the days, since milk has no date worth showing there. See [In a Calendar's Lane](/features/todos#in-a-calendars-lane).
+
+A to-do with a due date stands on its day in every layout. Grid puts one with a time at its minute where no event is drawn, one with a date alone in the all-day band, and any it has no room for in the day's **+N more**. An overdue one is marked ⊙, and today counts them, such as **⊙ 2**, opening a panel of them. In List and Columns a tap on a to-do's circle checks it off, with 3 seconds to take it back. On the wall's touch screen, a tap on a to-do in Grid or Month opens its details, where **Completed** checks it off. See [On Calendar Days](/features/todos#on-calendar-days) and [Checking Off & Editing](/features/todos#checking-off-editing).
+
+On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Columns five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for the sidebar button. **To-dos** in the switcher gives the lists the whole card, Today in parts of the day, Scheduled by date, and each list's page with an **Add item** line at its top. See [The To-dos View](/features/todos#the-to-dos-view).
 
 ## 🧩 How It Works
 
@@ -206,6 +237,8 @@ The wall is a 1280 × 800 tablet. A [panel view](https://www.home-assistant.io/d
 A tap opens an event in the card's popover, beside it, with its description, its location, which the grid leaves off its blocks, and how it repeats. The age is the card's own addition, so Grandma's birthday appears there without it. See [Tapping an Event](/features/actions#tapping-an-event).
 
 Where the calendar's [integration allows it](/features/actions#what-each-integration-allows), the event can also be changed right there, and **Delete** removes it: a Local Calendar allows both, a Google calendar only Delete. Neither is offered on a merged shared plan. To keep them off a screen everyone walks past, add `allow_event_edit: false` and `allow_event_delete: false` to the card. Adding still works; to keep new events off it too, leave `day_tap_action` out and set `add_event: false` under `toolbar`.
+
+To-dos have a lock of their own: `allow_edit: false` and `allow_delete: false` under `todos` keep everyone from renaming or deleting them by accident, while checking off and adding still work. See [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
 
 ## 🔀 Variations
 
@@ -260,6 +293,8 @@ To let some work events keep their real title, such as a late finish the family 
 - [Hallway Agenda](/guide/one-calendar-many-purposes) — the same family on a short hallway list
 - [Small Card, Big Picture](/guide/small-card-big-picture) — the same family in a dashboard column, opening full size on the weeks ahead
 - [Header Toolbar](/features/header-toolbar) — the switcher, the chips, paging and Reset in full
+- [To-dos](/features/todos) — the lists on the days, the sidebar and the To-dos view in full
+- [Chores & Shopping](/guide/chores-and-shopping) — the same lists on a card of their own
 - [Grid View](/features/grid-view) — every grid option, from the hours to overlapping events
 - [Column View](/features/column-view) — what Columns overrides, and how it falls back on narrow screens
 - [Actions](/features/actions) — the event popover, editing, deleting and the add button
