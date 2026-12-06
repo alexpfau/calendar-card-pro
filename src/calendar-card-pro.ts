@@ -4216,14 +4216,16 @@ class CalendarCardPro extends LitElement {
    * Decides the dock again after something other than a width moved it: a layout switch, the
    * body, `◧`, Reset, the lists going. Where the layout's width changes with it, the layout is
    * fitted afresh to the width it now has.
+   *
+   * @param switchingView - The switch, rather than the width measurement, owns the carried date
    */
-  private _reconcileDock(): void {
+  private _reconcileDock(switchingView = false): void {
     const width = this._cardWidthPx;
     if (width === null) return;
     // The toolbar is planned at the card's width, which neither the dock nor `◧` moves; its
     // heading row reads the calendar body's width at render (`_monthFormShort`).
     if (this._syncDock(width) || this._layoutWidth(width) !== this._measuredWidthPx) {
-      this._handleWidthMeasured(width);
+      this._handleWidthMeasured(width, switchingView);
       this.requestUpdate();
     }
   }
@@ -6936,6 +6938,8 @@ class CalendarCardPro extends LitElement {
     const timestamp = Activation.monthCellOn(ev.target);
     if (timestamp === undefined) return false;
     if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return false;
+    const pages = ev.key === 'PageUp' || ev.key === 'PageDown';
+    if (pages && !this._wantsNavigation) return false;
 
     const day = new Date(timestamp);
     const rowStart = ViewConfig.monthRowsStart(day, this._firstDayOfWeek);
@@ -6964,7 +6968,7 @@ class CalendarCardPro extends LitElement {
     ev.preventDefault();
     ev.stopPropagation();
     if (target !== null) {
-      this._moveMonthFocus(target, ev.key === 'PageUp' || ev.key === 'PageDown');
+      this._moveMonthFocus(target, pages);
     } else if (!ev.repeat) {
       if (ev.key === ' ') this._spaceArmedOn = ev.target;
       else this._activateMonthCell(timestamp, ev.target as HTMLElement);
@@ -7876,8 +7880,9 @@ class CalendarCardPro extends LitElement {
    * Records a new width and re-renders if it changes the layout.
    *
    * @param cardPx - The card's measured content width in CSS pixels
+   * @param switchingView - The switch will open its carried date after this fit
    */
-  private _handleWidthMeasured(cardPx: number): void {
+  private _handleWidthMeasured(cardPx: number, switchingView = false): void {
     // Beside a docked sidebar the layout fits the calendar column's width, which the dock is
     // decided from first, by the fit this draws with (spec §6.2); the card's own width everywhere
     // else, a card without lists always.
@@ -7957,12 +7962,20 @@ class CalendarCardPro extends LitElement {
 
     this._effectiveView = next.view;
     this._columnCount = next.columns;
-    // A day a switch carried to this home is the page's first day still, in whatever layout the
-    // width now draws, as it would be had the switch landed here.
-    if (this._carriedDay !== null && this._pageRequested === null) {
-      this._openOnDate(Paging.pageStart(this._carriedDay));
-    }
+    if (!switchingView) this._refitPage();
     this.requestUpdate();
+  }
+
+  /** Keeps a switch's carried day, or recognizes a page that now matches the resized home. */
+  private _refitPage(): void {
+    if (this._pageRequested === null) {
+      if (this._carriedDay !== null) this._openOnDate(Paging.pageStart(this._carriedDay));
+    } else if (
+      this.effectiveView !== 'month' &&
+      this._pageRequested === Paging.pageKey(this._homeRange().start)
+    ) {
+      this._openOnDate(Paging.pageStart(this._pageRequested));
+    }
   }
 
   /** Resolve language before rendering so the current update uses the new strings. */
@@ -15635,6 +15648,7 @@ class CalendarCardPro extends LitElement {
     // Read before the view changes: each view names the date in view its own way.
     const carried = this._dateInView();
     const before = this._effectiveView;
+    const columnsBefore = this._columnCount;
 
     this._viewChoice = choice;
     const fit = ViewConfig.resolveColumnFitIfPicked(
@@ -15645,10 +15659,10 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Switched to ${view}, drawn as ${fit.view}/${fit.columns}`);
     this._effectiveView = fit.view;
     this._columnCount = fit.columns;
-    if (fit.view !== before) this._openOnDate(carried);
-    // A layout drawn in place of another moves; a pick the width still draws as List does not.
-    // Another layout may dock where this one did not, or the other way round.
-    this._reconcileDock();
+    // The sidebar may change the fit. Open the carried date only in the layout that will draw it.
+    this._reconcileDock(true);
+    if (this._effectiveView !== before) this._openOnDate(carried);
+    else if (this._columnCount !== columnsBefore) this._refitPage();
     if (this._effectiveView !== before && !fromTodos) this._queueBodyArrival(side, dockWas);
     this.requestUpdate();
   }

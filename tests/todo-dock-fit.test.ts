@@ -36,6 +36,8 @@ type Card = HTMLElement & {
   updateComplete: Promise<unknown>;
 };
 
+type PagingCard = Card & { _goToPage(day: Date): void; _pageRequested: string | null };
+
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
@@ -357,6 +359,34 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     expect(drawn(beside).view).toBe('column');
     expect(drawn(beside).days).toBeLessThan(across.days);
     expect(drawn(card)).toEqual({ ...drawn(beside), docked: true });
+  });
+
+  it('recognizes Columns home when switching from a List that undocks its sidebar', async () => {
+    vi.setSystemTime(new Date('2026-06-17T10:00:00Z'));
+    const card = (await mount(
+      {
+        todo_lists: [CHORES],
+        todos: { sidebar: 'open' },
+        view: 'list',
+        days_to_show: 7,
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        column: { min_days_to_show: 4, min_day_width: 140 },
+        toolbar: { show: true, navigation: true, view_switcher: true },
+      },
+      home(),
+    )) as PagingCard;
+    await widen([card], 760);
+    expect(drawn(card)).toMatchObject({ view: 'list', docked: true });
+    // A layout switch into List can carry a start date inside its home week.
+    card._goToPage(new Date('2026-06-17T00:00:00Z'));
+    await settle([card]);
+    expect(card._pageRequested).toBe('2026-06-17');
+
+    card.shadowRoot!.querySelector<HTMLButtonElement>('[data-view="column"]')!.click();
+    await settle([card]);
+    expect(drawn(card)).toMatchObject({ view: 'column', docked: false });
+    expect(card._pageRequested).toBeNull();
   });
 
   it('docks a card being edited by the layout it draws there, not by a layout the switcher picked', async () => {

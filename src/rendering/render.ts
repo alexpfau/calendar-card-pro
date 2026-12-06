@@ -336,7 +336,7 @@ export function renderMainCardStructure(
   const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
   // Columns scrolling their days sideways scroll here, so the area takes a tab stop for a keyboard
   // user, as a grid's own scroller does; WebKit gives a scroller none of its own (backlog item 663).
-  const scrollStop = daysScroll ? '0' : nothing;
+  const scrollStop = daysScroll || lanesScroll ? '0' : nothing;
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
   // so a card that does not swipe keeps the browser's touch behavior untouched.

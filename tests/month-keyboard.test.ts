@@ -598,6 +598,18 @@ describe('the keyboard on a month', () => {
     );
   });
 
+  it.each([
+    ['Tuesday, November 3', 'PageDown'],
+    ['Thursday, November 26', 'PageUp'],
+  ])('leaves focus on %s for %s with date navigation off', async (day, key) => {
+    const card = await mount({ toolbar: { show: true, navigation: false } });
+    await focusOn(card, day);
+    const active = deepActive();
+    const event = await press(card, key);
+    expect(deepActive()).toBe(active);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   /**
    * A key leaves the focus it moves to the update after it, which Lit runs even once the card is
    * removed. Where focus has meanwhile moved onto a node removed during the move, happy-dom's own
