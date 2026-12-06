@@ -1887,6 +1887,11 @@ class CalendarCardPro extends LitElement {
    * for a language only a late `hass` named, waits no longer than the first would have.
    */
   private _firstPaintDeadline?: number;
+  /**
+   * What changed before a first draw the card skipped off the page (`shouldUpdate`), with each
+   * property's value before the first change, asked for again once it connects.
+   */
+  private _undrawnChanges?: PropertyValues;
   /** The language whose file the card last asked for, so it asks once per language. */
   private _languageAsked = '';
   /** The language whose file's arrival already redraws the card, so it is listened for once. */
@@ -5089,6 +5094,11 @@ class CalendarCardPro extends LitElement {
     // back before it drew waits again for a language still loading.
     if (!this.hasUpdated) this._languageAsked = '';
     this._askLanguage();
+    // A first draw skipped off the page is drawn now, under the hold just begun again.
+    const undrawn = this._undrawnChanges;
+    this._undrawnChanges = undefined;
+    for (const [name, before] of undrawn ?? []) this.requestUpdate(name, before);
+    if (undrawn) this.requestUpdate();
 
     // A to-do-only card loads no events and keeps no refresh timer (spec §8.5).
     const calendars = this._todoSetup.kind !== 'todo-only';
@@ -5133,8 +5143,9 @@ class CalendarCardPro extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    // A card removed before it drew waits for nothing: the update it holds runs now, its timer
-    // ends, and Lit is free to schedule the next (`scheduleUpdate` holds no card off the page).
+    // A card removed before it drew waits for nothing: the update it holds runs now, drawing
+    // nothing off the page (`shouldUpdate`), its timer ends, and Lit is free to schedule the next
+    // (`scheduleUpdate` holds no card off the page).
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
@@ -5918,6 +5929,14 @@ class CalendarCardPro extends LitElement {
     const bare = this._bareUpdatePending;
     this._bareUpdatePending = false;
     if (changedProps.has('hass') && this.hass) LiveCalendars.observeStates(this.hass);
+    // A card whose first draw was held never draws it off the page, as the update its removal
+    // released would: put back while what it waits for still loads, it would show that frame,
+    // without its to-dos or in English, and Lit's `hasUpdated` would end the hold it waits under
+    // again (`connectedCallback`). What changed is kept for the draw it makes once connected.
+    if (!this.hasUpdated && !this.isConnected && this._firstPaintDeadline !== undefined) {
+      this._undrawnChanges = new Map([...changedProps, ...(this._undrawnChanges ?? [])]);
+      return false;
+    }
     if (bare || changedProps.size !== 1 || !changedProps.has('hass')) return true;
 
     const watched = HassRelevance.watchedEntityIds(this.config, this.hass);

@@ -636,6 +636,23 @@ describe('a card in a language it loads', () => {
     expect(vi.getTimerCount()).toBeLessThan(timers);
   });
 
+  it('draws nothing off the page, and waits for its file once put back after that update ran', async () => {
+    const { release } = heldGerman();
+    const { card, frames } = recorded({}, home('de'));
+    document.body.appendChild(card);
+    await settle([]);
+    card.remove();
+    await card.updateComplete;
+    document.body.appendChild(card);
+    await settle([]);
+    expect({ frames, wording: wording(card) }).toEqual({ frames: [], wording: 'none' });
+
+    await release();
+    await settle([card]);
+    expect(frames.length).toBeGreaterThan(0);
+    expect(new Set(frames.filter((frame) => frame !== 'none'))).toEqual(new Set(['de']));
+  });
+
   it('holds on through a move, never past the one timeout in all', async () => {
     const files = heldFiles();
     const first = document.createElement('div');

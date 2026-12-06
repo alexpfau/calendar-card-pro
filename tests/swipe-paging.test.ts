@@ -19,6 +19,9 @@ import { buildConfig } from './fixtures';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
+import { forgetCardLanguage } from '../src/translations/card-language-files';
+import { setLanguageImporter } from '../src/translations/language-file';
+import { TRANSLATIONS } from '../src/translations/localize';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -1615,6 +1618,52 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(content(card).scrollLeft).toBe(0);
     });
   }
+
+  it('starts a held card put back after its update ran at its first day once it draws', async () => {
+    // German's file held, then refused: the card waits under its first-paint hold, then draws.
+    const german = TRANSLATIONS.de;
+    forgetCardLanguage('de');
+    delete TRANSLATIONS.de;
+    let refuse!: () => void;
+    setLanguageImporter(
+      () => new Promise((_resolve, reject) => (refuse = () => reject(new Error('offline')))),
+    );
+    try {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig(buildConfig({ ...BASE, view: 'grid', time_grid: cramp, language: 'de' }));
+      card.hass = hass();
+      const turn = () => new Promise((resolve) => setImmediate(resolve));
+      document.body.appendChild(card);
+      await turn();
+      card.remove();
+      await card.updateComplete;
+      document.body.appendChild(card);
+      await turn();
+      expect(root(card).querySelector('ha-card')).toBeNull();
+
+      refuse();
+      await settle(card);
+      const observers = RecordingResizeObserver.instances.filter(({ observed }) =>
+        observed.includes(card),
+      );
+      const observer = observers[observers.length - 1];
+      observer.callback([{ contentRect: { width: 300 } }]);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle(card);
+      daysScroller(card, 700);
+      const first = range(card);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 90, false);
+      await press(card, 2);
+      expect(range(card)).not.toBe(first);
+      expect(content(card).scrollLeft).toBe(0);
+    } finally {
+      setLanguageImporter(undefined);
+      forgetCardLanguage('de');
+      TRANSLATIONS.de = german;
+    }
+  });
 
   it('starts the page at its first day under reduced motion too', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({

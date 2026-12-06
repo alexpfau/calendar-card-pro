@@ -3030,6 +3030,56 @@ describe('the overdue entry under the filter (670)', () => {
 });
 
 describe('the Day Panel', () => {
+  it.each(['a day', 'a peek'] as const)(
+    'says in the card a check-off refused once %s it was pressed in has closed',
+    async (from) => {
+      lists[CHORES] = BUSY;
+      const card = await mount(
+        from === 'a day'
+          ? { view: 'month' }
+          : {
+              view: 'list',
+              days_to_show: 7,
+              toolbar: { show: true },
+              todos: { sidebar: 'closed' },
+            },
+        1200,
+      );
+      // Home Assistant answers the check-off only once the panel has gone, refusing it.
+      let refuse: ((reason: unknown) => void) | undefined;
+      vi.spyOn(
+        card.hass as unknown as { callWS(m: unknown): unknown },
+        'callWS',
+      ).mockImplementation((message) =>
+        (message as { type?: string }).type === 'call_service'
+          ? new Promise((_resolve, reject) => (refuse = reject))
+          : new Promise(() => {}),
+      );
+      if (from === 'a day') {
+        await openPanelOn(card, '2026-06-18');
+      } else {
+        $(card, '.todo-entry')!.click();
+        await play(card);
+      }
+      const ring = panelRoot()!.querySelector<HTMLInputElement>(
+        from === 'a day' ? '.day-panel-rows input.todo-ring' : '.todo-peek input.todo-ring',
+      )!;
+      const title = text(ring.closest('[data-key]')!.querySelector('.todo-title'));
+      ring.click();
+      await play(card, 100);
+      vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+      await play(card, 100);
+      expect(refuse).toBeDefined();
+      (card as unknown as { _dayPanel: { close(): void } })._dayPanel.close();
+      await play(card);
+      expect((card as unknown as { _dayPanel: unknown })._dayPanel).toBeNull();
+
+      refuse!({ code: 'service_validation_error', message: 'Locked' });
+      await play(card, 100);
+      expect(text($(card, '.todo-status'))).toBe(`${title}: Not saved: Locked`);
+    },
+  );
+
   it('opens from a wide month’s "+N more" of to-dos, and closes with the layout it came from', async () => {
     lists[CHORES] = BUSY_TUESDAY;
     const card = await mount(

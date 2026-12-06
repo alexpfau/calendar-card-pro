@@ -488,4 +488,72 @@ describe('Completed by date', () => {
     await press(card, '.todo-confirm-cancel');
     expect(card.shadowRoot!.activeElement).toBe($(card, `.todo-clear[data-list="${CHORES}"]`));
   });
+
+  it('keeps focus on a confirmation as Completed turns to dates, and Cancel hands it to its Clear', async () => {
+    const at = home();
+    const card = await mount(at, 'completed', {
+      chores: [...OPEN, DONE[5]],
+      shopping: [pushed('m1', 'Milk')],
+    });
+    expect($(card, '.todo-clear-menu')).toBeNull();
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    // Shopping completes a to-do at a time: Completed now draws by date, the confirmation in the
+    // fold it opens.
+    at.fake.push(SHOPPING, [
+      pushed('m1', 'Milk'),
+      pushed('k3', 'Tea', { status: 'completed', completed: '2026-11-19T09:00:00Z' }),
+    ]);
+    await settle([card]);
+    expect($(card, '.todo-clear-menu .todo-confirm')).not.toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+    await press(card, '.todo-confirm-cancel');
+    expect($(card, '.todo-clear-menu .todo-fold')!.getAttribute('aria-expanded')).toBe('true');
+    expect(card.shadowRoot!.activeElement).toBe($(card, `.todo-clear[data-list="${CHORES}"]`));
+  });
+
+  it('keeps focus on a confirmation as Completed turns from dates to lists', async () => {
+    const at = home();
+    const card = await mount(at, 'completed', { chores: [...OPEN, DONE[0]] });
+    await press(card, '.todo-clear-menu .todo-fold');
+    await press(card, `.todo-clear[data-list="${SHOPPING}"]`);
+    // Chores' one time leaves: Completed draws by list, Shopping's confirmation in its group.
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    expect($(card, '.todo-clear-menu')).toBeNull();
+    expect($(card, `[data-group="completed:${SHOPPING}"] .todo-confirm`)).not.toBeNull();
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+  });
+
+  it('keeps a run’s line beside a list still loading', async () => {
+    const at = home();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: [CHORES, SHOPPING],
+      view: 'month',
+      toolbar: { show: true },
+    });
+    card.hass = at.hass;
+    document.body.appendChild(card);
+    await settle([card]);
+    deliverWidth(card, 1200);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await settle([card]);
+    await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((each) => each.value));
+    await settle([card]);
+    // Shopping has not answered yet.
+    at.fake.push(CHORES, [...OPEN, DONE[5]]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-rail [data-at="completed"]');
+    await press(card, `.todo-clear[data-list="${CHORES}"]`);
+    await press(card, '.todo-danger');
+    // The removal's push lands before Home Assistant's reply to it.
+    at.fake.push(CHORES, OPEN);
+    await settle([card]);
+    at.fake.calls[0].resolve(null);
+    await settle([card]);
+    expect(text($(card, '.todo-progress'))).toBe('Removed 1 of 1');
+  });
 });
