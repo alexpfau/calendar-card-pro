@@ -106,6 +106,7 @@ export function dayListConfig(config: Types.Config, start: Date, days: number): 
     show_empty_days: false,
     show_empty_today: false,
     split_multiday_events: true,
+    lanes: false,
     list: undefined,
   };
 }

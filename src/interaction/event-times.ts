@@ -203,7 +203,7 @@ export function moveStart(times: EventTimes, start: Date, edit?: 'date'): EventT
   }
   const elapsed = times.end.getTime() - times.start.getTime();
   let end = new Date(start.getTime() + elapsed);
-  if (edit === 'date' && getCalendarDayDiff(times.start, start) !== 0) {
+  if (edit === 'date' && elapsed !== 0 && getCalendarDayDiff(times.start, start) !== 0) {
     const wallDuration =
       elapsed + (times.start.getTimezoneOffset() - times.end.getTimezoneOffset()) * 60_000;
     const wallEnd = new Date(start);
@@ -215,7 +215,7 @@ export function moveStart(times: EventTimes, start: Date, edit?: 'date'): EventT
     );
     // A skipped hour can reverse the bounds, and a repeated hour can give a valid original
     // span a nonpositive wall duration. Keep elapsed time when the wall span cannot be moved.
-    if (elapsed <= 0 || wallEnd > start) end = wallEnd;
+    if (elapsed < 0 || wallEnd > start) end = wallEnd;
   }
   return { allDay: false, start, end };
 }

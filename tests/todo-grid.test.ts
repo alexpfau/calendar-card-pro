@@ -1179,6 +1179,38 @@ describe('Grid’s to-dos', { timeout: 30_000 }, () => {
     },
   );
 
+  it.each([true, false])(
+    'merges banner copies in Grid overflow with Grid lanes %s',
+    async (lanes) => {
+      moreEvents = [ANNA, BEN].flatMap((calendar) =>
+        ['Fair', 'Picnic'].map((summary) => ({
+          calendar,
+          summary,
+          start: { date: '2026-06-17' },
+          end: { date: '2026-06-18' },
+        })),
+      );
+      const card = await mount({
+        todo_lists: [],
+        lanes: true,
+        time_grid: {
+          lanes,
+          allday_band_max_rows: 1,
+          multiday_banners: true,
+          show_past_events: true,
+          filter_duplicates: true,
+        },
+        month: { multiday_banners: false, filter_duplicates: false },
+      });
+      expect(mores(card)).toEqual(['0/1 +2 more']);
+      $(card, '.grid-more')!.click();
+      await play(card);
+      const panel = document.body.querySelector(DAY_PANEL_TAG);
+      const rows = text(panel?.shadowRoot?.querySelector('.day-panel-rows'));
+      expect(rows.match(/Fair|Picnic/g)).toEqual(['Fair', 'Picnic']);
+    },
+  );
+
   it('closes a Day Panel whose "+N more" moves to another day', async () => {
     const fairs = (date: string) =>
       ['Fair', 'Picnic'].map((summary) => ({

@@ -153,6 +153,25 @@ describe('the day model', () => {
     expect(listed(nov(19))).toEqual([]);
   });
 
+  it.each([true, false])(
+    'lists events without lane scoping when filter_duplicates is %s',
+    (filter_duplicates) => {
+      const raw = [
+        timed(ANNA, 'Swim', '2026-11-18', '12:00', '13:00'),
+        timed(BEN, 'Swim', '2026-11-18', '12:00', '13:00'),
+        timed(BEN, 'Lunch', '2026-11-18', '14:00', '15:00'),
+      ];
+      const config = monthConfig({ lanes: true, filter_duplicates });
+      const events = sourceEvents(config, raw);
+      const days = MonthDay.monthDayLists(events, config, nov(17), 2, 'en');
+      const panel = MonthDay.monthDayEvents(events, config, nov(18), 'en');
+      expect(panel).toEqual(days[1]);
+      expect(panel.map(({ summary }) => summary)).toEqual(
+        filter_duplicates ? ['Swim', 'Lunch'] : ['Swim', 'Swim', 'Lunch'],
+      );
+    },
+  );
+
   it('drops the rules that shape a list as a whole', () => {
     const shaped: Partial<Types.Config> = {
       skip_first_events: 2,

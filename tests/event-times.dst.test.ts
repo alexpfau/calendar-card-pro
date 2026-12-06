@@ -93,6 +93,16 @@ describe('timed spans across a clock change', () => {
     },
   );
 
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Berlin')(
+    'keeps a zero-duration event at the second occurrence of a repeated time',
+    () => {
+      const original = new Date('2026-10-24T02:30:00+02:00');
+      const start = new Date('2026-10-25T02:30:00+01:00');
+      const moved = moveStart({ allDay: false, start: original, end: original }, start, 'date');
+      expect(moved.end).toEqual(start);
+    },
+  );
+
   it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'writes %s at the instants shown, in UTC',
     (date) => {
