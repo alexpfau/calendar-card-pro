@@ -168,7 +168,7 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 ## 🪄 Quick Setup
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of the family's week with its toolbar" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar" width="600"><br>
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only

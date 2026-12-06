@@ -4,7 +4,7 @@ Today and tomorrow on an hour axis, for the breakfast question: where are we in 
 
 ## 🖼️ See It
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_today_and_tomorrow.png" alt="One two-day grid card at three widths, on a phone, in a dashboard section and on a portrait tablet: today and tomorrow from 07:00 to 21:00 as colored blocks with faces, the hour's temperature on the family's events with room for it, but not on Ben's work, and the forecast above each column"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_today_and_tomorrow.png" alt="One two-day grid card at three widths, on a phone, in a dashboard section and on a portrait tablet: today and tomorrow from 07:00 to 21:00 as colored blocks with faces, the daycare closure above a count of overdue to-dos in the all-day strip, with a to-do beside it, one ringed to-do among the hours, the hour's temperature on the family's events with room for it, but not on Ben's work, and the forecast above each column"><br>
 
 A phone, a dashboard section and an 800px portrait tablet, with a bar filling on the event under way.
 
@@ -97,7 +97,7 @@ Grid leaves locations off its blocks by default; the popover a tap opens shows t
 
 On a tablet, [lanes](/features/lanes#a-slice-per-lane-in-grid-view) give each person a slice of both days, so whose plan is whose reads straight down the hours: at 9:00 the dentist is Anna's and the sprint review Ben's, side by side.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_today_and_tomorrow_lanes.png" alt="The two-day grid on an 800px portrait tablet with a slice per person in each day: Anna's dentist visit, work from home and haircut in the first slice, Ben's sprint review, zoo trip and roadmap review in the second, Leo's nap, playdate and zoo trip in the third, and an empty slice for the Family calendar, under the daycare closure across both days" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_today_and_tomorrow_lanes.png" alt="The two-day grid on an 800px portrait tablet with each day split into side-by-side columns: Anna's dentist visit, work from home and haircut in the first, Ben's sprint review, zoo trip and roadmap review in the second, Leo's nap, playdate and zoo trip in the third, under the daycare closure, a count of five overdue to-dos and the day's to-dos in the all-day strip, with two more ringed to-dos among the hours" width="600"><br>
 
 A slice each for Anna, Ben, Leo and the Family calendar, with Ben's work in his own slice.
 

@@ -4,7 +4,7 @@ A card of to-do lists alone, with no calendar, for the kitchen tablet and the sa
 
 ## 🖼️ See It
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_chores_shopping.png" alt="The card on a kitchen tablet and a phone: on the tablet a rail of Today, Scheduled, All and Completed beside every list as a card of its next to-dos, the shopping list first with milk, bread and eggs, then the household's chores with an overdue oven clean; on the phone the shopping list on its own page, Add item at its top and a note under Bread"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_chores_shopping.png" alt="The card on a kitchen tablet and a phone: on the tablet a rail of Today, Scheduled, All and Completed beside every list as a card of its next to-dos, the shopping list first with milk, bread and eggs, then the household's chores with an overdue oven clean; on the phone the shopping list on its own page, Add item at its top, a note under the cake and one under Bread"><br>
 
 The kitchen tablet on All, every list at a glance, and a phone on the shopping list at the store.
 
