@@ -242,6 +242,8 @@ export function createCalendar(
   const focused = new WeakMap<Session, Focused>();
   /** What the Day Panel last announced, and the close of a popover stacked above it. */
   const panels = new WeakMap<Session, { status: string; close?: () => void }>();
+  /** How many times a session's Day Panel has closed, so a press knows whether its panel still shows. */
+  const panelCloses = new WeakMap<Session, number>();
   /** The sessions whose calendar days hold to-dos, tracking the input modality until released. */
   const tracking = new WeakSet<Session>();
   /**
@@ -749,8 +751,13 @@ export function createCalendar(
     time?: CalendarDay['time'],
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
-      press: (ev) =>
-        press(day.session, ev, todo.row, (text) => announce(day.session, inPanel, text)),
+      press: (ev) => {
+        // An outcome that arrives once the panel pressed in has closed is said in the card.
+        const opening = panelCloses.get(day.session) ?? 0;
+        press(day.session, ev, todo.row, (text) =>
+          announce(day.session, inPanel && (panelCloses.get(day.session) ?? 0) === opening, text),
+        );
+      },
       open: (anchor, ev) => {
         if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
       },
@@ -1625,6 +1632,7 @@ export function createCalendar(
       if (!session) return;
       const panel = panels.get(session);
       panels.delete(session);
+      panelCloses.set(session, (panelCloses.get(session) ?? 0) + 1);
       // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
       // (spec §4.7), where closing has left it nowhere: once the details stacked above it have
       // played their way out too, since until then focus is theirs.

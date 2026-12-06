@@ -244,8 +244,9 @@ export function createView(
   /** Whether Completed's Remove Completed Items fold is open, where it draws by date. */
   let clearMenuOpen = false;
   /**
-   * Whether focus was on Completed's Remove Completed Items as it drew: where what held it left,
-   * focus goes to the fold's button, else to the pane's title, never to the page.
+   * Whether focus was on Remove Completed Items as it drew, Completed's fold, a Clear or a
+   * confirmation: where what held it left, focus goes to a confirmation still drawn, else to a
+   * fold's button, else to the pane's title, never to the page.
    */
   let clearFocusHeld = false;
   let focusMemo: { key: string; group: string; order: string[] } | undefined;
@@ -1666,8 +1667,9 @@ export function createView(
   /**
    * Completed's Remove Completed Items where its to-dos are drawn by date (backlog item 720): a
    * fold naming each list that can remove, with its count and its own Clear, which asks for the
-   * list's whole completed group whatever section each sits in. Open while a list's confirmation
-   * shows. A run's progress shows under the fold, open or not, and stays once its list is empty.
+   * list's whole completed group whatever section each sits in. Opened by a list's confirmation, and
+   * left open once it goes. A run's progress shows under the fold, open or not, and stays once its
+   * list is empty.
    *
    * @param model - The model
    * @param groups - Each list's completed rows
@@ -1678,7 +1680,10 @@ export function createView(
     groups: ReadonlyArray<{ list: ListModel; rows: RowModel[] }>,
   ): TemplateResult | typeof nothing => {
     const entries = groups.filter(({ list }) => list.can.delete);
-    const open = clearMenuOpen || entries.some(({ list }) => confirming?.listId === list.id);
+    // A confirmation drawn here keeps the fold open once it goes: Cancel puts focus on its Clear,
+    // which an open fold draws, as one opened from the fold does.
+    if (entries.some(({ list }) => confirming?.listId === list.id)) clearMenuOpen = true;
+    const open = clearMenuOpen;
     const listed = new Set(open ? entries.map(({ list }) => list.id) : []);
     const reports = model.lists.filter((list) => clears.has(list.id) && !listed.has(list.id));
     if (!entries.length && !reports.length) return nothing;
@@ -1789,6 +1794,12 @@ export function createView(
     const open = rowDrag.drawnOrder(list, openRows(list, kept));
     const done = completedRows(list, kept);
     const unfoldedNow = unfolded.has(list.id);
+    // Focus on Clear or its confirmation may lose what holds it in this draw, as a push empties
+    // Completed: `updated` hands it on. A confirmation with nothing it can remove asks no longer.
+    if (deepActive()?.closest('.todo-clear, .todo-confirm')) clearFocusHeld = true;
+    if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
+      confirming = undefined;
+    }
     return html`${list.can.add ? addRows.render(list) : nothing}
     ${
       state ??
@@ -1820,7 +1831,10 @@ export function createView(
             ${renderClear(list, done)}
             ${unfoldedNow ? renderRows(model, done, `fold:${list.id}`, completedMeta, 'done') : nothing}
           </section>`
-        : nothing
+        : // A run that emptied Completed keeps its line until it is read, as on Completed.
+          clears.has(list.id)
+          ? html`<section class="todo-group todo-clear-reports">${renderClear(list, [])}</section>`
+          : nothing
     }`;
   };
 
@@ -2465,7 +2479,9 @@ export function createView(
           !surface.contains(active)
         ) {
           (
+            surface.querySelector<HTMLElement>('.todo-confirm .todo-confirm-cancel') ??
             surface.querySelector<HTMLElement>('.todo-clear-menu .todo-fold') ??
+            surface.querySelector<HTMLElement>('[data-group^="fold:"] .todo-fold') ??
             surface.querySelector<HTMLElement>('.todo-title-menu') ??
             surface.querySelector<HTMLElement>('#todo-pane-title[tabindex]')
           )?.focus({ preventScroll: true });

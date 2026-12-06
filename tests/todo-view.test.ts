@@ -2968,6 +2968,37 @@ describe('Clear, at the end of a Completed heading', () => {
     expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
   });
 
+  it('ends a confirmation whose Completed empties, focus to the title, and asks no more', async () => {
+    const { at, card } = await onChores();
+    await press(card, '.todo-clear');
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+    // Its completed to-do goes elsewhere, and Completed with it.
+    at.fake.push(CHORES, CHORE_ITEMS.slice(0, 4));
+    await settle([card]);
+    expect($(card, `[data-group="fold:${CHORES}"]`)).toBeNull();
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+    // A to-do completed there later brings back no confirmation of the old count.
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS.slice(0, 4),
+      pushed('c2', 'Mop', { status: 'completed' }),
+    ]);
+    await settle([card]);
+    expect($(card, `[data-group="fold:${CHORES}"]`)).not.toBeNull();
+    expect($(card, '.todo-confirm')).toBeNull();
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('keeps a run’s line once it has emptied Completed', async () => {
+    const { at, card } = await onChores();
+    await press(card, '.todo-clear');
+    await press(card, '.todo-danger');
+    at.fake.calls[0].resolve(null);
+    at.fake.push(CHORES, CHORE_ITEMS.slice(0, 4));
+    await settle([card]);
+    expect($(card, `[data-group="fold:${CHORES}"]`)).toBeNull();
+    expect(text($(card, '.todo-progress'))).toBe('Removed 1 of 1');
+  });
+
   it('says a removal no snapshot confirmed, in its line and in the card (backlog item 584)', async () => {
     const { at, card } = await onChores();
     await press(card, '.todo-clear');

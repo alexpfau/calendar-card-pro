@@ -347,7 +347,7 @@ describe('a card with lists, on a page after one that showed them', () => {
     expect(frames[0]).toMatchObject({ drawn: true });
   });
 
-  it('draws at once when it is removed during the hold, and waits for nothing after', async () => {
+  it('lets go of its update at once when it is removed during the hold, waiting for nothing after', async () => {
     const at = home();
     const release = heldLoad();
     const { card } = recorded(at);
@@ -374,6 +374,23 @@ describe('a card with lists, on a page after one that showed them', () => {
     await release();
     await settle([card]);
     expect(frames[0]?.sidebar).toBe(1);
+  });
+
+  it('draws nothing off the page, and waits for todos.js once put back after that update ran', async () => {
+    const at = home();
+    const release = heldLoad();
+    const { card, frames } = recorded(at);
+    document.body.appendChild(card);
+    await settle([]);
+    card.remove();
+    await card.updateComplete;
+    document.body.appendChild(card);
+    await settle([]);
+    expect(frames).toHaveLength(0);
+    expect(card.shadowRoot!.querySelector('ha-card')).toBeNull();
+    await release();
+    await settle([card]);
+    expect(frames[0]).toMatchObject({ drawn: true, sidebar: 1 });
   });
 
   it('reads its kept to-dos with a hass that arrives as todos.js installs', async () => {

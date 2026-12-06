@@ -255,7 +255,14 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     // Done where focus moved, unless it moved to a row, which noted itself as it took it.
     if (target && deepActive() === target && focused === was) focused = undefined;
   };
+  let open = true;
+  // An outcome that arrives once the peek has closed is said in the card, as a press there would
+  // be: the peek's line is gone with it.
   const say = (text: string) => {
+    if (!open) {
+      host.announce(text);
+      return;
+    }
     status = text;
     host.requestUpdate();
   };
@@ -376,6 +383,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       route: () => (list ? route(`list:${list.id}`) : route(sectionRoute(key), key)),
     }),
     closed: () => {
+      open = false;
       stopModality?.();
       spec.closed();
     },

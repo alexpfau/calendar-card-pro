@@ -445,7 +445,9 @@ asset; a page fetches it once per URL, however many cards ask (`loadTodos`).
   then (`_beforeFirstPaint`). Its calendars are asked for at once all the same, not after the
   hold. One hold per first draw: a configuration set again during it keeps it, one that drops its
   lists stops waiting for them, and removing the card ends it, as does `todos.js` failing to
-  install where nothing else is waited for. The file evaluates only once the dashboard's work leaves the main
+  install where nothing else is waited for. A held card never draws for the first time off the
+  page (`shouldUpdate`): put back, it waits again for what is still loading, for what is left of
+  the one timeout. The file evaluates only once the dashboard's work leaves the main
   thread free, which used to include this card's own first draw, so its lists subscribe before
   the card draws. An English card without lists never waits.
 - **One runtime per module.** `install` runs once per loaded `todos.js`, and every card with lists
