@@ -983,20 +983,6 @@ export function itemSession(
           ? html`<span class="todo-tag"> · ${strings.readOnly}</span>`
           : nothing;
       const busy = phase === 'sending';
-      // What the list the draft is shaped by can take of it: a title, notes or a due drafted while
-      // another list was chosen stays out where the item's own cannot update them, and comes back
-      // as that list is chosen again, as notes do on a list without them.
-      const ownUpdates = (list.mask & FEATURE.update) !== 0;
-      const draftedSummary = target || ownUpdates ? draft.summary : undefined;
-      const draftedNotes =
-        (target || ownUpdates) && (shape.mask & FEATURE.notes) !== 0
-          ? draft.description
-          : undefined;
-      const draftedDue = target || (ownUpdates && list.keeps.date) ? draft.due : undefined;
-      const shown = {
-        summary: draftedSummary ?? item.summary,
-        description: draftedNotes !== undefined ? draftedNotes : item.description,
-      };
       /**
        * Starts the time a list requires where the due has a date and no time (`withRequiredTime`),
        * and opens the field to show it: as the due is opened, as such a list is chosen, and as a
@@ -1019,6 +1005,20 @@ export function itemSession(
         droppedOn = undefined;
         requireTime(target);
       }
+      // What the list the draft is shaped by can take of it: a title, notes or a due drafted while
+      // another list was chosen stays out once the item's own is chosen again where that cannot
+      // update them, and comes back with the other list, as notes do on a list without them.
+      const ownUpdates = (list.mask & FEATURE.update) !== 0;
+      const draftedSummary = moveIntent || ownUpdates ? draft.summary : undefined;
+      const draftedNotes =
+        (moveIntent || ownUpdates) && (shape.mask & FEATURE.notes) !== 0
+          ? draft.description
+          : undefined;
+      const draftedDue = moveIntent || (ownUpdates && list.keeps.date) ? draft.due : undefined;
+      const shown = {
+        summary: draftedSummary ?? item.summary,
+        description: draftedNotes !== undefined ? draftedNotes : item.description,
+      };
       const dueDraft = draftedDue ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =

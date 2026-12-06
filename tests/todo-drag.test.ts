@@ -992,8 +992,12 @@ describe('a pointer', () => {
     element.hass = at.hass;
     element.showDialog(request.dialogParams);
     document.body.appendChild(element);
-    await settle([element, card]);
+    // Its first frame, before any redraw: the time is there, and Save ready.
+    await element.updateComplete;
     const root = element.shadowRoot!;
+    const first = root.querySelector<HTMLInputElement>('input[type="time"]');
+    expect(first?.value).toBe('10:00');
+    await settle([element, card]);
     expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(REPAIRS);
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, ready to save.
     expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');

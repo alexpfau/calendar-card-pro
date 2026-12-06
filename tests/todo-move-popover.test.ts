@@ -456,6 +456,15 @@ describe('what a move draft carries', () => {
     );
   });
 
+  it('shows the title it moves while moving from a list that updates nothing', async () => {
+    const { root, pick, type, press } = await details('i1', { source: INBOX });
+    await pick(CHORES);
+    await type('textarea.title', 'Post both letters');
+    await press('Save');
+    expect(text(root.querySelector('.foot [role="status"]'))).toBe('Moving…');
+    expect(text(root.querySelector('.cell.title'))).toMatch(/^Post both letters\b/);
+  });
+
   it('keeps a due drafted for a move out of an edit where the to-do’s own list keeps no dates', async () => {
     const dated = pushed('m1', 'Milk', { due: '2026-11-23' });
     const { at, root, draw, pick, type, press } = await details('m1', {

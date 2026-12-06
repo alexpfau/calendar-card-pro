@@ -506,6 +506,24 @@ describe('buildQuickSetupConfig on a card with to-do lists', () => {
     }
   });
 
+  // No story writes a full-size switcher list yet, so that branch is driven directly too.
+  it('takes To-dos out of a story’s own full-size layouts where the overlay: block had left it out', () => {
+    const desired: Record<string, unknown> = {
+      overlay: {
+        view: 'month',
+        toolbar: { search: true, view_switcher_layouts: ['month', 'todos'] },
+      },
+    };
+    carryTodoChoices(
+      { ...OPENING, ...LISTS, overlay: { toolbar: { view_switcher_layouts: ['grid'] } } },
+      desired,
+    );
+    expect(desired.overlay).toEqual({
+      view: 'month',
+      toolbar: { search: true, view_switcher_layouts: ['month'] },
+    });
+  });
+
   it('writes no full-size layouts where the overlay: block offered To-dos or wrote none', () => {
     for (const overlay of [{ toolbar: { view_switcher_layouts: ['grid', 'todos'] } }, {}]) {
       const opening = { ...OPENING, ...LISTS, overlay };
