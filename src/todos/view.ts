@@ -50,7 +50,7 @@ import {
   scheduledRows,
   settled,
 } from './model';
-import { createRowMotion } from './motion';
+import { createRowMotion, leaving } from './motion';
 import type { AddOperation } from './ops';
 import {
   type AddSeed,
@@ -258,6 +258,11 @@ export function createView(
   let anchor: string | undefined;
   /** The first row a "+N more" holding focus brought, which takes focus where the line goes. */
   let focusPaged: string | undefined;
+  /**
+   * A paging control holding focus, a "+N more" or Overdue's fold toggle, and the group it pages:
+   * where a redraw takes it away, focus goes to the group's heading, else the pane's title.
+   */
+  let pagingFocus: { control: HTMLElement; group?: string } | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -2201,6 +2206,21 @@ export function createView(
       // in this draw: a list empties or leaves the page, or the to-dos stop having times.
       // `updated` hands it on.
       if (focusOnClear('.todo-clear-menu, .todo-clear, .todo-confirm')) clearFocusHeld = true;
+      // So may a paging control holding focus, a "+N more" or Overdue's fold toggle, once a push
+      // leaves nothing to page. `updated` hands it on.
+      pagingFocus = undefined;
+      const active = deepActive();
+      if (active && root()?.contains(active) && active.classList.contains('todo-more')) {
+        const group = active.closest<HTMLElement>('[data-group], [data-section]');
+        pagingFocus = {
+          control: active as HTMLElement,
+          group: !group
+            ? undefined
+            : group.dataset.group !== undefined
+              ? `[data-group="${CSS.escape(group.dataset.group)}"]`
+              : `[data-section="${CSS.escape(group.dataset.section!)}"]`,
+        };
+      }
       motion.before(paneBody());
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
@@ -2407,6 +2427,7 @@ export function createView(
       if (!surface) {
         paneMotion?.cancel();
         paneMotion = undefined;
+        pagingFocus = undefined;
         // The body switched away: the observer goes, and settled kept rows with it (spec §7.7).
         observer?.disconnect();
         observer = undefined;
@@ -2499,6 +2520,36 @@ export function createView(
           .querySelector<HTMLElement>(`[data-key="${CSS.escape(focusPaged)}"] .todo-body`)
           ?.focus({ preventScroll: true });
         focusPaged = undefined;
+      }
+      // A paging control that had focus and is drawn no more, as a push left nothing to page,
+      // hands it to its group's heading, else the pane's title, as the sidebar's "+N more" does.
+      const paging = pagingFocus;
+      if (paging && (!paging.control.isConnected || leaving(paging.control))) {
+        pagingFocus = undefined;
+        const active = deepActive();
+        if (
+          !active ||
+          active === document.body ||
+          active === session.focusTarget() ||
+          active === paging.control ||
+          leaving(active)
+        ) {
+          // Past any copy of the group still playing its way out.
+          const group = paging.group
+            ? [...surface.querySelectorAll(paging.group)]
+                .find((each) => !leaving(each))
+                ?.closest<HTMLElement>('section.todo-group, section.todo-board-card')
+            : undefined;
+          const target =
+            group?.querySelector<HTMLElement>('h3 button') ??
+            group?.querySelector<HTMLElement>('h3') ??
+            surface.querySelector<HTMLElement>('.todo-title-menu') ??
+            surface.querySelector<HTMLElement>('#todo-pane-title[tabindex]');
+          if (target) {
+            if (target.tagName === 'H3') target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+          }
+        }
       }
       // A handoff from Coming Up brings Scheduled's first group after today to the top of the
       // pane once its lists have answered, and focus goes to that group's heading.

@@ -2329,6 +2329,37 @@ describe('the to-do popover', () => {
     expect(root.activeElement).toBe(root.querySelector('.todo-due.open input'));
   });
 
+  it('hands focus from the delete ask to where the details start, as another device deletes the item', async () => {
+    const { at, card, root } = await details();
+    button(root, 'Delete')!.focus();
+    button(root, 'Delete')!.click();
+    await settle([card]);
+    expect(text(root.activeElement as HTMLElement)).toBe('Cancel');
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+    );
+    await settle([card]);
+    expect(root.querySelector('.ask')).toBeNull();
+    expect(root.activeElement).toBe(root.querySelector('#popover-title'));
+  });
+
+  it('leaves focus that left the delete ask where it is, as the item goes', async () => {
+    const { at, card, root } = await details();
+    button(root, 'Delete')!.click();
+    await settle([card]);
+    const exit = root.querySelector<HTMLElement>('.details-exit')!;
+    expect(exit).not.toBeNull();
+    exit.focus();
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.filter((item) => item.uid !== 'd1'),
+    );
+    await settle([card]);
+    expect(root.querySelector('.ask')).toBeNull();
+    expect(root.activeElement).toBe(exit);
+  });
+
   it('asks before deleting, then removes the one item', async () => {
     const { at, card, root } = await details();
     button(root, 'Delete')!.click();
@@ -3439,6 +3470,110 @@ describe('"+N more" in the To-dos view (backlog item 643)', () => {
     expect(card.shadowRoot!.activeElement).toBe(
       $(card, `[data-key="${CSS.escape(key(SHOPPING, 'p30'))}"] .todo-body`),
     );
+  });
+
+  /** The pane's title, which takes focus where nothing nearer can: the menu's button, or the heading. */
+  const paneTitle = (card: Card) =>
+    $(card, '.todo-title-menu') ?? $(card, '#todo-pane-title[tabindex]');
+
+  it('hands focus to the pane’s title where a push leaves a list page nothing more to show', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const items = Array.from({ length: 31 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`));
+    at.fake.push(SHOPPING, items);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    const more = $(card, '.todo-more')!;
+    expect(text(more)).toBe('+1 more');
+    more.focus();
+    // Another device deletes one: the 30 left fit the page.
+    at.fake.push(SHOPPING, items.slice(1));
+    await settle([card]);
+    expect($(card, '.todo-more')).toBeNull();
+    expect(paneTitle(card)).not.toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(paneTitle(card));
+  });
+
+  it('hands focus to Overdue’s heading where a push leaves its fold toggle nothing to fold', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const overdue = [1, 2, 3, 4, 5].map((n) =>
+      pushed(`o${n}`, `Overdue ${n}`, { due: `2026-11-1${n}` }),
+    );
+    const today = pushed('t1', 'Today one', { due: '2026-11-20' });
+    at.fake.push(CHORES, [...overdue, today]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="today"]');
+    const toggle = $(card, '.todo-overdue-toggle')!;
+    expect(toggle).not.toBeNull();
+    toggle.focus();
+    at.fake.push(CHORES, [
+      ...overdue.slice(0, 3),
+      ...overdue.slice(3).map((item) => ({ ...item, status: 'completed' })),
+      today,
+    ]);
+    await settle([card]);
+    expect($(card, '.todo-overdue-toggle')).toBeNull();
+    const heading = $(card, '[data-section="overdue"] > h3')!;
+    expect(card.shadowRoot!.activeElement).toBe(heading);
+    expect(heading.tabIndex).toBe(-1);
+  });
+
+  it('hands focus to a board card’s list where a push leaves its "+N more" nothing more', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const items = Array.from({ length: 12 }, (_, n) => pushed(`c${n}`, `Chore ${n}`));
+    at.fake.push(CHORES, items);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-tile[data-at="all"]');
+    const board = `[data-group="board:${CHORES}"]`;
+    const more = $(card, `${board} > .todo-more`)!;
+    expect(more).not.toBeNull();
+    more.focus();
+    at.fake.push(CHORES, items.slice(0, 2));
+    await settle([card]);
+    expect($(card, `${board} > .todo-more`)).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe($(card, `${board} .todo-route`));
+  });
+
+  it('leaves focus that moved on where it is', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const items = Array.from({ length: 31 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`));
+    at.fake.push(SHOPPING, items);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    $(card, '.todo-more')!.focus();
+    const row = $(card, `[data-key="${CSS.escape(key(SHOPPING, 'p3'))}"] .todo-body`)!;
+    row.focus();
+    at.fake.push(SHOPPING, items.slice(1));
+    await settle([card]);
+    expect(card.shadowRoot!.activeElement).toBe(row);
+  });
+
+  it('leaves focus that moved to the toolbar where it is', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const items = Array.from({ length: 31 }, (_, n) => pushed(`p${n}`, `Item ${n + 1}`));
+    at.fake.push(SHOPPING, items);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${SHOPPING}"]`);
+    $(card, '.todo-more')!.focus();
+    // The toolbar's To-do Lists button, outside the view's own surface.
+    const button = $(card, '.toolbar-actions .todos-button')!;
+    expect(button).not.toBeNull();
+    expect($(card, '.todo-view-surface')!.contains(button)).toBe(false);
+    button.focus();
+    expect(card.shadowRoot!.activeElement).toBe(button);
+    at.fake.push(SHOPPING, items.slice(1));
+    await settle([card]);
+    expect($(card, '.todo-more')).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(button);
   });
 });
 

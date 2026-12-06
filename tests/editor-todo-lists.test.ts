@@ -2332,3 +2332,26 @@ describe('a list on calendar days in a layout that draws lanes', () => {
     expect(note(plain)).not.toContain('Needs a lane');
   });
 });
+
+describe('removing the last list beside entries naming none', () => {
+  it('keeps the entries the author still has to correct', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores', 7, { entity: 'calendar.family' }],
+      todos: { show_notes: false },
+      toolbar: { show: true, view_switcher_layouts: ['list', 'todos'] },
+    });
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="more:todo:0"]')!.click();
+    await editor.updateComplete;
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="strip:todo:0:remove"]')!.click();
+    await editor.updateComplete;
+    // What the list brought goes; the two entries are still the YAML the author wrote.
+    expect(lastConfig(editor)).toEqual({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+      todo_lists: [7, { entity: 'calendar.family' }],
+      toolbar: { show: true, view_switcher_layouts: ['list'] },
+    });
+  });
+});

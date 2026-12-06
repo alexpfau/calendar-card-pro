@@ -72,8 +72,9 @@ export function addTodoList(
  * - `view: todos` becomes the layout a calendar choice returned to, the first layout the list
  *   writes, else List, which is no line at all;
  * - `todos:` and `toolbar.todos` go, and a `toolbar:` they leave empty;
- * - `todo_lists` returns to what it held before the first list, where `before` says, and is
- *   removed otherwise.
+ * - `todo_lists` keeps the entries naming no list where any are left, which the editor names for
+ *   the author to correct; otherwise it returns to what it held before the first list, where
+ *   `before` says, and is removed where it does not.
  *
  * So the round trip is exact for YAML that held none of these before the first list, with four
  * exceptions: a `todos:` block, a `toolbar.todos` or a `todos` switcher entry written beforehand
@@ -98,7 +99,9 @@ export function removeTodoList(
     return next;
   }
 
-  if (before?.had) next.todo_lists = structuredClone(before.value);
+  // Entries naming no list are the author's to correct, and stay where they are.
+  if (left.length > 0) next.todo_lists = left;
+  else if (before?.had) next.todo_lists = structuredClone(before.value);
   else delete next.todo_lists;
   delete next.todos;
 
