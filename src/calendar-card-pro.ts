@@ -900,6 +900,11 @@ class CalendarCardPro extends LitElement {
    */
   private _swipeArrival: { page: string | null; from: -1 | 1; step?: true; edge?: true } | null =
     null;
+  /**
+   * The layout and page the card last drew, so another of either starts a crammed area at its
+   * first day (`_syncDaysScrollStart`), and a redraw of the same keeps the user's own scroll.
+   */
+  private _daysScrollDrawn: string | null = null;
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -8151,6 +8156,7 @@ class CalendarCardPro extends LitElement {
     this._syncNowBoundaryTimer();
     this._syncClockTimer();
     this._syncVisibilityWatch();
+    this._syncDaysScrollStart();
     this._syncSwipeArrival();
     this._syncFormFade();
     // The same gate as the disclosure pass: a hass refresh that changed nothing this card
@@ -11101,8 +11107,7 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     const before = this._pageRequested;
     this._stepPage(direction);
-    if (this._pageRequested === before || (prefersReducedMotion() && !(edge && this._daysScroll)))
-      return;
+    if (this._pageRequested === before || prefersReducedMotion()) return;
     this._swipeArrival = {
       page: this._pageRequested,
       from: deltaX < 0 ? 1 : -1,
@@ -11170,8 +11175,30 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Resets a crammed page's scroll and slides in the page a swipe asked for once its days are
-   * drawn: at once for a page already loaded, after its events arrive for one that is not.
+   * Starts crammed days at their first day whenever the card draws another page or another
+   * layout (backlog item 725): an edge swipe, the arrows, the date picker, home and a switch
+   * between two crammed layouts alike, and with or without motion. The days scroll sideways in
+   * the events area (`_daysScroll`, backlog item 663), which outlives both, so without this the
+   * new page would open as far along as the last was scrolled. A redraw of the same page and
+   * layout keeps the user's own scroll, and a search's pick is scrolled into view after this,
+   * once its page is drawn (`_syncSearchRing`).
+   *
+   * Zero is inline start in both directions. The sticky strip and its scroll padding already
+   * leave the first day clear there; no child needs to be scrolled into view.
+   */
+  private _syncDaysScrollStart(): void {
+    if (this.isInitialLoad) return;
+    const drawn = `${this.effectiveView} ${this._pageShown ?? ''}`;
+    if (drawn === this._daysScrollDrawn) return;
+    this._daysScrollDrawn = drawn;
+    if (!this._daysScroll) return;
+    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
+  }
+
+  /**
+   * Slides in the page a swipe or a step asked for once its days are drawn: at once for a page
+   * already loaded, after its events arrive for one that is not.
    * A page asked for any other way since, by the arrows, the picker, home or another swipe,
    * takes the arrival with it (`_requestPage`), and so does the card ceasing to swipe.
    *
@@ -11200,10 +11227,6 @@ class CalendarCardPro extends LitElement {
     this._swipeArrival = null;
     const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (!element) return;
-
-    // Zero is inline start in both directions. The sticky strip and its scroll padding
-    // already leave the first day clear there; no child needs to be scrolled into view.
-    if (arrival.edge && this._daysScroll) element.scrollLeft = 0;
 
     const offset =
       arrival.from *
