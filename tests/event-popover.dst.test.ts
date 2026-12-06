@@ -20,7 +20,7 @@ it('keeps the end clock time when the start-date input moves an event across a c
     mode: 'event',
     calendarId: calendar.id,
     entry: { uid: 'swim', summary: 'Swim', dtstart: start.toISOString(), dtend: end.toISOString() },
-    display: { title: 'Swim' },
+    display: { title: 'Swim', location: '', description: '' },
     canEdit: true,
     canDelete: false,
     color: calendar.color,
