@@ -622,6 +622,21 @@ export function itemSession(
   let submitted: MoveDraft | undefined;
   /** The list a drop chose (`moveTo`), until it is offered and its required time is started. */
   let droppedOn = moveTo;
+  /**
+   * The fields last drafted while another list was chosen, which the item's own list keeps out
+   * where it cannot update them once it is chosen again (`render`'s drafted fields, `save`).
+   */
+  const forMove = new Set<'summary' | 'description' | 'due'>();
+  /**
+   * Notes a field drafted, for a move or for the item where it is.
+   *
+   * @param field - The field
+   * @param moving - Whether another list is chosen
+   */
+  const drafted = (field: 'summary' | 'description' | 'due', moving: boolean) => {
+    if (moving) forMove.add(field);
+    else forMove.delete(field);
+  };
   /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
   let lastList: ListModel | undefined;
   let dueOpen = false;
@@ -709,6 +724,7 @@ export function itemSession(
 
   const close = (closeIt: () => void) => {
     draft = {};
+    forMove.clear();
     closeIt();
   };
 
@@ -836,11 +852,13 @@ export function itemSession(
       return;
     }
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
-    // Only what the item's own list takes: a title, notes or a due drafted while another list
-    // was chosen stays out where it updates none of them (`render`'s drafted fields).
+    // A title, notes or a due drafted while another list was chosen stays out where the item's
+    // own list cannot update it (`render`'s drafted fields); any other edit is sent as drafted.
     const updates = (list.mask & FEATURE.update) !== 0;
+    const takes = (field: 'summary' | 'description' | 'due', can: boolean) =>
+      can || !forMove.has(field);
     if (
-      updates &&
+      takes('summary', updates) &&
       draft.summary !== undefined &&
       draft.summary.trim() &&
       draft.summary.trim() !== row.item.summary
@@ -848,14 +866,14 @@ export function itemSession(
       change.summary = draft.summary.trim();
     }
     if (
-      updates &&
+      takes('description', updates) &&
       (list.mask & FEATURE.notes) !== 0 &&
       draft.description !== undefined &&
       (draft.description || null) !== row.item.description
     ) {
       change.description = draft.description || null;
     }
-    if (updates && list.keeps.date && draft.due !== undefined) {
+    if (takes('due', updates && list.keeps.date) && draft.due !== undefined) {
       const due = dueFrom(draft.due, list);
       if (due === null) {
         touched = true;
@@ -998,6 +1016,7 @@ export function itemSession(
         const started = withRequiredTime(current, to, clock.now);
         if (started === current) return;
         draft = { ...draft, due: started };
+        drafted('due', to.id !== listId);
         dueOpen = true;
       };
       // A list a drop chose, once it is offered, is chosen as the select chooses one.
@@ -1009,12 +1028,14 @@ export function itemSession(
       // another list was chosen stays out once the item's own is chosen again where that cannot
       // update them, and comes back with the other list, as notes do on a list without them.
       const ownUpdates = (list.mask & FEATURE.update) !== 0;
-      const draftedSummary = moveIntent || ownUpdates ? draft.summary : undefined;
+      const kept = (field: 'summary' | 'description' | 'due', can: boolean) =>
+        moveIntent || can || !forMove.has(field);
+      const draftedSummary = kept('summary', ownUpdates) ? draft.summary : undefined;
       const draftedNotes =
-        (moveIntent || ownUpdates) && (shape.mask & FEATURE.notes) !== 0
+        kept('description', ownUpdates) && (shape.mask & FEATURE.notes) !== 0
           ? draft.description
           : undefined;
-      const draftedDue = moveIntent || (ownUpdates && list.keeps.date) ? draft.due : undefined;
+      const draftedDue = kept('due', ownUpdates && list.keeps.date) ? draft.due : undefined;
       const shown = {
         summary: draftedSummary ?? item.summary,
         description: draftedNotes !== undefined ? draftedNotes : item.description,
@@ -1115,6 +1136,7 @@ export function itemSession(
                     aria-label=${strings.todo}
                     @input=${(ev: Event) => {
                       draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
+                      drafted('summary', moveIntent);
                       update();
                     }}
                     @keydown=${(ev: KeyboardEvent) => {
@@ -1136,6 +1158,7 @@ export function itemSession(
                       dueDraft,
                       (next) => {
                         draft = { ...draft, due: next };
+                        drafted('due', moveIntent);
                         update();
                       },
                       () => {
@@ -1261,6 +1284,7 @@ export function itemSession(
                   aria-label=${session.strings().notes}
                   @input=${(ev: Event) => {
                     draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
+                    drafted('description', moveIntent);
                     grow(ev.target as HTMLTextAreaElement);
                     update();
                   }}

@@ -456,6 +456,49 @@ describe('what a move draft carries', () => {
     );
   });
 
+  /** Gives the card a `hass` where a list supports other features. */
+  const features = async (
+    opened: Awaited<ReturnType<typeof details>>,
+    listId: string,
+    mask: number,
+  ) => {
+    const hass = opened.card.hass!;
+    const state = hass.states[listId];
+    opened.card.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        [listId]: { ...state, attributes: { ...state.attributes, supported_features: mask } },
+      },
+    } as typeof hass;
+    await opened.draw();
+  };
+
+  it('drops notes drafted for a move on a list that keeps notes but updates nothing', async () => {
+    const opened = await details('i1', { source: INBOX });
+    const { at, root, pick, type, button } = opened;
+    // Inbox keeps notes now, and still updates nothing.
+    await features(opened, INBOX, 3 | 64);
+    await pick(CHORES);
+    await type('textarea.notes', 'Stamps in the drawer');
+    await pick(INBOX);
+    expect(root.querySelector('.cell.notes')).toBeNull();
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+  });
+
+  it('sends no part of an edit made where it is once its list stops keeping dates', async () => {
+    const opened = await details('w1');
+    const { at, root, draw, type, press } = opened;
+    await type('textarea.title', 'Water the ferns');
+    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
+    await draw();
+    await type('.todo-due input[type="date"]', '2026-11-24');
+    await features(opened, CHORES, 127 - 16 - 32);
+    await press('Save');
+    expect(at.fake.calls.filter((call) => call.message.service === 'update_item')).toEqual([]);
+  });
+
   it('shows the title it moves while moving from a list that updates nothing', async () => {
     const { root, pick, type, press } = await details('i1', { source: INBOX });
     await pick(CHORES);
