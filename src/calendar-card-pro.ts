@@ -8245,6 +8245,8 @@ class CalendarCardPro extends LitElement {
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
+    // Before anything below scrolls an element into view in the area.
+    this._syncPinnedScrollPadding();
     this._syncSearchRing();
     this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
@@ -14119,7 +14121,8 @@ class CalendarCardPro extends LitElement {
     if (this.effectiveView === 'grid') {
       if (!anchor?.isConnected) return false;
       // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
-      // out of view.
+      // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
+      this._syncPinnedScrollPadding();
       anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
       return true;
@@ -14178,6 +14181,29 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       }),
     );
+  }
+
+  /**
+   * Keeps what scrolls into view in a crammed area clear of the strip pinned at its start: Grid's
+   * hour axis, or Columns' lane names (backlog item 663). The area's scroll padding is that strip's
+   * width, so `scrollIntoView`, and the browser's own scroll to a focused element, stop beside it
+   * rather than under it, either way the card runs. Measured, since the axis is `max-content` by
+   * default; none where nothing is pinned.
+   */
+  private _syncPinnedScrollPadding(): void {
+    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    if (!area) return;
+    const strip = this._daysScroll
+      ? this.renderRoot.querySelector<HTMLElement>(
+          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+        )
+      : null;
+    // Layout pixels, as the padding is, whatever transform draws the card scaled.
+    const width = strip?.offsetWidth ?? 0;
+    const padding = width > 0 ? `${width}px` : '';
+    if (area.style.getPropertyValue('scroll-padding-inline-start') !== padding) {
+      area.style.setProperty('scroll-padding-inline-start', padding);
+    }
   }
 
   /**

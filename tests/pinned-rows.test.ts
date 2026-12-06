@@ -33,6 +33,7 @@ interface Card extends HTMLElement {
   hass: Types.Hass;
   readonly updateComplete: Promise<boolean>;
   _handleWidthMeasured(widthPx: number): void;
+  requestUpdate(): void;
 }
 
 class RecordingResizeObserver {
@@ -311,5 +312,48 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
         (observer) => observer.observed.includes(areaOf(list)) && !observer.disconnected,
       ),
     ).toBe(false);
+  });
+
+  it('keeps what scrolls into view clear of the strip pinned at the area’s start', async () => {
+    // Crammed, the days scroll under the hour axis (backlog item 663): the area's scroll padding
+    // is the axis's width, so scrolling a day's "+N more" or a focused control into view stops
+    // beside the axis rather than under it, in either direction, the padding being logical.
+    const card = await mount({
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 3, axis_width: '128px' },
+    });
+    const padding = () => areaOf(card).style.getPropertyValue('scroll-padding-inline-start');
+    const widthOf = (selector: string, width: number) =>
+      Object.defineProperty($(card, selector), 'offsetWidth', { configurable: true, value: width });
+    expect(padding()).toBe('');
+
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    expect($(card, '.grid-container').classList.contains('axis-pinned')).toBe(true);
+    widthOf('.grid-container > .grid-axis', 128);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(padding()).toBe('128px');
+
+    // With room for its days nothing is pinned, and nothing pads.
+    card._handleWidthMeasured(1200);
+    await card.updateComplete;
+    expect(padding()).toBe('');
+
+    // Columns' lane names, pinned the same way.
+    card.setConfig({
+      entities: [ANNA, { entity: 'calendar.ben', lane: 'Ben' }],
+      days_to_show: 3,
+      view: 'column',
+      lanes: true,
+      column: { min_days_fallback: 'cramp', min_days_to_show: 3 },
+    });
+    await card.updateComplete;
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+    widthOf('.column-grid.with-lanes > .lane-header', 72);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(padding()).toBe('72px');
   });
 });
