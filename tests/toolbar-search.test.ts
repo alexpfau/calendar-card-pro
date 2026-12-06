@@ -16,7 +16,7 @@
  * Assistant's calendar API does.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { withoutComments } from './helpers/without-comments';
@@ -24,6 +24,7 @@ import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-poly
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { forgetIntlFormats } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
@@ -1314,6 +1315,25 @@ describe('picking a result', () => {
       await afterClose(card);
       return card;
     }
+
+    it('brings the day\'s "+N more" into view before its panel rings a banner it folds', async () => {
+      // Each scroll into view and each dialog asked for, in order.
+      const order: Array<Element | string> = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        order.push(this);
+      });
+      const asked = (ev: Event) =>
+        order.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag);
+      document.addEventListener('show-dialog', asked);
+      onTestFinished(() => document.removeEventListener('show-dialog', asked));
+
+      const card = await pickHoliday('Holiday 4');
+      const more = root(card).querySelector('.grid-more');
+      expect(more).not.toBeNull();
+      expect(order.slice(-2)).toEqual([more, DAY_PANEL_TAG]);
+    });
 
     it('rings the banner the band draws and moves focus to it', async () => {
       const card = await pickHoliday('Holiday 1');

@@ -14350,6 +14350,9 @@ class CalendarCardPro extends LitElement {
         ring.focus = false;
         this._startSearchRing(ring);
         ring.inPanel = true;
+        // Where the panel opens beside, and focus goes back to: a crammed grid starts a new page
+        // at its first day (`_syncDaysScrollStart`), which may leave this day out of view.
+        gridMore.button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         this._openDayPanel(gridMore.day, gridMore.button, focus, true);
         Logger.debug(
           'Search: the pick is behind Grid\'s "+N more"; ringing it in its day\'s panel',
