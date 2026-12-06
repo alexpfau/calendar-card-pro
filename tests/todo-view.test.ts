@@ -825,6 +825,20 @@ describe('the To-dos view', () => {
     expect(at.fake.calls).toEqual([]);
   });
 
+  it('hands a confirmation’s focus to the title when another card hides its list', async () => {
+    const at = home();
+    const card = await mount(CHIPS_CARD, at, 1400);
+    const other = await mount(CHIPS_CARD, at, 1400);
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await press(card, '.todo-clear');
+    expect(card.shadowRoot!.activeElement?.classList.contains('todo-confirm-cancel')).toBe(true);
+    await press(other, chip(CHORES));
+    await settle([card]);
+    expect(selected(card)).toBe('all');
+    expect(card.shadowRoot!.activeElement?.id).toBe('todo-pane-title');
+  });
+
   it('tells an open add form a list another card hid, keeping a choice made before (670)', async () => {
     const at = home();
     const card = await mount(CHIPS_CARD, at, 1400);

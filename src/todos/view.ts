@@ -1594,9 +1594,6 @@ export function createView(
       .map((list) => ({ list, rows: completedRows(list, kept) }))
       .filter(({ rows }) => rows.length);
     completedByDate = false;
-    // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
-    // in this draw, when a list empties or the to-dos stop having times: `updated` hands it on.
-    if (focusOnClear('.todo-clear-menu, .todo-clear, .todo-confirm')) clearFocusHeld = true;
     // A confirmation whose list holds nothing it can remove any more asks no longer.
     if (
       confirming &&
@@ -1798,9 +1795,7 @@ export function createView(
     const open = rowDrag.drawnOrder(list, openRows(list, kept));
     const done = completedRows(list, kept);
     const unfoldedNow = unfolded.has(list.id);
-    // Focus on Clear or its confirmation may lose what holds it in this draw, as a push empties
-    // Completed: `updated` hands it on. A confirmation with nothing it can remove asks no longer.
-    if (focusOnClear('.todo-clear, .todo-confirm')) clearFocusHeld = true;
+    // A confirmation with nothing it can remove asks no longer.
     if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
       confirming = undefined;
     }
@@ -2205,6 +2200,10 @@ export function createView(
 
     render(heading?: TemplateResult): TemplateResult {
       visibleClears.clear();
+      // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
+      // in this draw: a list empties or leaves the page, or the to-dos stop having times.
+      // `updated` hands it on.
+      if (focusOnClear('.todo-clear-menu, .todo-clear, .todo-confirm')) clearFocusHeld = true;
       motion.before(paneBody());
       const s = strings();
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
