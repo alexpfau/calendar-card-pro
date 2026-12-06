@@ -987,6 +987,147 @@ describe('the hints a card with lists can need', () => {
       todo_lists: ['todo.chores'],
     });
   });
+
+  it.each([
+    [
+      'Reset on a lock written as neither on nor off',
+      card({ todo_lists: ['todo.chores'], todos: { allow_edit: 'no' } }),
+      'todos',
+      'lock-reset:allow_edit',
+      '[data-field="card:todos.allow_edit"]',
+    ],
+    [
+      'Add To-dos to Switcher under the To-do Lists block',
+      card({
+        todo_lists: ['todo.chores'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      undefined,
+      'add-todos-to-switcher:overview',
+      '[data-heading="todo_lists"] > .heading',
+    ],
+    [
+      'Add To-dos to Switcher on the To-dos page',
+      card({
+        todo_lists: ['todo.chores'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      'todos',
+      'add-todos-to-switcher:page',
+      '.page-title',
+    ],
+    [
+      'Add To-dos to Full-Size Switcher',
+      card({
+        todo_lists: ['todo.chores'],
+        todos: { view_in: 'full_size' },
+        tap_action: { action: 'overlay' },
+        overlay: { toolbar: { view_switcher_layouts: ['list', 'month'] } },
+      }),
+      undefined,
+      'add-todos-to-full-size-switcher:overview',
+      '[data-heading="todo_lists"] > .heading',
+    ],
+    [
+      'Hide From Calendar',
+      card({ entities: ['calendar.anna', 'calendar.ben'], todo_lists: ['todo.chores'] }),
+      'todo-row:0',
+      'hide-from-calendar',
+      '[data-field="todo_list:show_in_calendar"]',
+    ],
+    [
+      'Move to To-do Lists',
+      card({ entities: ['calendar.anna', 'todo.groceries'], todo_lists: ['todo.chores'] }),
+      undefined,
+      'move-to-lists:todo.groceries',
+      '[data-focus="todo-row:1"]',
+    ],
+  ] as const)(
+    'keeps focus in the editor after %s takes its hint away',
+    async (_name, config, open, focus, lands) => {
+      const editor = await mountEditor(config, {
+        hass: hass({
+          entities: {
+            'todo.chores': { entity_id: 'todo.chores', platform: 'todoist' },
+            'calendar.ben': { entity_id: 'calendar.ben', platform: 'todoist' },
+          },
+        }),
+      });
+      if (open === 'todos') await goPage(editor, 'todos');
+      else if (open !== undefined) await press(editor, open);
+      const button = control(editor, focus)!;
+      button.focus();
+      await press(editor, focus);
+      await editor.updateComplete;
+      expect(control(editor, focus)).toBeNull();
+      expect(editor.shadowRoot!.querySelector(lands)).not.toBeNull();
+      expect(editor.shadowRoot!.activeElement).toBe(editor.shadowRoot!.querySelector(lands));
+    },
+  );
+
+  it.each([
+    [
+      'the first of two lock Resets',
+      card({ todo_lists: ['todo.chores'], todos: { allow_edit: 'no', allow_delete: 'no' } }),
+      'lock-reset:allow_edit',
+      'lock-reset:allow_delete',
+      '[data-field="card:todos.allow_edit"]',
+    ],
+    [
+      'the first of two Move to To-do Lists',
+      card({
+        entities: ['calendar.anna', 'todo.groceries', 'todo.inbox'],
+        todo_lists: ['todo.chores'],
+      }),
+      'move-to-lists:todo.groceries',
+      'move-to-lists:todo.inbox',
+      '[data-focus="todo-row:1"]',
+    ],
+  ] as const)(
+    'moves focus off %s rather than onto the hint drawn in its place',
+    async (_name, config, focus, other, lands) => {
+      const editor = await mountEditor(config, { hass: hass() });
+      if (focus.startsWith('lock-reset')) await goPage(editor, 'todos');
+      control(editor, focus)!.focus();
+      await press(editor, focus);
+      await editor.updateComplete;
+      expect(control(editor, focus)).toBeNull();
+      expect(control(editor, other)).not.toBeNull();
+      expect(editor.shadowRoot!.querySelector(lands)).not.toBeNull();
+      expect(editor.shadowRoot!.activeElement).toBe(editor.shadowRoot!.querySelector(lands));
+    },
+  );
+
+  it('leaves focus where it is after a hint pressed without focus', async () => {
+    const outside = document.body.appendChild(document.createElement('button'));
+    const editor = await mountEditor(
+      card({
+        todo_lists: ['todo.chores'],
+        toolbar: { show: true, view_switcher_layouts: ['list', 'month'] },
+      }),
+      { hass: hass() },
+    );
+    outside.focus();
+    await press(editor, 'add-todos-to-switcher:overview');
+    await editor.updateComplete;
+    expect(lastConfig(editor)?.toolbar).toEqual({
+      show: true,
+      view_switcher_layouts: ['list', 'month', 'todos'],
+    });
+    expect(document.activeElement).toBe(outside);
+    // Focus on one hint's button while another is pressed by a mouse that does not move focus: it
+    // stays on the first, drawn again under its key.
+    const two = await mountEditor(
+      card({ entities: ['calendar.anna', 'todo.groceries', 'todo.inbox'] }),
+      { hass: hass() },
+    );
+    control(two, 'move-to-lists:todo.groceries')!.focus();
+    await press(two, 'move-to-lists:todo.inbox');
+    await two.updateComplete;
+    expect(control(two, 'move-to-lists:todo.inbox')).toBeNull();
+    expect(control(two, 'move-to-lists:todo.groceries')).not.toBeNull();
+    expect(two.shadowRoot!.activeElement).toBe(control(two, 'move-to-lists:todo.groceries'));
+  });
 });
 
 describe('the hints a card needs before it has a list (backlog item 583)', () => {
