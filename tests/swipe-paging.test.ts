@@ -1507,3 +1507,162 @@ describe('the motion of a swipe', () => {
     expect(content(card).hasAttribute('style')).toBe(false);
   });
 });
+
+describe('a crammed page turned any way (backlog item 725)', () => {
+  /** Columns and Grid, each crammed below `min_day_width` so their days scroll sideways. */
+  const CRAMMED = [
+    ['column', 'column'],
+    ['grid', 'time_grid'],
+  ] as const;
+  const cramp = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
+
+  /** Has the card read right to left, as a browser answers for its own element alone. */
+  function readRightToLeft(): void {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return element.localName === 'ha-card'
+        ? ({ ...style, direction: 'rtl' } as CSSStyleDeclaration)
+        : style;
+    });
+  }
+
+  /** A crammed card, measured, with its events area given room to scroll. */
+  async function crammed(
+    view: 'column' | 'grid',
+    rtl: boolean,
+    overrides: Partial<Types.Config> = {},
+  ): Promise<CardUnderTest> {
+    if (rtl) readRightToLeft();
+    const block = view === 'grid' ? 'time_grid' : 'column';
+    const card = await mount({ view, [block]: cramp, ...overrides });
+    await measure(card, 300);
+    daysScroller(card, 700);
+    return card;
+  }
+
+  /** Scrolls the area along by `by` px toward its inline end, as a finger would. */
+  function scrollAlong(card: CardUnderTest, by: number, rtl: boolean): HTMLElement {
+    const area = content(card);
+    // Right to left, scrollLeft runs from 0 down.
+    area.scrollLeft = rtl ? -by : by;
+    expect(area.scrollLeft).toBe(rtl ? -by : by);
+    return area;
+  }
+
+  async function press(card: CardUnderTest, which: 0 | 1 | 2): Promise<void> {
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();
+    await settle(card);
+  }
+
+  for (const rtl of [false, true]) {
+    const reading = rtl ? 'right to left' : 'left to right';
+
+    it.each(CRAMMED)(`starts %s at its first day after either arrow, ${reading}`, async (view) => {
+      const card = await crammed(view, rtl);
+
+      scrollAlong(card, 90, rtl);
+      await press(card, 2);
+      expect(range(card)).toBe(NEXT);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 250, rtl);
+      await press(card, 0);
+      expect(range(card)).toBe(HOME);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it(`starts a crammed grid at its first day after the date picker and Home, ${reading}`, async () => {
+      const card = await crammed('grid', rtl);
+
+      scrollAlong(card, 700, rtl);
+      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+      input.value = '2026-07-09';
+      input.dispatchEvent(new Event('change'));
+      await settle(card);
+      expect(range(card)).toBe(`Jul 6${TO}12`);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 400, rtl);
+      await press(card, 1);
+      expect(range(card)).toBe(HOME);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it(`starts a switch between two crammed layouts at the first day, ${reading}`, async () => {
+      const card = await crammed('grid', rtl, {
+        column: cramp,
+        toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
+      } as Partial<Types.Config>);
+      const pick = async (view: string) => {
+        root(card)
+          .querySelector<HTMLElement>(
+            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+          )!
+          .click();
+        await settle(card);
+      };
+
+      scrollAlong(card, 700, rtl);
+      await pick('column');
+      expect(card.effectiveView).toBe('column');
+      expect(haCard(card).classList.contains('days-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 300, rtl);
+      await pick('grid');
+      expect(card.effectiveView).toBe('grid');
+      expect(content(card).scrollLeft).toBe(0);
+    });
+  }
+
+  it('starts the page at its first day under reduced motion too', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion: reduce'),
+    }));
+    const card = await crammed('grid', false);
+
+    scrollAlong(card, 90, false);
+    await press(card, 2);
+    expect(range(card)).toBe(NEXT);
+    expect(content(card).scrollLeft).toBe(0);
+  });
+
+  it('starts the page once its days are drawn, not while the last page waits for them', async () => {
+    const card = await crammed('grid', false);
+    const release = holdAnswers();
+
+    scrollAlong(card, 90, false);
+    await press(card, 2);
+    expect(internals(card)._pageShown).toBeNull();
+    expect(content(card).scrollLeft).toBe(90);
+
+    release();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(internals(card)._pageShown).not.toBeNull();
+    expect(content(card).scrollLeft).toBe(0);
+  });
+
+  it.each(CRAMMED)("keeps the user's own scroll in %s while the page stays", async (view) => {
+    const card = await crammed(view, false);
+
+    // The arrows' page first, so what is kept is the scroll made after it.
+    await press(card, 2);
+    scrollAlong(card, 120, false);
+
+    card.requestUpdate();
+    await settle(card);
+    card.hass = hass();
+    await settle(card);
+    await measure(card, 300);
+    // Pressing the date the page already shows asks for no page at all.
+    const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+    input.value = '2026-06-24';
+    input.dispatchEvent(new Event('change'));
+    await settle(card);
+
+    expect(range(card)).toBe(NEXT);
+    expect(content(card).scrollLeft).toBe(120);
+  });
+});
