@@ -623,20 +623,11 @@ export function itemSession(
   /** The list a drop chose (`moveTo`), until it is offered and its required time is started. */
   let droppedOn = moveTo;
   /**
-   * The fields last drafted while another list was chosen, which the item's own list keeps out
-   * where it cannot update them once it is chosen again (`render`'s drafted fields, `save`).
+   * What was drafted while another list was chosen that the item's own list cannot take, set
+   * aside as that list is chosen again, so Save neither shows for it nor sends it, and drafted
+   * again as another list is chosen.
    */
-  const forMove = new Set<'summary' | 'description' | 'due'>();
-  /**
-   * Notes a field drafted, for a move or for the item where it is.
-   *
-   * @param field - The field
-   * @param moving - Whether another list is chosen
-   */
-  const drafted = (field: 'summary' | 'description' | 'due', moving: boolean) => {
-    if (moving) forMove.add(field);
-    else forMove.delete(field);
-  };
+  let setAside: { summary?: string; description?: string | null; due?: DueDraft } = {};
   /** The item's list as last seen, drawn while a configuration that drops it is read-only. */
   let lastList: ListModel | undefined;
   let dueOpen = false;
@@ -724,7 +715,7 @@ export function itemSession(
 
   const close = (closeIt: () => void) => {
     draft = {};
-    forMove.clear();
+    setAside = {};
     closeIt();
   };
 
@@ -852,13 +843,7 @@ export function itemSession(
       return;
     }
     const change: { -readonly [K in keyof Change]: Change[K] } = {};
-    // A title, notes or a due drafted while another list was chosen stays out where the item's
-    // own list cannot update it (`render`'s drafted fields); any other edit is sent as drafted.
-    const updates = (list.mask & FEATURE.update) !== 0;
-    const takes = (field: 'summary' | 'description' | 'due', can: boolean) =>
-      can || !forMove.has(field);
     if (
-      takes('summary', updates) &&
       draft.summary !== undefined &&
       draft.summary.trim() &&
       draft.summary.trim() !== row.item.summary
@@ -866,14 +851,13 @@ export function itemSession(
       change.summary = draft.summary.trim();
     }
     if (
-      takes('description', updates) &&
       (list.mask & FEATURE.notes) !== 0 &&
       draft.description !== undefined &&
       (draft.description || null) !== row.item.description
     ) {
       change.description = draft.description || null;
     }
-    if (takes('due', updates && list.keeps.date) && draft.due !== undefined) {
+    if (draft.due !== undefined) {
       const due = dueFrom(draft.due, list);
       if (due === null) {
         touched = true;
@@ -1015,8 +999,6 @@ export function itemSession(
         const current = draft.due ?? draftOf(item.due, new Date(clock.now));
         const started = withRequiredTime(current, to, clock.now);
         if (started === current) return;
-        // A time started on a due already drafted keeps where that was drafted.
-        if (draft.due === undefined || to.id === listId) drafted('due', to.id !== listId);
         draft = { ...draft, due: started };
         dueOpen = true;
       };
@@ -1025,29 +1007,17 @@ export function itemSession(
         droppedOn = undefined;
         requireTime(target);
       }
-      // What the list the draft is shaped by can take of it: a title, notes or a due drafted while
-      // another list was chosen stays out once the item's own is chosen again where that cannot
-      // update them, and comes back with the other list, as notes do on a list without them.
-      const ownUpdates = (list.mask & FEATURE.update) !== 0;
-      // Outside editing, what was sent or asked about stays shown as it was drafted.
-      const kept = (field: 'summary' | 'description' | 'due', can: boolean) =>
-        phase !== 'edit' || moveIntent || can || !forMove.has(field);
-      const draftedSummary = kept('summary', ownUpdates) ? draft.summary : undefined;
-      const draftedNotes =
-        kept('description', ownUpdates) && (shape.mask & FEATURE.notes) !== 0
-          ? draft.description
-          : undefined;
-      const draftedDue = kept('due', ownUpdates && list.keeps.date) ? draft.due : undefined;
+      const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
-        summary: draftedSummary ?? item.summary,
+        summary: draft.summary ?? item.summary,
         description: draftedNotes !== undefined ? draftedNotes : item.description,
       };
-      const dueDraft = draftedDue ?? draftOf(item.due, new Date(clock.now));
+      const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
-        (draftedSummary !== undefined && draftedSummary.trim() !== item.summary) ||
+        (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
         (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
-        (draftedDue !== undefined && !sameDue(dueFrom(draftedDue, list) ?? NO_DUE, item.due)) ||
+        (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
       // Save waits for a title, as the add form's Add does; Cancel takes back a cleared one.
@@ -1117,6 +1087,34 @@ export function itemSession(
       const canDue = editable(FEATURE.update) && shape.keeps.date && !busy;
       // A time the chosen list requires and the due lacks: its field is open, and Save waits.
       if (target && moveDue === null && canDue) dueOpen = true;
+      /**
+       * Sets aside, as the item's own list is chosen again, what was drafted that it cannot take: a
+       * title, notes or a due where it updates nothing, a due where it keeps no dates. Chosen
+       * again, another list drafts it once more, where nothing has been drafted in its place.
+       *
+       * @param own - Whether the item's own list is chosen
+       */
+      const shapeFor = (own: boolean): void => {
+        if (!own) {
+          draft = { ...setAside, ...draft };
+          setAside = {};
+          return;
+        }
+        const takes = (list.mask & FEATURE.update) !== 0;
+        const { summary, description, due, ...rest } = draft;
+        const out = {
+          ...(summary !== undefined && !takes && { summary }),
+          ...(description !== undefined && !takes && { description }),
+          ...(due !== undefined && !(takes && list.keeps.date) && { due }),
+        };
+        setAside = { ...setAside, ...out };
+        draft = {
+          ...rest,
+          ...(summary !== undefined && !('summary' in out) && { summary }),
+          ...(description !== undefined && !('description' in out) && { description }),
+          ...(due !== undefined && !('due' in out) && { due }),
+        };
+      };
 
       // Each growing field as tall as its text once drawn, where the browser cannot size it.
       queueMicrotask(() => growAll(drawnIn));
@@ -1138,7 +1136,6 @@ export function itemSession(
                     aria-label=${strings.todo}
                     @input=${(ev: Event) => {
                       draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
-                      drafted('summary', moveIntent);
                       update();
                     }}
                     @keydown=${(ev: KeyboardEvent) => {
@@ -1160,7 +1157,6 @@ export function itemSession(
                       dueDraft,
                       (next) => {
                         draft = { ...draft, due: next };
-                        drafted('due', moveIntent);
                         update();
                       },
                       () => {
@@ -1238,6 +1234,7 @@ export function itemSession(
                     }
                     draft = { ...draft, list: chosen };
                     droppedOn = undefined;
+                    shapeFor(chosen === listId);
                     requireTime(session.model().lists.find((each) => each.id === chosen));
                     update();
                   }}
@@ -1286,7 +1283,6 @@ export function itemSession(
                   aria-label=${session.strings().notes}
                   @input=${(ev: Event) => {
                     draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
-                    drafted('description', moveIntent);
                     grow(ev.target as HTMLTextAreaElement);
                     update();
                   }}

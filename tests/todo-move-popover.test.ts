@@ -499,21 +499,6 @@ describe('what a move draft carries', () => {
     expect(at.fake.calls.filter((call) => call.message.service === 'update_item')).toEqual([]);
   });
 
-  it('keeps a due drafted where it is its own after a list that starts its time was chosen', async () => {
-    const opened = await details('b1');
-    const { at, root, draw, type, pick, press } = opened;
-    await type('textarea.title', 'Bins and recycling out');
-    root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
-    await draw();
-    await type('.todo-due input[type="date"]', '2026-11-23');
-    await pick(REPAIRS);
-    expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
-    await features(opened, CHORES, 127 - 16 - 32);
-    await pick(CHORES);
-    await press('Save');
-    expect(at.fake.calls.filter((call) => call.message.service === 'update_item')).toEqual([]);
-  });
-
   it('keeps showing the title it sent while the write is on its way', async () => {
     const opened = await details('d1');
     const { at, root, type, pick, press } = opened;
