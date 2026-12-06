@@ -8,7 +8,7 @@ add-event button, a button that opens the card full size, and buttons of your ow
 
 One option turns the toolbar on, with every control in it except reset and the full-size button.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="One card with its toolbar at two widths: a phone in List with pictograms for the layouts and a Reset button, and a dashboard section in Grid with the calendars folded into the filter button"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="One card with its toolbar at two widths: a phone in List with the layout switcher folded into a dropdown naming the current layout, and a dashboard section in Grid with the layouts as icon buttons, both with ringed to-dos among the events"><br>
 
 The [Family Hub](/guide/family-calendar) on a phone and in a dashboard section. On the phone the switcher shows pictograms, and Reset appears once the layout has been switched; in the section the calendar chips fold into the filter button. On the wall, with room for them, they are chips.
 
