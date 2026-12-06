@@ -7,7 +7,7 @@
  */
 
 import { css } from 'lit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { declarations } from './helpers/css-declarations';
@@ -459,6 +459,24 @@ describe('to-dos in a calendar layout’s search', () => {
     return card;
   }
 
+  /**
+   * Records each element scrolled into view and each dialog asked for, in order, so a test can
+   * tell whether the panel's anchor was brought into view before the panel opened beside it.
+   */
+  function recordOrder(card: Card): Array<Element | string> {
+    const order: Array<Element | string> = [];
+    const scrolls = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      order.push(this);
+    });
+    onTestFinished(() => scrolls.mockRestore());
+    card.addEventListener('show-dialog', (ev) =>
+      order.push((ev as Event & { detail: { dialogTag: string } }).detail.dialogTag),
+    );
+    return order;
+  }
+
   /** Picks the watering can in search and lets the panel close. */
   async function pickCan(card: Card): Promise<void> {
     const opened = await openSearch(card);
@@ -482,7 +500,10 @@ describe('to-dos in a calendar layout’s search', () => {
     expect($(card, '.todo-grid-pill[data-key*="b1"]')).toBeNull();
     const more = $(card, '.grid-more');
     expect(more).not.toBeNull();
+    const order = recordOrder(card);
     await pickCan(card);
+    // A crammed grid may have scrolled it away: in view before the panel opens beside it.
+    expect(order.slice(-2)).toEqual([more, DAY_PANEL_TAG]);
 
     const panel = await showPanel(card, at);
     const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
@@ -503,7 +524,10 @@ describe('to-dos in a calendar layout’s search', () => {
       await settle([card]);
       expect($(card, '.todo-grid-group')).not.toBeNull();
       expect($(card, '.todo-cal[data-key*="b1"]')).toBeNull();
+      const group = $(card, '.todo-grid-group');
+      const order = recordOrder(card);
       await pickCan(card);
+      expect(order.slice(-2)).toEqual([group, DAY_PANEL_TAG]);
 
       const panel = await showPanel(card, at);
       const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
@@ -551,6 +575,46 @@ describe('to-dos in a calendar layout’s search', () => {
       expect(document.activeElement).toBe(elsewhere);
     },
   );
+
+  it.each(['a press', 'a key', 'focus moved'])(
+    'lets a pick go after %s while search is still closing',
+    async (input) => {
+      const card = await gridCard(home(), CHORE_ITEMS);
+      const opened = await openSearch(card);
+      opened.params.source.pick(
+        opened.params.source.find('buy a watering').groups[0].hits[0].row.id,
+      );
+      opened.gone();
+      // Before the two frames the dismissal waits, the user goes on to something else.
+      const elsewhere = document.createElement('button');
+      document.body.appendChild(elsewhere);
+      if (input === 'a press') {
+        elsewhere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      } else if (input === 'a key') {
+        elsewhere.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      }
+      elsewhere.focus();
+      await afterClose(card);
+
+      expect($(card, '.todo-grid-pill[data-key*="b1"]')).not.toBeNull();
+      expect($(card, '.todo-search-ring')).toBeNull();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
+
+  it('keeps a pick while Home Assistant gives focus back to the search button', async () => {
+    const card = await gridCard(home(), CHORE_ITEMS);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    // Focus elsewhere when the dialog closes, then back on the magnifier, as Home Assistant puts it.
+    document.body.focus();
+    opened.gone();
+    $(card, '.search-button')!.focus();
+    await afterClose(card);
+    const pill = $(card, '.todo-grid-pill.todo-search-ring');
+    expect(pill?.dataset.key).toContain('b1');
+    expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
 
   it('still reveals a waiting pick when the user does nothing meanwhile', async () => {
     const card = await gridCard(home(), CHORE_ITEMS);

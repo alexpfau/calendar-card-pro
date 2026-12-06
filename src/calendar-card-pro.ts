@@ -14118,6 +14118,9 @@ class CalendarCardPro extends LitElement {
     const day = new Date(year, month - 1, date);
     if (this.effectiveView === 'grid') {
       if (!anchor?.isConnected) return false;
+      // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
+      // out of view.
+      anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       this._openDayPanel(day, anchor, true, true);
       return true;
     }
@@ -14164,8 +14167,10 @@ class CalendarCardPro extends LitElement {
    */
   private _searchGone(): void {
     const afterRender = (then: () => void) => requestAnimationFrame(() => setTimeout(then));
+    const watching = this._searchTodoPick ? this._watchTodoPickDismissal() : undefined;
     afterRender(() =>
       afterRender(() => {
+        watching?.();
         this._searchPanelGone = true;
         const todo = this._searchTodoPick;
         this._searchTodoPick = null;
@@ -14173,6 +14178,31 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       }),
     );
+  }
+
+  /**
+   * Lets a to-do a search picked go if the user presses, types or moves focus while the panel's
+   * dismissal plays out, before the pick is handed over to be revealed, which watches the same way
+   * from then on (`todos.js` › `watchPick`). Home Assistant giving focus back to the magnifier is
+   * the dismissal's own, not the user's.
+   *
+   * @returns Stops watching
+   */
+  private _watchTodoPickDismissal(): () => void {
+    const events = ['pointerdown', 'keydown', 'focusin'] as const;
+    const stop = () => {
+      for (const type of events) window.removeEventListener(type, letGo, true);
+    };
+    const letGo = (ev: Event) => {
+      const target = ev.composedPath()[0];
+      if (ev.type === 'focusin' && target instanceof Element && target.closest('.search-button')) {
+        return;
+      }
+      this._searchTodoPick = null;
+      stop();
+    };
+    for (const type of events) window.addEventListener(type, letGo, true);
+    return stop;
   }
 
   /**
