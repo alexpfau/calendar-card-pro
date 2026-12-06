@@ -973,6 +973,8 @@ class CalendarCardPro extends LitElement {
    * running `hold_action` (`_startDraft`).
    */
   private _pointerDraftFrom: GridDraft.DraftAnchor | null = null;
+  /** Where the events area was scrolled when the active drag last placed its day (`_gridDaysInView`). */
+  private _dragScrollLeft: number | null = null;
   /** The new event the active press is drawing, if any; see `_startDraft`. */
   private _draft: {
     readonly anchor: GridDraft.DraftAnchor;
@@ -9428,6 +9430,7 @@ class CalendarCardPro extends LitElement {
     if (!anchor || this._draft) return;
     this._dropNew();
     this._draft = { anchor, moved: false, under: this._pointerDayHit?.element ?? null };
+    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
     this._newShown = {
       times: anchor.allDay
         ? GridDraft.allDayDraft(anchor.timestamp, anchor.timestamp)
@@ -9509,12 +9512,20 @@ class CalendarCardPro extends LitElement {
     const anchor = draft.anchor;
     const before = shown.times;
     if (anchor.allDay) {
-      const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-header'), x);
+      const day = Activation.nearestDayAt(
+        this.renderRoot.querySelectorAll('.grid-day-header'),
+        x,
+        this._gridDaysInView(),
+      );
       if (!day) return;
       shown.times = GridDraft.allDayDraft(anchor.timestamp, day.timestamp);
       draft.under = day.element;
     } else {
-      const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-body'), x);
+      const day = Activation.nearestDayAt(
+        this.renderRoot.querySelectorAll('.grid-day-body'),
+        x,
+        this._gridDaysInView(),
+      );
       if (!day?.band) return;
       const point = {
         timestamp: day.timestamp,
@@ -10173,6 +10184,7 @@ class CalendarCardPro extends LitElement {
     if (!move || move.started || this._draft) return;
     this._dropNew();
     move.started = true;
+    this._dragScrollLeft = this._daysArea()?.scrollLeft ?? null;
     this._washDay(undefined);
     if (this._holdIndicator) {
       Feedback.removeHoldIndicator(this._holdIndicator);
@@ -10196,6 +10208,30 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * The span the grid's days are seen in, so a drag never lands on a day scrolled out of view
+   * or under the pinned hour axis (`Activation.daysInView`).
+   *
+   * @returns The viewport span, or undefined without an events area
+   */
+  private _gridDaysInView(): { left: number; right: number } | undefined {
+    const area = this._daysArea();
+    this._dragScrollLeft = area?.scrollLeft ?? null;
+    return Activation.daysInView(
+      area,
+      this.renderRoot.querySelector('.grid-container > .grid-axis'),
+    );
+  }
+
+  /**
+   * The events area, which scrolls a crammed grid's days sideways.
+   *
+   * @returns The area, or null before it is drawn
+   */
+  private _daysArea(): Element | null {
+    return this.renderRoot.querySelector('.content-container');
+  }
+
+  /**
    * Follows the pointer with the event a press moves: the time area of the day whose column is
    * nearest, and as many quarter hours up or down as the pointer went (`movedTimes`).
    *
@@ -10207,7 +10243,11 @@ class CalendarCardPro extends LitElement {
     const move = this._move;
     const shown = this._newShown;
     if (!move || !shown) return;
-    const day = Activation.nearestDayAt(this.renderRoot.querySelectorAll('.grid-day-body'), x);
+    const day = Activation.nearestDayAt(
+      this.renderRoot.querySelectorAll('.grid-day-body'),
+      x,
+      this._gridDaysInView(),
+    );
     if (!day?.band) return;
     const at = {
       timestamp: day.timestamp,
@@ -10773,6 +10813,13 @@ class CalendarCardPro extends LitElement {
     };
     const actions = this._cardActions(this._pointerAddContext, origin);
     let ranOffEvents = false;
+    // The days scrolled since the drag last placed its day: read it again where it is let go.
+    const scrolled = this._dragScrollLeft;
+    this._dragScrollLeft = null;
+    if (scrolled !== null && (this._daysArea()?.scrollLeft ?? scrolled) !== scrolled) {
+      if (this._move?.started) this._followMove(ev.clientX, ev.clientY);
+      else if (this._draft) this._moveDraft(ev.clientX, ev.clientY);
+    }
     const move = this._move?.started && this._draftStillShown() ? this._move : null;
     const moved = move ? this._newShown : null;
     const draft = this._draftStillShown() ? this._draft : null;
