@@ -29,6 +29,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
 
@@ -345,6 +346,40 @@ describe('Quick Setup', () => {
     // The panels come back closed, each mounting no form until it is opened.
     await openPanels(editor);
     expect(formsOf(editor, CARD)).not.toHaveLength(0);
+  });
+
+  it('puts focus back on Quick Setup’s button when its Cancel or an unchanged Apply closes it', async () => {
+    // Each press takes away the button that holds focus, which would leave it on nothing.
+    const press = async (editor: EditorHost, selector: string) => {
+      root(editor).querySelector<HTMLButtonElement>(selector)!.focus();
+      await click(editor, selector);
+      await new Promise((resolve) => setTimeout(resolve));
+      await editor.updateComplete;
+    };
+    const opener = (editor: EditorHost) => root(editor).querySelector('[data-quick-setup-open]');
+
+    const { editor } = await mount();
+    await press(editor, '[data-quick-setup-open]');
+    await press(editor, '[data-story="family_hub"]');
+    await press(editor, '[data-quick-setup-cancel]');
+    expect(step(editor)).toBeUndefined();
+    expect(root(editor).activeElement).toBe(opener(editor));
+
+    // Applied on a card it already made, the story changes nothing, so no status line takes
+    // focus.
+    const made = QuickSetup.buildQuickSetupConfig(
+      OPENING,
+      QuickSetup.initialAnswers(OPENING, 'family_hub', PICKER_STATES),
+    );
+    const again = (await mount(made)).editor;
+    await press(again, '[data-quick-setup-open]');
+    await press(again, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
+    await press(again, '[data-quick-setup-apply]');
+    expect(step(again)).toBeUndefined();
+    expect(lastConfig(again) ?? made).toEqual(made);
+    expect(root(again).querySelector('[data-status-bar]')).toBeNull();
+    expect(root(again).activeElement).toBe(opener(again));
   });
 
   it('applies, and the next unrelated edit keeps every line the story wrote', async () => {

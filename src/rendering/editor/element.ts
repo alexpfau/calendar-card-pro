@@ -369,6 +369,12 @@ const QUICK_SETUP_STEPS: ReadonlyArray<QuickSetupStep> = [
   'review',
 ];
 
+/** Where focus goes once Quick Setup closes without Apply's status line: back to its button. */
+const QUICK_SETUP_OPENER: ReadonlyArray<string> = [
+  '[data-focus="quick-setup"]',
+  '[data-quick-setup-open]',
+];
+
 /**
  * One run of Quick Setup, from opening it to Apply or Cancel (backlog item 188): a preview
  * transaction (`preview.ts`) and the wizard's own state.
@@ -6326,7 +6332,7 @@ export class CalendarCardProEditor extends LitElement {
         this._focusSoon(['[data-quick-setup-back]', '[data-quick-setup-next]']);
       } else {
         this._cancelQuickSetup();
-        this._focusSoon(['[data-focus="quick-setup"]', '[data-quick-setup-open]']);
+        this._focusSoon(QUICK_SETUP_OPENER);
       }
     } else if (action === 'close' && this._drag !== undefined) {
       this._drag.cancel();
@@ -12987,7 +12993,10 @@ export class CalendarCardProEditor extends LitElement {
               type="button"
               class="text-button"
               data-quick-setup-cancel
-              @click=${this._cancelQuickSetup}
+              @click=${() => {
+                this._cancelQuickSetup();
+                this._focusSoon(QUICK_SETUP_OPENER);
+              }}
             >
               ${this._string(ctx, 'quick_setup.cancel')}
             </button>
@@ -13511,8 +13520,12 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       session.openingSnapshot,
     );
-    // An Apply that changed nothing is no step, and its line would offer to undo another.
-    if (!applied) return;
+    // An Apply that changed nothing is no step, and its line would offer to undo another. Quick
+    // Setup has closed all the same, and its Apply with it.
+    if (!applied) {
+      this._focusSoon(QUICK_SETUP_OPENER);
+      return;
+    }
     this._showStatus(
       { kind: 'story', text: this._string(ctx, 'status.applied', { story }), at: 0 },
       this._string(ctx, 'announce.applied', { story }),
