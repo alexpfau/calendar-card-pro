@@ -142,9 +142,9 @@ interface Subscription {
   quiet: boolean;
   /** Whether its unsubscribe was sent. */
   dropped: boolean;
-  /** Whether it pushed since it was subscribed or sent again: its first push is a baseline. */
-  pushed: boolean;
-  unsubscribe: Promise<(() => void) | null>;
+  /** Whether a push or fallback read has supplied a baseline for this subscription. */
+  hasBaseline: boolean;
+  unsubscribe: Promise<(() => void | Promise<void>) | null>;
 }
 
 interface Entry {
@@ -466,9 +466,13 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       ready: () => {
         // A `ready` follows a disconnect: what was queued or in flight before it proves nothing.
         registry.generation = generations += 1;
-        // Behind before anything is told it ended, so an add a callback starts waits too.
+        // Mark subscriptions before any callback can start a write or replace a subscription
+        // whose new server id has not been seen yet.
         for (const entry of registry.lists.values()) {
-          if (entry.sub && !entry.failure) entry.behind = true;
+          if (!entry.sub) continue;
+          entry.sub.quiet = true;
+          entry.sub.hasBaseline = false;
+          if (!entry.failure) entry.behind = true;
         }
         registry.ops.invalidate();
         for (const entry of registry.lists.values()) {
@@ -477,9 +481,6 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             continue;
           }
           if (!entry.sub) continue;
-          entry.sub.quiet = true;
-          // Sent again before `ready`, its next push answers that: a baseline (`receive`).
-          entry.sub.pushed = false;
           // The library sends every subscription again before `ready`; one silent 30 s later is
           // subscribed afresh, as `live-calendars.ts` does for calendars. A push clears the timer.
           clearTimeout(entry.watchdog);
@@ -520,7 +521,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
   function drop(sub: Subscription): void {
     if (sub.dropped) return;
     sub.dropped = true;
-    void sub.unsubscribe.then((unsubscribe) => unsubscribe?.());
+    void sub.unsubscribe
+      .then((unsubscribe) => unsubscribe?.())
+      .catch((error) => Logger.warn('Could not unsubscribe from a to-do list', error));
   }
 
   /**
@@ -563,7 +566,7 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       closed: false,
       quiet: false,
       dropped: false,
-      pushed: false,
+      hasBaseline: false,
       unsubscribe: Promise.resolve(null),
     };
     entry.sub = sub;
@@ -584,15 +587,35 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       if (entry.sub !== sub || entry.fresh || !available(entry)) return;
       const asked = entry.seq;
       const generation = registry.generation;
-      read(registry, entry.listId).then(
+      const current = () =>
+        entry.sub === sub && entry.seq === asked && registry.generation === generation;
+      const fail = () => {
+        if (entry.cached || !available(entry)) return;
+        // Keep listening: a late push may still recover the list without a retry.
+        entry.failure = 'failed';
+        notify(entry);
+      };
+      void read(registry, entry.listId).then(
         (payload) => {
           // Never over a snapshot received after it was asked for.
           // Asked before any push: a baseline, as the subscription's first push is.
-          if (entry.sub === sub && entry.seq === asked && registry.generation === generation) {
-            accept(registry, entry, payload, true);
+          if (!current()) return;
+          if (
+            !accept(registry, entry, payload, true, () => {
+              // Home Assistant samples each push when it queues it on the same socket as the
+              // read, so a later push is not an older baseline just because it is the first.
+              // A reconnect still needs a push to show that its subscription is current.
+              if (!entry.behind) sub.hasBaseline = true;
+            })
+          ) {
+            fail();
           }
         },
-        () => {},
+        (error) => {
+          if (!current()) return;
+          Logger.warn(`Could not read ${entry.listId} after waiting for its first push`, error);
+          fail();
+        },
       );
     }, FALLBACK_READ);
     notify(entry);
@@ -686,8 +709,9 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
     // A malformed push answers nothing: the list stays behind a reconnect, its timers run on, and
     // the next push is still the baseline that sends what waited for it. A valid one answers before
     // anything is told of it, so a reconnect something it tells starts is not undone here.
-    accept(registry, entry, message, !sub.pushed, () => {
-      sub.pushed = true;
+    accept(registry, entry, message, !sub.hasBaseline, () => {
+      sub.hasBaseline = true;
+      entry.failure = null;
       entry.behind = false;
       clearTimeout(entry.watchdog);
       clearTimeout(entry.reload);

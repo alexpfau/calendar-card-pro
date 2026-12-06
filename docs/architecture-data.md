@@ -269,7 +269,9 @@ last snapshot, that connection's write coordinator and its check-off ledger.
   [To-do Writes](/architecture-interaction#to-do-writes)).
 - **Fallback read.** An available list still without a snapshot `FALLBACK_READ` after subscribing
   is read once with `todo/item/list`, kept as a baseline only if nothing arrived meanwhile on the
-  same connection.
+  same connection. Once that read supplies the baseline, the first push can confirm a write.
+  If the read fails while the list is still loading, the list shows its normal load error.
+  Refresh starts a new subscription, and a late push from the existing one can also recover it.
 - **Reconnects.** On the connection's `ready` its generation moves and every reservation ends
   (`TodoOps.invalidate`). Each subscription's next push is a baseline, and one still silent
   `RECONNECT_TIMEOUT` later is subscribed afresh, as `live-calendars.ts` does; a list that had
@@ -296,7 +298,7 @@ Each list a card reads carries a status (`TodoListStatus`), which every surface 
 | `notFound`     | it has no state, or was refused as `invalid_entity_id` or `not_found`           |
 | `needsVersion` | refused as `unknown_command` on a Home Assistant known to be older than 2023.12 |
 | `notSetUp`     | refused as `unknown_command` on any other, the to-do integration not loaded     |
-| `failed`       | any other refusal                                                               |
+| `failed`       | any other refusal, or a failed fallback read for a loading list                 |
 
 A `failed` or `notFound` list is subscribed again when its state changes, and every refused list
 when the connection comes back.

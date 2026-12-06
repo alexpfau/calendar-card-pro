@@ -20,6 +20,7 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import type * as PopoverModel from '../src/interaction/popover-model';
 import { OVERLAY_TAG } from '../src/rendering/overlay';
+import { TODO_GRACE_MS } from '../src/todos/checkoff';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as Logger from '../src/utils/logger';
 import { TODO_CHOICE_STORAGE_KEY } from '../src/utils/todo-choice';
@@ -533,6 +534,27 @@ describe('the full-size card of a card with lists', () => {
       expect(inner.shadowRoot!.querySelector('.todo-view')).toBeNull();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(`overlay.view: "${view}"`));
     }
+  });
+
+  it('announces a refused check-off on the opener after full size closes', async () => {
+    const at = home();
+    const card = await mount({ todo_lists: [CHORES], view: 'todos' }, at);
+    const inner = await overlay(card, at);
+    inner.shadowRoot!.querySelector<HTMLInputElement>('.todo-view input.todo-ring')!.click();
+    await quiet(inner, card);
+    await vi.advanceTimersByTimeAsync(TODO_GRACE_MS);
+    expect(at.fake.calls[0]?.message.service_data).toEqual({ item: 'w1', status: 'completed' });
+
+    document.body
+      .querySelector<HTMLElement & { closeDialog(): boolean }>(OVERLAY_TAG)!
+      .closeDialog();
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    expect(inner.isConnected).toBe(false);
+    at.fake.calls[0].reject({ code: 'service_validation_error', message: 'Locked' });
+    await quiet(card);
+    expect(text(card.shadowRoot!.querySelector('.todo-status'))).toBe(
+      'Water the plants: Not saved: Locked',
+    );
   });
 
   it('opens a card without lists on what an unknown block view always opened on', async () => {

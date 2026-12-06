@@ -21,6 +21,7 @@ import {
   diffItems,
   normalizeItems,
 } from '../src/todos/store';
+import { editWrite } from '../src/todos/writes';
 
 const Logger = { warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 const CHORES = 'todo.chores';
@@ -229,6 +230,21 @@ describe('leases', () => {
     resolve(unsubscribe);
     await settle();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles a rejected unsubscribe when the last lease expires', async () => {
+    const fake = fakeTodoHass({ lists: { [CHORES]: '1' } });
+    const failure = new Error('Subscription already ended');
+    const unsubscribe = vi.fn(async () => {
+      throw failure;
+    });
+    fake.connection.subscribeMessage = vi.fn(async () => unsubscribe);
+    const card = createTodoStore(Logger).consume(() => {});
+    card.update(fake.hass, [CHORES]);
+    card.release();
+    await vi.advanceTimersByTimeAsync(LINGER);
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(Logger.warn).toHaveBeenCalledWith(expect.stringContaining('unsubscribe'), failure);
   });
 
   it('holds an unsubscribe made after a reconnect, or offline, until the next push', async () => {
@@ -593,6 +609,38 @@ describe('a silent reload', () => {
 });
 
 describe('the fallback read', () => {
+  it('lets the first push after a fallback snapshot confirm a write', async () => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].resolve({ items: [pushed('a', 'Water the plants')] });
+    await settle();
+
+    const edit = card.ops!.start(editWrite(CHORES, 'a', { summary: 'Water the ferns' }, 127));
+    await settle();
+    fake.calls[0].resolve();
+    await settle();
+    expect(edit.outcome).toBe('acknowledged');
+
+    fake.push(CHORES, [pushed('a', 'Water the ferns')]);
+    expect(edit.outcome).toBe('confirmed');
+  });
+
+  it.each(['retry', 'late push'])('shows a read failure and recovers by %s', async (recovery) => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].reject(new Error('Read failed'));
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'failed', fresh: false });
+
+    if (recovery === 'retry') {
+      card.refresh();
+      expect(fake.of(CHORES)).toHaveLength(2);
+      expect(card.list(CHORES)?.status).toBe('loading');
+    }
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: true });
+  });
+
   it('reads an available list once when no snapshot arrives within 8 s', async () => {
     const { fake, card } = setup();
     await vi.advanceTimersByTimeAsync(FALLBACK_READ);
@@ -604,6 +652,28 @@ describe('the fallback read', () => {
     expect(fake.reads).toHaveLength(1);
   });
 
+  it('waits for the old subscription to push before dropping it after a failed read and reconnect', async () => {
+    const { fake, card } = setup();
+    const first = fake.of(CHORES)[0];
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].reject(new Error('Read failed'));
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('failed');
+
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(2);
+    expect(first.unsubscribed).toBe(false);
+
+    first.push({ items: [pushed('a', 'Old subscription')] });
+    await settle();
+    expect(first.unsubscribed).toBe(true);
+    expect(card.list(CHORES)?.status).toBe('loading');
+    fake.push(CHORES, [pushed('b', 'New subscription')]);
+    expect(card.list(CHORES)?.status).toBe('ready');
+  });
+
   it('never overwrites a snapshot that arrived after it was asked for', async () => {
     const { fake, card } = setup();
     await vi.advanceTimersByTimeAsync(FALLBACK_READ);
@@ -611,6 +681,15 @@ describe('the fallback read', () => {
     fake.reads[0].resolve({ items: [{ uid: 'a', summary: 'Read' }] });
     await settle();
     expect(card.list(CHORES)?.items.map((item) => item.summary)).toEqual(['Pushed']);
+  });
+
+  it('does not replace a delivered snapshot with an error from the pending read', async () => {
+    const { fake, card } = setup();
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.push(CHORES, [pushed('a', 'Water the plants')]);
+    fake.reads[0].reject(new Error('Read failed'));
+    await settle();
+    expect(card.list(CHORES)).toMatchObject({ status: 'ready', fresh: true, seq: 1 });
   });
 
   it('drops the answer to a read asked before the connection came back', async () => {
