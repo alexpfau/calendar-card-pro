@@ -6,9 +6,12 @@
  * Assistant and its dialog manager are fakes; every name is invented.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
+import { layOutGrid } from './helpers/grid-geometry';
 import { layOutMonthList } from './helpers/month-geometry';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -17,6 +20,7 @@ import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { TODO_STRINGS } from '../src/todos/strings';
+import { todoStyles } from '../src/todos/styles';
 import { TODO_LANGUAGE_STRINGS } from '../src/translations/todos/registry';
 import * as Loader from '../src/utils/todos-loader';
 
@@ -414,6 +418,264 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
     expect(card.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
     expect(requests.map((request) => request.dialogTag)).toEqual([SEARCH_PANEL_TAG]);
+  });
+
+  it('rings and focuses a Grid pill when neither list surface is available', async () => {
+    const card = await mount(LIST_CARD, home());
+    card.setConfig({
+      ...LIST_CARD,
+      view: 'grid',
+      days_to_show: 2,
+      toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
+      todos: { sidebar: 'closed' },
+    });
+    await settle([card]);
+    expect($(card, '.todo-cal[data-todo-day="2026-11-24"][data-key]')).toBeNull();
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+    const pill = $(card, '.todo-grid-pill.todo-search-ring[data-todo-day="2026-11-24"]');
+    expect(pill?.querySelector('.todo-grid-title')?.textContent).toBe('Buy a watering can');
+    expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
+
+  /** A Grid card with neither list surface, on the 24th, its to-dos as given. */
+  async function gridCard(at: Home, chores: unknown[], grid: Record<string, unknown> = {}) {
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        view: 'grid',
+        days_to_show: 2,
+        start_date: '2026-11-24',
+        time_grid: grid,
+        toolbar: { ...LIST_CARD.toolbar, todos: false, view_switcher_layouts: ['grid', 'list'] },
+        todos: { sidebar: 'closed' },
+      },
+      at,
+    );
+    at.fake.push(CHORES, chores);
+    await settle([card]);
+    return card;
+  }
+
+  /**
+   * Records each element scrolled into view and each dialog asked for, in order, so a test can
+   * tell whether the panel's anchor was brought into view before the panel opened beside it.
+   */
+  function recordOrder(card: Card): Array<Element | string> {
+    const order: Array<Element | string> = [];
+    const scrolls = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      order.push(this);
+    });
+    onTestFinished(() => scrolls.mockRestore());
+    card.addEventListener('show-dialog', (ev) =>
+      order.push((ev as Event & { detail: { dialogTag: string } }).detail.dialogTag),
+    );
+    return order;
+  }
+
+  /** Picks the watering can in search and lets the panel close. */
+  async function pickCan(card: Card): Promise<void> {
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    opened.gone();
+    await afterClose(card);
+  }
+
+  it('rings a Grid to-do folded behind its day’s "+N more" in that day’s panel', async () => {
+    const at = home();
+    // One band row: the first of the 24th's three to-dos takes the pill, and "+N more" the rest.
+    const card = await gridCard(
+      at,
+      [
+        pushed('s1', 'Sweep 1', { due: '2026-11-24' }),
+        pushed('s2', 'Sweep 2', { due: '2026-11-24' }),
+        ...CHORE_ITEMS,
+      ],
+      { allday_band_max_rows: 2 },
+    );
+    expect($(card, '.todo-grid-pill[data-key*="b1"]')).toBeNull();
+    const more = $(card, '.grid-more');
+    expect(more).not.toBeNull();
+    const order = recordOrder(card);
+    await pickCan(card);
+    // A crammed grid may have scrolled it away: in view before the panel opens beside it.
+    expect(order.slice(-2)).toEqual([more, DAY_PANEL_TAG]);
+
+    const panel = await showPanel(card, at);
+    const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
+    expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+    expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+  });
+
+  it('rings a Grid to-do inside a collapsed marker in its day’s panel', async () => {
+    const unlayOut = layOutGrid();
+    try {
+      const at = home();
+      // Three timed to-dos at one minute collapse into one marker.
+      const card = await gridCard(at, [
+        pushed('t1', 'Feed the cat', { due: '2026-11-24T10:00:00Z' }),
+        pushed('b1', 'Buy a watering can', { due: '2026-11-24T10:00:00Z' }),
+        pushed('t2', 'Water the plants', { due: '2026-11-24T10:00:00Z' }),
+      ]);
+      await settle([card]);
+      expect($(card, '.todo-grid-group')).not.toBeNull();
+      expect($(card, '.todo-cal[data-key*="b1"]')).toBeNull();
+      const group = $(card, '.todo-grid-group');
+      const order = recordOrder(card);
+      await pickCan(card);
+      expect(order.slice(-2)).toEqual([group, DAY_PANEL_TAG]);
+
+      const panel = await showPanel(card, at);
+      const ring = panel.shadowRoot?.querySelector('.todo-cell.todo-search-ring');
+      expect(ring?.querySelector('.todo-title')?.textContent).toBe('Buy a watering can');
+      expect(panel.shadowRoot?.activeElement).toBe(ring?.querySelector('.todo-body'));
+    } finally {
+      unlayOut();
+    }
+  });
+
+  it.each(['a press', 'a key', 'focus moved'])(
+    'lets a pick still waiting for its row go after %s, never taking focus back',
+    async (input) => {
+      const card = await gridCard(home(), CHORE_ITEMS);
+      // The pill is drawn but cannot take focus yet, as a row the browser has not measured: the
+      // pick waits for a later update.
+      const nativeFocus = HTMLElement.prototype.focus;
+      const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+        this: HTMLElement,
+        options?: FocusOptions,
+      ) {
+        if (!this.matches('.todo-grid-pill')) nativeFocus.call(this, options);
+      });
+      try {
+        await pickCan(card);
+        expect($(card, '.todo-search-ring')).toBeNull();
+      } finally {
+        blocked.mockRestore();
+      }
+      // Meanwhile the user goes on to something else.
+      const elsewhere = document.createElement('button');
+      document.body.appendChild(elsewhere);
+      if (input === 'a press') {
+        elsewhere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      } else if (input === 'a key') {
+        elsewhere.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      }
+      elsewhere.focus();
+      // A later update, such as a push, would have revealed it.
+      card.requestUpdate();
+      await settle([card]);
+
+      expect($(card, '.todo-grid-pill[data-key*="b1"]')).not.toBeNull();
+      expect($(card, '.todo-search-ring')).toBeNull();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
+
+  it.each(['a press', 'a key', 'focus moved'])(
+    'lets a pick go after %s while search is still closing',
+    async (input) => {
+      const card = await gridCard(home(), CHORE_ITEMS);
+      const opened = await openSearch(card);
+      opened.params.source.pick(
+        opened.params.source.find('buy a watering').groups[0].hits[0].row.id,
+      );
+      opened.gone();
+      // Before the two frames the dismissal waits, the user goes on to something else.
+      const elsewhere = document.createElement('button');
+      document.body.appendChild(elsewhere);
+      if (input === 'a press') {
+        elsewhere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      } else if (input === 'a key') {
+        elsewhere.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      }
+      elsewhere.focus();
+      await afterClose(card);
+
+      expect($(card, '.todo-grid-pill[data-key*="b1"]')).not.toBeNull();
+      expect($(card, '.todo-search-ring')).toBeNull();
+      expect(document.activeElement).toBe(elsewhere);
+    },
+  );
+
+  it('keeps a pick while Home Assistant gives focus back to the search button', async () => {
+    const card = await gridCard(home(), CHORE_ITEMS);
+    const opened = await openSearch(card);
+    opened.params.source.pick(opened.params.source.find('buy a watering').groups[0].hits[0].row.id);
+    // Focus elsewhere when the dialog closes, then back on the magnifier, as Home Assistant puts it.
+    document.body.focus();
+    opened.gone();
+    $(card, '.search-button')!.focus();
+    await afterClose(card);
+    const pill = $(card, '.todo-grid-pill.todo-search-ring');
+    expect(pill?.dataset.key).toContain('b1');
+    expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
+
+  it('still reveals a waiting pick when the user does nothing meanwhile', async () => {
+    const card = await gridCard(home(), CHORE_ITEMS);
+    const nativeFocus = HTMLElement.prototype.focus;
+    const blocked = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (!this.matches('.todo-grid-pill')) nativeFocus.call(this, options);
+    });
+    try {
+      await pickCan(card);
+    } finally {
+      blocked.mockRestore();
+    }
+    card.requestUpdate();
+    await settle([card]);
+    const pill = $(card, '.todo-grid-pill.todo-search-ring');
+    expect(pill?.dataset.key).toContain('b1');
+    expect(card.shadowRoot?.activeElement).toBe(pill);
+  });
+
+  it('keeps a ringed Grid pill or marker ringed in forced colors, and steady under keyboard focus', () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    /**
+     * The value that wins for a property on an element of these classes, in these states and
+     * under these media, among the sheet's rules made of classes and those states alone.
+     */
+    const winner = (classes: string[], states: string[], media: string[], property: string) => {
+      let best: { weight: number; index: number; value: string } | undefined;
+      for (const decl of sheet) {
+        if (decl.property !== property) continue;
+        if (!decl.at.every((at) => media.includes(at))) continue;
+        for (const selector of decl.selectors) {
+          const parts = selector.match(/[.:][\w-]+/g) ?? [];
+          if (parts.join('') !== selector) continue;
+          const ok = parts.every((part) =>
+            part.startsWith('.') ? classes.includes(part.slice(1)) : states.includes(part),
+          );
+          if (!ok) continue;
+          const weight = parts.length;
+          if (
+            !best ||
+            weight > best.weight ||
+            (weight === best.weight && decl.index > best.index)
+          ) {
+            best = { weight, index: decl.index, value: decl.value };
+          }
+        }
+      }
+      return best?.value;
+    };
+    const forced = ['@media (forced-colors: active)'];
+    for (const kind of ['todo-grid-pill', 'todo-grid-marker']) {
+      const ringed = [kind, 'todo-cal', 'todo-search-ring'];
+      expect(winner(ringed, [], forced, 'outline')).toBe('2px solid Highlight');
+      expect(winner(ringed, [], forced, 'animation')).toBe('none');
+      expect(winner([kind, 'todo-cal'], [], forced, 'outline')).toBe('1px solid CanvasText');
+      expect(winner(ringed, [':focus-visible'], [], 'animation')).toBe('none');
+      expect(winner(ringed, [], [], 'animation')).toBe('ccp-search-ring 2s ease-out forwards');
+    }
   });
 
   it('rings a month’s to-do drawn only behind its day’s "+N more" in that day’s panel (backlog item 680)', async () => {

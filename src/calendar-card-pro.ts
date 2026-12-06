@@ -1992,7 +1992,7 @@ class CalendarCardPro extends LitElement {
         return this._drawsSidebar;
       },
       openSearchDay: (day) => this._pickSearchDay(day),
-      openSearchPanel: (day) => this._openSearchPanel(day),
+      openSearchPanel: (day, anchor) => this._openSearchPanel(day, anchor),
       showLists: () => this._showLists(),
       calendar: () => this._todoCalendar(),
       emptyDay: (date) =>
@@ -8255,6 +8255,8 @@ class CalendarCardPro extends LitElement {
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
+    // Before anything below scrolls an element into view in the area.
+    this._syncPinnedScrollPadding();
     this._syncSearchRing();
     this._todos?.searchUpdated?.(this._todoHost);
     this._syncSearchBody();
@@ -14158,18 +14160,29 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Opens the Day Panel of a month's day on the page for a to-do a search picked that the page
-   * draws only behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an
-   * event: a narrow month's from its Day List's "+N more", a wide month's from the day's cell,
-   * focus starting on the row the panel rings.
+   * Opens the Day Panel of a day on the page for a to-do a search picked that the page draws only
+   * behind the day's "+N more" (backlog item 680), as `_ringBehindMore` does for an event: a narrow
+   * month's from its Day List's "+N more", a wide month's from the day's cell, and Grid's from the
+   * "+N more" or collapsed marker that holds it, focus starting on the row the panel rings.
    *
    * @param key - The day, `YYYY-MM-DD`
+   * @param anchor - Grid's: what holds the to-do on the day
    * @returns Whether it opened
    */
-  private _openSearchPanel(key: string): boolean {
-    if (this.effectiveView !== 'month' || this._isBeingEdited || this.isLoading) return false;
+  private _openSearchPanel(key: string, anchor?: HTMLElement): boolean {
+    if (this._isBeingEdited || this.isLoading) return false;
     const [year, month, date] = key.split('-').map(Number);
     const day = new Date(year, month - 1, date);
+    if (this.effectiveView === 'grid') {
+      if (!anchor?.isConnected) return false;
+      // Where the panel opens beside, and focus goes back to: a crammed grid may have scrolled it
+      // out of view, or under its hour axis, which the area's scroll padding keeps it clear of.
+      this._syncPinnedScrollPadding();
+      anchor.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      this._openDayPanel(day, anchor, true, true);
+      return true;
+    }
+    if (this.effectiveView !== 'month') return false;
     if (this._drawsNarrowMonth) {
       // Only once the day's list is drawn with the fit the card last made for it: before that it
       // draws no rows, and the fit may still move the pick into view.
@@ -14212,8 +14225,10 @@ class CalendarCardPro extends LitElement {
    */
   private _searchGone(): void {
     const afterRender = (then: () => void) => requestAnimationFrame(() => setTimeout(then));
+    const watching = this._searchTodoPick ? this._watchTodoPickDismissal() : undefined;
     afterRender(() =>
       afterRender(() => {
+        watching?.();
         this._searchPanelGone = true;
         const todo = this._searchTodoPick;
         this._searchTodoPick = null;
@@ -14221,6 +14236,54 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       }),
     );
+  }
+
+  /**
+   * Keeps what scrolls into view in a crammed area clear of the strip pinned at its start: Grid's
+   * hour axis, or Columns' lane names (backlog item 663). The area's scroll padding is that strip's
+   * width, so `scrollIntoView`, and the browser's own scroll to a focused element, stop beside it
+   * rather than under it, either way the card runs. Measured, since the axis is `max-content` by
+   * default; none where nothing is pinned.
+   */
+  private _syncPinnedScrollPadding(): void {
+    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    if (!area) return;
+    const strip = this._daysScroll
+      ? this.renderRoot.querySelector<HTMLElement>(
+          '.grid-container.axis-pinned > .grid-axis, .column-grid.with-lanes > .lane-header',
+        )
+      : null;
+    // Layout pixels, as the padding is, whatever transform draws the card scaled.
+    const width = strip?.offsetWidth ?? 0;
+    const padding = width > 0 ? `${width}px` : '';
+    if (area.style.getPropertyValue('scroll-padding-inline-start') !== padding) {
+      area.style.setProperty('scroll-padding-inline-start', padding);
+    }
+  }
+
+  /**
+   * Lets a to-do a search picked go if the user presses, types or moves focus while the panel's
+   * dismissal plays out, before the pick is handed over to be revealed, which watches the same way
+   * from then on (`todos.js` › `watchPick`). Home Assistant giving focus back to the magnifier is
+   * the dismissal's own, not the user's.
+   *
+   * @returns Stops watching
+   */
+  private _watchTodoPickDismissal(): () => void {
+    const events = ['pointerdown', 'keydown', 'focusin'] as const;
+    const stop = () => {
+      for (const type of events) window.removeEventListener(type, letGo, true);
+    };
+    const letGo = (ev: Event) => {
+      const target = ev.composedPath()[0];
+      if (ev.type === 'focusin' && target instanceof Element && target.closest('.search-button')) {
+        return;
+      }
+      this._searchTodoPick = null;
+      stop();
+    };
+    for (const type of events) window.addEventListener(type, letGo, true);
+    return stop;
   }
 
   /**

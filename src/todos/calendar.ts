@@ -109,6 +109,8 @@ export interface CalendarParts {
   /** Grid painted, moved or took away a new or dragged event's block outside an update. */
   previewed(host: TodoHost): void;
   panelClosed(host: TodoHost, lost?: Date): void;
+  /** Where Grid holds a to-do a search picked that it draws no pill or marker for (`GridParts`). */
+  gridHolder(host: TodoHost, key: string): { readonly anchor: HTMLElement } | 'wait' | null;
 }
 
 /**
@@ -1613,6 +1615,10 @@ export function createCalendar(
     previewed(host) {
       const session = sessionOf(host);
       if (session) grid.measure(session);
+    },
+    gridHolder(host, key) {
+      const session = sessionOf(host);
+      return session ? grid.holder(session, key) : null;
     },
     panelClosed(host, lost) {
       const session = sessionOf(host);
