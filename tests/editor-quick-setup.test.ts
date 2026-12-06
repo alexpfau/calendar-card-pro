@@ -29,6 +29,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
 
@@ -345,6 +346,85 @@ describe('Quick Setup', () => {
     // The panels come back closed, each mounting no form until it is opened.
     await openPanels(editor);
     expect(formsOf(editor, CARD)).not.toHaveLength(0);
+  });
+
+  it('puts focus back on Quick Setup’s button when its Cancel or an unchanged Apply closes it', async () => {
+    // Each press takes away the button that holds focus, which would leave it on nothing.
+    const press = async (editor: EditorHost, selector: string) => {
+      root(editor).querySelector<HTMLButtonElement>(selector)!.focus();
+      await click(editor, selector);
+      await new Promise((resolve) => setTimeout(resolve));
+      await editor.updateComplete;
+    };
+    const opener = (editor: EditorHost) => root(editor).querySelector('[data-quick-setup-open]');
+
+    const { editor } = await mount();
+    await press(editor, '[data-quick-setup-open]');
+    await press(editor, '[data-story="family_hub"]');
+    await press(editor, '[data-quick-setup-cancel]');
+    expect(step(editor)).toBeUndefined();
+    expect(root(editor).activeElement).toBe(opener(editor));
+
+    // Applied on a card it already made, the story changes nothing, so no status line takes
+    // focus.
+    const made = QuickSetup.buildQuickSetupConfig(
+      OPENING,
+      QuickSetup.initialAnswers(OPENING, 'family_hub', PICKER_STATES),
+    );
+    const again = (await mount(made)).editor;
+    await press(again, '[data-quick-setup-open]');
+    await press(again, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
+    await press(again, '[data-quick-setup-apply]');
+    expect(step(again)).toBeUndefined();
+    expect(lastConfig(again) ?? made).toEqual(made);
+    expect(root(again).querySelector('[data-status-bar]')).toBeNull();
+    expect(root(again).activeElement).toBe(opener(again));
+  });
+
+  it('leaves focus where a press left it, and finds a place when a search hides Quick Setup’s button', async () => {
+    const press = async (editor: EditorHost, selector: string, focus = true) => {
+      if (focus) root(editor).querySelector<HTMLButtonElement>(selector)!.focus();
+      await click(editor, selector);
+      await new Promise((resolve) => setTimeout(resolve));
+      await editor.updateComplete;
+    };
+
+    // A mouse press that focuses nothing, as Safari's, leaves focus on a control outside the editor.
+    const { editor } = await mount();
+    const outside = document.body.appendChild(document.createElement('button'));
+    await press(editor, '[data-quick-setup-open]');
+    await press(editor, '[data-story="family_hub"]');
+    outside.focus();
+    await press(editor, '[data-quick-setup-cancel]', false);
+    expect(step(editor)).toBeUndefined();
+    expect(document.activeElement).toBe(outside);
+
+    // A fresh card keeps its banner while a search hides More; once the banner goes with an Apply
+    // that changes nothing, the search's Clear takes focus.
+    const fresh = {
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+    };
+    const made = QuickSetup.buildQuickSetupConfig(
+      fresh,
+      QuickSetup.initialAnswers(fresh, 'family_hub', PICKER_STATES),
+    );
+    const again = (await mount(fresh)).editor;
+    again.setConfig(structuredClone(made));
+    await again.updateComplete;
+    await changeField(again, 'filter:search', 'font');
+    expect(root(again).querySelector('[data-focus="more:example"]')).toBeNull();
+    await press(again, '[data-quick-setup-open]');
+    await press(again, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
+    await press(again, '[data-quick-setup-apply]');
+    expect(step(again)).toBeUndefined();
+    expect(root(again).querySelector('[data-quick-setup-open]')).toBeNull();
+    expect(root(again).activeElement).toBe(
+      root(again).querySelector('[data-focus="search-clear"]'),
+    );
   });
 
   it('applies, and the next unrelated edit keeps every line the story wrote', async () => {
