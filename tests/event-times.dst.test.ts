@@ -6,6 +6,7 @@ import {
   setAllDay,
   timeValue,
   timesFromEntry,
+  withDate,
   withTime,
   writeTimes,
 } from '../src/interaction/event-times';
@@ -65,6 +66,43 @@ describe('all-day spans across a clock change', () => {
 });
 
 describe('timed spans across a clock change', () => {
+  it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
+    'keeps a two-day event’s wall-clock end when its start date moves across %s',
+    (date) => {
+      const [year, month, day] = date.split('-').map(Number);
+      const start = new Date(year, month - 1, day + 6, 10);
+      const end = new Date(year, month - 1, day + 8, 10);
+      const previousDay = new Date(year, month - 1, day - 1);
+      const movedStart = withDate(start, getLocalDateKey(previousDay))!;
+      const moved = moveStart({ allDay: false, start, end }, movedStart, 'date');
+      expect(moved.end).toEqual(new Date(year, month - 1, day + 1, 10));
+    },
+  );
+
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Berlin')(
+    'keeps a positive span when the repeated hour put the end earlier on the clock',
+    () => {
+      const start = new Date('2026-10-25T02:45:00+02:00');
+      const end = new Date('2026-10-25T02:15:00+01:00');
+      const moved = moveStart(
+        { allDay: false, start, end },
+        withDate(start, '2026-10-26')!,
+        'date',
+      );
+      expect(moved.end).toEqual(new Date('2026-10-26T03:15:00+01:00'));
+    },
+  );
+
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Berlin')(
+    'keeps a zero-duration event at the second occurrence of a repeated time',
+    () => {
+      const original = new Date('2026-10-24T02:30:00+02:00');
+      const start = new Date('2026-10-25T02:30:00+01:00');
+      const moved = moveStart({ allDay: false, start: original, end: original }, start, 'date');
+      expect(moved.end).toEqual(start);
+    },
+  );
+
   it.each(clockChanges().map((day) => [getLocalDateKey(day)]))(
     'writes %s at the instants shown, in UTC',
     (date) => {

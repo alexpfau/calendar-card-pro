@@ -912,46 +912,61 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('finds the events area as the owner of crammed days’ sideways scroll', async () => {
-    // Columns and Grid scroll their crammed days in the events area (backlog item 663), so a fresh
-    // swipe pages only from its edge. The sheet alone makes it the owner: only its widths are set
-    // here, and the grid inside scrolls nothing of its own.
-    for (const [view, block] of [
-      ['column', 'column'],
-      ['grid', 'time_grid'],
-    ] as const) {
-      document.body.innerHTML = '';
-      const card = await mount({
-        view,
-        [block]: { min_days_fallback: 'cramp', min_days_to_show: 7 },
-      });
-      await measure(card, 300);
-      expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
-      const area = content(card);
-      expect(getComputedStyle(area).overflowX, view).toBe('auto');
-      const inner = root(card).querySelector<HTMLElement>(
-        view === 'grid' ? '.grid-container' : '.column-grid',
-      )!;
-      expect(getComputedStyle(inner).overflowX, view).not.toBe('auto');
-      Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 400 } });
+  it.each([false, true])(
+    'pages crammed days from the events area (reduced motion: %s)',
+    async (reduced) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduced && query.includes('prefers-reduced-motion: reduce'),
+      }));
+      // Columns and Grid scroll their crammed days in the events area (backlog item 663), so a fresh
+      // swipe pages only from its edge. The sheet alone makes it the owner: only its widths are set
+      // here, and the grid inside scrolls nothing of its own.
+      for (const [view, block] of [
+        ['column', 'column'],
+        ['grid', 'time_grid'],
+      ] as const) {
+        document.body.innerHTML = '';
+        const card = await mount({
+          view,
+          [block]: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+        });
+        await measure(card, 300);
+        expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
+        const area = content(card);
+        expect(getComputedStyle(area).overflowX, view).toBe('auto');
+        const inner = root(card).querySelector<HTMLElement>(
+          view === 'grid' ? '.grid-container' : '.column-grid',
+        )!;
+        expect(getComputedStyle(inner).overflowX, view).not.toBe('auto');
+        Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 400 } });
 
-      area.scrollLeft = 60;
-      pointer(inner, 'pointerdown', 600, 300);
-      expect(touchMove(inner, 565, 302), view).toBe(false);
-      pointer(inner, 'pointermove', 480, 309);
-      pointer(inner, 'pointerup', 480, 309);
-      await settle(card);
-      expect(range(card), view).toBe(HOME);
+        area.scrollLeft = 60;
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(false);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(HOME);
 
-      area.scrollLeft = 100;
-      pointer(inner, 'pointerdown', 600, 300);
-      expect(touchMove(inner, 565, 302), view).toBe(true);
-      pointer(inner, 'pointermove', 480, 309);
-      pointer(inner, 'pointerup', 480, 309);
-      await settle(card);
-      expect(range(card), view).toBe(NEXT);
-    }
-  });
+        area.scrollLeft = 100;
+        expect(area.scrollLeft, view).toBe(100);
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(true);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(NEXT);
+        expect(area.scrollLeft, view).toBe(0);
+
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(false);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(NEXT);
+      }
+    },
+  );
 
   it('takes a fresh swipe from either side of a crammed grid that fits without overflow', async () => {
     const card = await mount({
@@ -1006,6 +1021,7 @@ describe('where a swipe pages nothing at all', () => {
     expect(right()).toBe(false);
     expect(touchMove(grid, 600, 310)).toBe(false);
     area.scrollLeft = -1;
+    expect(area.scrollLeft).toBe(-1);
 
     pointer(grid, 'pointerdown', 480, 300);
     expect(touchMove(grid, 513, 300)).toBe(true);
@@ -1018,6 +1034,7 @@ describe('where a swipe pages nothing at all', () => {
     expect(right()).toBe(true);
     await settle(card);
     expect(range(card)).toBe(NEXT);
+    expect(area.scrollLeft).toBe(0);
   });
 
   it('swipes a grid that falls back to the list, and every view with the arrows', async () => {

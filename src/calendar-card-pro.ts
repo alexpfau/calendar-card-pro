@@ -7029,10 +7029,16 @@ class CalendarCardPro extends LitElement {
         scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
           const ring = this._searchRing;
-          const eligibility =
-            this._dayPanelOrigin?.view === 'grid'
-              ? { ...config(), show_past_events: this.effectiveConfig.show_past_events }
-              : config();
+          const grid = this._dayPanelOrigin?.view === 'grid' ? this.effectiveConfig : null;
+          // Keep Month's row presentation, but let Grid decide which banners are still ongoing.
+          const eligibility = grid
+            ? {
+                ...config(),
+                show_past_events: grid.show_past_events,
+                multiday_banners: grid.multiday_banners,
+                filter_duplicates: grid.filter_duplicates,
+              }
+            : config();
           const events = MonthDay.monthDayEvents(
             this._shownEvents,
             eligibility,
@@ -11095,7 +11101,8 @@ class CalendarCardPro extends LitElement {
     Logger.debug(`Swipe pages ${direction > 0 ? 'forward' : 'back'}`);
     const before = this._pageRequested;
     this._stepPage(direction);
-    if (this._pageRequested === before || prefersReducedMotion()) return;
+    if (this._pageRequested === before || (prefersReducedMotion() && !(edge && this._daysScroll)))
+      return;
     this._swipeArrival = {
       page: this._pageRequested,
       from: deltaX < 0 ? 1 : -1,
@@ -11163,8 +11170,8 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Slides in the page a swipe asked for, from the side the finger came from, once its days
-   * are drawn: at once for a page already loaded, after its events arrive for one that is not.
+   * Resets a crammed page's scroll and slides in the page a swipe asked for once its days are
+   * drawn: at once for a page already loaded, after its events arrive for one that is not.
    * A page asked for any other way since, by the arrows, the picker, home or another swipe,
    * takes the arrival with it (`_requestPage`), and so does the card ceasing to swipe.
    *
@@ -11193,6 +11200,10 @@ class CalendarCardPro extends LitElement {
     this._swipeArrival = null;
     const element = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (!element) return;
+
+    // Zero is inline start in both directions. The sticky strip and its scroll padding
+    // already leave the first day clear there; no child needs to be scrolled into view.
+    if (arrival.edge && this._daysScroll) element.scrollLeft = 0;
 
     const offset =
       arrival.from *

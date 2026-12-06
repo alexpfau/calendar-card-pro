@@ -994,7 +994,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _setStartDate(value: string): void {
     const from = this._startHeld ?? this._draft;
     const start = from && Times.withDate(from.times.start, value);
-    if (from && start) this._setTimes(Times.moveStart(from.times, start), from);
+    if (from && start) this._setTimes(Times.moveStart(from.times, start, 'date'), from);
   }
 
   private _setStartTime(value: string): void {
