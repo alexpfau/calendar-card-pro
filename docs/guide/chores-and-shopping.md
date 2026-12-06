@@ -43,7 +43,7 @@ Quick Setup builds a card on calendars, so it does not offer this one. In the vi
 
 A card with lists and no `entities` is the [To-dos view](/features/todos#the-to-dos-view) on its own, so it has no days and no layouts to switch between. See [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
 
-- **On the kitchen tablet**, a rail beside the to-dos holds **Today**, **Scheduled**, **All** and **Completed**, each with its count, and every list under **My Lists**; the first button on the toolbar shows or hides it. On a phone, or a card too small for the rail, it is a menu under the title.
+- **On the kitchen tablet**, a rail beside the to-dos holds **Today**, **Scheduled** and **All**, each with its count, then **Completed**, and every list under **My Lists**; the first button on the toolbar shows or hides it. On a phone, or a card too small for the rail, it is a menu under the title.
 - **All** shows every list as a card of its next to-dos, the shopping first. The card opens there the first time, and after that where it was left, on each device.
 - **A list's page** starts with an **Add item** line, so a new item goes on in one line: **Return** adds it and keeps the line open for the next one. See [Adding From a List](/features/todos#adding-from-a-list).
 - **Today** splits the household's chores into the parts of the day, each but Overdue with its own **Add item**. Undated items, such as most shopping, are on All and their list's page instead. See [Today in Sections](/features/todos#today-in-sections).
