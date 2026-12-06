@@ -243,7 +243,7 @@ Swap `calendar.family` for one of your own `calendar.*` entities and you have a 
 
 ### Latest Release: v6.2
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="A wall tablet showing a week in Columns beside a to-do panel: a row for each of Anna, Ben, Leo and Home across the week under their faces, ruled apart by light lines under a band of dates, with events as tinted boxes and to-dos as ringed pills in their person's row, one of them checked off, and an overdue badge on today's date" width="600">
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="A wall tablet showing Monday to Friday in Columns beside a to-do panel: a row for each of Anna, Ben, Leo and Home across Monday to Friday, with their faces beside their names in the start column, ruled apart by light lines under a band of dates, with events as tinted boxes and to-dos as ringed rows in their person's row, one of them checked off, and an overdue badge on today's date" width="600">
 
 - 🏊 **A Lane for Each Calendar**: [`lanes: true`](https://calendar-card-pro.alexpfau.com/features/lanes) gives each calendar a fixed place on every day, a column per person in List, a row per person in Columns and a slice of every day in Grid
 - 💤 **A Calendar That Starts Hidden**: [`hidden_by_default`](https://calendar-card-pro.alexpfau.com/features/header-toolbar#starting-a-calendar-hidden) keeps a calendar in the calendar filter but off the card until someone shows it

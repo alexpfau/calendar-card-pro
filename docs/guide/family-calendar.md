@@ -14,11 +14,11 @@ Tap the zoo trip to see where it is on a map, draw an event into Tuesday afterno
 
 The wall in grid view. Anna is pink, Ben is blue and Leo is green, each face in front of its events, and anything on more than one of their calendars is gold.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="The same wall tablet switched to Columns beside the same to-do panel: a row for each of Anna, Ben, Leo and Home across the week under their faces, ruled apart by light lines under a band of dates, with events as tinted boxes and to-dos as ringed pills in their person's row, one of them checked off, and an overdue badge on today's date"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_lanes.png" alt="The same wall tablet switched to Columns beside the same to-do panel: a row for each of Anna, Ben, Leo and Home across Monday to Friday, with their faces beside their names in the start column, ruled apart by light lines under a band of dates, with events as tinted boxes and to-dos as ringed rows in their person's row, one of them checked off, and an overdue badge on today's date"><br>
 
 Switched to Columns on the toolbar: a row per person across the week, the household's own plans in the Home row, the morning's finished events faded, and Reset ready to undo the switch.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="The same card twice more, each with its to-do rings and overdue badge: on a phone switched to List, showing three days of events tinted in each person's color, with the layout switcher folded into a dropdown, and in a dashboard section in Grid, showing three days with to-dos among the all-day events and the layout switcher as icon buttons"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="The same card twice more, each with its to-do rings and overdue badge: on a phone switched to List, showing three days of events tinted in each person's color, with the layout switcher folded into an icon dropdown showing a list icon, and in a dashboard section in Grid, showing three days with to-dos among the all-day events and the layout switcher as icon buttons"><br>
 
 A phone switched to List, and a dashboard section where Grid shows three days and the calendar chips fold into the filter button.
 
