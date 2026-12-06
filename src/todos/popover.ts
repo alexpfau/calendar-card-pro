@@ -269,7 +269,7 @@ export function checkoffPress(
     ...(checkbox ? { checkbox } : {}),
     gate: session.gate(row.listId),
     settled: (intent) =>
-      say(session.inDirection(`${row.item.summary}: ${checkoffText(intent, session.strings())}`)),
+      session.announce(`${row.item.summary}: ${checkoffText(intent, session.strings())}`, say),
   };
 }
 
@@ -867,11 +867,10 @@ export function itemSession(
     error = '';
     update();
     const later = laterOutcome(session, row.item.summary);
-    const op = ops.start({
+    ops.start({
       ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
       onChange: (write) => settle(write, closeIt, later, false),
     });
-    settle(op, closeIt, later, false);
   };
 
   const settle = (op: Operation, closeIt: () => void, later: LaterOutcome, deleted: boolean) => {
@@ -908,13 +907,10 @@ export function itemSession(
     phase = 'sending';
     update();
     const later = laterOutcome(session, row.item.summary);
-    const settleDelete = (op: Operation) => settle(op, closeIt, later, true);
-    settleDelete(
-      ops.start({
-        ...deleteWrite(listId, row.item.uid, session.gate(listId, 'allow_delete')),
-        onChange: settleDelete,
-      }),
-    );
+    ops.start({
+      ...deleteWrite(listId, row.item.uid, session.gate(listId, 'allow_delete')),
+      onChange: (op) => settle(op, closeIt, later, true),
+    });
   };
 
   return {

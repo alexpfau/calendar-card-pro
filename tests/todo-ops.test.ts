@@ -333,7 +333,7 @@ describe('outcomes', () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it('is not confirmed by a lease’s first push after a read made the list fresh', async () => {
+  it('is not confirmed by a nonmatching push after a read made the list fresh', async () => {
     const { fake, ops, card } = await setup();
     card.refresh();
     await vi.advanceTimersByTimeAsync(FALLBACK_READ);
@@ -344,8 +344,8 @@ describe('outcomes', () => {
     await settle();
     fake.calls[0].resolve(null);
     await settle();
-    // The subscription's first push answers a request sent before the write: a baseline.
-    fake.push(CHORES, done('a'));
+    // A fallback read established the baseline, but only a push showing the write confirms it.
+    fake.push(CHORES, ITEMS);
     expect(write.outcome).toBe('acknowledged');
     fake.push(CHORES, done('a'));
     expect(write.outcome).toBe('confirmed');
