@@ -652,6 +652,28 @@ describe('the fallback read', () => {
     expect(fake.reads).toHaveLength(1);
   });
 
+  it('waits for the old subscription to push before dropping it after a failed read and reconnect', async () => {
+    const { fake, card } = setup();
+    const first = fake.of(CHORES)[0];
+    await vi.advanceTimersByTimeAsync(FALLBACK_READ);
+    fake.reads[0].reject(new Error('Read failed'));
+    await settle();
+    expect(card.list(CHORES)?.status).toBe('failed');
+
+    fake.emit('disconnected');
+    fake.emit('ready');
+    await settle();
+    expect(fake.of(CHORES)).toHaveLength(2);
+    expect(first.unsubscribed).toBe(false);
+
+    first.push({ items: [pushed('a', 'Old subscription')] });
+    await settle();
+    expect(first.unsubscribed).toBe(true);
+    expect(card.list(CHORES)?.status).toBe('loading');
+    fake.push(CHORES, [pushed('b', 'New subscription')]);
+    expect(card.list(CHORES)?.status).toBe('ready');
+  });
+
   it('never overwrites a snapshot that arrived after it was asked for', async () => {
     const { fake, card } = setup();
     await vi.advanceTimersByTimeAsync(FALLBACK_READ);

@@ -466,9 +466,13 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
       ready: () => {
         // A `ready` follows a disconnect: what was queued or in flight before it proves nothing.
         registry.generation = generations += 1;
-        // Behind before anything is told it ended, so an add a callback starts waits too.
+        // Mark subscriptions before any callback can start a write or replace a subscription
+        // whose new server id has not been seen yet.
         for (const entry of registry.lists.values()) {
-          if (entry.sub && !entry.failure) entry.behind = true;
+          if (!entry.sub) continue;
+          entry.sub.quiet = true;
+          entry.sub.hasBaseline = false;
+          if (!entry.failure) entry.behind = true;
         }
         registry.ops.invalidate();
         for (const entry of registry.lists.values()) {
@@ -477,9 +481,6 @@ export function createTodoStore(Logger: TodoKit['Logger']): TodoStore {
             continue;
           }
           if (!entry.sub) continue;
-          entry.sub.quiet = true;
-          // Sent again before `ready`, its next push answers that: a baseline (`receive`).
-          entry.sub.hasBaseline = false;
           // The library sends every subscription again before `ready`; one silent 30 s later is
           // subscribed afresh, as `live-calendars.ts` does for calendars. A push clears the timer.
           clearTimeout(entry.watchdog);
