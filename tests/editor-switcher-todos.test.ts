@@ -602,6 +602,23 @@ describe('the switcher line on a card with a to-do list', () => {
       expect(removeTodoList(session.raw, 'todo.chores', session.before)).toEqual(start);
       expect(removeTodoList(session.raw, 'todo.chores')).toEqual({ entities: ['calendar.anna'] });
     }
+    // Entries naming no list, written beside the last one, stay for the author to correct, in a
+    // session that saw the card without lists or not; the rest of the round trip goes as before.
+    const invalid = [7, { entity: 'calendar.family' }];
+    const beside = {
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores', invalid[0], 'todo.chores', invalid[1]],
+      todos: { show_notes: false },
+      toolbar: { show: true, view_switcher_layouts: ['list', 'todos'] },
+    };
+    const keptOnly = {
+      entities: ['calendar.anna'],
+      todo_lists: invalid,
+      toolbar: { show: true, view_switcher_layouts: ['list'] },
+    };
+    expect(removeTodoList(beside, 'todo.chores')).toEqual(keptOnly);
+    expect(removeTodoList(beside, 'todo.chores', { had: false })).toEqual(keptOnly);
+    expect(removeTodoList(beside, 'todo.chores', { had: true, value: [] })).toEqual(keptOnly);
   });
 
   it('every change is one undo step, malformed data kept on unrelated writes', async () => {

@@ -687,8 +687,12 @@ export function itemSession(
     if (found.list) lastList = found.list;
     if (!found.row && last && !moving) {
       gone = true;
-      // A delete asked about the item no longer has one to delete.
-      if (phase === 'delete') phase = 'edit';
+      // A delete asked about the item no longer has one to delete. Focus on the ask goes where
+      // the details start, as nothing takes the ask's place (spec §13.3).
+      if (phase === 'delete') {
+        phase = 'edit';
+        if (drawnIn?.activeElement?.closest('.ask')) updateFocusing('#popover-title');
+      }
     }
     return found;
   };

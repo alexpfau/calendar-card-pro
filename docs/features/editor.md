@@ -851,6 +851,7 @@ layout it returned to, and the `todos:` block and the Sidebar Button's line go.
   without lists it draws what an unwritten one draws.
 - A `todo_lists` that held no list, such as `[]`, comes back as it was only in the editing session
   that saw it; later, removing the last list leaves `todo_lists` out.
+- Entries in `todo_lists` that name no to-do list stay, for you to correct or remove.
   :::
 
 ## 🏷️ Per-Calendar Labels
