@@ -2224,9 +2224,12 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Runs a hint's action. Where the hint's button held focus and the change it makes takes the
-   * button away with the hint, focus goes to what it changed, else to the heading of the place
-   * shown, as after Undo (`_focusRestored`), never to the page.
+   * Runs a hint's action, keeping focus in the editor where the render it causes takes away the
+   * button that held it. Where that was the hint's own button, focus goes to what the action
+   * changed, else to the heading of the place shown, as after Undo (`_focusRestored`); where it was
+   * another of the editor's controls, a hint's pressed by a mouse that left focus where it was,
+   * focus goes back to that control, drawn again under its key. Focus another control took is left
+   * alone.
    *
    * @param focus - The `data-focus` key of the hint's button
    * @param run - The action
@@ -2240,28 +2243,26 @@ export class CalendarCardProEditor extends LitElement {
       return active;
     };
     const pressed = deepActive();
-    const held =
-      pressed instanceof HTMLElement && pressed.dataset.focus === focus && root.contains(pressed);
+    const key =
+      pressed instanceof HTMLElement && root.contains(pressed) ? pressed.dataset.focus : undefined;
     run();
-    if (!held || !(pressed instanceof HTMLElement)) return;
+    if (key === undefined) return;
     void this.updateComplete.then(() => {
       const now = deepActive();
-      // Focus that fell to the editor's own host, or a host above it, has gone nowhere.
-      let lost = now === null || now === document.body;
-      for (let node: Node | null = this; !lost && node;) {
-        if (node === now) lost = true;
-        node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
-      }
-      // Another control took focus, or the pressed button is still there: nothing to restore. A
-      // hint drawn in its place by position reuses the node under another action's key.
-      if (!lost && now !== pressed) return;
-      if (now === pressed && pressed.isConnected && pressed.dataset.focus === focus) return;
-      Focus.focusFirst(root, [
-        ...targets(),
-        '.page-title',
-        '.page-group .heading',
-        '.row-group .heading',
-      ])?.scrollIntoView?.({ block: 'nearest' });
+      // Focus that fell to the page or to the editor itself has gone nowhere. A hint drawn in the
+      // pressed node's place by position reuses it under another action's key.
+      const lost = now === null || now === document.body || now === this;
+      const kept =
+        now === pressed &&
+        pressed instanceof HTMLElement &&
+        pressed.isConnected &&
+        pressed.dataset.focus === key;
+      if (kept || (!lost && now !== pressed)) return;
+      const back =
+        key === focus
+          ? [...targets(), '.page-title', '.page-group .heading', '.row-group .heading']
+          : [Focus.byFocusKey(key)];
+      Focus.focusFirst(root, back)?.scrollIntoView?.({ block: 'nearest' });
     });
   }
 

@@ -1115,7 +1115,8 @@ describe('the hints a card with lists can need', () => {
       view_switcher_layouts: ['list', 'month', 'todos'],
     });
     expect(document.activeElement).toBe(outside);
-    // Focus on one hint's button while another hint is pressed: the first is not moved for it.
+    // Focus on one hint's button while another is pressed by a mouse that does not move focus: it
+    // stays on the first, drawn again under its key.
     const two = await mountEditor(
       card({ entities: ['calendar.anna', 'todo.groceries', 'todo.inbox'] }),
       { hass: hass() },
@@ -1124,9 +1125,8 @@ describe('the hints a card with lists can need', () => {
     await press(two, 'move-to-lists:todo.inbox');
     await two.updateComplete;
     expect(control(two, 'move-to-lists:todo.inbox')).toBeNull();
-    expect(two.shadowRoot!.activeElement).not.toBe(
-      two.shadowRoot!.querySelector('[data-todo-row] .cal-body'),
-    );
+    expect(control(two, 'move-to-lists:todo.groceries')).not.toBeNull();
+    expect(two.shadowRoot!.activeElement).toBe(control(two, 'move-to-lists:todo.groceries'));
   });
 });
 
