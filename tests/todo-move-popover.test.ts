@@ -487,6 +487,21 @@ describe('what a move draft carries', () => {
     expect(at.fake.calls).toEqual([]);
   });
 
+  it('keeps notes drafted for a move set aside on a list that updates, once it starts keeping notes', async () => {
+    const opened = await details('m1', { source: SHOPPING });
+    const { at, root, pick, type, button } = opened;
+    await pick(CHORES);
+    await type('textarea.notes', 'Oat, not soy');
+    await pick(SHOPPING);
+    // Shopping keeps notes now.
+    await features(opened, SHOPPING, 15 | 64);
+    (opened.element as unknown as { requestUpdate(): void }).requestUpdate();
+    await opened.draw();
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
+    expect(button('Save')).toBeUndefined();
+    expect(at.fake.calls).toEqual([]);
+  });
+
   it('sends no part of an edit made where it is once its list stops keeping dates', async () => {
     const opened = await details('w1');
     const { at, root, draw, type, press } = opened;

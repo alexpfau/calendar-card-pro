@@ -1089,8 +1089,9 @@ export function itemSession(
       if (target && moveDue === null && canDue) dueOpen = true;
       /**
        * Sets aside, as the item's own list is chosen again, what was drafted that it cannot take: a
-       * title, notes or a due where it updates nothing, a due where it keeps no dates. Chosen
-       * again, another list drafts it once more, where nothing has been drafted in its place.
+       * title, notes or a due where it updates nothing, notes where it keeps none, a due where it
+       * keeps no dates. Chosen again, another list drafts it once more, where nothing has been
+       * drafted in its place.
        *
        * @param own - Whether the item's own list is chosen
        */
@@ -1104,7 +1105,7 @@ export function itemSession(
         const { summary, description, due, ...rest } = draft;
         const out = {
           ...(summary !== undefined && !takes && { summary }),
-          ...(description !== undefined && !takes && { description }),
+          ...(description !== undefined && !(takes && list.keeps.notes) && { description }),
           ...(due !== undefined && !(takes && list.keeps.date) && { due }),
         };
         setAside = { ...setAside, ...out };
