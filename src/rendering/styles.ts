@@ -7043,13 +7043,19 @@ export const cardStyles = css`
      the line), which past the last lane the scrolling events area turned into scroll range of its
      own, and a fade left over the last lane until that room too had scrolled by. Cut where the
      lanes end, as the area's overflow-x: hidden cuts it in every layout that does not scroll.
-     Behind the same gate as the boxes below that cut one axis, since Safari 16 paints no text in
-     such a box, and with no hidden overflow outside it: that would make the matrix a scroll
-     container, and the dates and the notice would stick to it rather than to the area. Without
-     the gate the 2px still scroll, as they always did. */
+     Behind the same gate as the boxes below that cut one axis, so a browser it leaves out draws as
+     it always did, and with no hidden overflow outside it: that would make the matrix a scroll
+     container, and the dates and the notice would stick to it rather than to the area. Without the
+     gate the 2px still scroll, as they always did.
+
+     Cut in both axes, though only the inline one has anything to cut: nothing reaches past the
+     matrix's top or bottom, and the area clips there itself. Safari on iOS draws a sticky box a few
+     pixels off, a different amount each frame, while the area scrolls and a box between them clips
+     one axis alone, so a clip on the inline axis alone shook the row naming the lanes until the
+     scroll stopped (backlog item 730). Under a clip in both axes it holds the row still. */
   @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
     .lane-matrix-scrolls {
-      overflow-x: clip;
+      overflow: clip;
     }
   }
 

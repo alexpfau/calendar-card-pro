@@ -42,6 +42,8 @@
  * step back by that month's fade alone; `tests/month-ink.test.ts` holds what they read.
  * Columns' laned band staying whole at the top of a scrolling area (backlog item 729) also changes
  * only the card's fingerprint.
+ * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
+ * changes only the card's fingerprint.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *
