@@ -1332,7 +1332,11 @@ describe('picking a result', () => {
       await openSearch(card);
       await pickWithKeyboard(card, 'check');
       await afterClose(card);
-      if (late) expect(scrolledFrom).toEqual([]);
+      if (late) {
+        // The outgoing page waits as the user left it.
+        expect(scrolledFrom).toEqual([]);
+        expect(area.scrollLeft).toBe(300);
+      }
       held.splice(0).forEach((answer) => answer());
       await settle(card);
 

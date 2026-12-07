@@ -1646,6 +1646,7 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(content(card).scrollLeft).toBe(0);
 
       // And back to the crammed grid, which starts at its first day as before.
+      scrollAlong(card, 90, rtl);
       await pick('grid');
       expect(card.effectiveView).toBe('grid');
       expect(content(card).scrollLeft).toBe(0);
@@ -1830,7 +1831,16 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       await settle(card);
       card.hass = hass();
       await settle(card);
-      await measure(card, 300);
+      // A new width that still scrolls the lanes redraws them, and keeps the scroll too.
+      const updated = vi.spyOn(
+        Object.getPrototypeOf(card) as { updated(changed: Map<PropertyKey, unknown>): void },
+        'updated',
+      );
+      await measure(card, 320);
+      expect(updated).toHaveBeenCalled();
+      updated.mockRestore();
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(70);
       // Pressing the date the page already shows asks for no page at all.
       const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
       input.value = '2026-06-24';
