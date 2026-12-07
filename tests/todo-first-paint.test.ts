@@ -179,6 +179,40 @@ function heldLoad(): () => Promise<void> {
   };
 }
 
+it.each([true, false])(
+  'shows the module failure notice at ten seconds and replaces it on arrival (to-do only: %s)',
+  async (only) => {
+    const at = home();
+    const release = heldLoad();
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig(only ? { ...CARD, entities: [] } : CARD);
+    card.hass = at.hass;
+    card.style.width = '1200px';
+    document.body.appendChild(card);
+    await settle([]);
+    await vi.advanceTimersByTimeAsync(9_999);
+    await settle([card]);
+    const notice = () => card.shadowRoot!.querySelector('.todo-load-failed');
+    expect(notice()).toBeNull();
+    const sidebar = () => card.shadowRoot!.querySelector('.todo-sidebar');
+    if (!only) expect(sidebar()?.getAttribute('aria-busy')).toBe('true');
+
+    await vi.advanceTimersByTimeAsync(1);
+    await settle([card]);
+    expect(notice()?.textContent?.replace(/\s+/g, ' ').trim()).toBe("Couldn't load: To-do lists");
+    if (!only) expect(sidebar()?.getAttribute('aria-busy')).toBe('false');
+
+    await release();
+    await settle([card]);
+    at.fake.push(CHORES, ITEMS);
+    await settle([card]);
+    expect(notice()).toBeNull();
+    expect(card.shadowRoot!.querySelector('.todo-surface')?.textContent).toContain(
+      'Water the plants',
+    );
+  },
+);
+
 describe('a card with lists, on a page after one that showed them', () => {
   it('draws once: events, to-dos from the cache, the sidebar and ◧ in its first frame', async () => {
     const at = home();

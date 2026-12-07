@@ -3,6 +3,13 @@
   #text "\n          "
   #comment "?lit$#$"
   #text "\n          "
+  #comment ""
+  #comment ""
+  <span class="day-panel-todo-status" role="status">
+    #comment "?lit$#$"
+  #comment ""
+  #comment ""
+  #comment ""
   <div class="day-panel-head" data-sheet-drag="" style="--ha-ripple-hover-color: var(--primary-color, #03a9f4); --ha-ripple-pressed-color: var(--primary-color, #03a9f4)">
     #text "\n            "
     <h2 class="day-panel-title" id="day-panel-title">
@@ -899,13 +906,6 @@
           #text "\n    "
         #text "\n  "
       #comment "?"
-      #comment ""
-      #comment ""
-      <tr class="todo-panel-status-row">
-        #text "\n            "
-        <td class="todo-panel-status" role="status">
-          #comment "?lit$#$"
-        #text "\n          "
       #comment ""
       #text "\n  "
     #text "\n          "

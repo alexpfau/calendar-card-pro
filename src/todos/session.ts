@@ -537,10 +537,20 @@ export class Session {
    * @param text - The words
    * @param sayHere - A surface's own live region, if it has one
    */
-  announce(text: string, sayHere?: (text: string) => void): void {
+  announce(
+    text: string,
+    sayHere?: (text: string, sayOutside: (text: string) => void) => void,
+  ): void {
     const words = this.inDirection(text);
+    if (sayHere && this.host.root()?.host.isConnected !== false) {
+      sayHere(words, (later) => this._announceOutside(later));
+    } else {
+      this._announceOutside(words);
+    }
+  }
+
+  private _announceOutside(words: string): void {
     if (this.host.root()?.host.isConnected === false) this.owner().announce(words);
-    else if (sayHere) sayHere(words);
     else this.host.announce(words);
   }
 

@@ -62,6 +62,8 @@ export interface DayPanelHandle {
   close(): void;
   /** The panel's shadow root once it draws, where a day's to-dos add their stylesheet. */
   root(): ShadowRoot | null;
+  /** Says a to-do outcome here, or once this opening is gone, in the card that opened it. */
+  announce(text: string, sayOutside: (text: string) => void): void;
   /**
    * Turns the panel's body to another source, a page over the one it draws (backlog item 602):
    * the day's overdue to-dos from its overdue entry, the day's own page kept under it. A back
@@ -230,6 +232,8 @@ export interface DayPanelParams {
   dark: boolean;
   /** The card's language, which its title and rows are written in, as the panel opens. */
   language: string;
+  /** Whether this panel needs a live region for to-do outcomes. */
+  todoStatus?(): boolean;
   /**
    * Opened for a search's pick hidden behind "+N more": focus starts on the row it rings, where
    * that row is a button, rather than on Close.
@@ -306,9 +310,8 @@ const beforeClose = directive(
 const headAnchors = new WeakMap<Element, Element>();
 
 /**
- * Draws a page's back button above the panel's head (`DayPanelHandle.open`), as `beforeClose`
- * draws the head's own part: in a part Lit's `render` keeps there rather than one of the panel's
- * template, which would add a node to every panel; until a page is turned, it adds nothing.
+ * Draws a page's back button and the to-do live region before the head, as `beforeClose` draws
+ * the head's own part. With neither, it adds no node to the panel.
  */
 const beforeHead = directive(
   class extends Directive {
@@ -362,6 +365,8 @@ export class DayPanel extends Shell.PopoverShell {
   private _detach?: () => void;
   /** What the panel hands each source it attaches: a day's, and each page's. */
   private _handle?: DayPanelHandle;
+  @state() private _todoStatus: Text | typeof nothing = nothing;
+  private _pendingTodoStatus?: { text: string; sayOutside: (text: string) => void };
   /**
    * The pages turned over the day, last on top (`DayPanelHandle.open`): each with the source it
    * covers, the rows' scroll there, its back button, and what lets go of the page itself.
@@ -436,9 +441,14 @@ export class DayPanel extends Shell.PopoverShell {
     const adding = this._adding;
     this._detach = undefined;
     this._params = undefined;
+    this._handle = undefined;
+    this._todoStatus = nothing;
+    const pending = this._pendingTodoStatus;
+    this._pendingTodoStatus = undefined;
     this._picked = undefined;
     this._adding = undefined;
     detach?.();
+    pending?.sayOutside(pending.text);
     // After the dialog manager has heard the panel close, so the popover a details action opens
     // is the dialog it opens next, and focus goes back to "+N more" when that one closes.
     if (source && picked) {
@@ -474,12 +484,25 @@ export class DayPanel extends Shell.PopoverShell {
     this._adding = undefined;
     this._place = undefined;
     this._maxHeight = undefined;
-    this._handle ??= {
+    this._todoStatus = nothing;
+    const handle: DayPanelHandle = {
       changed: () => {
         this._version += 1;
       },
       close: () => this._close(),
       root: () => (this.renderRoot as ShadowRoot | undefined) ?? null,
+      announce: (text, sayOutside) => {
+        if (this._handle !== handle || !this.isConnected || !this._dialog?.open) {
+          sayOutside(text);
+        } else if (this._closing) {
+          const pending = this._pendingTodoStatus;
+          this._pendingTodoStatus = pending
+            ? { ...pending, text: `${pending.text} ${text}` }
+            : { text, sayOutside };
+        } else {
+          this._todoStatus = document.createTextNode(text);
+        }
+      },
       open: (source, back) => this._openPage(source, back),
       back: () => {
         const turned = this._turnBack();
@@ -487,7 +510,8 @@ export class DayPanel extends Shell.PopoverShell {
         return turned;
       },
     };
-    this._detach = params.source.attach(this._handle);
+    this._handle = handle;
+    this._detach = params.source.attach(handle);
     this._wantOpen = true;
     this.requestUpdate();
   }
@@ -1060,6 +1084,21 @@ export class DayPanel extends Shell.PopoverShell {
       '--ha-ripple-pressed-color': card['--ha-ripple-pressed-color'],
       '--calendar-card-todo-ring': card['--calendar-card-todo-ring'],
     };
+    const back = page
+      ? html`<button
+          type="button"
+          class="day-panel-back"
+          aria-label=${`${this._named(...BACK)}, ${page.back.label}`}
+          @click=${() => this._turnBack()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d=${mdiChevronLeft}></path></svg
+          ><span lang=${params.language}>${page.back.label}</span>
+        </button>`
+      : nothing;
+    const before = params.todoStatus?.()
+      ? [html`<span class="day-panel-todo-status" role="status">${this._todoStatus}</span>`, back]
+      : back;
 
     return html`
       <dialog
@@ -1076,20 +1115,7 @@ export class DayPanel extends Shell.PopoverShell {
           class="panel day-panel"
           style=${panelStyle}
           ?inert=${this._closing}
-          ${beforeHead(
-            page
-              ? html`<button
-                  type="button"
-                  class="day-panel-back"
-                  aria-label=${`${this._named(...BACK)}, ${page.back.label}`}
-                  @click=${() => this._turnBack()}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d=${mdiChevronLeft}></path></svg
-                  ><span lang=${params.language}>${page.back.label}</span>
-                </button>`
-              : nothing,
-          )}
+          ${beforeHead(before)}
         >
           ${Shell.renderGrabber(this._sheet)}
           <div

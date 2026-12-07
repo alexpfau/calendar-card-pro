@@ -54,6 +54,11 @@ read only, and the sidebar and the To-dos view say once that changing them needs
 card cannot read Home Assistant's version, it shows the lists read only.
 :::
 
+::: details When To-do Lists Do Not Load
+If the card's to-do module fails to load or has not arrived after 10 seconds, the card shows
+**Couldn't load: To-do lists**. If the module arrives later, the lists replace the notice.
+:::
+
 ### Showing Whose List It Is
 
 `label` gives a list the mark a calendar's label gives its events, so Anna's chores carry the same
@@ -190,7 +195,9 @@ todo_lists:
 - A condition that names no entity, such as `state`, reads the list: its state is its number of
   open to-dos.
 - **Where every list is hidden**, the card has no sidebar, sidebar button or To-dos view for that
-  viewer, and a [card of lists alone](#a-card-of-to-do-lists-alone) hides.
+  viewer, and a [card of lists alone](#a-card-of-to-do-lists-alone) hides. If keyboard focus was
+  in the To-dos view, it moves to the selected layout in the switcher, or to the card itself if
+  there is no switcher.
 - The conditions take the shapes Home Assistant's own Visibility tab writes, and are judged as a
   calendar's are; while you edit the card every list shows.
 - In the [visual editor](/features/editor#to-do-lists), **Who Sees It** on the list's page holds
@@ -922,6 +929,8 @@ for up to 30 seconds.
 
 - A to-do's row says so under its title. On a wide month's line or a Grid pill or marker, the
   title turns the error color, and the words are in its tooltip.
+- A refused check-off in a Day Panel is announced there, even if you pressed Back from its
+  Overdue page. If you close the panel, the card announces the refusal once the panel is gone.
 - A change or an add made in a to-do's details or the add form says so there while it is open, and
   is announced to screen readers once it has closed.
 - A check-off still waiting when the connection to Home Assistant drops and comes back, or when the

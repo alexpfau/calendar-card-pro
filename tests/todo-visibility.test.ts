@@ -203,15 +203,30 @@ describe('a list under visibility conditions (671)', () => {
     expect($(card, '[data-view="todos"]')).not.toBeNull();
   });
 
-  it('draws the calendar for a viewer whose last list hides while the To-dos view shows', async () => {
-    const at = home('u-ben');
-    const card = await mount({ todo_lists: [{ entity: CHORES, visibility: BEN_ONLY }] }, at);
-    await press(card, '[data-view="todos"]');
-    expect($(card, '.todo-view-surface')).not.toBeNull();
-    await signIn(card, at, 'u-anna');
-    expect($(card, '.todo-view-surface')).toBeNull();
-    expect($(card, '[data-view="todos"]')).toBeNull();
-  });
+  it.each([true, false])(
+    'hands focus back to the calendar when the last list hides (switcher: %s)',
+    async (switcher) => {
+      const at = home('u-ben');
+      const card = await mount(
+        {
+          todo_lists: [{ entity: CHORES, visibility: BEN_ONLY }],
+          toolbar: { show: switcher, view_switcher: switcher },
+        },
+        at,
+      );
+      await press(card, '[data-view="todos"]');
+      const control = $(card, '.todo-view-surface .todo-rail-row')!;
+      control.focus();
+      expect(card.shadowRoot!.activeElement).toBe(control);
+      await signIn(card, at, 'u-anna');
+      expect($(card, '.todo-view-surface')).toBeNull();
+      expect($(card, '[data-view="todos"]')).toBeNull();
+      const selected = $(card, '.view-switcher-segment[aria-pressed="true"]');
+      expect(Boolean(selected)).toBe(switcher);
+      if (!switcher) expect($(card, 'ha-card')?.getAttribute('tabindex')).toBe('-1');
+      expect(card.shadowRoot!.activeElement).toBe(switcher ? selected : $(card, 'ha-card'));
+    },
+  );
 
   it('hides a card of lists alone whose every list its conditions hide', async () => {
     const at = home('u-anna');

@@ -909,16 +909,10 @@ export function createSidebar(
    *
    * @param ev - The click
    * @param row - The row
-   * @param say - Where its outcome is said: the card's status region, or a peek's of its own
    * @param inSidebar - Whether it was pressed in the sidebar itself, where it keeps its slot, or in
    *   a peek, where it leaves its slot as it leaves the peek (`leaveUnderPeek`)
    */
-  const press = (
-    ev: MouseEvent,
-    row: RowModel,
-    say = (text: string) => host.announce(text),
-    inSidebar = true,
-  ) => {
+  const press = (ev: MouseEvent, row: RowModel, inSidebar = true) => {
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
     const moved =
@@ -934,7 +928,7 @@ export function createSidebar(
       return;
     }
     const result: PressResult =
-      session.consumer.checkoffs?.press(checkoffPress(session, row, say, box)) ?? 'ignored';
+      session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
     if (result === 'held') {
       pressed.set(row.key, undefined);
       // Pressed in a peek, it is the peek's check-off from now on, whatever the sidebar did before,
@@ -1011,7 +1005,7 @@ export function createSidebar(
       keys: block.rows.map((row) => row.key),
       list: block.list,
       tomorrow: block.tomorrow,
-      press: (ev, row, say) => press(ev, row, say, false),
+      press: (ev, row) => press(ev, row, false),
       moving: (opener, ev) => motion.moving(opener, ev),
       openDetails: (inner, opener) => openPopover(inner, opener),
       ...(host.setup().reachable && { route }),
