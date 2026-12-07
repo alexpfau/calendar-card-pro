@@ -718,6 +718,19 @@ function renderStartControl(
 }
 
 /**
+ * The folded controls the start group's menu draws a row for, in its order: those of the plan's
+ * that the toolbar holds, as a body that offers no add leaves add out.
+ *
+ * @param toolbar - The controls the card draws
+ * @returns The controls, none where nothing folds
+ */
+export function menuControls(toolbar: HeaderToolbar): StartControl[] {
+  return (toolbar.startFold?.plan.overflow ?? []).filter(
+    (control) => menuRowFor(toolbar, control) !== undefined,
+  );
+}
+
+/**
  * What a row of the menu shows and runs for one folded control: its icon, its name in words, and
  * the action its button runs, handed the menu button to point at, since the row goes with the
  * menu. Add folded in opens the event popover under the menu button, as a button of the

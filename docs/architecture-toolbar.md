@@ -229,6 +229,10 @@ Assistant's frontend discards, so only a page outside it, such as a test harness
 the row still overflows, `_syncStartFoldFit` folds one more step, a control and then the switcher,
 never fewer.
 
+Focus follows a folding control both ways: a control that folds while it has focus hands it to the
+menu button (`_handFocusToMenu`), and the menu button, where a new width unfolds the menu and so
+takes it away, hands it to the first control the menu showed (`_handFocusFromMenu`).
+
 ## 🔄 Refresh & Reset
 
 - **Refresh.** The button and the `refresh` action both go through `_requestRefresh`, which ignores

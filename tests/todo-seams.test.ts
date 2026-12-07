@@ -273,6 +273,33 @@ describe('the fold planner with ◧', () => {
     expect(kinds({ todos, legend })).toEqual(['todos', 'filter']);
   });
 
+  it("names only the folded controls the To-dos body's menu draws a row for", () => {
+    // The To-dos body keeps add's room in the row where no shown list takes a new to-do, and its
+    // menu draws no row for it then: focus leaving the menu's button goes to the first it showed.
+    const legend = { folded: true } as NonNullable<Toolbar.HeaderToolbar['legend']>;
+    const todos = { onActivate: () => {} } as unknown as Toolbar.TodosButton;
+    const button = { icon: 'mdi:lamp', label: 'Lamp', onActivate: () => {} };
+    const overflow: Fold.StartControl[] = [
+      { kind: 'add' },
+      { kind: 'button', index: 0 },
+      { kind: 'button', index: 1 },
+    ];
+    const toolbar = (todoAdd?: Toolbar.AddEventButton) =>
+      ({
+        todos,
+        legend,
+        body: 'todos',
+        ...(todoAdd ? { todoAdd } : { addSlot: true }),
+        customButtons: [button, button],
+        startFold: { plan: { visible: [], overflow } },
+      }) as unknown as Toolbar.HeaderToolbar;
+
+    expect(Toolbar.menuControls(toolbar())).toEqual(overflow.slice(1));
+    const add = { onActivate: () => {} } as unknown as Toolbar.AddEventButton;
+    expect(Toolbar.menuControls(toolbar(add))).toEqual(overflow);
+    expect(Toolbar.menuControls({} as Toolbar.HeaderToolbar)).toEqual([]);
+  });
+
   it('gives the widths of §9.2, pictograms and words', () => {
     const all = row(['todos', 'filter', 'add'], 5);
     expect(Fold.cardWidthFor(all, 3)).toBe(430);

@@ -623,6 +623,9 @@ in YAML.
 - The menu lists what it holds in the order the row draws it, each with its icon and its name in
   words, and a press runs it and closes the menu. The add button there opens the new event under
   the menu button.
+- Focus follows a control as it moves: a control that folds while it has focus hands it to the
+  menu button, and the menu button, as the card widens and its controls come back, hands it to the
+  first control the menu held.
 
 :::
 
