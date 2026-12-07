@@ -558,5 +558,11 @@ describe('the entry’s styles', () => {
         ".column-grid.with-lanes > .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header",
       ),
     ).toEqual(['padding-block-end: calc(var(--calendar-card-lane-band-pad-bottom) + 1px + 28px)']);
+    // Pinned with the whole band (backlog item 729), whose height the card writes: its date's line
+    // ends a pixel above the band's foot, and the entry stays over the band and its header.
+    expect(of('.column-grid.with-lanes[data-pinned] > .day-column > .todo-entry-date')).toEqual([
+      'top: calc(var(--calendar-card-pinned-head-height, 0px) - 1px - 24px - var(--todo-entry-drop))',
+      'z-index: 5',
+    ]);
   });
 });

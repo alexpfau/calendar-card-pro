@@ -9,7 +9,10 @@ import {
   cardStyles,
   generateCustomPropertiesObject,
 } from '../src/rendering/styles';
-import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
+import {
+  PINNED_HEAD_HEIGHT_PROPERTY,
+  PINNED_WEEK_ROW_HEIGHT_PROPERTY,
+} from '../src/utils/head-pin';
 import * as Helpers from '../src/utils/helpers';
 
 /**
@@ -2397,6 +2400,84 @@ describe('card stylesheet', () => {
       );
     });
 
+    it("keeps a column view's whole band pinned with lanes, as List keeps its row of names", () => {
+      // Backlog item 729. The band, and the corner, the week numbers and the dates on it, stay
+      // together on the band's gray. Before, only the dates stuck, on the card's background: the
+      // band, the corner and the week numbers scrolled away and the dates turned white.
+      const card = declared('ha-card', 'background');
+      const band = '.column-grid.with-lanes[data-pinned] > .lane-band';
+      expect(declared(band, 'position')).toBe('sticky');
+      expect(declared(band, 'top')).toBe('0');
+      expect(declared(band, 'background-color')).toBe(card);
+      const timed = /@supports \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?)\n {2}\}/.exec(
+        CSS,
+      )?.[1];
+      expect(timed?.replace(/\s+/g, ' ')).toContain(`${band},`);
+      // The gray, with its rounded top corners, over that ground.
+      expect(declared(`${band}::before`, 'background-color')).toBe(
+        'var(--calendar-card-lane-band)',
+      );
+      expect(declared(`${band}::before`, 'border-start-start-radius')).toBe(
+        'var(--calendar-card-lane-band-radius)',
+      );
+      expect(declared(band, 'border-radius')).toBe('0');
+
+      // The week numbers where their row starts under the band's top padding, the dates and the
+      // corner beside them under the week numbers' row, the top corner with the band.
+      const header = '.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header';
+      const week = '.column-grid.with-lanes[data-pinned] > .column-week-number';
+      const below = `calc( var(--calendar-card-lane-band-pad-top) + 1px + var(${PINNED_WEEK_ROW_HEIGHT_PROPERTY}, 0px) )`;
+      expect(declared(week, 'position')).toBe('sticky');
+      expect(declared(week, 'top')).toBe('calc(var(--calendar-card-lane-band-pad-top) + 1px)');
+      expect(declared(header, 'top').replace(/\s+/g, ' ')).toBe(below);
+      expect(
+        declared('.column-grid.with-lanes[data-pinned] > .lane-corner-head', 'top').replace(
+          /\s+/g,
+          ' ',
+        ),
+      ).toBe(below);
+      expect(declared('.column-grid.with-lanes[data-pinned] > .lane-corner-week', 'top')).toBe('0');
+      // Over the band.
+      expect(Number(declared(week, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
+      expect(declared(header, 'z-index')).toBe(declared(week, 'z-index'));
+      // A day header's rule stays at the header's foot over the band, where it stands at rest.
+      const rule = '.column-grid.with-lanes[data-pinned] > .day-column > .column-header-separator';
+      expect(declared(rule, 'position')).toBe('sticky');
+      expect(declared(rule, 'top').replace(/\s+/g, ' ')).toBe(
+        `calc( var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px) - 1px - var(--rule-gap) / 2 - var(--rule-width) / 2 )`,
+      );
+      expect(Number(declared(rule, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
+      // The dates lay no ground of their own over the band, which was the white.
+      expect(declared(`${header}::before`, 'background-color')).toBe('transparent');
+      expect(declared(`${header}::before`, 'animation')).toBe('none');
+      // The corner is the band's gray on the same ground, not the card's background alone.
+      const corner = '.column-grid.with-lanes[data-pinned] > .lane-corner';
+      expect(declared(corner, 'background-color')).toBe(card);
+      expect(declared(corner, 'background-image').replace(/\s+/g, ' ')).toBe(
+        'linear-gradient( var(--calendar-card-lane-band), var(--calendar-card-lane-band) )',
+      );
+
+      // List's row naming the lanes is as it was: the row sticks whole on the card's background,
+      // and its first week's number scrolls away with the first days (backlog item 554).
+      const heads = '.lane-matrix > .lane-heads[data-pinned]';
+      expect(
+        ['position', 'top', 'z-index', 'background-color'].map((prop) => declared(heads, prop)),
+      ).toEqual(['sticky', '0', '3', card]);
+      expect(declared('.lane-matrix > .lane-week-number', 'top')).toBe('');
+      expect(
+        declared('.lane-matrix > .lane-heads[data-pinned] + .lane-week-number', 'z-index'),
+      ).toBe('3');
+      expect(
+        RULES.flatMap((rule) => rule.selectors).filter(
+          (selector) => selector.includes('.lane-matrix') && selector.includes('[data-pinned]'),
+        ),
+      ).toEqual([
+        '.lane-matrix > .lane-heads[data-pinned] + .lane-week-number',
+        '.lane-matrix > .lane-heads[data-pinned]',
+        '.lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell *',
+      ]);
+    });
+
     it('draws the hour rules at the same ink as the day rules, not half of it', () => {
       // The two families are one system in the reader's eye, so they have to match, and
       // matching them is a claim about two files: the color of a vertical rule comes from
@@ -4724,18 +4805,21 @@ describe('days that scroll sideways (backlog item 663)', () => {
     }
     expect(declared(lane, 'align-self')).toBe('stretch');
     // Columns: names under the lines between lanes, under the pinned headers, under the corner.
+    // The pinned band between the lines and the headers (backlog item 729).
     const rule = z('ha-card.days-scroll .column-grid.with-lanes > .lane-rule');
-    const header = z(
-      'ha-card.days-scroll .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header',
-    );
+    const band = z('.column-grid.with-lanes[data-pinned] > .lane-band');
+    const header = z('.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header');
     expect(z(lane)).toBeLessThan(rule);
-    expect(rule).toBeLessThan(header);
+    expect(rule).toBeLessThan(band);
+    expect(band).toBeLessThan(header);
     expect(header).toBeLessThan(z(corner));
     // Grid: the axis over the body's closing rule, under the pinned band, under the pinned head.
-    const band = z('ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned]');
     expect(z('.grid-boundary')).toBeLessThan(z(axis));
-    expect(z(axis)).toBeLessThan(band);
-    expect(band).toBeLessThan(z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'));
+    const gridBand = z('ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned]');
+    expect(z(axis)).toBeLessThan(gridBand);
+    expect(gridBand).toBeLessThan(
+      z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'),
+    );
     // The grid's corners, drawn only over an axis, take a press, which reaches no day: the rows
     // they are drawn on carry none. They meet rather than overlap, the head's rows and the band's.
     const head = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before';

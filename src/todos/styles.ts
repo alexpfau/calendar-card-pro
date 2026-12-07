@@ -3522,6 +3522,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       top: calc(var(--calendar-card-pinned-head-height, 0px) - 24px - var(--todo-entry-drop));
     }
 
+    /* With lanes the whole band stays, and the headers under the week numbers (Columns' band, in
+       the card's stylesheet): the entry stays on its date's line too, which ends a pixel above the
+       band's foot, over the band as over its header, and under the corner the days scroll past. */
+    .column-grid.with-lanes[data-pinned] > .day-column > .todo-entry-date {
+      top: calc(var(--calendar-card-pinned-head-height, 0px) - 1px - 24px - var(--todo-entry-drop));
+      z-index: 5;
+    }
+
     /* A pinned header's ground covers the 8px a to-do's check target takes before its column, or
        the rings of the rows scrolled under it would show beside it. */
     .column-grid[data-pinned] > .day-column > .column-day-header::before {

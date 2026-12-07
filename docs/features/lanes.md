@@ -109,6 +109,9 @@ lanes: true
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
+- On a card with a height of its own, the whole band stays at the top while the lanes scroll
+  under it, as list view's row of headers does: the dates, their week numbers and the corner
+  over the names, on the band's gray.
 - That track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 

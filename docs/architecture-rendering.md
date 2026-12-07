@@ -148,7 +148,10 @@ layout engine.
   the lane names and the horizontally pinned date corner; the corner supplies the background
   but does not draw its own divider. Column view draws a lane track
   and a subgrid row per lane in each day column, the track reserved by the fit
-  (`dayColumnViewOverheadPx`). A browser without subgrid draws neither with lanes
+  (`dayColumnViewOverheadPx`). Where its events area scrolls, its whole band stays at the top, as
+  List's row of names does: the band, its week numbers and its corners stick, and the day headers
+  stick under the week numbers by that row's height, which the card measures from the grid's first
+  track and writes on the area (`_applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
   the two inputs it needs: the cascade threshold in minutes, and the `+N` strip's width as a share
