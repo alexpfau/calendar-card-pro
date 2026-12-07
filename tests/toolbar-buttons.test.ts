@@ -1007,6 +1007,81 @@ describe('a control that holds focus as it folds', () => {
     expect(root(card).activeElement).toBe(menuButton(card));
   });
 
+  it('hands focus from the menu button to the first control the menu held as it unfolds', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 351);
+    expect(startShape(card)).toEqual([0, false, 4]);
+    menuButton(card)!.focus();
+
+    // Add comes back and the buttons stay in the menu: its button keeps focus.
+    await measure(card, 395);
+    expect(startShape(card)).toEqual([0, true, 3]);
+    expect(root(card).activeElement).toBe(menuButton(card));
+
+    // Every control comes back: the first the menu held, Back, stands where it stood.
+    await measure(card, 440);
+    expect(menuButton(card)).toBeNull();
+    expect(root(card).activeElement).toBe(customButtons(card)[0]);
+  });
+
+  it('hands focus to add where the whole menu unfolds at once', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 351);
+    menuButton(card)!.focus();
+
+    await measure(card, 440);
+    expect(root(card).activeElement).toBe(
+      root(card).querySelector('.toolbar-start > .add-event-button'),
+    );
+  });
+
+  it('moves focus nowhere where the page took it as the menu button went', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 351);
+    const button = menuButton(card)!;
+    const outside = document.body.appendChild(document.createElement('button'));
+    // A browser blurs a focused button as it is removed, and a page's own blur handler may move
+    // focus on, as to a dialog of its own. happy-dom fires no blur there, so the page's move is
+    // made where the card's handoffs run, once the render has removed the button.
+    const handoffs = card as unknown as { _handFocusAcrossSwitcher(): void };
+    const across = handoffs._handFocusAcrossSwitcher.bind(card);
+    vi.spyOn(handoffs, '_handFocusAcrossSwitcher').mockImplementation(() => {
+      if (!button.isConnected && document.activeElement !== outside) outside.focus();
+      across();
+    });
+    try {
+      button.focus();
+
+      await measure(card, 440);
+      expect(menuButton(card)).toBeNull();
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('hands nothing on where a configuration edit, not a wider card, took the menu away', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 395);
+    expect(startShape(card)).toEqual([0, true, 3]);
+    menuButton(card)!.focus();
+
+    card.setConfig(withButtons([BACK], FOLD_ROW));
+    await settle(card);
+    expect(startShape(card)).toEqual([1, true, 0]);
+    expect(root(card).activeElement).not.toBe(customButtons(card)[0]);
+  });
+
+  it('leaves focus that is not on the menu button where it is as the menu unfolds', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 351);
+    const filter = root(card).querySelector<HTMLElement>('.toolbar-start > .legend-button')!;
+    filter.focus();
+
+    await measure(card, 440);
+    expect(root(card).activeElement).toBe(filter);
+  });
+
   /**
    * Lit runs an update requested after the card is removed. Focus moved onto a node removed
    * during the move leaves happy-dom's document holding a detached node, and a shadow root's
@@ -1057,6 +1132,19 @@ describe('a row that wraps where the arithmetic says it fits', () => {
     card.isExpanded = !card.isExpanded;
     await settle(card);
     expect(startShape(card)).toEqual([0, true, 3]);
+  });
+
+  it('keeps focus on the menu button where the row, unfolded, folds again to fit', async () => {
+    const card = await mount(withButtons(THREE, FOLD_ROW));
+    await measure(card, 351);
+    expect(startShape(card)).toEqual([0, false, 4]);
+    menuButton(card)!.focus();
+
+    // The arithmetic gives every control back, and the theme takes three of them away again.
+    layout.startCapacity = 3;
+    await measure(card, 440);
+    expect(startShape(card)).toEqual([0, true, 3]);
+    expect(root(card).activeElement).toBe(menuButton(card));
   });
 
   it('folds two at once where nothing was folded, and on until the row fits', async () => {

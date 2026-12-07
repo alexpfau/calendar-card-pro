@@ -589,6 +589,13 @@ function countRealEvents(days: ReadonlyArray<Types.EventsByDay>): number {
   );
 }
 
+/** What the start group's menu held as drawn, and the configuration and width it was drawn for. */
+interface StartMenuDrawn {
+  held: ReadonlyArray<ToolbarFold.StartControl>;
+  config: Types.Config;
+  widthPx: number | null;
+}
+
 /**
  * Main Calendar Card Pro custom element.
  */
@@ -903,9 +910,10 @@ class CalendarCardPro extends LitElement {
     null;
   /**
    * The layout and page the card last drew, so another of either starts a crammed area at its
-   * first day (`_syncDaysScrollStart`), and a redraw of the same keeps the user's own scroll.
+   * first day, and another layout a list's scrolling lanes at their first lane
+   * (`_syncDaysScrollStart`), while a redraw of the same keeps the user's own scroll.
    */
-  private _daysScrollDrawn: string | null = null;
+  private _daysScrollDrawn: { view: string; page: string } | null = null;
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -2406,6 +2414,23 @@ class CalendarCardPro extends LitElement {
    * takes over where that render folds it (`_handFocusToMenu`).
    */
   private _focusBeforeFold: ToolbarFold.StartControl | null = null;
+
+  /**
+   * What the start group's menu held when it was last drawn, and the configuration and width it
+   * was drawn for, or null where no menu was drawn (`_noteStartMenu`).
+   */
+  private _startMenuDrawn: StartMenuDrawn | null = null;
+
+  /** The controls the start group's menu drew a row for in the last render (`menuControls`). */
+  private _startMenuHeld: ReadonlyArray<ToolbarFold.StartControl> = [];
+
+  /**
+   * The menu drawn as the coming render began, where its button held focus, so the first control
+   * it held takes focus where the card widens and the menu unfolds (`_handFocusFromMenu`). Kept
+   * across the updates the row's own fit check asks for, until the row settles.
+   */
+  private _menuFocusBefore: StartMenuDrawn | null = null;
+  private _menuFocusCarried = false;
 
   /**
    * The view switcher's form that held focus as the coming render began, a segment or the
@@ -8061,6 +8086,9 @@ class CalendarCardPro extends LitElement {
       this._dayPanel.close();
     }
     this._focusBeforeFold = this._focusedStartControl();
+    if (this._focusedMenuButton()) this._menuFocusBefore = this._startMenuDrawn;
+    else if (!this._menuFocusCarried) this._menuFocusBefore = null;
+    this._menuFocusCarried = false;
     this._chipFocusBefore = this._focusedLegendPart();
     this._dockFocusBefore = this._todoSetup.kind === 'none' ? null : this._focusedDockPart();
     this._switcherFocusBefore = this._focusedSwitcherForm();
@@ -8343,6 +8371,9 @@ class CalendarCardPro extends LitElement {
     this._handFocusAcrossSwitcher();
     // The fold plan is the calendar body's, which the To-dos body reuses unchanged (spec §7.10).
     if (calendarShown) this._syncStartFoldFit();
+    // After the fit check, which may fold the row again and bring the menu back.
+    this._handFocusFromMenu();
+    this._noteStartMenu();
     // Before anything below scrolls an element into view in the area.
     this._syncPinnedScrollPadding();
     this._syncSearchRing();
@@ -11259,15 +11290,22 @@ class CalendarCardPro extends LitElement {
    * layout keeps the user's own scroll, and a search's pick is scrolled into view after this,
    * once its page is drawn (`_syncSearchRing`).
    *
+   * A list whose lanes scroll sideways (`_listLanesScroll`) scrolls in the same area, so a switch
+   * to it from another layout opens it at its first lane, as it opens on a fresh load. A page
+   * turned within that list keeps the lane the user scrolled to: its lanes are the same calendars
+   * on every page.
+   *
    * Zero is inline start in both directions. The sticky strip and its scroll padding already
    * leave the first day clear there; no child needs to be scrolled into view.
    */
   private _syncDaysScrollStart(): void {
     if (this.isInitialLoad) return;
-    const drawn = `${this.effectiveView} ${this._pageShown ?? ''}`;
-    if (drawn === this._daysScrollDrawn) return;
-    this._daysScrollDrawn = drawn;
-    if (!this._daysScroll) return;
+    const view = this.effectiveView;
+    const page = this._pageShown ?? '';
+    const last = this._daysScrollDrawn;
+    if (last?.view === view && last.page === page) return;
+    this._daysScrollDrawn = { view, page };
+    if (!this._daysScroll && !(last?.view !== view && this._listLanesScroll)) return;
     const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
   }
@@ -12892,6 +12930,8 @@ class CalendarCardPro extends LitElement {
     }
 
     const toolbar = toolbarNow();
+    const drawnToolbar = this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar;
+    this._startMenuHeld = Toolbar.menuControls(drawnToolbar);
 
     return Render.renderMainCardStructure(
       customStyles,
@@ -12904,7 +12944,7 @@ class CalendarCardPro extends LitElement {
       this._hasTapAction,
       this._hasHoldAction,
       this._renderFetchErrorNotice(),
-      this._showsTodos ? this._todosBodyToolbar(toolbar) : toolbar,
+      drawnToolbar,
       this._hostsControls(toolbar, drawsEventTarget),
       this._pageRequested !== this._pageShown && !this.isInitialLoad,
       this._refreshPhase,
@@ -15347,17 +15387,35 @@ class CalendarCardPro extends LitElement {
    */
   private _focusedStartControl(): ToolbarFold.StartControl | null {
     const active = this._focusedInCard();
-    if (
-      !(active instanceof HTMLElement) ||
-      active.parentElement?.classList.contains('toolbar-start') !== true
-    ) {
-      return null;
-    }
-    if (active.classList.contains('add-event-button')) return { kind: 'add' };
-    if (active.classList.contains('todos-button')) return { kind: 'todos' };
-    if (!active.classList.contains('custom-button')) return null;
+    return active instanceof HTMLElement ? this._startControlOf(active) : null;
+  }
+
+  /**
+   * The start group's control an element of the row is: add, the dock's button, the filter's
+   * button, or a button of the configuration's own by its place among those drawn, which is its
+   * place in the list, as the menu holds the group's last controls.
+   *
+   * @param element - An element of the card
+   * @returns The control, or null where the element is none drawn in the row
+   */
+  private _startControlOf(element: HTMLElement): ToolbarFold.StartControl | null {
+    if (element.parentElement?.classList.contains('toolbar-start') !== true) return null;
+    if (element.classList.contains('add-event-button')) return { kind: 'add' };
+    if (element.classList.contains('todos-button')) return { kind: 'todos' };
+    if (element.classList.contains('legend-button')) return { kind: 'filter' };
+    if (!element.classList.contains('custom-button')) return null;
     const drawn = [...this.renderRoot.querySelectorAll('.toolbar-start > .custom-button')];
-    return { kind: 'button', index: drawn.indexOf(active) };
+    return { kind: 'button', index: drawn.indexOf(element) };
+  }
+
+  /**
+   * Whether the start group's menu button holds focus.
+   *
+   * @returns True where it does
+   */
+  private _focusedMenuButton(): boolean {
+    const active = this._focusedInCard();
+    return active instanceof HTMLElement && active.classList.contains('custom-menu-button');
   }
 
   /**
@@ -15439,6 +15497,85 @@ class CalendarCardPro extends LitElement {
       root.querySelector<HTMLElement>('.view-switcher-segment[aria-pressed="true"]') ??
       root.querySelector<HTMLElement>('.view-switcher-pill');
     target?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Notes what the start group's menu holds as drawn, for `_handFocusFromMenu` to read where its
+   * button has focus as the next render begins.
+   */
+  private _noteStartMenu(): void {
+    const widthPx = this._toolbarWidthPx;
+    this._startMenuDrawn =
+      this.renderRoot.querySelector('.custom-menu-button') !== null
+        ? { held: this._startMenuHeld, config: this.config, widthPx }
+        : null;
+  }
+
+  /**
+   * Hands focus to the first control the menu showed where a new width, the configuration
+   * unchanged, unfolded the menu and took its button away while that button held focus: the
+   * reverse of `_handFocusToMenu`, so a keyboard is not dropped at the start of the page. Mostly
+   * the card widening, and also a narrower card where that takes the dock's ◧ away, which gives its
+   * room back to the row.
+   *
+   * Only once the row has settled: the fit check (`_syncStartFoldFit`) may fold it again in the
+   * update it asks for, and where that brings the menu back, its button takes focus back. Focus
+   * the page moved anywhere else, as a dialog a blur handler opened, is left where it is.
+   */
+  private _handFocusFromMenu(): void {
+    const before = this._menuFocusBefore;
+    this._menuFocusBefore = null;
+    if (before === null || !this._focusDropped()) return;
+    const root = this.renderRoot;
+    const button = root.querySelector<HTMLElement>('.custom-menu-button');
+    if (button !== null) {
+      button.focus({ preventScroll: true });
+      return;
+    }
+    if (before.config !== this.config || before.widthPx === this._toolbarWidthPx) return;
+    if (this.isUpdatePending) {
+      this._menuFocusBefore = before;
+      this._menuFocusCarried = true;
+      return;
+    }
+    const target = before.held
+      .map((control) => this._startControlElement(control))
+      .find((element) => element !== null);
+    target?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Whether focus has dropped out of the card to the page: nothing in the card holds it, or the
+   * card itself, and nothing else on the page does either.
+   *
+   * @returns True where it has
+   */
+  private _focusDropped(): boolean {
+    const active = this._focusedInCard();
+    const card = this.renderRoot.querySelector('ha-card');
+    if (active !== null && active !== card) return false;
+    let page = document.activeElement;
+    while (page?.shadowRoot?.activeElement) page = page.shadowRoot.activeElement;
+    return page === null || page === document.body || page === this || page === card;
+  }
+
+  /**
+   * The element the row draws for one of the start group's controls.
+   *
+   * @param control - The control
+   * @returns Its element, or null where the row does not draw it
+   */
+  private _startControlElement(control: ToolbarFold.StartControl): HTMLElement | null {
+    const root = this.renderRoot;
+    if (control.kind === 'button') {
+      return (
+        root.querySelectorAll<HTMLElement>('.toolbar-start > .custom-button')[control.index] ?? null
+      );
+    }
+    const kind = { add: 'add-event-button', todos: 'todos-button', filter: 'legend-button' }[
+      control.kind
+    ];
+    return root.querySelector<HTMLElement>(`.toolbar-start > .${kind}`);
   }
 
   /**

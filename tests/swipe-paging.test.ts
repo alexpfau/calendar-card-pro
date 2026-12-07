@@ -1617,6 +1617,39 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(card.effectiveView).toBe('grid');
       expect(content(card).scrollLeft).toBe(0);
     });
+
+    it(`starts a switch to a list whose lanes scroll at its first lane, ${reading}`, async () => {
+      const card = await crammed('grid', rtl, {
+        entities: ['calendar.anna', 'calendar.ben'],
+        lanes: true,
+        toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
+      } as Partial<Types.Config>);
+      const pick = async (view: string) => {
+        root(card)
+          .querySelector<HTMLElement>(
+            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+          )!
+          .click();
+        await settle(card);
+      };
+
+      scrollAlong(card, 150, rtl);
+      await pick('list');
+      expect(card.effectiveView).toBe('list');
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(0);
+
+      // A page turned in the list keeps the lane scrolled to: its lanes are the same calendars.
+      scrollAlong(card, 120, rtl);
+      await press(card, 2);
+      expect(range(card)).not.toBe(HOME);
+      expect(content(card).scrollLeft).toBe(rtl ? -120 : 120);
+
+      // And back to the crammed grid, which starts at its first day as before.
+      await pick('grid');
+      expect(card.effectiveView).toBe('grid');
+      expect(content(card).scrollLeft).toBe(0);
+    });
   }
 
   it('starts a held card put back after its update ran at its first day once it draws', async () => {
