@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(313_000);
+    expect(saved).toBeLessThan(315_000);
+    // The notes on Columns' laned band staying whole at the top of a scrolling area move it to
+    // 315,000 (backlog item 729): its ground and gray, its rungs, and the week numbers, the headers
+    // and a header's rule sticking where they stand. The reading went to 313,164, taken with
+    // stripComments after the last comment was written.
     // The notes on crammed days scrolling sideways in the events area move it to 313,000 (backlog
     // item 663): their stacking, the lanes' sticky names and corner, and the grid's sticky axis.
     // The reading went to 311,166 on feature/v7.0 at a0ef01ed, taken with stripComments after the
