@@ -165,8 +165,9 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
       // A lane's header, which hides only a label too wide for it, and its name.
       '.lane-header': INLINE_AXIS,
       '.lane-name': INLINE_AXIS,
-      // A list's scrolling lanes, cut where the last one ends (backlog item 427).
-      '.lane-matrix-scrolls': { 'overflow-x': 'clip' },
+      // A list's scrolling lanes, cut where the last one ends (backlog item 427), in both axes,
+      // as Safari on iOS shakes a sticky row under a box that clips one axis (backlog item 730).
+      '.lane-matrix-scrolls': { overflow: 'clip' },
     });
   });
 

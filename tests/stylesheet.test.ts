@@ -2400,6 +2400,98 @@ describe('card stylesheet', () => {
       );
     });
 
+    it("keeps List's pinned row of names out of a box that clips one axis (backlog item 730)", () => {
+      // Safari on iOS draws a sticky box a few pixels off, a different amount each frame, while its
+      // scroll container scrolls and a box between them clips one axis alone. The matrix holding
+      // the row clipped its inline axis while the lanes scrolled sideways, so the row shook until
+      // the scroll stopped; it clips both now, which iOS draws still. Read at every depth, at-rules
+      // and nesting included, and proved on planted rules before the card's own are read.
+      const oneAxisClips = (css: string): string[] => {
+        const found: string[] = [];
+        // `mark` is where the text since the last unquoted ; or } starts: the next prelude.
+        const stack: { prelude: string; body: string; mark: number }[] = [
+          { prelude: '', body: '', mark: 0 },
+        ];
+        let quote = '';
+        for (let i = 0; i < css.length; i++) {
+          const ch = css[i];
+          const top = stack[stack.length - 1];
+          if (quote) {
+            if (ch === quote && css[i - 1] !== '\\') quote = '';
+            top.body += ch;
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+            top.body += ch;
+          } else if (ch === '{') {
+            stack.push({ prelude: top.body.slice(top.mark).trim(), body: '', mark: 0 });
+            top.body = top.body.slice(0, top.mark);
+          } else if (ch === ';') {
+            top.body += ch;
+            top.mark = top.body.length;
+          } else if (ch === '}') {
+            const done = stack.pop()!;
+            const parent = stack[stack.length - 1];
+            parent.mark = parent.body.length;
+            // An at-rule's declarations belong to the style rule around it, if any.
+            const owner = done.prelude.startsWith('@')
+              ? [...stack].reverse().find((rule) => rule.prelude && !rule.prelude.startsWith('@'))
+              : done;
+            if (!owner) continue;
+            const subjects = owner.prelude.split(',').map((selector) => {
+              const compounds = selector.trim().split(/\s*[>+~]\s*|\s+(?![^(]*\))/);
+              return compounds[compounds.length - 1];
+            });
+            if (!subjects.some((subject) => /\.lane-matrix(-scrolls)?(?![\w-])/.test(subject))) {
+              continue;
+            }
+            // Any one axis set apart from the other: a longhand of either axis, whatever its value,
+            // since it splits a shorthand clip elsewhere, or a shorthand with two different values.
+            for (const declaration of done.body.split(';')) {
+              const match = /^\s*(overflow(?:-x|-y|-inline|-block)?)\s*:\s*([^;]+)$/.exec(
+                declaration,
+              );
+              if (!match) continue;
+              const values = match[2].trim().split(/\s+/);
+              if (match[1] !== 'overflow' || new Set(values).size > 1) {
+                found.push(`${owner.prelude} { ${match[1]}: ${match[2].trim()} }`);
+              }
+            }
+          } else {
+            top.body += ch;
+          }
+        }
+        return found;
+      };
+      for (const planted of [
+        '.lane-matrix-scrolls { overflow-x: clip; }',
+        '@supports (overflow: clip) { .lane-matrix-scrolls { overflow-x: clip; } }',
+        '.lane-matrix-scrolls:dir(rtl) { overflow-x: clip; }',
+        'div.lane-matrix-scrolls { overflow-y: hidden; }',
+        '.lane-matrix[data-x="}"] { overflow-inline: clip; }',
+        ':is(.lane-matrix) { overflow-x: clip; }',
+        '.todo-days .lane-matrix { overflow-x: clip; }',
+        '.lane-matrix-scrolls { color: red; @supports (overflow: clip) { overflow-x: clip; } }',
+        '.lane-matrix-scrolls { overflow: clip visible; }',
+        '.lane-matrix-scrolls { overflow-y: visible; }',
+      ]) {
+        expect(oneAxisClips(planted), planted).toHaveLength(1);
+      }
+      for (const harmless of [
+        '.lane-matrix-scrolls { overflow: clip; }',
+        '.lane-matrix-scrolls { overflow: visible; clip-path: none; }',
+        '.lane-matrix > .lane-day { overflow-x: clip; }',
+        '.lane-matrix-scrolls > .lane-heads > .lane-corner { overflow-x: clip; }',
+      ]) {
+        expect(oneAxisClips(harmless), harmless).toEqual([]);
+      }
+
+      expect(oneAxisClips(CSS)).toEqual([]);
+      // The cut where the last lane ends is kept, in both axes, behind the gate it had.
+      expect(CSS).toMatch(
+        /@supports \(overflow: clip\) and \(contain-intrinsic-size: 1px\) \{\s*\.lane-matrix-scrolls \{\s*overflow: clip;\s*\}\s*\}/,
+      );
+    });
+
     it("keeps a column view's whole band pinned with lanes, as List keeps its row of names", () => {
       // Backlog item 729. The band, and the corner, the week numbers and the dates on it, stay
       // together on the band's gray. Before, only the dates stuck, on the card's background: the
