@@ -7493,6 +7493,18 @@ export const cardStyles = css`
     animation: none;
   }
 
+  /* A day header's rule (day_header_separator_width) stays at the header's foot, over the band,
+     where it stands at rest: the band's foot less the pixel of the band's rule and the room the
+     header's rule keeps below it. */
+  .column-grid.with-lanes[data-pinned] > .day-column > .column-header-separator {
+    position: sticky;
+    top: calc(
+      var(--calendar-card-pinned-head-height, 0px) - 1px - var(--rule-gap) / 2 - var(--rule-width) /
+        2
+    );
+    z-index: 4;
+  }
+
   .column-grid.with-lanes > :is(.lane-rule, .lane-rail) {
     pointer-events: none;
   }

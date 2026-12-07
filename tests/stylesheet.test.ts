@@ -2440,6 +2440,13 @@ describe('card stylesheet', () => {
       // Over the band.
       expect(Number(declared(week, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
       expect(declared(header, 'z-index')).toBe(declared(week, 'z-index'));
+      // A day header's rule stays at the header's foot over the band, where it stands at rest.
+      const rule = '.column-grid.with-lanes[data-pinned] > .day-column > .column-header-separator';
+      expect(declared(rule, 'position')).toBe('sticky');
+      expect(declared(rule, 'top').replace(/\s+/g, ' ')).toBe(
+        `calc( var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px) - 1px - var(--rule-gap) / 2 - var(--rule-width) / 2 )`,
+      );
+      expect(Number(declared(rule, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
       // The dates lay no ground of their own over the band, which was the white.
       expect(declared(`${header}::before`, 'background-color')).toBe('transparent');
       expect(declared(`${header}::before`, 'animation')).toBe('none');
