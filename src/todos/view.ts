@@ -469,9 +469,7 @@ export function createView(
       return;
     }
     const checkoffs = session.consumer.checkoffs;
-    const result: PressResult =
-      checkoffs?.press(checkoffPress(session, row, (text) => host.announce(text), box)) ??
-      'ignored';
+    const result: PressResult = checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
     // Kept by what it was when first pressed, so a later press on it moves nothing either.
     if (result === 'held' && !kept.has(row.key)) {
       kept.set(

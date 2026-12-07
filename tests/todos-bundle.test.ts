@@ -124,6 +124,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   42: ['1c3b6b47312260fd'],
   // Grid opens a search pick's Day Panel from what holds the to-do on its day.
   43: ['83765d62a357657b'],
+  // The Day Panel owns the live region for check-offs made in it.
+  44: ['41cf76b541122b96'],
 };
 
 describe('the kit version', () => {

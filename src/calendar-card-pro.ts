@@ -78,6 +78,7 @@ import * as Toolbar from './rendering/toolbar';
 import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
+import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
 import * as Localize from './translations/localize';
 import * as CalendarNames from './utils/calendar-names';
 import { inlineContentWidth } from './utils/content-box';
@@ -1870,6 +1871,8 @@ class CalendarCardPro extends LitElement {
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
   private _todos?: TodoRuntime | null;
   private _todoInstall?: Promise<void>;
+  private _todoLoadTimer?: ReturnType<typeof setTimeout>;
+  private _todoLoadTimedOut = false;
 
   /**
    * Settles once every part the first draw waits for is in or refused, or `FIRST_PAINT_HOLD` has
@@ -1906,6 +1909,7 @@ class CalendarCardPro extends LitElement {
 
   /** True while the To-dos view shows in the calendar's place (spec §8.2). */
   private _todosShown = false;
+  private _returnFocusFromTodos = false;
 
   /** `ha-card`'s height, held while the To-dos view shows in an intrinsic host (spec §7.9). */
   private _todoHold: number | null = null;
@@ -1977,6 +1981,10 @@ class CalendarCardPro extends LitElement {
       announce: (text) => {
         this._todoStatus = document.createTextNode(text);
         this._repaintInPlace();
+      },
+      panelAnnouncement: (anchor) => {
+        const panel = this._dayPanel;
+        return panel && anchor.getRootNode() === panel.root() ? panel.announce : undefined;
       },
       focusTarget: () => this,
       firstDayOfWeek: () => this._firstDayOfWeek,
@@ -3678,7 +3686,7 @@ class CalendarCardPro extends LitElement {
    */
   private _todoSurface(form: 'sidebar' | 'view', heading?: TemplateResult): TemplateResult {
     // Missing, stale or refused: said in the body, which a layout press still leaves (spec §7.11).
-    if (this._todos === null) {
+    if (this._todoLoadFailed) {
       return html`${heading ?? nothing}
         <p class="todo-load-failed">
           ${Localize.getTranslations(this.effectiveLanguage).loadFailed}
@@ -3815,7 +3823,7 @@ class CalendarCardPro extends LitElement {
             id="todo-sidebar"
             role="region"
             aria-label=${name}
-            aria-busy=${this._todos === undefined ? 'true' : 'false'}
+            aria-busy=${this._todos === undefined && !this._todoLoadFailed ? 'true' : 'false'}
             style=${styleMap({
               'inline-size': `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`,
               ...surfaceType,
@@ -4917,8 +4925,22 @@ class CalendarCardPro extends LitElement {
   private _loadTodos(): void {
     // Asked again after a refusal, it is pending once more; a runtime already here stays drawn.
     if (this._todos === null) this._todos = undefined;
+    if (this._todos === undefined && !this._todoLoadTimedOut && this._todoLoadTimer === undefined) {
+      this._todoLoadTimer = setTimeout(() => {
+        this._todoLoadTimer = undefined;
+        this._todoLoadTimedOut = true;
+        Logger.warn('todos.js has not loaded after 10 seconds');
+        if (this.isConnected && this._todoSetup.kind !== 'none') this.requestUpdate();
+      }, LANGUAGE_FILE_TIMEOUT);
+    }
+    const settled = () => {
+      clearTimeout(this._todoLoadTimer);
+      this._todoLoadTimer = undefined;
+      this._todoLoadTimedOut = false;
+    };
     const installed = TodosLoader.loadTodos(TodosLoader.todosModuleUrl(import.meta.url)).then(
       (runtime) => {
+        settled();
         this._todos = runtime;
         setTodoLeaves(runtime.leaves);
         // The configuration may have lost its lists while the file loaded. A card removed
@@ -4929,6 +4951,7 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       },
       (error) => {
+        settled();
         this._todos = null;
         Logger.error('todos.js could not be loaded:', error);
         if (this.isConnected) this.requestUpdate();
@@ -4938,6 +4961,10 @@ class CalendarCardPro extends LitElement {
     // Settled once the runtime is installed or refused above, or its handler threw. A runtime
     // already here, or refused, holds nothing.
     if (this._todos === undefined) this._holdFirstPaint('todos', installed);
+  }
+
+  private get _todoLoadFailed(): boolean {
+    return this._todos === null || this._todoLoadTimedOut;
   }
 
   /**
@@ -7053,6 +7080,7 @@ class CalendarCardPro extends LitElement {
         ? this.effectiveConfig
         : this._drawnConfig(this._pageShown, 'month');
     const params: DayPanel.DayPanelParams = {
+      todoStatus: () => this._todoSetup.kind !== 'none' && !!this._todos,
       source: {
         scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
@@ -7077,7 +7105,7 @@ class CalendarCardPro extends LitElement {
           const todos = this._todosOn(day, 1)?.[0];
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
-          const root = this._todoDays ? this._dayPanel?.root() : null;
+          const root = this._todoSetup.kind !== 'none' ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
@@ -7203,6 +7231,7 @@ class CalendarCardPro extends LitElement {
     const aside = anchor.closest('.todo-sidebar')?.getBoundingClientRect();
     const origin = originOf(anchor);
     const params: DayPanel.DayPanelParams = {
+      todoStatus: () => true,
       source: this._peekSource(peek, (opened) => {
         this._dayPanel = opened;
         return () => {
@@ -7986,7 +8015,11 @@ class CalendarCardPro extends LitElement {
       this.setLayoutPreviewSwitching(false);
     }
     // First, so the menus, the legend and everything drawn below read this update's answer.
+    const focusedTodos = this._showsTodos
+      ? this._focusedInCard()?.closest('.todo-view-surface')
+      : null;
     this._refreshVisibility();
+    this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -8131,6 +8164,15 @@ class CalendarCardPro extends LitElement {
       }
     }
     this._handFocusFromDock();
+    if (this._returnFocusFromTodos && this._focusedInCard() === null) {
+      const target =
+        this.renderRoot.querySelector<HTMLElement>(
+          ':is(.view-switcher-segment, .view-switcher-pill)[aria-pressed="true"]',
+        ) ??
+        this.renderRoot.querySelector<HTMLElement>('.view-switcher-pill') ??
+        this.renderRoot.querySelector<HTMLElement>('ha-card');
+      target?.focus({ preventScroll: true });
+    }
     // Before todos.js is here too, so a to-do-only card's floor holds from its first paint.
     this._measureTodoChrome();
     // While the To-dos view shows, nothing of the calendar body is laid out to measure: its fits
@@ -13180,7 +13222,7 @@ class CalendarCardPro extends LitElement {
     // `todos.js` refused where no to-do surface is drawn to say so (`_todoSurface`): its dated
     // to-dos are missing from the days, so the to-do lists are named here.
     const todosUnsaid =
-      this._todos === null &&
+      this._todoLoadFailed &&
       this._todoSetup.kind !== 'none' &&
       !this._drawsSidebar &&
       !this._showsTodos;

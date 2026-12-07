@@ -6,8 +6,8 @@
  * off in place and leaves once Home Assistant's list shows it done, a refused one staying where it
  * is, saying so (`leftPeek`, backlog item 611), and one completed or deleted elsewhere leaves it;
  * nothing new comes in. A row opens its details above the peek, as a to-do does from a day's Day
- * Panel. The peek says each check-off's outcome in a status line of its own, since the card behind
- * it is inert, and "All done" once nothing is left. Its name, where the To-dos view is reachable,
+ * Panel. The Day Panel announces each check-off's outcome, since the card behind it is inert.
+ * The peek shows "All done" once nothing is left. Its name, where the To-dos view is reachable,
  * opens the block there. A row that leaves with focus hands it down the Day Panel's chain (spec
  * §13.3): the next row's details, the previous row's, Close; under its details, once they have
  * closed.
@@ -162,9 +162,8 @@ export interface PeekSpec {
    *
    * @param ev - The click
    * @param row - The row
-   * @param say - Says its outcome in the peek's own status line
    */
-  press(ev: MouseEvent, row: RowModel, say: (text: string) => void): void;
+  press(ev: MouseEvent, row: RowModel): void;
   /** Whether a press on a row may have missed it, its row moving under it; never by default. */
   moving?(opener: Element, ev: MouseEvent): boolean;
   /**
@@ -200,7 +199,6 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
   /** The list each of its rows was last seen on, so a row whose list leaves the model is known. */
   const listOf = new Map<string, string>();
   let stopModality: (() => void) | undefined;
-  let status = '';
   /** The row focus was last on in the peek, in the order drawn then, and the panel's root. */
   let focused: { key: string; order: string[]; root: ShadowRoot } | undefined;
   /**
@@ -254,17 +252,6 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
     target?.focus({ preventScroll: true });
     // Done where focus moved, unless it moved to a row, which noted itself as it took it.
     if (target && deepActive() === target && focused === was) focused = undefined;
-  };
-  let open = true;
-  // An outcome that arrives once the peek has closed is said in the card, as a press there would
-  // be: the peek's line is gone with it.
-  const say = (text: string) => {
-    if (!open) {
-      host.announce(text);
-      return;
-    }
-    status = text;
-    host.requestUpdate();
   };
   // The lists the filter shows, which the peek's rows and counts follow (backlog item 670).
   const live = () => (list ? session.shown().lists.find((each) => each.id === list.id) : undefined);
@@ -354,7 +341,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               return rowTemplate(session, owner, row, meta(row), {
                 label: list ? undefined : session.label(owner),
                 labelInMeta: true,
-                press: (ev) => spec.press(ev, row, say),
+                press: (ev) => spec.press(ev, row),
                 open: (opener, ev) => {
                   if (spec.moving?.(opener, ev) || host.inert()) return;
                   details += 1;
@@ -376,14 +363,12 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
           )}
         </div>
         ${rows.length ? nothing : html`<p class="todo-empty">${strings().allDone}</p>`}
-        <span class="todo-visually-hidden" role="status">${status}</span>
       </div>`;
     },
     ...(route && {
       route: () => (list ? route(`list:${list.id}`) : route(sectionRoute(key), key)),
     }),
     closed: () => {
-      open = false;
       stopModality?.();
       spec.closed();
     },

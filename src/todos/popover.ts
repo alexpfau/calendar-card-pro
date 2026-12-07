@@ -250,16 +250,11 @@ export function checkoffText(intent: Intent | undefined, strings: TodoStrings): 
  *
  * @param session - The surface's session
  * @param row - The row, whose item has a `uid`
- * @param say - Where the outcome is said
  * @param checkbox - The checkbox pressed, where there is one
  * @returns The request
  */
-export function checkoffPress(
-  session: Session,
-  row: RowModel,
-  say: (text: string) => void,
-  checkbox?: Element,
-): Press {
+export function checkoffPress(session: Session, row: RowModel, checkbox?: Element): Press {
+  const announce = checkbox && session.host.panelAnnouncement?.(checkbox);
   return {
     listId: row.listId,
     uid: row.item.uid!,
@@ -269,7 +264,7 @@ export function checkoffPress(
     ...(checkbox ? { checkbox } : {}),
     gate: session.gate(row.listId),
     settled: (intent) =>
-      session.announce(`${row.item.summary}: ${checkoffText(intent, session.strings())}`, say),
+      session.announce(`${row.item.summary}: ${checkoffText(intent, session.strings())}`, announce),
   };
 }
 

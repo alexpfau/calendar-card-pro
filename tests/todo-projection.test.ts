@@ -3030,6 +3030,64 @@ describe('the overdue entry under the filter (670)', () => {
 });
 
 describe('the Day Panel', () => {
+  it.each(['day fade', 'peek fade', 'peek back'] as const)(
+    'announces a refused check-off in the accessible region after %s',
+    async (transition) => {
+      const card = await mount({ view: 'month' }, 1200);
+      await openToday(card);
+      const root = panelRoot()!;
+      if (transition !== 'day fade') {
+        root.querySelector<HTMLElement>('.day-panel-head .todo-entry')!.click();
+        await play(card);
+        expect(text(root.querySelector('#day-panel-day'))).toBe('Overdue');
+      }
+      let refuse: ((reason: unknown) => void) | undefined;
+      vi.spyOn(
+        card.hass as unknown as { callWS(m: unknown): unknown },
+        'callWS',
+      ).mockImplementation((message) =>
+        (message as { type?: string }).type === 'call_service'
+          ? new Promise((_resolve, reject) => (refuse = reject))
+          : new Promise(() => {}),
+      );
+      const ring = root.querySelector<HTMLInputElement>('input.todo-ring')!;
+      const title = text(ring.closest('[data-key]')!.querySelector('.todo-title'));
+      ring.click();
+      await play(card, TODO_GRACE_MS + 500);
+      expect(refuse).toBeDefined();
+      const message = `${title}: Not saved: Locked`;
+      const cardStatus = () => text($(card, '.todo-status'));
+      const panelStatus = () => [...root.querySelectorAll('[role="status"]')].map(text);
+
+      if (transition === 'peek back') {
+        root.querySelector<HTMLElement>('.day-panel-back')!.click();
+        await play(card, 50);
+        refuse!({ code: 'service_validation_error', message: 'Locked' });
+        await play(card, 50);
+        expect(root.querySelector('dialog')?.open).toBe(true);
+        expect(panelStatus()).toContain(message);
+        expect(cardStatus()).toBe('');
+        return;
+      }
+
+      const panel = root.querySelector<HTMLElement>('.panel')!;
+      let finish!: () => void;
+      const finished = new Promise<void>((resolve) => (finish = resolve));
+      panel.animate = () => ({ finished, cancel() {} }) as unknown as Animation;
+      root.querySelector<HTMLElement>('.day-panel-close')!.click();
+      await play(card, 50);
+      expect(panel.hasAttribute('inert')).toBe(true);
+      refuse!({ code: 'service_validation_error', message: 'Locked' });
+      await play(card, 50);
+      expect(cardStatus()).toBe('');
+      expect(panelStatus()).not.toContain(message);
+      finish();
+      await play(card);
+      expect(root.querySelector('dialog')?.open).not.toBe(true);
+      expect(cardStatus()).toBe(message);
+    },
+  );
+
   it.each(['a day', 'a peek'] as const)(
     'says in the card a check-off refused once %s it was pressed in has closed',
     async (from) => {
