@@ -732,10 +732,12 @@ export const cardStyles = css`
      second coat of it. A scroll timeline that cannot scroll is inactive and leaves the
      transparent value. Without scroll timelines the ground is painted always, which an opaque
      background cannot tell apart from none. A column view's header lays it on ::before, below
-     its own wash (see Column view). */
+     its own wash (see Column view); with lanes the band under the headers takes it instead,
+     below its gray (see Columns' band). */
   .grid-head[data-pinned='alone'],
   .grid-allday-row[data-pinned],
   .column-grid[data-pinned] > .day-column > .column-day-header::before,
+  .column-grid.with-lanes[data-pinned] > .lane-band,
   .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
   }
@@ -744,6 +746,7 @@ export const cardStyles = css`
     .grid-head[data-pinned='alone'],
     .grid-allday-row[data-pinned],
     .column-grid[data-pinned] > .day-column > .column-day-header::before,
+    .column-grid.with-lanes[data-pinned] > .lane-band,
     .month-container:not(.month-narrow) > .month-weekdays[data-pinned] {
       background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
@@ -6937,8 +6940,9 @@ export const cardStyles = css`
      where it stood. A corner over the band carries the band's start, the header row's half
      sticking with the day headers while they are pinned. Names and corners take a press, which
      reaches no day they cover (Activation.OFF_DAYS). One rung each, from the bottom: the names over
-     the days, the lines between lanes over the names, the pinned day headers over both, and the
-     corner over all. */
+     the days, the lines between lanes over the names, the pinned band over both, the pinned week
+     numbers and day headers over the band and a day's overdue entry over its header (Columns'
+     band), and the corner over all. */
   ha-card.days-scroll .column-grid.with-lanes {
     --calendar-card-lane-gutter-half: calc(0.5 * (var(--calendar-card-column-gap) + 1px));
   }
@@ -6963,10 +6967,6 @@ export const cardStyles = css`
     z-index: 2;
   }
 
-  ha-card.days-scroll .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header {
-    z-index: 3;
-  }
-
   /* Out over the strip to where the rail runs below, as List's corner reaches. */
   .column-grid.with-lanes > .lane-corner {
     grid-column: 1;
@@ -6974,7 +6974,7 @@ export const cardStyles = css`
     margin-inline-end: calc(-1 * var(--calendar-card-lane-gutter-half));
     position: sticky;
     inset-inline-start: 0;
-    z-index: 4;
+    z-index: 6;
     background-color: var(--calendar-card-lane-band);
   }
 
@@ -6992,16 +6992,32 @@ export const cardStyles = css`
     border-block-end: 1px solid var(--calendar-card-lane-head-rule);
   }
 
-  /* Pinned, on the ground the pinned headers take (Pinned rows): the band where the area has
-     not scrolled, the card's own background once it has, or always without scroll timelines. */
-  .column-grid.with-lanes[data-pinned] > .lane-corner-head {
+  /* Pinned with the band, each where its row stays (Columns' band), and like the band its gray over
+     the ground the pinned rows take (Pinned rows), so the day headers pass under an opaque corner
+     as the days scroll sideways: none where the area has not scrolled, the card's own background
+     once it has, or always without scroll timelines. */
+  .column-grid.with-lanes[data-pinned] > .lane-corner-week {
     top: 0;
+  }
+
+  .column-grid.with-lanes[data-pinned] > .lane-corner-head {
+    top: calc(
+      var(--calendar-card-lane-band-pad-top) + 1px +
+        var(--calendar-card-pinned-week-row-height, 0px)
+    );
+  }
+
+  .column-grid.with-lanes[data-pinned] > .lane-corner {
     background-color: var(--calendar-card-background-color, var(--card-background-color));
+    background-image: linear-gradient(
+      var(--calendar-card-lane-band),
+      var(--calendar-card-lane-band)
+    );
   }
 
   @supports (animation-timeline: scroll()) {
-    .column-grid.with-lanes[data-pinned] > .lane-corner-head {
-      background-color: var(--calendar-card-lane-band);
+    .column-grid.with-lanes[data-pinned] > .lane-corner {
+      background-color: transparent;
       animation: calendar-card-pinned-ground linear both;
       animation-timeline: scroll(nearest block);
       animation-range: 0px 1px;
@@ -7427,6 +7443,54 @@ export const cardStyles = css`
     border-block-end: 1px solid var(--calendar-card-lane-head-rule);
     background-color: var(--calendar-card-lane-band);
     pointer-events: none;
+  }
+
+  /* While the day headers are pinned, the whole band stays at the top with them, as List's row
+     naming the lanes does: the corner over the names, the week numbers and the dates, on the
+     band's gray. The band itself sticks, on the ground the pinned rows take (Pinned rows), with
+     its gray and rounded top corners laid over that ground by ::before, so what scrolls under it
+     shows neither through the band nor beside its corners. The week numbers stick where their row
+     starts under the band's top padding, and the day headers under them, by the week row's height,
+     which the card measures and writes on the area (--calendar-card-pinned-week-row-height). The
+     headers' own ground is cleared: the band under them is theirs, and the card's background on
+     them turned the dates white once the band had scrolled away.
+
+     One rung each, from the bottom: what scrolls (the lane names and the lines between lanes at
+     2 at most), the band, the week numbers and the headers, a day's overdue entry over its header
+     (the to-do stylesheet), and the corners. */
+  .column-grid.with-lanes[data-pinned] > .lane-band {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    border-radius: 0;
+  }
+
+  .column-grid.with-lanes[data-pinned] > .lane-band::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-start-start-radius: var(--calendar-card-lane-band-radius);
+    border-start-end-radius: var(--calendar-card-lane-band-radius);
+    background-color: var(--calendar-card-lane-band);
+  }
+
+  .column-grid.with-lanes[data-pinned] > .column-week-number {
+    position: sticky;
+    top: calc(var(--calendar-card-lane-band-pad-top) + 1px);
+    z-index: 4;
+  }
+
+  .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header {
+    top: calc(
+      var(--calendar-card-lane-band-pad-top) + 1px +
+        var(--calendar-card-pinned-week-row-height, 0px)
+    );
+    z-index: 4;
+  }
+
+  .column-grid.with-lanes[data-pinned] > .day-column > .column-day-header::before {
+    background-color: transparent;
+    animation: none;
   }
 
   .column-grid.with-lanes > :is(.lane-rule, .lane-rail) {

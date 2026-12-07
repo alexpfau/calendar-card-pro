@@ -69,7 +69,9 @@ with its neighbors. The columns are as tall as the tallest day and stay at the t
 leaves space beneath its last event, and a card taller than its columns leaves room under them.
 
 - **The day headers stay at the top** while the events scroll under them, unless they would take
-  more than two thirds of the events area. Week numbers above them scroll away.
+  more than two thirds of the events area. Week numbers above them scroll away, except with
+  [lanes](/features/lanes#a-row-per-lane-in-column-view), where the whole band stays, week
+  numbers included.
 
 ### Height in Grid View
 

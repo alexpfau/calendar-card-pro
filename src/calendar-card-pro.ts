@@ -6073,14 +6073,17 @@ class CalendarCardPro extends LitElement {
    * scrolls and they leave it room (`HeadPin.headPin`), and lets them scroll with the rest
    * otherwise, by `data-pinned`, which the stylesheet makes sticky: on a grid's head, and on the
    * box holding its all-day band while the band stays with it (the head is then marked `alone`
-   * where it stays without the band), on a column view's grid, whose day headers then stick, and
-   * on a wide month's weekday names.
+   * where it stays without the band), on a column view's grid, whose day headers then stick (with
+   * lanes, its whole band, the week numbers and the corner included), and on a wide month's
+   * weekday names.
    *
    * While anything is pinned its height is written on the area as
    * `--calendar-card-pinned-head-height`, which the stylesheet gives what scrolls under it as a
    * scroll margin, so an event or a day that takes focus, or that a search rings, is scrolled into
-   * view below the pinned rows rather than under them. The area carries no style binding of its
-   * own, so nothing else writes the property.
+   * view below the pinned rows rather than under them. A column view drawing lanes also writes
+   * its week numbers' row height there (`--calendar-card-pinned-week-row-height`), which sets its
+   * day headers under the week numbers. The area carries no style binding of its own, so nothing
+   * else writes either property.
    *
    * Read by a resize observer on the rows, what holds them and the area rather than once per
    * render: a header grows with weather and fonts that arrive after it is drawn, the grid with
@@ -6156,6 +6159,7 @@ class CalendarCardPro extends LitElement {
     const height = (element: Element) => element.getBoundingClientRect().height;
     let headPx: number;
     let bandPx = 0;
+    let weekRowPx: number | null = null;
     if (parts.kind === 'grid') {
       headPx = height(parts.head);
       // The band's box spans the head's rows too. Without banners it holds only the rule under
@@ -6164,8 +6168,17 @@ class CalendarCardPro extends LitElement {
       if (parts.band!.querySelector(':scope > .grid-allday-band')) bandPx = boxPx - headPx;
       else headPx = boxPx;
     } else if (parts.kind === 'column') {
-      const headers = parts.grid.querySelectorAll(':scope > .day-column > .column-day-header');
-      headPx = Math.max(0, ...Array.from(headers, height));
+      // With lanes the whole band stays, the week numbers' row and the corner included, as List's
+      // row naming the lanes does, and the headers stay under the week numbers, by that row's
+      // height: the grid's first track, which no sticky offset moves.
+      const laneBand = parts.grid.querySelector(':scope > .lane-band');
+      if (laneBand) {
+        headPx = height(laneBand);
+        weekRowPx = parseFloat(getComputedStyle(parts.grid).gridTemplateRows) || 0;
+      } else {
+        const headers = parts.grid.querySelectorAll(':scope > .day-column > .column-day-header');
+        headPx = Math.max(0, ...Array.from(headers, height));
+      }
     } else {
       headPx = height(parts.head);
     }
@@ -6184,6 +6197,11 @@ class CalendarCardPro extends LitElement {
       const pinnedPx = pin === 'all' ? headPx + bandPx : headPx;
       area.style.setProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY, `${pinnedPx}px`);
     }
+    if (pin === 'none' || weekRowPx === null) {
+      area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
+    } else {
+      area.style.setProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY, `${weekRowPx}px`);
+    }
   }
 
   private _stopHeadPinObserver(): void {
@@ -6191,6 +6209,7 @@ class CalendarCardPro extends LitElement {
     this._headPinObserver = null;
     this._headPinHeaders.clear();
     this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_HEAD_HEIGHT_PROPERTY);
+    this._headPinWatched?.area.style.removeProperty(HeadPin.PINNED_WEEK_ROW_HEIGHT_PROPERTY);
     this._headPinWatched = null;
   }
 

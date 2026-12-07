@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
 import type * as Types from '../src/config/types';
-import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
+import {
+  PINNED_HEAD_HEIGHT_PROPERTY,
+  PINNED_WEEK_ROW_HEIGHT_PROPERTY,
+} from '../src/utils/head-pin';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -269,6 +272,41 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     observer.fire();
     expect(pinned(grid)).toBeNull();
     expect(margin(card)).toBe('');
+  });
+
+  it("pins a column view's whole band with lanes, the week numbers' row and the corner included", async () => {
+    // Backlog item 729: with lanes the band under the dates stays with them, as List's row naming
+    // the lanes does, so what decides whether it fits is the band's height, and the headers stay
+    // under the week numbers by that row's height, the grid's first track.
+    const card = await mount(
+      { view: 'column', card_height: '300px', lanes: true, show_week_numbers: 'iso' },
+      '.column-day-header',
+    );
+    const grid = $(card, '.column-grid.with-lanes');
+    const band = $(card, '.column-grid.with-lanes > .lane-band');
+    const observer = pinObserver(card, grid);
+    const headers = card.shadowRoot!.querySelectorAll('.day-column > .column-day-header');
+    heights([[band, 91], ...Array.from(headers, (header) => [header, 56] as [Element, number])]);
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element === grid
+        ? ({ gridTemplateRows: '24.5px 56px 120px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    const week = () => areaOf(card).style.getPropertyValue(PINNED_WEEK_ROW_HEIGHT_PROPERTY);
+
+    area(card, 162, 320);
+    observer.fire();
+    expect(pinned(grid)).toBe('');
+    expect(margin(card)).toBe('91px');
+    expect(week()).toBe('24.5px');
+
+    // The band takes more than two thirds of the area, though the headers alone would not.
+    area(card, 120, 320);
+    observer.fire();
+    expect(pinned(grid)).toBeNull();
+    expect(margin(card)).toBe('');
+    expect(week()).toBe('');
   });
 
   it("pins a wide month's weekday names while its weeks scroll", async () => {
