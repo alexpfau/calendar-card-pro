@@ -240,10 +240,8 @@ export function createCalendar(
   >();
   /** The to-do a card's focus was on after its last update, by session. */
   const focused = new WeakMap<Session, Focused>();
-  /** What the Day Panel last announced, and the close of a popover stacked above it. */
-  const panels = new WeakMap<Session, { status: string; close?: () => void }>();
-  /** How many times a session's Day Panel has closed, so a press knows whether its panel still shows. */
-  const panelCloses = new WeakMap<Session, number>();
+  /** The close of a popover stacked above the Day Panel. */
+  const panelDetails = new WeakMap<Session, () => void>();
   /** The sessions whose calendar days hold to-dos, tracking the input modality until released. */
   const tracking = new WeakSet<Session>();
   /**
@@ -556,21 +554,11 @@ export function createCalendar(
     if (!ev.repeat) (ev.currentTarget as HTMLElement).click();
   };
 
-  /** Says something where the press was: the Day Panel's region, or the card's (spec §16). */
-  const announce = (session: Session, inPanel: boolean, text: string) => {
-    if (inPanel) {
-      panels.set(session, { ...panels.get(session), status: text });
-      session.host.requestUpdate();
-    } else {
-      session.host.announce(text);
-    }
-  };
-
   /**
    * A press on a calendar to-do's checkbox: its check-off in place (spec §4.7, §13.1), its outcome
-   * said where the press was: the card's status region, the Day Panel's, or a peek's (`say`).
+   * said in the card or the Day Panel's status region.
    */
-  const press = (session: Session, ev: MouseEvent, row: RowModel, say: (text: string) => void) => {
+  const press = (session: Session, ev: MouseEvent, row: RowModel) => {
     const { host } = session;
     const box = ev.currentTarget as HTMLInputElement;
     const intent = row.intent;
@@ -584,8 +572,7 @@ export function createCalendar(
       ev.preventDefault();
       return;
     }
-    const result =
-      session.consumer.checkoffs?.press(checkoffPress(session, row, say, box)) ?? 'ignored';
+    const result = session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
     host.requestUpdate();
   };
@@ -605,9 +592,7 @@ export function createCalendar(
     }
     const intent = row.intent;
     if (!row.item.uid || intent?.state === 'sending' || intent?.state === 'acknowledged') return;
-    session.consumer.checkoffs?.press(
-      checkoffPress(session, row, (text) => announce(session, false, text)),
-    );
+    session.consumer.checkoffs?.press(checkoffPress(session, row));
     host.requestUpdate();
   };
 
@@ -654,8 +639,7 @@ export function createCalendar(
     const drawnIn = anchor.getRootNode();
     const was = drawnIn instanceof ShadowRoot ? focusIn(drawnIn) : undefined;
     const ended = whenEnded(inner, () => {
-      const panel = panels.get(session);
-      if (panel) panels.set(session, { status: panel.status });
+      panelDetails.delete(session);
       const then = afterStacked.get(session);
       afterStacked.delete(session);
       then?.();
@@ -679,7 +663,7 @@ export function createCalendar(
       {
         attach: ended.attach,
         render: (close, detailsExit) => {
-          panels.set(session, { status: panels.get(session)?.status ?? '', close });
+          panelDetails.set(session, close);
           return inner.render?.(close, detailsExit) ?? nothing;
         },
         get label() {
@@ -716,7 +700,7 @@ export function createCalendar(
     const peek = createPeek(session, {
       key: 'overdue',
       keys: rows.sort(byDue).map((row) => row.key),
-      press: (pressed, row, say) => press(session, pressed, row, say),
+      press: (pressed, row) => press(session, pressed, row),
       moving: (opener, pressed) => missed(session, opener, pressed),
       openDetails: (inner, opener) => host.openPopover(inner, opener),
       ...(host.setup().reachable && {
@@ -751,13 +735,7 @@ export function createCalendar(
     time?: CalendarDay['time'],
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
-      press: (ev) => {
-        // An outcome that arrives once the panel pressed in has closed is said in the card.
-        const opening = panelCloses.get(day.session) ?? 0;
-        press(day.session, ev, todo.row, (text) =>
-          announce(day.session, inPanel && (panelCloses.get(day.session) ?? 0) === opening, text),
-        );
-      },
+      press: (ev) => press(day.session, ev, todo.row),
       open: (anchor, ev) => {
         if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
       },
@@ -826,9 +804,6 @@ export function createCalendar(
       return lane !== undefined && lanes.includes(lane) ? lane : null;
     });
 
-  /** The Day Panel's status row among its rows. */
-  const STATUS = Symbol('status');
-
   /**
    * An item's key among the day's rows: an event's the key its layout keys it by while its day holds
    * no to-do (`renderDay`'s and `renderDayColumn`'s `repeat`), so its row is kept as the day's
@@ -867,20 +842,12 @@ export function createCalendar(
     >`;
     const firstTodo = items.findIndex((item) => item.kind !== 'event');
     const isEvent = (at: number) => items[at]?.kind === 'event';
-    const status = inPanel ? (panels.get(day.session)?.status ?? '') : '';
     const key = keyOf(rows.events as readonly CalendarEventData[]);
-    // The Day Panel's own region, last among the rows, which its modal leaves the only one read
-    // (spec §16); among them rather than after, so the rows are one keyed list either way.
-    const drawn: Array<DayItem | typeof STATUS> = inPanel ? [...items, STATUS] : items;
     return repeat(
-      drawn,
-      (item) => (item === STATUS ? 'status' : key(item)),
+      // Keep the calendar's existing rows when a day gains or loses its last to-do.
+      items,
+      key,
       (item, at) => {
-        if (item === STATUS) {
-          return html`<tr class="todo-panel-status-row">
-            <td class="todo-panel-status" role="status">${status}</td>
-          </tr>`;
-        }
         // A to-do's row beside an event ends its run of events, as the day's edge does, so a tinted
         // event there rounds that corner.
         if (item.kind === 'event') {
@@ -1630,9 +1597,8 @@ export function createCalendar(
     panelClosed(host, lost) {
       const session = sessionOf(host);
       if (!session) return;
-      const panel = panels.get(session);
-      panels.delete(session);
-      panelCloses.set(session, (panelCloses.get(session) ?? 0) + 1);
+      const closeDetails = panelDetails.get(session);
+      panelDetails.delete(session);
       // Its anchor gone, focus goes to the day it opened for, else the card's terminal target
       // (spec §4.7), where closing has left it nowhere: once the details stacked above it have
       // played their way out too, since until then focus is theirs.
@@ -1657,9 +1623,9 @@ export function createCalendar(
           undefined;
         (focusable(day) ?? session.focusTarget()).focus({ preventScroll: true });
       };
-      if (panel?.close && lost) afterStacked.set(session, toDay);
-      panel?.close?.();
-      if (!panel?.close) toDay();
+      if (closeDetails && lost) afterStacked.set(session, toDay);
+      closeDetails?.();
+      if (!closeDetails) toDay();
     },
   };
 }

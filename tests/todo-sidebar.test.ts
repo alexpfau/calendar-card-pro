@@ -3417,15 +3417,15 @@ describe('a sidebar block’s peek', () => {
     await settle([card, panel]);
     expect(rowsOf(panel).map((each) => each.title)).toEqual(order);
     expect(ring().checked).toBe(true);
-    // ...and where Home Assistant refuses it, it opens again where it is, saying so, and the peek
-    // says so itself, as the card behind it is inert.
+    // ...and where Home Assistant refuses it, it opens again where it is, saying so. The panel
+    // announces it, since the card behind it is inert.
     at.fake.calls[at.fake.calls.length - 1].reject({ code: 'failed', message: 'Refused' });
     await vi.advanceTimersByTimeAsync(100);
     await settle([card, panel]);
     expect(rowsOf(panel).map((each) => each.title)).toEqual(order);
     expect(ring().checked).toBe(false);
     expect(text(row('Paint the fence').querySelector('.todo-line-status'))).toMatch(/^Not saved/);
-    expect(text(root.querySelector('.todo-peek [role="status"]'))).toMatch(
+    expect(text(root.querySelector('.day-panel-todo-status'))).toMatch(
       /^Paint the fence: Not saved/,
     );
   });

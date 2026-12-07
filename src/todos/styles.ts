@@ -2118,7 +2118,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    .todo-visually-hidden {
+    .todo-visually-hidden,
+    .day-panel-todo-status {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -4328,18 +4329,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* "Today ·" before the count on another day, at the size of a time, the count's own. */
     .todo-dl-today-word {
       font-size: var(--calendar-card-font-size-time, 12px);
-    }
-
-    /* The Day Panel's own status region, read and not shown. */
-    .todo-panel-status-row > .todo-panel-status {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
     }
 
     /* ----- Grid (spec 4.4) ----- */
