@@ -7079,8 +7079,10 @@ class CalendarCardPro extends LitElement {
       this.effectiveView === 'month'
         ? this.effectiveConfig
         : this._drawnConfig(this._pageShown, 'month');
+    // Once available, keep the live region for in-flight check-offs even if the last row leaves.
+    let showTodoStatus = false;
     const params: DayPanel.DayPanelParams = {
-      todoStatus: () => this._todoSetup.kind !== 'none' && !!this._todos,
+      todoStatus: () => (showTodoStatus ||= this._todoAxis),
       source: {
         scrollRowsWithKeys: () => !this._eventsActivatable,
         rows: () => {
@@ -7105,7 +7107,7 @@ class CalendarCardPro extends LitElement {
           const todos = this._todosOn(day, 1)?.[0];
           // Whatever the day holds, where the calendar's days take to-dos: its rows may stand on the
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
-          const root = this._todoSetup.kind !== 'none' ? this._dayPanel?.root() : null;
+          const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
