@@ -315,6 +315,20 @@ function heldGerman(): { importer: ReturnType<typeof vi.fn>; release: () => Prom
   };
 }
 
+/** Refuse `todos.js` only when the test tells it to, independent of module resolution. */
+function heldTodosFailure(): () => void {
+  let refuse!: () => void;
+  const pending = new Promise<never>((_, reject) => {
+    refuse = () => reject(new Error('todos.js refused'));
+  });
+  const load = vi.mocked(TodosLoader.loadTodos);
+  load.mockReturnValue(pending);
+  onTestFinished(() => {
+    load.mockReset();
+  });
+  return refuse;
+}
+
 describe('a card in a language it loads', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -405,6 +419,7 @@ describe('a card in a language it loads', () => {
   });
 
   it('asks for the language a late Home Assistant names while it waits for todos.js', async () => {
+    const refuseTodos = heldTodosFailure();
     const files = heldFiles();
     const card = document.createElement('calendar-card-pro-dev') as Card;
     const frames: string[] = [];
@@ -424,9 +439,10 @@ describe('a card in a language it loads', () => {
 
     card.hass = home('de');
     await settle([]);
-    // todos.js is refused at once here, and the draw still waits, now for German.
-    await vi.advanceTimersByTimeAsync(10);
     expect(files.importer).toHaveBeenCalledOnce();
+    // Refusing to-dos leaves German as the only part holding the draw.
+    refuseTodos();
+    await settle([]);
     expect(frames).toEqual([]);
 
     await files.release('de');
@@ -491,18 +507,8 @@ describe('a card in a language it loads', () => {
     expect(asked.mock.calls.map((call) => call[0])).toContain('fr');
   });
 
-  /** A card with lists whose `todos.js` settles before Home Assistant names the language. */
-  function settledTodos(): void {
-    vi.mocked(TodosLoader.loadTodos).mockImplementation(() =>
-      Promise.reject(new Error('todos.js settled here')),
-    );
-    onTestFinished(() => {
-      vi.mocked(TodosLoader.loadTodos).mockReset();
-    });
-  }
-
   it('holds for a language Home Assistant names after todos.js has settled', async () => {
-    settledTodos();
+    const refuseTodos = heldTodosFailure();
     const files = heldFiles();
     const card = document.createElement('calendar-card-pro-dev') as Card;
     const frames: string[] = [];
@@ -516,9 +522,9 @@ describe('a card in a language it loads', () => {
       entities: [ANNA],
       todo_lists: ['todo.chores'],
     });
-    // todos.js has settled and its hold ended before Home Assistant is set.
-    await Promise.resolve();
-    await Promise.resolve();
+    // End the to-do hold before Home Assistant is set, while the card is still off the page.
+    refuseTodos();
+    await settle([]);
     card.hass = home('de');
     document.body.appendChild(card);
     await settle([]);
