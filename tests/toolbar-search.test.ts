@@ -1300,6 +1300,54 @@ describe('picking a result', () => {
     },
   );
 
+  it.each([
+    ['already loaded as the panel closes', false],
+    ['loaded once the panel has gone', true],
+  ])(
+    'lands on the event in a list whose lanes scroll, which starts the new page first, its page %s (backlog item 728)',
+    async (_, late) => {
+      const card = await mount(
+        configFor({
+          view: 'list',
+          lanes: true,
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 300 },
+      );
+      expect(root(card).querySelector('ha-card')!.classList.contains('lanes-scroll')).toBe(true);
+      const area = root(card).querySelector<HTMLElement>('.content-container')!;
+      Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } });
+      area.scrollLeft = 300;
+      // Where the browser would scroll the ringed event to, along a page started at its first lane.
+      const scrolledFrom: number[] = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!this.classList.contains('search-ring')) return;
+        scrolledFrom.push(area.scrollLeft);
+        area.scrollLeft = 140;
+      });
+
+      if (late) ['2026-11', '2026-12'].forEach((held) => heldMonths.add(held));
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+      if (late) {
+        // The outgoing page waits as the user left it.
+        expect(scrolledFrom).toEqual([]);
+        expect(area.scrollLeft).toBe(300);
+      }
+      held.splice(0).forEach((answer) => answer());
+      await settle(card);
+
+      expect(month(card)).toBe('December 2026');
+      expect(ringed(card)).toContain('Dentist check-up');
+      expect(root(card).querySelector('.lane-matrix .search-ring')).not.toBeNull();
+      expect(scrolledFrom).toEqual([0]);
+      expect(area.scrollLeft).toBe(140);
+    },
+  );
+
   it('moves focus to the ringed event once the panel has gone, then lets the ring go', async () => {
     const card = await mount(configFor({ event_tap_action: { action: 'details' } }));
     await openSearch(card);

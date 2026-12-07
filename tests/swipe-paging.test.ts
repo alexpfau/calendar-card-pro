@@ -1639,13 +1639,14 @@ describe('a crammed page turned any way (backlog item 725)', () => {
       expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
       expect(content(card).scrollLeft).toBe(0);
 
-      // A page turned in the list keeps the lane scrolled to: its lanes are the same calendars.
+      // A page turned in the list starts at its first lane too (backlog item 728).
       scrollAlong(card, 120, rtl);
       await press(card, 2);
       expect(range(card)).not.toBe(HOME);
-      expect(content(card).scrollLeft).toBe(rtl ? -120 : 120);
+      expect(content(card).scrollLeft).toBe(0);
 
       // And back to the crammed grid, which starts at its first day as before.
+      scrollAlong(card, 90, rtl);
       await pick('grid');
       expect(card.effectiveView).toBe('grid');
       expect(content(card).scrollLeft).toBe(0);
@@ -1746,5 +1747,109 @@ describe('a crammed page turned any way (backlog item 725)', () => {
 
     expect(range(card)).toBe(NEXT);
     expect(content(card).scrollLeft).toBe(120);
+  });
+
+  describe('a list whose lanes scroll, paged any way (backlog item 728)', () => {
+    /** A list of two lanes too wide for the card, which scroll sideways in the events area. */
+    async function laned(rtl: boolean): Promise<CardUnderTest> {
+      if (rtl) readRightToLeft();
+      const card = await mount({
+        view: 'list',
+        entities: ['calendar.anna', 'calendar.ben'],
+        lanes: true,
+      } as Partial<Types.Config>);
+      await measure(card, 300);
+      expect(card.effectiveView).toBe('list');
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      const area = content(card);
+      expect(getComputedStyle(area).overflowX).toBe('auto');
+      Object.defineProperties(area, {
+        clientWidth: { value: 300 },
+        scrollWidth: { value: 400 },
+      });
+      return card;
+    }
+
+    for (const rtl of [false, true]) {
+      const reading = rtl ? 'right to left' : 'left to right';
+
+      it(`starts at the first lane after either arrow, ${reading}`, async () => {
+        const card = await laned(rtl);
+
+        scrollAlong(card, 100, rtl);
+        await press(card, 2);
+        expect(range(card)).toBe(NEXT);
+        expect(content(card).scrollLeft).toBe(0);
+
+        scrollAlong(card, 60, rtl);
+        await press(card, 0);
+        expect(range(card)).toBe(HOME);
+        expect(content(card).scrollLeft).toBe(0);
+      });
+
+      it(`starts at the first lane after the date picker and Home, ${reading}`, async () => {
+        const card = await laned(rtl);
+
+        scrollAlong(card, 100, rtl);
+        const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+        input.value = '2026-07-09';
+        input.dispatchEvent(new Event('change'));
+        await settle(card);
+        expect(range(card)).toBe(`Jul 6${TO}12`);
+        expect(content(card).scrollLeft).toBe(0);
+
+        scrollAlong(card, 80, rtl);
+        await press(card, 1);
+        expect(range(card)).toBe(HOME);
+        expect(content(card).scrollLeft).toBe(0);
+      });
+    }
+
+    it('starts at the first lane after a swipe past the last lane turns the page', async () => {
+      const card = await laned(false);
+      const matrix = root(card).querySelector<HTMLElement>('.lane-matrix')!;
+      expect(matrix).not.toBeNull();
+
+      // At the end of the lanes, a fresh swipe on toward it turns the page.
+      scrollAlong(card, 100, false);
+      pointer(matrix, 'pointerdown', 600, 300);
+      expect(touchMove(matrix, 565, 302)).toBe(true);
+      pointer(matrix, 'pointermove', 480, 309);
+      pointer(matrix, 'pointerup', 480, 309);
+      await settle(card);
+      expect(range(card)).toBe(NEXT);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it("keeps the user's own lane scroll while the page stays", async () => {
+      const card = await laned(false);
+
+      await press(card, 2);
+      scrollAlong(card, 70, false);
+
+      card.requestUpdate();
+      await settle(card);
+      card.hass = hass();
+      await settle(card);
+      // A new width that still scrolls the lanes redraws them, and keeps the scroll too.
+      const updated = vi.spyOn(
+        Object.getPrototypeOf(card) as { updated(changed: Map<PropertyKey, unknown>): void },
+        'updated',
+      );
+      await measure(card, 320);
+      expect(updated).toHaveBeenCalled();
+      updated.mockRestore();
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(70);
+      // Pressing the date the page already shows asks for no page at all.
+      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+      input.value = '2026-06-24';
+      input.dispatchEvent(new Event('change'));
+      await settle(card);
+
+      expect(range(card)).toBe(NEXT);
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(70);
+    });
   });
 });

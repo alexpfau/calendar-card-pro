@@ -263,8 +263,8 @@ time_grid:
   sideways under the dates, which stay where they are, and a fade at the edge says more lanes
   follow. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
   Once scrolling settles at an edge, a fresh swipe past that
-  edge [turns the page](/features/header-toolbar#paging-through-dates), which keeps the lanes
-  where you scrolled them; a switch from another layout opens them at the first lane. With
+  edge [turns the page](/features/header-toolbar#paging-through-dates). Every new page opens at
+  the first lane, however you turn to it, and so does a switch from another layout. With
   `lanes_fallback: list` the card draws the plain list instead, until it is wide enough again.
 - **Grid view**, `40` by default: a day drawing lanes needs `min_lane_width` for each of them, or
   its own [`min_day_width`](/features/grid-view#fitting-narrow-cards) where that is wider. A card

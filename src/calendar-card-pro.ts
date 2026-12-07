@@ -910,8 +910,8 @@ class CalendarCardPro extends LitElement {
     null;
   /**
    * The layout and page the card last drew, so another of either starts a crammed area at its
-   * first day, and another layout a list's scrolling lanes at their first lane
-   * (`_syncDaysScrollStart`), while a redraw of the same keeps the user's own scroll.
+   * first day, and a list's scrolling lanes at their first lane (`_syncDaysScrollStart`), while a
+   * redraw of the same keeps the user's own scroll.
    */
   private _daysScrollDrawn: { view: string; page: string } | null = null;
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
@@ -11290,13 +11290,12 @@ class CalendarCardPro extends LitElement {
    * layout keeps the user's own scroll, and a search's pick is scrolled into view after this,
    * once its page is drawn (`_syncSearchRing`).
    *
-   * A list whose lanes scroll sideways (`_listLanesScroll`) scrolls in the same area, so a switch
-   * to it from another layout opens it at its first lane, as it opens on a fresh load. A page
-   * turned within that list keeps the lane the user scrolled to: its lanes are the same calendars
-   * on every page.
+   * A list whose lanes scroll sideways (`_listLanesScroll`) scrolls in the same area, and starts
+   * at its first lane on the same terms (backlog item 728): every page it turns to, and a switch
+   * to it from another layout, as it opens on a fresh load.
    *
    * Zero is inline start in both directions. The sticky strip and its scroll padding already
-   * leave the first day clear there; no child needs to be scrolled into view.
+   * leave the first day or lane clear there; no child needs to be scrolled into view.
    */
   private _syncDaysScrollStart(): void {
     if (this.isInitialLoad) return;
@@ -11305,7 +11304,7 @@ class CalendarCardPro extends LitElement {
     const last = this._daysScrollDrawn;
     if (last?.view === view && last.page === page) return;
     this._daysScrollDrawn = { view, page };
-    if (!this._daysScroll && !(last?.view !== view && this._listLanesScroll)) return;
+    if (!this._scrollsSideways) return;
     const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
     if (area && area.scrollLeft !== 0) area.scrollLeft = 0;
   }
