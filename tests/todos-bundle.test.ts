@@ -128,6 +128,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   44: ['41cf76b541122b96'],
   // The dock and rail share a resize controller, and Full Size inherits the opener's width.
   45: ['e83394dbea1323ae'],
+  46: ['903da285e19b9c3c'],
 };
 
 describe('the kit version', () => {
