@@ -1234,6 +1234,52 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       opacity: 0.4;
     }
 
+    /* ===== One hover for every checkbox (backlog item 731) =====
+       Every ring a press checks off answers the pointer as the card's other controls do (backlog
+       item 558): the card's wash, 8% of its accent, 16% pressed, in a disc behind the ring, as a
+       sidebar heading's + draws it, fading in over the same 120 ms. A check is drawn only once the
+       to-do is checked, so a hovered ring never looks done. The disc is a quarter of the ring past
+       it, 24px around a row's ring; less past a dense ring, inside its line's box. Its targets are
+       the three a press checks off through: a row's check cell, a details' Done row, and a dense
+       line's ring under a mouse (ring.ts). A read-only to-do draws no input, and a check-off on
+       its way is aria-disabled, so neither answers. A details' Done row is drawn outside the card,
+       where the popover's own wash stands in. The ring isolates, so the disc stands on the ground
+       under the ring rather than behind its row's fill. */
+    input.todo-ring,
+    .todo-line-ring {
+      isolation: isolate;
+    }
+
+    input.todo-ring::after,
+    .todo-line-ring::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--todo-ring-size, 1.25em) * -0.26);
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+      pointer-events: none;
+      transition: background-color 120ms ease;
+    }
+
+    .todo-line-ring::after {
+      inset: calc(var(--todo-ring-size, 1.25em) * -0.18);
+    }
+
+    @media (hover: hover) {
+      label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
+      label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
+      .todo-checkable[data-ring-hover] > .todo-line-ring::after {
+        background: var(--todo-row-wash-hover, var(--hover-wash));
+      }
+    }
+
+    label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
+    label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
+    .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
+      background: var(--todo-row-wash-pressed, var(--press-wash));
+    }
+
     .todo-body {
       display: flex;
       flex: 1 1 auto;
@@ -4125,9 +4171,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Laid over the ring rather than in it, as a view's check is: an in-flow check would give the
-       ring its baseline, and a checked or hovered ring would drop 0.17em below its title. */
-    .todo-line-ring.done::before,
-    .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before {
+       ring its baseline, and a checked ring would drop 0.17em below its title. A hovered one draws
+       no check, only the disc every checkbox draws (backlog item 731). */
+    .todo-line-ring.done::before {
       content: '';
       position: absolute;
       inset: 0;
@@ -4136,10 +4182,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 0.52em;
       clip-path: var(--todo-check-shape);
       background: var(--calendar-card-todo-ring, var(--secondary-text-color));
-    }
-
-    .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before {
-      opacity: 0.75;
     }
 
     /* The track of an overdue entry gone with a status, held at its height, unseen (spec 4.5). */
@@ -4484,7 +4526,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset: -1px 0;
     }
 
-    /* Keep the ring above the invisible target, where its mouse preview stays visible. */
+    /* Keep the ring above the invisible target, where its mouse hover stays visible. */
     .todo-grid-marker > .todo-line-ring {
       position: relative;
     }
@@ -4863,6 +4905,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-card-head .todo-add-to:active::before {
         outline: 1px solid Highlight;
       }
+      /* A checkbox's disc is dropped too, so its press outlines the disc as the + does. */
+      label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
+      label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
+      .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
+        outline: 1px solid Highlight;
+      }
       /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
       .todo-route > .todo-chevron.todo-list-heading,
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
@@ -4870,7 +4918,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       .todo-ring::before,
       .todo-line-ring.done::before,
-      .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before,
       .todo-cell .todo-completed .todo-body::before {
         forced-color-adjust: none;
         background: Highlight;

@@ -57,7 +57,10 @@ function onRing(line: Element, x: number): boolean {
 /** Each line's last press: whether it went down on its ring with a mouse's main button. */
 const downOnRing = new WeakMap<Element, boolean>();
 
-/** Only a mouse over the actionable part of a line previews the check, even on a hybrid device. */
+/**
+ * Only a mouse over the actionable part of a line shows the ring's hover, the disc every checkbox
+ * draws (backlog item 731), even on a hybrid device.
+ */
 export function ringHover(ev: PointerEvent): void {
   const line = ev.currentTarget as Element;
   line.toggleAttribute(
