@@ -10,6 +10,20 @@
  */
 
 import type { Box } from './grid-plan';
+import type { RowModel } from './model';
+
+/**
+ * Whether a press on a dense line's ring checks its to-do off now, which marks the line
+ * `todo-checkable` for its hover: its list can, and no check-off of it is being sent or awaits
+ * Home Assistant's answer, as a row's checkbox is disabled meanwhile.
+ *
+ * @param row - The line's to-do
+ * @returns Whether it does
+ */
+export function ringChecks(row: RowModel): boolean {
+  const state = row.intent?.state;
+  return row.checkable && state !== 'sending' && state !== 'acknowledged';
+}
 
 /** How far the ring's hit area reaches past the ring, toward the title, in px. */
 export const RING_SLOP = 4;

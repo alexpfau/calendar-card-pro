@@ -40,7 +40,7 @@ import {
   settledOverdueCount,
   splitByLane,
 } from './project';
-import { ringClicked, ringDown, ringHover } from './ring';
+import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import { countNumber, countText, dayName, relativeDay, timePassedText, timeText } from './text';
@@ -1072,7 +1072,7 @@ export function createCalendar(
       add(
         todo.row.key,
         html`<div
-          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${todo.row.checkable ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
+          class=${`month-line todo-line todo-cal todo-target${overdue ? ' todo-overdue' : ''}${todo.row.done ? ' todo-completed' : ''}${ringChecks(todo.row) ? ' todo-checkable' : ''}${status ? ' todo-unsaved' : ''}`}
           id=${id}
           role="button"
           tabindex="-1"

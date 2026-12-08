@@ -23,6 +23,8 @@ import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { shellStyles } from '../src/rendering/popover-shell';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as EventUtils from '../src/utils/events';
@@ -209,12 +211,21 @@ function answers(ring: HTMLElement, rules: readonly string[]): boolean {
   }
 }
 
+/**
+ * Where a disc's wash is defined: the card, the Day Panel's rows, and a popover, whose own wash the
+ * disc falls back to. Reconciled against the stylesheets that define them below.
+ */
+const WASHED = 'ha-card, .day-panel-rows, .light, .dark';
+
 /** What a place's rings say: each ring's place in its markup, and whether it answers as it should. */
 function audit(card: Card): { checkable: number; wrong: string[] } {
   const rules = hoverRules();
   const rings = ringsOf(card);
   const wrong = rings
-    .filter((ring) => answers(ring, rules) !== checkable(ring))
+    .filter(
+      (ring) =>
+        answers(ring, rules) !== checkable(ring) || (checkable(ring) && !ring.closest(WASHED)),
+    )
     .map(
       (ring) =>
         `${ring.parentElement!.tagName.toLowerCase()}.${ring.parentElement!.className} > ${ring.tagName.toLowerCase()}.${ring.className}: ${checkable(ring) ? 'no disc' : 'a disc it should not have'}`,
@@ -265,6 +276,36 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
       "label.todo-done-row[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
       '.todo-checkable[data-ring-hover] > .todo-line-ring',
     ]);
+  });
+
+  it('draws the disc as a box of its own behind the ring, in a wash every root defines', () => {
+    const todo = declarations(todoStyles(css).cssText).filter((d) => d.at.length === 0);
+    const of = (selector: string) =>
+      todo.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    for (const ring of ['input.todo-ring', '.todo-line-ring']) {
+      expect(of(ring)).toContain('isolation: isolate');
+      expect(of(`${ring}::after`)).toEqual(
+        expect.arrayContaining([
+          "content: ''",
+          'position: absolute',
+          'z-index: -1',
+          'border-radius: 50%',
+          'pointer-events: none',
+        ]),
+      );
+    }
+    // Each root WASHED names defines the wash the disc reads, where color-mix() is known.
+    const defines = (sheet: string, selector: string, property: string) =>
+      declarations(sheet).some(
+        (d) =>
+          d.property === property &&
+          d.selectors.includes(selector) &&
+          !d.at.some((at) => at.startsWith('@supports not')),
+      );
+    expect(defines(todoSeamStyles.cssText, 'ha-card', '--todo-row-wash-hover')).toBe(true);
+    expect(defines(todoStyles(css).cssText, '.day-panel-rows', '--todo-row-wash-hover')).toBe(true);
+    expect(defines(shellStyles.cssText, '.light', '--hover-wash')).toBe(true);
+    expect(defines(shellStyles.cssText, '.dark', '--hover-wash')).toBe(true);
   });
 
   it('never draws a check on a ring under a pointer', () => {

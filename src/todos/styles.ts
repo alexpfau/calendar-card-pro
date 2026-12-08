@@ -1239,7 +1239,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        item 558): the card's wash, 8% of its accent, 16% pressed, in a disc behind the ring, as a
        sidebar heading's + draws it, fading in over the same 120 ms. A check is drawn only once the
        to-do is checked, so a hovered ring never looks done. The disc is a quarter of the ring past
-       it, 24px around a row's ring; less past a dense ring, inside its line's box. Its targets are
+       it, 24px around a row's ring, and less past a dense ring: inside a Grid pill, and cut at the
+       top and bottom by a wide month's line, which is barely taller than its ring. Its targets are
        the three a press checks off through: a row's check cell, a details' Done row, and a dense
        line's ring under a mouse (ring.ts). A read-only to-do draws no input, and a check-off on
        its way is aria-disabled, so neither answers. A details' Done row is drawn outside the card,
@@ -4910,6 +4911,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
       .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
         outline: 1px solid Highlight;
+      }
+      /* A wide month's line is barely taller than its ring and cuts the disc at its top and
+         bottom, so there the outline is drawn on the ring itself. */
+      .todo-line > .todo-line-ring::after {
+        outline-offset: calc(var(--todo-ring-size, 1.25em) * -0.18 - 1px);
       }
       /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
       .todo-route > .todo-chevron.todo-list-heading,
