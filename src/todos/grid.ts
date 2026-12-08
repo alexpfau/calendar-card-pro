@@ -30,7 +30,7 @@ import {
 } from './grid-plan';
 import type { TodoKit } from './kit';
 import type { DayTodo } from './project';
-import { ringClicked, ringDown, ringHover } from './ring';
+import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
 import { countNumber, dayName, timePassedText } from './text';
 import type { TodoGridInput, TodoGridParts } from '../rendering/todo-seam';
@@ -243,7 +243,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
       todo.row.done ? ' todo-completed' : ''
-    }${one && todo.row.checkable ? ' todo-checkable' : ''}${unsaved ? ' todo-unsaved' : ''}`;
+    }${one && ringChecks(todo.row) ? ' todo-checkable' : ''}${unsaved ? ' todo-unsaved' : ''}`;
 
   /** A click on one to-do's pill or marker: its check-off from a mouse on the ring, else details. */
   const pressOne = (session: Session, todo: DayTodo, ev: MouseEvent) => {

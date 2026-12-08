@@ -888,8 +888,11 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
-- On a dense Month or Grid line you can check off, the circle previews a check when you point at it with a mouse.
-  Click the circle to check off the to-do. A tap with a finger or pen opens Details instead.
+- With a mouse, every circle you can check off lights up in the card's hover color when you point
+  at it, in every layout, the sidebar, the To-dos view and a to-do's details. Only a checked circle
+  holds a check. A read-only list's circles don't light up.
+- On a dense Month or Grid line, click the circle to check off the to-do. A tap with a finger or
+  pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same
   place: beside the to-do's whole row, its circle included, in the sidebar, a peek, the To-dos
   view, the Day Panel and every layout but List; in List beside the end of its title, or beside its

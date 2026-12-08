@@ -1,0 +1,411 @@
+/**
+ * One hover for every to-do checkbox (backlog item 731): every ring a press checks off draws the
+ * card's wash in a disc behind it under a real pointer, in every place the card draws one, and a
+ * hovered ring never draws a check.
+ *
+ * The walk renders each place with the real `todos.js` behind the card's own loader, collects
+ * every to-do ring it finds there, and reconciles each against the stylesheet's own hover rules:
+ * a ring a press checks off must match one of them once its target is hovered, and a ring that
+ * cannot be checked off must match none. The rules are read from the stylesheet rather than
+ * restated, and the places from what the card draws, so a new place that draws its ring another
+ * way, or a hover rule that drops a target, fails here. happy-dom matches no `:hover`, so the
+ * hovered state is written as an attribute the rules are rewritten to read.
+ *
+ * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ */
+
+import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { declarations } from './helpers/css-declarations';
+import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
+import { pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { shellStyles } from '../src/rendering/popover-shell';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { todoStyles } from '../src/todos/styles';
+import * as EntityColors from '../src/utils/entity-colors';
+import * as EventUtils from '../src/utils/events';
+import * as Loader from '../src/utils/todos-loader';
+import '../src/calendar-card-pro';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const NOW = new Date('2026-06-17T10:00:00Z');
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+const SCHOOL = 'todo.school';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  readonly updateComplete: Promise<boolean>;
+};
+
+/** Chores: date-only, timed, overdue and completed to-dos; School: a list nobody may change. */
+const LISTS: Record<string, unknown[]> = {
+  [CHORES]: [
+    pushed('c1', 'Call the dentist', { due: '2026-06-17' }),
+    pushed('c2', 'Feed the cat', { due: '2026-06-17T14:30:00Z' }),
+    pushed('c3', 'Pick up the parcel', { due: '2026-06-18' }),
+    pushed('c4', 'Return the library books', { due: '2026-06-15' }),
+    pushed('c5', 'Water the plants', { due: '2026-06-17', status: 'completed' }),
+  ],
+  [SCHOOL]: [pushed('s1', 'Field trip form', { due: '2026-06-17' })],
+};
+
+function fakeHass(): Types.Hass {
+  const state = (id: string, name: string, features: number) => ({
+    entity_id: id,
+    state: '1',
+    attributes: { friendly_name: name, supported_features: features },
+    last_changed: '2026-06-17T08:00:00Z',
+    last_updated: '2026-06-17T08:00:00Z',
+  });
+  return {
+    states: {
+      [ANNA]: state(ANNA, 'Anna', 127),
+      [CHORES]: state(CHORES, 'Chores', 127),
+      [SCHOOL]: state(SCHOOL, 'School', 0),
+    },
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    language: 'en',
+    config: { country: 'DE', time_zone: 'UTC', version: '2026.6.0' },
+    themes: { darkMode: false },
+    user: { id: 'u-anna', is_admin: true },
+    entities: {},
+    devices: {},
+    areas: {},
+    connection: {
+      subscribeMessage: (
+        callback: (message: unknown) => void,
+        message: Record<string, unknown>,
+      ) => {
+        if (message.type !== 'todo/item/subscribe') {
+          return Promise.reject({ code: 'unknown_command' });
+        }
+        const items = LISTS[message.entity_id as string] ?? [];
+        setTimeout(() => callback({ items: structuredClone(items) }), 0);
+        return Promise.resolve(() => {});
+      },
+      subscribeEvents: () => Promise.resolve(() => {}),
+      sendMessagePromise: () => new Promise(() => {}),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+    callWS: () => new Promise(() => {}),
+    callService: () => Promise.resolve({}),
+    callApi: () => Promise.resolve([]),
+    localize: () => '',
+    formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+  } as unknown as Types.Hass;
+}
+
+/** Opens the dialogs Home Assistant's dialog manager would. */
+function dialogManager(): () => void {
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: unknown }>).detail;
+    if (!customElements.get(detail.dialogTag)) return;
+    const dialog = document.createElement(detail.dialogTag) as HTMLElement & {
+      hass?: unknown;
+      showDialog(params: unknown): void;
+    };
+    dialog.hass = (event.target as Card).hass;
+    dialog.showDialog(detail.dialogParams);
+    document.body.appendChild(dialog);
+  };
+  document.addEventListener('show-dialog', listener);
+  return () => document.removeEventListener('show-dialog', listener);
+}
+
+async function play(card: Card, ms = 1000): Promise<void> {
+  const elements = () => [
+    card,
+    ...document.body.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>('*'),
+  ];
+  await settle(elements());
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle(elements(), 1);
+  }
+  await settle(elements());
+}
+
+async function mount(config: Record<string, unknown>, width: number): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA],
+    todo_lists: [CHORES, SCHOOL],
+    days_to_show: 3,
+    ...config,
+    todos: { sidebar: 'closed', sidebar_min_rows: 3, ...(config.todos as object | undefined) },
+  });
+  card.hass = fakeHass();
+  document.body.appendChild(card);
+  await play(card, 0);
+  deliverWidth(card, width);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await play(card);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await play(card);
+  return card;
+}
+
+/** Every root the card draws into: its own and each dialog's. */
+function roots(card: Card): ParentNode[] {
+  const all: ParentNode[] = [card.shadowRoot!];
+  for (const element of document.body.querySelectorAll('*')) {
+    if (element !== card && element.shadowRoot) all.push(element.shadowRoot);
+  }
+  return all;
+}
+
+const RINGS = 'input[type="checkbox"], .todo-ring, .todo-line-ring';
+
+/** Every to-do ring the card draws, a measuring probe's aside. */
+function ringsOf(card: Card): HTMLElement[] {
+  return roots(card)
+    .flatMap((root) => [...root.querySelectorAll<HTMLElement>(RINGS)])
+    .filter((ring) => !ring.closest('[data-measure], .todo-board-probe'))
+    .filter((ring) => ring.matches('.todo-ring, .todo-line-ring') || !!ring.closest('[data-key]'));
+}
+
+/** Whether a press on a ring checks its to-do off: a live checkbox, or a dense line's ring. */
+const checkable = (ring: HTMLElement) =>
+  ring.matches('input[type="checkbox"]')
+    ? ring.getAttribute('aria-disabled') !== 'true'
+    : ring.matches('.todo-line-ring') && !!ring.parentElement?.matches('.todo-checkable');
+
+/**
+ * The stylesheet's hover rules for a ring's disc, written to read a `data-hovered` attribute for
+ * `:hover`: each as a selector a ring itself matches.
+ */
+function hoverRules(): string[] {
+  return declarations(todoStyles(css).cssText)
+    .filter((d) => d.property === 'background' && d.at.some((at) => at.includes('(hover: hover)')))
+    .flatMap((d) => d.selectors)
+    .filter((selector) => /::after$/.test(selector) && /:hover|\[data-ring-hover\]/.test(selector))
+    .filter((selector) => /\.todo-(line-)?ring\b[^>]*::after$/.test(selector))
+    .map((selector) => selector.replace(/:hover\b/g, '[data-hovered]').replace(/::after$/, ''));
+}
+
+/** Whether a ring draws its disc once its target is under a mouse, as ring.ts and :hover mark it. */
+function answers(ring: HTMLElement, rules: readonly string[]): boolean {
+  const target = ring.parentElement!;
+  target.setAttribute('data-hovered', '');
+  target.setAttribute('data-ring-hover', '');
+  try {
+    return rules.some((rule) => ring.matches(rule));
+  } finally {
+    target.removeAttribute('data-hovered');
+    target.removeAttribute('data-ring-hover');
+  }
+}
+
+/**
+ * Where a disc's wash is defined: the card, the Day Panel's rows, and a popover, whose own wash the
+ * disc falls back to. Reconciled against the stylesheets that define them below.
+ */
+const WASHED = 'ha-card, .day-panel-rows, .light, .dark';
+
+/** What a place's rings say: each ring's place in its markup, and whether it answers as it should. */
+function audit(card: Card): { checkable: number; wrong: string[] } {
+  const rules = hoverRules();
+  const rings = ringsOf(card);
+  const wrong = rings
+    .filter(
+      (ring) =>
+        answers(ring, rules) !== checkable(ring) || (checkable(ring) && !ring.closest(WASHED)),
+    )
+    .map(
+      (ring) =>
+        `${ring.parentElement!.tagName.toLowerCase()}.${ring.parentElement!.className} > ${ring.tagName.toLowerCase()}.${ring.className}: ${checkable(ring) ? 'no disc' : 'a disc it should not have'}`,
+    );
+  return { checkable: rings.filter(checkable).length, wrong };
+}
+
+const press = async (card: Card, selector: string) => {
+  const found = roots(card)
+    .map((root) => root.querySelector<HTMLElement>(selector))
+    .find(Boolean);
+  if (!found) throw new Error(`nothing for ${selector}`);
+  found.click();
+  await play(card);
+};
+
+let recorder: Recorder;
+let unlayOut: () => void = () => {};
+let stopDialogs: () => void = () => {};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  EventUtils.clearPageStore();
+  recorder = new Recorder();
+  recorder.install();
+  stopDialogs = dialogManager();
+  EntityColors.resetEntityColors();
+  setDateWidth(60);
+  setPlaneHeight(900);
+  document.body.replaceChildren();
+});
+
+afterEach(() => {
+  unlayOut();
+  unlayOut = () => {};
+  stopDialogs();
+  document.body.replaceChildren();
+  recorder.uninstall();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe('one hover for every to-do checkbox (backlog item 731)', () => {
+  it('reads three targets from the stylesheet: a row’s check cell, a Done row and a dense line', () => {
+    expect(hoverRules()).toEqual([
+      "label.todo-check[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
+      "label.todo-done-row[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
+      '.todo-checkable[data-ring-hover] > .todo-line-ring',
+    ]);
+  });
+
+  it('draws the disc as a box of its own behind the ring, in a wash every root defines', () => {
+    const todo = declarations(todoStyles(css).cssText).filter((d) => d.at.length === 0);
+    const of = (selector: string) =>
+      todo.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
+    for (const ring of ['input.todo-ring', '.todo-line-ring']) {
+      expect(of(ring)).toContain('isolation: isolate');
+      expect(of(`${ring}::after`)).toEqual(
+        expect.arrayContaining([
+          "content: ''",
+          'position: absolute',
+          'z-index: -1',
+          'border-radius: 50%',
+          'pointer-events: none',
+        ]),
+      );
+    }
+    // Each root WASHED names defines the wash the disc reads, where color-mix() is known.
+    const defines = (sheet: string, selector: string, property: string) =>
+      declarations(sheet).some(
+        (d) =>
+          d.property === property &&
+          d.selectors.includes(selector) &&
+          !d.at.some((at) => at.startsWith('@supports not')),
+      );
+    expect(defines(todoSeamStyles.cssText, 'ha-card', '--todo-row-wash-hover')).toBe(true);
+    expect(defines(todoStyles(css).cssText, '.day-panel-rows', '--todo-row-wash-hover')).toBe(true);
+    expect(defines(shellStyles.cssText, '.light', '--hover-wash')).toBe(true);
+    expect(defines(shellStyles.cssText, '.dark', '--hover-wash')).toBe(true);
+  });
+
+  it('never draws a check on a ring under a pointer', () => {
+    const previews = declarations(todoStyles(css).cssText)
+      .flatMap((d) => d.selectors)
+      .filter((selector) => /:hover|:active|\[data-ring-hover\]/.test(selector))
+      .filter((selector) => /\.todo-(line-)?ring[^>\s]*::before$/.test(selector));
+    expect(previews).toEqual([]);
+  });
+
+  /** Each place a to-do ring is drawn, how to reach it, and how many rings it checks off at least. */
+  const PLACES: [string, () => Promise<Card>, number][] = [
+    ['List', () => mount({ view: 'list' }, 700), 3],
+    ['Columns', () => mount({ view: 'column' }, 1200), 3],
+    [
+      'Grid’s pills and markers',
+      async () => {
+        unlayOut = layOutGrid();
+        return mount({ view: 'grid', days_to_show: 7 }, 1200);
+      },
+      3,
+    ],
+    ['a wide month’s lines', () => mount({ view: 'month' }, 1400), 3],
+    ['a narrow month’s Day List', () => mount({ view: 'month' }, 400), 2],
+    [
+      'the Day Panel',
+      async () => {
+        const card = await mount({ view: 'list' }, 700);
+        const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+        opener._openDayPanel(new Date(2026, 5, 17), card.shadowRoot!.querySelector('ha-card')!);
+        await play(card);
+        return card;
+      },
+      4,
+    ],
+    [
+      'the overdue entry’s peek',
+      async () => {
+        const card = await mount({ view: 'list' }, 700);
+        await press(card, '.todo-entry');
+        return card;
+      },
+      4,
+    ],
+    ['the sidebar’s lists', () => mount({ view: 'grid', todos: { sidebar: 'open' } }, 1200), 4],
+    [
+      'the sidebar’s Today, compact',
+      () =>
+        mount(
+          {
+            view: 'grid',
+            todos: { sidebar: 'open', sidebar_mode: 'today', sidebar_density: 'compact' },
+          },
+          1200,
+        ),
+      3,
+    ],
+    ['the To-dos view’s Today', () => mount({ view: 'todos' }, 1200), 3],
+    ...(['scheduled', 'completed', 'all', `list:${CHORES}`] as const).map(
+      (at): [string, () => Promise<Card>, number] => [
+        `the To-dos view’s ${at}`,
+        async () => {
+          const card = await mount({ view: 'todos' }, 1200);
+          await press(card, `.todo-tile[data-at="${at}"], .todo-rail-row[data-at="${at}"]`);
+          return card;
+        },
+        at === 'completed' ? 1 : 3,
+      ],
+    ),
+    [
+      'a to-do’s details',
+      async () => {
+        const card = await mount({ view: 'list' }, 700);
+        await press(card, '.todo-row:not(.todo-read-only):not(.todo-completed) > .todo-body');
+        return card;
+      },
+      4,
+    ],
+  ];
+
+  it.each(PLACES)(
+    'answers in %s on every ring a press checks off, and on none other',
+    async (_place, reach, least) => {
+      const card = await reach();
+      const { checkable: count, wrong } = audit(card);
+      expect(wrong).toEqual([]);
+      expect(count).toBeGreaterThanOrEqual(least);
+    },
+  );
+
+  it('draws no disc on a read-only list’s ring, nor on one whose check-off is on its way', async () => {
+    const card = await mount({ view: 'list' }, 700);
+    const rules = hoverRules();
+    const rings = ringsOf(card);
+    const readOnly = rings.filter((ring) => ring.closest('.todo-read-only'));
+    expect(readOnly.length).toBeGreaterThan(0);
+    expect(readOnly.filter((ring) => answers(ring, rules))).toEqual([]);
+    const live = rings.find((ring) => ring.matches('input.todo-ring'))!;
+    expect(answers(live, rules)).toBe(true);
+    live.setAttribute('aria-disabled', 'true');
+    expect(answers(live, rules)).toBe(false);
+  });
+});

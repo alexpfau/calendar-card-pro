@@ -2366,9 +2366,10 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
 
   it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
     expect(states.length).toBeGreaterThan(10);
-    // The toolbar's fills and steps, an event's washes and a day's: each the theme's accent.
+    // The toolbar's fills and steps, an event's washes and a day's: each the theme's accent. A
+    // checkbox's disc falls back to the popover's own wash in a to-do's details (backlog item 731).
     const tokens =
-      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)\)/;
+      /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
     for (const decl of states) {
       // A wash cleared where the row takes it, the confirming button's own error ink,
       // or a card token. Without color-mix() an accent cannot be made translucent,
