@@ -546,20 +546,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-mark: 18px;
     }
 
-    /* The rail's tiles keep one size at every card width (backlog item 707): two of them fill the
-       rail at its narrowest, 256px, and a wider rail leaves the rest empty at the end rather than
-       stretching them. A scrollbar that takes room from the rail narrows them to half of what is
-       left, down to 7.8em, rather than dropping them to one column; a text zoom that leaves no
-       room for two at that floor does. In em of a 14px base set here, not inherited, so a host's
-       font leaves them alone. Every row is as tall as the tallest, so Completed, which has no
-       count, and a row whose name wraps keep the others' height. The line height is set too,
-       since the card inherits one from Home Assistant that the overlay does not, which drew the
-       overlay's tiles 10px shorter. */
+    /* Two tiles fill the rail, even with a classic scrollbar. The half-width minimum caps the
+       grid at two columns; the 7.8em floor lets it fall to one if text zoom leaves no room for
+       two. Equal rows and an explicit line height keep the tiles the same height in the card and
+       its full-size overlay, which inherit different line heights. */
     .todo-rail .todo-tiles {
-      --todo-tile-inline: 8.5em;
       grid-template-columns: repeat(
-        auto-fill,
-        min(100%, max(7.8em, min(var(--todo-tile-inline), calc((100% - 6px) / 2))))
+        auto-fit,
+        minmax(min(100%, max(7.8em, calc((100% - 6px) / 2))), 1fr)
       );
       grid-auto-rows: 1fr;
       gap: 6px;
