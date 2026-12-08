@@ -205,7 +205,7 @@ describe('resolveTodos', () => {
 
   it.each([
     [350.9, 350],
-    [200, 256],
+    [179, 180],
     [500, 440],
     ['350px', undefined],
     [Number.NaN, undefined],
@@ -216,6 +216,15 @@ describe('resolveTodos', () => {
       setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], todos }).sidebarWidth,
     ).toBe(read);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a hand-set width below the Automatic range without warning', () => {
+    const todos = { sidebar_width: 180 };
+    expect(resolveTodos(todos, warn).sidebar_width).toBe(180);
+    expect(
+      setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], todos }).sidebarWidth,
+    ).toBe(180);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('reads a malformed lock as on, with a warning, so a wall card never looks locked', () => {

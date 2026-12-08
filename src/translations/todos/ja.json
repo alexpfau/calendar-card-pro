@@ -92,5 +92,6 @@
   "resizeSidebar": "サイドバーの幅を変更",
   "widthAutomatic": "自動",
   "widthCardDefault": "カードの既定値",
-  "widthResetHint": "ダブルクリックでリセット"
+  "widthResetHint": "ダブルクリックでリセット",
+  "widthEnterHint": "Enter キーでリセット"
 }

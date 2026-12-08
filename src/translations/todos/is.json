@@ -96,5 +96,6 @@
   "resizeSidebar": "Breyta breidd hliðarstiku",
   "widthAutomatic": "Sjálfvirkt",
   "widthCardDefault": "Sjálfgefið fyrir kortið",
-  "widthResetHint": "Tvísmelltu til að endurstilla"
+  "widthResetHint": "Tvísmelltu til að endurstilla",
+  "widthEnterHint": "Ýttu á Enter til að endurstilla"
 }

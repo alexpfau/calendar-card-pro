@@ -96,5 +96,6 @@
   "resizeSidebar": "Tilpas sidepanelets bredde",
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Kortets standard",
-  "widthResetHint": "Dobbeltklik for at nulstille"
+  "widthResetHint": "Dobbeltklik for at nulstille",
+  "widthEnterHint": "Tryk på Enter for at nulstille"
 }

@@ -100,5 +100,6 @@
   "resizeSidebar": "Redimensionează bara laterală",
   "widthAutomatic": "Automat",
   "widthCardDefault": "Valoarea implicită a cardului",
-  "widthResetHint": "Dublu clic pentru resetare"
+  "widthResetHint": "Dublu clic pentru resetare",
+  "widthEnterHint": "Apasă Enter pentru resetare"
 }

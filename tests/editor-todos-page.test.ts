@@ -244,8 +244,8 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'Secondary Text',
       'Depends on Density',
     ]);
-    await changeField(editor, 'card:todos.sidebar_width', 340);
-    expect(lastConfig(editor)?.todos).toEqual({ sidebar_width: 340 });
+    await changeField(editor, 'card:todos.sidebar_width', 180);
+    expect(lastConfig(editor)?.todos).toEqual({ sidebar_width: 180 });
     await pressReset(editor, 'card:todos.sidebar_width');
     expect(lastConfig(editor)).not.toHaveProperty('todos');
     await changeField(editor, 'card:todos.sidebar_density', 'compact');

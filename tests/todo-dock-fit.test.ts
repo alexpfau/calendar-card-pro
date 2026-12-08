@@ -19,7 +19,6 @@ import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { HOLD_MS } from '../src/todos/drag';
-import { DOUBLE_TAP_MS } from '../src/todos/resize';
 import { todoStyles } from '../src/todos/styles';
 import { readSidebarWidth } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
@@ -182,23 +181,15 @@ describe('the sidebar width', () => {
     expect(displayedWidth(card)).toBe('421px');
     expect(readSidebarWidth(key)).toBe(421);
     expect(separator.hasAttribute('data-custom')).toBe(true);
-    // The edge drags; only the tick a width set by hand draws resets it.
+    expect(separator.querySelector('.todo-resize-tick')).toBeNull();
     pointer('pointerdown', 420);
-    pointer('pointerup', 420);
+    pointer('pointerup', 421);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('421px');
     separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle([card]);
     expect(displayedWidth(card)).toBe('421px');
-    // Pressed on the tick, though capture hands its double-click to the separator.
-    const tick = separator.querySelector('.todo-resize-tick')!;
-    tick.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        clientX: 420,
-        pointerId: 8,
-        pointerType: 'mouse',
-        button: 0,
-        bubbles: true,
-      }),
-    );
+    pointer('pointerdown', 420);
     pointer('pointerup', 420);
     separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle([card]);
@@ -218,7 +209,11 @@ describe('the sidebar width', () => {
     vi.advanceTimersByTime(400);
     expect(readSidebarWidth(key)).toBe(349);
     await resizeKey(card, 'Home');
-    expect(displayedWidth(card)).toBe('256px');
+    expect(displayedWidth(card)).toBe('180px');
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('228px');
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('276px');
     await resizeKey(card, 'ArrowLeft', true);
     expect(displayedWidth(card)).toBe('301px');
     expect(divider(card)!.hasAttribute('data-custom')).toBe(false);
@@ -228,6 +223,20 @@ describe('the sidebar width', () => {
     expect(displayedWidth(card)).toBe('301px');
     vi.advanceTimersByTime(400);
     expect(readSidebarWidth(key)).toBeUndefined();
+  });
+
+  it('can narrow from Automatic at 760 px and restores that same 256 px default', async () => {
+    const card = await mount(WIDTH_CARD, home());
+    await widen([card], 760);
+    expect(displayedWidth(card)).toBe('256px');
+    await resizeKey(card, 'Home');
+    expect(displayedWidth(card)).toBe('180px');
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')?.hasAttribute('data-narrow')).toBe(true);
+    await resizeKey(card, 'Enter');
+    expect(displayedWidth(card)).toBe('256px');
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')?.hasAttribute('data-narrow')).toBe(
+      false,
+    );
   });
 
   it('leaves modified browser shortcuts alone when the divider has focus', async () => {
@@ -399,7 +408,7 @@ describe('the sidebar’s own edge', () => {
   const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
   const key = () => JSON.stringify([location.pathname, configFingerprint(config)]);
 
-  it('sits on the sidebar’s edge in both reading directions, with the tick in the gap', () => {
+  it('sits on the sidebar’s edge in both reading directions', () => {
     const rules = declarations(todoStyles(css).cssText).filter((decl) =>
       decl.selectors.some((selector) => /\.todo-resize(-tick)?\b/.test(selector)),
     );
@@ -429,11 +438,6 @@ describe('the sidebar’s own edge', () => {
       value('.todo-resize', '--todo-resize-inside', '@media (any-pointer: coarse)'),
       value('.todo-resize', '--todo-resize-outside', '@media (any-pointer: coarse)'),
     ]).toEqual(['6px', 'var(--todo-resize-gap)']);
-    // The tick keeps the gap's middle, where it was: the edge plus half the gap.
-    expect(value('.todo-resize-tick', 'inset-inline-start')).toBe(
-      'calc( var(--todo-resize-inside) + (var(--todo-resize-gap) - var(--todo-resize-tick-target)) / 2 )',
-    );
-    expect(value('.todo-resize-tick', 'inline-size')).toBe('var(--todo-resize-tick-target)');
     // The mouse's grip, and the keyboard's ring, sit 4px either side of the edge for any pointer.
     expect(value('.todo-resize-grip', 'inset-inline-start')).toBe(
       'calc(var(--todo-resize-inside) - 4px)',
@@ -550,78 +554,58 @@ describe('the sidebar’s own edge', () => {
     expect(readSidebarWidth(key())).toBeUndefined();
   });
 
-  it('resets from the tick on a double-tap, and only there', async () => {
+  it('does not reset on a double-tap, but shows the way back when the hold takes', async () => {
     const card = await mount(config, home());
     await widen([card], 1040);
     await resizeKey(card, 'End');
     expect(displayedWidth(card)).toBe('440px');
     const separator = divider(card)!;
-    const tick = () => separator.querySelector('.todo-resize-tick')!;
-    const tap = (target: Element) => {
-      press(target, 'pointerdown', 300);
+    const tap = () => {
+      press(separator, 'pointerdown', 300);
       vi.advanceTimersByTime(80);
-      press(target, 'pointerup', 300);
+      press(separator, 'pointerup', 300);
     };
-    // Two taps on the edge.
-    tap(separator);
+    tap();
     vi.advanceTimersByTime(100);
-    tap(separator);
+    tap();
+    separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle([card]);
     expect(displayedWidth(card)).toBe('440px');
-    // Two taps on the tick too far apart.
-    tap(tick());
-    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
-    tap(tick());
-    await settle([card]);
-    expect(displayedWidth(card)).toBe('440px');
-    // A double-tap. Its last tap's click, which lands on whatever the narrower sidebar uncovers,
-    // goes nowhere.
-    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
-    tap(tick());
-    vi.advanceTimersByTime(150);
-    tap(tick());
+    press(separator, 'pointerdown', 300);
+    expect(separator.classList.contains('touch')).toBe(false);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(separator.classList.contains('touch')).toBe(true);
+    expect(separator.querySelector('.todo-resize-arrow')?.textContent).toBe('←');
+    expect(separator.querySelector('.todo-resize-touch-hint')?.textContent).toContain(
+      'Card default',
+    );
+    press(separator, 'pointerup', 162);
     await settle([card]);
     expect(displayedWidth(card)).toBe('301px');
-    const haCard = card.shadowRoot!.querySelector('ha-card')!;
-    let clicked = 0;
-    haCard.addEventListener('click', () => clicked++);
-    const leaked = new MouseEvent('click', {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      detail: 1,
-    });
-    haCard.dispatchEvent(leaked);
-    expect([clicked, leaked.defaultPrevented]).toEqual([0, true]);
-    haCard.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
-    expect(clicked).toBe(1);
     expect(separator.hasAttribute('data-custom')).toBe(false);
-    expect(separator.querySelector('.todo-resize-tick')).toBeNull();
-    vi.advanceTimersByTime(400);
     expect(readSidebarWidth(key())).toBeUndefined();
   });
 
-  it('only resets from the tick: a hold or a mouse drag there resizes nothing', async () => {
+  it('offers the mouse reset hint only after resting on the grip and removes it on leaving', async () => {
     const card = await mount(config, home());
     await widen([card], 1040);
     await resizeKey(card, 'End');
     const separator = divider(card)!;
-    const tick = separator.querySelector('.todo-resize-tick')!;
-    press(tick, 'pointerdown', 300);
-    expect(separator.classList.contains('holding')).toBe(false);
-    vi.advanceTimersByTime(HOLD_MS * 2);
-    press(tick, 'pointermove', 250);
-    await step(card);
-    press(tick, 'pointerup', 250);
-    await settle([card]);
-    expect(separator.classList.contains('resizing')).toBe(false);
-    expect(displayedWidth(card)).toBe('440px');
-    expect(press(tick, 'pointerdown', 300, { pointerType: 'mouse' })).toBe(false);
-    press(separator, 'pointermove', 250, { pointerType: 'mouse' });
-    await step(card);
-    press(separator, 'pointerup', 250, { pointerType: 'mouse' });
-    await settle([card]);
-    expect(displayedWidth(card)).toBe('440px');
+    const grip = separator.querySelector('.todo-resize-grip')!;
+    const inspecting = () => separator.classList.contains('inspect');
+    grip.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    vi.advanceTimersByTime(350);
+    expect(inspecting()).toBe(false);
+    grip.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    vi.advanceTimersByTime(349);
+    expect(inspecting()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(inspecting()).toBe(true);
+    expect(separator.querySelector('.todo-resize-mouse-hint')?.textContent).toContain(
+      'Double-click',
+    );
+    grip.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    expect(inspecting()).toBe(false);
   });
 
   it('gives a mouse only the grip where a finger’s strip is wider', async () => {
@@ -640,7 +624,7 @@ describe('the sidebar’s own edge', () => {
     press(separator, 'pointerup', 315, { pointerType: 'mouse' });
     press(separator, 'pointerdown', 301, { pointerType: 'mouse' });
     expect(reached).toBe(1);
-    expect(separator.classList.contains('resizing')).toBe(true);
+    expect(separator.classList.contains('resizing')).toBe(false);
     press(separator, 'pointerup', 341, { pointerType: 'mouse' });
     await settle([card]);
     expect(displayedWidth(card)).toBe('341px');
@@ -729,16 +713,15 @@ describe('the sidebar’s own edge', () => {
     expect([scroller.scrollTop, gap.defaultPrevented]).toEqual([40, false]);
   });
 
-  it('keeps the keyboard on the separator, the tick aside', async () => {
+  it('keeps the keyboard on the separator and describes the Enter shortcut', async () => {
     const card = await mount(config, home());
     await widen([card], 1040);
     const separator = divider(card)!;
     expect(separator.getAttribute('tabindex')).toBe('0');
     await resizeKey(card, 'ArrowRight', true);
     expect(displayedWidth(card)).toBe('349px');
-    const tick = separator.querySelector('.todo-resize-tick')!;
-    expect(tick.getAttribute('aria-hidden')).toBe('true');
-    expect(tick.hasAttribute('tabindex')).toBe(false);
+    const description = separator.getAttribute('aria-describedby');
+    expect(separator.querySelector(`#${description}`)?.textContent).toBe('Enter to reset');
     await resizeKey(card, 'Enter');
     expect(displayedWidth(card)).toBe('301px');
   });

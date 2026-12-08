@@ -286,13 +286,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The separator straddles the sidebar's own edge, which a pointer drags and the cursor alone
        marks. Its grip is the mouse's, 4px each side of the edge; where a finger may press, the
        strip takes 6px of the sidebar's empty padding and the whole gap, short of its rows and of
-       the calendar's first column. A width set by hand draws a tick at the gap's middle, its own
-       target, which only resets. */
+       the calendar's first column. */
     .todo-resize {
       --todo-resize-gap: 16px;
       --todo-resize-inside: 4px;
       --todo-resize-outside: 4px;
-      --todo-resize-tick-target: 8px;
       position: absolute;
       inset-block: 0;
       inset-inline-start: calc(var(--todo-separator-offset) - var(--todo-resize-inside));
@@ -313,7 +311,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-resize {
         --todo-resize-inside: 6px;
         --todo-resize-outside: var(--todo-resize-gap);
-        --todo-resize-tick-target: var(--todo-resize-gap);
       }
     }
 
@@ -367,34 +364,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: -2px;
     }
 
-    .todo-resize-tick {
-      position: absolute;
-      inset-block: 0;
-      inset-inline-start: calc(
-        var(--todo-resize-inside) + (var(--todo-resize-gap) - var(--todo-resize-tick-target)) / 2
-      );
-      inline-size: var(--todo-resize-tick-target);
-      block-size: 44px;
-      max-block-size: 100%;
-      margin-block: auto;
-      display: grid;
-      place-items: center;
-      cursor: default;
-    }
-
-    .todo-resize-tick::before {
-      content: '';
-      inline-size: 2px;
-      block-size: 34px;
-      max-block-size: 100%;
-      border-radius: 2px;
-      background: var(--divider-color, var(--secondary-text-color));
-    }
-
-    .todo-resize.resizing > .todo-resize-tick {
-      visibility: hidden;
-    }
-
     .todo-resize-label {
       position: absolute;
       inset-block-start: 5.5rem;
@@ -414,13 +383,26 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-label,
-    .todo-resize.resizing > .todo-resize-label {
+    .todo-resize.resizing > .todo-resize-label,
+    .todo-resize[data-custom].inspect > .todo-resize-label {
       display: block;
     }
 
-    /* A double-click is a mouse's; a finger resets with a double-tap on the tick. */
-    .todo-resize.touch .todo-resize-hint {
+    .todo-resize-key-hint,
+    .todo-resize-touch-hint,
+    .todo-resize:focus-visible:not(.pointer-focus) .todo-resize-mouse-hint,
+    .todo-resize.resizing .todo-resize-mouse-hint {
       display: none;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) .todo-resize-key-hint,
+    .todo-resize.touch .todo-resize-touch-hint {
+      display: inline;
+    }
+
+    .todo-resize-arrow {
+      display: inline-block;
+      transform: scaleX(var(--todo-resize-direction, 1));
     }
 
     /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
@@ -2593,6 +2575,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
+    .todo-sidebar[data-narrow] .todo-sb-mode {
+      --todo-sb-tab-inset: 6px;
+      gap: 4px;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-segment {
+      padding-inline: 2px;
+    }
+
     .todo-sb-segment[aria-pressed='true'] {
       color: var(--primary-text-color);
       text-decoration: underline solid var(--todo-chosen-ink) 2px;
@@ -2774,6 +2765,36 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 0 1 auto;
     }
 
+    /* At hand-set narrow widths, keep the name out of the counts' and Add's row. Size the
+       probe for a full two-line name so the sidebar's fill leaves room for the wrapped headings. */
+    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] {
+      position: relative;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] > .todo-sb-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(var(--todo-sb-head), auto);
+      row-gap: 2px;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-measure .todo-sb-head[data-list-head] .todo-route {
+      min-block-size: max(var(--todo-sb-head), 2.4em);
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-list-name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.2;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-can-add] .todo-counts {
+      margin-inline-end: calc(var(--todo-sb-head) + 4px);
+    }
+
     /* A list header's counts, the sidebar's and the board's: plain text at its inline end, right
        before its +, opening nothing of their own; the overdue count in its ink, the total in the
        secondary. */
@@ -2876,6 +2897,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inline-size: var(--todo-sb-head);
       block-size: auto;
       min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      > .todo-sb-head
+      > .todo-add-to {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block-end: 0;
+      block-size: var(--todo-sb-head);
     }
 
     .todo-sb-head .todo-add-to::before {

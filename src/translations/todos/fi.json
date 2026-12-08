@@ -96,5 +96,6 @@
   "resizeSidebar": "Muuta sivupalkin leveyttä",
   "widthAutomatic": "Automaattinen",
   "widthCardDefault": "Kortin oletus",
-  "widthResetHint": "Palauta kaksoisnapsauttamalla"
+  "widthResetHint": "Palauta kaksoisnapsauttamalla",
+  "widthEnterHint": "Palauta painamalla Enteriä"
 }

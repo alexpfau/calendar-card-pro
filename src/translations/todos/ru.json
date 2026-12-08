@@ -104,5 +104,6 @@
   "resizeSidebar": "Изменить ширину боковой панели",
   "widthAutomatic": "Автоматически",
   "widthCardDefault": "Ширина по умолчанию для карточки",
-  "widthResetHint": "Дважды щёлкните для сброса"
+  "widthResetHint": "Дважды щёлкните для сброса",
+  "widthEnterHint": "Нажмите Enter для сброса"
 }

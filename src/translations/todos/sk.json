@@ -100,5 +100,6 @@
   "resizeSidebar": "Zmeniť šírku bočného panela",
   "widthAutomatic": "Automaticky",
   "widthCardDefault": "Predvolená šírka karty",
-  "widthResetHint": "Dvojitým kliknutím obnovíte nastavenie"
+  "widthResetHint": "Dvojitým kliknutím obnovíte nastavenie",
+  "widthEnterHint": "Stlačením klávesu Enter obnovíte nastavenie"
 }

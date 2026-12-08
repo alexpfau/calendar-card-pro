@@ -1,5 +1,5 @@
 /** The accepted fixed widths, in CSS pixels. */
-export const SIDEBAR_MIN_WIDTH = 256;
+export const SIDEBAR_MIN_WIDTH = 180;
 export const SIDEBAR_MAX_WIDTH = 440;
 
 /** Reads a fixed width from YAML; a missing or malformed value leaves it automatic. */

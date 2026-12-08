@@ -104,5 +104,6 @@
   "resizeSidebar": "Змінити ширину бічної панелі",
   "widthAutomatic": "Автоматично",
   "widthCardDefault": "Типова ширина картки",
-  "widthResetHint": "Двічі клацніть, щоб скинути"
+  "widthResetHint": "Двічі клацніть, щоб скинути",
+  "widthEnterHint": "Натисніть Enter, щоб скинути"
 }

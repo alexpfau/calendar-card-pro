@@ -301,7 +301,7 @@ export const DOCK_HYSTERESIS = 4;
 
 /** The sidebar's width and the gap after it, at a card width (spec §6.2). */
 export function sidebarWidth(cardPx: number): number {
-  return Math.min(320, Math.max(SIDEBAR_MIN_WIDTH, Math.floor(0.29 * cardPx)));
+  return Math.min(320, Math.max(256, Math.floor(0.29 * cardPx)));
 }
 
 /**

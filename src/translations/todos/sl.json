@@ -104,5 +104,6 @@
   "resizeSidebar": "Spremeni širino stranske vrstice",
   "widthAutomatic": "Samodejno",
   "widthCardDefault": "Privzeta širina kartice",
-  "widthResetHint": "Dvoklikni za ponastavitev"
+  "widthResetHint": "Dvoklikni za ponastavitev",
+  "widthEnterHint": "Pritisni Enter za ponastavitev"
 }

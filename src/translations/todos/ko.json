@@ -92,5 +92,6 @@
   "resizeSidebar": "사이드바 너비 조절",
   "widthAutomatic": "자동",
   "widthCardDefault": "카드 기본값",
-  "widthResetHint": "두 번 클릭하여 초기화"
+  "widthResetHint": "두 번 클릭하여 초기화",
+  "widthEnterHint": "Enter 키를 눌러 초기화"
 }

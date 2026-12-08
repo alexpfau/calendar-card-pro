@@ -96,5 +96,6 @@
   "resizeSidebar": "Αλλαγή πλάτους πλαϊνής γραμμής",
   "widthAutomatic": "Αυτόματα",
   "widthCardDefault": "Προεπιλογή κάρτας",
-  "widthResetHint": "Κάντε διπλό κλικ για επαναφορά"
+  "widthResetHint": "Κάντε διπλό κλικ για επαναφορά",
+  "widthEnterHint": "Πατήστε Enter για επαναφορά"
 }

@@ -96,5 +96,6 @@
   "resizeSidebar": "Resize sidebar",
   "widthAutomatic": "Automatic",
   "widthCardDefault": "Card default",
-  "widthResetHint": "Double-click to reset"
+  "widthResetHint": "Double-click to reset",
+  "widthEnterHint": "Enter to reset"
 }

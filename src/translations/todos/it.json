@@ -96,5 +96,6 @@
   "resizeSidebar": "Ridimensiona la barra laterale",
   "widthAutomatic": "Automatico",
   "widthCardDefault": "Valore predefinito della scheda",
-  "widthResetHint": "Fai doppio clic per ripristinare"
+  "widthResetHint": "Fai doppio clic per ripristinare",
+  "widthEnterHint": "Premi Invio per ripristinare"
 }

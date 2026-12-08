@@ -96,5 +96,6 @@
   "resizeSidebar": "Muuda külgriba laiust",
   "widthAutomatic": "Automaatne",
   "widthCardDefault": "Kaardi vaikeväärtus",
-  "widthResetHint": "Lähtestamiseks tee topeltklõps"
+  "widthResetHint": "Lähtestamiseks tee topeltklõps",
+  "widthEnterHint": "Lähtestamiseks vajuta Enterit"
 }

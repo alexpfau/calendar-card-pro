@@ -96,5 +96,6 @@
   "resizeSidebar": "Oldalsáv átméretezése",
   "widthAutomatic": "Automatikus",
   "widthCardDefault": "A kártya alapértéke",
-  "widthResetHint": "Visszaállítás dupla kattintással"
+  "widthResetHint": "Visszaállítás dupla kattintással",
+  "widthEnterHint": "Visszaállítás az Enter billentyűvel"
 }

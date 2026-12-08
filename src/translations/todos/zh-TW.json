@@ -92,5 +92,6 @@
   "resizeSidebar": "調整側邊欄寬度",
   "widthAutomatic": "自動",
   "widthCardDefault": "卡片預設值",
-  "widthResetHint": "點兩下重設"
+  "widthResetHint": "點兩下重設",
+  "widthEnterHint": "按 Enter 鍵重設"
 }
