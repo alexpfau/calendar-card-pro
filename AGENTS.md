@@ -136,16 +136,17 @@ language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a
 holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
 hold.
 
-**Why two builds and not one build with code-splitting.** Rollup, given one entry and a
+**Why three builds and not one build with code-splitting.** Rollup, given one entry and a
 dynamic `import()`, puts the modules the card and editor share into a chunk that the
 editor imports _back from the card_. That is the one thing which cannot work here: the
 import would read `./calendar-card-pro.js` while HACS had loaded that very file as
 `./calendar-card-pro.js?hacstag=…`, and a browser treats those as two different modules.
 The card evaluates twice, the second `customElements.define` throws, and the editor is
-dead — possibly the card too. Two entries remove the trap at its root rather than working
+dead — possibly the card too. Three entries remove the trap at its root rather than working
 around it: no emitted file imports another at all, so there is nothing for the query to
-be dropped from. The card names the editor through a URL it computes at runtime
-(`src/utils/editor-url.ts`), which is invisible to both module graphs.
+be dropped from. The card names the editor and `todos.js` through URLs it computes at runtime
+(`src/utils/editor-url.ts`, `src/utils/todos-loader.ts`), which are invisible to the module
+graphs.
 
 The cost is that the shared modules are **duplicated into the editor** — measured at
 +16.8 KB gzip, paid only by people who open it. Two things make that acceptable rather
@@ -228,7 +229,7 @@ removes anything in `dist/` it will not itself write — not the whole directory
 the watcher rebuilds only the config whose inputs moved and a wipe would delete the editor
 on every card-only edit. What it is guarding against is the _other_ variant's output: dev
 and production files have different names, so without it a `npm run build` after a
-`npm run dev` would leave the dev pair behind for `release.yml`'s `dist/*.js` glob to
+`npm run dev` would leave the dev files behind for `release.yml`'s `dist/*.js` glob to
 publish.
 
 There **is** a test suite — Vitest with happy-dom, in `tests/`. It does not aim at coverage;
@@ -1356,9 +1357,9 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    review that you cannot give yourself, so this needs `gh pr merge <n> --merge --admin`.
 
    **This merge is also the docs deploy.** The moment it lands, the site and the README
-   advertise the new version and — since the two-file split — tell manual installers to
-   download both files and their language "from the latest release", while `releases/latest` still resolves
-   to the _previous_ release, which carries only one of them. Steps 4–7 are therefore one
+   advertise the new version and — since the split into multiple files — tell manual installers to
+   download the new release's files "from the latest release", while `releases/latest` still resolves
+   to the _previous_ release, which may not carry every file the docs now name. Steps 4–7 are therefore one
    operation rather than a merge now and a publish when convenient: the gap between them
    is a window in which the published install instructions describe a release that does
    not exist yet.
@@ -1372,8 +1373,9 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    passes the tag/`package.json` check — would otherwise have produced a complete,
    publishable draft release built from code that never went through the release PR.
 7. `.github/workflows/release.yml` builds and creates a **draft** GitHub release. It
-   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, `editor.js`, every
-   `editor-<code>.js` and `todos.js`, a set `check:bundle` has already asserted. Publish it manually.
+   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, every
+   `calendar-card-pro-<code>.js`, `editor.js`, every `editor-<code>.js` and `todos.js`, a set
+   `check:bundle` has already asserted. Publish it manually.
 8. **Answer the issues the release resolved.** The merge to `main` closes whichever ones a
    commit message named with a closing keyword, and leaves every other one open — see
    _Branch model_. So part of this now happens for you, silently, and the part that
@@ -1514,8 +1516,8 @@ in `custom_components/hacs/repositories/base.py` saves each downloaded file — 
 included — through `async_save_file` in `custom_components/hacs/base.py`, whose
 `# Create gz for .js files` branch gzips it at Python's default level 9. Home Assistant's
 `http` component serves static files through aiohttp's `FileResponse`, which picks a `.gz`
-sibling when the browser accepts gzip. So **HACS users get the compressed transfer for both
-files, automatically**, and always did. Manual installers get it only by creating the `.gz`
+sibling when the browser accepts gzip. So **HACS users get the compressed transfer for every
+file, automatically**, and always did. Manual installers get it only by creating the `.gz`
 files themselves, which `docs/guide/installation.md` explains; the zip's `.gz` siblings only
 ever helped them. This paragraph used to say the opposite — that HACS has no compression
 logic and its users never got a compressed transfer — and `installation.md` repeated it, both
@@ -1529,8 +1531,8 @@ between them.**
 
 - **One bundled file.** A single asset, so there is nothing to choose. Splitting the editor
   out is what took this card off this shape.
-- **Attach every chunk and absorb the cost.** This card's shape: the card, its editor, one
-  file per editor language, and the to-do file. Every HACS user downloads all of them, used or not, and nothing in
+- **Attach every chunk and absorb the cost.** This card's shape: the card, one file per card
+  language, its editor, one file per editor language, and the to-do file. Every HACS user downloads all of them, used or not, and nothing in
   `hacs.json` narrows that (see below), so the cost is simply paid. Splitting the languages
   out cost HACS nothing to speak of, because it stores the same bytes as before in more files;
   what it bought is the browser fetching one language rather than all of them.
@@ -1677,7 +1679,7 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
 - **A bump to anything that reaches `dist/` can fail `check:bundle`**: `lit`, `dayjs`,
   `@mdi/js`, and the bundler chain. The gate reconciles the sizes `docs/guide/installation.md`
   quotes against the build, within 5% so that parallel branches rarely touch them, so correct
-  the figure in the Dependabot PR rather than loosening the gate. It also fails on a regular expression lookbehind in either file, which Safari before
+  the figure in the Dependabot PR rather than loosening the gate. It also fails on a regular expression lookbehind in any emitted file, which Safari before
   16.4 cannot parse; a pattern built at runtime is read only in its fixed parts, and the success
   line says how many were. `tests/regex-lookbehind.test.ts` keeps `src/` free of them, so one
   there came in with the bump. The same holds for syntax: each file must parse as ES2022 (acorn)
@@ -2776,14 +2778,14 @@ nowhere near the backtick. Write property names bare in CSS comments.
 ## Reference
 
 - [`docs/architecture.md`](./docs/architecture.md) — the overview: module map, the view
-  split, the two-bundle build and a task map into the four pages beside it,
+  split, the three-bundle build and a task map into the four pages beside it,
   [`architecture-data.md`](./docs/architecture-data.md) (loading and caching),
   [`architecture-rendering.md`](./docs/architecture-rendering.md) (rendering and views),
   [`architecture-interaction.md`](./docs/architecture-interaction.md) (gestures, actions and
   event writes) and [`architecture-toolbar.md`](./docs/architecture-toolbar.md) (toolbar and
   navigation). Read before making structural changes. The overview's _Four Views, One
   Agenda_ and _One Card, Its Editor & Its Languages_ sections are the current description of the view split
-  and the two-bundle build.
+  and the three-bundle build.
 - [`docs/features/column-view.md`](./docs/features/column-view.md) — what column view does,
   which options it overrides per view, and which it deliberately ignores. Read before
   touching the rendering pipeline, the view dispatch, or any view-dependent config key.
