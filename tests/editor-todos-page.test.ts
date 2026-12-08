@@ -218,6 +218,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await goPage(editor, 'todos');
     const fields = drawn(group(editor, 'heading.todos_text_spacing'));
     expect(fields).toEqual([
+      'card:todos.sidebar_width',
       'card:todos.sidebar_density',
       'card:todos.sidebar_list_name_font_size',
       'card:todos.sidebar_list_name_color',
@@ -233,6 +234,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
         .shadowRoot!.querySelector(`[data-setting="${id}"] .setting-value`)
         ?.textContent?.trim();
     expect(fields.map(folded)).toEqual([
+      'Automatic',
       'Default',
       'Depends on Density',
       "Each List's Color",
@@ -242,6 +244,10 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'Secondary Text',
       'Depends on Density',
     ]);
+    await changeField(editor, 'card:todos.sidebar_width', 340);
+    expect(lastConfig(editor)?.todos).toEqual({ sidebar_width: 340 });
+    await pressReset(editor, 'card:todos.sidebar_width');
+    expect(lastConfig(editor)).not.toHaveProperty('todos');
     await changeField(editor, 'card:todos.sidebar_density', 'compact');
     await changeField(editor, 'card:todos.sidebar_list_name_font_size', '1.1em');
     await changeField(editor, 'card:todos.sidebar_todo_color', 'var(--primary-color)');
@@ -354,6 +360,7 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_row_height: Row Height. Appears once the card has a calendar.',
     ]);
     expect(drawn(group(editor, 'heading.todos_text_spacing'))).toEqual([
+      'card:todos.sidebar_width',
       'card:todos.sidebar_density',
       'card:todos.sidebar_list_name_font_size',
       'card:todos.sidebar_list_name_color',

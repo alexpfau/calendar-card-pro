@@ -149,6 +149,7 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
  */
 export interface TodoStructure {
   sidebar?: TemplateResult;
+  sidebarSeparator?: TemplateResult;
   /**
    * The To-dos view, handed the toolbar's heading row to draw over its pane, as the dock draws it
    * over the calendar (spec §7.2); undefined where the toolbar draws no heading row.
@@ -392,7 +393,7 @@ export function renderMainCardStructure(
           ? html`<div class="todo-view" style=${viewType}>${todo.view(rows?.[1])}</div>`
           : todo.sidebar
             ? html`<div class="todo-dock">
-                ${todo.sidebar}
+                ${todo.sidebar} ${todo.sidebarSeparator ?? nothing}
                 <div class="todo-calendar">${rows?.[1] ?? nothing}${calendar}</div>
               </div>`
             : calendar

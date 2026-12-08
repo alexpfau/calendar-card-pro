@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} wiederholt die Aufgabe danach möglicherweise nicht mehr.",
   "reorderPosition": "{title}, Position {position} von {total}.",
   "reorderKeys": "Pfeiltasten verschieben sie, Leertaste legt sie ab, Esc legt sie zurück.",
-  "reorderPutBack": "{title} zurückgelegt, Position {position} von {total}."
+  "reorderPutBack": "{title} zurückgelegt, Position {position} von {total}.",
+  "resizeSidebar": "Breite der Seitenleiste ändern",
+  "widthAutomatic": "Automatisch",
+  "widthCardDefault": "Kartenvorgabe",
+  "widthResetHint": "Zum Zurücksetzen doppelklicken"
 }

@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} kan slutte å gjenta gjøremålet.",
   "reorderPosition": "{title}, plassering {position} av {total}.",
   "reorderKeys": "Piltastene flytter gjøremålet, mellomrom slipper det, Escape legger det tilbake.",
-  "reorderPutBack": "{title} lagt tilbake, plassering {position} av {total}."
+  "reorderPutBack": "{title} lagt tilbake, plassering {position} av {total}.",
+  "resizeSidebar": "Endre bredden på sidepanelet",
+  "widthAutomatic": "Automatisk",
+  "widthCardDefault": "Kortets standard",
+  "widthResetHint": "Dobbeltklikk for å tilbakestille"
 }

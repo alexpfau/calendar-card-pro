@@ -2198,7 +2198,7 @@ export function createView(
     },
     canAdd: () => session.shown().lists.some((list) => list.can.add),
 
-    render(heading?: TemplateResult): TemplateResult {
+    render(heading?: TemplateResult, separator?: TemplateResult): TemplateResult {
       visibleClears.clear();
       // Focus on Remove Completed Items, its fold, a Clear or a confirmation, may lose what holds it
       // in this draw: a list empties or leaves the page, or the to-dos stop having times.
@@ -2345,6 +2345,7 @@ export function createView(
               </nav>`
             : nothing
         }
+        ${two ? (separator ?? nothing) : nothing}
         <section class="todo-pane" aria-labelledby="todo-pane-title">
           ${heading ?? nothing}
           <div class="todo-pane-title" ?inert=${host.inert()}>

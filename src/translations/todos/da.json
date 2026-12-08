@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} holder muligvis op med at gentage opgaven.",
   "reorderPosition": "{title}, placering {position} af {total}.",
   "reorderKeys": "Piletasterne flytter den, Mellemrum slipper den, Escape lægger den tilbage.",
-  "reorderPutBack": "{title} lagt tilbage, placering {position} af {total}."
+  "reorderPutBack": "{title} lagt tilbage, placering {position} af {total}.",
+  "resizeSidebar": "Tilpas sidepanelets bredde",
+  "widthAutomatic": "Automatisk",
+  "widthCardDefault": "Kortets standard",
+  "widthResetHint": "Dobbeltklik for at nulstille"
 }

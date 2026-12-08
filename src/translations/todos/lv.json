@@ -96,5 +96,9 @@
   "mayStopRepeating": "Saraksts „{list}“ var pārstāt atkārtot šo uzdevumu.",
   "reorderPosition": "{title}, pozīcija {position} no {total}.",
   "reorderKeys": "Bultiņas pārvieto uzdevumu, atstarpe to novieto, Escape to atliek atpakaļ.",
-  "reorderPutBack": "{title} atlikts atpakaļ, pozīcija {position} no {total}."
+  "reorderPutBack": "{title} atlikts atpakaļ, pozīcija {position} no {total}.",
+  "resizeSidebar": "Mainīt sānjoslas platumu",
+  "widthAutomatic": "Automātiski",
+  "widthCardDefault": "Kartītes noklusējums",
+  "widthResetHint": "Veiciet dubultklikšķi, lai atiestatītu"
 }

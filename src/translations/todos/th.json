@@ -88,5 +88,9 @@
   "mayStopRepeating": "{list} อาจหยุดทำซ้ำสิ่งที่ต้องทำนี้",
   "reorderPosition": "{title} ตำแหน่งที่ {position} จาก {total}",
   "reorderKeys": "ปุ่มลูกศรใช้ย้าย ปุ่ม Space ใช้วาง ปุ่ม Escape ใช้วางกลับที่เดิม",
-  "reorderPutBack": "วาง {title} กลับที่เดิมแล้ว ตำแหน่งที่ {position} จาก {total}"
+  "reorderPutBack": "วาง {title} กลับที่เดิมแล้ว ตำแหน่งที่ {position} จาก {total}",
+  "resizeSidebar": "ปรับความกว้างแถบด้านข้าง",
+  "widthAutomatic": "อัตโนมัติ",
+  "widthCardDefault": "ค่าเริ่มต้นของการ์ด",
+  "widthResetHint": "ดับเบิลคลิกเพื่อรีเซ็ต"
 }

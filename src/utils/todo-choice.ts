@@ -13,9 +13,11 @@
  */
 
 import { type ChoiceStorage, deviceStorage } from './view-choice';
+import { fixedSidebarWidth } from '../todos/sidebar-width';
 
 /** The key, shared by every card with lists on every dashboard of this device. */
 export const TODO_CHOICE_STORAGE_KEY = 'calendar_card_pro_todo_choice';
+const WIDTH_STORAGE_KEY = 'calendar_card_pro_sidebar_width';
 
 /** Most entries kept, the oldest going first. */
 export const MAX_TODO_CHOICES = 50;
@@ -54,9 +56,9 @@ type Entries = Record<string, Record<string, unknown> & { at: number }>;
  * Every stored entry as written, an empty map where there is no key, and `undefined` where the
  * key holds what this build cannot parse, or storage cannot be read.
  */
-function readEntries(storage: ChoiceStorage | null): Entries | undefined {
+function readEntries(storage: ChoiceStorage | null, storageKey: string): Entries | undefined {
   try {
-    const text = storage?.getItem(TODO_CHOICE_STORAGE_KEY);
+    const text = storage?.getItem(storageKey);
     if (text === null) return {};
     const parsed = JSON.parse(text!) as { version?: unknown; choices?: unknown };
     return parsed.version === 1 && typeof parsed.choices === 'object' && parsed.choices
@@ -80,7 +82,7 @@ export function readTodoChoice(
   storage: ChoiceStorage | null = deviceStorage(),
   members: ChoiceMembers = EAGER,
 ): TodoChoice {
-  const entry = readEntries(storage)?.[fingerprint] ?? {};
+  const entry = readEntries(storage, TODO_CHOICE_STORAGE_KEY)?.[fingerprint] ?? {};
   return Object.fromEntries(
     Object.entries(entry).filter(([key, value]) => members[key as keyof TodoChoice]?.(value)),
   ) as TodoChoice;
@@ -103,7 +105,32 @@ export function writeTodoChoice(
   storage: ChoiceStorage | null = deviceStorage(),
   now: number = Date.now(),
 ): boolean {
-  const entries = readEntries(storage);
+  return writeChoice(fingerprint, patch, storage, now, TODO_CHOICE_STORAGE_KEY);
+}
+
+/** Reads a width separately so its view scope and retention do not change other choices. */
+export function readSidebarWidth(key: string, storage = deviceStorage()): number | undefined {
+  const width = readEntries(storage, WIDTH_STORAGE_KEY)?.[key]?.sidebarWidth;
+  return typeof width === 'number' && fixedSidebarWidth(width) === width ? width : undefined;
+}
+
+/** Stores or forgets the width for one combination of view and card configuration. */
+export function writeSidebarWidth(
+  key: string,
+  width: number | undefined,
+  storage = deviceStorage(),
+): boolean {
+  return writeChoice(key, { sidebarWidth: width }, storage, Date.now(), WIDTH_STORAGE_KEY);
+}
+
+function writeChoice(
+  fingerprint: string,
+  patch: object | null,
+  storage: ChoiceStorage | null,
+  now: number,
+  storageKey: string,
+): boolean {
+  const entries = readEntries(storage, storageKey);
   if (!entries || !storage) return false;
   const entry: Record<string, unknown> = { ...entries[fingerprint], ...patch, at: now };
   for (const key of Object.keys(entry)) if (entry[key] === undefined) delete entry[key];
@@ -113,10 +140,10 @@ export function writeTodoChoice(
     .sort(([, a], [, b]) => b.at - a.at)
     .slice(0, MAX_TODO_CHOICES);
   try {
-    if (kept.length === 0) storage.removeItem(TODO_CHOICE_STORAGE_KEY);
+    if (kept.length === 0) storage.removeItem(storageKey);
     else {
       storage.setItem(
-        TODO_CHOICE_STORAGE_KEY,
+        storageKey,
         JSON.stringify({ version: 1, choices: Object.fromEntries(kept) }),
       );
     }

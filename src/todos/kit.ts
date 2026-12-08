@@ -16,6 +16,7 @@ import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
 import type { CompactBudget } from './project';
+import type { SidebarResize } from './resize';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
@@ -36,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 44;
+export const KIT_VERSION = 45;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -360,7 +361,7 @@ export interface TodoSurfaceHandle {
    * @param heading - The toolbar's heading row, the card's title, which the To-dos view draws
    * over its pane; the sidebar takes none
    */
-  render(heading?: TemplateResult): TemplateResult;
+  render(heading?: TemplateResult, separator?: TemplateResult): TemplateResult;
   /** After the card's every update: its measurements, observers and focus. */
   updated?(): void;
   /** Releases its leases, observers, timers and listeners. */
@@ -454,6 +455,8 @@ export interface TodoRuntime {
   strings(language: string): TodoStrings;
   /** The page's one store: every card's lists, their snapshots and the write coordinator. */
   readonly store: TodoStore;
+  /** The shared resize control for a card's dock and rail. */
+  sidebarResize?(host: TodoHost, change: SidebarResize['change']): SidebarResize;
   /** A surface for a host, from the landing that draws it; absent until then. */
   createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
   /** The counts the card's own controls show, from the landing that counts them. */

@@ -92,5 +92,9 @@
   "mayStopRepeating": "Es posible que {list} deje de repetirla.",
   "reorderPosition": "{title}, posición {position} de {total}.",
   "reorderKeys": "Las flechas la mueven, Espacio la suelta y Escape la devuelve a su sitio.",
-  "reorderPutBack": "{title} vuelve a su sitio, posición {position} de {total}."
+  "reorderPutBack": "{title} vuelve a su sitio, posición {position} de {total}.",
+  "resizeSidebar": "Cambiar el ancho de la barra lateral",
+  "widthAutomatic": "Automático",
+  "widthCardDefault": "Valor predeterminado de la tarjeta",
+  "widthResetHint": "Haz doble clic para restablecer"
 }

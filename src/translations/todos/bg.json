@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} може да спре да повтаря задачата.",
   "reorderPosition": "{title}, позиция {position} от {total}.",
   "reorderKeys": "Стрелките местят задачата, Интервал я пуска, Escape я връща на мястото ѝ.",
-  "reorderPutBack": "{title} е върната на мястото си, позиция {position} от {total}."
+  "reorderPutBack": "{title} е върната на мястото си, позиция {position} от {total}.",
+  "resizeSidebar": "Преоразмеряване на страничната лента",
+  "widthAutomatic": "Автоматично",
+  "widthCardDefault": "По подразбиране за картата",
+  "widthResetHint": "Щракнете двукратно за нулиране"
 }

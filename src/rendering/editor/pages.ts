@@ -855,6 +855,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // it styles as well as the sidebar.
         key: 'heading.todos_text_spacing',
         fields: [
+          ['card:todos.sidebar_width', A],
           ['card:todos.sidebar_density', A],
           ['card:todos.sidebar_list_name_font_size', A],
           ['card:todos.sidebar_list_name_color', A],

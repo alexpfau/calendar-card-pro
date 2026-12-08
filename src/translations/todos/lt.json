@@ -96,5 +96,9 @@
   "mayStopRepeating": "Sąrašas „{list}“ gali nustoti kartoti šią užduotį.",
   "reorderPosition": "{title}, padėtis {position} iš {total}.",
   "reorderKeys": "Rodyklės perkelia užduotį, tarpas ją paleidžia, Escape grąžina ją atgal.",
-  "reorderPutBack": "Užduotis „{title}“ grąžinta į vietą, padėtis {position} iš {total}."
+  "reorderPutBack": "Užduotis „{title}“ grąžinta į vietą, padėtis {position} iš {total}.",
+  "resizeSidebar": "Keisti šoninės juostos plotį",
+  "widthAutomatic": "Automatiškai",
+  "widthCardDefault": "Numatytoji kortelės reikšmė",
+  "widthResetHint": "Spustelėkite dukart, kad atkurtumėte"
 }

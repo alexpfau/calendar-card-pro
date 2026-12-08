@@ -100,5 +100,9 @@
   "mayStopRepeating": "Список «{list}» может перестать повторять эту задачу.",
   "reorderPosition": "{title}, позиция {position} из {total}.",
   "reorderKeys": "Стрелки перемещают задачу, Пробел отпускает её, Escape возвращает её на место.",
-  "reorderPutBack": "{title}: возвращено на место, позиция {position} из {total}."
+  "reorderPutBack": "{title}: возвращено на место, позиция {position} из {total}.",
+  "resizeSidebar": "Изменить ширину боковой панели",
+  "widthAutomatic": "Автоматически",
+  "widthCardDefault": "Ширина по умолчанию для карточки",
+  "widthResetHint": "Дважды щёлкните для сброса"
 }

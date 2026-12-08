@@ -665,6 +665,42 @@ describe('the full-size card of a card with lists', () => {
     expect(wide.shadowRoot!.querySelector('.todo-sidebar')).not.toBeNull();
   });
 
+  it('inherits the preferred sidebar width, clamps it to the Full Size frame, and keeps changes temporary', async () => {
+    const at = home();
+    const config = {
+      todo_lists: [CHORES],
+      view: 'list',
+      toolbar: { show: true },
+      todos: { sidebar_width: 305 },
+      overlay: { view: 'list' },
+    };
+    const card = await mount(config, at);
+    const width = (target: Card) =>
+      target.shadowRoot!.querySelector<HTMLElement>('.todo-sidebar')?.style.inlineSize;
+    const key = async (target: Card, name: string) => {
+      target
+        .shadowRoot!.querySelector('.todo-resize')!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+        );
+      await quiet(target);
+    };
+    await key(card, 'End');
+    expect(width(card)).toBe('440px');
+    const inner = await overlay(card, at, 760);
+    expect(width(inner)).toBe('320px');
+    inner.fitToWidth(1200);
+    await quiet(inner);
+    expect(width(inner)).toBe('440px');
+    await key(inner, 'Home');
+    expect(width(inner)).toBe('256px');
+    expect(width(card)).toBe('440px');
+    document.body.querySelector(OVERLAY_TAG)?.remove();
+    vi.advanceTimersByTime(400);
+    const restored = await mount(config, at);
+    expect(width(restored)).toBe('440px');
+  });
+
   it('docks beside its Grid with the days the calendar column fits, fewer than across it', async () => {
     const at = home();
     const days = (card: Card) => all(card.shadowRoot, '.grid-day-header').length;

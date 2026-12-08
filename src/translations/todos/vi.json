@@ -88,5 +88,9 @@
   "mayStopRepeating": "{list} có thể sẽ ngừng lặp lại việc cần làm này.",
   "reorderPosition": "{title}, vị trí {position} trên {total}.",
   "reorderKeys": "Phím mũi tên để di chuyển, phím cách để thả, Escape để đặt lại chỗ cũ.",
-  "reorderPutBack": "Đã đặt {title} về chỗ cũ, vị trí {position} trên {total}."
+  "reorderPutBack": "Đã đặt {title} về chỗ cũ, vị trí {position} trên {total}.",
+  "resizeSidebar": "Thay đổi chiều rộng thanh bên",
+  "widthAutomatic": "Tự động",
+  "widthCardDefault": "Mặc định của thẻ",
+  "widthResetHint": "Nhấp đúp để đặt lại"
 }

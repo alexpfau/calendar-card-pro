@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} risque de ne plus la répéter.",
   "reorderPosition": "{title}, position {position} sur {total}.",
   "reorderKeys": "Les flèches la déplacent, Espace la dépose, Échap la remet en place.",
-  "reorderPutBack": "{title} remise en place, position {position} sur {total}."
+  "reorderPutBack": "{title} remise en place, position {position} sur {total}.",
+  "resizeSidebar": "Redimensionner le panneau latéral",
+  "widthAutomatic": "Automatique",
+  "widthCardDefault": "Valeur par défaut de la carte",
+  "widthResetHint": "Double-cliquez pour réinitialiser"
 }

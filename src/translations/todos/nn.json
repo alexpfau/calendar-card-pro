@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} kan slutte å gjenta gjeremålet.",
   "reorderPosition": "{title}, plassering {position} av {total}.",
   "reorderKeys": "Piltastane flyttar gjeremålet, mellomrom slepper det, Escape legg det tilbake.",
-  "reorderPutBack": "{title} lagd tilbake, plassering {position} av {total}."
+  "reorderPutBack": "{title} lagd tilbake, plassering {position} av {total}.",
+  "resizeSidebar": "Endre breidda på sidepanelet",
+  "widthAutomatic": "Automatisk",
+  "widthCardDefault": "Standard for kortet",
+  "widthResetHint": "Dobbeltklikk for å nullstille"
 }

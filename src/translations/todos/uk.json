@@ -100,5 +100,9 @@
   "mayStopRepeating": "Список «{list}» може припинити повторювати це завдання.",
   "reorderPosition": "{title}, позиція {position} з {total}.",
   "reorderKeys": "Стрілки переміщують завдання, Пробіл відпускає його, Escape повертає його на місце.",
-  "reorderPutBack": "{title}: повернуто на місце, позиція {position} з {total}."
+  "reorderPutBack": "{title}: повернуто на місце, позиція {position} з {total}.",
+  "resizeSidebar": "Змінити ширину бічної панелі",
+  "widthAutomatic": "Автоматично",
+  "widthCardDefault": "Типова ширина картки",
+  "widthResetHint": "Двічі клацніть, щоб скинути"
 }

@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} listesi bu yapılacağı tekrarlamayı bırakabilir.",
   "reorderPosition": "{title}, {total} içinde {position}. sıra.",
   "reorderKeys": "Ok tuşları görevi taşır, Boşluk bırakır, Escape geri koyar.",
-  "reorderPutBack": "{title} geri kondu, {total} içinde {position}. sıra."
+  "reorderPutBack": "{title} geri kondu, {total} içinde {position}. sıra.",
+  "resizeSidebar": "Kenar çubuğunun genişliğini değiştir",
+  "widthAutomatic": "Otomatik",
+  "widthCardDefault": "Kart varsayılanı",
+  "widthResetHint": "Sıfırlamak için çift tıklayın"
 }

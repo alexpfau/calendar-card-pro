@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} gæti hætt að endurtaka verkefnið.",
   "reorderPosition": "{title}, staða {position} af {total}.",
   "reorderKeys": "Örvalyklar færa verkefnið, bilslá sleppir því og Escape setur það aftur á sinn stað.",
-  "reorderPutBack": "{title} sett aftur á sinn stað, staða {position} af {total}."
+  "reorderPutBack": "{title} sett aftur á sinn stað, staða {position} af {total}.",
+  "resizeSidebar": "Breyta breidd hliðarstiku",
+  "widthAutomatic": "Sjálfvirkt",
+  "widthCardDefault": "Sjálfgefið fyrir kortið",
+  "widthResetHint": "Tvísmelltu til að endurstilla"
 }

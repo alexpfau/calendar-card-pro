@@ -278,6 +278,96 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex-direction: row;
     }
 
+    .todo-dock,
+    .todo-view-surface.two-panes {
+      position: relative;
+    }
+
+    .todo-resize {
+      --todo-resize-target: 12px;
+      --todo-resize-gap: 16px;
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(
+        var(--todo-separator-offset) + (var(--todo-resize-gap) - var(--todo-resize-target)) / 2
+      );
+      inline-size: var(--todo-resize-target);
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      cursor: col-resize;
+      user-select: none;
+    }
+
+    ha-card:not(.column-view):not(.grid-view):not(.month-view) > .todo-dock > .todo-resize {
+      --todo-resize-target: 8px;
+      --todo-resize-gap: 8px;
+    }
+
+    .todo-resize::before {
+      content: '';
+      inline-size: 2px;
+      block-size: 34px;
+      max-block-size: 100%;
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    .todo-resize[data-custom]::before,
+    .todo-resize:focus-visible:not(.pointer-focus)::before {
+      background: var(--divider-color, var(--secondary-text-color));
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) {
+      outline: 2px solid var(--primary-text-color);
+      outline-color: color-mix(in srgb, var(--primary-color), var(--primary-text-color));
+      outline-offset: -2px;
+    }
+
+    .todo-resize.pointer-focus {
+      outline: none;
+    }
+
+    @media (any-hover: hover) {
+      .todo-resize:hover::before {
+        block-size: calc(100% - 12px);
+        background: var(--divider-color, var(--secondary-text-color));
+      }
+
+      .todo-resize:hover > .todo-resize-label {
+        display: block;
+      }
+    }
+
+    .todo-resize.resizing::before {
+      inline-size: 3px;
+      block-size: calc(100% - 12px);
+      background: var(--primary-color);
+    }
+
+    .todo-resize-label {
+      position: absolute;
+      inset-block-start: 5.5rem;
+      inset-inline-start: calc(100% + 8px);
+      max-inline-size: 14rem;
+      display: none;
+      inline-size: max-content;
+      padding: 4px 8px;
+      border: 1px solid var(--divider-color, var(--secondary-text-color));
+      border-radius: 6px;
+      background: var(--ha-card-background, var(--card-background-color));
+      color: var(--primary-text-color);
+      font:
+        12px/1.4 system-ui,
+        sans-serif;
+      pointer-events: none;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-label,
+    .todo-resize.resizing > .todo-resize-label {
+      display: block;
+    }
+
     /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
        writes the sidebar's own figure (--todo-rail-size), 29% of the card rather than of the view
        (backlog item 559), and the same rule stands in until it has. It is the sidebar's panel too.

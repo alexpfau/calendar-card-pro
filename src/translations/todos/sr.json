@@ -96,5 +96,9 @@
   "mayStopRepeating": "{list} можда више неће понављати овај задатак.",
   "reorderPosition": "{title}, позиција {position} од {total}.",
   "reorderKeys": "Стрелице померају задатак, размакница га спушта, а Escape га враћа назад.",
-  "reorderPutBack": "Враћено назад: {title}, позиција {position} од {total}."
+  "reorderPutBack": "Враћено назад: {title}, позиција {position} од {total}.",
+  "resizeSidebar": "Промени ширину бочне траке",
+  "widthAutomatic": "Аутоматски",
+  "widthCardDefault": "Подразумевана ширина картице",
+  "widthResetHint": "Кликните двапут за враћање подразумеване ширине"
 }

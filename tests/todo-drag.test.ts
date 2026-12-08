@@ -407,9 +407,13 @@ describe('the keyboard', () => {
     ]);
     // Inbox has no bit 8, and Today orders by due.
     const inbox = await onTodos(`list:${INBOX}`);
-    expect(inbox.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(inbox.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]')).toHaveLength(
+      0,
+    );
     const scheduled = await onTodos('scheduled');
-    expect(scheduled.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(
+      scheduled.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]'),
+    ).toHaveLength(0);
   });
 
   it('picks a row up, moves it, and drops it with one write, drawn before a snapshot shows it', async () => {
@@ -654,7 +658,9 @@ describe('the keyboard', () => {
     expect(
       press(body(locked.card, CHORES, 'u1'), 'ArrowDown', { altKey: true }).defaultPrevented,
     ).toBe(false);
-    expect(locked.card.shadowRoot!.querySelectorAll('[aria-keyshortcuts]')).toHaveLength(0);
+    expect(locked.card.shadowRoot!.querySelectorAll('.todo-body[aria-keyshortcuts]')).toHaveLength(
+      0,
+    );
     expect([...moves(at), ...moves(inbox.at), ...moves(locked.at)]).toEqual([]);
     expect(card.shadowRoot!.querySelector('[data-grabbed]')).toBeNull();
   });

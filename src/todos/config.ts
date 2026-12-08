@@ -10,6 +10,7 @@
  */
 
 import { CALENDAR_ID, isTodoListId } from './id';
+import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
 
@@ -30,6 +31,7 @@ export const TODO_DEFAULTS = {
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 1,
+    sidebar_width: undefined,
     sidebar_density: 'default',
     sidebar_list_name_font_size: undefined,
     sidebar_list_name_color: undefined,
@@ -366,11 +368,13 @@ export function resolveTodos(block: unknown, warn?: Warn): ResolvedTodos {
         ? typeof value === 'number' && Number.isFinite(value)
           ? Math.min(10, Math.max(1, Math.floor(value)))
           : undefined
-        : LENGTHS.has(key) || COLORS.has(key)
-          ? styleValue(key, value)
-          : (CHOICES[key] ?? [true, false]).includes(value)
-            ? value
-            : undefined;
+        : key === 'sidebar_width'
+          ? fixedSidebarWidth(value)
+          : LENGTHS.has(key) || COLORS.has(key)
+            ? styleValue(key, value)
+            : (CHOICES[key] ?? [true, false]).includes(value)
+              ? value
+              : undefined;
     if (valid !== undefined) resolved[key] = valid;
     // A style read as pixels or trimmed is what was meant; anything else read otherwise says so.
     const style = LENGTHS.has(key) || COLORS.has(key);
