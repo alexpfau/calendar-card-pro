@@ -480,7 +480,7 @@ the code, never the record.
 ### Compact Payloads, Readable Sources
 
 `scripts/compact-payloads.mjs` compacts data before compilation in both build variants, leaving the
-authored translations, browser requirements and the two-file layout unchanged.
+authored translations, browser requirements and the emitted file layout unchanged.
 
 - **Day.js.** Locales keep their names and complete relative-time definitions, and English stays
   intact. The card uses Day.js for relative time only, and a build-time source guard rejects any
