@@ -536,15 +536,18 @@ todos:
 Set any whole number from 256 to 440, in pixels, in YAML or under **To-dos → Text & Spacing → Sidebar Width**.
 The card narrows either pane when necessary to leave room for the calendar or task list.
 
-With a mouse or trackpad, drag the divider. With a keyboard, focus the divider and use the arrow
-keys; hold Shift for a larger step, or use Home and End to reach the limits. The short mark on the
-divider means this browser has its own width. Double-click the divider, press Enter while it is
-focused, or use [Reset](/features/header-toolbar#resetting-the-card) to go back to the card's default.
-Dragging never changes YAML or another device, and touch and pen swipes are unchanged.
+With a mouse or trackpad, drag the sidebar's edge, where the pointer turns into a resize cursor.
+On a touchscreen, press and hold the edge until it takes your theme's accent color, then drag. With
+a keyboard, focus the edge and use the arrow keys; hold Shift for a larger step, or use Home and End
+to reach the limits. The short mark beside the edge means this browser has its own width.
+Double-click or double-tap the mark, press Enter while the edge is focused, or use
+[Reset](/features/header-toolbar#resetting-the-card) to go back to the card's default. Resizing
+never changes YAML or another device, and swipes keep their meaning: on the calendar they turn the
+page, and on the sidebar they switch between Today and Lists.
 
 ::: details Narrow Cards, Full Size & Saving Edits
-The divider only appears where two panes fit and the width can change. A saved width is narrowed
-to fit without being forgotten. Switching layouts keeps the divider in place when both have
+The edge can only be dragged where two panes fit and the width can change. A saved width is
+narrowed to fit without being forgotten. Switching layouts keeps the edge in place when both have
 room for that width. In Full Size, the card starts with the dashboard's preference, but changes
 there last only until you close it. Editing the card's configuration starts it at the card's
 default again.

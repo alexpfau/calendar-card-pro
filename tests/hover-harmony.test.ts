@@ -186,7 +186,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // person's row, and steps as the row washes (backlog items 563, 571).
       'seams | .legend-menu-disclose:hover | step',
       'seams | .legend-menu-disclose:active | step',
-      'todos | .todo-resize:hover::before | var(--divider-color, var(--secondary-text-color))',
       // To-dos: a row and everything resting on nothing wash, as the rows do.
       'todos | .todo-row > .todo-body:hover | wash',
       'todos | .todo-view-surface button.todo-row.todo-failed:hover | wash',
@@ -397,7 +396,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       '.day-line .date-column:has(> .day-heading > .day-add-button):STATE',
       '.day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):STATE',
       '.cell:STATE',
-      '.todo-resize:STATE::before', // Pointer capture paints the drag through .resizing.
     ];
     expect(hovered.filter((s) => !pressed.has(s) && !elsewhere.includes(s))).toEqual([]);
   });

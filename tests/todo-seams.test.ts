@@ -2379,8 +2379,6 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
         decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
         (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
           decl.value.includes('var(--todo-error-ink)')) ||
-        (decl.selectors.every((selector) => selector === '.todo-resize:hover::before') &&
-          decl.value === 'var(--divider-color, var(--secondary-text-color))') ||
         tokens.test(decl.value);
       expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
         true,
