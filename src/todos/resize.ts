@@ -52,10 +52,15 @@ export function createSidebarResize(
         sign: number;
         moved: boolean;
         touch: boolean;
+        /** Capture failed, so the window follows the pointer instead. */
+        fallback: boolean;
       }
     | undefined;
-  /** A finger or pen pressed on the edge, until its hold takes or it moves or lifts first. */
-  let hold:
+  /**
+   * A finger or pen pressed on the separator: on the edge until its hold takes, or it moves or
+   * lifts first; on the tick, a tap toward a double-tap.
+   */
+  let press:
     | {
         target: HTMLElement;
         pointer: number;
@@ -63,7 +68,7 @@ export function createSidebarResize(
         y0: number;
         x: number;
         tick: boolean;
-        timer: ReturnType<typeof setTimeout>;
+        timer?: ReturnType<typeof setTimeout>;
       }
     | undefined;
   /** When a finger last tapped the tick, for a second tap to reset it. */
@@ -71,9 +76,12 @@ export function createSidebarResize(
   let frame: number | undefined;
   let width: Width;
   let lastPressWasMouse = false;
-  /** Whether the last press landed on the tick: capture retargets its click to the separator. */
+  /** Whether the last press landed on the tick: capture hands its double-click to the separator. */
   let lastPressOnTick = false;
+  /** Whether the separator took the last press as its own, so its click goes nowhere else. */
+  let owned = false;
   let selecting: (ShadowRoot | Document)[] = [];
+  let watching = false;
 
   /** A selection a held finger would start, refused while it holds or drags the edge. */
   const unselectable = (event: Event) => event.preventDefault();
@@ -86,13 +94,45 @@ export function createSidebarResize(
     for (const each of selecting) each.removeEventListener('selectstart', unselectable, true);
     selecting = [];
   };
-  const abandonHold = () => {
-    const current = hold;
+  /** Another contact anywhere, a second finger or a mouse, ends the press or the drag. */
+  const competing = (event: PointerEvent) => {
+    const owner = press?.pointer ?? drag?.pointer;
+    if (owner !== undefined && event.pointerId !== owner) cancel();
+  };
+  const watch = (on: boolean) => {
+    if (on === watching) return;
+    watching = on;
+    if (on) addEventListener('pointerdown', competing, true);
+    else removeEventListener('pointerdown', competing, true);
+  };
+  const settleWatch = () => {
+    if (!press && !drag) {
+      watch(false);
+      releaseSelection();
+    }
+  };
+  const abandonPress = () => {
+    const current = press;
     if (!current) return;
-    hold = undefined;
+    press = undefined;
     clearTimeout(current.timer);
     current.target.classList.remove('holding');
-    if (!drag) releaseSelection();
+    settleWatch();
+  };
+  /** The click a reset's last tap makes, which would land on whatever the narrower pane uncovers. */
+  const swallowClick = () => {
+    const swallow = (event: MouseEvent) => {
+      if (event.detail === 0) return;
+      stop();
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      removeEventListener('click', swallow, true);
+    };
+    const timer = setTimeout(stop, 600);
+    addEventListener('click', swallow, true);
   };
 
   const label = (value: number, custom: boolean) => {
@@ -106,14 +146,15 @@ export function createSidebarResize(
     drag = undefined;
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
+    if (current?.fallback) follow(false);
     current?.target.classList.remove('resizing', 'touch');
     if (current?.target.hasPointerCapture?.(current.pointer)) {
       current.target.releasePointerCapture(current.pointer);
     }
-    releaseSelection();
+    settleWatch();
   };
   const cancel = () => {
-    abandonHold();
+    abandonPress();
     if (!drag) return;
     finish();
     change(undefined, 'preview');
@@ -133,60 +174,89 @@ export function createSidebarResize(
   const begin = (target: HTMLElement, pointer: number, x: number, touch: boolean) => {
     target.classList.add('pointer-focus');
     target.focus({ preventScroll: true });
+    let fallback = false;
     try {
       target.setPointerCapture(pointer);
     } catch {
-      // A pointer the browser no longer tracks: the drag follows it anyway while it can.
+      fallback = true;
     }
     target.classList.add('resizing');
     target.classList.toggle('touch', touch);
-    drag = { target, pointer, start: width.value, x, sign: direction(target), moved: false, touch };
+    drag = {
+      target,
+      pointer,
+      start: width.value,
+      x,
+      sign: direction(target),
+      moved: false,
+      touch,
+      fallback,
+    };
+    // Without capture, a release off the strip would never reach it.
+    if (fallback) follow(true);
+    watch(true);
   };
   /** The hold took: the finger now drags the edge, and the page and the swipes stay still. */
   const take = () => {
-    const current = hold;
+    const current = press;
     if (!current) return;
-    hold = undefined;
+    press = undefined;
     current.target.classList.remove('holding');
     if (!current.target.isConnected) {
-      releaseSelection();
+      settleWatch();
       return;
     }
     begin(current.target, current.pointer, current.x, true);
     document.getSelection()?.removeAllRanges();
     navigator.vibrate?.(10);
   };
+  /**
+   * Whether a mouse press is on the edge: a finger's strip may be wider than the mouse's, on a
+   * device with both.
+   */
+  const onEdge = (target: HTMLElement, event: PointerEvent) => {
+    const grip = target.querySelector('.todo-resize-grip')?.getBoundingClientRect();
+    return !grip?.width || (event.clientX >= grip.left && event.clientX <= grip.right);
+  };
   const start = (event: PointerEvent) => {
     lastPressWasMouse = event.pointerType === 'mouse' && event.button === 0;
     lastPressOnTick = onTick(event);
+    owned = false;
     const target = event.currentTarget as HTMLElement;
+    if (press || drag) return;
     if (event.pointerType === 'touch' || event.pointerType === 'pen') {
-      if (!event.isPrimary || event.button !== 0 || drag || hold) return;
+      if (!event.isPrimary || event.button !== 0) return;
       // The edge's own press: the calendar's swipe and hold never arm for it.
       event.stopPropagation();
+      owned = true;
       guardSelection(target);
-      hold = {
+      press = {
         target,
         pointer: event.pointerId,
         x0: event.clientX,
         y0: event.clientY,
         x: event.clientX,
         tick: lastPressOnTick,
-        timer: setTimeout(take, HOLD_MS),
+        // The tick only resets, so a hold there starts nothing.
+        timer: lastPressOnTick ? undefined : setTimeout(take, HOLD_MS),
       };
-      target.classList.add('holding');
+      if (!lastPressOnTick) target.classList.add('holding');
+      watch(true);
       return;
     }
-    if (!lastPressWasMouse || drag) return;
+    if (!lastPressWasMouse || (!lastPressOnTick && !onEdge(target, event))) return;
     event.stopPropagation();
     event.preventDefault();
-    begin(target, event.pointerId, event.clientX, false);
+    owned = true;
+    if (!lastPressOnTick) begin(target, event.pointerId, event.clientX, false);
   };
   const move = (event: PointerEvent) => {
-    if (hold?.pointer === event.pointerId) {
-      hold.x = event.clientX;
+    if (press?.pointer === event.pointerId) {
+      press.x = event.clientX;
       // A finger that moves before the hold takes scrolls, as it always did.
-      if (Math.hypot(event.clientX - hold.x0, event.clientY - hold.y0) > TOUCH_SLOP) abandonHold();
+      if (Math.hypot(event.clientX - press.x0, event.clientY - press.y0) > TOUCH_SLOP) {
+        abandonPress();
+      }
       return;
     }
     if (drag?.pointer !== event.pointerId) return;
@@ -202,8 +272,8 @@ export function createSidebarResize(
   };
   /** A finger lifted before its hold took: a tap, and a second one on the tick resets. */
   const tap = (event: PointerEvent) => {
-    const current = hold!;
-    abandonHold();
+    const current = press!;
+    abandonPress();
     if (!current.tick || !width.custom) return;
     const now = Date.now();
     const previous = lastTap;
@@ -214,11 +284,12 @@ export function createSidebarResize(
       Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= TOUCH_SLOP * 3
     ) {
       lastTap = undefined;
+      swallowClick();
       commit(undefined, 'pointer');
     }
   };
   const end = (event: PointerEvent) => {
-    if (hold?.pointer === event.pointerId) {
+    if (press?.pointer === event.pointerId) {
       event.stopPropagation();
       tap(event);
       return;
@@ -233,9 +304,17 @@ export function createSidebarResize(
     else change(undefined, 'preview');
   };
   const lost = (event: PointerEvent) => {
-    if (hold?.pointer === event.pointerId) abandonHold();
+    // A child's implicit capture handed to the separator is no loss of the drag's own.
+    if (event.type === 'lostpointercapture' && event.target !== event.currentTarget) return;
+    if (press?.pointer === event.pointerId) abandonPress();
     else if (drag?.pointer === event.pointerId) cancel();
   };
+  function follow(on: boolean): void {
+    const method = on ? addEventListener : removeEventListener;
+    method('pointermove', move, true);
+    method('pointerup', end, true);
+    method('pointercancel', lost, true);
+  }
   // Registered with the separator, before any touch starts, so the browser waits for it and a
   // finger that took the edge moves the edge rather than the page.
   const still = {
@@ -244,12 +323,39 @@ export function createSidebarResize(
     },
     passive: false,
   };
+  /**
+   * A wheel over the strip's part inside the sidebar scrolls what is beneath it, the sidebar's
+   * rows or the rail, rather than the page.
+   */
+  const wheel = {
+    handleEvent(event: WheelEvent) {
+      const target = event.currentTarget as HTMLElement;
+      const root = target.getRootNode() as ShadowRoot | Document;
+      const below = root
+        .elementsFromPoint?.(event.clientX, event.clientY)
+        .find((each) => !target.contains(each));
+      for (
+        let each: Element | null | undefined = below;
+        each && each !== target.parentElement;
+        each = each.parentElement
+      ) {
+        if (!/(auto|scroll)/.test(getComputedStyle(each).overflowY)) continue;
+        if (each.scrollHeight <= each.clientHeight) continue;
+        const before = each.scrollTop;
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? each.clientHeight : 1;
+        each.scrollTop += event.deltaY * unit;
+        if (each.scrollTop !== before) event.preventDefault();
+        return;
+      }
+    },
+    passive: false,
+  };
   // A held finger opens no context menu: Android's long press, or a callout.
   const menu = (event: Event) => {
-    if (hold || drag?.touch) event.preventDefault();
+    if (press || drag?.touch) event.preventDefault();
   };
   const click = (event: MouseEvent) => {
-    event.stopPropagation();
+    if (owned || event.detail === 0) event.stopPropagation();
   };
   const reset = (event: MouseEvent) => {
     event.stopPropagation();
@@ -306,7 +412,7 @@ export function createSidebarResize(
     change,
     cancel,
     updated() {
-      if (hold && !hold.target.isConnected) abandonHold();
+      if (press && !press.target.isConnected) abandonPress();
       if (drag && !drag.target.isConnected) cancel();
     },
     render(id, state) {
@@ -334,6 +440,7 @@ export function createSidebarResize(
         @pointercancel=${lost}
         @lostpointercapture=${lost}
         @touchmove=${still}
+        @wheel=${wheel}
         @contextmenu=${menu}
         @click=${click}
         @dblclick=${reset}
@@ -346,7 +453,7 @@ export function createSidebarResize(
               ? html`<span class="todo-resize-hint"> · ${s.widthResetHint}</span>`
               : nothing
           }</span
-        >
+        ><span class="todo-resize-grip" aria-hidden="true"></span>
         ${
           width.custom
             ? html`<span class="todo-resize-tick" aria-hidden="true"></span

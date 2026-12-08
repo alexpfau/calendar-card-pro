@@ -284,19 +284,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* The separator straddles the sidebar's own edge, which a pointer drags and the cursor alone
-       marks: a slim strip, 4px each side of the edge, for a mouse; where a finger may press, 6px
-       of the sidebar's empty padding and the whole gap, short of its rows and of the calendar's
-       first column. A width set by hand draws a tick at the gap's middle, its own target for a reset. */
+       marks. Its grip is the mouse's, 4px each side of the edge; where a finger may press, the
+       strip takes 6px of the sidebar's empty padding and the whole gap, short of its rows and of
+       the calendar's first column. A width set by hand draws a tick at the gap's middle, its own
+       target, which only resets. */
     .todo-resize {
       --todo-resize-gap: 16px;
       --todo-resize-inside: 4px;
       --todo-resize-outside: 4px;
+      --todo-resize-tick-target: 8px;
       position: absolute;
       inset-block: 0;
       inset-inline-start: calc(var(--todo-separator-offset) - var(--todo-resize-inside));
       inline-size: calc(var(--todo-resize-inside) + var(--todo-resize-outside));
       z-index: 2;
-      cursor: col-resize;
       outline: none;
       user-select: none;
       -webkit-user-select: none;
@@ -312,6 +313,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-resize {
         --todo-resize-inside: 6px;
         --todo-resize-outside: var(--todo-resize-gap);
+        --todo-resize-tick-target: var(--todo-resize-gap);
       }
     }
 
@@ -345,17 +347,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       opacity: 1;
     }
 
-    /* The keyboard's ring marks the edge, whatever the strip's size. */
-    .todo-resize::after {
-      content: '';
+    /* Capture hands the drag's cursor to the strip, so it keeps the grip's. */
+    .todo-resize.resizing {
+      cursor: col-resize;
+    }
+
+    /* The keyboard's ring marks the edge too, whatever the strip's size. */
+    .todo-resize-grip {
       position: absolute;
       inset-block: 0;
       inset-inline-start: calc(var(--todo-resize-inside) - 4px);
       inline-size: 8px;
-      pointer-events: none;
+      cursor: col-resize;
     }
 
-    .todo-resize:focus-visible:not(.pointer-focus)::after {
+    .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-grip {
       outline: 2px solid var(--primary-text-color);
       outline-color: color-mix(in srgb, var(--primary-color), var(--primary-text-color));
       outline-offset: -2px;
@@ -364,13 +370,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-resize-tick {
       position: absolute;
       inset-block: 0;
-      inset-inline-start: var(--todo-resize-inside);
-      inline-size: var(--todo-resize-gap);
+      inset-inline-start: calc(
+        var(--todo-resize-inside) + (var(--todo-resize-gap) - var(--todo-resize-tick-target)) / 2
+      );
+      inline-size: var(--todo-resize-tick-target);
       block-size: 44px;
       max-block-size: 100%;
       margin-block: auto;
       display: grid;
       place-items: center;
+      cursor: default;
     }
 
     .todo-resize-tick::before {
