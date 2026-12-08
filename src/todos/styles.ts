@@ -2765,21 +2765,79 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: 0 1 auto;
     }
 
-    /* At hand-set narrow widths, keep the name out of the counts' and Add's row. Size the
-       probe for a full two-line name so the sidebar's fill leaves room for the wrapped headings. */
-    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] {
+    /* At hand-set narrow widths a list's counts and + stay on the name's line while the name
+       leaves room, and otherwise wrap onto a line of their own, right-aligned, 1px under the name
+       (about 5px between the two texts). The header keeps its least height, 32px plus what the
+       sidebar's fill gives it, which a wrapped header's content outgrows. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      > .todo-sb-head[data-list-head] {
       position: relative;
+      box-sizing: border-box;
+      padding-block: calc((var(--todo-sb-head) - 20px) / 2);
     }
 
     .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] > .todo-sb-heading {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(var(--todo-sb-head), auto);
-      row-gap: 2px;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 2px;
+      row-gap: 1px;
     }
 
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-sb-head .todo-route {
+      flex: 0 0 auto;
+      max-inline-size: 100%;
+      box-sizing: border-box;
+      min-block-size: 0;
+      padding-block: 0;
+      z-index: 1;
+    }
+
+    /* The title's pill keeps its own size, and a target as tall as the header's least height
+       reaches past the name's lines to the same distance on both sides, which the header's padding
+       leaves room for. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-head
+      button.todo-route::before {
+      inset-block: min(0px, calc(50% - 12px));
+    }
+
+    .todo-sidebar[data-narrow]
+      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-head
+      button.todo-route::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc(50% - var(--todo-sb-head) / 2));
+      inset-inline: 0;
+      z-index: -1;
+    }
+
+    /* Without counts the + sits on the name's own line, so the name stops short of it. A header
+       the view cannot be reached from draws a span with a hidden reading after it, so the counts'
+       absence is read off the missing sibling rather than off the name being the last child. */
+    .todo-sidebar[data-narrow]
+      .todo-sb-head[data-can-add]
+      > .todo-sb-heading
+      > .todo-route:not(:has(~ .todo-counts)) {
+      max-inline-size: calc(100% - var(--todo-sb-head));
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-head[data-list-head] .todo-counts {
+      min-block-size: 20px;
+    }
+
+    /* The probe sizes the tallest header a list can draw, so the fill never reserves less than a
+       full two-line name over its counts: the name takes the whole line and the counts wrap. */
     .todo-sidebar[data-narrow] .todo-sb-measure .todo-sb-head[data-list-head] .todo-route {
-      min-block-size: max(var(--todo-sb-head), 2.4em);
+      flex-basis: 100%;
+      min-block-size: 2.4em;
+    }
+
+    .todo-sidebar[data-narrow] .todo-sb-measure .todo-sb-head[data-list-head] {
+      box-sizing: border-box;
+      padding-block: calc((var(--todo-sb-head) - 20px) / 2);
     }
 
     .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-list-name {
@@ -2792,7 +2850,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sidebar[data-narrow] .todo-sb-head[data-can-add] .todo-counts {
-      margin-inline-end: calc(var(--todo-sb-head) + 4px);
+      margin-inline-end: var(--todo-sb-head);
     }
 
     /* A list header's counts, the sidebar's and the board's: plain text at its inline end, right
@@ -2907,6 +2965,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       inset-inline-end: 0;
       inset-block-end: 0;
       block-size: var(--todo-sb-head);
+      z-index: 2;
     }
 
     .todo-sb-head .todo-add-to::before {
