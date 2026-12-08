@@ -616,9 +616,8 @@ view: todos
   where the sidebar sits beside the calendar. The rail and the sidebar are open or closed together,
   so the toolbar's sidebar button shows or hides both. Narrower, they move into a menu under the
   title.
-- The rail's four tiles keep one size on every card, full size included, two to a row and every
-  row as tall as the tallest. Where the rail is wider than two tiles, the room after them stays
-  empty.
+- The four tiles fill the rail's width, two per row. The rows are equally tall, and opening the
+  card full size does not change the tiles' line height.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is

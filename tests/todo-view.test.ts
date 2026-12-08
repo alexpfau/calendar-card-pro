@@ -351,31 +351,35 @@ describe('the To-dos view', () => {
     ]);
   });
 
-  it('keeps the rail’s tiles one size at every card width, two to a row at its narrowest (707)', () => {
-    const sheet = declarations(todoStyles(css).cssText).filter((decl) => !decl.at.length);
-    const of = (selector: string) =>
-      sheet
-        .filter((decl) => decl.selectors.includes(selector))
-        .map((decl) => [decl.property, decl.value]);
-    // A fixed track, never a share of the rail: a wider rail leaves the rest empty. Its own font
-    // size and line height, so neither the host's nor the overlay's moves it.
-    expect(of('.todo-rail .todo-tiles')).toEqual([
-      ['--todo-tile-inline', '8.5em'],
-      [
-        'grid-template-columns',
-        'repeat( auto-fill, min(100%, max(7.8em, min(var(--todo-tile-inline), calc((100% - 6px) / 2)))) )',
-      ],
-      ['grid-auto-rows', '1fr'],
-      ['gap', '6px'],
-      ['font-size', '14px'],
-      ['line-height', '1.6'],
+  const railTileDeclarations = () =>
+    declarations(todoStyles(css).cssText)
+      .filter((decl) => !decl.at.length && decl.selectors.includes('.todo-rail .todo-tiles'))
+      .map((decl) => [decl.property, decl.value]);
+
+  it('shares the whole rail between two tile columns, including at full size (733)', () => {
+    expect(railTileDeclarations()).toContainEqual([
+      'grid-template-columns',
+      'repeat( auto-fit, minmax(min(100%, max(7.8em, calc((100% - 6px) / 2))), 1fr) )',
     ]);
-    // Two tiles and their gap fill the narrowest rail's content box: the rail's floor, which the
-    // card writes from `sidebarWidth`, less its padding on both sides.
-    const padding = of('.todo-rail').filter(([property]) => property === 'padding');
-    const inset = parseFloat(padding[padding.length - 1]![1]);
-    expect(sidebarWidth(0)).toBe(256);
-    expect(2 * 8.5 * 14 + 6).toBe(sidebarWidth(0) - 2 * inset);
+    expect(railTileDeclarations()).toContainEqual(['gap', '6px']);
+
+    const padding = declarations(todoStyles(css).cssText).filter(
+      (decl) =>
+        !decl.at.length && decl.selectors.includes('.todo-rail') && decl.property === 'padding',
+    );
+    const inset = parseFloat(padding[padding.length - 1]!.value);
+    // The 7.8em floor must still fit twice at the narrowest rail with a 17px classic scrollbar.
+    expect(2 * 7.8 * 14 + 6 + 17 + 2 * inset).toBeLessThanOrEqual(sidebarWidth(0));
+  });
+
+  it('keeps tile rows level without inheriting the card or overlay line height (707)', () => {
+    expect(railTileDeclarations()).toEqual(
+      expect.arrayContaining([
+        ['grid-auto-rows', '1fr'],
+        ['font-size', '14px'],
+        ['line-height', '1.6'],
+      ]),
+    );
   });
 
   it('names each list in its own ink on the rail and the board, with its overdue badge (573)', async () => {
