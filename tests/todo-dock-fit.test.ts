@@ -8,14 +8,19 @@
  * growing and then shrinking past each threshold, and compares what each draws at every step.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { HOLD_MS } from '../src/todos/drag';
+import { DOUBLE_TAP_MS } from '../src/todos/resize';
+import { todoStyles } from '../src/todos/styles';
 import { readSidebarWidth } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint, writeViewChoice } from '../src/utils/view-choice';
@@ -177,15 +182,23 @@ describe('the sidebar width', () => {
     expect(displayedWidth(card)).toBe('421px');
     expect(readSidebarWidth(key)).toBe(421);
     expect(separator.hasAttribute('data-custom')).toBe(true);
-    for (const type of ['touch', 'pen']) {
-      expect(pointer('pointerdown', 420, type)).toBe(true);
-      await move(370);
-      pointer('pointerup', 370, type);
-      separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      await settle([card]);
-      expect(displayedWidth(card)).toBe('421px');
-    }
+    // The edge drags; only the tick a width set by hand draws resets it.
     pointer('pointerdown', 420);
+    pointer('pointerup', 420);
+    separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('421px');
+    // Pressed on the tick, though capture hands its double-click to the separator.
+    const tick = separator.querySelector('.todo-resize-tick')!;
+    tick.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        clientX: 420,
+        pointerId: 8,
+        pointerType: 'mouse',
+        button: 0,
+        bubbles: true,
+      }),
+    );
     pointer('pointerup', 420);
     separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle([card]);
@@ -357,6 +370,219 @@ const CASES: ReadonlyArray<[string, Record<string, unknown>, number, number]> = 
 function line(width: number, lists: ReturnType<typeof drawn>, plain: ReturnType<typeof drawn>) {
   return `${width}: ${lists.view}/${lists.days}${lists.docked ? ' docked' : ''} vs ${plain.view}/${plain.days}`;
 }
+
+describe('the sidebar’s own edge', () => {
+  type Press = { pointerType?: string; y?: number; isPrimary?: boolean };
+  const press = (target: Element, type: string, x: number, options: Press = {}) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        clientX: x,
+        clientY: options.y ?? 200,
+        pointerId: 12,
+        pointerType: options.pointerType ?? 'touch',
+        isPrimary: options.isPrimary ?? true,
+        button: 0,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  const prevented = (target: Element, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const step = async (card: Card) => {
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+  };
+  const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
+  const key = () => JSON.stringify([location.pathname, configFingerprint(config)]);
+
+  it('sits on the sidebar’s edge in both reading directions, with the tick in the gap', () => {
+    const rules = declarations(todoStyles(css).cssText).filter((decl) =>
+      decl.selectors.some((selector) => /\.todo-resize(-tick)?\b/.test(selector)),
+    );
+    const value = (selector: string, property: string, at = '') =>
+      rules.find(
+        (decl) =>
+          decl.selectors.includes(selector) && decl.property === property && decl.at.join() === at,
+      )?.value;
+    // Placed by logical properties alone, so a reading direction mirrors it with the sidebar.
+    expect(
+      rules.filter((decl) =>
+        /^(left|right|margin-(left|right)|padding-(left|right))$/.test(decl.property),
+      ),
+    ).toEqual([]);
+    expect(value('.todo-resize', 'inset-inline-start')).toBe(
+      'calc(var(--todo-separator-offset) - var(--todo-resize-inside))',
+    );
+    expect(value('.todo-resize', 'inline-size')).toBe(
+      'calc(var(--todo-resize-inside) + var(--todo-resize-outside))',
+    );
+    // Both sides of the edge, for a mouse and where a finger may press.
+    expect([
+      value('.todo-resize', '--todo-resize-inside'),
+      value('.todo-resize', '--todo-resize-outside'),
+    ]).toEqual(['4px', '4px']);
+    expect([
+      value('.todo-resize', '--todo-resize-inside', '@media (any-pointer: coarse)'),
+      value('.todo-resize', '--todo-resize-outside', '@media (any-pointer: coarse)'),
+    ]).toEqual(['6px', 'var(--todo-resize-gap)']);
+    // The tick keeps the gap's middle, where it was: the edge plus half the gap.
+    expect(value('.todo-resize-tick', 'inset-inline-start')).toBe('var(--todo-resize-inside)');
+    expect(value('.todo-resize-tick', 'inline-size')).toBe('var(--todo-resize-gap)');
+    // No guide line in the gap, at rest or on hover: the cursor alone marks the edge.
+    expect(rules.filter((decl) => decl.selectors.some((s) => s.includes(':hover')))).toEqual([]);
+    expect(value('.todo-resize', 'cursor')).toBe('col-resize');
+  });
+
+  it.each([
+    ['ltr', 1],
+    ['rtl', -1],
+  ])('drags the edge with a mouse in %s', async (direction, sign) => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    separator.style.direction = direction;
+    press(separator, 'pointerdown', 300, { pointerType: 'mouse' });
+    press(separator, 'pointermove', 300 + sign * 50, { pointerType: 'mouse' });
+    await step(card);
+    expect(displayedWidth(card)).toBe('351px');
+    press(separator, 'pointerup', 300 + sign * 50, { pointerType: 'mouse' });
+    await settle([card]);
+    expect(readSidebarWidth(key())).toBe(351);
+  });
+
+  it.each([
+    ['touch', 'ltr', 1],
+    ['touch', 'rtl', -1],
+    ['pen', 'ltr', 1],
+  ])('drags the edge with %s after a hold, in %s', async (pointerType, direction, sign) => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    separator.style.direction = direction;
+    const haCard = card.shadowRoot!.querySelector('ha-card')!;
+    let reached = 0;
+    haCard.addEventListener('pointerdown', () => reached++);
+    press(separator, 'pointerdown', 300, { pointerType });
+    // The edge's own press: the calendar's swipe and hold never arm for it.
+    expect(reached).toBe(0);
+    expect(separator.classList.contains('holding')).toBe(true);
+    // Until the hold takes, the page may scroll, and the finger has nothing yet.
+    expect(prevented(separator, 'touchmove')).toBe(false);
+    vi.advanceTimersByTime(HOLD_MS - 50);
+    press(separator, 'pointermove', 300 + sign * 3, { pointerType });
+    await settle([card]);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(displayedWidth(card)).toBe('301px');
+    vi.advanceTimersByTime(50);
+    expect(separator.classList.contains('holding')).toBe(false);
+    expect(separator.classList.contains('resizing')).toBe(true);
+    // Once it has, the page and the sidebar’s swipe stay still, and no callout opens.
+    expect(prevented(separator, 'touchmove')).toBe(true);
+    expect(prevented(separator, 'contextmenu')).toBe(true);
+    press(separator, 'pointermove', 300 + sign * 63, { pointerType });
+    await step(card);
+    expect(displayedWidth(card)).toBe('361px');
+    press(separator, 'pointerup', 300 + sign * 63, { pointerType });
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('361px');
+    expect(readSidebarWidth(key())).toBe(361);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(prevented(separator, 'touchmove')).toBe(false);
+  });
+
+  it('never resizes for a short press, a swipe, a scroll or a second finger', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    const still = async () => {
+      vi.advanceTimersByTime(HOLD_MS * 2);
+      await step(card);
+      expect(separator.classList.contains('resizing')).toBe(false);
+      expect(separator.classList.contains('holding')).toBe(false);
+      expect(displayedWidth(card)).toBe('301px');
+    };
+    // A tap.
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(HOLD_MS / 2);
+    press(separator, 'pointerup', 300);
+    await still();
+    // A sideways swipe that sets off before the hold takes.
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(50);
+    press(separator, 'pointermove', 312);
+    await still();
+    press(separator, 'pointermove', 380);
+    press(separator, 'pointerup', 380);
+    await still();
+    // A scroll, which the browser takes over.
+    press(separator, 'pointerdown', 300);
+    press(separator, 'pointermove', 300, { y: 212 });
+    press(separator, 'pointercancel', 300, { y: 212 });
+    await still();
+    press(separator, 'pointerdown', 300);
+    press(separator, 'pointercancel', 300);
+    await still();
+    // A second finger.
+    press(separator, 'pointerdown', 300, { isPrimary: false });
+    await still();
+    expect(readSidebarWidth(key())).toBeUndefined();
+  });
+
+  it('resets from the tick on a double-tap, and only there', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    await resizeKey(card, 'End');
+    expect(displayedWidth(card)).toBe('440px');
+    const separator = divider(card)!;
+    const tick = () => separator.querySelector('.todo-resize-tick')!;
+    const tap = (target: Element) => {
+      press(target, 'pointerdown', 300);
+      vi.advanceTimersByTime(80);
+      press(target, 'pointerup', 300);
+    };
+    // Two taps on the edge.
+    tap(separator);
+    vi.advanceTimersByTime(100);
+    tap(separator);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('440px');
+    // Two taps on the tick too far apart.
+    tap(tick());
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
+    tap(tick());
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('440px');
+    // A double-tap.
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
+    tap(tick());
+    vi.advanceTimersByTime(150);
+    tap(tick());
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('301px');
+    expect(separator.hasAttribute('data-custom')).toBe(false);
+    expect(separator.querySelector('.todo-resize-tick')).toBeNull();
+    vi.advanceTimersByTime(400);
+    expect(readSidebarWidth(key())).toBeUndefined();
+  });
+
+  it('keeps the keyboard on the separator, the tick aside', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    expect(separator.getAttribute('tabindex')).toBe('0');
+    await resizeKey(card, 'ArrowRight', true);
+    expect(displayedWidth(card)).toBe('349px');
+    const tick = separator.querySelector('.todo-resize-tick')!;
+    expect(tick.getAttribute('aria-hidden')).toBe('true');
+    expect(tick.hasAttribute('tabindex')).toBe(false);
+    await resizeKey(card, 'Enter');
+    expect(displayedWidth(card)).toBe('301px');
+  });
+});
 
 describe('the sidebar’s fit check against Columns and Grid', () => {
   it.each(CASES)(

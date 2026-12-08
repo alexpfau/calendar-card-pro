@@ -283,66 +283,107 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       position: relative;
     }
 
+    /* The separator straddles the sidebar's own edge, which a pointer drags and the cursor alone
+       marks: a slim strip, 4px each side of the edge, for a mouse; where a finger may press, 6px
+       of the sidebar's empty padding and the whole gap, short of its rows and of the calendar's
+       first column. A width set by hand draws a tick at the gap's middle, its own target for a reset. */
     .todo-resize {
-      --todo-resize-target: 12px;
       --todo-resize-gap: 16px;
+      --todo-resize-inside: 4px;
+      --todo-resize-outside: 4px;
       position: absolute;
       inset-block: 0;
-      inset-inline-start: calc(
-        var(--todo-separator-offset) + (var(--todo-resize-gap) - var(--todo-resize-target)) / 2
-      );
-      inline-size: var(--todo-resize-target);
+      inset-inline-start: calc(var(--todo-separator-offset) - var(--todo-resize-inside));
+      inline-size: calc(var(--todo-resize-inside) + var(--todo-resize-outside));
       z-index: 2;
-      display: grid;
-      place-items: center;
       cursor: col-resize;
+      outline: none;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: pan-y;
     }
 
     ha-card:not(.column-view):not(.grid-view):not(.month-view) > .todo-dock > .todo-resize {
-      --todo-resize-target: 8px;
       --todo-resize-gap: 8px;
     }
 
+    @media (any-pointer: coarse) {
+      .todo-resize {
+        --todo-resize-inside: 6px;
+        --todo-resize-outside: var(--todo-resize-gap);
+      }
+    }
+
+    /* The edge while a finger holds it, taking the accent as the hold takes, and while it drags. */
     .todo-resize::before {
       content: '';
-      inline-size: 2px;
-      block-size: 34px;
-      max-block-size: 100%;
+      position: absolute;
+      inset-block: 6px;
+      inset-inline-start: calc(var(--todo-resize-inside) - 1.5px);
+      inline-size: 3px;
       border-radius: 2px;
+      background: var(--primary-color);
+      opacity: 0;
       pointer-events: none;
     }
 
-    .todo-resize[data-custom]::before,
-    .todo-resize:focus-visible:not(.pointer-focus)::before {
-      background: var(--divider-color, var(--secondary-text-color));
+    .todo-resize.holding::before {
+      opacity: 1;
+      transition: opacity 350ms linear 150ms;
     }
 
-    .todo-resize:focus-visible:not(.pointer-focus) {
+    /* Without the fade, the edge takes the accent once the hold has taken. */
+    @media (prefers-reduced-motion: reduce) {
+      .todo-resize.holding::before {
+        opacity: 0;
+        transition: none;
+      }
+    }
+
+    .todo-resize.resizing::before {
+      opacity: 1;
+    }
+
+    /* The keyboard's ring marks the edge, whatever the strip's size. */
+    .todo-resize::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(var(--todo-resize-inside) - 4px);
+      inline-size: 8px;
+      pointer-events: none;
+    }
+
+    .todo-resize:focus-visible:not(.pointer-focus)::after {
       outline: 2px solid var(--primary-text-color);
       outline-color: color-mix(in srgb, var(--primary-color), var(--primary-text-color));
       outline-offset: -2px;
     }
 
-    .todo-resize.pointer-focus {
-      outline: none;
+    .todo-resize-tick {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: var(--todo-resize-inside);
+      inline-size: var(--todo-resize-gap);
+      block-size: 44px;
+      max-block-size: 100%;
+      margin-block: auto;
+      display: grid;
+      place-items: center;
     }
 
-    @media (any-hover: hover) {
-      .todo-resize:hover::before {
-        block-size: calc(100% - 12px);
-        background: var(--divider-color, var(--secondary-text-color));
-      }
-
-      .todo-resize:hover > .todo-resize-label {
-        display: block;
-      }
+    .todo-resize-tick::before {
+      content: '';
+      inline-size: 2px;
+      block-size: 34px;
+      max-block-size: 100%;
+      border-radius: 2px;
+      background: var(--divider-color, var(--secondary-text-color));
     }
 
-    .todo-resize.resizing::before {
-      inline-size: 3px;
-      block-size: calc(100% - 12px);
-      background: var(--primary-color);
+    .todo-resize.resizing > .todo-resize-tick {
+      visibility: hidden;
     }
 
     .todo-resize-label {
@@ -366,6 +407,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-resize:focus-visible:not(.pointer-focus) > .todo-resize-label,
     .todo-resize.resizing > .todo-resize-label {
       display: block;
+    }
+
+    /* A double-click is a mouse's; a finger resets with a double-tap on the tick. */
+    .todo-resize.touch .todo-resize-hint {
+      display: none;
     }
 
     /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
