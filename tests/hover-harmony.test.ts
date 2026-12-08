@@ -9,7 +9,7 @@
  *
  * Read from the stylesheets' text, as the other stylesheet tests are: happy-dom matches no :hover
  * and parses no color-mix(). Every hover or press paint, including the dense ring's mouse-driven
- * preview, is classified by value and pinned in the table. The browser measurement is the
+ * disc, is classified by value and pinned in the table. The browser measurement is the
  * evidence for what is drawn.
  */
 
@@ -73,6 +73,8 @@ function family(value: string): string {
     v === HOVER_WASH ||
     v === PRESS_WASH ||
     /^var\(--todo-row-wash-(hover|pressed)\)$/.test(v) ||
+    // A checkbox's disc, which a to-do's details draw in the popover's own wash (backlog item 731).
+    /^var\(--todo-row-wash-(hover|pressed), var\(--(hover|press)-wash\)\)$/.test(v) ||
     v === 'var(--calendar-card-day-add-wash)' ||
     v === `var( --calendar-card-event-wash-hover, ${HOVER_WASH} )` ||
     v === `var( --calendar-card-event-wash-pressed, ${PRESS_WASH} )` ||
@@ -193,6 +195,14 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-row:has(> .todo-body:active) | wash',
       'todos | .todo-row > .todo-body:hover | clear',
       'todos | .todo-row > .todo-body:active | clear',
+      // Every checkbox draws the card's wash in a disc behind its ring, and a dense ring no longer
+      // previews its check (backlog item 731).
+      "todos | label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after | wash",
+      "todos | label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after | wash",
+      'todos | .todo-checkable[data-ring-hover] > .todo-line-ring::after | wash',
+      "todos | label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after | wash",
+      "todos | label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after | wash",
+      'todos | .todo-checkable[data-ring-hover]:active > .todo-line-ring::after | wash',
       // The add row's Add, filled with the primary, as a popover's Save.
       'todos | .todo-add-send:not([disabled]):hover | away from its text',
       'todos | .todo-add-send:not([disabled]):active | away from its text',
@@ -243,8 +253,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .day-panel-back:active | wash',
       'todos | .day-line .date-column:has(> .day-heading > .day-add-button):hover | wash',
       'todos | .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover | wash',
-      // A ring's own color previews its check.
-      'todos | .todo-checkable[data-ring-hover] > .todo-line-ring:not(.done)::before | var(--calendar-card-todo-ring, var(--secondary-text-color))',
       // A tile and a button rest on the gray. Today and Lists are tabs with no fill, which
       // answer by their underline (todo-seams.test.ts).
       'todos | .todo-tile:not(.selected):hover | fill',

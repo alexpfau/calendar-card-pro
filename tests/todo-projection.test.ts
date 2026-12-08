@@ -2169,6 +2169,22 @@ describe('a press on a wide month line', () => {
     ]);
   });
 
+  it('takes its hover off its ring while its check-off is sent, as a press there then does nothing (backlog item 731)', async () => {
+    const { card, line, sent } = await setUp();
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    // Held, a second press takes it back, so its ring still answers.
+    expect(line().classList.contains('todo-checkable')).toBe(true);
+    vi.advanceTimersByTime(TODO_GRACE_MS + 500);
+    await play(card, 100);
+    // Sent, and Home Assistant has not answered: a press is ignored, and the ring says so.
+    expect(sent()).toHaveLength(1);
+    expect(line().classList.contains('todo-checkable')).toBe(false);
+    pressLine(line(), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(sent()).toHaveLength(1);
+  });
+
   it('marks its line when its check-off is not saved, saying why in its name and tooltip (backlog item 584)', async () => {
     const { card, line } = await setUp();
     // Home Assistant refuses the check-off; it answers nothing else here.
