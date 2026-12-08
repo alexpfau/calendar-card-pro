@@ -1309,6 +1309,40 @@ describe('the sidebar', () => {
     expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();
   });
 
+  it('marks a list header so the narrow rules can tell a name with counts from one without', async () => {
+    // The narrow stylesheet keeps a name clear of the + only where no counts follow it, by
+    // :not(:has(~ .todo-counts)); an unreachable view puts a hidden span after the name, which is
+    // why :last-child would have missed it. Pin the markup that selector reads.
+    const card = await mount(
+      { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
+      home(),
+      1200,
+      { chores: [] },
+    );
+    await measure(card);
+    const heading = $(card, `[data-block-key="list:${CHORES}"] .todo-sb-heading`)!;
+    const name = heading.querySelector('.todo-route')!;
+    expect(name.classList.contains('todo-sb-plain')).toBe(true);
+    expect(heading.querySelector('.todo-counts')).toBeNull();
+    expect(name.nextElementSibling).not.toBeNull();
+    const followers = (el: Element) => {
+      const out: Element[] = [];
+      for (let n = el.nextElementSibling; n; n = n.nextElementSibling) out.push(n);
+      return out;
+    };
+    expect(followers(name).some((n) => n.classList.contains('todo-counts'))).toBe(false);
+    expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();
+
+    // With open tasks the counts follow the name, so the rule must not match it.
+    const busy = await mount(
+      { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
+      home(),
+    );
+    await measure(busy);
+    const busyName = $(busy, `[data-block-key="list:${CHORES}"] .todo-sb-heading .todo-route`)!;
+    expect(followers(busyName).some((n) => n.classList.contains('todo-counts'))).toBe(true);
+  });
+
   it('says every list is hidden, and Show Lists brings them back, calendars staying hidden', async () => {
     const card = await mount({ ...CARD, entities: [ANNA, 'calendar.ben'] }, home());
     await measure(card);
