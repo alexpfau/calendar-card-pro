@@ -1019,11 +1019,11 @@ describe('the universe', () => {
     // Narrow's choice now writes alone (backlog item 663). Then every workspace gained the To-dos
     // page's Show Notes (backlog item 720).
     expect(sizes).toEqual({
-      shared: { card: 175, calendar: 38 },
-      list: { card: 206, calendar: 39 },
-      column: { card: 197, calendar: 38 },
-      grid: { card: 194, calendar: 37 },
-      month: { card: 139, calendar: 31 },
+      shared: { card: 176, calendar: 38 },
+      list: { card: 207, calendar: 39 },
+      column: { card: 198, calendar: 38 },
+      grid: { card: 195, calendar: 37 },
+      month: { card: 140, calendar: 31 },
     });
   });
 

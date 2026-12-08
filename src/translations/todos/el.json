@@ -92,5 +92,9 @@
   "mayStopRepeating": "Η λίστα «{list}» ενδέχεται να σταματήσει να επαναλαμβάνει την εργασία.",
   "reorderPosition": "{title}, θέση {position} από {total}.",
   "reorderKeys": "Τα βέλη μετακινούν την εργασία, το Διάστημα την αφήνει, το Escape την επαναφέρει στη θέση της.",
-  "reorderPutBack": "{title}: επαναφορά στη θέση {position} από {total}."
+  "reorderPutBack": "{title}: επαναφορά στη θέση {position} από {total}.",
+  "resizeSidebar": "Αλλαγή πλάτους πλαϊνής γραμμής",
+  "widthAutomatic": "Αυτόματα",
+  "widthCardDefault": "Προεπιλογή κάρτας",
+  "widthResetHint": "Κάντε διπλό κλικ για επαναφορά"
 }

@@ -358,6 +358,8 @@ describe('Pick From Preview’s to-do parts', () => {
           }
         }
         for (const element of leaves(root)) {
+          // The live resize control is omitted from the editor preview.
+          if (element.closest('.todo-resize') !== null) continue;
           if (element.closest(TODO_SURFACES) === null) continue;
           elements++;
           const part = partOn(pathOf(element), card);

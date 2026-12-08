@@ -523,6 +523,33 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   the toolbar draws its button. It stays as chosen while the card is open, through the To-dos view
   and a change of layout, in the full-size card too, which remembers nothing after it closes.
 
+### Sidebar Width
+
+`sidebar_width` sets a starting width for both the sidebar and the To-dos view's list rail.
+Leave it unset for **Automatic**, which scales from 256 to 320 px with the card.
+
+```yaml
+todos:
+  sidebar_width: 340
+```
+
+Set any whole number from 256 to 440, in pixels, in YAML or under **To-dos → Text & Spacing → Sidebar Width**.
+The card narrows either pane when necessary to leave room for the calendar or task list.
+
+With a mouse or trackpad, drag the divider. With a keyboard, focus the divider and use the arrow
+keys; hold Shift for a larger step, or use Home and End to reach the limits. The short mark on the
+divider means this browser has its own width. Double-click the divider, press Enter while it is
+focused, or use [Reset](/features/header-toolbar#resetting-the-card) to go back to the card's default.
+Dragging never changes YAML or another device, and touch and pen swipes are unchanged.
+
+::: details Narrow Cards, Full Size & Saving Edits
+The divider only appears where two panes fit and the width can change. A saved width is narrowed
+to fit without being forgotten. Switching layouts keeps the divider in place when both have
+room for that width. In Full Size, the card starts with the dashboard's preference, but changes
+there last only until you close it. Editing the card's configuration starts it at the card's
+default again.
+:::
+
 ### Density & Text
 
 `sidebar_density` sets every size in the sidebar and the To-dos view's list rail: `default` for a

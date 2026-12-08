@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} herhaalt deze taak daarna mogelijk niet meer.",
   "reorderPosition": "{title}, positie {position} van {total}.",
   "reorderKeys": "De pijltoetsen verplaatsen de taak, spatie zet hem neer, Escape legt hem terug.",
-  "reorderPutBack": "{title} teruggezet, positie {position} van {total}."
+  "reorderPutBack": "{title} teruggezet, positie {position} van {total}.",
+  "resizeSidebar": "Breedte van de zijbalk wijzigen",
+  "widthAutomatic": "Automatisch",
+  "widthCardDefault": "Kaartstandaard",
+  "widthResetHint": "Dubbelklik om te herstellen"
 }

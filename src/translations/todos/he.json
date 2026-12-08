@@ -96,5 +96,9 @@
   "mayStopRepeating": "ייתכן שהרשימה {list} תפסיק לחזור על המשימה.",
   "reorderPosition": "{title}, מיקום {position} מתוך {total}.",
   "reorderKeys": "החצים מזיזים את המשימה, רווח משחרר אותה ו-Escape מחזיר אותה למקומה.",
-  "reorderPutBack": "{title} הוחזרה למקומה, מיקום {position} מתוך {total}."
+  "reorderPutBack": "{title} הוחזרה למקומה, מיקום {position} מתוך {total}.",
+  "resizeSidebar": "שינוי רוחב סרגל הצד",
+  "widthAutomatic": "אוטומטי",
+  "widthCardDefault": "ברירת המחדל של הכרטיס",
+  "widthResetHint": "לחיצה כפולה לאיפוס"
 }

@@ -92,5 +92,9 @@
   "mayStopRepeating": "Pot ser que {list} deixi de repetir-la.",
   "reorderPosition": "{title}, posició {position} de {total}.",
   "reorderKeys": "Les fletxes la mouen, l'Espai la deixa i l'Escape la torna al seu lloc.",
-  "reorderPutBack": "{title} ha tornat al seu lloc, posició {position} de {total}."
+  "reorderPutBack": "{title} ha tornat al seu lloc, posició {position} de {total}.",
+  "resizeSidebar": "Canvia l’amplada de la barra lateral",
+  "widthAutomatic": "Automàtic",
+  "widthCardDefault": "Valor predeterminat de la targeta",
+  "widthResetHint": "Fes doble clic per restablir"
 }

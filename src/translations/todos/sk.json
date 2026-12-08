@@ -96,5 +96,9 @@
   "mayStopRepeating": "{list} môže prestať túto úlohu opakovať.",
   "reorderPosition": "{title}, pozícia {position} z {total}.",
   "reorderKeys": "Šípkami úlohu presuniete, medzerníkom ju pustíte, klávesom Esc ju vrátite späť.",
-  "reorderPutBack": "Vrátené späť: {title}, pozícia {position} z {total}."
+  "reorderPutBack": "Vrátené späť: {title}, pozícia {position} z {total}.",
+  "resizeSidebar": "Zmeniť šírku bočného panela",
+  "widthAutomatic": "Automaticky",
+  "widthCardDefault": "Predvolená šírka karty",
+  "widthResetHint": "Dvojitým kliknutím obnovíte nastavenie"
 }

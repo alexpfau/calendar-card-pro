@@ -96,5 +96,9 @@
   "mayStopRepeating": "Este posibil ca {list} să nu o mai repete.",
   "reorderPosition": "{title}, poziția {position} din {total}.",
   "reorderKeys": "Săgețile mută sarcina, Spațiu o lasă, Escape o pune înapoi.",
-  "reorderPutBack": "{title} pusă înapoi, poziția {position} din {total}."
+  "reorderPutBack": "{title} pusă înapoi, poziția {position} din {total}.",
+  "resizeSidebar": "Redimensionează bara laterală",
+  "widthAutomatic": "Automat",
+  "widthCardDefault": "Valoarea implicită a cardului",
+  "widthResetHint": "Dublu clic pentru resetare"
 }

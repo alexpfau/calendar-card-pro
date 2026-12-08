@@ -88,5 +88,9 @@
   "mayStopRepeating": "{list}でこのToDoが繰り返されなくなる可能性があります。",
   "reorderPosition": "{title}、{total} 件中 {position} 番目。",
   "reorderKeys": "矢印キーで移動、スペースキーで確定、Esc キーで元の位置に戻します。",
-  "reorderPutBack": "{title} を元の位置に戻しました。{total} 件中 {position} 番目。"
+  "reorderPutBack": "{title} を元の位置に戻しました。{total} 件中 {position} 番目。",
+  "resizeSidebar": "サイドバーの幅を変更",
+  "widthAutomatic": "自動",
+  "widthCardDefault": "カードの既定値",
+  "widthResetHint": "ダブルクリックでリセット"
 }

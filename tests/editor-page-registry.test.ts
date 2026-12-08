@@ -635,6 +635,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Text & Spacing',
     '',
     [
+      'card:todos.sidebar_width A',
       'card:todos.sidebar_density A',
       'card:todos.sidebar_list_name_font_size A',
       'card:todos.sidebar_list_name_color A',
@@ -814,8 +815,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(301);
-    expect(PLACED).toHaveLength(301);
+    expect(BUILT.size).toBe(302);
+    expect(PLACED).toHaveLength(302);
   });
 
   it('has no field built but unplaced', () => {

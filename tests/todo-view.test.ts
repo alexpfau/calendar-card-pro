@@ -351,6 +351,29 @@ describe('the To-dos view', () => {
     ]);
   });
 
+  it('shares one preferred width between the calendar sidebar and the To-dos rail', async () => {
+    const card = await mount(
+      { ...LIST_CARD, todos: { sidebar_width: 340, sidebar: 'open' } },
+      home(),
+    );
+    const separator = () => $(card, '.todo-resize')!;
+    const key = async (name: string) => {
+      separator().dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+      await settle([card]);
+    };
+    expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('340px');
+    await key('End');
+    await press(card, '[data-view="todos"]');
+    expect(separator().getAttribute('aria-controls')).toBe('todo-rail');
+    expect(separator().getAttribute('aria-valuenow')).toBe('440');
+    expect($(card, 'ha-card')?.style.getPropertyValue('--todo-rail-size')).toBe('440px');
+    await key('ArrowLeft');
+    await press(card, '[data-view="month"]');
+    expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('424px');
+    card.remove();
+    localStorage.clear();
+  });
+
   const railTileDeclarations = () =>
     declarations(todoStyles(css).cssText)
       .filter((decl) => !decl.at.length && decl.selectors.includes('.todo-rail .todo-tiles'))

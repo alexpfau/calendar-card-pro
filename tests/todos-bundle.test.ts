@@ -126,6 +126,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   43: ['83765d62a357657b'],
   // The Day Panel owns the live region for check-offs made in it.
   44: ['41cf76b541122b96'],
+  // The dock and rail share a resize controller, and Full Size inherits the opener's width.
+  45: ['e83394dbea1323ae'],
 };
 
 describe('the kit version', () => {

@@ -88,5 +88,9 @@
   "mayStopRepeating": "{list}에서 이 할 일의 반복이 중단될 수 있습니다.",
   "reorderPosition": "{title}, {total}개 중 {position}번째.",
   "reorderKeys": "화살표 키로 이동하고, 스페이스바로 놓고, Esc 키로 원래 위치로 되돌립니다.",
-  "reorderPutBack": "{title}: 원래 위치로 되돌렸습니다. {total}개 중 {position}번째."
+  "reorderPutBack": "{title}: 원래 위치로 되돌렸습니다. {total}개 중 {position}번째.",
+  "resizeSidebar": "사이드바 너비 조절",
+  "widthAutomatic": "자동",
+  "widthCardDefault": "카드 기본값",
+  "widthResetHint": "두 번 클릭하여 초기화"
 }

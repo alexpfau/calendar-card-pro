@@ -241,7 +241,8 @@ describe('Month beside the sidebar (backlog item 607)', () => {
     const [dashboard, preview] = cards;
     const markup = (card: Card) => {
       const root = card.shadowRoot!.cloneNode(true) as ShadowRoot;
-      // These switches suppress interactions while editing, not visible or labeled content.
+      // The editor preview omits the live resize control and suppresses the remaining gestures.
+      root.querySelector('.todo-resize')?.remove();
       root.querySelector('ha-card')!.classList.remove('swipe-paging');
       const sidebar = root.querySelector('.todo-sidebar > .todo-surface');
       sidebar?.removeAttribute('inert');
@@ -262,6 +263,8 @@ describe('Month beside the sidebar (backlog item 607)', () => {
         if (docked) expect($(card, '.todo-sidebar')!.textContent).toContain('Buy milk');
       }
       if (docked) {
+        expect($(dashboard, '.todo-resize')).not.toBeNull();
+        expect($(preview, '.todo-resize')).toBeNull();
         const dashboardSidebar = $(dashboard, '.todo-sidebar > .todo-surface')!;
         const previewSidebar = $(preview, '.todo-sidebar > .todo-surface')!;
         expect(dashboardSidebar.hasAttribute('inert')).toBe(false);

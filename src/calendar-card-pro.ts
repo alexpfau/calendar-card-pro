@@ -76,6 +76,8 @@ import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type { SidebarResize } from './todos/resize';
+import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
 import { type IntlServiceName, loadIntlLocaleData } from './translations/intl-locale-data';
 import { LANGUAGE_FILE_TIMEOUT } from './translations/language-file';
@@ -2165,6 +2167,11 @@ class CalendarCardPro extends LitElement {
 
   /** The device's own sidebar choice, read only while `◧` is drawn (spec §6.3). */
   private _storedSidebar?: boolean;
+  private _sidebarWidthKey?: string;
+  private _storedSidebarWidth?: number;
+  private _sidebarWidthDraft?: number | null;
+  private _sidebarResize?: SidebarResize;
+  private _sidebarWidthTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * The sidebar's mode on this card, held here because the sidebar is disposed whenever it is not
@@ -3709,7 +3716,11 @@ class CalendarCardPro extends LitElement {
    * itself while there is no view to draw it
    * @returns Its markup
    */
-  private _todoSurface(form: 'sidebar' | 'view', heading?: TemplateResult): TemplateResult {
+  private _todoSurface(
+    form: 'sidebar' | 'view',
+    heading?: TemplateResult,
+    separator?: TemplateResult,
+  ): TemplateResult {
     // Missing, stale or refused: said in the body, which a layout press still leaves (spec §7.11).
     if (this._todoLoadFailed) {
       return html`${heading ?? nothing}
@@ -3718,7 +3729,7 @@ class CalendarCardPro extends LitElement {
           ${this._haString('panel.todo') ?? 'To-do lists'}
         </p>`;
     }
-    return this._todoSurfaceOf(form)?.render(heading) ?? html`${heading ?? nothing}`;
+    return this._todoSurfaceOf(form)?.render(heading, separator) ?? html`${heading ?? nothing}`;
   }
 
   /**
@@ -3793,6 +3804,17 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind === 'none') return undefined;
     const name = this._haString('panel.todo') ?? 'To-do lists';
     const showing = this._showsTodos;
+    const cardPx = this._cardWidthPx ?? 0;
+    const dock = this._drawsSidebar;
+    const pane = showing ? 'todos' : this._sidebarLayout;
+    const sidebar = showing || dock ? this._sidebarWidthAt(cardPx, pane) : undefined;
+    let separator: TemplateResult | undefined;
+    if (sidebar && !this._isBeingEdited && sidebar.max > SIDEBAR_MIN_WIDTH) {
+      this._sidebarResize ??= this._todos?.sidebarResize?.(this._todoHost, (width, phase) =>
+        this._changeSidebarWidth(width, phase),
+      );
+      separator = this._sidebarResize?.render(showing ? 'todo-rail' : 'todo-sidebar', sidebar);
+    }
     const surfaceType = this._todoSurfaceType();
     const style: Record<string, string> = {};
     const classes: string[] = [];
@@ -3805,9 +3827,7 @@ class CalendarCardPro extends LitElement {
     if (this._todoFills) style['--calendar-card-content-flex'] = '1 1 0';
     // The rail takes the docked sidebar's width, so the left column keeps it across a switch
     // (backlog item 559): the sidebar's own figure, read off the card, not 29% of the view.
-    if (showing) {
-      style['--todo-rail-size'] = `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`;
-    }
+    if (showing && sidebar) style['--todo-rail-size'] = `${sidebar.value}px`;
     // A to-do-only card from 720 px reaches a 360 px body, under both caps (spec §7.9, §8.5).
     if (
       this._todoSetup.kind === 'todo-only' &&
@@ -3842,24 +3862,26 @@ class CalendarCardPro extends LitElement {
     return {
       style,
       className: classes.join(' '),
-      sidebar: this._drawsSidebar
-        ? html`<aside
-            class="todo-sidebar"
-            id="todo-sidebar"
-            role="region"
-            aria-label=${name}
-            aria-busy=${this._todos === undefined && !this._todoLoadFailed ? 'true' : 'false'}
-            style=${styleMap({
-              'inline-size': `${TodoConfig.sidebarWidth(this._cardWidthPx ?? 0)}px`,
-              ...surfaceType,
-            })}
-          >
-            ${this._todoSurface('sidebar')}
-          </aside>`
-        : undefined,
+      sidebar:
+        dock && sidebar
+          ? html`<aside
+              class="todo-sidebar"
+              id="todo-sidebar"
+              role="region"
+              aria-label=${name}
+              aria-busy=${this._todos === undefined && !this._todoLoadFailed ? 'true' : 'false'}
+              style=${styleMap({
+                'inline-size': `${sidebar.value}px`,
+                ...surfaceType,
+              })}
+            >
+              ${this._todoSurface('sidebar')}
+            </aside>`
+          : undefined,
+      sidebarSeparator: dock ? separator : undefined,
       // The toolbar's heading row, the title over the pane's heading, is drawn in the pane, as the
       // dock draws it over the calendar, so it sits beside the rail and moves when the rail does.
-      view: this._showsTodos ? (heading) => this._todoSurface('view', heading) : undefined,
+      view: showing ? (heading) => this._todoSurface('view', heading, separator) : undefined,
       surfaceType,
       titleRow: Config.resolveToolbar(this.config).show ? undefined : this._titleRow(),
       status: this._todoStatus,
@@ -4069,6 +4091,101 @@ class CalendarCardPro extends LitElement {
     return this._docked && this._sidebarShown && !this._showsTodos;
   }
 
+  /** The layout the dock must keep, not the fallback it might be drawing. */
+  private get _sidebarLayout(): Types.EffectiveView {
+    return this._isBeingEdited ? this._previewLayout : this.requestedView;
+  }
+
+  private _sidebarWidthLimit(
+    cardPx: number,
+    view: Types.EffectiveView | 'todos',
+    dockMargin = 0,
+  ): number {
+    return TodoConfig.sidebarWidthLimit(
+      cardPx,
+      view,
+      view === 'column' || view === 'grid'
+        ? (calendarPx) => {
+            const px = calendarPx - dockMargin;
+            const fit = ViewConfig.resolveColumnFit(view, this._fitConfig, px, null);
+            return (
+              fit.view === view &&
+              !ViewConfig.columnFitCrams(view, this._fitConfig, px, { view, columns: 0 })
+            );
+          }
+        : undefined,
+    );
+  }
+
+  /** No local preference enters this calculation, including while a drag is in flight. */
+  private _configuredSidebarWidth(
+    cardPx: number,
+    view: Types.EffectiveView | 'todos',
+  ): number | undefined {
+    const width = this._todoSetup.sidebarWidth;
+    // Clamping exactly to the fit boundary would leave no entry margin for a fresh dock.
+    return width === undefined
+      ? undefined
+      : Math.min(width, this._sidebarWidthLimit(cardPx, view, TodoConfig.DOCK_HYSTERESIS));
+  }
+
+  private _sidebarWidthAt(cardPx: number, view: Types.EffectiveView | 'todos') {
+    const configured = this._configuredSidebarWidth(cardPx, view);
+    const max = this._sidebarWidthLimit(cardPx, view);
+    const baseline = configured ?? TodoConfig.sidebarWidth(cardPx);
+    const chosen = this._isBeingEdited
+      ? undefined
+      : this._sidebarWidthDraft === undefined
+        ? this._storedSidebarWidth
+        : (this._sidebarWidthDraft ?? undefined);
+    return {
+      baseline,
+      max,
+      value: chosen === undefined ? baseline : Math.min(chosen, max),
+      configured: configured !== undefined,
+      custom: chosen !== undefined,
+    };
+  }
+
+  /** Preview every frame, but persist only a committed drag or a pause in repeated key presses. */
+  private _changeSidebarWidth(
+    width: number | null | undefined,
+    phase: 'preview' | 'pointer' | 'keyboard',
+  ): void {
+    if (phase === 'preview') {
+      if (this._sidebarWidthDraft === width) return;
+      this._sidebarWidthDraft = width;
+    } else {
+      if (this._isBeingEdited) return;
+      this._sidebarWidthDraft = undefined;
+      this._storedSidebarWidth = width ?? undefined;
+      clearTimeout(this._sidebarWidthTimer);
+      this._sidebarWidthTimer = undefined;
+      if (phase === 'keyboard' && this._sidebarWidthKey !== undefined) {
+        this._sidebarWidthTimer = setTimeout(() => this._flushSidebarWidth(), 400);
+      } else {
+        this._saveSidebarWidth();
+      }
+    }
+    this._reconcileDock();
+    this.requestUpdate();
+  }
+
+  private _saveSidebarWidth(): void {
+    if (this._sidebarWidthKey !== undefined) {
+      if (!TodoChoice.writeSidebarWidth(this._sidebarWidthKey, this._storedSidebarWidth)) {
+        Logger.debug('Could not save the sidebar width; keeping it on this card until reload');
+      }
+    }
+  }
+
+  private _flushSidebarWidth(): void {
+    if (this._sidebarWidthTimer === undefined) return;
+    clearTimeout(this._sidebarWidthTimer);
+    this._sidebarWidthTimer = undefined;
+    this._saveSidebarWidth();
+  }
+
   /** Whether the calendar body draws `◧`: where the sidebar docks, on a toolbar that keeps it. */
   private get _drawsTodosButton(): boolean {
     const toolbar = Config.resolveToolbar(this.config);
@@ -4106,18 +4223,15 @@ class CalendarCardPro extends LitElement {
     // The configured layout while the card is being edited, which is what it draws then
     // (`effectiveView`), whatever the switcher picked. A card of lists alone has none, and its
     // rail starts as any layout but Month's would.
-    const view =
-      setup.kind === 'todo-only'
-        ? 'list'
-        : this._isBeingEdited
-          ? this._previewLayout
-          : this.requestedView;
+    const view = setup.kind === 'todo-only' ? 'list' : this._sidebarLayout;
+    const baseline = this._configuredSidebarWidth(widthPx, view);
     this._docked =
       docks &&
       TodoConfig.dockFits(
         widthPx,
         (calendarPx) => this._layoutKeeps(view, calendarPx),
         this._docked,
+        baseline,
       );
     const toolbar = Config.resolveToolbar(this.config);
     // The overlay's card takes its opener's state whatever its own toolbar draws (spec §8.6).
@@ -4132,6 +4246,7 @@ class CalendarCardPro extends LitElement {
       choice ? this._storedSidebar : undefined,
       this._sidebarDecided ? this._sidebarShown : true,
       (calendarPx) => this._layoutRoomy(view, calendarPx),
+      baseline,
     );
     this._sidebarDecided = true;
     return before !== `${this._docked}${this._sidebarShown}`;
@@ -4242,7 +4357,14 @@ class CalendarCardPro extends LitElement {
    * @returns The calendar body's width
    */
   private _calendarBodyWidth(cardPx: number): number {
-    return this._docked && this._sidebarShown ? TodoConfig.calendarWidth(cardPx) : cardPx;
+    if (!this._docked || !this._sidebarShown) return cardPx;
+    const width =
+      this._todoSetup.sidebarWidth === undefined &&
+      this._storedSidebarWidth === undefined &&
+      this._sidebarWidthDraft === undefined
+        ? undefined
+        : this._sidebarWidthAt(cardPx, this._sidebarLayout).value;
+    return TodoConfig.calendarWidth(cardPx, width);
   }
 
   /**
@@ -4270,6 +4392,10 @@ class CalendarCardPro extends LitElement {
    * has the configuration whole.
    */
   private _deactivateTodos(): void {
+    this._sidebarResize?.cancel();
+    this._sidebarResize = undefined;
+    this._flushSidebarWidth();
+    this._sidebarWidthKey = this._storedSidebarWidth = this._sidebarWidthDraft = undefined;
     this._todosShown = false;
     this._storedSidebar = undefined;
     this._heldSidebarMode = undefined;
@@ -5207,6 +5333,8 @@ class CalendarCardPro extends LitElement {
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
     this._stopWidthObserver();
+    this._sidebarResize?.cancel();
+    this._flushSidebarWidth();
     for (const surface of this._todoSurfaces.values()) surface.dispose();
     this._todoSurfaces.clear();
     // The card goes: the check-offs it made are sent now, once, and its lists let go (spec §13.1).
@@ -8204,6 +8332,7 @@ class CalendarCardPro extends LitElement {
         this._todos.sync?.(this._todoHost);
       }
       this._todos.filtered?.(this._todoHost);
+      this._sidebarResize?.updated();
       for (const surface of this._todoSurfaces.values()) surface.updated?.();
       // A sidebar no longer drawn lets go of its observers, timers and hold (spec §6.6).
       const sidebar = this._todoSurfaces.get('sidebar');
@@ -8266,6 +8395,16 @@ class CalendarCardPro extends LitElement {
       if (this._monthSelection !== null || this._monthFocusDay !== null) {
         this._monthSelection = null;
         this._monthFocusDay = null;
+        this.requestUpdate();
+      }
+    }
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      !this._isBeingEdited &&
+      this._configFingerprint !== null
+    ) {
+      if (this._syncSidebarWidthChoice(this._configFingerprint)) {
+        this._reconcileDock();
         this.requestUpdate();
       }
     }
@@ -11865,6 +12004,22 @@ class CalendarCardPro extends LitElement {
     if (dropsTodos || todos.kind !== 'none') this._reconcileDock();
   }
 
+  /** Adopts a width from this dashboard view and configuration, only on the dashboard itself. */
+  private _syncSidebarWidthChoice(fingerprint: string): boolean {
+    if (this._isBeingEdited || this.overlayFrame) return false;
+    const widthKey =
+      this._todoSetup.kind === 'none'
+        ? undefined
+        : JSON.stringify([this.ownerDocument.location?.pathname, fingerprint]);
+    if (widthKey === this._sidebarWidthKey) return false;
+    this._sidebarResize?.cancel();
+    this._flushSidebarWidth();
+    this._sidebarWidthKey = widthKey;
+    this._storedSidebarWidth =
+      widthKey === undefined ? undefined : TodoChoice.readSidebarWidth(widthKey);
+    return true;
+  }
+
   /**
    * Adopts what this device remembers for a newly set configuration: the view its switcher
    * picked, and the calendars its legend hides.
@@ -11884,6 +12039,7 @@ class CalendarCardPro extends LitElement {
   private _syncDeviceChoice(rawConfig: unknown): boolean {
     const fingerprint = ViewChoice.configFingerprint(rawConfig);
     if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
+    this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;
 
     this._configFingerprint = fingerprint;
@@ -11944,6 +12100,7 @@ class CalendarCardPro extends LitElement {
     // sidebar; shown, never stored.
     this._todosShown = frame.todos?.surface === 'todos' && frame.todos.setup.reachable;
     this._storedSidebar = frame.todos?.sidebarOpen;
+    this._storedSidebarWidth = frame.todos?.sidebarWidth;
     this._heldSidebarMode = undefined;
     const calendars = new Set(this._filterIds);
     const hidden = frame.hidden.filter((id) => calendars.has(id));
@@ -12021,6 +12178,7 @@ class CalendarCardPro extends LitElement {
       ...((this._docked || this._storedSidebar !== undefined) && {
         sidebarOpen: this._sidebarShown,
       }),
+      sidebarWidth: this._storedSidebarWidth,
       hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };
@@ -15992,6 +16150,8 @@ class CalendarCardPro extends LitElement {
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
       this._todosDiffer ||
+      // A held width can be cleared even while a narrow card has no divider.
+      this._storedSidebarWidth !== undefined ||
       (this.isExpanded && this.hasCompactModeLimits()) ||
       this._monthSelectionAway
     );
@@ -16011,8 +16171,14 @@ class CalendarCardPro extends LitElement {
       (this._docked &&
         this._storedSidebar !== undefined &&
         this._sidebarShown !==
-          TodoConfig.sidebarOpens(setup, this.effectiveView, width, undefined, true, (px) =>
-            this._layoutRoomy(this.effectiveView, px),
+          TodoConfig.sidebarOpens(
+            setup,
+            this.effectiveView,
+            width,
+            undefined,
+            true,
+            (px) => this._layoutRoomy(this.effectiveView, px),
+            this._configuredSidebarWidth(width, this.effectiveView),
           )) ||
       // A mode drawn other than the author's would draw, where the sidebar shows it. The sidebar
       // first, as the To-dos view is made before `◧` reads its rail: made again later in the render
@@ -16118,6 +16284,12 @@ class CalendarCardPro extends LitElement {
       }
     }
     if (this._todoSetup.kind !== 'none') {
+      this._sidebarResize?.cancel();
+      if (this._storedSidebarWidth !== undefined || this._sidebarWidthTimer !== undefined) {
+        clearTimeout(this._sidebarWidthTimer);
+        this._sidebarWidthTimer = this._storedSidebarWidth = undefined;
+        this._saveSidebarWidth();
+      }
       const shows = this._todoSetup.kind === 'todo-only' || this._todoSetup.startsOnTodos;
       // Reset switches the body as a press would, the height held or released with it (spec §7.9).
       if (shows && !this._todosShown) this._holdTodoHeight();

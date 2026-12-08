@@ -92,5 +92,9 @@
   "mayStopRepeating": "Lista {list} saattaa lakata toistamasta tehtävää.",
   "reorderPosition": "{title}, sijainti {position}/{total}.",
   "reorderKeys": "Nuolinäppäimet siirtävät tehtävää, välilyönti pudottaa sen ja Esc palauttaa sen paikalleen.",
-  "reorderPutBack": "{title} palautettiin paikalleen, sijainti {position}/{total}."
+  "reorderPutBack": "{title} palautettiin paikalleen, sijainti {position}/{total}.",
+  "resizeSidebar": "Muuta sivupalkin leveyttä",
+  "widthAutomatic": "Automaattinen",
+  "widthCardDefault": "Kortin oletus",
+  "widthResetHint": "Palauta kaksoisnapsauttamalla"
 }

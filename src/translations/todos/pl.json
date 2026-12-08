@@ -100,5 +100,9 @@
   "mayStopRepeating": "{list} może przestać powtarzać to zadanie.",
   "reorderPosition": "{title}, pozycja {position} z {total}.",
   "reorderKeys": "Strzałki przenoszą zadanie, spacja je upuszcza, Escape przywraca je na miejsce.",
-  "reorderPutBack": "Przywrócono na miejsce: {title}, pozycja {position} z {total}."
+  "reorderPutBack": "Przywrócono na miejsce: {title}, pozycja {position} z {total}.",
+  "resizeSidebar": "Zmień szerokość panelu bocznego",
+  "widthAutomatic": "Automatycznie",
+  "widthCardDefault": "Domyślna szerokość karty",
+  "widthResetHint": "Kliknij dwukrotnie, aby przywrócić"
 }

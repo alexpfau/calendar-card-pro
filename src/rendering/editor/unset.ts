@@ -159,6 +159,8 @@ export function unsetWord(
       return t('value.no_limit');
     case 'skip_first_events':
       return t('value.none');
+    case 'sidebar_width':
+      return t('todos.sidebar.option.auto.label');
     // The sidebar's sizes, left empty, are the density's (backlog item 605).
     case 'sidebar_list_name_font_size':
     case 'sidebar_todo_font_size':

@@ -1471,9 +1471,10 @@ export type TodoSidebarStyleKey =
   | 'sidebar_secondary_color'
   | 'sidebar_row_height';
 
-/** The `todos:` block resolved: every member set but the styles, which stay unset unless written. */
+/** The `todos:` block resolved; the styles and fixed width stay unset unless written. */
 export type ResolvedTodosConfig = Readonly<
-  Required<Omit<TodosConfig, TodoSidebarStyleKey>> & Pick<TodosConfig, TodoSidebarStyleKey>
+  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>> &
+    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>
 >;
 
 /** The `todos:` block. */
@@ -1491,6 +1492,8 @@ export interface TodosConfig {
    * scrolls, 1 to 10.
    */
   sidebar_min_rows?: number;
+  /** The sidebar and rail's default width in CSS pixels, or automatic if unset. */
+  sidebar_width?: number;
   /** How dense the sidebar and the To-dos view's list rail are. */
   sidebar_density?: TodoSidebarDensity;
   /** A list's name in the sidebar and the rail, and Today mode's section headings: any length. */

@@ -92,5 +92,9 @@
   "mayStopRepeating": "A(z) {list} lista leállíthatja a teendő ismétlését.",
   "reorderPosition": "{title}, pozíció: {position}/{total}.",
   "reorderKeys": "A nyilak mozgatják a teendőt, a Szóköz leteszi, az Esc visszateszi.",
-  "reorderPutBack": "{title} visszatéve, pozíció: {position}/{total}."
+  "reorderPutBack": "{title} visszatéve, pozíció: {position}/{total}.",
+  "resizeSidebar": "Oldalsáv átméretezése",
+  "widthAutomatic": "Automatikus",
+  "widthCardDefault": "A kártya alapértéke",
+  "widthResetHint": "Visszaállítás dupla kattintással"
 }

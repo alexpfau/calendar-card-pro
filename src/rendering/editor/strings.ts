@@ -1730,6 +1730,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_min_rows.helper':
     'Each list in Lists mode, and each section in Today mode, keeps at least this many rows before the sidebar scrolls.',
   'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
+  'todos.sidebar_width': 'Sidebar Width',
+  'todos.sidebar_width.helper':
+    'Automatic scales the sidebar from 256 to 320 pixels. Enter a width to set the card’s default. Resizing on the dashboard applies only in that browser.',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':
     'Full Size Only keeps the To-dos view, and To-dos in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',

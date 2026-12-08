@@ -92,5 +92,9 @@
   "mayStopRepeating": "{list} may stop repeating it.",
   "reorderPosition": "{title}, position {position} of {total}.",
   "reorderKeys": "Arrow keys move it, Space drops it, Escape puts it back.",
-  "reorderPutBack": "{title} put back, position {position} of {total}."
+  "reorderPutBack": "{title} put back, position {position} of {total}.",
+  "resizeSidebar": "Resize sidebar",
+  "widthAutomatic": "Automatic",
+  "widthCardDefault": "Card default",
+  "widthResetHint": "Double-click to reset"
 }

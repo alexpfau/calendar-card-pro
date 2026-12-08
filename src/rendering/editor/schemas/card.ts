@@ -6,6 +6,7 @@ import { mdiButtonCursor } from '@mdi/js';
 
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-width';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, select, text } from './common';
@@ -139,6 +140,18 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
               : []),
             // A to-do's notes in the To-dos view, which a card with lists alone draws too.
             bool('show_notes'),
+            {
+              name: 'sidebar_width',
+              selector: {
+                number: {
+                  min: SIDEBAR_MIN_WIDTH,
+                  max: SIDEBAR_MAX_WIDTH,
+                  step: 1,
+                  mode: 'box' as const,
+                  unit_of_measurement: 'px',
+                },
+              },
+            },
             // The sidebar's text and spacing, and the To-dos view's list rail's, which a card with
             // lists alone draws too; a to-do's own title and its row are the sidebar's alone.
             select(
