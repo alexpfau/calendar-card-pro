@@ -2440,16 +2440,20 @@ export function createView(
         return;
       }
       observeBoard(surface);
-      // The body's height, which decides two panes or one (spec §7.9). Drawn again in the next
-      // frame, never inside this delivery: the draw changes the card's own height, which the card
-      // watches above this body, and the browser holds that to the next frame with a
-      // "ResizeObserver loop" error.
+      // The body's height, which decides two panes or one (spec §7.9). Read from the entry's
+      // untransformed box rather than getBoundingClientRect(), which returns a fraction of the
+      // layout height while the Full Size overlay is scaling in (backlog item 741). Drawn again
+      // in the next frame, never inside this delivery: the draw changes the card's own height,
+      // which the card watches above this body, and the browser holds that to the next frame
+      // with a "ResizeObserver loop" error.
       const body = surface.parentElement ?? surface;
       if (observed !== body && typeof ResizeObserver === 'function') {
         observer?.disconnect();
         observed = body;
-        observer = new ResizeObserver(() => {
-          const height = body.getBoundingClientRect().height;
+        observer = new ResizeObserver((entries) => {
+          const entry = entries[entries.length - 1];
+          const height =
+            entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect?.height ?? body.offsetHeight;
           const next = height > 0 ? height : null;
           const fitsBefore = railFits();
           bodyHeight = next;

@@ -1140,6 +1140,40 @@ describe('the To-dos view', () => {
     expect(pending()).toBe(false);
   });
 
+  it('keeps the rail and sidebar toggle when the card is transformed to a smaller visual box', async () => {
+    // Full Size scales its dialog frame in from 0.1 to 1, so getBoundingClientRect().height is
+    // one tenth of the layout height while the observer's first report arrives (backlog item 741).
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const body = $(card, '.todo-view-surface')!.parentElement!;
+    body.getBoundingClientRect = () => ({ height: 91.2 }) as DOMRect;
+    expect($(card, '.todo-rail')).not.toBeNull();
+    expect($(card, '.todos-button')).not.toBeNull();
+    expect($(card, '.todo-menu')).toBeNull();
+
+    expect(deliverWidth(body, 1600, 912)).toBe(1);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.todo-rail')).not.toBeNull();
+    expect($(card, '.todos-button')).not.toBeNull();
+    expect($(card, '.todo-menu')).toBeNull();
+
+    // Collapsing for a genuinely short body and recovering while still transformed works too.
+    expect(deliverWidth(body, 1600, 200)).toBe(1);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.todo-rail')).toBeNull();
+    expect($(card, '.todos-button')).toBeNull();
+    expect($(card, '.todo-menu')).not.toBeNull();
+
+    expect(deliverWidth(body, 1600, 912)).toBe(1);
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+    expect($(card, '.todo-rail')).not.toBeNull();
+    expect($(card, '.todos-button')).not.toBeNull();
+    expect($(card, '.todo-menu')).toBeNull();
+  });
+
   it('fills a Sections slot rather than growing it, and leaves a card of its own height alone', async () => {
     const flex = (card: Card) =>
       $(card, 'ha-card')!.style.getPropertyValue('--calendar-card-content-flex');
