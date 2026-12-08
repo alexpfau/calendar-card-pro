@@ -96,5 +96,6 @@
   "resizeSidebar": "Преоразмеряване на страничната лента",
   "widthAutomatic": "Автоматично",
   "widthCardDefault": "По подразбиране за картата",
-  "widthResetHint": "Щракнете двукратно за нулиране"
+  "widthResetHint": "Щракнете двукратно за нулиране",
+  "widthEnterHint": "Натиснете Enter за нулиране"
 }

@@ -96,5 +96,6 @@
   "resizeSidebar": "Cambiar el ancho de la barra lateral",
   "widthAutomatic": "Automático",
   "widthCardDefault": "Valor predeterminado de la tarjeta",
-  "widthResetHint": "Haz doble clic para restablecer"
+  "widthResetHint": "Haz doble clic para restablecer",
+  "widthEnterHint": "Pulsa Intro para restablecer"
 }

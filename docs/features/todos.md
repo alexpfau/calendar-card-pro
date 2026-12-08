@@ -533,15 +533,16 @@ todos:
   sidebar_width: 340
 ```
 
-Set any whole number from 256 to 440, in pixels, in YAML or under **To-dos → Text & Spacing → Sidebar Width**.
+Set any whole number from 180 to 440, in pixels, in YAML or under **To-dos → Text & Spacing → Sidebar Width**.
 The card narrows either pane when necessary to leave room for the calendar or task list.
 
 With a mouse or trackpad, drag the sidebar's edge, where the pointer turns into a resize cursor.
 On a touchscreen, press and hold the edge until it takes your theme's accent color, then drag. With
 a keyboard, focus the edge and use the arrow keys; hold Shift for a larger step, or use Home and End
-to reach the limits. The short mark beside the edge means this browser has its own width.
-Double-click or double-tap the mark, press Enter while the edge is focused, or use
-[Reset](/features/header-toolbar#resetting-the-card) to go back to the card's default. Resizing
+to reach the limits. To restore the card's default width, double-click the edge or press Enter
+while the edge is focused. On a touchscreen, hold the edge and follow the arrow until the width
+snaps back to **Automatic** or **Card default**. The toolbar's
+[Reset](/features/header-toolbar#resetting-the-card) also restores the width. Resizing
 never changes YAML or another device, and swipes keep their meaning: on the calendar they turn the
 page, and on the sidebar they switch between Today and Lists.
 

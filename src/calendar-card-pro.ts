@@ -3867,6 +3867,7 @@ class CalendarCardPro extends LitElement {
           ? html`<aside
               class="todo-sidebar"
               id="todo-sidebar"
+              ?data-narrow=${sidebar.value <= 200}
               role="region"
               aria-label=${name}
               aria-busy=${this._todos === undefined && !this._todoLoadFailed ? 'true' : 'false'}

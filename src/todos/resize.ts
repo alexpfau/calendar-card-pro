@@ -21,22 +21,14 @@ export interface SidebarResize {
   updated(): void;
 }
 
-/** How long two taps on the tick may be apart to reset it, in ms. */
-export const DOUBLE_TAP_MS = 350;
+const INSPECT_DELAY = 350;
+const MOUSE_SLOP = 4;
 
 /**
- * Whether a press landed on the tick a width set by hand draws, its own target beside the edge.
- *
- * @param event - The press
- * @returns Whether it did
- */
-const onTick = (event: Event) => !!(event.target as Element | null)?.closest?.('.todo-resize-tick');
-
-/**
- * Draws and operates the separator on the sidebar's own edge: a mouse drags it at once, a finger
+ * Draws and operates the separator on the sidebar's own edge: a mouse drags after a small move, a finger
  * or a pen after a hold of `HOLD_MS` that travels no more than `TOUCH_SLOP` (the row lift's
- * hold), and the keyboard steps it. The tick a width set by hand draws resets it on a double-click
- * or a double-tap. The card owns width and persistence.
+ * hold), and the keyboard steps it. Double-click or Enter restores the baseline. The card owns
+ * width and persistence.
  */
 export function createSidebarResize(
   { lit: { html, nothing, styleMap } }: TodoKit,
@@ -56,10 +48,7 @@ export function createSidebarResize(
         fallback: boolean;
       }
     | undefined;
-  /**
-   * A finger or pen pressed on the separator: on the edge until its hold takes, or it moves or
-   * lifts first; on the tick, a tap toward a double-tap.
-   */
+  /** A finger or pen on the edge until its hold takes, or it moves or lifts first. */
   let press:
     | {
         target: HTMLElement;
@@ -67,17 +56,14 @@ export function createSidebarResize(
         x0: number;
         y0: number;
         x: number;
-        tick: boolean;
-        timer?: ReturnType<typeof setTimeout>;
+        timer: ReturnType<typeof setTimeout>;
       }
     | undefined;
-  /** When a finger last tapped the tick, for a second tap to reset it. */
-  let lastTap: { time: number; x: number; y: number } | undefined;
   let frame: number | undefined;
   let width: Width;
-  let lastPressWasMouse = false;
-  /** Whether the last press landed on the tick: capture hands its double-click to the separator. */
-  let lastPressOnTick = false;
+  let mouseClick = false;
+  let previousMouseClick = false;
+  let inspection: { target: HTMLElement; timer: ReturnType<typeof setTimeout> } | undefined;
   /** Whether the separator took the last press as its own, so its click goes nowhere else. */
   let owned = false;
   let selecting: (ShadowRoot | Document)[] = [];
@@ -119,20 +105,20 @@ export function createSidebarResize(
     current.target.classList.remove('holding');
     settleWatch();
   };
-  /** The click a reset's last tap makes, which would land on whatever the narrower pane uncovers. */
-  const swallowClick = () => {
-    const swallow = (event: MouseEvent) => {
-      if (event.detail === 0) return;
-      stop();
-      event.preventDefault();
-      event.stopPropagation();
+  const stopInspecting = () => {
+    if (!inspection) return;
+    clearTimeout(inspection.timer);
+    inspection.target.classList.remove('inspect');
+    inspection = undefined;
+  };
+  const inspect = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse' || !width.custom || press || drag || event.buttons) return;
+    stopInspecting();
+    const target = (event.currentTarget as HTMLElement).parentElement!;
+    inspection = {
+      target,
+      timer: setTimeout(() => target.classList.add('inspect'), INSPECT_DELAY),
     };
-    const stop = () => {
-      clearTimeout(timer);
-      removeEventListener('click', swallow, true);
-    };
-    const timer = setTimeout(stop, 600);
-    addEventListener('click', swallow, true);
   };
 
   const label = (value: number, custom: boolean) => {
@@ -154,6 +140,8 @@ export function createSidebarResize(
     settleWatch();
   };
   const cancel = () => {
+    stopInspecting();
+    mouseClick = previousMouseClick = false;
     abandonPress();
     if (!drag) return;
     finish();
@@ -167,6 +155,8 @@ export function createSidebarResize(
     getComputedStyle(target).direction === 'rtl' ? -1 : 1;
   const sizeAt = (current: NonNullable<typeof drag>, x: number) =>
     bounded(current.start + current.sign * (x - current.x));
+  const movedAt = (current: NonNullable<typeof drag>, x: number) =>
+    current.moved || (current.touch ? x !== current.x : Math.abs(x - current.x) >= MOUSE_SLOP);
   const commit = (value: number | undefined, phase: 'pointer' | 'keyboard') => {
     change(value, phase);
     host.announce(label(value ?? width.baseline, value !== undefined));
@@ -180,8 +170,10 @@ export function createSidebarResize(
     } catch {
       fallback = true;
     }
-    target.classList.add('resizing');
-    target.classList.toggle('touch', touch);
+    if (touch) {
+      target.classList.add('resizing', 'touch');
+      target.style.setProperty('--todo-resize-direction', String(direction(target)));
+    }
     drag = {
       target,
       pointer,
@@ -219,8 +211,9 @@ export function createSidebarResize(
     return !grip?.width || (event.clientX >= grip.left && event.clientX <= grip.right);
   };
   const start = (event: PointerEvent) => {
-    lastPressWasMouse = event.pointerType === 'mouse' && event.button === 0;
-    lastPressOnTick = onTick(event);
+    stopInspecting();
+    previousMouseClick = mouseClick;
+    mouseClick = false;
     owned = false;
     const target = event.currentTarget as HTMLElement;
     if (press || drag) return;
@@ -236,19 +229,17 @@ export function createSidebarResize(
         x0: event.clientX,
         y0: event.clientY,
         x: event.clientX,
-        tick: lastPressOnTick,
-        // The tick only resets, so a hold there starts nothing.
-        timer: lastPressOnTick ? undefined : setTimeout(take, HOLD_MS),
+        timer: setTimeout(take, HOLD_MS),
       };
-      if (!lastPressOnTick) target.classList.add('holding');
+      target.classList.add('holding');
       watch(true);
       return;
     }
-    if (!lastPressWasMouse || (!lastPressOnTick && !onEdge(target, event))) return;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !onEdge(target, event)) return;
     event.stopPropagation();
     event.preventDefault();
     owned = true;
-    if (!lastPressOnTick) begin(target, event.pointerId, event.clientX, false);
+    begin(target, event.pointerId, event.clientX, false);
   };
   const move = (event: PointerEvent) => {
     if (press?.pointer === event.pointerId) {
@@ -261,8 +252,9 @@ export function createSidebarResize(
     }
     if (drag?.pointer !== event.pointerId) return;
     event.stopPropagation();
-    if (event.clientX !== drag.x) drag.moved = true;
-    if (!drag.moved) return;
+    if (!movedAt(drag, event.clientX)) return;
+    drag.moved = true;
+    drag.target.classList.add('resizing');
     if (frame !== undefined) cancelAnimationFrame(frame);
     const x = event.clientX;
     frame = requestAnimationFrame(() => {
@@ -270,35 +262,18 @@ export function createSidebarResize(
       if (drag?.target.isConnected) change(preferred(sizeAt(drag, x), 6) ?? null, 'preview');
     });
   };
-  /** A finger lifted before its hold took: a tap, and a second one on the tick resets. */
-  const tap = (event: PointerEvent) => {
-    const current = press!;
-    abandonPress();
-    if (!current.tick || !width.custom) return;
-    const now = Date.now();
-    const previous = lastTap;
-    lastTap = { time: now, x: event.clientX, y: event.clientY };
-    if (
-      previous &&
-      now - previous.time <= DOUBLE_TAP_MS &&
-      Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= TOUCH_SLOP * 3
-    ) {
-      lastTap = undefined;
-      swallowClick();
-      commit(undefined, 'pointer');
-    }
-  };
   const end = (event: PointerEvent) => {
     if (press?.pointer === event.pointerId) {
       event.stopPropagation();
-      tap(event);
+      abandonPress();
       return;
     }
     if (drag?.pointer !== event.pointerId) return;
     event.stopPropagation();
     const value = sizeAt(drag, event.clientX);
-    const moved = drag.moved || event.clientX !== drag.x;
+    const moved = movedAt(drag, event.clientX);
     const startWidth = drag.start;
+    mouseClick = !drag.touch && !moved;
     finish();
     if (moved && value !== startWidth) commit(preferred(value, 6), 'pointer');
     else change(undefined, 'preview');
@@ -360,8 +335,15 @@ export function createSidebarResize(
   const reset = (event: MouseEvent) => {
     event.stopPropagation();
     // Safari's dblclick is a MouseEvent even when a different pointer triggered it.
-    if (!lastPressWasMouse || ('pointerType' in event && event.pointerType !== 'mouse')) return;
-    if (width.custom && lastPressOnTick) commit(undefined, 'pointer');
+    if (
+      !previousMouseClick ||
+      !mouseClick ||
+      ('pointerType' in event && event.pointerType !== 'mouse')
+    ) {
+      return;
+    }
+    mouseClick = previousMouseClick = false;
+    if (width.custom) commit(undefined, 'pointer');
   };
   const blur = (event: FocusEvent) => {
     (event.currentTarget as HTMLElement).classList.remove('pointer-focus');
@@ -414,6 +396,7 @@ export function createSidebarResize(
     updated() {
       if (press && !press.target.isConnected) abandonPress();
       if (drag && !drag.target.isConnected) cancel();
+      if (inspection && !inspection.target.isConnected) stopInspecting();
     },
     render(id, state) {
       width = state;
@@ -450,14 +433,26 @@ export function createSidebarResize(
         <span class="todo-resize-label" aria-hidden="true"
           >${label(width.value, width.custom)}${
             width.custom
-              ? html`<span class="todo-resize-hint"> · ${s.widthResetHint}</span>`
+              ? html`<span class="todo-resize-mouse-hint"> · ${s.widthResetHint}</span
+                  ><span class="todo-resize-key-hint"> · ${s.widthEnterHint}</span
+                  ><span class="todo-resize-touch-hint">
+                    ·
+                    <span class="todo-resize-arrow"
+                      >${width.value > width.baseline ? '←' : '→'}</span
+                    >
+                    ${width.configured ? s.widthCardDefault : s.widthAutomatic}</span
+                  >`
               : nothing
           }</span
-        ><span class="todo-resize-grip" aria-hidden="true"></span>
+        ><span
+          class="todo-resize-grip"
+          aria-hidden="true"
+          @pointerenter=${inspect}
+          @pointerleave=${stopInspecting}
+        ></span>
         ${
           width.custom
-            ? html`<span class="todo-resize-tick" aria-hidden="true"></span
-                ><span hidden id="todo-width-reset">${s.widthResetHint}</span>`
+            ? html`<span hidden id="todo-width-reset">${s.widthEnterHint}</span>`
             : nothing
         }
       </div>`;

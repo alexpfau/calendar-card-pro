@@ -100,5 +100,6 @@
   "resizeSidebar": "Změnit šířku postranního panelu",
   "widthAutomatic": "Automaticky",
   "widthCardDefault": "Výchozí šířka karty",
-  "widthResetHint": "Dvojklikem obnovíte výchozí šířku"
+  "widthResetHint": "Dvojklikem obnovíte výchozí šířku",
+  "widthEnterHint": "Stisknutím Enter obnovíte výchozí šířku"
 }

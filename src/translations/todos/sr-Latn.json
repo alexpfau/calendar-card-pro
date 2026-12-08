@@ -100,5 +100,6 @@
   "resizeSidebar": "Promeni širinu bočne trake",
   "widthAutomatic": "Automatski",
   "widthCardDefault": "Podrazumevana širina kartice",
-  "widthResetHint": "Kliknite dvaput za vraćanje podrazumevane širine"
+  "widthResetHint": "Kliknite dvaput za vraćanje podrazumevane širine",
+  "widthEnterHint": "Pritisnite Enter za vraćanje podrazumevane širine"
 }

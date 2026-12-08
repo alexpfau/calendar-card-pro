@@ -100,5 +100,6 @@
   "resizeSidebar": "Mainīt sānjoslas platumu",
   "widthAutomatic": "Automātiski",
   "widthCardDefault": "Kartītes noklusējums",
-  "widthResetHint": "Veiciet dubultklikšķi, lai atiestatītu"
+  "widthResetHint": "Veiciet dubultklikšķi, lai atiestatītu",
+  "widthEnterHint": "Nospiediet Enter, lai atiestatītu"
 }

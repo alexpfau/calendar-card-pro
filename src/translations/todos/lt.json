@@ -100,5 +100,6 @@
   "resizeSidebar": "Keisti šoninės juostos plotį",
   "widthAutomatic": "Automatiškai",
   "widthCardDefault": "Numatytoji kortelės reikšmė",
-  "widthResetHint": "Spustelėkite dukart, kad atkurtumėte"
+  "widthResetHint": "Spustelėkite dukart, kad atkurtumėte",
+  "widthEnterHint": "Paspauskite Enter, kad atkurtumėte"
 }

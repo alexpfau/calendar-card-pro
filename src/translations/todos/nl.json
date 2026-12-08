@@ -96,5 +96,6 @@
   "resizeSidebar": "Breedte van de zijbalk wijzigen",
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kaartstandaard",
-  "widthResetHint": "Dubbelklik om te herstellen"
+  "widthResetHint": "Dubbelklik om te herstellen",
+  "widthEnterHint": "Druk op Enter om te herstellen"
 }

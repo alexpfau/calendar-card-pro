@@ -104,5 +104,6 @@
   "resizeSidebar": "Zmień szerokość panelu bocznego",
   "widthAutomatic": "Automatycznie",
   "widthCardDefault": "Domyślna szerokość karty",
-  "widthResetHint": "Kliknij dwukrotnie, aby przywrócić"
+  "widthResetHint": "Kliknij dwukrotnie, aby przywrócić",
+  "widthEnterHint": "Naciśnij Enter, aby przywrócić"
 }

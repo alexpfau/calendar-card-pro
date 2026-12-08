@@ -100,5 +100,6 @@
   "resizeSidebar": "שינוי רוחב סרגל הצד",
   "widthAutomatic": "אוטומטי",
   "widthCardDefault": "ברירת המחדל של הכרטיס",
-  "widthResetHint": "לחיצה כפולה לאיפוס"
+  "widthResetHint": "לחיצה כפולה לאיפוס",
+  "widthEnterHint": "לחיצה על Enter לאיפוס"
 }

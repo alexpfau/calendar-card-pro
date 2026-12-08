@@ -92,5 +92,6 @@
   "resizeSidebar": "Thay đổi chiều rộng thanh bên",
   "widthAutomatic": "Tự động",
   "widthCardDefault": "Mặc định của thẻ",
-  "widthResetHint": "Nhấp đúp để đặt lại"
+  "widthResetHint": "Nhấp đúp để đặt lại",
+  "widthEnterHint": "Nhấn Enter để đặt lại"
 }

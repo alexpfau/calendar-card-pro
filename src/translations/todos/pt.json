@@ -96,5 +96,6 @@
   "resizeSidebar": "Redimensionar a barra lateral",
   "widthAutomatic": "Automático",
   "widthCardDefault": "Predefinição do cartão",
-  "widthResetHint": "Clique duas vezes para repor"
+  "widthResetHint": "Clique duas vezes para repor",
+  "widthEnterHint": "Prima Enter para repor"
 }

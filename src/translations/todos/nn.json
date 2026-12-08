@@ -96,5 +96,6 @@
   "resizeSidebar": "Endre breidda på sidepanelet",
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Standard for kortet",
-  "widthResetHint": "Dobbeltklikk for å nullstille"
+  "widthResetHint": "Dobbeltklikk for å nullstille",
+  "widthEnterHint": "Trykk på Enter for å nullstille"
 }

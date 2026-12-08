@@ -96,5 +96,6 @@
   "resizeSidebar": "Redimensionner le panneau latéral",
   "widthAutomatic": "Automatique",
   "widthCardDefault": "Valeur par défaut de la carte",
-  "widthResetHint": "Double-cliquez pour réinitialiser"
+  "widthResetHint": "Double-cliquez pour réinitialiser",
+  "widthEnterHint": "Appuyez sur Entrée pour réinitialiser"
 }

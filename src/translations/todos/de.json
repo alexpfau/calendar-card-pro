@@ -96,5 +96,6 @@
   "resizeSidebar": "Breite der Seitenleiste ändern",
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kartenvorgabe",
-  "widthResetHint": "Zum Zurücksetzen doppelklicken"
+  "widthResetHint": "Zum Zurücksetzen doppelklicken",
+  "widthEnterHint": "Zum Zurücksetzen die Eingabetaste drücken"
 }

@@ -1293,7 +1293,7 @@ export function createSidebar(
         dir="auto"
         >${list.name}</span
       >${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}`;
-    return html`<div class="todo-sb-head">
+    return html`<div class="todo-sb-head" data-list-head ?data-can-add=${list.can.add}>
       <h3 class="todo-sb-heading">
         ${
           reachable
@@ -1510,7 +1510,7 @@ export function createSidebar(
    *
    * @returns The probes
    */
-  const probes = (model: Model) => {
+  const probes = (model: Model, mode: SidebarMode) => {
     // A list with a label draws it in its header and, in Today's two-line rows, before each title,
     // so those probes carry one where any list has one: a picture may stand taller than its text.
     const labeled = model.lists.find((list) => session.label(list) !== nothing);
@@ -1519,7 +1519,7 @@ export function createSidebar(
     return html`<div class="todo-sb-probes" aria-hidden="true" inert>
       <div class="todo-sb-measure" data-measure="head">
         <section class="todo-sb-block">
-          <div class="todo-sb-head">
+          <div class="todo-sb-head" ?data-list-head=${mode === 'lists'}>
             <h3 class="todo-sb-heading">
               <button type="button" class="todo-route">${head}M</button>${countsOf(0, 1)}
             </h3>
@@ -1795,7 +1795,7 @@ export function createSidebar(
             : html`<h2 class="todo-sb-title">${s.lists}</h2>`
         }
         <div class="todo-sb-scroll">
-          ${probes(model)}
+          ${probes(model, mode)}
           ${
             lists.length
               ? repeat(

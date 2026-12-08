@@ -92,5 +92,6 @@
   "resizeSidebar": "ปรับความกว้างแถบด้านข้าง",
   "widthAutomatic": "อัตโนมัติ",
   "widthCardDefault": "ค่าเริ่มต้นของการ์ด",
-  "widthResetHint": "ดับเบิลคลิกเพื่อรีเซ็ต"
+  "widthResetHint": "ดับเบิลคลิกเพื่อรีเซ็ต",
+  "widthEnterHint": "กด Enter เพื่อรีเซ็ต"
 }

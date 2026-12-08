@@ -96,5 +96,6 @@
   "resizeSidebar": "Canvia l’amplada de la barra lateral",
   "widthAutomatic": "Automàtic",
   "widthCardDefault": "Valor predeterminat de la targeta",
-  "widthResetHint": "Fes doble clic per restablir"
+  "widthResetHint": "Fes doble clic per restablir",
+  "widthEnterHint": "Prem Retorn per restablir"
 }

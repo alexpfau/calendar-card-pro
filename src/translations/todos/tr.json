@@ -96,5 +96,6 @@
   "resizeSidebar": "Kenar çubuğunun genişliğini değiştir",
   "widthAutomatic": "Otomatik",
   "widthCardDefault": "Kart varsayılanı",
-  "widthResetHint": "Sıfırlamak için çift tıklayın"
+  "widthResetHint": "Sıfırlamak için çift tıklayın",
+  "widthEnterHint": "Sıfırlamak için Enter tuşuna basın"
 }

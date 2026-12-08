@@ -92,5 +92,6 @@
   "resizeSidebar": "调整侧边栏宽度",
   "widthAutomatic": "自动",
   "widthCardDefault": "卡片默认值",
-  "widthResetHint": "双击重置"
+  "widthResetHint": "双击重置",
+  "widthEnterHint": "按 Enter 键重置"
 }

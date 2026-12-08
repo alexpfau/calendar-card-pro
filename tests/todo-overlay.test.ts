@@ -693,7 +693,7 @@ describe('the full-size card of a card with lists', () => {
     await quiet(inner);
     expect(width(inner)).toBe('440px');
     await key(inner, 'Home');
-    expect(width(inner)).toBe('256px');
+    expect(width(inner)).toBe('180px');
     expect(width(card)).toBe('440px');
     document.body.querySelector(OVERLAY_TAG)?.remove();
     vi.advanceTimersByTime(400);
