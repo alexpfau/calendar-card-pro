@@ -732,6 +732,37 @@ previous 7 days, the previous 30 days, each month and each year.
   holds and its **Clear**. Clear removes every completed to-do of that list, whatever section each
   is in, after you confirm.
 
+### Sorting a List
+
+Open a list and use **Sort by** in its header to change the order of its open to-dos. Set
+`todos.default_sort` to choose where each list starts.
+
+```yaml
+type: custom:calendar-card-pro
+todo_lists:
+  - todo.chores
+view: todos
+todos:
+  default_sort: alphabetical
+```
+
+| Option                 | Type   | Default    | Description                             |
+| ---------------------- | ------ | ---------- | --------------------------------------- |
+| `todos → default_sort` | string | `due_date` | `due_date`, `custom`, or `alphabetical` |
+
+- **Due date** shows the earliest due dates first, followed by to-dos without a due date in
+  the list's own order.
+- **Custom order** shows the order saved in Home Assistant. On lists that support reordering,
+  drag open to-dos with or without a due date to change that order. A list without this support
+  uses Due date when Custom order is the default.
+- **Alphabetical** sorts by title in the card's language, puts numbers in natural order
+  (2 before 10), and puts untitled to-dos last.
+
+The card remembers your choice per list on this browser. Choosing an order doesn't change
+the list in Home Assistant, its Completed fold, or the order used on other card surfaces.
+The card's **Reset** control returns the lists to their starting orders.
+Full Size starts with the same choice, but changing it there doesn't save it to the browser.
+
 ### Notes Under the Title
 
 A to-do's notes show under its title in the To-dos view, in the same small text as its list and
@@ -1121,8 +1152,10 @@ In the [To-dos view](#the-to-dos-view) and the [sidebar](#the-sidebar)'s Lists m
 up or down to put a list in your own order, or onto another list to move it there.
 
 - **Reorder** on a list's page, on its card under **All**, or in its block in the sidebar. A line
-  shows where the to-do will land. Only to-dos without a due date move: dated ones stay in date
-  order, ahead of the rest. The list saves the new order, so every device shows it.
+  shows where the to-do will land. Under **Custom order** on the list's page you can reorder any
+  open to-do; under **Due date**, **All**, and in the sidebar, you can reorder only undated to-dos.
+  **Alphabetical** doesn't allow reordering within the list. Home Assistant saves the new custom
+  order, so it is available on every device.
 - **Move** by dropping a to-do on a list under **My Lists**, on another list's card under **All**,
   or on another list's block in the sidebar. The list is highlighted while the to-do is over it. If
   that list keeps everything the to-do has, it [moves](#moving-a-to-do) at once: it leaves its own

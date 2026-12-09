@@ -1455,6 +1455,9 @@ export type TodoSidebarMode = 'lists' | 'today';
  */
 export type TodoViewPlace = 'card' | 'full_size';
 
+/** Order of the open items on an individual to-do list page. */
+export type TodoSortOrder = 'due_date' | 'custom' | 'alphabetical';
+
 /**
  * How dense the sidebar and the To-dos view's list rail are (backlog item 605): `default`, or
  * `compact`, smaller text on tighter rows. Either opens its spacing up where there is room.
@@ -1481,6 +1484,8 @@ export type ResolvedTodosConfig = Readonly<
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
   show_completed?: boolean;
+  /** Starting order of open items on each list's own page. */
+  default_sort?: TodoSortOrder;
   /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
   show_notes?: boolean;
   /** How the sidebar starts where it fits, the same with or without a toolbar. */

@@ -244,6 +244,73 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
   });
 
+  it('remembers each list’s picked sort without changing the board, completed rows, or Home Assistant', async () => {
+    const at = home({ [SHOPPING]: { state: '2', attributes: { supported_features: 7 } } });
+    const config = { ...LIST_CARD, todos: { default_sort: 'custom' } };
+    const chores = `[data-group="list:${CHORES}"]`;
+    const shopping = `[data-group="list:${SHOPPING}"]`;
+    const order = (card: Card, group: string) =>
+      $$(card, `${group} .todo-title`).map((title) => text(title));
+    const card = await mount(config, at);
+    at.fake.push(CHORES, [
+      pushed('z1', 'Task 10'),
+      CHORE_ITEMS[1],
+      pushed('z2', 'Task 2'),
+      CHORE_ITEMS[4],
+      pushed('z3', ''),
+    ]);
+    await press(card, '[data-view="todos"]');
+    const board = `[data-group="board:${CHORES}"]`;
+    const dueOrder = order(card, board);
+    await press(card, `.todo-rail [data-at="list:${CHORES}"]`);
+    expect(order(card, chores).slice(0, 3)).toEqual(['Task 10', 'Bins out', 'Task 2']);
+    const chooseSort = async (label: string) => {
+      await press(card, '.todo-sort');
+      const options = $$(card, '.todo-sort-menu button');
+      options.find((button) => text(button) === label)!.click();
+      await settle([card]);
+    };
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Custom order');
+    await chooseSort('Alphabetical');
+    expect(order(card, chores).slice(0, 3)).toEqual(['Bins out', 'Task 2', 'Task 10']);
+    await press(card, '.todo-fold');
+    expect(order(card, `[data-group="fold:${CHORES}"]`)).toEqual(['Clean the windows']);
+    await press(card, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect($$(card, '.todo-sort-menu button').map(text)).toEqual(['Due date', 'Alphabetical']);
+    expect(order(card, shopping)).toEqual(['Milk', 'Eggs']);
+    await chooseSort('Alphabetical');
+    expect(order(card, shopping)).toEqual(['Eggs', 'Milk']);
+    await press(card, '.todo-rail [data-at="all"]');
+    expect($(card, '.todo-sort')).toBeNull();
+    expect(order(card, board)).toEqual(dueOrder);
+    expect(at.fake.calls.map(({ message }) => message.type)).not.toContain('todo/item/move');
+    card.remove();
+    const again = await mount(config, at);
+    await press(again, `.todo-rail [data-at="list:${CHORES}"]`);
+    expect($(again, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    await press(again, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect(order(again, shopping)).toEqual(['Eggs', 'Milk']);
+  });
+
+  it('resets the mounted list sort as well as its stored choice on a card with only lists', async () => {
+    const card = await mount(
+      { ...LIST_CARD, entities: [], view: 'todos', toolbar: { show: true, reset: true } },
+      home(),
+    );
+    await press(card, `[data-group="board:${CHORES}"] .todo-route`);
+    await press(card, '.todo-sort');
+    $$(card, '.todo-sort-menu button')
+      .find((button) => text(button) === 'Alphabetical')!
+      .click();
+    await settle([card]);
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toContain('"listSorts"');
+    await press(card, '.reset-button');
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
+  });
+
   it('keeps the rail one Tab stop after the arrows moved it and a board card chose a list', async () => {
     const card = await mount(LIST_CARD, home());
     await press(card, '[data-view="todos"]');
@@ -1781,6 +1848,28 @@ describe('the To-dos view kept for the full-size card (backlog item 464)', () =>
     await loaded(inner);
     return inner;
   }
+
+  it('starts Full Size with the opener’s list sort and leaves its saved choice alone', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const selectSort = async (target: Card, label: string) => {
+      await press(target, '.todo-sort');
+      $$(target, '.todo-sort-menu button')
+        .find((button) => text(button) === label)!
+        .click();
+      await settle([target]);
+    };
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await selectSort(card, 'Alphabetical');
+    const saved = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+    const inner = await fullSize(card, at);
+    expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    await selectSort(inner, 'Due date');
+    expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(saved);
+  });
 
   it('offers no To-dos on the card, with a switcher, a minimal one or none, and offers it full size', async () => {
     for (const toolbar of [{ show: true }, { show: true, view_switcher: false }, { show: false }]) {

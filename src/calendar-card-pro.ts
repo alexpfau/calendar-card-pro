@@ -16103,7 +16103,7 @@ class CalendarCardPro extends LitElement {
       this._wantsViewSwitcher ||
       this._wantsLegend ||
       this._hasExpandAction ||
-      this._todoSetup.kind === 'mixed'
+      this._todoSetup.kind !== 'none'
     );
   }
 
@@ -16151,6 +16151,7 @@ class CalendarCardPro extends LitElement {
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
       this._todosDiffer ||
+      (this._todosShown && !!this._todos?.chrome?.(this._todoHost).sortDiffers) ||
       // A held width can be cleared even while a narrow card has no divider.
       this._storedSidebarWidth !== undefined ||
       (this.isExpanded && this.hasCompactModeLimits()) ||
@@ -16279,7 +16280,7 @@ class CalendarCardPro extends LitElement {
     };
     if (this._configFingerprint !== null) {
       this._hiddenMatchesStorage = ViewChoice.forgetChoice(this._configFingerprint);
-      // The to-do choices go with it: the body, the sidebar, the hidden lists (spec §8.8).
+      // The to-do choices go with it: the body, sidebar, hidden lists and list sort orders.
       if (this._todoSetup.kind !== 'none') {
         TodoChoice.writeTodoChoice(this._configFingerprint, null);
       }
@@ -16307,6 +16308,7 @@ class CalendarCardPro extends LitElement {
       // The sidebar's mode starts over with it, the author's again (spec §6.3).
       this._todoSurfaces.get('sidebar')?.dispose();
       this._todoSurfaces.delete('sidebar');
+      this._todoSurfaces.get('view')?.resetSorts?.();
     }
 
     if (this._viewChoice !== null) {

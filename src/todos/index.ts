@@ -222,6 +222,7 @@ export function install(kit: TodoKit): TodoRuntime {
       return {
         render: (heading, separator) => view.render(heading, separator),
         updated: () => view.updated?.(),
+        resetSorts: () => view.resetSorts?.(),
         dispose: () => {
           view.dispose();
           if (views.get(host) === view) views.delete(host);
@@ -261,6 +262,7 @@ export function install(kit: TodoKit): TodoRuntime {
         })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
+          sortDiffers: view.sortDiffers(),
         }),
       };
     },
@@ -424,6 +426,7 @@ export function install(kit: TodoKit): TodoRuntime {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         addMode: stored.add,
+        listSorts: view?.sortChoices() ?? stored.listSorts,
         lists: session.everyList(),
         todos: session.todos(),
       };

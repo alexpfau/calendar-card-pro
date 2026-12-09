@@ -407,6 +407,7 @@ export class Session {
           destination: frame.destination,
           sidebarMode: frame.sidebarMode,
           add: frame.addMode,
+          listSorts: frame.listSorts,
           hiddenLists: [...frame.hiddenLists],
         }
       : this.host.stored(TODO_CHOICE_MEMBERS);
