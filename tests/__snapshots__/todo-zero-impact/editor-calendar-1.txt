@@ -1586,94 +1586,28 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?lit$#$"
             #comment "?lit$#$"
             #comment ""
-            <div class="setting" data-setting="calendar:year_field">
+            <div class="setting open" data-setting="calendar:year_pattern_mode">
               #text "\n              "
               #comment "?lit$#$"
-              <div class="setting-head folds">
+              <div class="setting-head">
                 #text "\n    "
                 #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:1:calendar:year_field" data-field="calendar:year_field" aria-expanded="false" aria-label="Read Year From, Description">
-                  #text "\n            "
-                  #comment "?lit$#$"
-                  <span class="setting-name">
-                    <span class="setting-label" lang="en">
-                      #comment "?lit$#$"
-                      #text "Read Year From"
-                  #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "Description"
-                  #comment "?"
-                  #text "\n          "
-                #text "\n    "
-                <span class="setting-tools">
-                  #text "\n      "
-                  <span class="setting-end" aria-hidden="true">
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
-                  #text "\n      "
-                  #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_1_calendar_year_field" aria-label="About Read Year From">
-                    #text "\n              "
-                    #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
-                      #text "\n  "
-                    #text "\n            "
-                  #text "\n    "
-                #text "\n    "
-                #comment "?lit$#$"
-                #text "\n    "
-                #comment "?lit$#$"
-                <span class="setting-state visually-hidden">
-                  #comment "?lit$#$"
-                  #text "Default"
-                #text "\n  "
-              #text "\n              "
-              #comment "?lit$#$"
-              #text "\n              "
-              #comment "?lit$#$"
-              <p class="hint setting-help" id="help-entry_1_calendar_year_field" hidden="">
-                #comment "?lit$#$"
-                #text "Where the year pattern looks. The built-in YEAR= marker always reads the description."
-              #text "\n            "
-            #comment ""
-            #comment ""
-            <div class="setting" data-setting="calendar:year_pattern">
-              #text "\n              "
-              #comment "?lit$#$"
-              <div class="setting-head folds">
-                #text "\n    "
-                #comment "?lit$#$"
-                <button type="button" class="setting-text setting-toggle" data-focus="fold:entry:1:calendar:year_pattern" data-field="calendar:year_pattern" aria-expanded="false" aria-label="Year Pattern, None">
-                  #text "\n            "
+                <span class="setting-text">
                   #comment "?lit$#$"
                   <span class="setting-name">
                     <span class="setting-label" lang="en">
                       #comment "?lit$#$"
                       #text "Year Pattern"
                   #comment "?lit$#$"
-                  <bdi class="setting-value">
-                    #comment "?lit$#$"
-                    #text "None"
                   #comment "?"
-                  #text "\n          "
                 #text "\n    "
                 <span class="setting-tools">
                   #text "\n      "
                   <span class="setting-end" aria-hidden="true">
                     #comment "?lit$#$"
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
-                      #text "\n    "
-                      <path d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z">
-                      #text "\n  "
                   #text "\n      "
                   #comment "?lit$#$"
-                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_1_calendar_year_pattern" aria-label="About Year Pattern">
+                  <button type="button" class="setting-target setting-info" aria-expanded="false" aria-controls="help-entry_1_calendar_year_pattern_mode" aria-label="About Year Pattern">
                     #text "\n              "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -1692,12 +1626,36 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 #text "\n  "
               #text "\n              "
               #comment "?lit$#$"
+              <div class="field" tabindex="-1" role="group" data-field="calendar:year_pattern_mode" aria-label="Year Pattern, Default" aria-describedby="help-entry_1_calendar_year_pattern_mode">
+                #text "\n      "
+                #comment "?lit$#$"
+                <ha-form class="entity-form" data-hass="steady">
+                  @schema [{"name":"year_pattern_mode","selector":{"select":{"mode":"dropdown","options":[{"value":"default","label":"Default (YEAR=…)"},{"value":"custom","label":"Custom"}]}}}]
+                  @data {"year_pattern_mode":"default"}
+                #text "\n      "
+                #comment "?lit$#$"
+                #text " "
+                #comment "?lit$#$"
+                #text "\n    "
               #text "\n              "
               #comment "?lit$#$"
-              <p class="hint setting-help" id="help-entry_1_calendar_year_pattern" hidden="">
+              <p class="hint setting-help" id="help-entry_1_calendar_year_pattern_mode" hidden="">
                 #comment "?lit$#$"
-                #text "A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\)."
+                #text "Default reads the year from a YEAR= marker in the description, such as YEAR=1990. Custom reads it with a pattern of your own."
               #text "\n            "
+            #comment ""
+            #comment ""
+            <div class="setting-gated" tabindex="-1" role="group" data-field="calendar:year_field" aria-label="Read Year From. Appears once a custom year pattern is chosen.">
+              #text "\n    "
+              #comment "?lit$#$"
+              <span class="setting-label">
+                #comment "?lit$#$"
+                #text "Read Year From"
+              #text "\n    "
+              <span class="setting-gated-when">
+                #comment "?lit$#$"
+                #text "Appears once a custom year pattern is chosen."
+              #text "\n  "
             #comment ""
             #text " "
             #comment "?lit$#$"

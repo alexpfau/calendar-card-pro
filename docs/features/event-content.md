@@ -704,6 +704,10 @@ entities:
 | `year_field`   | string | `description` | Where `year_pattern` looks for the year: `description` or `title`. Ignored when `year_pattern` is unset |
 | `year_pattern` | string | `-`           | Case-insensitive regular expression whose first capturing group `(...)` matches the four-digit year     |
 
+::: tip Year Pattern in the Visual Editor
+On a calendar's page, under Ages & Anniversaries, **Year Pattern** reads **Default (YEAR=…)** until you choose **Custom**. Custom shows the **Custom Year Pattern** field, and **Read Year From** appears below it, set to Description until you open it and pick Event title. Choosing Default again removes both options from the YAML. A calendar entry that already has `year_pattern` opens on Custom.
+:::
+
 - **Wrap the year in parentheses.** The card reads the first capturing group and requires the captured text to be exactly four digits — a group that captures `96` or `19966` is ignored (use boundaries such as `\b` or `\)` if you write `(\d{4})` so it does not match inside a longer number), and a pattern without a capturing group logs a warning and does nothing.
 - **Read-only extraction.** Unlike `YEAR=`, text matched by `year_pattern` is never removed from the description, so `show_description: true` and the event popover keep the full birth date as the provider wrote it.
 - **Runs before text replacement.** When `year_field: title` is paired with [`replace_pattern`](/features/filtering#text-replacement), the card reads the birth year from the original title first, strips the matched suffix, and appends the age (`🎂 Anna (1996)` → `🎂 Anna (30)`).

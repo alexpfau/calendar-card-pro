@@ -1045,8 +1045,9 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
   {
     key: 'heading_age',
     fields: [
-      ['calendar:year_field', withMode('calendar:year_pattern')],
-      ['calendar:year_pattern', A],
+      ['calendar:year_pattern_mode', E],
+      ['calendar:year_pattern', withMode('calendar:year_pattern_mode')],
+      ['calendar:year_field', A],
     ],
   },
   {

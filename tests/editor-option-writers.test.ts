@@ -105,6 +105,9 @@ const SHARED: Readonly<Record<string, ReadonlyArray<ReadonlyArray<FieldId>>>> = 
   // A calendar's accent and its label, each drawn as a type and its value; the label's icon or
   // picture source decides the label too.
   'entities[].accent_color': [['calendar:accent_color', 'calendar:accent_color_mode']],
+  // A calendar's year pattern and where it reads the year, each drawn once the mode is Custom.
+  'entities[].year_field': [['calendar:year_field', 'calendar:year_pattern_mode']],
+  'entities[].year_pattern': [['calendar:year_pattern', 'calendar:year_pattern_mode']],
   'entities[].label': [
     ['calendar:label', 'calendar:label_icon_source', 'calendar:label_type'],
     ['calendar:label', 'calendar:label_image_source', 'calendar:label_type'],
