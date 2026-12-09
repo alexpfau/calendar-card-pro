@@ -10,7 +10,7 @@ Birthdays in pink, holidays in teal, and a rule where one month ends.
 
 ## 📋 Copy the Card
 
-Replace the two `calendar.*` ids with your own birthday and holiday calendars. The card is built for birthdays stored as all-day events that repeat every year, each with the birth year in its description as `YEAR=1990`. It adds the age to the title, `(36)` in 2026 and `(37)` in 2027, with nothing to edit. The age is the card's own addition, so the popover a tap opens shows the title without it. The year has to go in a description you can edit: a birthday calendar built from your contacts, as Google makes one, takes none, so its birthdays show without an age.
+Replace the two `calendar.*` ids with your own birthday and holiday calendars. The card is built for birthdays stored as all-day events that repeat every year, each with the birth year in its description as `YEAR=1990`. It adds the age to the title, `(36)` in 2026 and `(37)` in 2027, with nothing to edit. The age is the card's own addition, so the popover a tap opens shows the title without it. For a read-only contact calendar that writes a birth year in its own format — such as mailbox.org in the description or Nextcloud in the title — add [`year_pattern`](/features/event-content#reading-birth-years-from-a-read-only-calendar) on that calendar entry; a contact calendar that carries no birth year at all, as Google's does, shows without an age.
 
 ```yaml
 type: custom:calendar-card-pro

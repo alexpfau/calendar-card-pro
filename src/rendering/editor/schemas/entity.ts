@@ -29,6 +29,7 @@ export const ENTITY_TRISTATE_VALUES: Readonly<Record<string, ReadonlyArray<strin
   days_of_week: [INHERIT, 'weekdays', 'weekends'],
   filter_field: ['title', 'location', 'description'],
   replace_field: ['title', 'location', 'description'],
+  year_field: ['description', 'title'],
 };
 
 /**
@@ -77,6 +78,9 @@ export const ENTITY_TRISTATE_STORED: Readonly<
   // the two are identical today. They answer different questions about the same three
   // fields, and a shared table would make the next divergence a silent one.
   replace_field: { title: undefined, location: 'location', description: 'description' },
+  // Defaults to `description` (where providers like mailbox.org put birth dates and where
+  // `YEAR=` lives), so `description` stores nothing and `title` stores `'title'`.
+  year_field: { description: undefined, title: 'title' },
 };
 
 /**
@@ -101,6 +105,7 @@ export const ENTITY_TRISTATE_STORED: Readonly<
 export const ENTITY_TRISTATE_DEFAULT: Readonly<Record<string, string>> = {
   filter_field: 'title',
   replace_field: 'title',
+  year_field: 'description',
 };
 
 /**
@@ -483,6 +488,12 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     choice(ctx.language, 'replace_field'),
     text('replace_pattern'),
     text('replace_with'),
+
+    // Same pattern-against-a-field shape right below Text Replacement: `year_field` leads
+    // because its default (`description`) differs from the two field selectors above it, so
+    // seeing it first prevents assuming `year_pattern` searches the title.
+    choice(ctx.language, 'year_field'),
+    text('year_pattern'),
 
     // Both answer how a multi-day event is drawn: across the days of a list or columns, and
     // in the time grid. Split first, as on the card-level Multi-Day section, where the grid's

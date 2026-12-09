@@ -1289,6 +1289,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_between_lanes: 'Between Lanes',
   heading_across_the_grid: 'Across the Grid',
   heading_replace: 'Text Replacement',
+  heading_age: 'Ages & Anniversaries',
   heading_multiday: 'Multi-Day Events',
   // Which Events' heading over how multi-day events are split and drawn, and how many rows of
   // all-day events Grid's band holds. A calendar's page keeps `heading_multiday`.
@@ -1373,6 +1374,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'A regular expression, matched in any case. Left empty, the whole field is replaced.',
   'entity.replace_with': 'Replace With',
   'entity.replace_with.helper': 'Left empty, the match is removed.',
+
+  // --- Ages & anniversaries -------------------------------------------------
+  'entity.year_field': 'Read Year From',
+  'entity.year_field.option.description.label': 'Description',
+  'entity.year_field.option.title.label': 'Event title',
+  'entity.year_field.helper':
+    'Where the year pattern looks. The built-in YEAR= marker always reads the description.',
+  'entity.year_pattern': 'Year Pattern',
+  'entity.year_pattern.helper':
+    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\).',
+  'entity.year_pattern.aliases': 'birthday, birth year',
 
   // --- The time grid's own block ----------------------------------------------
   //

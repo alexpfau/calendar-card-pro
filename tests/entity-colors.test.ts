@@ -874,6 +874,7 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
       'show_time_left',
       'show_weather',
       'split_multiday_events',
+      'year_field',
     ]);
   });
 

@@ -110,6 +110,7 @@ export function unsetWord(
       case 'blocklist':
       case 'replace_pattern':
       case 'replace_with':
+      case 'year_pattern':
         return t('value.none');
       // The entry's calendar's own lane.
       case 'lane':

@@ -1043,6 +1043,13 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
     ],
   },
   {
+    key: 'heading_age',
+    fields: [
+      ['calendar:year_field', withMode('calendar:year_pattern')],
+      ['calendar:year_pattern', A],
+    ],
+  },
+  {
     key: 'heading_multiday',
     fields: [
       ['calendar:split_multiday_events', A],

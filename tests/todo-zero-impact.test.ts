@@ -44,6 +44,10 @@
  * only the card's fingerprint.
  * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
  * changes only the card's fingerprint.
+ * Each calendar entry page also gained an Ages & Anniversaries group (`year_field` and
+ * `year_pattern`, backlog item 736, issue #1275), inserted whole between Text Replacement and
+ * Multi-Day Events; `editor-calendar-0.txt` and `editor-calendar-1.txt` differ in that section
+ * alone, and every card record and other editor page is unchanged.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *

@@ -81,7 +81,7 @@ What a row shows is resolved on the display copy, one module per step; `_source`
   `accent` sentinels and fetches registry colors once per page, only for a card that uses them.
   Icons and person pictures come from entity state on `hass`, with no fetch.
 - **Text.** `text-replace.ts` applies `replace_pattern` for display only; `event-age.ts` turns a
-  `YEAR=` marker into an age; `format.ts` formats dates, times and locations; `links.ts` returns
+  `YEAR=` marker or per-calendar `year_pattern` / `year_field` into an age; `format.ts` formats dates, times and locations; `links.ts` returns
   text and link pieces, never markup, and links only `http` and `https`.
 - **Weather.** `weather.ts` matches forecasts to events; `weather-i18n.ts` words conditions in the
   card's language, not the user's. Each view's weather is resolved with the rest of its

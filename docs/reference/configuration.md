@@ -245,6 +245,7 @@ the card-wide options for that one calendar:
 `show_weather` ·
 `compact_events_to_show` · `blocklist` · `allowlist` · `filter_field` ·
 `replace_field` · `replace_pattern` · `replace_with` ·
+`year_field` · `year_pattern` ·
 `split_multiday_events` · `multiday_banners` · `event_type` · `starts_after` · `starts_before` · `allday_expires_at` · `days_of_week` · `visibility` ·
 `private`
 
@@ -260,6 +261,7 @@ the card-wide options for that one calendar:
 **→ [Showing events that start at certain hours](/features/filtering#showing-events-that-start-at-certain-hours)** — `starts_after` and `starts_before`, for one calendar's events from some hours of the day.
 **→ [Keeping a calendar private](/features/core-settings#keeping-a-calendar-private)** — `private`, what a private calendar's events still show, and how `replace_with` words them.
 **→ [Rewriting what an event says](/features/filtering#text-replacement)** — `replace_pattern` and `replace_with`, and what each does when the other is left out.
+**→ [Reading birth years from a read-only calendar](/features/event-content#reading-birth-years-from-a-read-only-calendar)** — `year_pattern` and `year_field`, for birthday calendars that write a year in their own format.
 **→ [Choosing how a label is read](/features/core-settings#choosing-how-a-label-is-read)** — when `label_type` is needed, and when it is not.
 **→ [Using a picture Home Assistant already serves](/features/core-settings#using-a-picture-home-assistant-already-serves)** — a person's photo as a label by its address, where to find it, and which pictures do not work.
 **→ [Showing a person's picture](/features/core-settings#showing-a-persons-picture)** — `label: person.anna`, and that only `person.` IDs are read this way.

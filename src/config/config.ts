@@ -1775,6 +1775,8 @@ export function normalizeEntities(
           replace_field: item.replace_field,
           replace_pattern: item.replace_pattern,
           replace_with: item.replace_with,
+          year_field: item.year_field,
+          year_pattern: item.year_pattern,
           split_multiday_events: item.split_multiday_events,
           multiday_banners: item.multiday_banners,
           event_type: item.event_type,

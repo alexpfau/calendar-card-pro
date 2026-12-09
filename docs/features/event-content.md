@@ -674,7 +674,50 @@ Filtering still sees it: [`blocklist` and `allowlist`](/features/filtering#match
 The count sits at the end of the title, so on a narrow card it is the first thing to be cut when [`title_max_lines`](#limiting-lines-per-field) truncates a long one.
 
 ::: info Always On, and How to Turn It Off
-There is no option for this. To keep a year from being counted, write it differently: `Born in 1976`, or `YEAR - 1976`, are both invisible to the card.
+`YEAR=` needs no option. To keep a year from being counted, write it differently: `Born in 1976`, or `YEAR - 1976`, are both invisible to the card.
+:::
+
+### Reading Birth Years From a Read-Only Calendar
+
+For a read-only contact calendar where you cannot add `YEAR=` — such as a CalDAV birthday subscription from mailbox.org or Nextcloud — set `year_pattern` on that calendar entry to read the four-digit year from its own format, and `year_field` when the provider puts the year in the title instead of the description.
+
+**Birth date in the description** (for example mailbox.org / Open-Xchange, which delivers `DESCRIPTION: * 21 Dec 1944`):
+
+```yaml
+entities:
+  - entity: calendar.birthdays
+    year_pattern: '^\*\s*\d{1,2}[\s.-]+\S+?[\s.-]+(\d{4})\b'
+```
+
+**Birth year in the title** (for example Nextcloud, which has no description and delivers `SUMMARY: 🎂 Anna (1996)` or `Anna (*1996)`):
+
+```yaml
+entities:
+  - entity: calendar.contact_birthdays
+    year_field: title
+    year_pattern: '\(\*?(\d{4})\)\s*$'
+    replace_pattern: '\s*\(\*?\d{4}\)\s*$' # Optional: remove the raw year once the age is appended
+```
+
+| Option         | Type   | Default       | Description                                                                                             |
+| -------------- | ------ | ------------- | ------------------------------------------------------------------------------------------------------- |
+| `year_field`   | string | `description` | Where `year_pattern` looks for the year: `description` or `title`. Ignored when `year_pattern` is unset |
+| `year_pattern` | string | `-`           | Case-insensitive regular expression whose first capturing group `(...)` matches the four-digit year     |
+
+- **Wrap the year in parentheses.** The card reads the first capturing group and requires the captured text to be exactly four digits — a group that captures `96` or `19966` is ignored (use boundaries such as `\b` or `\)` if you write `(\d{4})` so it does not match inside a longer number), and a pattern without a capturing group logs a warning and does nothing.
+- **Read-only extraction.** Unlike `YEAR=`, text matched by `year_pattern` is never removed from the description, so `show_description: true` and the event popover keep the full birth date as the provider wrote it.
+- **Runs before text replacement.** When `year_field: title` is paired with [`replace_pattern`](/features/filtering#text-replacement), the card reads the birth year from the original title first, strips the matched suffix, and appends the age (`🎂 Anna (1996)` → `🎂 Anna (30)`).
+- **Falls back to `YEAR=`.** If an event on the same calendar does not match `year_pattern`, the card still checks its description for a `YEAR=` marker. When both are present on one event, `year_pattern` wins for the count and `YEAR=` is still stripped from the description.
+- **Privacy holds.** A [`private: true`](/features/core-settings#keeping-a-calendar-private) calendar or a title replaced as a whole with `replace_with` never shows an age.
+
+::: details Nextcloud Popover, Search & Edge Cases
+
+- **Popover and search with `replace_pattern`.** The [event popover](/features/actions#event-details) and event actions apply `replace_pattern` without appending the age, so stripping `(1996)` from a Nextcloud title shows `🎂 Anna` in the popover (neither year nor age), and card search matches `30` rather than `1996`. Leave `replace_pattern` off if you prefer to keep the birth year visible in the popover and searchable (`🎂 Anna (1996) (30)` on the card).
+- **Contacts without a birth year.** Events that do not match `year_pattern` simply render without an age. On a Nextcloud calendar, if a contact has no birth year and the contact's own name ends in a four-digit year in parentheses, an end-anchored pattern cannot tell it apart from a birth year.
+- **HTML descriptions.** Tags are stripped and HTML entities (such as `&nbsp;`) are decoded before `year_pattern` runs on a description, even when `show_description` is `false`.
+- **Same or future year.** A matched `year_pattern` whose year is the event's own year or later suppresses the age (showing nothing rather than `(0)` or a negative number) and does not fall back to `YEAR=`.
+- **Invalid patterns.** A syntax error or missing capturing group logs a single warning in the browser console and skips `year_pattern` extraction; any `YEAR=` markers or `replace_pattern` rules on the same calendar still run as usual.
+
 :::
 
 ## ✂️ Limiting Lines Per Field
