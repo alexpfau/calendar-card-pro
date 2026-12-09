@@ -1763,6 +1763,51 @@ describe('the seams’ stylesheet', () => {
     expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
   });
 
+  it('matches Clear’s type on the sort button and aligns it to the title’s baseline', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const card = declarations(cardStyles.cssText);
+    const prop = (decls: typeof todo, selector: string, property: string) =>
+      decls.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+
+    // Typography matches .todo-clear (inherited card font at weight 500) while keeping gray ink.
+    expect(prop(card, '.toolbar-month-button', 'font')).toBe('inherit');
+    expect(prop(todo, '.todo-clear', 'font')).toBe('inherit');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-size')).toBeUndefined();
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-weight')).toBe(
+      prop(todo, '.todo-clear', 'font-weight'),
+    );
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-weight')).toBe('500');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'color')).toBe('var(--secondary-text-color)');
+
+    // Heading and sort button share one flex baseline; icon stays centered on the label text,
+    // while the ::after strut holds the same baseline in the narrow icon-only form.
+    expect(prop(todo, '.todo-pane-title > .todo-pane-heading', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'align-items')).toBe('center');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'min-inline-size')).toBe('44px');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'min-block-size')).toBe('0');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'padding-block')).toBe('4px');
+    expect(prop(todo, '.todo-pane-title .todo-sort > span', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort > span', 'margin-inline-start')).toBe('6px');
+    expect(prop(todo, '.todo-pane-title .todo-sort::after', 'content')).toBe("'\\200B'");
+    expect(prop(todo, '.todo-pane-title .todo-sort::after', 'align-self')).toBe('baseline');
+
+    // Both title-row pills (.todo-title-menu and .todo-sort) reach 44px vertically via the
+    // inherited ::before pseudo-element (keeping inset-inline: 0) and are vertically clipped to
+    // .todo-pane-title so neither overhangs into card padding, the header, or the pane body;
+    // every focus ring in the row is drawn inside its own box so the clip never trims it.
+    expect(prop(card, '.toolbar-month-button::before', 'content')).toBe("''");
+    expect(prop(card, '.toolbar-month-button::before', 'position')).toBe('absolute');
+    expect(prop(card, '.toolbar-month-button::before', 'inset-inline')).toBe('0');
+    expect(prop(todo, '.todo-pane-title .toolbar-month-button::before', 'content')).toBeUndefined();
+    expect(prop(todo, '.todo-pane-title .toolbar-month-button::before', 'inset-block')).toBe(
+      'min(0px, calc(100% - 44px))',
+    );
+    expect(prop(todo, '.todo-pane-title', 'clip-path')).toBe('inset(0 -8px)');
+    expect(prop(todo, '.todo-pane-heading:focus-visible', 'outline-offset')).toBe('-2px');
+    expect(prop(todo, '.todo-pane-title .todo-sort:focus-visible', 'outline-offset')).toBe('-2px');
+  });
+
   it('ends every tile’s count at one edge, Today’s mark before it on its line', () => {
     const todo = declarations(todoStyles(css).cssText);
     const of = (selector: string) =>

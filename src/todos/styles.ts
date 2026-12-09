@@ -431,35 +431,72 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The heading at the row's top, so its words sit where the month's do under the card's title,
        with the rail and without it: the title menu fills the row, a heading beside the rail does
-       not. */
+       not. The vertical clip bounds both title-row pills' 44px ::before hit areas to the row's top
+       and bottom so neither overhangs into the card's top padding, the header, or the pane body,
+       while -8px inline keeps .todo-pane-heading.with-menu (-8px) unclipped in LTR and RTL;
+       top-layer <dialog> menus escape clip-path. */
     .todo-pane-title {
       display: flex;
       align-items: flex-start;
       gap: 8px;
       min-block-size: 44px;
+      clip-path: inset(0 -8px);
     }
 
+    /* The heading and sort button share one baseline so the sort label aligns with the list title
+       text rather than the bottom of a picture beside it (backlog item 745). The row keeps
+       align-items: flex-start so the heading stays at the top whenever the sort button is absent. */
+    .todo-pane-title > .todo-pane-heading {
+      align-self: baseline;
+    }
+
+    /* Same weight as Clear (500) on the inherited card font, keeping secondary-text gray. Its
+       baseline comes from the label span and a zero-width ::after strut (for the narrow icon-only
+       form), while align-items: center keeps the icon centered on the text. Reserving 44px inline
+       keeps the narrow icon-only hit target inside the pane, while the ::before hit area expands
+       vertically to 44px without pulling the pill down to the row's bottom. */
     .todo-pane-title .todo-sort {
+      align-self: baseline;
+      align-items: center;
       flex: 0 0 auto;
       justify-content: center;
-      gap: 6px;
+      gap: 0;
       min-inline-size: 44px;
-      min-block-size: 44px;
+      min-block-size: 0;
       max-inline-size: 40%;
       margin-inline-start: auto;
+      padding-block: 4px;
       padding-inline: 8px;
       color: var(--secondary-text-color);
+      font-weight: 500;
+      line-height: max(20px, 1.4em);
     }
 
-    .todo-sort > span {
+    .todo-pane-title .todo-sort > span {
+      align-self: baseline;
       min-inline-size: 0;
+      margin-inline-start: 6px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .todo-sort.toolbar-month-button::before {
-      content: none;
+    .todo-pane-title .todo-sort::after {
+      content: '\\200B';
+      align-self: baseline;
+      inline-size: 0;
+      overflow: hidden;
+    }
+
+    /* Expand both title-row pills (.todo-title-menu and .todo-sort) to a 44px vertical hit area
+       while inheriting inset-inline: 0; .todo-pane-title clips any vertical overhang to the row. */
+    .todo-pane-title .toolbar-month-button::before {
+      inset-block: min(0px, calc(100% - 44px));
+    }
+
+    /* Drawn inside the pill, as the title menu's ring is, so it never crosses the row's edge. */
+    .todo-pane-title .todo-sort:focus-visible {
+      outline-offset: -2px;
     }
 
     /* In the month heading's type, which it stands in for: the title's size and color, the name
@@ -498,9 +535,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 400;
     }
 
+    /* Drawn inside the heading, matching .todo-title-menu and .todo-sort, so it stays whole inside
+       .todo-pane-title's vertical clip and never crosses the header above it. */
     .todo-pane-heading:focus-visible {
       outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
 
     .todo-pane-name {
