@@ -14,7 +14,12 @@ import {
   todoListIds,
 } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
-import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
+import {
+  TODO_DEFAULTS,
+  TODO_SORT_ORDERS,
+  normalizeTodoLists,
+  resolveTodos,
+} from '../src/todos/config';
 import * as Logger from '../src/utils/logger';
 
 vi.mock('../src/utils/logger', () => ({
@@ -106,6 +111,12 @@ describe('normalizeTodoLists', () => {
     normalizeTodoLists({ entity: 'todo.anna' }, warn);
     expect(warn).toHaveBeenCalledTimes(2);
     expect(normalizeTodoLists(['calendar.family', { name: 'x', color: 1 }])).toEqual([]);
+  });
+});
+
+describe('TODO_SORT_ORDERS', () => {
+  it('lists the orders as due date, alphabetical, then custom', () => {
+    expect([...TODO_SORT_ORDERS]).toEqual(['due_date', 'alphabetical', 'custom']);
   });
 });
 

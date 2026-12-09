@@ -1793,8 +1793,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.default_sort.helper':
     'Starting order for open items on each list’s page. A choice on this device overrides it. Custom Order needs a list that supports reordering.',
   'todos.default_sort.option.due_date.label': 'Due Date',
-  'todos.default_sort.option.custom.label': 'Custom Order',
   'todos.default_sort.option.alphabetical.label': 'Alphabetical',
+  'todos.default_sort.option.custom.label': 'Custom Order',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
     'A to-do’s notes show under its title in the To-dos view, up to eight lines.',

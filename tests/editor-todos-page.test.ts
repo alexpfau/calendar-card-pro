@@ -849,6 +849,14 @@ describe('what each surface offers to start on and to switch to', () => {
     );
   });
 
+  it('offers the starting list order as Due Date, Alphabetical, Custom Order', () => {
+    expect(values(nodeOf(todoOnly(), 'card:todos.default_sort'))).toEqual([
+      'due_date',
+      'alphabetical',
+      'custom',
+    ]);
+  });
+
   it('names To-dos as the start in search where the card starts on it, and List without lists', () => {
     const row = (raw: Record<string, unknown>): string | undefined => {
       const config = { ...Config.DEFAULT_CONFIG, ...raw } as Types.Config;
