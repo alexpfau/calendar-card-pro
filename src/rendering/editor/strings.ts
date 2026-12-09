@@ -1384,7 +1384,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Default reads the year from a YEAR= marker in the description, such as YEAR=1990. Custom reads it with a pattern of your own.',
   'entity.year_pattern': 'Custom Year Pattern',
   'entity.year_pattern.helper':
-    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\). Left empty, no year is read.',
+    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\). Left empty, only a YEAR= marker is read.',
   'entity.year_field': 'Read Year From',
   'entity.year_field.option.description.label': 'Description',
   'entity.year_field.option.title.label': 'Event title',

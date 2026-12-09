@@ -753,6 +753,17 @@ export function fromEntityFormData(
 
   if (yearMode === 'custom' && !('year_pattern' in entry)) entry.year_pattern = '';
 
+  // A `year_field` written without a pattern reads nothing, but it is the user's line. It stays
+  // through an edit to some other field and goes only when the user chooses Default over a
+  // Custom pattern, the one write that means to remove it.
+  if (
+    yearMode !== 'custom' &&
+    yearPatternModeOf(asEntityConfig(previous).year_pattern) !== 'custom'
+  ) {
+    const held = asEntityConfig(previous).year_field;
+    if (isSet(held)) entry.year_field = held;
+  }
+
   const accentColor = accentColorFor(accentMode, data.accent_color, inheritedAccent);
   if (accentColor !== undefined) {
     entry.accent_color = accentColor;

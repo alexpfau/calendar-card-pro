@@ -308,8 +308,10 @@ export function entityConfigKeys(name: string): ReadonlyArray<string> {
   if (name === ACCENT_COLOR_MODE) return ['accent_color'];
 
   // Stores nothing either: the mode is read off `year_pattern`, and choosing Default removes
-  // `year_field` with it, so the pair answers together.
-  if (name === YEAR_PATTERN_MODE) return ['year_pattern', 'year_field'];
+  // `year_field` with it, so the pair answers together. `year_pattern` goes last because an
+  // entry field's YAML path in search reads the list reversed, as the label family above does,
+  // and the line the mode names is `year_pattern`.
+  if (name === YEAR_PATTERN_MODE) return ['year_field', 'year_pattern'];
 
   return [name];
 }

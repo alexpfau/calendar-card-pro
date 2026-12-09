@@ -778,7 +778,7 @@
   "entity.year_pattern_mode.option.custom.label": "Personalizzato",
   "entity.year_pattern_mode.helper": "Predefinito legge l’anno da un marcatore YEAR= nella descrizione, ad esempio YEAR=1990. Personalizzato lo legge con un modello a tua scelta.",
   "entity.year_pattern": "Modello dell’anno personalizzato",
-  "entity.year_pattern.helper": "Un’espressione regolare con un gruppo di cattura attorno all’anno a quattro cifre, ad esempio \\((\\d{4})\\). Se resta vuoto, non viene letto alcun anno.",
+  "entity.year_pattern.helper": "Un’espressione regolare con un gruppo di cattura attorno all’anno a quattro cifre, ad esempio \\((\\d{4})\\). Se resta vuoto, viene letto solo un indicatore YEAR=.",
   "entity.year_field": "Leggi anno da",
   "entity.year_field.option.description.label": "Descrizione",
   "entity.year_field.option.title.label": "Titolo dell’evento",

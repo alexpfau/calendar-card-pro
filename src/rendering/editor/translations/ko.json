@@ -742,7 +742,7 @@
   "entity.year_pattern_mode.option.custom.label": "사용자 지정",
   "entity.year_pattern_mode.helper": "기본값은 설명의 YEAR= 표시(예: YEAR=1990)에서 연도를 읽습니다. 사용자 지정은 직접 만든 패턴으로 읽습니다.",
   "entity.year_pattern": "사용자 지정 연도 패턴",
-  "entity.year_pattern.helper": "네 자리 연도를 캡처 그룹으로 감싼 정규식입니다(예: \\((\\d{4})\\)). 비워 두면 연도를 읽지 않습니다.",
+  "entity.year_pattern.helper": "네 자리 연도를 캡처 그룹으로 감싼 정규식입니다(예: \\((\\d{4})\\)). 비워 두면 YEAR= 마커만 읽습니다.",
   "entity.year_field": "연도 읽을 위치",
   "entity.year_field.option.description.label": "설명",
   "entity.year_field.option.title.label": "이벤트 제목",

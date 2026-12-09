@@ -781,7 +781,7 @@
   "entity.year_pattern_mode.option.custom.label": "Anpassad",
   "entity.year_pattern_mode.helper": "Standard läser året från en YEAR=-markör i beskrivningen, till exempel YEAR=1990. Anpassad läser det med ett eget mönster.",
   "entity.year_pattern": "Anpassat årsmönster",
-  "entity.year_pattern.helper": "Ett reguljärt uttryck med en fångstgrupp runt det fyrsiffriga året, till exempel \\((\\d{4})\\). Lämnas det tomt läses inget år.",
+  "entity.year_pattern.helper": "Ett reguljärt uttryck med en fångstgrupp runt det fyrsiffriga året, till exempel \\((\\d{4})\\). Lämnas det tomt läses bara en YEAR=-markör.",
   "entity.year_field": "Läs år från",
   "entity.year_field.option.description.label": "Beskrivning",
   "entity.year_field.option.title.label": "Händelsens titel",

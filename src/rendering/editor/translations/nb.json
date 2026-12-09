@@ -782,7 +782,7 @@
   "entity.year_pattern_mode.option.custom.label": "Egendefinert",
   "entity.year_pattern_mode.helper": "Standard leser året fra en YEAR=-markør i beskrivelsen, for eksempel YEAR=1990. Egendefinert leser det med et mønster du lager selv.",
   "entity.year_pattern": "Egendefinert årsmønster",
-  "entity.year_pattern.helper": "Et regulært uttrykk med en fanggruppe rundt det firesifrede året, for eksempel \\((\\d{4})\\). Er det tomt, leses ikke noe år.",
+  "entity.year_pattern.helper": "Et regulært uttrykk med en fanggruppe rundt det firesifrede året, for eksempel \\((\\d{4})\\). Er det tomt, leses bare en YEAR=-markør.",
   "entity.year_field": "Les år fra",
   "entity.year_field.option.description.label": "Beskrivelse",
   "entity.year_field.option.title.label": "Hendelsestittel",

@@ -780,7 +780,7 @@
   "entity.year_pattern_mode.option.custom.label": "Pielāgots",
   "entity.year_pattern_mode.helper": "Noklusējums gadu nolasa no atzīmes YEAR= aprakstā, piemēram, YEAR=1990. Pielāgots to nolasa pēc paša izvēlēta parauga.",
   "entity.year_pattern": "Pielāgots gada paraugs",
-  "entity.year_pattern.helper": "Regulārā izteiksme ar tveršanas grupu ap četrciparu gadu, piemēram, \\((\\d{4})\\). Ja atstāts tukšs, gads netiek lasīts.",
+  "entity.year_pattern.helper": "Regulārā izteiksme ar tveršanas grupu ap četrciparu gadu, piemēram, \\((\\d{4})\\). Ja atstāts tukšs, tiek lasīta tikai YEAR= atzīme.",
   "entity.year_field": "Lasīt gadu no",
   "entity.year_field.option.description.label": "Apraksts",
   "entity.year_field.option.title.label": "Notikuma virsraksts",

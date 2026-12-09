@@ -219,3 +219,53 @@ describe('The form data', () => {
     expect(custom).toEqual({ entity: ANNA, year_pattern: 'x', year_field: 'title' });
   });
 });
+
+describe('A year field stored without a pattern', () => {
+  it('stays through an edit to some other field', () => {
+    const previous = { entity: ANNA, year_field: 'title' as const };
+    const data = Entities.toEntityFormData(previous as never, [previous] as never);
+    expect(Entities.fromEntityFormData(ANNA, { ...data, name: 'Anna' }, previous as never)).toEqual(
+      {
+        entity: ANNA,
+        name: 'Anna',
+        year_field: 'title',
+      },
+    );
+  });
+
+  it('goes when Default is chosen over a custom pattern, and comes back with Custom', () => {
+    const previous = { entity: ANNA, year_pattern: 'x', year_field: 'title' as const };
+    const data = Entities.toEntityFormData(previous as never, [previous] as never);
+    expect(
+      Entities.fromEntityFormData(
+        ANNA,
+        { ...data, [EntitySchema.YEAR_PATTERN_MODE]: 'default' },
+        previous as never,
+      ),
+    ).toBe(ANNA);
+
+    const held = { entity: ANNA, year_field: 'title' as const };
+    const chosen = Entities.fromEntityFormData(
+      ANNA,
+      {
+        ...Entities.toEntityFormData(held as never, [held] as never),
+        [EntitySchema.YEAR_PATTERN_MODE]: 'custom',
+        year_pattern: 'x',
+        year_field: 'title',
+      },
+      held as never,
+    );
+    expect(chosen).toEqual({ entity: ANNA, year_pattern: 'x', year_field: 'title' });
+  });
+});
+
+describe('The search row for the mode', () => {
+  it('names the pattern as its YAML option, the line the mode stands for', async () => {
+    const { searchIndex } = await import('./helpers/search-index');
+    const index = searchIndex({ ...Config.DEFAULT_CONFIG, entities: [{ entity: ANNA }] } as never, {
+      workspace: 'list',
+    });
+    const row = index.find(({ target }) => 'id' in target && target.id === MODE);
+    expect(row?.yamlPath).toBe('entities[0].year_pattern');
+  });
+});

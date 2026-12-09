@@ -787,7 +787,7 @@
   "entity.year_pattern_mode.option.custom.label": "カスタム",
   "entity.year_pattern_mode.helper": "デフォルトでは、説明内のYEAR=マーカー（例: YEAR=1990）から年を読み取ります。カスタムでは、独自のパターンで読み取ります。",
   "entity.year_pattern": "カスタム年パターン",
-  "entity.year_pattern.helper": "4桁の年をキャプチャグループで囲んだ正規表現（例: \\((\\d{4})\\)）。空のままにすると、年は読み取られません。",
+  "entity.year_pattern.helper": "4桁の年をキャプチャグループで囲んだ正規表現（例: \\((\\d{4})\\)）。空のままにすると、YEAR= マーカーのみが読み取られます。",
   "entity.year_field": "年の読み取り元",
   "entity.year_field.option.description.label": "説明",
   "entity.year_field.option.title.label": "予定のタイトル",

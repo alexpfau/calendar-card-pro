@@ -780,7 +780,7 @@
   "entity.year_pattern_mode.option.custom.label": "Pasirinktinė",
   "entity.year_pattern_mode.helper": "Numatytoji metus skaito iš žymeklio YEAR= apraše, pavyzdžiui, YEAR=1990. Pasirinktinė skaito pagal jūsų pačių šabloną.",
   "entity.year_pattern": "Pasirinktinis metų šablonas",
-  "entity.year_pattern.helper": "Reguliarusis reiškinys su fiksavimo grupe aplink keturių skaitmenų metus, pavyzdžiui, \\((\\d{4})\\). Palikus tuščią, metai neskaitomi.",
+  "entity.year_pattern.helper": "Reguliarusis reiškinys su fiksavimo grupe aplink keturių skaitmenų metus, pavyzdžiui, \\((\\d{4})\\). Palikus tuščią, skaitoma tik YEAR= žymė.",
   "entity.year_field": "Skaityti metus iš",
   "entity.year_field.option.description.label": "Aprašymas",
   "entity.year_field.option.title.label": "Įvykio pavadinimas",

@@ -780,7 +780,7 @@
   "entity.year_pattern_mode.option.custom.label": "Kohandatud",
   "entity.year_pattern_mode.helper": "Vaikimisi loeb aasta kirjelduses olevast tähisest YEAR=, näiteks YEAR=1990. Kohandatud loeb seda sinu enda mustriga.",
   "entity.year_pattern": "Kohandatud aastamuster",
-  "entity.year_pattern.helper": "Regulaaravaldis, milles neljakohaline aastaarv on püüderühmas, näiteks \\((\\d{4})\\). Tühjaks jäetuna aastat ei loeta.",
+  "entity.year_pattern.helper": "Regulaaravaldis, milles neljakohaline aastaarv on püüderühmas, näiteks \\((\\d{4})\\). Tühjaks jäetuna loetakse ainult YEAR=-märget.",
   "entity.year_field": "Loe aasta väljalt",
   "entity.year_field.option.description.label": "Kirjeldus",
   "entity.year_field.option.title.label": "Sündmuse pealkiri",
