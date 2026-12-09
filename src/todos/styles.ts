@@ -439,6 +439,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: 44px;
     }
 
+    .todo-pane-title .todo-sort {
+      flex: 0 0 auto;
+      justify-content: center;
+      gap: 6px;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      max-inline-size: 40%;
+      margin-inline-start: auto;
+      padding-inline: 8px;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-sort > span {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-sort.toolbar-month-button::before {
+      content: none;
+    }
+
     /* In the month heading's type, which it stands in for: the title's size and color, the name
        bold as the month's is. Gaps in em, so they follow the title's size. */
     .todo-pane-heading {

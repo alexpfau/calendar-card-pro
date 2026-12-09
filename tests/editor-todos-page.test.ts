@@ -272,6 +272,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await unfoldAll(editor);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
       'card:todos.view_in',
+      'card:todos.default_sort',
       'card:todos.show_notes',
     ]);
     expect(valueOf(editor, 'card:todos.view_in')).toBe('card');
@@ -285,6 +286,17 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const editor = await mountEditor(todoOnly());
     await goPage(editor, 'todos');
     expect(editor.shadowRoot!.querySelector('[data-setting="card:todos.view_in"]')).toBeNull();
+  });
+
+  it('sets and resets the starting list order on a card of lists alone', async () => {
+    const editor = await mountEditor(todoOnly());
+    await goPage(editor, 'todos');
+    await unfoldAll(editor);
+    expect(valueOf(editor, 'card:todos.default_sort')).toBe('due_date');
+    await changeField(editor, 'card:todos.default_sort', 'alphabetical');
+    expect(lastConfig(editor)?.todos).toEqual({ default_sort: 'alphabetical' });
+    await pressReset(editor, 'card:todos.default_sort');
+    expect(lastConfig(editor)).not.toHaveProperty('todos');
   });
 });
 
@@ -368,6 +380,7 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_secondary_color',
     ]);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
+      'card:todos.default_sort',
       'card:todos.show_notes',
       '→ card:toolbar.todos',
     ]);

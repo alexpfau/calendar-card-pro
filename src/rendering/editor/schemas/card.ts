@@ -6,6 +6,7 @@ import { mdiButtonCursor } from '@mdi/js';
 
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
+import { TODO_SORT_ORDERS } from '../../../todos/config';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-width';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
@@ -138,7 +139,7 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                   bool('show_completed'),
                 ]
               : []),
-            // A to-do's notes in the To-dos view, which a card with lists alone draws too.
+            select(ctx.language, 'default_sort', TODO_SORT_ORDERS, 'todos.default_sort'),
             bool('show_notes'),
             {
               name: 'sidebar_width',

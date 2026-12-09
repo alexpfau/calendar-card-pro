@@ -14,6 +14,9 @@ import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
 
+/** The orders a to-do list page can draw. */
+export const TODO_SORT_ORDERS = ['due_date', 'custom', 'alphabetical'] as const;
+
 /**
  * The to-do options' defaults: the `todo_lists` and `todos` keys, and the toolbar's `todos`.
  *
@@ -27,6 +30,7 @@ export const TODO_DEFAULTS = {
   todo_lists: undefined,
   todos: {
     show_completed: true,
+    default_sort: 'due_date',
     show_notes: true,
     sidebar: 'auto',
     sidebar_mode: 'lists',
@@ -306,6 +310,7 @@ export function listLabel(config: Types.ResolvedTodoList):
 
 /** The values each enumerated `todos:` member accepts; every other member is a boolean. */
 const CHOICES: Readonly<Record<string, ReadonlyArray<unknown>>> = {
+  default_sort: TODO_SORT_ORDERS,
   sidebar: ['auto', 'open', 'closed'],
   sidebar_mode: ['lists', 'today'],
   view_in: ['card', 'full_size'],

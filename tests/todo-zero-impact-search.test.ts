@@ -12,6 +12,9 @@
  * #1123), which steps the time fields of the event popover as well as a to-do's. Taken again for
  * it, the record gained one row in each workspace, that setting's, and each workspace's count and
  * hash with it; every row it held before is unchanged.
+ * Each calendar entry later gained `year_field` and `year_pattern` under Ages & Anniversaries
+ * (backlog item 736, issue #1275), adding four rows per workspace on this two-calendar card and
+ * updating each workspace's count and hash; every prior row is unchanged.
  *
  * Every name is invented.
  */

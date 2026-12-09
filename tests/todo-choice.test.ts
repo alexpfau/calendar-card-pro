@@ -56,7 +56,17 @@ describe('the to-do choice store', () => {
 
   it('forgets a card’s entry on Reset, and the key once no entry is left', () => {
     const storage = memoryStorage();
-    writeTodoChoice('anna', { destination: 'all' }, storage, 1);
+    writeTodoChoice(
+      'anna',
+      { destination: 'all', listSorts: { 'todo.chores': 'custom' } },
+      storage,
+      1,
+    );
+    expect(readTodoChoice('anna', storage)).toEqual({});
+    expect(readTodoChoice('anna', storage, TODO_CHOICE_MEMBERS)).toEqual({
+      destination: 'all',
+      listSorts: { 'todo.chores': 'custom' },
+    });
     writeTodoChoice('ben', { add: 'todo' }, storage, 2);
     writeTodoChoice('anna', null, storage, 3);
     expect(Object.keys(stored(storage)!.choices)).toEqual(['ben']);

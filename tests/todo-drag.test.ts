@@ -392,6 +392,37 @@ const press = (element: Element, keyName: string, init: KeyboardEventInit = {}) 
 const moves = (at: Home) => at.fake.calls.filter((call) => call.message.type === 'todo/item/move');
 
 describe('the keyboard', () => {
+  it('reorders a dated row in Custom order against the full provider order and rolls it back on refusal', async () => {
+    const { at, card, draw } = await onTodos(`list:${CHORES}`, {
+      todos: { default_sort: 'custom' },
+    });
+    const group = `list:${CHORES}`;
+    const bins = body(card, CHORES, 't1');
+    expect(drawn(card, group)).toEqual(['Dust', 'Bins out', 'Vacuum', 'Laundry']);
+    bins.focus();
+    expect(press(bins, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(true);
+    press(bins, 'Enter');
+    await draw();
+    expect(moves(at).map(({ message }) => message)).toEqual([
+      { type: 'todo/item/move', entity_id: CHORES, uid: 't1', previous_uid: 'c1' },
+    ]);
+    expect(drawn(card, group)).toEqual(['Dust', 'Vacuum', 'Bins out', 'Laundry']);
+    moves(at)[0].reject({ code: 'failed', message: 'Refused' });
+    await draw();
+    expect(drawn(card, group)).toEqual(['Dust', 'Bins out', 'Vacuum', 'Laundry']);
+    expect(card.shadowRoot!.activeElement).toBe(body(card, CHORES, 't1'));
+  });
+
+  it('does not offer a same-list keyboard reorder in Alphabetical', async () => {
+    const { at, card } = await onTodos(`list:${CHORES}`, {
+      todos: { default_sort: 'alphabetical' },
+    });
+    const dust = body(card, CHORES, 'u1');
+    expect(dust.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(press(dust, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(false);
+    expect(moves(at)).toEqual([]);
+  });
+
   it('names Alt+Arrow on the undated rows of a list with bit 8, and on no other', async () => {
     const { card } = await onTodos(`list:${CHORES}`);
     expect(

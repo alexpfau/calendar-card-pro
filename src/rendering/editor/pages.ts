@@ -846,6 +846,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Then what the view draws of a to-do, its notes (backlog item 720), which most cards keep.
         fields: [
           ['card:todos.view_in', A],
+          ['card:todos.default_sort', A],
           ['card:todos.show_notes', A],
         ],
       },
@@ -1041,6 +1042,13 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:replace_field', member('replace')],
       ['calendar:replace_pattern', member('replace')],
       ['calendar:replace_with', member('replace')],
+    ],
+  },
+  {
+    key: 'heading_age',
+    fields: [
+      ['calendar:year_field', withMode('calendar:year_pattern')],
+      ['calendar:year_pattern', A],
     ],
   },
   {

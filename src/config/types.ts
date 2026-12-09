@@ -464,6 +464,18 @@ export type FilterField = 'title' | 'location' | 'description';
  */
 export type ReplaceField = 'title' | 'location' | 'description';
 
+/**
+ * Which field `year_pattern` reads a birth or start year from.
+ *
+ * Deliberately two fields rather than three: no calendar provider stores a birth year in an
+ * event's location, and keeping `location` out of the union keeps the editor dropdown
+ * focused on the two places providers actually put one.
+ *
+ * `description` stands for the absent state here and stores nothing. See
+ * `ENTITY_TRISTATE_DEFAULT` in `rendering/editor/schemas/entity.ts`.
+ */
+export type YearField = 'description' | 'title';
+
 /** What column view does when even its narrowest permitted layout will not fit. */
 export type ColumnMinDaysFallback = 'list' | 'cramp';
 
@@ -1190,6 +1202,26 @@ export interface EntityConfig {
    * event a location it never had.
    */
   replace_with?: string;
+  /**
+   * Which field {@link EntityConfig.year_pattern} reads a birth or start year from:
+   * `description` (default) or `title`.
+   *
+   * Has no effect without `year_pattern`. The built-in `YEAR=` marker always reads the
+   * description regardless of this setting.
+   */
+  year_field?: YearField;
+  /**
+   * Regular expression with a capturing group around a four-digit birth or start year, for
+   * read-only calendars whose events cannot carry a `YEAR=` marker.
+   *
+   * Compiled case-insensitively (`i`, without `g`). The first capturing group must hold
+   * exactly four digits; a pattern with invalid syntax or no capturing group warns once and
+   * is ignored. When set and matching, it takes precedence over `YEAR=`; when it does not
+   * match, `YEAR=` remains as a fallback. Matched text is never stripped from the field
+   * automatically — pair `year_field: title` with `replace_pattern` when the year should not
+   * stay in the title beside the appended age.
+   */
+  year_pattern?: string;
   split_multiday_events?: boolean;
   /** This calendar's `multiday_banners`, over the card's. Grid view only. */
   multiday_banners?: boolean;
@@ -1458,6 +1490,9 @@ export type TodoSidebarMode = 'lists' | 'today';
  */
 export type TodoViewPlace = 'card' | 'full_size';
 
+/** Order of the open items on an individual to-do list page. */
+export type TodoSortOrder = 'due_date' | 'custom' | 'alphabetical';
+
 /**
  * How dense the sidebar and the To-dos view's list rail are (backlog item 605): `default`, or
  * `compact`, smaller text on tighter rows. Either opens its spacing up where there is room.
@@ -1484,6 +1519,8 @@ export type ResolvedTodosConfig = Readonly<
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
   show_completed?: boolean;
+  /** Starting order of open items on each list's own page. */
+  default_sort?: TodoSortOrder;
   /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
   show_notes?: boolean;
   /** How the sidebar starts where it fits, the same with or without a toolbar. */

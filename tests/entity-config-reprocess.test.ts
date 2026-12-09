@@ -84,6 +84,8 @@ const PER_CALENDAR_OPTIONS: ReadonlyArray<[string, unknown, unknown]> = [
   ['replace_field', 'location', 'description'],
   ['replace_pattern', 'standup', 'retro'],
   ['replace_with', 'Busy', 'Elsewhere'],
+  ['year_field', 'description', 'title'],
+  ['year_pattern', '(\\d{4})', '\\((\\d{4})\\)'],
   ['split_multiday_events', true, false],
   ['multiday_banners', false, true],
   ['event_type', 'all_day', 'timed'],

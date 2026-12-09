@@ -1290,6 +1290,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_between_lanes: 'Between Lanes',
   heading_across_the_grid: 'Across the Grid',
   heading_replace: 'Text Replacement',
+  heading_age: 'Ages & Anniversaries',
   heading_multiday: 'Multi-Day Events',
   // Which Events' heading over how multi-day events are split and drawn, and how many rows of
   // all-day events Grid's band holds. A calendar's page keeps `heading_multiday`.
@@ -1374,6 +1375,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'A regular expression, matched in any case. Left empty, the whole field is replaced.',
   'entity.replace_with': 'Replace With',
   'entity.replace_with.helper': 'Left empty, the match is removed.',
+
+  // --- Ages & anniversaries -------------------------------------------------
+  'entity.year_field': 'Read Year From',
+  'entity.year_field.option.description.label': 'Description',
+  'entity.year_field.option.title.label': 'Event title',
+  'entity.year_field.helper':
+    'Where the year pattern looks. The built-in YEAR= marker always reads the description.',
+  'entity.year_pattern': 'Year Pattern',
+  'entity.year_pattern.helper':
+    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\).',
+  'entity.year_pattern.aliases': 'birthday, birth year',
 
   // --- The time grid's own block ----------------------------------------------
   //
@@ -1771,6 +1783,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.default_sort': 'Default Sort Order',
+  'todos.default_sort.helper':
+    'Starting order for open items on each list’s page. A choice on this device overrides it. Custom Order needs a list that supports reordering.',
+  'todos.default_sort.option.due_date.label': 'Due Date',
+  'todos.default_sort.option.custom.label': 'Custom Order',
+  'todos.default_sort.option.alphabetical.label': 'Alphabetical',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
     'A to-do’s notes show under its title in the To-dos view, up to eight lines.',
