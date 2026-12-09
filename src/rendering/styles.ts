@@ -1070,9 +1070,11 @@ export const cardStyles = css`
     vertical-align: baseline;
   }
 
-  /* The dates on screen, read out rather than shown: the month names the page, and this is
-     what it covers, for assistive technology. */
-  .toolbar-range-text {
+  /* Read out rather than shown: the dates on screen, which the month names the page for, and the
+     calendar names a row keeps while show_labels: false hides its label, for assistive
+     technology. */
+  .toolbar-range-text,
+  .label-name {
     position: absolute;
     width: 1px;
     height: 1px;

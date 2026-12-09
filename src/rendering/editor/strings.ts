@@ -940,6 +940,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'chip.time_left': 'Time Left',
   'chip.progress_bar': 'Progress Bar',
   'chip.duration': 'Duration',
+  'chip.labels': 'Calendar Labels',
   'chip.now': 'Now',
   'chip.hint':
     "Each event shows the parts that are pressed. A pressed part's settings follow below.",
@@ -1962,6 +1963,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts the time on the title’s line, without its clock. Title Line Limit 1 or Scroll Long Titles keeps both on one line, which needs a wide event row.',
   'time_position.option.below.label': 'Below the title',
   'time_position.option.title.label': 'Beside the title',
+  show_labels: 'Show Calendar Labels',
+  'show_labels.helper':
+    'Off hides the label each calendar draws beside its events. The calendar’s name stays in the Calendar Filter, the search and Event Details.',
   show_end_time: 'Show End Time',
   show_duration: 'Show Duration',
   'show_duration.helper':

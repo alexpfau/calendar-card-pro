@@ -1023,13 +1023,14 @@ describe('the universe', () => {
     // page's Show Notes (backlog item 720) and Default Sort Order (backlog item 550). Then a
     // calendar gained Read Year From and Year Pattern in every workspace (issue #1275). Then a
     // calendar gained Year Pattern, the choice that opens Custom Year Pattern and Read Year
-    // From (backlog item 744).
+    // From (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
+    // 737), a card-wide switch every layout draws.
     expect(sizes).toEqual({
-      shared: { card: 177, calendar: 41 },
-      list: { card: 208, calendar: 42 },
-      column: { card: 199, calendar: 41 },
-      grid: { card: 196, calendar: 40 },
-      month: { card: 141, calendar: 34 },
+      shared: { card: 178, calendar: 41 },
+      list: { card: 209, calendar: 42 },
+      column: { card: 200, calendar: 41 },
+      grid: { card: 197, calendar: 40 },
+      month: { card: 142, calendar: 34 },
     });
   });
 

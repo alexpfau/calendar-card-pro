@@ -363,7 +363,8 @@ entities:
 ```
 
 Grid's all-day banners and Month's bars show the label too, held to the height of their one
-line.
+line. To hide every label in a layout without touching the calendars, see
+[Hiding Calendar Labels](/features/event-content#hiding-calendar-labels).
 
 `label_type` is for the cases where reading the value gets it wrong. Set it to `none`,
 `text`, `icon` or `image` and it wins over the value:

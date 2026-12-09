@@ -34,6 +34,7 @@
  * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
  * The single divider in the laned List header (backlog item 706) changes only that fingerprint.
  * The view switcher's touch-action rule (backlog item 715) also changes only that fingerprint.
+ * So does the calendar name kept for screen readers when labels are hidden (backlog item 737).
  * So does the narrow month's selected mark taking today's tile's continuous corners (backlog item
  * 716), which also brings back the tile's own squircle rules that backlog item 714 had dropped.
  * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
