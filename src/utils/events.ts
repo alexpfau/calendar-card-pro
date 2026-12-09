@@ -2012,12 +2012,30 @@ export function groupEventsByDay(
       // description mentions "year" at all, and one regex test is cheaper than building a
       // detached textarea per event per render.
       const rawDescription = event.description || '';
+      const summary = event.summary || '';
       const mayCarryMarker = EventAge.mayCarryAgeMarker(rawDescription);
+      const yearPattern = getEntitySetting(event._entityId, 'year_pattern', config, event);
+      const hasYearPattern = typeof yearPattern === 'string' && yearPattern.length > 0;
+      const yearField = EventAge.resolveYearField(
+        getEntitySetting(event._entityId, 'year_field', config, event),
+      );
 
       const plainDescription =
-        showDescription || mayCarryMarker ? FormatUtils.stripHtmlTags(rawDescription) : '';
+        showDescription || mayCarryMarker || (hasYearPattern && yearField === 'description')
+          ? FormatUtils.stripHtmlTags(rawDescription)
+          : '';
 
+      // Read `year_pattern` before `TextReplace` so a title-based calendar (e.g. Nextcloud's
+      // `Anna (1976)`) can both extract the birth year from the raw title and strip `(1976)`
+      // with `replace_pattern` before `appendAgeCount` adds `(50)`. `markerYear` is still read
+      // independently so an explicit `YEAR=` token is stripped from the displayed description
+      // even when `year_pattern` matched; when `patternYear` is non-null, it is authoritative
+      // and does not fall through to `markerYear` even if `resolveAgeCount` suppresses it.
+      const patternYear = hasYearPattern
+        ? EventAge.readPatternYear(yearField === 'title' ? summary : plainDescription, yearPattern)
+        : null;
       const markerYear = mayCarryMarker ? EventAge.readMarkerYear(plainDescription) : null;
+      const birthYear = patternYear ?? markerYear;
 
       // The occurrence's own year, not the day the row lands on. With
       // `split_multiday_events: false` an ongoing event's display date is clamped to the
@@ -2030,11 +2048,9 @@ export function groupEventsByDay(
           ? FormatUtils.parseAllDayDate(sourceStart.date)
           : startDate;
       const ageCount =
-        markerYear === null
+        birthYear === null
           ? null
-          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), markerYear);
-
-      const summary = event.summary || '';
+          : EventAge.resolveAgeCount(occurrenceStart.getFullYear(), birthYear);
 
       // Per-calendar text replacement (#153, #212). Read once per event and applied to
       // whichever single field it names — one field per block, because two blocks of one

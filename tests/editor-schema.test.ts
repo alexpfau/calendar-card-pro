@@ -3876,6 +3876,8 @@ describe('editor: per-calendar settings', () => {
         'text_scale',
         'multiday_banners',
         'visibility',
+        'year_field',
+        'year_pattern',
       ].sort(),
     );
   });
@@ -3994,29 +3996,39 @@ describe('editor: per-calendar settings', () => {
     });
   });
 
-  it('keeps a written field of Title until another field is chosen, then Title stores nothing', () => {
+  it('keeps a written field default until another field is chosen, then the default stores nothing', () => {
     const written = {
       entity: 'calendar.a',
       filter_field: 'title',
       replace_field: 'title',
+      year_field: 'description',
     } as Types.EntityConfig;
     const data = toEntityFormData(written, [written]);
-    expect([data.filter_field, data.replace_field]).toEqual(['title', 'title']);
+    expect([data.filter_field, data.replace_field, data.year_field]).toEqual([
+      'title',
+      'title',
+      'description',
+    ]);
 
     expect(writeEntity([written], 0, data)[0]).toEqual(written);
 
     const moved = fromEntityFormData(
       'calendar.a',
-      { ...data, filter_field: 'location', replace_field: 'description' },
+      { ...data, filter_field: 'location', replace_field: 'description', year_field: 'title' },
       written,
     );
     expect(moved).toEqual({
       entity: 'calendar.a',
       filter_field: 'location',
       replace_field: 'description',
+      year_field: 'title',
     });
     expect(
-      fromEntityFormData('calendar.a', { filter_field: 'title', replace_field: 'title' }, moved),
+      fromEntityFormData(
+        'calendar.a',
+        { filter_field: 'title', replace_field: 'title', year_field: 'description' },
+        moved,
+      ),
     ).toBe('calendar.a');
   });
 
@@ -4112,6 +4124,7 @@ describe('editor: per-calendar settings', () => {
       days_of_week: ['inherit', 'weekdays', 'weekends'],
       filter_field: ['title', 'location', 'description'],
       replace_field: ['title', 'location', 'description'],
+      year_field: ['description', 'title'],
     });
 
     expect(ENTITY_TRISTATE_STORED).toEqual({
@@ -4134,14 +4147,19 @@ describe('editor: per-calendar settings', () => {
       days_of_week: { inherit: undefined, weekdays: 'weekdays', weekends: 'weekends' },
       filter_field: { title: undefined, location: 'location', description: 'description' },
       replace_field: { title: undefined, location: 'location', description: 'description' },
+      year_field: { description: undefined, title: 'title' },
     });
 
     // Pinned by value for the same reason as the two above, and with the same consequence
     // if it shrinks: `filter_field` losing its entry sends an explicit `filter_field:
     // title` back to `inherit`, which that dropdown does not offer, and the control renders
-    // blank. `replace_field` is here for the same reason and carries the same risk. Every
-    // other option is absent here deliberately — `inherit` is their fallback.
-    expect(ENTITY_TRISTATE_DEFAULT).toEqual({ filter_field: 'title', replace_field: 'title' });
+    // blank. `replace_field` and `year_field` are here for the same reason and carry the
+    // same risk. Every other option is absent here deliberately — `inherit` is their fallback.
+    expect(ENTITY_TRISTATE_DEFAULT).toEqual({
+      filter_field: 'title',
+      replace_field: 'title',
+      year_field: 'description',
+    });
 
     // Every offered value must be storable, and nothing may be storable that is not
     // offered. Two tables describing one control drift apart silently otherwise: an
@@ -5154,6 +5172,8 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // title, a named field rather than an unfiltered one — so it too has no editor-only
     // value and its dropdown is exactly the union.
     replace_field: { field: 'entity.replace_field' },
+    // Same shape as `filter_field` and `replace_field`, defaulting to `description`.
+    year_field: { field: 'entity.year_field' },
     // A shared view override with a card-level control of the same name, whose dropdown is
     // exactly the union: `below` is the shipped layout rather than an absent value.
     time_position: { field: 'time_position' },

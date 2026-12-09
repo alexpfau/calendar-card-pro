@@ -745,6 +745,12 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Calendar Entry',
+    'Ages & Anniversaries',
+    '',
+    ['calendar:year_field W', 'calendar:year_pattern A'],
+  ],
+  [
+    'Calendar Entry',
     'Multi-Day Events',
     '',
     ['calendar:split_multiday_events A SLC', 'calendar:multiday_banners A SGM'],
@@ -820,8 +826,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(303);
-    expect(PLACED).toHaveLength(303);
+    expect(BUILT.size).toBe(305);
+    expect(PLACED).toHaveLength(305);
   });
 
   it('has no field built but unplaced', () => {
@@ -1037,7 +1043,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(27);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(
