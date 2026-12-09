@@ -890,7 +890,10 @@ function renderLine(
       .calendarCardDaySlot=${Activation.COVERED}
     >
       ${Leaves.renderAccentBar()}
-      ${labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`}
+      ${Leaves.withHiddenLabelNames(
+        parts.hiddenLabelNames,
+        labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`,
+      )}
       <span
         class="month-line-title"
         dir=${presentation.titleDir ?? nothing}

@@ -16,6 +16,7 @@ import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
+import { hiddenLabelNames } from '../utils/label-names';
 import * as TextDirection from '../utils/text-direction';
 
 /**
@@ -680,6 +681,7 @@ export function buildEventPresentation(
       ? EventUtils.resolveLabelAlt(event._entityId, config, event, hass)
       : undefined,
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
+    hiddenLabelNames: labelsShown ? undefined : hiddenLabelNames(event, config, hass),
     shouldShowTime,
     countdownStr,
     dayCounter,

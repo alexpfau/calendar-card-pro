@@ -4,7 +4,8 @@
  * The option defaults to true in every layout, Month included, so a card that never sets it
  * draws what it always did. These tests set it to false explicitly, because a test that only
  * passes with the default on proves nothing, and count what is drawn in all four layouts. The
- * calendar's name has to survive the switch: Grid's accessible name keeps it.
+ * calendar's name has to survive the switch in every layout: a row that hides its label keeps the
+ * name as text nothing shows (`.label-name`), ahead of its title, and Grid's accessible names say it.
  */
 import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,6 +89,18 @@ function draw(
   return container;
 }
 
+const NAMED = [
+  { entity: 'calendar.anna', label: 'mdi:swim', name: 'Anna calendar' },
+  { entity: 'calendar.ben', label: 'mdi:home', name: 'Ben calendar' },
+];
+
+/** The hidden names in the rows whose text holds `title`. */
+function namesNear(container: HTMLElement, title: string): string[] {
+  return [...container.querySelectorAll('.label-name')]
+    .filter((name) => name.parentElement?.textContent?.includes(title))
+    .map((name) => name.textContent ?? '');
+}
+
 const drawn = (container: HTMLElement) => container.querySelectorAll(LABELS).length;
 
 describe('show_labels', () => {
@@ -156,5 +169,84 @@ describe('show_labels in Grid', () => {
     const name = container.querySelector('.grid-event-accessible')?.getAttribute('aria-label');
     expect(name).toContain('Workshop');
     expect(name).toContain('Anna');
+  });
+});
+
+describe('show_labels keeps the calendar name for a screen reader', () => {
+  it.each(VIEWS)('%s says the name of a timed event’s calendar once the label is off', (view) => {
+    const names = namesNear(draw(view, { show_labels: false }, NAMED), 'Workshop');
+    // Grid's timed blocks are named by their aria-label instead, inside an aria-hidden body.
+    if (view === 'grid') return;
+    expect(names.join('')).toContain('Anna calendar');
+  });
+
+  it.each(VIEWS)(
+    '%s says the name of an all-day event’s calendar once the label is off',
+    (view) => {
+      const names = namesNear(draw(view, { show_labels: false }, NAMED), 'Holiday');
+      expect(names.join('')).toContain('Ben calendar');
+    },
+  );
+
+  it.each(VIEWS)('%s adds no hidden name while the labels are drawn', (view) => {
+    expect(draw(view, {}, NAMED).querySelectorAll('.label-name')).toHaveLength(0);
+  });
+
+  it.each(VIEWS)('%s names a text label by its text', (view) => {
+    const names = namesNear(draw(view, { show_labels: false }), 'Holiday');
+    expect(names.join('')).toContain('👨');
+  });
+
+  it.each(['list', 'column'] as const)(
+    '%s names the calendar when the time sits beside the title',
+    (view) => {
+      const container = draw(view, { show_labels: false, time_position: 'title' }, NAMED);
+      expect(container.querySelectorAll('.time-beside-title').length).toBeGreaterThan(0);
+      expect(namesNear(container, 'Workshop').join('')).toContain('Anna calendar');
+    },
+  );
+
+  it.each(VIEWS)('%s says nothing for a calendar with no label', (view) => {
+    const entities = [{ entity: 'calendar.anna' }, { entity: 'calendar.ben' }];
+    expect(
+      draw(view, { show_labels: false }, entities).querySelectorAll('.label-name'),
+    ).toHaveLength(0);
+  });
+
+  it.each(VIEWS)('%s names each calendar of a merged duplicate', (view) => {
+    const twin: Types.CalendarEventData = {
+      ...EVENTS[0],
+      _entityId: 'calendar.ben',
+    };
+    const config = buildConfig({
+      view,
+      days_to_show: 3,
+      show_labels: false,
+      filter_duplicates: true,
+      time_grid: { start_time: '08:00', end_time: '20:00' },
+      entities: NAMED,
+      ...(view === 'month' ? { start_date: '2026-06-01', days_to_show: 42 } : {}),
+    } as Partial<Types.Config>);
+    const events = [
+      { ...EVENTS[0], _matchedConfig: config.entities[0] as Types.EntityConfig },
+      { ...twin, _matchedConfig: config.entities[1] as Types.EntityConfig },
+    ];
+    const effective = ViewConfig.resolveEffectiveConfig(config, view);
+    const days = EventUtils.groupEventsByDay(events, config, false, 'en', view);
+    const container = document.createElement('div');
+    litRender(
+      view === 'grid'
+        ? Grid.renderGridGroupedEvents(days, effective, 'en', undefined, null, NOW)
+        : view === 'column'
+          ? Column.renderColumnGroupedEvents(days, effective, 'en', undefined, null, false)
+          : view === 'month'
+            ? Render.renderMonthGroupedEvents(days, new Date(2026, 5, 1), effective, 'en', 4, null)
+            : Render.renderGroupedEvents(days, effective, 'en', undefined, null, false),
+      container,
+    );
+    if (view === 'grid') return;
+    const names = namesNear(container, 'Workshop').join('');
+    expect(names).toContain('Anna calendar');
+    expect(names).toContain('Ben calendar');
   });
 });

@@ -354,9 +354,8 @@ That card keeps its labels in List, Columns and Grid and drops them from Month. 
   merged row, which loses every calendar's label.
 - A calendar's name stays everywhere else it is shown: in the
   [Calendar Filter](/features/header-toolbar#showing-hiding-calendars), in search and in Event Details.
-- The label is not read by a screen reader either, since nothing of it is drawn. Only a timed
-  block or banner in Grid, whose accessible name always says which calendar it belongs to, keeps
-  that name.
+- A screen reader still hears which calendar an event belongs to, in every layout: the calendar's
+  name is read where its label would have been.
 - It does not change the headers of a [lane](/features/lanes), which are headings rather
   than labels.
 - The calendar's own [`label`](/features/core-settings#choosing-how-a-label-is-read) settings

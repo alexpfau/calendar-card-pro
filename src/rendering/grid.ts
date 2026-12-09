@@ -1405,7 +1405,10 @@ function bannerTitle(
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
-  if (label === nothing) return title;
+  if (label === nothing) {
+    const hidden = parts.hiddenLabelNames;
+    return hidden?.length ? html`${Leaves.renderHiddenLabelNames(hidden)}${title}` : title;
+  }
   // A real space after each part, so a banner named by its text reads a merged duplicate's labels
   // and its title as words of their own, "Anna Ben Holiday"; `.grid-banner-label` takes the
   // parts' own margins off, so each gap is that space.
