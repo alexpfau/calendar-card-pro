@@ -1770,6 +1770,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.default_sort': 'Default Sort Order',
+  'todos.default_sort.helper':
+    'Starting order for open items on each list’s page. A choice on this device overrides it. Custom Order needs a list that supports reordering.',
+  'todos.default_sort.option.due_date.label': 'Due Date',
+  'todos.default_sort.option.custom.label': 'Custom Order',
+  'todos.default_sort.option.alphabetical.label': 'Alphabetical',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
     'A to-do’s notes show under its title in the To-dos view, up to eight lines.',

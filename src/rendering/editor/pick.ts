@@ -277,6 +277,10 @@ export const TODO_PICK_PARTS: ReadonlyArray<readonly [selectors: string, target:
   // The minimal switcher, the To-dos view's way in where no switcher of the toolbar's is drawn,
   // either segment: the To-dos page, as the rest of the view.
   ['.view-switcher[data-minimal], .view-switcher[data-minimal] > button', { todosView: true }],
+  [
+    '.todo-sort, .todo-sort-menu',
+    { page: 'todos', heading: 'heading.todos_view', field: 'card:todos.default_sort' },
+  ],
   ['.todos-button', { page: 'card_header', heading: 'heading_toolbar', field: SIDEBAR_BUTTON }],
   [
     '.todos-entry',

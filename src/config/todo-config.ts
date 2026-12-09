@@ -16,6 +16,7 @@ import { VIEWS } from './views';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, fixedSidebarWidth } from '../todos/sidebar-width';
 import { isConfigBlock } from '../utils/helpers';
+import type { TodoListSorts } from '../utils/todo-choice';
 import { type ListEntry, normalizeVisibility } from '../utils/visibility';
 
 /** A card's kind, from its configuration alone. */
@@ -74,6 +75,7 @@ export interface OverlayTodos {
   readonly destination?: string;
   readonly sidebarMode?: Types.TodoSidebarMode;
   readonly addMode?: 'event' | 'todo';
+  readonly listSorts?: TodoListSorts;
   /** The opener's lists, normalized, and its `todos:` block resolved, its lock included. */
   readonly lists?: ReadonlyArray<Types.ResolvedTodoList>;
   readonly todos?: Types.ResolvedTodosConfig;

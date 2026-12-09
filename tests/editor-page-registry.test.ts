@@ -629,7 +629,12 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
-  ['To-dos', 'To-dos View', '', ['card:todos.view_in A', 'card:todos.show_notes A']],
+  [
+    'To-dos',
+    'To-dos View',
+    '',
+    ['card:todos.view_in A', 'card:todos.default_sort A', 'card:todos.show_notes A'],
+  ],
   [
     'To-dos',
     'Text & Spacing',
@@ -815,8 +820,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(302);
-    expect(PLACED).toHaveLength(302);
+    expect(BUILT.size).toBe(303);
+    expect(PLACED).toHaveLength(303);
   });
 
   it('has no field built but unplaced', () => {

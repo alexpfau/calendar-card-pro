@@ -13,11 +13,12 @@ import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
+import { intlLocales } from './intl-locales';
 import type { TodoListLabel } from './kit';
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
-import type { Hass, ResolvedTodoList } from '../config/types';
+import type { Hass, ResolvedTodoList, TodoSortOrder } from '../config/types';
 
 /** One list as a card reads it. */
 export interface ListModel {
@@ -340,15 +341,30 @@ export function scheduledRows(model: Model, kept: Kept): RowModel[] {
 }
 
 /**
- * A list's open rows, as its destination, its board card and the sidebar order them: dated by
- * due, overdue first, then undated in provider order.
+ * A list's open rows. The board and sidebar keep due-date order; the list page can also draw
+ * provider order or sort titles in the card's language.
  *
  * @param list - The list
  * @param kept - Rows kept in place
+ * @param order - How to order the rows
+ * @param language - The language used for alphabetical order
  * @returns The rows
  */
-export function openRows(list: ListModel, kept: Kept): RowModel[] {
-  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDueKept(kept));
+export function openRows(
+  list: ListModel,
+  kept: Kept,
+  order: TodoSortOrder = 'due_date',
+  language = 'en',
+): RowModel[] {
+  const open = list.rows.filter((row) => showsOpen(row, kept));
+  if (order === 'custom') return open;
+  if (order === 'due_date') return open.sort(byDueKept(kept));
+  const collator = new Intl.Collator(intlLocales(language), { numeric: true, sensitivity: 'base' });
+  return open.sort((a, b) => {
+    const left = a.item.summary.trim();
+    const right = b.item.summary.trim();
+    return Number(!left) - Number(!right) || collator.compare(left, right);
+  });
 }
 
 /**

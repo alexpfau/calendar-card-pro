@@ -13,11 +13,15 @@
  */
 
 import { type ChoiceStorage, deviceStorage } from './view-choice';
+import type { TodoSortOrder } from '../config/types';
 import { fixedSidebarWidth } from '../todos/sidebar-width';
 
 /** The key, shared by every card with lists on every dashboard of this device. */
 export const TODO_CHOICE_STORAGE_KEY = 'calendar_card_pro_todo_choice';
 const WIDTH_STORAGE_KEY = 'calendar_card_pro_sidebar_width';
+
+/** Explicit list-page sort choices, keyed by to-do entity ID. */
+export type TodoListSorts = Readonly<Partial<Record<string, TodoSortOrder>>>;
 
 /** Most entries kept, the oldest going first. */
 export const MAX_TODO_CHOICES = 50;
@@ -33,6 +37,7 @@ export interface TodoChoice {
   hiddenLists?: string[];
   /** The To-dos view's destination: `today`, `scheduled`, `all`, `completed` or `list:` and an id. */
   destination?: string;
+  listSorts?: TodoListSorts;
   /** The add form's mode. */
   add?: 'event' | 'todo';
 }

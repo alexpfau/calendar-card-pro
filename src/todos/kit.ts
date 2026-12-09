@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 46;
+export const KIT_VERSION = 47;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -364,6 +364,8 @@ export interface TodoSurfaceHandle {
   render(heading?: TemplateResult, separator?: TemplateResult): TemplateResult;
   /** After the card's every update: its measurements, observers and focus. */
   updated?(): void;
+  /** Forgets list-page sort overrides held by a mounted To-dos view. */
+  resetSorts?(): void;
   /** Releases its leases, observers, timers and listeners. */
   dispose(): void;
 }
@@ -391,6 +393,8 @@ export interface TodoChrome {
    * which lights Reset (spec §6.3). An author's Today that no list can offer draws Lists either way.
    */
   sidebarDiffers?: boolean;
+  /** Whether a list page's chosen sort differs from its starting order. */
+  sortDiffers?: boolean;
   /**
    * Every list on the card as its surfaces name and color it, the automatic palette included,
    * which the filter's list rows take (spec §9.4), and its label as it draws it: its members and

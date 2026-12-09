@@ -22,15 +22,18 @@ import { sharedAdd } from './add';
 import { type SectionList, createAddRows } from './add-row';
 import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } from './board-plan';
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import { TODO_SORT_ORDERS } from './config';
 import { densityOf, densityStyle } from './density';
 import type { Due } from './due';
 import {
   ICON_ALL,
+  ICON_CHECK,
   ICON_CHEVRON,
   ICON_COMPLETED,
   ICON_MENU,
   ICON_PLUS,
   ICON_SCHEDULED,
+  ICON_SORT,
   ICON_TODAY,
 } from './icons';
 import type { TodoSurfaceHandle } from './kit';
@@ -61,7 +64,7 @@ import {
   reasonText,
 } from './popover';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
-import { createRowDrag, findRow } from './row-drag';
+import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
 import {
   completedDay,
@@ -91,8 +94,10 @@ import {
 } from './today';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import { type ClearProgress, FEATURE, clearCompleted } from './writes';
+import type { TodoSortOrder } from '../config/types';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 import type { MenuParts } from '../rendering/menu';
+import type { TodoListSorts } from '../utils/todo-choice';
 
 /** The width from which the rail can show (spec §7.2). */
 export const RAIL_MIN_WIDTH = 720;
@@ -129,6 +134,10 @@ interface BoardReadings extends BoardMetrics {
 export interface ViewSurface extends TodoSurfaceHandle {
   /** Where the pane is. */
   destination(): Destination;
+  /** Explicit viewer sort choices, for Full Size to start with. */
+  sortChoices(): TodoListSorts;
+  /** Whether Reset would change a list page's sort order. */
+  sortDiffers(): boolean;
   /** Whether the rail can show: wide enough, and a body tall enough where measured. */
   railFits(): boolean;
   railOpen(): boolean;
@@ -196,6 +205,23 @@ export function createView(
   const { host, kit } = session;
   const { html, nothing, repeat, styleMap } = kit.lit;
   const stored = session.stored();
+  let savedSorts = stored.listSorts;
+  let pickedSorts: Partial<Record<string, TodoSortOrder>> = {};
+  const supportsSort = (list: ListModel, order: TodoSortOrder) =>
+    order !== 'custom' || (list.mask & FEATURE.move) !== 0;
+  const defaultSort = (list: ListModel): TodoSortOrder => {
+    const authored = session.todos().default_sort;
+    return supportsSort(list, authored) ? authored : 'due_date';
+  };
+  const sortOf = (list: ListModel): TodoSortOrder => {
+    const picked = !host.inert() && (pickedSorts[list.id] ?? savedSorts?.[list.id]);
+    return picked && supportsSort(list, picked) ? picked : defaultSort(list);
+  };
+  const runMode = (list: ListModel, group: string): RunMode => {
+    if (group !== `list:${list.id}`) return 'undated';
+    const order = sortOf(list);
+    return order === 'custom' ? 'all' : order === 'alphabetical' ? 'none' : 'undated';
+  };
   const known = (value: unknown): value is Destination =>
     value === 'today' ||
     value === 'scheduled' ||
@@ -723,6 +749,7 @@ export function createView(
     scroller: '.todo-pane-body',
     // The rail's lists, and the board's cards.
     targets: '.todo-rail-row[data-at^="list:"], .todo-board-card[data-group^="board:"]',
+    runMode,
     openDetails: (row, anchor, moveTo) => openItem(row, anchor, moveTo),
     moved: () => touch(),
   });
@@ -825,13 +852,13 @@ export function createView(
       positions.set(row.key, place);
     });
     const rest = rows.length - drawn.length;
-    // A list's own page and its board card reorder their undated rows, two or more of them.
+    // The list page's order decides its reorder run; the board keeps its undated run.
     const owner = model.lists.find(
       (list) => group === `list:${list.id}` || group === `board:${list.id}`,
     );
     const run =
       owner && side === 'open'
-        ? drawn.filter((row) => row.item.uid && row.item.due.kind === 'none').length
+        ? drawn.filter((row) => inRun(row, owner.id, runMode(owner, group))).length
         : 0;
     return html`<div class="todo-rows" data-group=${group}>
       ${repeat(
@@ -844,7 +871,7 @@ export function createView(
             row,
             meta(row),
             side,
-            run > 1 && !!owner && rowDrag.reorderable(owner, row),
+            run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
       )}
       ${
@@ -1792,7 +1819,10 @@ export function createView(
   const renderList = (model: Model, list: ListModel): TemplateResult => {
     const s = strings();
     const state = listState(list);
-    const open = rowDrag.drawnOrder(list, openRows(list, kept));
+    const order = sortOf(list);
+    const sorted = openRows(list, kept, order, host.language());
+    const open =
+      order === 'alphabetical' ? sorted : rowDrag.drawnOrder(list, sorted, order === 'custom');
     const done = completedRows(list, kept);
     const unfoldedNow = unfolded.has(list.id);
     // A confirmation with nothing it can remove asks no longer.
@@ -1835,6 +1865,74 @@ export function createView(
           ? html`<section class="todo-group todo-clear-reports">${renderClear(list, [])}</section>`
           : nothing
     }`;
+  };
+
+  /** The list heading's independent sort dialog, with the active order named on its button. */
+  const renderSort = (list: ListModel): TemplateResult => {
+    const s = strings();
+    const labels: Record<TodoSortOrder, string> = {
+      due_date: s.sortDue,
+      custom: s.sortCustom,
+      alphabetical: s.sortAlphabetical,
+    };
+    const current = sortOf(list);
+    return html`<button
+        type="button"
+        class="todo-sort toolbar-month-button"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-label=${fill(s.sortCurrent, { order: labels[current] })}
+        title=${fill(s.sortCurrent, { order: labels[current] })}
+        @click=${(ev: MouseEvent) => {
+          ev.stopPropagation();
+          const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
+          if (dialog instanceof HTMLDialogElement) {
+            kit.menu.press(ev, dialog, host.inert() || rowDrag.busy(), MENU_PARTS);
+          }
+        }}
+      >
+        ${svg(ICON_SORT)}
+        ${(host.width() ?? 0) >= RAIL_MIN_WIDTH ? html`<span>${s.sortBy}</span>` : nothing}
+      </button>
+      <dialog
+        class="layout-menu todo-sort-menu"
+        tabindex="-1"
+        aria-label=${s.sortBy}
+        @pointerdown=${(ev: Event) => ev.stopPropagation()}
+        @click=${kit.menu.closeOnPressOutside}
+        @keydown=${(ev: KeyboardEvent) => {
+          if (ev.key === 'Escape') ev.stopPropagation();
+        }}
+      >
+        ${TODO_SORT_ORDERS.filter((order) => supportsSort(list, order)).map(
+          (order) =>
+            html`<button
+              type="button"
+              class=${order === current ? 'layout-menu-row selected' : 'layout-menu-row'}
+              aria-pressed=${order === current ? 'true' : 'false'}
+              ?autofocus=${order === current}
+              @click=${(ev: MouseEvent) => {
+                const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
+                if (!dialog || host.inert() || rowDrag.busy()) return;
+                const live = session.shown().lists.find((each) => each.id === list.id);
+                if (!live || !supportsSort(live, order)) return;
+                kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
+                if (ev.detail === 0 && dialog.previousElementSibling instanceof HTMLElement) {
+                  dialog.previousElementSibling.focus({ preventScroll: true });
+                }
+                pickedSorts[list.id] = order;
+                host.store({ listSorts: { ...session.stored().listSorts, [list.id]: order } });
+                session.announce(fill(s.sortChanged, { order: labels[order] }));
+                host.requestUpdate();
+              }}
+            >
+              <span class="layout-menu-label">${labels[order]}</span>
+              ${order === current ? svg(ICON_CHECK, 'todo-icon view-switcher-check') : nothing}
+            </button>`,
+        )}
+        <span class="layout-menu-surface" aria-hidden="true"></span>
+        <span class="layout-menu-page" aria-hidden="true"></span>
+      </dialog>`;
   };
 
   /** The rail's tiles and My Lists, or the title menu's same choices. */
@@ -2178,6 +2276,13 @@ export function createView(
 
   return {
     destination: () => destination,
+    sortChoices: () => ({ ...savedSorts, ...pickedSorts }),
+    sortDiffers: () => session.shown().lists.some((list) => sortOf(list) !== defaultSort(list)),
+    resetSorts() {
+      savedSorts = undefined;
+      pickedSorts = {};
+      rowDrag.putBack(false);
+    },
     railFits,
     railOpen: () => host.leftOpen(),
     toggleRail,
@@ -2366,7 +2471,7 @@ export function createView(
                       @click=${(ev: MouseEvent) => {
                         const dialog = (ev.currentTarget as HTMLElement)
                           .closest('.todo-pane-title')
-                          ?.querySelector('dialog');
+                          ?.querySelector<HTMLDialogElement>('.todo-menu');
                         if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
                       }}
                     >
@@ -2392,6 +2497,7 @@ export function createView(
                     <span class="layout-menu-page" aria-hidden="true"></span>
                   </dialog>`
             }
+            ${list ? renderSort(list) : nothing}
           </div>
           ${old ? html`<p class="todo-notice" ?inert=${host.inert()}>${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
           ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
