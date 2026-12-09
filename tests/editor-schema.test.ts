@@ -3831,7 +3831,7 @@ describe('editor: per-calendar settings', () => {
     // Every member of `EntityConfig` except the entity id itself, which is the business of
     // Add Calendar and the entry page's Calendar rather than a setting of the calendar's — plus
     // `label_type`,
-    // `accent_color_mode`, `label_icon_source` and `label_image_source`, which are not config
+    // `accent_color_mode`, `label_icon_source`, `label_image_source` and `year_pattern_mode`, which are not config
     // keys at all. Each names which of several shapes one value holds, or where it comes
     // from, exactly as `today_indicator_style` does at card level, and none is ever written
     // to the stored configuration.
@@ -3879,6 +3879,7 @@ describe('editor: per-calendar settings', () => {
         'visibility',
         'year_field',
         'year_pattern',
+        'year_pattern_mode',
       ].sort(),
     );
   });
@@ -4002,9 +4003,11 @@ describe('editor: per-calendar settings', () => {
       entity: 'calendar.a',
       filter_field: 'title',
       replace_field: 'title',
+      year_pattern: 'born (\\d{4})',
       year_field: 'description',
     } as Types.EntityConfig;
     const data = toEntityFormData(written, [written]);
+    expect(data.year_pattern_mode).toBe('custom');
     expect([data.filter_field, data.replace_field, data.year_field]).toEqual([
       'title',
       'title',
@@ -4022,12 +4025,19 @@ describe('editor: per-calendar settings', () => {
       entity: 'calendar.a',
       filter_field: 'location',
       replace_field: 'description',
+      year_pattern: 'born (\\d{4})',
       year_field: 'title',
     });
+    // Choosing the default Year Pattern drops the custom pattern and its field with it.
     expect(
       fromEntityFormData(
         'calendar.a',
-        { filter_field: 'title', replace_field: 'title', year_field: 'description' },
+        {
+          filter_field: 'title',
+          replace_field: 'title',
+          year_pattern_mode: 'default',
+          year_field: 'description',
+        },
         moved,
       ),
     ).toBe('calendar.a');

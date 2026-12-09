@@ -132,6 +132,8 @@ export const LABEL_ICON_SOURCE = 'label_icon_source';
 
 export const LABEL_IMAGE_SOURCE = 'label_image_source';
 
+export const YEAR_PATTERN_MODE = 'year_pattern_mode';
+
 /**
  * The Label Type entry for a label written as a list, one line per part. Never stored: a list in
  * `label` is what it reads back from, as the sources read back from the value's shape.
@@ -235,6 +237,22 @@ export function accentColorModeOf(accentColor: unknown): string {
   return isEntityColorSentinel(accentColor) ? 'home_assistant' : 'custom';
 }
 
+/** Where a calendar's birth year comes from: the `YEAR=` marker, or a pattern of its own. */
+const YEAR_PATTERN_MODES: ReadonlyArray<string> = ['default', 'custom'];
+
+/**
+ * The mode one calendar's year reading is in, read off whether `year_pattern` is stored.
+ *
+ * An empty string counts as stored: the editor holds it while a pattern is being typed, and
+ * the card ignores it, so it reads the marker exactly as an absent key does.
+ *
+ * @param yearPattern - The calendar's stored `year_pattern`
+ * @returns `custom` when a pattern is stored, otherwise `default`
+ */
+export function yearPatternModeOf(yearPattern: unknown): string {
+  return typeof yearPattern === 'string' ? 'custom' : 'default';
+}
+
 const LABEL_TYPES: ReadonlyArray<LabelType | typeof LABEL_PARTS> = [
   'none',
   'text',
@@ -289,7 +307,23 @@ export function entityConfigKeys(name: string): ReadonlyArray<string> {
   // written, so `accent_color` is the only key that can answer for it.
   if (name === ACCENT_COLOR_MODE) return ['accent_color'];
 
+  // Stores nothing either: the mode is read off `year_pattern`, and choosing Default removes
+  // `year_field` with it, so the pair answers together. `year_pattern` goes last because an
+  // entry field's YAML path in search reads the list reversed, as the label family above does,
+  // and the line the mode names is `year_pattern`.
+  if (name === YEAR_PATTERN_MODE) return ['year_field', 'year_pattern'];
+
   return [name];
+}
+
+/**
+ * The dropdown choosing where a calendar's birth year is read from.
+ *
+ * @param language - Effective language code
+ * @returns The field
+ */
+function yearPatternMode(language: string): SelectorSchema {
+  return select(language, YEAR_PATTERN_MODE, YEAR_PATTERN_MODES, `entity.${YEAR_PATTERN_MODE}`);
 }
 
 /**
@@ -489,11 +523,13 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     text('replace_pattern'),
     text('replace_with'),
 
-    // Same pattern-against-a-field shape right below Text Replacement: `year_field` leads
-    // because its default (`description`) differs from the two field selectors above it, so
-    // seeing it first prevents assuming `year_pattern` searches the title.
-    choice(ctx.language, 'year_field'),
+    // The year is read from a `YEAR=` marker unless a pattern of the calendar's own says
+    // otherwise. The mode leads so the default is visible; the pattern and the field it
+    // searches are drawn only once the mode is custom, the pattern first because that is
+    // what a user changes, the field after it with its own default folded.
+    yearPatternMode(ctx.language),
     text('year_pattern'),
+    choice(ctx.language, 'year_field'),
 
     // Both answer how a multi-day event is drawn: across the days of a list or columns, and
     // in the time grid. Split first, as on the card-level Multi-Day section, where the grid's
@@ -620,6 +656,7 @@ function labelIconSource(language: string): SelectorSchema {
  * @param drawsLanes - Whether the layout draws lanes, which this entry's lane is drawn in
  * @param listedInFilter - Whether this calendar's filter setting lists it
  * @param countsDown - Whether this calendar's events show countdowns
+ * @param yearMode - Whether this calendar reads its year with a pattern of its own
  * @returns The schema this calendar renders
  */
 export function entitySchemaFor(
@@ -634,6 +671,7 @@ export function entitySchemaFor(
   drawsLanes: boolean = false,
   listedInFilter: boolean = true,
   countsDown: boolean = true,
+  yearMode: string = 'custom',
 ): HaFormSchema[] {
   const replaced = new Set([
     LABEL_ICON_SOURCE,
@@ -653,6 +691,11 @@ export function entitySchemaFor(
   return schema.flatMap((node) => {
     // The color field only means anything when this calendar names its own color.
     if (node.name === 'accent_color') return accentMode === 'custom' ? [node] : [];
+
+    // The pattern and the field it reads only mean anything once this calendar chooses Custom.
+    if (node.name === 'year_pattern' || node.name === 'year_field') {
+      return yearMode === 'custom' ? [node] : [];
+    }
 
     // Nor does the location icon, when this calendar draws no location row. It replaces the
     // marker on that row, so with the row gone it decorates nothing — the same reason the

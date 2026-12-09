@@ -748,7 +748,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Calendar Entry',
     'Ages & Anniversaries',
     '',
-    ['calendar:year_field W', 'calendar:year_pattern A'],
+    ['calendar:year_pattern_mode E', 'calendar:year_pattern W', 'calendar:year_field A'],
   ],
   [
     'Calendar Entry',
@@ -827,8 +827,9 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(306);
-    expect(PLACED).toHaveLength(306);
+    // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
+    expect(BUILT.size).toBe(307);
+    expect(PLACED).toHaveLength(307);
   });
 
   it('has no field built but unplaced', () => {

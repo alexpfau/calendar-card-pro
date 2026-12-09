@@ -565,6 +565,18 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     requires: [oneOf('calendar:accent_color_mode', 'custom')],
     kind: 'mode-value',
   },
+  year_pattern: {
+    fields: ['calendar:year_pattern'],
+    requires: [oneOf('calendar:year_pattern_mode', 'custom')],
+    kind: 'mode-value',
+  },
+  year_field: {
+    fields: ['calendar:year_field'],
+    requires: [
+      phrased(oneOf('calendar:year_pattern_mode', 'custom'), undefined, 'gate.when.year_custom'),
+    ],
+    kind: 'gate',
+  },
   label_icon_source: {
     fields: ['calendar:label_icon_source'],
     requires: [oneOf('calendar:label_type', 'icon')],

@@ -324,9 +324,9 @@ describe('the feeds in the rendered editor', () => {
     // In the Time Grid too. Starts At or After and Starts Before are two steady time fields, and
     // the person's picture Anna is labeled with brings Image Size, one more steady field. Hidden
     // by Default is another steady switch, beside Show in Calendar Filter. Countdowns and Time Left
-    // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Read
-    // Year From and Year Pattern are two more steady fields.
-    expect([live.length, steady.length]).toEqual([4, 30]);
+    // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Year
+    // Pattern is one more steady dropdown; its custom pattern and Read Year From stay out until Custom.
+    expect([live.length, steady.length]).toEqual([4, 29]);
 
     const next = later(hass, 'sensor.porch');
     editor.hass = next;

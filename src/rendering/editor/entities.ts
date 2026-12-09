@@ -16,9 +16,11 @@ import {
   LABEL_TYPE,
   SHOW_IN_LEGEND,
   VISIBILITY,
+  YEAR_PATTERN_MODE,
   accentColorModeOf,
   labelIconSourceOf,
   labelImageSourceOf,
+  yearPatternModeOf,
 } from './schemas/entity';
 import { entityIdOf, isSet } from './synthetic';
 import { deepEqual } from './value';
@@ -525,6 +527,7 @@ export function toEntityFormData(
     [ACCENT_COLOR_MODE]: accentColorModeOf(config.accent_color),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(config.label),
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(config.label),
+    [YEAR_PATTERN_MODE]: yearPatternModeOf(config.year_pattern),
   };
 
   for (const [key, option] of Object.entries(CALENDAR_OPTIONS)) {
@@ -601,6 +604,13 @@ export function fromEntityFormData(
     data[LABEL_IMAGE_SOURCE] ?? labelImageSourceOf(asEntityConfig(previous).label),
   );
 
+  // Derived like the modes above: Custom is whether `year_pattern` is stored, so the mode is
+  // read and never written. Default stores neither year line; Custom keeps the pattern even
+  // while it is empty, or a pattern still being typed would snap the form back to Default.
+  const yearMode = String(
+    data[YEAR_PATTERN_MODE] ?? yearPatternModeOf(asEntityConfig(previous).year_pattern),
+  );
+
   const followsHomeAssistant = chosenType === 'icon' && iconSource === 'home_assistant';
 
   const namesPerson = chosenType === 'image' && imageSource === 'person';
@@ -621,6 +631,15 @@ export function fromEntityFormData(
     if (key === LABEL_TYPE || key === ACCENT_COLOR_MODE) continue;
 
     if (key === LABEL_ICON_SOURCE || key === LABEL_IMAGE_SOURCE) continue;
+
+    if (key === YEAR_PATTERN_MODE) continue;
+
+    if (key === 'year_pattern') {
+      if (yearMode === 'custom') entry.year_pattern = typeof value === 'string' ? value : '';
+      continue;
+    }
+
+    if (key === 'year_field' && yearMode !== 'custom') continue;
 
     if (key === 'label' && chosenType === LABEL_PARTS) {
       // Choosing it starts from the label as it stood, as its first part; a list stays as the
@@ -730,6 +749,19 @@ export function fromEntityFormData(
     }
 
     entry[key] = value;
+  }
+
+  if (yearMode === 'custom' && !('year_pattern' in entry)) entry.year_pattern = '';
+
+  // A `year_field` written without a pattern reads nothing, but it is the user's line. It stays
+  // through an edit to some other field and goes only when the user chooses Default over a
+  // Custom pattern, the one write that means to remove it.
+  if (
+    yearMode !== 'custom' &&
+    yearPatternModeOf(asEntityConfig(previous).year_pattern) !== 'custom'
+  ) {
+    const held = asEntityConfig(previous).year_field;
+    if (isSet(held)) entry.year_field = held;
   }
 
   const accentColor = accentColorFor(accentMode, data.accent_color, inheritedAccent);

@@ -875,6 +875,7 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
       'show_weather',
       'split_multiday_events',
       'year_field',
+      'year_pattern_mode',
     ]);
   });
 
@@ -900,6 +901,8 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
     // `label_type: image`, because "where does this picture come from" says nothing about an
     // icon or a word.
     label_image_source: { entity: 'calendar.work', label_type: 'image' },
+    // And once more: Read Year From is drawn, and stored, only under a custom year pattern.
+    year_field: { entity: 'calendar.work', year_pattern: 'born (\\d{4})' },
   };
 
   it.each(entityDropdowns())('%s returns to every value it offers', (field, values) => {
