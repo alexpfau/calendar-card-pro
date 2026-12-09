@@ -14,8 +14,8 @@ import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
 
-/** The orders a to-do list page can draw. */
-export const TODO_SORT_ORDERS = ['due_date', 'custom', 'alphabetical'] as const;
+/** The orders a to-do list page can draw, in the order the Sort by menu and the editor list them. */
+export const TODO_SORT_ORDERS = ['due_date', 'alphabetical', 'custom'] as const;
 
 /**
  * The to-do options' defaults: the `todo_lists` and `todos` keys, and the toolbar's `todos`.

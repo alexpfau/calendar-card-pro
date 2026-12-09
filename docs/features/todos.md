@@ -748,15 +748,15 @@ todos:
 
 | Option                 | Type   | Default    | Description                             |
 | ---------------------- | ------ | ---------- | --------------------------------------- |
-| `todos → default_sort` | string | `due_date` | `due_date`, `custom`, or `alphabetical` |
+| `todos → default_sort` | string | `due_date` | `due_date`, `alphabetical`, or `custom` |
 
 - **Due date** shows the earliest due dates first, followed by to-dos without a due date in
   the list's own order.
-- **Custom order** shows the order saved in Home Assistant. On lists that support reordering,
-  drag open to-dos with or without a due date to change that order. A list without this support
-  uses Due date when Custom order is the default.
 - **Alphabetical** sorts by title in the card's language, puts numbers in natural order
   (2 before 10), and puts untitled to-dos last.
+- **Custom order** shows the order saved in Home Assistant. On lists that support reordering,
+  drag open to-dos with or without a due date to change that order. A list without this support
+  doesn't offer it in the menu and uses Due date when Custom order is the default.
 
 The card remembers your choice per list on this browser. Choosing an order doesn't change
 the list in Home Assistant, its Completed fold, or the order used on other card surfaces.

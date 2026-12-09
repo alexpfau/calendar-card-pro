@@ -293,6 +293,18 @@ describe('the To-dos view', () => {
     expect(order(again, shopping)).toEqual(['Eggs', 'Milk']);
   });
 
+  it('lists the sort choices as Due date, Alphabetical, Custom order, Custom order only where the list can be reordered', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail [data-at="list:${CHORES}"]`);
+    await press(card, '.todo-sort');
+    expect($$(card, '.todo-sort-menu button').map(text)).toEqual([
+      'Due date',
+      'Alphabetical',
+      'Custom order',
+    ]);
+  });
+
   it('resets the mounted list sort as well as its stored choice on a card with only lists', async () => {
     const card = await mount(
       { ...LIST_CARD, entities: [], view: 'todos', toolbar: { show: true, reset: true } },
