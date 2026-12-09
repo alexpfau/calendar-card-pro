@@ -661,6 +661,9 @@ export function buildEventPresentation(
   const textScale = TextScale.textScaleOf(event, config);
   const dashboard = TextDirection.dashboardDirection(hass);
 
+  // Left out here rather than hidden by CSS: the label's styling relies on :has().
+  const labelsShown = config.show_labels !== false;
+
   const contentParts: EventContentParts = {
     eventTime,
     eventTimeEnd: FormatUtils.droppableTimeEnd(eventTimeParts),
@@ -670,9 +673,13 @@ export function buildEventPresentation(
     eventLocation,
     locationIcon,
     eventDescription,
-    entityLabel: EventUtils.resolveEntityLabel(event._entityId, config, event, hass),
-    entityLabelAlt: EventUtils.resolveLabelAlt(event._entityId, config, event, hass),
-    mergedLabels: EventUtils.resolveMergedLabels(event, config, hass),
+    entityLabel: labelsShown
+      ? EventUtils.resolveEntityLabel(event._entityId, config, event, hass)
+      : undefined,
+    entityLabelAlt: labelsShown
+      ? EventUtils.resolveLabelAlt(event._entityId, config, event, hass)
+      : undefined,
+    mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
     shouldShowTime,
     countdownStr,
     dayCounter,

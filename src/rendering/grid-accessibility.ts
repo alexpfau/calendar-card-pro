@@ -25,9 +25,18 @@ function labelNames(
   hass?: Types.Hass | null,
 ): string[] {
   // The row's one label, where it draws one, is the one part its calendar's label draws.
+  // With `show_labels` off the parts carry none, but the name still says which calendar it is.
+  const mergedLabels =
+    config.show_labels === false
+      ? EventUtils.resolveMergedLabels(event, config, hass)
+      : parts.mergedLabels;
+  const drawsLabel =
+    config.show_labels === false
+      ? Boolean(EventUtils.resolveEntityLabel(event._entityId, config, event, hass))
+      : Boolean(parts.entityLabel);
   const labels: Types.ResolvedLabel[] =
-    parts.mergedLabels ??
-    (parts.entityLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
+    mergedLabels ??
+    (drawsLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
   return labels.flatMap(({ value, type, entityId, person }) => {
     const shape = resolveLabelType(value, type);
     if (shape === 'none') return [];

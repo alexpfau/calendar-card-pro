@@ -324,6 +324,50 @@ so their end date still shows. At `time` the same option hides the pill too, alo
 row it sits on.
 :::
 
+### Hiding Calendar Labels
+
+`show_labels` turns the label each calendar draws beside its events on or off. It is on in every
+layout, Month included, so a card shows the same labels it always has until you switch it off.
+Set it to `false` on the card to hide every label, or inside one layout's block to hide them in
+that layout alone:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - entity: calendar.anna
+    label: mdi:account
+  - entity: calendar.family
+    label: 'Family'
+month:
+  show_labels: false
+```
+
+That card keeps its labels in List, Columns and Grid and drops them from Month. Grid's block is
+`time_grid:`, so `time_grid: { show_labels: false }` hides them there.
+
+| Option        | Type    | Default | Description                                                                    |
+| ------------- | ------- | ------- | ------------------------------------------------------------------------------ |
+| `show_labels` | boolean | `true`  | Show the label each calendar draws beside its events, in text, icon or picture |
+
+- It hides the label wherever it is drawn: before a title, inside a
+  [title pill](#a-calendars-label-inside-the-pill), on an all-day banner in Grid, and on a
+  merged row, which loses every calendar's label.
+- A calendar's name stays everywhere else it is shown: in the
+  [Calendar Filter](/features/header-toolbar#showing-hiding-calendars), in search and in Event Details.
+- The label is not read by a screen reader either, since nothing of it is drawn. Only a timed
+  block or banner in Grid, whose accessible name always says which calendar it belongs to, keeps
+  that name.
+- It does not change the headers of a [lane](/features/lanes), which are headings rather
+  than labels.
+- The calendar's own [`label`](/features/core-settings#choosing-how-a-label-is-read) settings
+  are untouched, so turning `show_labels` back on restores each label as configured.
+
+::: tip Visual Editor
+**Calendar Labels** is the first chip in Visible Event Parts, on the Events page of each layout.
+:::
+
+**→ [Event Column](/reference/configuration#event-column)** — `show_labels` is listed there with the other options for what an event shows.
+
 ### Hiding The Time Row
 
 An all-day event's time row is two different things depending on how long the event runs, so
