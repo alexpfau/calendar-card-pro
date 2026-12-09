@@ -125,6 +125,7 @@ export const COLUMN_OVERRIDE_KEYS = [
   'progress_bar_width',
   'event_icon_vertical_alignment',
   'show_time',
+  'show_labels',
   // Each view sets it on its own: a list row is usually wide enough for the time beside the
   // title, and a column near the default `min_day_width` almost never is.
   'time_position',

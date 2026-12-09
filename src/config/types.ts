@@ -232,6 +232,8 @@ export interface Config {
   event_color: string;
   empty_day_color: string;
   show_time: boolean;
+  /** Whether an event draws its calendar's label (`false` hides it from the eye; screen readers keep the name). */
+  show_labels: boolean;
   /** Read through `resolveTimePosition`, which takes anything else as `below`. */
   time_position: 'below' | 'title';
   show_single_allday_time: boolean;
@@ -577,6 +579,7 @@ export interface SharedViewOverrides {
   progress_bar_width?: string;
   event_icon_vertical_alignment?: string;
   show_time?: boolean;
+  show_labels?: boolean;
   time_position?: 'below' | 'title';
   show_single_allday_time?: boolean;
   show_multiday_allday_time?: boolean;

@@ -30,6 +30,7 @@ import { WORKSPACES } from '../src/rendering/editor/workspace';
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 const PARTS = [
+  'events:show_labels',
   'events:show_time',
   'events:show_end_time',
   'events:show_location',
@@ -142,6 +143,7 @@ function lines(editor: Editor): string[] {
 describe('which fields are chips', () => {
   it('pins each chip’s label by value, and the registry draws exactly those, in order', () => {
     expect(CHIP_LABELS).toEqual({
+      'events:show_labels': 'chip.labels',
       'events:show_time': 'time',
       'events:show_end_time': 'chip.end_time',
       'events:show_location': 'location',
@@ -173,6 +175,7 @@ describe('which fields are chips', () => {
     expect(chipFields('toolbar')).toEqual(CONTROLS);
     expect([...chipFields('parts'), ...chipFields('toolbar')]).toEqual(Object.keys(CHIP_LABELS));
     expect(Object.values(CHIP_LABELS).map((key) => EDITOR_STRINGS[key])).toEqual([
+      'Calendar Labels',
       'Time',
       'End Time',
       'Location',
@@ -216,7 +219,7 @@ describe('which fields are chips', () => {
     // offered in every scope, as every toolbar control is; that only a card with to-do lists
     // builds it is the builder's to decide, not the scope's.
     const grid = Object.fromEntries(offered)['grid'] as string[];
-    expect(grid).toHaveLength(25);
+    expect(grid).toHaveLength(26);
     expect(Object.keys(CHIP_LABELS).filter((id) => !grid.includes(id))).toEqual([
       'events:show_now_indicator',
     ]);
@@ -229,6 +232,7 @@ describe('the event-part chips', () => {
     await goPage(editor, 'events');
 
     expect(read(editor, 'Visible Event Parts')).toEqual([
+      'Calendar Labels ✓',
       'Time ✓',
       'End Time ✓',
       'Location ✓',
@@ -255,6 +259,7 @@ describe('the event-part chips', () => {
     await goPage(editor, 'events');
 
     expect(read(editor, 'Visible Event Parts').map((chip) => chip.replace(' ✓', ''))).toEqual([
+      'Calendar Labels',
       'Time',
       'End Time',
       'Location',
@@ -269,7 +274,7 @@ describe('the event-part chips', () => {
     // In All Layouts, which offers every part, no line.
     await editLayout(editor, 'shared');
     await goPage(editor, 'events');
-    expect(chips(editor, 'Visible Event Parts')).toHaveLength(9);
+    expect(chips(editor, 'Visible Event Parts')).toHaveLength(10);
     expect(lines(editor).some((line) => line.startsWith('Not in'))).toBe(false);
   });
 
@@ -278,13 +283,13 @@ describe('the event-part chips', () => {
   it('names the parts a layout defaults otherwise, until one is stored for it', async () => {
     const editor = await mount({ view: 'grid' });
     await goPage(editor, 'events');
-    expect(read(editor, 'Visible Event Parts')[2]).toBe('Location');
+    expect(read(editor, 'Visible Event Parts')[3]).toBe('Location');
     // Each part says whether it is on, so its source never reads as "on".
     expect(lines(editor)).toContain('Grid Default: Location (Off)');
 
     const stored = await mount({ view: 'grid', time_grid: { show_location: true } });
     await goPage(stored, 'events');
-    expect(read(stored, 'Visible Event Parts')[2]).toBe('Location ✓');
+    expect(read(stored, 'Visible Event Parts')[3]).toBe('Location ✓');
     expect(lines(stored).some((line) => line.includes('Default:'))).toBe(false);
   });
 
@@ -304,13 +309,14 @@ describe('the event-part chips', () => {
     const editor = await mount({ show_end_time: true });
     await changeField(editor, 'events:show_time', false);
 
-    expect(read(editor, 'Visible Event Parts').slice(0, 3)).toEqual([
+    expect(read(editor, 'Visible Event Parts').slice(0, 4)).toEqual([
+      'Calendar Labels ✓',
       'Time',
       'End Time (Needs Time)',
       'Location ✓',
     ]);
-    expect(read(editor, 'Visible Event Parts')[7]).toBe('Duration (Needs Time)');
-    const end = chips(editor, 'Visible Event Parts')[1];
+    expect(read(editor, 'Visible Event Parts')[8]).toBe('Duration (Needs Time)');
+    const end = chips(editor, 'Visible Event Parts')[2];
     // Still focusable, and not pressed, though its own value is on.
     expect(end.disabled).toBe(false);
     expect(end.getAttribute('aria-pressed')).toBe('false');
@@ -325,30 +331,30 @@ describe('the event-part chips', () => {
 
     await editLayout(editor, 'shared');
     await goPage(editor, 'events');
-    expect(read(editor, 'Visible Event Parts')[2]).toBe('Location');
+    expect(read(editor, 'Visible Event Parts')[3]).toBe('Location');
     expect(lines(editor)[0]).toBe('Chosen Here: Location (Off)');
 
     await editLayout(editor, 'column');
     await goPage(editor, 'events');
-    expect(read(editor, 'Visible Event Parts')[2]).toBe('Location ✓');
+    expect(read(editor, 'Visible Event Parts')[3]).toBe('Location ✓');
     expect(lines(editor)[0]).toBe('Chosen Here: Location (On)');
     // A chip's name carries its state words, as any field's does.
-    expect(chips(editor, 'Visible Event Parts')[2].getAttribute('aria-label')).toBe(
+    expect(chips(editor, 'Visible Event Parts')[3].getAttribute('aria-label')).toBe(
       'Location, Set',
     );
 
     await editLayout(editor, 'list');
     await goPage(editor, 'events');
-    expect(read(editor, 'Visible Event Parts')[2]).toBe('Location');
+    expect(read(editor, 'Visible Event Parts')[3]).toBe('Location');
     expect(lines(editor)[0]).toBe('From Layout Defaults: Location (Off)');
-    expect(chips(editor, 'Visible Event Parts')[2].getAttribute('aria-label')).toBe(
+    expect(chips(editor, 'Visible Event Parts')[3].getAttribute('aria-label')).toBe(
       'Location, From Layout Defaults',
     );
     // Nothing is stored for List, so nothing here resets.
     expect(resets(editor)).toEqual([]);
 
     // A press writes the other value for the scope, in its own block: one write, one step.
-    chips(editor, 'Visible Event Parts')[4].click();
+    chips(editor, 'Visible Event Parts')[5].click();
     await editor.updateComplete;
     expect(lastConfig(editor)).toEqual({
       config_version: Config.CURRENT_CONFIG_VERSION,
@@ -386,7 +392,7 @@ describe('the event-part chips', () => {
       entities: ['calendar.anna'],
       show_description: false,
     });
-    expect(read(editor, 'Visible Event Parts').slice(2, 5)).toEqual([
+    expect(read(editor, 'Visible Event Parts').slice(3, 6)).toEqual([
       'Location ✓',
       'Description',
       'Countdown',
@@ -411,16 +417,16 @@ describe('the event-part chips', () => {
   it('puts focus back on the chip a press changed when Undo restores it', async () => {
     const editor = await mount();
     await goPage(editor, 'events');
-    chips(editor, 'Visible Event Parts')[3].click();
+    chips(editor, 'Visible Event Parts')[4].click();
     await editor.updateComplete;
-    expect(read(editor, 'Visible Event Parts')[3]).toBe('Description ✓');
+    expect(read(editor, 'Visible Event Parts')[4]).toBe('Description ✓');
 
     editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="undo"]')!.click();
     await editor.updateComplete;
     await editor.updateComplete;
 
-    expect(read(editor, 'Visible Event Parts')[3]).toBe('Description');
-    expect(editor.shadowRoot!.activeElement).toBe(chips(editor, 'Visible Event Parts')[3]);
+    expect(read(editor, 'Visible Event Parts')[4]).toBe('Description');
+    expect(editor.shadowRoot!.activeElement).toBe(chips(editor, 'Visible Event Parts')[4]);
   });
 });
 

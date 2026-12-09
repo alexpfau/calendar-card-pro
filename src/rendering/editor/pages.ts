@@ -518,10 +518,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
     headings: [
       {
         key: 'heading_details',
-        // The nine parts each event shows, in the order an event shows them (D08). Time left
+        // The ten parts each event shows, in the order an event shows them (D08). The calendar's
+        // label is drawn before the time, so it comes first. Time left
         // follows the countdown, whose place it takes while an event runs, and comes before the bar
         // that follows it there.
         fields: [
+          ['events:show_labels', PART],
           ['events:show_time', PART],
           ['events:show_end_time', PART],
           ['events:show_location', PART],

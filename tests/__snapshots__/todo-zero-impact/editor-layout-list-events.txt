@@ -157,6 +157,22 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n      "
               #comment "?lit$#$"
               #comment ""
+              <button type="button" class="chip" data-field="events:show_labels" data-composed="toggle" aria-label="Calendar Labels" aria-pressed="true">
+                #text "\n          "
+                #comment "?lit$#$"
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                  #text "\n    "
+                  <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+                  #text "\n  "
+                <span>
+                  #comment "?lit$#$"
+                  #text "Calendar Labels"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #comment "?lit$#$"
+                #text "\n        "
+              #comment ""
+              #comment ""
               <button type="button" class="chip" data-field="events:show_time" data-composed="toggle" aria-label="Time" aria-pressed="true">
                 #text "\n          "
                 #comment "?lit$#$"

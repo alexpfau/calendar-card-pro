@@ -2678,6 +2678,7 @@ describe('editor: the Events panel opening run', () => {
     // because that group is withheld while times are off and the choice still moves a
     // countdown-only row then.
     expect(namesIn(buildConfig())).toEqual([
+      'show_labels',
       'show_time',
       'time_position',
       'show_location',

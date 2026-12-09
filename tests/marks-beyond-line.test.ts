@@ -403,7 +403,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
-  '.toolbar-range-text': 'the dates read out, never drawn',
+  '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.legend-chip-label': [OUTSIDE_TEXT],
   '.legend-menu, .custom-menu, .layout-menu': 'a menu, whose own padding is its room',
@@ -833,10 +833,12 @@ describe('text outside the event fields (backlog item 266)', () => {
     }
   });
 
-  it('needs none for the dates beside the month, which are read out and never drawn', () => {
+  it('needs none for the dates beside the month and the hidden calendar names, which are read out and never drawn', () => {
     // A 1px box clipped to nothing, pinned whole: without any of it the dates would be drawn, and
     // cut at an edge with no room.
-    expect(RULES.find((rule) => rule.selectors === '.toolbar-range-text')?.declarations).toEqual({
+    expect(
+      RULES.find((rule) => rule.selectors === '.toolbar-range-text, .label-name')?.declarations,
+    ).toEqual({
       position: 'absolute',
       width: '1px',
       height: '1px',

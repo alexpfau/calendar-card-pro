@@ -8,7 +8,6 @@ import { buildEventPresentation } from './presentation';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { getNowString } from '../translations/dayjs';
-import { calendarName } from '../utils/calendar-names';
 import * as EventUtils from '../utils/events';
 import {
   formatEventDuration,
@@ -16,7 +15,7 @@ import {
   getCalendarDayDiff,
   resolveTimeFormat24h,
 } from '../utils/format';
-import { resolveLabelType } from '../utils/helpers';
+import { drawableLabels, labelWords } from '../utils/label-names';
 
 function labelNames(
   event: Types.CalendarEventData,
@@ -25,22 +24,15 @@ function labelNames(
   hass?: Types.Hass | null,
 ): string[] {
   // The row's one label, where it draws one, is the one part its calendar's label draws.
+  // With `show_labels` off the parts carry none, but the name still says which calendar it is.
   const labels: Types.ResolvedLabel[] =
-    parts.mergedLabels ??
-    (parts.entityLabel ? EventUtils.resolveLabelParts(event._entityId, config, event, hass) : []);
-  return labels.flatMap(({ value, type, entityId, person }) => {
-    const shape = resolveLabelType(value, type);
-    if (shape === 'none') return [];
-    if (shape === 'text') return [value];
-    // A person's picture is named by the person, whose name is their own; any other icon or
-    // picture stands for its calendar, named as the card names it everywhere else.
-    if (person !== undefined) {
-      const name = hass?.states[person]?.attributes.friendly_name;
-      return [typeof name === 'string' && name.trim() ? name : person];
-    }
-    const calendar = entityId ?? event._entityId;
-    return calendar ? [calendarName(calendar, config, hass)] : [];
-  });
+    config.show_labels === false
+      ? drawableLabels(event, config, hass)
+      : (parts.mergedLabels ??
+        (parts.entityLabel
+          ? EventUtils.resolveLabelParts(event._entityId, config, event, hass)
+          : []));
+  return labelWords(event, labels, config, hass);
 }
 
 /**

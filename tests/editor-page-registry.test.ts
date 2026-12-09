@@ -371,6 +371,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Visible Event Parts',
     '',
     [
+      'events:show_labels P',
       'events:show_time P',
       'events:show_end_time P',
       'events:show_location P',
@@ -826,8 +827,8 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(305);
-    expect(PLACED).toHaveLength(305);
+    expect(BUILT.size).toBe(306);
+    expect(PLACED).toHaveLength(306);
   });
 
   it('has no field built but unplaced', () => {

@@ -141,8 +141,9 @@ describe('field ids', () => {
     // between two lanes: Lane Rule Width and Lane Rule Color. Then Taps & Refresh's Minute Steps.
     // Then Columns' and Grid's Below That leave, When Too Narrow writing it alone (backlog item
     // 663). Then the To-dos page's Show Notes, Sidebar Width, and Default Sort Order. Then a
-    // calendar's Read Year From and Year Pattern (issue #1275).
-    expect(EVERY_FIELD.size).toBe(293);
+    // calendar's Read Year From and Year Pattern (issue #1275). Then every workspace gained Show
+    // Calendar Labels (backlog item 737).
+    expect(EVERY_FIELD.size).toBe(294);
   });
 
   it('do not depend on the editor language', () => {
