@@ -271,7 +271,7 @@ export default defineConfig({
           { text: 'Visual Configuration Editor', link: '/features/editor' },
           { text: 'Layout & Appearance', link: '/features/layout-appearance' },
           { text: 'Header Toolbar', link: '/features/header-toolbar' },
-          { text: 'Dynamic Titles with Templates', link: '/features/title-templates' },
+          { text: 'Templates for Titles & Calendar Colors', link: '/features/title-templates' },
           { text: 'Actions & Interactions', link: '/features/actions' },
         ],
       },

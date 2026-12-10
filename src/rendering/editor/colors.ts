@@ -36,6 +36,8 @@ import {
   THEME_COLOR_TOKENS,
 } from '../../utils/entity-colors';
 import { resolveAlldayBadgeColor } from '../../utils/helpers';
+import { TEMPLATABLE_ENTITY_OPTIONS } from '../../utils/template-values';
+import { isTemplate } from '../../utils/templates';
 import { ACCENT_TEXT_KEYS } from '../accent-text';
 
 export { isColorNode };
@@ -62,6 +64,13 @@ export interface ColorSpec {
   readonly custom: Readonly<Record<FieldId, unknown>>;
   /** The card's own values valid in this field, which `CSS.supports` does not know. */
   readonly sentinels: ReadonlyArray<string>;
+}
+
+/** Whether this field stores a Home Assistant color template. */
+export function acceptsTemplate(spec: ColorSpec, value: unknown): value is string {
+  return (
+    isTemplate(value) && TEMPLATABLE_ENTITY_OPTIONS.some((key) => spec.value === `calendar:${key}`)
+  );
 }
 
 /**
@@ -393,6 +402,7 @@ export function validColor(
 ): boolean {
   const trimmed = text.trim();
   if (trimmed === '') return false;
+  if (isTemplate(trimmed)) return acceptsTemplate(spec, trimmed);
   if (spec.sentinels.includes(trimmed)) return true;
   // The card's own words are colors only where it honors them; CSS reads no meaning into them.
   if (trimmed === ACCENT_TEXT_SENTINEL || trimmed === ENTITY_COLOR_SENTINEL) return false;
@@ -483,6 +493,7 @@ export function describeColor(
     if (!unset(options.fallback)) return describeText(String(options.fallback), language, options);
     return lookup(language, 'color.not_set') ?? 'Not Set';
   }
+  if (acceptsTemplate(spec, value)) return lookup(language, 'color.template') ?? 'Template';
   const text = String(value).trim();
   // The sentinel reaches a field whose spec offers no row for it where the card's own Event Color
   // is the calendar's (a calendar's color goes back to following it): worded as the row is.

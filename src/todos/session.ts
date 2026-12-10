@@ -14,6 +14,7 @@ import {
   type ResolvedTodos,
   listLane,
   normalizeTodoLists,
+  resolveLinkColors,
   resolveLinks,
   resolveTodos,
   scaledFor,
@@ -254,13 +255,16 @@ export class Session {
       this.host.frame(),
       Math.floor(now / 60_000),
       registry,
+      this.host.templateVersion?.(),
       this.gone(),
     ];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
     }
+    const colorOf = this.host.templateColor;
+    const lists = this.lists();
     const model = buildModel({
-      lists: this.lists(),
+      lists: colorOf ? lists.map((list) => resolveLinkColors(list, colorOf)) : lists,
       todos: this.todos(),
       consumer: this.consumer,
       hass,

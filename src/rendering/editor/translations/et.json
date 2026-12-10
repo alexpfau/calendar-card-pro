@@ -220,6 +220,7 @@
   "color.custom": "Kohandatud…",
   "color.custom.description": "Mis tahes värv, mida kaart oskab joonistada: #e91e63, CSS-nimi või teema muutuja",
   "color.custom_field": "{setting} (kohandatud)",
+  "color.template": "Mall",
   "color.invalid": "See pole värv, mida kaart oskab joonistada",
   "value.size_held": "See pole suurus, mida kaart kasutada oskab, seega jääb alles {value}.",
   "value.size_held_unset": "See pole suurus, mida kaart kasutada oskab, seega midagi ei salvestata.",

@@ -220,6 +220,7 @@
   "color.custom": "Vlastná…",
   "color.custom.description": "Ľubovoľná farba, ktorú karta vie vykresliť: #e91e63, názov CSS alebo premenná témy",
   "color.custom_field": "{setting} (vlastná hodnota)",
+  "color.template": "Šablóna",
   "color.invalid": "Nie je to farba, ktorú karta vie vykresliť",
   "value.size_held": "Nie je to veľkosť, ktorú karta vie použiť, preto zostáva {value}.",
   "value.size_held_unset": "Nie je to veľkosť, ktorú karta vie použiť, preto sa nič neuloží.",

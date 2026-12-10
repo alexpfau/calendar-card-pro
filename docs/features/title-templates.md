@@ -1,12 +1,14 @@
-# Dynamic Titles with Templates
+# Templates for Titles & Calendar Colors
 
-The `title` accepts [Home Assistant templates](https://www.home-assistant.io/docs/configuration/templating/), so the card heading can show live data instead of a fixed string:
+Use [Home Assistant templates](https://www.home-assistant.io/docs/configuration/templating/) to show live data in the card title or change a calendar's colors with the time or an entity's state. No separate option enables this: a supported value containing `{{` or `{%` is a template, and every other value is used as written.
+
+## 🏷️ Dynamic Titles
+
+The `title` option can show a date, an entity's state, or any other text Home Assistant can render.
 
 ```yaml
 title: "{{ now().strftime('%-d %B %Y') }}" # 14 March 2025
 ```
-
-No separate option enables this. Any title containing `{{` or `{%` is rendered as a template; everything else is used exactly as written.
 
 | Option  | Type   | Default | Description                                                                                  |
 | ------- | ------ | ------- | -------------------------------------------------------------------------------------------- |
@@ -48,8 +50,28 @@ With the [header toolbar](/features/header-toolbar) shown, the title is the smal
   A calendar entity's `message` attribute is the title of the event under way, or of the next one if none is. It comes from Home Assistant's calendar entity, not from this card, so it ignores the card's `start_date` and filters and may name an event the card does not show.
 
 ::: tip Test Your Template First
-Test a template in **Settings → Tools → Template** (**Developer Tools** before Home Assistant 2026.8, in the sidebar before 2026.2) first. What renders there is exactly what the card will show.
+Test a template in **Settings → Tools → Template** (**Developer Tools** before Home Assistant 2026.8, in the sidebar before 2026.2) first. For a color, check that the result is a CSS color.
 :::
+
+## 🎨 Dynamic Calendar Colors
+
+Set `accent_color` to change one calendar's event accents or `label_icon_color` to tint its icon label. This example highlights the bin calendar's label on pickup day and changes its accent after sunset:
+
+```yaml
+entities:
+  - entity: calendar.bins
+    label: mdi:delete
+    label_icon_color: "{{ 'red' if is_state('binary_sensor.bin_day', 'on') else 'gray' }}"
+    accent_color: "{{ '#3f51b5' if is_state('sun.sun', 'below_horizon') else '#03a9f4' }}"
+```
+
+In the visual editor, open the calendar entry and paste the template into the color control's **Custom** field. The control labels it **Template**. The swatch and the calendar's overview row show the resolved colors.
+
+Return a CSS color such as `red`, `#3f51b5`, or `var(--primary-color)`. An empty result, an invalid color, or a keyword such as `home-assistant` or `accent` counts as unset. To follow the calendar color stored in Home Assistant, write `home-assistant` as a fixed `accent_color`, not as the output of a template.
+
+Until a color arrives, the calendar uses its normal fallback: the card's accent or the icon's surrounding text color. A [linked to-do list](/features/todos#linking-a-list-to-a-calendar) follows the rendered colors unless the list overrides them.
+
+Only the two color options inside `entities` accept color templates. Card-wide colors, filters, date ranges, layouts, and actions do not.
 
 ## 🔁 How Updates Work
 
@@ -58,7 +80,7 @@ Home Assistant renders the template on its own and pushes a new value to the car
 - **Templates that read entities** update the moment that entity changes state.
 - **Templates that use `now()`** are re-evaluated by Home Assistant on a timer, so a title showing the current time keeps itself up to date.
 
-The rest of the card is unaffected: a title change never triggers a calendar refresh, and the events shown are exactly the same as with a static title.
+An output change repaints the card without refreshing its calendars or changing which events it shows. A template whose output changes every second repaints the card every second; use one that changes only when the display needs to.
 
 ::: info The First Paint
 The heading is briefly empty on first paint while Home Assistant renders the template. The card never displays the raw template text.
@@ -68,9 +90,9 @@ The heading is briefly empty on first paint while Home Assistant renders the tem
 
 Errors are reported where you can act on them, and the card itself stays usable:
 
-- **In the visual editor**, an invalid template shows Home Assistant's own error message directly under the Title field as you type.
+- **In the visual editor**, a template error from Home Assistant appears under **Title** or the color's **Custom** field.
 - **In the browser console**, the error is logged with the template that produced it.
-- **On the card**, the last value that rendered successfully stays on screen. A card that has never rendered successfully shows no title rather than an error.
+- **On the card**, a rendering error leaves the last result in place. A title that has never rendered successfully stays empty. The card never shows the raw template text.
 
 ::: info Literal Braces in a Title
 A title cannot show `{{` or `{%` as plain text: any title containing them is rendered as a template.
@@ -80,4 +102,4 @@ A title cannot show `{{` or `{%` as plain text: any title containing them is ren
 Error reporting for templates that fail _after_ they were accepted requires Home Assistant 2023.9 or newer. On older versions templating still works, but a template that starts failing later will simply stop updating.
 :::
 
-The template goes in the card's `title` option — see [Header in the configuration reference](/reference/configuration#header).
+See [Header](/reference/configuration#header) and [Per-Entity Options](/reference/configuration#per-entity-options) in the configuration reference.

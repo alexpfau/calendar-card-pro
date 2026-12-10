@@ -220,6 +220,7 @@
   "color.custom": "Pasirinktinė…",
   "color.custom.description": "Bet kuri spalva, kurią kortelė gali naudoti: #e91e63, CSS pavadinimas arba temos kintamasis",
   "color.custom_field": "{setting} (pasirinktinė reikšmė)",
+  "color.template": "Šablonas",
   "color.invalid": "Tokios spalvos kortelė naudoti negali",
   "value.size_held": "Tokio dydžio kortelė naudoti negali, todėl lieka {value}.",
   "value.size_held_unset": "Tokio dydžio kortelė naudoti negali, todėl niekas neišsaugoma.",

@@ -110,6 +110,7 @@ import * as Search from './utils/search';
 import * as Sections from './utils/sections';
 import * as StartDate from './utils/start-date';
 import { type SwitchSide, arrive, arriveFrom } from './utils/switch-motion';
+import * as TemplateValues from './utils/template-values';
 import * as Templates from './utils/templates';
 import * as TextDirection from './utils/text-direction';
 import * as TitleFit from './utils/title-fit';
@@ -828,10 +829,13 @@ class CalendarCardPro extends LitElement {
     entity: undefined,
     types: [],
   };
-  /**
-   * Subscription that keeps `renderedTitle` in step with a templated `title`.
-   */
-  private _titleSubscription?: Templates.TemplateSubscription;
+  private _templateConfig?: Types.Config;
+  private _templateLists?: ReadonlyArray<Types.ResolvedTodoList>;
+  private _wantedTemplates: ReadonlySet<string> = new Set();
+  private _templateVersion = 0;
+  private readonly _templateValues = new TemplateValues.TemplateValues((valueChanged) => {
+    if (valueChanged) this._templateValueChanged();
+  });
   /**
    * Calendars that failed on the most recent load, named in the notice at the bottom of
    * the card unless their visibility conditions hide them (`_shownFailures`).
@@ -1483,6 +1487,7 @@ class CalendarCardPro extends LitElement {
                 undefined,
                 { ...event, _entityId: entityId, _matchedConfig: config },
                 EntityColors.entityColors(),
+                this.hass,
               ),
             ),
           )
@@ -1582,6 +1587,7 @@ class CalendarCardPro extends LitElement {
         undefined,
         undefined,
         EntityColors.entityColors(),
+        this.hass,
       );
     return {
       id,
@@ -1958,6 +1964,8 @@ class CalendarCardPro extends LitElement {
       setup: () => this._todoSetup,
       config: () => this.config,
       frame: () => this.overlayFrame?.todos,
+      templateColor: (value) => TemplateValues.colorOf(value, this.hass),
+      templateVersion: () => this._templateVersion,
       language: () => this.effectiveLanguage,
       hour24: () => FormatUtils.resolveTimeFormat24h(this.config, this.safeHass),
       twoDigitHours: () => Boolean(this.effectiveConfig.time_two_digit_hours),
@@ -5291,8 +5299,6 @@ class CalendarCardPro extends LitElement {
 
     this._scheduleWeatherSetup();
 
-    this._updateTitleSubscription();
-
     document.addEventListener('visibilitychange', this._handleVisibilityChange);
 
     window.addEventListener(CalendarChanges.CALENDARS_CHANGED_EVENT, this._handleCalendarsChanged);
@@ -5309,6 +5315,8 @@ class CalendarCardPro extends LitElement {
     }
 
     this._syncEntityColors();
+
+    this._syncTemplateValues();
 
     this._startWidthObserver();
 
@@ -5369,8 +5377,7 @@ class CalendarCardPro extends LitElement {
 
     this._cleanupWeatherSubscriptions();
 
-    this._titleSubscription?.destroy();
-    this._titleSubscription = undefined;
+    this._templateValues.stop();
 
     // Supersede any in-flight updateEvents. Detached setConfig can move
     // `_instanceId` while a pre-disconnect fetch is still open; without this
@@ -8515,7 +8522,7 @@ class CalendarCardPro extends LitElement {
     this._syncEntityColors();
 
     if (changedProps.has('hass') || changedProps.has('config')) {
-      this._updateTitleSubscription();
+      this._syncTemplateValues();
     }
 
     this._applyVisibility();
@@ -8565,45 +8572,42 @@ class CalendarCardPro extends LitElement {
     }
   }
 
-  /**
-   * Keep the title template subscription aligned with the current config.
-   *
-   * 🚨 The `isConnected` guard matches `_syncEntityColors` / `_syncNowLineTimer`:
-   * `disconnectedCallback` destroys the subscription, then a queued `updated()` can
-   * still run with a hass/config change and recreate it on a detached card — leaving
-   * a live template subscription (and its `requestUpdate` path) with nothing on screen.
-   */
-  private _updateTitleSubscription(): void {
-    if (!this.isConnected) {
-      return;
+  /** Acquire the current config's templates only while attached. */
+  private _syncTemplateValues(): void {
+    if (!this.isConnected) return;
+    const lists = this.overlayFrame?.todos?.lists;
+    const title = this.config.title;
+    const previousTitle = this._templateConfig?.title;
+    const newTitle =
+      Templates.isTemplate(title) && !Templates.isTemplate(previousTitle) ? title : undefined;
+    if (this._templateConfig !== this.config || this._templateLists !== lists) {
+      this._templateConfig = this.config;
+      this._templateLists = lists;
+      this._wantedTemplates = TemplateValues.collect(this.config, lists);
     }
-
-    const isTemplated = Templates.isTemplate(this.config.title);
-
-    if (!isTemplated) {
-      if (this._titleSubscription) {
-        this._titleSubscription.destroy();
-        this._titleSubscription = undefined;
-      }
-
+    if (
+      this._templateValues.sync(this.hass, this._wantedTemplates, newTitle) ||
+      title !== previousTitle
+    ) {
+      this._templateValueChanged();
+    } else if (!Templates.isTemplate(this.config.title)) {
       this.renderedTitle = undefined;
-      return;
     }
+  }
 
-    if (!this._titleSubscription) {
-      this._titleSubscription = new Templates.TemplateSubscription({
-        onResult: (result) => {
-          this.renderedTitle = result;
-        },
-        onError: () => {
-          if (this.renderedTitle === undefined) {
-            this.renderedTitle = '';
-          }
-        },
-      });
+  /** Repaint without touching the event pipeline; keep the title's last good text on a failure. */
+  private _templateValueChanged(): void {
+    const title = this.config.title;
+    if (Templates.isTemplate(title)) {
+      const current = TemplateValues.valueOf(title, this.hass);
+      this.renderedTitle =
+        current?.value ?? this.renderedTitle ?? (current?.error !== undefined ? '' : undefined);
+    } else {
+      this.renderedTitle = undefined;
     }
-
-    this._titleSubscription.update(this.hass, this.config.title);
+    this._templateVersion++;
+    this._search?.colorsChanged();
+    this.requestUpdate();
   }
 
   /**
@@ -9163,8 +9167,10 @@ class CalendarCardPro extends LitElement {
 
     // An overlay's linked list can follow its opener's calendar's registry color, a calendar its
     // own `entities` may not hold (backlog item 481).
-    const followsLinked = this.overlayFrame?.todos?.lists?.some((list) =>
-      EntityColors.isEntityColorSentinel(list.linked?.accent_color),
+    const followsLinked = this.overlayFrame?.todos?.lists?.some(
+      ({ linked }) =>
+        EntityColors.isEntityColorSentinel(linked?.accent_color) ||
+        linked?.fallbackAccent !== undefined,
     );
     if (EntityColors.usesEntityColor(this.config) || followsLinked) {
       EntityColors.ensureEntityColors(this.hass, this._onEntityColorsChanged);
@@ -14426,6 +14432,7 @@ class CalendarCardPro extends LitElement {
       hidden: this._activeHiddenCalendars,
       visibility: this._visibility,
       held: this.events,
+      templateVersion: this._templateVersion,
       today: this._haString('ui.components.calendar.today'),
       // A row merged from two or more calendars takes their accent where the card sets one, as
       // the card's own rows do (`presentation.ts`).
@@ -14438,6 +14445,7 @@ class CalendarCardPro extends LitElement {
               undefined,
               event,
               EntityColors.entityColors(),
+              this.hass,
             ),
         ),
       nameOf: (entityId) => this._calendarName(entityId),
@@ -14883,6 +14891,7 @@ class CalendarCardPro extends LitElement {
             undefined,
             undefined,
             registryColors,
+            this.hass,
           ),
           shown: !hidden.has(id),
           ...(parts.length > 0 && { parts }),

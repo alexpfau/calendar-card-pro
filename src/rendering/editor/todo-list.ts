@@ -596,14 +596,15 @@ export function onCalendarDays(entry: unknown, mixed: boolean): 'on' | 'off' | u
  *
  * @param config - The card's configuration
  * @param registry - Each calendar's color in Home Assistant's registry, which a linked list may take
+ * @param lists - The lists with their linked colors resolved, when drawing the editor
  * @returns Each list's theme color by name, `purple`; a list with its own color, or its linked
  *   calendar's, has none
  */
 export function automaticColors(
   config: Readonly<Types.Config>,
   registry?: ReadonlyMap<string, string>,
+  lists = linkedLists(config),
 ): Map<string, string> {
-  const lists = linkedLists(config);
   const tokens = listColorTokens(
     lists.map((list) => list.color ?? linkedColor(list.linked, registry)),
     calendarColors(config),

@@ -220,6 +220,7 @@
   "color.custom": "Pielāgota…",
   "color.custom.description": "Jebkura krāsa, ko karte var attēlot: #e91e63, CSS nosaukums vai tēmas mainīgais",
   "color.custom_field": "{setting} (pielāgota vērtība)",
+  "color.template": "Veidne",
   "color.invalid": "Šo krāsu karte nevar attēlot",
   "value.size_held": "Šo izmēru karte nevar izmantot, tāpēc paliek {value}.",
   "value.size_held_unset": "Šo izmēru karte nevar izmantot, tāpēc nekas netiek saglabāts.",
