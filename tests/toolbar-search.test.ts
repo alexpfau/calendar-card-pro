@@ -19,6 +19,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { templateConnection } from './helpers/template-connection';
 import { withoutComments } from './helpers/without-comments';
 import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-polyfill';
 import * as Constants from '../src/config/constants';
@@ -940,6 +941,35 @@ describe('what a term finds', () => {
     expect(input.value).toBe('piano');
     expect(drawnResults()).toEqual([]);
     expect(wideRequests()).toEqual(before);
+  });
+
+  it('repaints an open result when a calendar color template changes without refetching', async () => {
+    const net = templateConnection();
+    const template = '{{ states("sensor.event_color") }}';
+    const card = await mount(
+      configFor({
+        accent_color: 'gray',
+        entities: [ANNA, { entity: BEN, accent_color: template }],
+      }),
+      { hass: { ...hass(), connection: net.connection } },
+    );
+    const panel = await openSearch(card);
+    const input = await typeTerm('piano');
+    const ink = () =>
+      panel
+        .shadowRoot!.querySelector<HTMLElement>('.result')
+        ?.style.getPropertyValue('--event-color');
+    expect(ink()).toBe('gray');
+    const requests = callApi.mock.calls.length;
+
+    expect(net.requests.map((request) => request.template)).toEqual([template]);
+    net.requests[0].push({ result: 'purple' });
+    await settle(card);
+    await panel.updateComplete;
+
+    expect(ink()).toBe('purple');
+    expect(input.value).toBe('piano');
+    expect(callApi).toHaveBeenCalledTimes(requests);
   });
 
   it('finds an event two calendars share once, as filter_duplicates draws it', async () => {

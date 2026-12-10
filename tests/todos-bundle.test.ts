@@ -130,6 +130,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   45: ['e83394dbea1323ae'],
   46: ['903da285e19b9c3c'],
   47: ['05fa2ac960c5249a'],
+  // Linked list colors follow their opener's calendar templates.
+  48: ['559f3f6aac3dc460'],
 };
 
 describe('the kit version', () => {

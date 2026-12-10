@@ -22,6 +22,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
@@ -677,11 +678,13 @@ export const PICTURE_FAILED = 'data-label-failed';
  *
  * @param parts - The event's shared content
  * @param matched - Its calendar's entry, for the label's icon color and shape
+ * @param hass - Connection whose template values are drawn
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
+  hass?: Types.Hass | null,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
@@ -691,7 +694,7 @@ export function renderLabelRun(
   }
   return renderLabel(
     parts.entityLabel,
-    matched?.label_icon_color,
+    TemplateValues.colorOf(matched?.label_icon_color, hass),
     matched?.label_type,
     parts.entityLabelAlt,
   );
@@ -786,6 +789,7 @@ function renderEventTitle(
   mergedLabels?: Types.ResolvedLabel[],
   titleWords = false,
   entityLabelAlt = '',
+  hass?: Types.Hass | null,
   aside?: TemplateResult,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
@@ -809,7 +813,7 @@ function renderEventTitle(
   const ownTitleColor = !isEmptyDay && Boolean(event._matchedConfig?.color);
   const titleInk = isEmptyDay || ownTitleColor ? entityColor : inlineCardValue(entityColor);
 
-  const labelIconColor = event._matchedConfig?.label_icon_color;
+  const labelIconColor = TemplateValues.colorOf(event._matchedConfig?.label_icon_color, hass);
   const labelType = event._matchedConfig?.label_type;
 
   const titleString = showEmptyDayCheckmark ? `✓ ${event.summary}` : event.summary;
@@ -1669,6 +1673,7 @@ export function renderEventContent(
           mergedLabels,
           titleWords,
           entityLabelAlt,
+          hass,
           aside,
         ),
       hiddenLabelNames,
@@ -1693,7 +1698,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt))}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime

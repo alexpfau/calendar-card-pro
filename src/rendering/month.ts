@@ -841,7 +841,7 @@ function renderLine(
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const parts = presentation.contentParts;
   const time = parts.shouldShowTime ? lineTime(item, config, language, hass) : null;
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass);
   // A calendar's own title color, as a row's title takes it (`Leaves.renderEventTitle`); the
   // card's reaches the title through its custom property.
   const ownColor = event._matchedConfig?.color;
@@ -1461,9 +1461,14 @@ export function renderMonthGroupedEvents(
  *
  * @param event - The event, as the day model lists it
  * @param config - Card configuration, resolved for month
+ * @param hass - Connection whose template values are drawn
  * @returns A CSS color
  */
-function markColor(event: Types.CalendarEventData, config: Types.Config): string {
+function markColor(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+): string {
   const merged =
     event._mergedFrom && event._mergedFrom.length > 1 ? config.duplicate_accent_color : undefined;
   return (
@@ -1474,6 +1479,7 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
       undefined,
       event,
       EntityColors.entityColors(),
+      hass,
     )
   );
 }
@@ -1491,18 +1497,22 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
  * @param events - The day's events, as the day model lists them
  * @param config - Card configuration, resolved for month
  * @param marks - The day's events and to-dos in order, where it holds to-dos
+ * @param hass - Connection whose template values are drawn
  * @returns The capsule
  */
 function renderMarks(
   events: ReadonlyArray<Types.CalendarEventData>,
   config: Types.Config,
   marks?: ReadonlyArray<TodoNarrowMark>,
+  hass?: Types.Hass | null,
 ): TemplateResult {
   const colors = marks
     ? marks
         .slice(0, Constants.UI.MONTH_NARROW_MARKS)
-        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config)))
-    : events.slice(0, Constants.UI.MONTH_NARROW_MARKS).map((event) => markColor(event, config));
+        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config, hass)))
+    : events
+        .slice(0, Constants.UI.MONTH_NARROW_MARKS)
+        .map((event) => markColor(event, config, hass));
   return html`<span class="month-narrow-marks" aria-hidden="true"
     >${colors.map(
       (color) =>
@@ -1633,7 +1643,7 @@ function renderNarrowDay(
         >${number}</span
       ></span
     >
-    ${renderMarks(events, config, todo?.marks)}
+    ${renderMarks(events, config, todo?.marks, hass)}
   </div>`;
 }
 
