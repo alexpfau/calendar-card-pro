@@ -233,10 +233,26 @@ export function resolveLinks(
       ...(text(entry?.accent_color) !== undefined
         ? { accent_color: entry!.accent_color }
         : cardAccent === FOLLOW_HOME_ASSISTANT && { accent_color: FOLLOW_HOME_ASSISTANT }),
+      ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
+        text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });
+}
+
+/** Resolve the linked calendar's colors for painting without changing its stored link. */
+export function resolveLinkColors(
+  list: Types.ResolvedTodoList,
+  colorOf: (value: string | undefined) => string | undefined,
+): Types.ResolvedTodoList {
+  const { linked } = list;
+  if (!linked) return list;
+  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
+  const label_icon_color = colorOf(linked.label_icon_color);
+  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+    ? list
+    : { ...list, linked: { ...linked, accent_color, label_icon_color } };
 }
 
 /**

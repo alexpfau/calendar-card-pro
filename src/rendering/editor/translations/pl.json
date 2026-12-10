@@ -220,6 +220,7 @@
   "color.custom": "Własny…",
   "color.custom.description": "Dowolny kolor obsługiwany przez kartę: #e91e63, nazwa CSS lub zmienna motywu",
   "color.custom_field": "{setting}: własna wartość",
+  "color.template": "Szablon",
   "color.invalid": "To nie jest kolor obsługiwany przez kartę",
   "value.size_held": "Tego rozmiaru karta nie obsługuje, więc zostaje {value}.",
   "value.size_held_unset": "Tego rozmiaru karta nie obsługuje, więc nic nie zostaje zapisane.",

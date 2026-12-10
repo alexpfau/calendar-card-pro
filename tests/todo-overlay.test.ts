@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import '../src/rendering/overlay';
+import { templateConnection } from './helpers/template-connection';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -277,6 +278,61 @@ describe('the full-size card of a card with lists', () => {
       .find((each) => text(each)?.includes('Chores'))
       ?.querySelector<HTMLElement>('.todo-dot')
       ?.style.getPropertyValue('--calendar-card-todo-ring');
+
+  it('updates inherited colors on both cards with one subscription per template', async () => {
+    registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'teal' } } }];
+    const at = withRegistry(home());
+    const net = templateConnection(at.hass.connection);
+    at.hass.connection = net.connection;
+    const accent = '{{ states("sensor.calendar_color") }}';
+    const icon = '{{ "rebeccapurple" }}';
+    const card = await mount(
+      {
+        accent_color: 'home-assistant',
+        entities: [
+          { entity: ANNA, label: 'mdi:broom', accent_color: accent, label_icon_color: icon },
+        ],
+        todo_lists: [
+          { entity: CHORES, link_calendar: ANNA },
+          { entity: SHOPPING, link_calendar: ANNA, color: 'orange', label_icon_color: 'navy' },
+        ],
+        view: 'list',
+        toolbar: { show: true },
+        todos: { sidebar: 'open' },
+        overlay: { entities: ['calendar.ben'], accent_color: 'gray' },
+      },
+      at,
+    );
+    const inner = await overlay(card, at);
+    const paint = (surface: Card, name: string) => {
+      const label = all(surface.shadowRoot, '.todo-sb-head')
+        .find((head) => text(head)?.includes(name))
+        ?.querySelector<HTMLElement>('.todo-head-label');
+      return {
+        accent: label?.style.getPropertyValue('--calendar-card-todo-ring'),
+        icon: label?.querySelector('.label-icon')?.getAttribute('style'),
+      };
+    };
+    expect(paint(inner, 'Chores')).toEqual({ accent: 'var(--teal-color)', icon: null });
+    expect(net.requests.map((request) => request.template)).toEqual([accent, icon]);
+
+    net.requests[0].push({ result: '#3f51b5' });
+    net.requests[1].push({ result: 'rebeccapurple' });
+    await quiet(card, inner);
+    for (const surface of [card, inner]) {
+      expect(paint(surface, 'Chores')).toEqual({
+        accent: '#3f51b5',
+        icon: 'color: rebeccapurple;',
+      });
+      expect(paint(surface, 'Shopping')).toEqual({ accent: 'orange', icon: 'color: navy;' });
+    }
+
+    card.remove();
+    net.requests[0].push({ result: 'purple' });
+    await quiet(inner);
+    expect(paint(inner, 'Chores').accent).toBe('purple');
+    expect(net.requests[0].close).not.toHaveBeenCalled();
+  });
 
   it('keeps a linked list on its opener’s Home Assistant color, whatever the overlay’s accent', async () => {
     registryEntries = [{ entity_id: ANNA, options: { calendar: { color: 'teal' } } }];

@@ -1801,12 +1801,13 @@ function renderEvent(
         ${renderEventButton(
           Leaves.renderEventContent(event, config, presentation.contentParts, {
             weatherForecasts,
+            hass,
             // `weather.event.own_line`: the forecast under the time, as Columns and Grid draw it,
             // which needs Home Assistant for the condition's words. Off, the row is the markup
             // List always drew. A lane is too narrow to share its title's line with a forecast,
             // so there it always has a line of its own.
             ...(ownWeatherLine(config, lane)
-              ? { weatherPlacement: 'row' as const, hass }
+              ? { weatherPlacement: 'row' as const }
               : {}),
             links: Presentation.rowLinksOn(config),
             timePosition: Helpers.resolveTimePosition(config.time_position),

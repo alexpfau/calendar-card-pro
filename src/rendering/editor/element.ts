@@ -179,6 +179,7 @@ import { configuredCalendarName } from '../../utils/calendar-names';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
+import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 
 /** How many entries the list holds before Filter Calendars appears above it. */
@@ -718,6 +719,7 @@ export class CalendarCardProEditor extends LitElement {
     this._widthObserver?.disconnect();
     this._titleCheck.destroy();
     this._titleError = undefined;
+    this._colorTemplates.stop();
     // Leaving the visual editor, for the code editor or by closing the dialog, cancels a split
     // that has not been made, so the preview is never what is kept.
     this._cancelSplit(false);
@@ -901,7 +903,12 @@ export class CalendarCardProEditor extends LitElement {
     // A switch row is fitted once Home Assistant has drawn it, as the observer reports its size.
     this._watchSizes();
     // A title that is a template is rendered by Home Assistant, which says what is wrong with it.
-    if (this.isConnected) this._titleCheck.update(this.hass ?? undefined, this._config?.title);
+    if (this.isConnected) {
+      this._titleCheck.update(this.hass ?? undefined, this._config?.title);
+      if (this._colorTemplates.sync(this.hass ?? undefined, this._drawnColorTemplates)) {
+        this.requestUpdate();
+      }
+    }
     // Written once attached, where Home Assistant hears it: `setConfig` comes while detached.
     if (this._pendingUpgrade && this.hass && this.isConnected) {
       this._pendingUpgrade = false;
@@ -5345,6 +5352,7 @@ export class CalendarCardProEditor extends LitElement {
     const t: Translate = (key, values) => this._string(ctx, key, values);
     const value = Routing.atPath(c.data, c.valueField.dataPath, c.valueField.node.name);
     const text = typeof value === 'string' ? value : '';
+    const ink = Colors.acceptsTemplate(spec, text) ? this._calendarColor(text) : text;
     const draftKey = Colors.draftKey(c.owner, spec.value, c.destination);
     const draft = this._colorDrafts.get(draftKey);
     const typing = draft?.text !== undefined;
@@ -5427,7 +5435,7 @@ export class CalendarCardProEditor extends LitElement {
               state: c.words,
             }),
       words: c.words,
-      color: storedInvalid ? undefined : choice.kind === 'source' ? paint(choice.source) : text,
+      color: storedInvalid ? undefined : choice.kind === 'source' ? paint(choice.source) : ink,
       open,
       onToggle: () => {
         this._openColor = open ? undefined : key;
@@ -5464,7 +5472,7 @@ export class CalendarCardProEditor extends LitElement {
         open && customChosen
           ? {
               form: this._renderColorText(c, draftKey, draft?.text ?? text, customLabel),
-              color: typing || storedInvalid || text === '' ? undefined : text,
+              color: typing || storedInvalid || text === '' ? undefined : ink,
               invalid: typing || storedInvalid ? t('color.invalid') : undefined,
             }
           : undefined,
@@ -5500,6 +5508,9 @@ export class CalendarCardProEditor extends LitElement {
     const data = this._intern(`${slot}.data`, WriteFrames.withValue({}, c.valueField, shown));
     const [hass, feed] = this._feed(schema, c.ctx.language);
     const card = c.owner.kind === 'card';
+    const error = Colors.acceptsTemplate(c.spec, shown)
+      ? TemplateValues.valueOf(shown, this.hass)?.error
+      : undefined;
     // Keyed by where its value is stored: a form reused for another scope would hand its pending
     // events, and the draft they make, to that scope.
     return html`<div class="color-text-field">
@@ -5509,6 +5520,7 @@ export class CalendarCardProEditor extends LitElement {
           class=${card ? 'field-form' : c.write !== undefined ? 'split-form' : 'entity-form'}
           data-hass=${feed}
           .hass=${hass}
+          .error=${this._templateError(slot, c.valueField, error)}
           .data=${data}
           .schema=${schema}
           .computeLabel=${this._keep(`${slot}.label`, label, () => () => label)}
@@ -8755,7 +8767,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns A CSS color, or `undefined` to draw the theme's
    */
   private _rowColor(entry: string | Types.EntityConfig): string | undefined {
-    const own = Entities.asEntityConfig(entry).accent_color;
+    const own = this._calendarColor(Entities.asEntityConfig(entry).accent_color);
     const card = this._config?.accent_color;
     const given = (value: unknown): value is string =>
       typeof value === 'string' && value.trim() !== '';
@@ -8773,6 +8785,12 @@ export class CalendarCardProEditor extends LitElement {
     }
     return given(card) && !EntityColors.isEntityColorSentinel(card) ? card : undefined;
   }
+
+  /** Draw a calendar color and take a lease on its template for as long as it is drawn. */
+  private readonly _calendarColor = (value?: string): string | undefined => {
+    if (Templates.isTemplate(value)) this._drawnColorTemplates.add(value);
+    return TemplateValues.colorOf(value, this.hass);
+  };
 
   /**
    * The text or emoji a row is labeled with, where its label is one rather than an icon.
@@ -8798,24 +8816,25 @@ export class CalendarCardProEditor extends LitElement {
   private _rowLabel(entry: string | Types.EntityConfig): CalendarView.RowLabel | undefined {
     const label = Entities.resolvedLabel(entry, this.hass);
     if (label === undefined) return undefined;
-    const color = Entities.asEntityConfig(entry).label_icon_color;
-    return label.type === 'icon' && color ? { ...label, color } : label;
+    const color =
+      label.type === 'icon'
+        ? this._calendarColor(Entities.asEntityConfig(entry).label_icon_color)
+        : undefined;
+    return color ? { ...label, color } : label;
   }
 
   /**
    * Home Assistant's registry colors, where a linked list may take one: read only for a card with a
    * list whose calendar follows Home Assistant's color, which asks for the registry to load.
    *
-   * @param config - The configuration
+   * @param lists - The lists with their linked colors resolved
    * @returns The colors, or undefined where no list needs them
    */
-  private _listRegistry(config: Readonly<Types.Config>): ReadonlyMap<string, string> | undefined {
-    const follows = TodoList.linkedLists(config).some(
-      (list) =>
-        list.linked !== undefined &&
-        (EntityColors.isEntityColorSentinel(list.linked.accent_color) ||
-          (list.linked.accent_color === undefined &&
-            EntityColors.isEntityColorSentinel(config.accent_color))),
+  private _listRegistry(
+    lists: ReadonlyArray<Types.ResolvedTodoList>,
+  ): ReadonlyMap<string, string> | undefined {
+    const follows = lists.some(({ linked }) =>
+      EntityColors.isEntityColorSentinel(linked?.accent_color),
     );
     if (!follows) return undefined;
     this._registryWanted = true;
@@ -8827,15 +8846,25 @@ export class CalendarCardProEditor extends LitElement {
    * own, else its linked calendar's (`todos/config.ts` › `listLabel`), read as a calendar's is
    * (`Entities.resolvedLabel`), `home-assistant` the icon of the entity the label is from.
    *
-   * @param entry - The list's entry as written
+   * @param list - The list with its linked label resolved
    * @returns The label, or `undefined` where the card would draw none
    */
-  private _listRowLabel(entry: unknown): CalendarView.RowLabel | undefined {
-    const id = TodoList.entityOf(entry);
-    const list = TodoList.linkedLists(this._config!).find((each) => each.entity === id);
+  private _listRowLabel(
+    list: Types.ResolvedTodoList | undefined,
+  ): CalendarView.RowLabel | undefined {
     const drawn = list === undefined ? undefined : TodoConfig.listLabel(list);
     if (drawn === undefined) return undefined;
-    return this._rowLabel({ entity: drawn.from, ...drawn.label } as Types.EntityConfig);
+    const label = Entities.resolvedLabel({ entity: drawn.from, ...drawn.label }, this.hass);
+    return label?.type === 'icon' && drawn.label.label_icon_color
+      ? { ...label, color: drawn.label.label_icon_color }
+      : label;
+  }
+
+  /** The editor draws the same inherited colors as the card, without writing them to YAML. */
+  private _listsWithColors(config: Readonly<Types.Config>): Types.ResolvedTodoList[] {
+    return TodoList.linkedLists(config).map((list) =>
+      TodoConfig.resolveLinkColors(list, this._calendarColor),
+    );
   }
 
   /**
@@ -9773,11 +9802,13 @@ export class CalendarCardProEditor extends LitElement {
     const state = this._todoListState();
     const rows = TodoList.listRows(state);
     const mixed = Todos.todosMixed(config);
-    const registry = this._listRegistry(config);
-    const automatic = TodoList.automaticColors(config, registry);
-    const linked = TodoList.linkedLists(config);
+    const linked = this._listsWithColors(config);
+    const registry = this._listRegistry(linked);
+    const automatic = TodoList.automaticColors(config, registry, linked);
     const grab = this._grabbed('todo_list');
-    const labels = rows.map((row) => this._listRowLabel(state.todo_lists[row.index]));
+    const labels = rows.map((row) =>
+      this._listRowLabel(linked.find((list) => list.entity === row.entity)),
+    );
     const labelSlot = labels.some((label) => label !== undefined);
     const preview =
       grab === undefined
@@ -10993,6 +11024,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Home Assistant's error for a title that is a template it cannot render, while there is one. */
   @state() private _titleError?: string;
+  private readonly _colorTemplates = new TemplateValues.TemplateValues(() => this.requestUpdate());
+  private _drawnColorTemplates = new Set<string>();
 
   /** The title template, rendered by Home Assistant only for what it says is wrong with it. */
   private _titleCheck = new Templates.TemplateSubscription({
@@ -11019,7 +11052,18 @@ export class CalendarCardProEditor extends LitElement {
     const error = this._titleError;
     if (field.id !== 'card:title' || error === undefined) return undefined;
     if (!Templates.isTemplate(this._config?.title)) return undefined;
-    return this._intern(`${slot}.template`, { [field.node.name]: error });
+    return this._templateError(slot, field, error);
+  }
+
+  /** Home Assistant's error for the template currently written in this field. */
+  private _templateError(
+    slot: string,
+    field: IndexedField,
+    error: string | undefined,
+  ): Record<string, string> | undefined {
+    return error === undefined
+      ? undefined
+      : this._intern(`${slot}.template`, { [field.node.name]: error });
   }
 
   /**
@@ -12202,18 +12246,19 @@ export class CalendarCardProEditor extends LitElement {
     const config = this._config!;
     const spec = Colors.todoListColorSpec(field.id)!;
     const entity = String(TodoList.entityOf(entry));
-    const linked = TodoList.linkedLists(config).find((each) => each.entity === entity)?.linked;
     let fallback: string | undefined;
     if (field.id === Colors.TODO_LIST_COLOR_SPEC.value) {
-      const registry = this._listRegistry(config);
-      const token = TodoList.automaticColors(config, registry).get(entity);
+      const lists = this._listsWithColors(config);
+      const linked = lists.find((each) => each.entity === entity)?.linked;
+      const registry = this._listRegistry(lists);
+      const token = TodoList.automaticColors(config, registry, lists).get(entity);
       // A linked list without its own color shows the calendar's in its place (backlog item 481).
       fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
     } else {
       // An icon label's color the list does not write is the calendar's, only while the list takes
       // the calendar's label: a label of its own, or a shape written, ends the inheritance.
       const taken = TodoList.inheritedLabel(entry, config)?.label_icon_color;
-      fallback = typeof taken === 'string' ? taken : undefined;
+      fallback = this._calendarColor(taken);
     }
     const stored = TodoList.listFormData(entry)[field.node.name];
     return this._renderColor({
@@ -12814,6 +12859,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The editor template
    */
   render(): TemplateResult | typeof nothing {
+    this._drawnColorTemplates = new Set();
     if (!this.hass || !this._config) {
       return nothing;
     }
@@ -13612,7 +13658,6 @@ export class CalendarCardProEditor extends LitElement {
     if (session.answers === undefined) return;
 
     const stored = QuickSetup.buildQuickSetupConfig(session.opening, session.answers);
-    const shown = Preview.heldByHost(session);
     this._quickSetup = undefined;
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
@@ -13624,10 +13669,10 @@ export class CalendarCardProEditor extends LitElement {
     this._gridReconciliation = [];
     this._gridResetKeys.clear();
 
-    // The last preview sent already is the result, unless an answer changed without one, or the
-    // card drew the previews and Home Assistant still holds the card as Quick Setup opened on it.
+    // Always written, even where the last preview sent already is the result: a genuine restore of
+    // an earlier preview reads as an echo of it (`Preview.isPreviewEcho`) and leaves Home Assistant
+    // holding that one. The write sent as one more is read as the editor's own.
     this._lastDispatched = stored;
-    if (Value.equalConfigs(stored, shown)) return;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));
   }
 

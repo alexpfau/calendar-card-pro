@@ -1334,13 +1334,13 @@ export function renderBanner(
                   class=${titleClass(event)}
                   dir=${titleDir ?? nothing}
                   style=${titleStyle(event)}
-                  >${bannerTitle(event, presentation.contentParts)}</span
+                  >${bannerTitle(event, presentation.contentParts, hass)}</span
                 >${duration}`
             : html`<span
                 class=${titleClass(event)}
                 dir=${titleDir ?? nothing}
                 style=${titleStyle(event)}
-                >${bannerTitle(event, presentation.contentParts)}</span
+                >${bannerTitle(event, presentation.contentParts, hass)}</span
               >`
       }
     </div>
@@ -1395,13 +1395,15 @@ function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
  *
  * @param event - The banner's event
  * @param parts - Its shared content, for its label
+ * @param hass - Connection whose template values are drawn
  * @returns The title
  */
 function bannerTitle(
   event: Types.CalendarEventData,
   parts: Leaves.EventContentParts,
+  hass?: Types.Hass | null,
 ): TemplateResult | string {
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass);
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
@@ -1532,7 +1534,7 @@ function renderTimedBannerContent(
     >
       ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
       <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
-        >${bannerTitle(event, parts)}</span
+        >${bannerTitle(event, parts, hass)}</span
       >${duration}
       ${
         times.end === null

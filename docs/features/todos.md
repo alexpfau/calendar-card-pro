@@ -136,6 +136,9 @@ todo_lists:
   `accent_color`, or the color Home Assistant holds for it where the calendar or the card follows
   Home Assistant. A list's own `color` wins; a calendar with no color of its own leaves the list
   its palette color.
+- A linked list follows changes to the calendar's [templated colors](/features/title-templates#dynamic-calendar-colors)
+  where it inherits them. While a template has no usable color, the same fallbacks apply as when
+  the calendar leaves that color unset.
 - **Lane:** the calendar's [lane](#in-a-calendars-lane), where the list writes no `lane`. A `lane`
   written beside `link_calendar` takes the place of the calendar's, as the list's own label and
   color take the place of the calendar's. One naming that same lane, by its name or the calendar's

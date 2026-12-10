@@ -4,13 +4,14 @@
  */
 
 import * as Logger from './logger';
+import { connectionLost } from './websocket-errors';
 import * as Types from '../config/types';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
 //-----------------------------------------------------------------------------
 
-const RESUBSCRIBE_DEBOUNCE_MS = 300;
+export const RESUBSCRIBE_DEBOUNCE_MS = 300;
 
 const ERR_INVALID_FORMAT = 'invalid_format';
 
@@ -57,12 +58,14 @@ function isSchemaRejection(error: unknown): boolean {
  * @param hass Home Assistant instance
  * @param template Template string to render
  * @param callbacks Handlers for results and errors
+ * @param options Override automatic resubscription when the caller owns reconnects
  * @returns Unsubscribe function, or undefined if the subscription failed
  */
 export async function subscribeToTemplate(
-  hass: Types.Hass | undefined,
+  hass: Pick<Types.Hass, 'connection'> | undefined,
   template: string,
   callbacks: TemplateCallbacks,
+  options?: { resubscribe: false },
 ): Promise<(() => void) | undefined> {
   const connection = hass?.connection;
   if (!connection || !template) {
@@ -86,43 +89,54 @@ export async function subscribeToTemplate(
     }
   };
 
-  const subscribe = (withReportErrors: boolean) =>
-    connection.subscribeMessage<Types.RenderTemplateResult | Types.RenderTemplateError>(
-      handleMessage,
-      {
-        type: 'render_template',
-        template,
-        ...(withReportErrors ? { report_errors: true } : {}),
-      },
-    );
+  const subscribe = (withReportErrors: boolean) => {
+    const message = {
+      type: 'render_template' as const,
+      template,
+      ...(withReportErrors ? { report_errors: true } : {}),
+    };
+    return options
+      ? connection.subscribeMessage(handleMessage, message, options)
+      : connection.subscribeMessage(handleMessage, message);
+  };
 
+  const requestedReportErrors = reportErrorsSupported;
   try {
-    return await subscribe(reportErrorsSupported);
+    return await subscribe(requestedReportErrors);
   } catch (error) {
-    if (reportErrorsSupported && isSchemaRejection(error)) {
+    if (options && connectionLost(error)) return undefined;
+    if (requestedReportErrors && isSchemaRejection(error)) {
+      if (reportErrorsSupported) {
+        Logger.warn(
+          'Home Assistant rejected the render_template `report_errors` option; ' +
+            'falling back to basic template rendering (requires 2023.9+ for error reporting)',
+        );
+      }
       reportErrorsSupported = false;
-      Logger.warn(
-        'Home Assistant rejected the render_template `report_errors` option; ' +
-          'falling back to basic template rendering (requires 2023.9+ for error reporting)',
-      );
 
       try {
         return await subscribe(false);
       } catch (fallbackError) {
+        if (options && connectionLost(fallbackError)) return undefined;
         Logger.error('Failed to subscribe to template', {
           template,
           error: fallbackError,
         });
+        if (options) callbacks.onError(errorMessage(fallbackError));
         return undefined;
       }
     }
 
-    const message = (error as { message?: string } | undefined)?.message;
     Logger.error('Failed to subscribe to template', { template, error });
-    callbacks.onError(message ?? String(error));
+    callbacks.onError(errorMessage(error));
 
     return undefined;
   }
+}
+
+function errorMessage(error: unknown): string {
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' ? message : String(error);
 }
 
 //-----------------------------------------------------------------------------

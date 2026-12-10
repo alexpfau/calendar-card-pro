@@ -17,6 +17,7 @@ import * as PersonPictures from './person-pictures';
 import * as PrivateEvents from './private-events';
 import { getTimeWindow, startDateFollowsToday } from './start-date';
 import * as StartWindow from './start-window';
+import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
@@ -3073,6 +3074,7 @@ function generateEventSignature(event: Types.CalendarEventData, ignoreLocation =
  * @param opacity - Opacity value (0-100), if omitted returns solid color
  * @param event - Optional event data containing matched configuration
  * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
  * @returns Color string ready for use in CSS with opacity applied if requested
  */
 export function getEntityAccentColorWithOpacity(
@@ -3081,6 +3083,7 @@ export function getEntityAccentColorWithOpacity(
   opacity?: number,
   event?: Types.CalendarEventData,
   registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
 ): string {
   if (!entityId) return 'var(--calendar-card-line-color-vertical)';
 
@@ -3095,7 +3098,7 @@ export function getEntityAccentColorWithOpacity(
     );
   }
 
-  const baseColor = resolveAccentColor(entityId, config, entityConfig, registryColors);
+  const baseColor = resolveAccentColor(entityId, config, entityConfig, registryColors, hass);
 
   if (opacity === undefined || opacity === 0 || isNaN(opacity)) {
     return baseColor;
@@ -3129,6 +3132,7 @@ export function getEntryAccentColor(
  * @param config - Current card configuration
  * @param entityConfig - That calendar's own settings, where it has any
  * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
  * @returns The color to draw, before any opacity is applied
  */
 function resolveAccentColor(
@@ -3136,10 +3140,14 @@ function resolveAccentColor(
   config: Types.Config,
   entityConfig: string | Types.EntityConfig | undefined,
   registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
 ): string {
   const fromHomeAssistant = registryColors?.get(entityId);
 
-  const perCalendar = typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color;
+  const perCalendar = TemplateValues.colorOf(
+    typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color,
+    hass,
+  );
 
   if (EntityColors.isEntityColorSentinel(perCalendar)) {
     if (fromHomeAssistant) return fromHomeAssistant;
@@ -3339,7 +3347,10 @@ export function resolveLabelParts(
   const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
   if (parts.length === 0) return [];
 
-  const iconColor = getEntitySetting(entityId, 'label_icon_color', config, event);
+  const iconColor = TemplateValues.colorOf(
+    getEntitySetting(entityId, 'label_icon_color', config, event),
+    hass,
+  );
   const type = getEntitySetting(entityId, 'label_type', config, event);
 
   return parts.flatMap((part) => {

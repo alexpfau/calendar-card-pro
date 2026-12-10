@@ -490,6 +490,7 @@ export function buildEventPresentation(
       undefined,
       event,
       registryColors,
+      hass,
     );
 
   const backgroundOpacity =
@@ -504,6 +505,7 @@ export function buildEventPresentation(
             backgroundOpacity,
             event,
             registryColors,
+            hass,
           )
       : ''; // Empty string for no background
 

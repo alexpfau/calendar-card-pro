@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 48;
+export const KIT_VERSION = 49;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -167,6 +167,10 @@ export interface TodoHost {
   config(): Config;
   /** The overlay's frame for its card: the opener's to-do state, which it takes whole. */
   frame(): OverlayTodos | undefined;
+  /** The color the card resolves, or undefined while a template has no usable result. */
+  templateColor?(value?: string): string | undefined;
+  /** Moves when rendered template values change, even without a new `hass`. */
+  templateVersion?(): number;
   language(): string;
   /** Whether the card writes times in 24 hours. */
   hour24(): boolean;

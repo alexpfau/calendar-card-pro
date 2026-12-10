@@ -250,6 +250,7 @@ the card-wide options for that one calendar:
 `private`
 
 **→ [Entity configuration options](/features/core-settings#available-options-for-entity-configuration-objects)** — full table, with filtering examples.
+**→ [Dynamic calendar colors](/features/title-templates#dynamic-calendar-colors)** — templates in per-calendar `accent_color` and `label_icon_color`.
 **→ [Naming a calendar in the card](/features/core-settings#naming-a-calendar-in-the-card)** — `name`, where it shows, and what keeps Home Assistant's name.
 **→ [Scaling one calendar's text](/features/core-settings#scaling-one-calendars-text)** — `text_scale`, what it makes larger or smaller, and where.
 **→ [Turning weather off for one calendar](/features/weather#turning-weather-off-for-one-calendar)** — `show_weather`, what it leaves out, and why the day header keeps its forecast.
@@ -337,7 +338,7 @@ them. A card without a to-do list ignores every option here.
 | `toolbar → buttons → tap_action`  | object            | -                                     | What a press does: one of Home Assistant's actions, or the card's own `back`, `refresh`, `add-event`, `reset`, `overlay` or `expand`. Without one, or with `none`, the button is drawn and does nothing                                                                                                                                                                                                                                                                                                                                                         |
 | `toolbar → todos`                 | boolean           | `true`                                | On a card with a [to-do list](/features/todos), the sidebar button first in the top row, drawn only where the sidebar fits beside a calendar layout or the To-dos view's list of destinations can show. `false` leaves the sidebar as `todos → sidebar` starts it                                                                                                                                                                                                                                                                                               |
 
-**→ [Dynamic titles with templates](/features/title-templates)** — today's date, a sensor's state, or anything else a Home Assistant template can render.
+**→ [Dynamic titles](/features/title-templates#dynamic-titles)** — today's date, a sensor's state, or anything else a Home Assistant template can render.
 **→ [Header Toolbar](/features/header-toolbar)** — the toolbar's two rows, the view switcher, and what each device remembers.
 
 ## 📏 Layout & Spacing
