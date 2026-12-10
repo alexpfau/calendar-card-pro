@@ -473,8 +473,9 @@ describe('Quick Setup', () => {
 
     const written = reports.length;
     await click(editor, '[data-quick-setup-apply]');
-    // Apply writes nothing new: the last preview already is the result.
-    expect(reports).toHaveLength(written);
+    // Apply always writes the result, here once more what the last preview already held.
+    expect(reports).toHaveLength(written + 1);
+    expect(reports[reports.length - 1]).toEqual(reports[written - 1]);
     expect(step(editor)).toBeUndefined();
 
     // The panels come back closed, each mounting no form until it is opened.
@@ -761,6 +762,30 @@ describe('Quick Setup', () => {
     editor.setConfig(structuredClone(reports[1]));
     await editor.updateComplete;
     expect(step(editor)).toBe('story');
+  });
+
+  it('writes the result on Apply after a genuine restore of an earlier preview', async () => {
+    const { editor, reports } = await mount(OPENING, false);
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="family_hub"]');
+    await click(editor, '[data-story="now_and_next"]');
+    expect(reports).toHaveLength(2);
+    editor.setConfig(structuredClone(reports[1]));
+
+    // Home Assistant's Undo puts the first preview back. It reads as an echo of that preview, so
+    // the run goes on, and Home Assistant holds a preview that is not the last one sent.
+    editor.setConfig(structuredClone(reports[0]));
+    await editor.updateComplete;
+    expect(step(editor)).toBe('story');
+
+    for (let i = 0; i < 4; i++) await click(editor, '[data-quick-setup-next]');
+    expect(step(editor)).toBe('review');
+    const written = reports.length;
+    await click(editor, '[data-quick-setup-apply]');
+
+    expect(reports).toHaveLength(written + 1);
+    expect(reports[written]).toEqual(reports[1]);
+    expect(reports[written]).not.toEqual(reports[0]);
   });
 
   it('closes, restoring nothing, when the YAML changes underneath it', async () => {

@@ -13564,7 +13564,6 @@ export class CalendarCardProEditor extends LitElement {
     if (session.answers === undefined) return;
 
     const stored = QuickSetup.buildQuickSetupConfig(session.opening, session.answers);
-    const shown = Preview.heldByHost(session);
     this._quickSetup = undefined;
     this._banner = false;
     // Quick Setup keeps every block of each calendar it keeps, in order, as the picker does.
@@ -13576,10 +13575,10 @@ export class CalendarCardProEditor extends LitElement {
     this._gridReconciliation = [];
     this._gridResetKeys.clear();
 
-    // The last preview sent already is the result, unless an answer changed without one, or the
-    // card drew the previews and Home Assistant still holds the card as Quick Setup opened on it.
+    // Always written, even where the last preview sent already is the result: a genuine restore of
+    // an earlier preview reads as an echo of it (`Preview.isPreviewEcho`) and leaves Home Assistant
+    // holding that one. The write sent as one more is read as the editor's own.
     this._lastDispatched = stored;
-    if (Value.equalConfigs(stored, shown)) return;
     this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));
   }
 
