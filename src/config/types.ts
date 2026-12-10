@@ -1061,6 +1061,14 @@ export interface EntityConfig {
    */
   lane?: string;
   /**
+   * The named group this entry belongs to in the calendar filter: entries with the same group
+   * (trimmed, normalized, case-insensitive) share one row there, whichever calendars they name,
+   * and the row is spelled as the first of them spells it. Unset, the entry is filtered with its
+   * calendar. Like `lane`, it belongs to this entry, not to the calendar, so a calendar listed
+   * twice can have one entry in a group and one outside it. See `config/groups.ts`.
+   */
+  group?: string;
+  /**
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
    * draws each of its parts in order, each read the same way, so a person's picture can carry an
@@ -1999,10 +2007,16 @@ export interface Hass {
       area_id?: string | null;
       labels?: string[];
       /**
-       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
-       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
+       * The integration it belongs to. Read by a card with to-do lists, whose completions confirm
+       * by the item vanishing on integrations that drop completed items (`todos.js`), and by the
+       * editor, which tells Google's Birthdays calendar with it.
        */
       platform?: string;
+      /**
+       * The registry's translation key: what a platform's entity is, apart from its name. The
+       * editor reads it, with `platform`, to tell Google's Birthdays calendar.
+       */
+      translation_key?: string;
     }
   >;
   devices?: Record<
@@ -2345,6 +2359,11 @@ export interface Translations {
   /** The calendar filter's menu: the buttons that show every calendar it lists, or hide them. */
   showAll: string;
   hideAll: string;
+  /**
+   * The second line of a group's row in that menu, naming the calendars it holds, with `{names}`
+   * where the list goes ("From Anna, Ben and Mia").
+   */
+  groupSources: string;
   /**
    * What a private calendar's event says in place of its title, and in its event popover in place
    * of its location and description, after a lock (`EntityConfig.private`). The adjective a

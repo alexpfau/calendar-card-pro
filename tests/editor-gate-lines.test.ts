@@ -121,6 +121,8 @@ describe('the gate lines’ clauses', () => {
       'hidden_by_default card:toolbar.show': 'gate.when.calendar_filter',
       'hidden_by_default card:toolbar.legend': 'gate.when.calendar_filter',
       'hidden_by_default calendar:show_in_legend': 'gate.when.on',
+      'group card:toolbar.show': 'gate.when.calendar_filter',
+      'group card:toolbar.legend': 'gate.when.calendar_filter',
       'lane layout:lanes': 'gate.when.on',
       'show_weather weather:weather_entity': 'gate.when.weather_entity',
       'show_weather weather:weather.position': 'gate.when.forecast_by_event',

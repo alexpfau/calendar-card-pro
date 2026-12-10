@@ -66,6 +66,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     scope: 'calendar',
     queries: ['privacy', 'hide titles', 'confidential'],
   },
+  // The words for what a group is for, which its label, one noun, leaves out.
+  'entity.group.aliases': { field: 'group', scope: 'calendar', queries: ['category', 'combine'] },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
   'entity.year_pattern.aliases': {

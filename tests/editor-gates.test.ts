@@ -1024,13 +1024,14 @@ describe('the universe', () => {
     // calendar gained Read Year From and Year Pattern in every workspace (issue #1275). Then a
     // calendar gained Year Pattern, the choice that opens Custom Year Pattern and Read Year
     // From (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
-    // 737), a card-wide switch every layout draws.
+    // 737), a card-wide switch every layout draws. Then every calendar gained Group (backlog
+    // item 735).
     expect(sizes).toEqual({
-      shared: { card: 178, calendar: 41 },
-      list: { card: 209, calendar: 42 },
-      column: { card: 200, calendar: 41 },
-      grid: { card: 197, calendar: 40 },
-      month: { card: 142, calendar: 34 },
+      shared: { card: 178, calendar: 42 },
+      list: { card: 209, calendar: 43 },
+      column: { card: 200, calendar: 42 },
+      grid: { card: 197, calendar: 41 },
+      month: { card: 142, calendar: 35 },
     });
   });
 
@@ -1560,6 +1561,15 @@ describe('the gate table', () => {
       show_in_legend: {
         kind: 'gate',
         fields: ['calendar:show_in_legend'],
+        requires: [
+          p('card:toolbar.show', true, ON),
+          p('card:toolbar.legend', 'menu', ['menu', 'chips']),
+        ],
+        needsKey: 'gate.needs.calendar_filter',
+      },
+      group: {
+        kind: 'gate',
+        fields: ['calendar:group'],
         requires: [
           p('card:toolbar.show', true, ON),
           p('card:toolbar.legend', 'menu', ['menu', 'chips']),

@@ -32,5 +32,6 @@
   "undo": "Annuler",
   "showAll": "Tout afficher",
   "hideAll": "Tout masquer",
+  "groupSources": "Calendriers : {names}",
   "private": "Privé"
 }

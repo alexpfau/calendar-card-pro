@@ -32,5 +32,6 @@
   "undo": "Скасувати",
   "showAll": "Показати всі",
   "hideAll": "Сховати всі",
+  "groupSources": "Календарі: {names}",
   "private": "Приватне"
 }

@@ -166,6 +166,7 @@ import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
+import * as Groups from '../../config/groups';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -780,6 +781,7 @@ export class CalendarCardProEditor extends LitElement {
         this.hass,
         ids,
         Todos.todosApply(this._config),
+        (this._config.entities?.length ?? 0) > 0,
       )
     ) {
       return true;
@@ -10825,6 +10827,11 @@ export class CalendarCardProEditor extends LitElement {
       schema,
       data: own,
     };
+    // One binding for every field, so no other entry field's markup gains a marker.
+    const line =
+      field.id === 'calendar:group'
+        ? html`${show?.line ?? nothing}${this._renderBirthdaysOffer(key, ctx)}`
+        : (show?.line ?? nothing);
     const wrapper = html`<div
       class="field"
       data-field=${field.id}
@@ -10855,9 +10862,50 @@ export class CalendarCardProEditor extends LitElement {
             )}
         ></ha-form>`,
       )}
-      ${this._wordToggle({ kind: 'entry', key }, field, own, ctx)} ${show?.line ?? nothing}
+      ${this._wordToggle({ kind: 'entry', key }, field, own, ctx)} ${line}
     </div>`;
     return this._jumpedEntryField(ctx, key, field, wrapper);
+  }
+
+  /**
+   * The Group field's offer for Google's Birthdays calendar: a button that files the entry under
+   * the group Birthdays. Home Assistant names that calendar by its platform and translation key
+   * alone, so the offer is drawn only for an entry whose registry entry says both, and only while
+   * the entry has no group of its own.
+   *
+   * @param key - The entry's key
+   * @param ctx - Schema context
+   * @returns The button, or nothing
+   */
+  private _renderBirthdaysOffer(key: number, ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const entry = this._entryOf(key);
+    if (entry === undefined) return nothing;
+    const registered = this.hass?.entities?.[Synthetic.entityIdOf(entry)];
+    if (registered?.platform !== 'google' || registered.translation_key !== 'birthdays') {
+      return nothing;
+    }
+    if (typeof entry !== 'string' && Groups.groupKey(entry.group) !== '') return nothing;
+    // A group name is free text, written as the user would: never translated.
+    const group = 'Birthdays';
+    return html`<div class="birthdays-offer" data-birthdays-offer>
+      <button
+        type="button"
+        class="text-button"
+        data-focus=${`birthdays-offer-${key}`}
+        @click=${() =>
+          this._commit(
+            this._string(ctx, 'history.change_for', {
+              setting: this._string(ctx, 'entity.group'),
+              name: this._entryName(key),
+            }),
+            undefined,
+            () => this._writeFieldValue({ kind: 'entry', key }, 'calendar:group', group),
+            `entry:${key}`,
+          )}
+      >
+        ${this._string(ctx, 'entity.group.birthdays_offer', { group })}
+      </button>
+    </div>`;
   }
 
   /**

@@ -115,6 +115,9 @@ export function unsetWord(
       // The entry's calendar's own lane.
       case 'lane':
         return t('value.own_lane');
+      // Without a group, the calendar keeps a row of its own in the calendar filter.
+      case 'group':
+        return t('value.no_group');
       // An icon label without a color of its own is drawn in the text around it, and in a lane's
       // header in the lane's color, which is the calendar's.
       case 'label_icon_color':

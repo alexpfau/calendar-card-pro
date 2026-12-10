@@ -650,6 +650,14 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     needsKey: 'gate.needs.calendar_filter',
     whenKey: 'gate.when.calendar_filter',
   },
+  // Naming a group only means something while the toolbar shows a filter to list it in.
+  group: {
+    fields: ['calendar:group'],
+    requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
+    kind: 'gate',
+    needsKey: 'gate.needs.calendar_filter',
+    whenKey: 'gate.when.calendar_filter',
+  },
   // Starting hidden in the filter, while the toolbar shows one and it lists this calendar.
   hidden_by_default: {
     fields: ['calendar:hidden_by_default'],

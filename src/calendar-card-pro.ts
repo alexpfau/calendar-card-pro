@@ -35,6 +35,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
+import * as Groups from './config/groups';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -2267,8 +2268,12 @@ class CalendarCardPro extends LitElement {
     lists: ReadonlyArray<Visibility.ListEntry>;
   };
 
-  /** Every id the visibility conditions take off the card (`_goneIds`), and from what judgment. */
-  private _goneIdsCache?: { visibility: Visibility.EntryVerdicts; ids: ReadonlySet<string> };
+  /** Every id the visibility conditions take off the card (`_goneIds`), and from what judgment and entries. */
+  private _goneIdsCache?: {
+    visibility: Visibility.EntryVerdicts;
+    entities: unknown;
+    ids: ReadonlySet<string>;
+  };
 
   /** The lists that make a lane their own (`_laneLists`), and what they were read from. */
   private _laneListsCache?: {
@@ -3090,7 +3095,8 @@ class CalendarCardPro extends LitElement {
     event: Types.CalendarEventData,
     hidden: ReadonlySet<string> = this._activeHiddenCalendars,
   ): boolean {
-    return !hidden.has(event._entityId ?? '') && !Visibility.entryHidden(event, this._visibility);
+    const unit = Groups.filterUnit(event._matchedConfig) || (event._entityId ?? '');
+    return !hidden.has(unit) && !Visibility.entryHidden(event, this._visibility);
   }
 
   /**
@@ -3148,12 +3154,37 @@ class CalendarCardPro extends LitElement {
    */
   private get _goneIds(): ReadonlySet<string> {
     const visibility = this._visibility;
-    if (visibility.lists.size === 0) return visibility.calendars;
+    if (visibility.lists.size === 0 && visibility.hidden.size === 0) return visibility.calendars;
     const cache = this._goneIdsCache;
-    if (cache?.visibility === visibility) return cache.ids;
+    if (cache?.visibility === visibility && cache.entities === this.config?.entities) {
+      return cache.ids;
+    }
     const ids = new Set([...visibility.calendars, ...visibility.lists]);
-    this._goneIdsCache = { visibility, ids };
+    this._groupsGone(visibility, ids);
+    this._goneIdsCache = { visibility, entities: this.config?.entities, ids };
     return ids;
+  }
+
+  /**
+   * Adjusts the gone ids to the filter's units where entries are grouped: a group is gone once
+   * every entry in it is hidden by conditions, and a calendar's own unit once every entry outside
+   * any group is. Without groups it leaves the set as the calendars gave it.
+   */
+  private _groupsGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
+    const entities = this.config?.entities;
+    if (
+      !Array.isArray(entities) ||
+      !entities.some((entry) => Groups.filterUnit(entry).startsWith('group:'))
+    ) {
+      return;
+    }
+    for (const unit of Groups.filterUnits(entities)) {
+      const gone = unit.entries.every((entry) =>
+        Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
+      );
+      if (gone) ids.add(unit.key);
+      else ids.delete(unit.key);
+    }
   }
 
   /**
@@ -10253,7 +10284,7 @@ class CalendarCardPro extends LitElement {
   private _draftCalendarId(lane?: string): string | undefined {
     return AddEvent.preselectedCalendarId(
       this._writableCalendars,
-      this._activeHiddenCalendars,
+      Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars),
       this._laneCalendars(lane),
     );
   }
@@ -13693,7 +13724,7 @@ class CalendarCardPro extends LitElement {
     const writable = this._writableCalendars;
     const calendarId = AddEvent.preselectedCalendarId(
       writable,
-      this._activeHiddenCalendars,
+      Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars),
       this._laneCalendars(lane),
     );
     if (!calendarId) {
@@ -14870,9 +14901,44 @@ class CalendarCardPro extends LitElement {
           shown: !hidden.has(id),
         };
       });
+    const groupUnits = new Map(
+      Groups.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
+    );
     const calendars = ids
       .filter((id) => !listIds.has(id))
       .map((id) => {
+        const unit = groupUnits.get(id);
+        if (unit?.group !== undefined) {
+          // A group is one row: the first entry's color, the name written, and the calendars it
+          // holds that this viewer sees named once each, in the order they first appear.
+          const visible = unit.entries.filter(
+            (entry) =>
+              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, this._visibility),
+          );
+          const names = [
+            ...new Set(
+              visible.map((entry) =>
+                this._calendarName(
+                  typeof entry === 'string' ? entry : (entry as Types.EntityConfig).entity,
+                ),
+              ),
+            ),
+          ];
+          return {
+            id,
+            name: unit.group,
+            color: EventUtils.getEntryAccentColor(
+              (visible[0] ?? unit.entries[0]) as Types.EntityConfig | string,
+              this.effectiveConfig,
+              registryColors,
+            ),
+            shown: !hidden.has(id),
+            sources: translations.groupSources.replace(
+              '{names}',
+              FormatUtils.formatNameList(names, this.effectiveLanguage),
+            ),
+          };
+        }
         const parts = lists.filter((list) => links.get(list.id) === id);
         return {
           id,
@@ -14936,7 +15002,10 @@ class CalendarCardPro extends LitElement {
       String(this.config.title_font_size ?? ''),
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this.config).size,
-      ...calendars.map((calendar) => `${calendar.id}\u0001${calendar.name}`),
+      ...calendars.map(
+        (calendar) =>
+          `${calendar.id}\u0001${calendar.name}${'sources' in calendar ? `\u0001${calendar.sources}` : ''}`,
+      ),
       // Beside a docked sidebar the heading row is the calendar column's, narrower than the card;
       // the calendar body's in the To-dos view too, so a fold holds there (backlog item 617).
       ...(this._todoSetup.kind === 'none' ? [] : [`dock:${this._calendarBodyWidth(1000)}`]),

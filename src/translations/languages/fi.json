@@ -53,5 +53,6 @@
   "undo": "Kumoa",
   "showAll": "Näytä kaikki",
   "hideAll": "Piilota kaikki",
+  "groupSources": "Kalenterit: {names}",
   "private": "Yksityinen"
 }

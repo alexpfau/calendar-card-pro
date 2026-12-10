@@ -25,6 +25,7 @@
  */
 
 import * as EventDetails from './event-details';
+import * as Groups from '../config/groups';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
 import type { TodoSearch } from '../todos/kit';
@@ -407,7 +408,8 @@ export class SearchSession implements SearchSource {
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
     ].filter(
       (event) =>
-        !host.hidden.has(event._entityId ?? '') && !Visibility.entryHidden(event, host.visibility),
+        !host.hidden.has(Groups.filterUnit(event._matchedConfig) || (event._entityId ?? '')) &&
+        !Visibility.entryHidden(event, host.visibility),
     );
 
     let rows: Search.SearchRow[] = [];

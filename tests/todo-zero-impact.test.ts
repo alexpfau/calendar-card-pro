@@ -45,6 +45,8 @@
  * only the card's fingerprint.
  * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
  * changes only the card's fingerprint.
+ * The second line of a named group's row in the calendar filter (backlog item 735) also changes
+ * only the card's fingerprint; no card here has a group, so no row draws it.
  * Each calendar entry page also gained an Ages & Anniversaries group (`year_field` and
  * `year_pattern`, backlog item 736, issue #1275), inserted whole between Text Replacement and
  * Multi-Day Events; `editor-calendar-0.txt` and `editor-calendar-1.txt` differ in that section

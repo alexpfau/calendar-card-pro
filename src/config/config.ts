@@ -1733,6 +1733,12 @@ export function normalizeEntities(
           // Trimmed, and blank or not a string is no lane: the entry draws into its calendar's.
           lane:
             typeof item.lane === 'string' && item.lane.trim() !== '' ? item.lane.trim() : undefined,
+          // Trimmed, and blank or not a string is no group; the key is read case-insensitively
+          // (`groupKey` in `config/groups.ts`), the spelling kept for display.
+          group:
+            typeof item.group === 'string' && item.group.trim() !== ''
+              ? item.group.trim()
+              : undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,

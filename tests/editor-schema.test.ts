@@ -3849,6 +3849,7 @@ describe('editor: per-calendar settings', () => {
         'countdown_max_days',
         'days_of_week',
         'filter_field',
+        'group',
         'label',
         'label_icon_color',
         'label_icon_source',

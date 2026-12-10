@@ -32,5 +32,6 @@
   "undo": "Hoàn tác",
   "showAll": "Hiện tất cả",
   "hideAll": "Ẩn tất cả",
+  "groupSources": "Từ {names}",
   "private": "Riêng tư"
 }

@@ -215,6 +215,8 @@ function scopeNote(
  * @param schema - The node being described
  * @param path - Label path the sub-form is rendered under
  * @param scope - Views the option affects, or `undefined` when it affects all of them
+ * @param group - The group the entry belongs to, where its page speaks of the group's setting:
+ *   a `<key>.helper.group` string, with `{group}` replaced, then takes the place of the helper
  * @returns Helper text, or `undefined` when the node needs none
  */
 export function computeSubformHelper(
@@ -223,10 +225,14 @@ export function computeSubformHelper(
   schema: HaFormSchema,
   path: ReadonlyArray<string>,
   scope?: ReadonlySet<Types.EffectiveView>,
+  group?: string,
 ): string | undefined {
   // A node's own key, where it states one (`titleKey`), as its label resolves: a to-do list's
   // label fields name a calendar's strings, and lost their helpers to the key their place implies.
-  const own = lookup(language, `${stringKey(schema, path)}.helper`);
+  const key = `${stringKey(schema, path)}.helper`;
+  const forGroup = group === undefined ? undefined : lookup(language, `${key}.group`);
+  const own =
+    forGroup === undefined ? lookup(language, key) : forGroup.replace('{group}', group as string);
   const applicability = scopeNote(language, scope, schema.name, view);
 
   if (applicability === undefined) return own;

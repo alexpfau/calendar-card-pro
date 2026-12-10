@@ -40,5 +40,6 @@
   "undo": "Ongedaan maken",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",
+  "groupSources": "Van {names}",
   "private": "Privé"
 }
