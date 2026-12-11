@@ -5162,7 +5162,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        list's row in the rail, and a list heading's title and + (backlog item 754), set the color and the
        washes from it, at the card's shares. Where no
        list's color is set (a List date's entry of several lists), the card's accent. Outside the
-       card, where neither is set, every rule falls back to what it read before. */
+       card, where neither is set, every rule falls back to what it read before. A narrow card's
+       title menu names the list its pane shows, in the list's ink, and passes on its color the
+       same way; on Today, Scheduled, All or Completed it passes none, so the accent (item 756). */
     .todo-row,
     .todo-line,
     .todo-grid-pill,
@@ -5171,7 +5173,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head button.todo-route,
     .todo-card-head button.todo-route,
     .todo-sb-head .todo-add-to,
-    .todo-card-head .todo-add-to {
+    .todo-card-head .todo-add-to,
+    .todo-title-menu {
       --calendar-card-state-color: var(--calendar-card-todo-ring, var(--ha-ripple-hover-color));
       --calendar-card-wash-hover: color-mix(
         in srgb,
@@ -5198,7 +5201,56 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route,
       .todo-card-head button.todo-route,
       .todo-sb-head .todo-add-to,
-      .todo-card-head .todo-add-to {
+      .todo-card-head .todo-add-to,
+      .todo-title-menu {
+        --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
+        --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* What is drawn in the overdue color answers in it (backlog item 756): the overdue entry on a
+       date, a wide Month's "N overdue" line, Grid's overdue pill and mark, the date-row mark, the
+       sidebar's Overdue heading, and the add row's date while it is past. Each set the accent's
+       wash before, which over the entry's amber tint read as a muddy green. The overdue color is
+       the theme's to-do overdue color where it sets one, else its warning color, the source the
+       overdue ink is mixed from; the washes are the card's formula, so it answers as a list's
+       to-do does. A date's step over its picker is the same wash. Declared after the list's
+       color, which a wide Month's entry line and Grid's pill would otherwise take, at the same
+       specificity. */
+    .todo-entry,
+    .todo-entry-line,
+    .todo-grid-entry,
+    .todo-grid-overdue,
+    .todo-mark-overdue,
+    .todo-picker.todo-overdue,
+    .todo-sb-head button.todo-route-overdue {
+      --calendar-card-state-color: var(--calendar-card-todo-overdue, var(--warning-color, #ffa600));
+      --calendar-card-wash-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-hover-share, 9%),
+        transparent
+      );
+      --calendar-card-wash-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-pressed-share, 18%),
+        transparent
+      );
+      --todo-row-wash-hover: var(--calendar-card-wash-hover);
+      --todo-row-wash-pressed: var(--calendar-card-wash-pressed);
+      --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
+      --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-entry,
+      .todo-entry-line,
+      .todo-grid-entry,
+      .todo-grid-overdue,
+      .todo-mark-overdue,
+      .todo-picker.todo-overdue,
+      .todo-sb-head button.todo-route-overdue {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
       }

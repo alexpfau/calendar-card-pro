@@ -240,8 +240,16 @@ describe('the To-dos view', () => {
       'toolbar-month-icon',
     ]);
     expect(menu.parentElement?.className).toBe('todo-pane-heading with-menu');
+    // On All the menu passes on no list's color, so it washes in the card's accent; on a list, the
+    // list's, as the name in it is drawn (backlog item 756).
+    expect(menu.hasAttribute('style')).toBe(false);
     await press(card, `[data-group="board:${CHORES}"] .todo-route`);
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+    const listed = $(card, '.todo-title-menu')!;
+    const ring = (el: Element | null) =>
+      (el as HTMLElement).style.getPropertyValue('--calendar-card-todo-ring');
+    expect(ring(listed)).not.toBe('');
+    expect(ring(listed)).toBe(ring(listed.querySelector('.todo-pane-name')));
   });
 
   it('remembers each list’s picked sort without changing the board, completed rows, or Home Assistant', async () => {
