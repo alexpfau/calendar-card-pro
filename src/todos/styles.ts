@@ -4454,7 +4454,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px));
     }
 
+    /* The bar stands on the axis, inside the row, rather than flush on its start edge, so the
+       row has no straight edge for that side's corners to run along: they round as the far side's
+       do, and the hover wash and the focus ring, which take the row's corners, are one shape at
+       both ends (backlog item 752). A tinted row's are already round. */
     .day-axis .month-day-table td.event:not(.todo-cell) {
+      --calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius);
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
