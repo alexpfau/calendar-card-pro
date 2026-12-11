@@ -349,7 +349,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-pane-heading:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -633,7 +633,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-entry:focus-visible,
     .todo-mark-overdue:focus-visible,
     .todo-info:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -1158,7 +1158,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     input.todo-ring:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -1582,7 +1582,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-add-row.open:focus-within {
-      box-shadow: inset 0 0 0 1.5px var(--primary-color);
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
     }
 
     .todo-add-row > .todo-check {
@@ -1843,7 +1843,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-picker:focus-visible,
     .todo-add-cancel:focus-visible,
     .todo-add-send:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -1938,7 +1938,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-add-info:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -2111,7 +2111,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-clear:focus-visible::before {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -2476,7 +2476,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-segment:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -2783,7 +2783,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold:focus-visible::before,
     .todo-sb-head .todo-add-to:focus-visible::before,
     .todo-card-head .todo-add-to:focus-visible::before {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -4694,7 +4694,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
       /* A sidebar block's peek draws the sidebar's rows here (backlog item 559), which ring under
          the keyboard in an event's ring, as on the card (the seams' EVENT_FOCUS_RING). */
-      --todo-row-focus-ring: 2px solid var(--calendar-card-line-color-vertical);
+      --todo-row-focus-ring: 2px solid var(--calendar-card-focus-ring-color);
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {

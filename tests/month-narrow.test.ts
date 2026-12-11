@@ -1421,7 +1421,7 @@ describe('the list fitted to its room', () => {
       'bottom: calc(var(--calendar-card-overlay-foot, 0px) + 8px)',
     );
     expect(rule('.month-day-list-rows.scrolls:focus-visible')).toEqual([
-      'outline: 2px solid var(--calendar-card-line-color-vertical)',
+      'outline: 2px solid var(--calendar-card-focus-ring-color)',
       'outline-offset: -2px',
     ]);
     // The old room and its row are gone.

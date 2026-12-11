@@ -44,6 +44,8 @@
  * only the card's fingerprint.
  * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
  * changes only the card's fingerprint.
+ * One focus ring color that clears 3:1 on every ground (backlog item 732) changes only the
+ * fingerprints of the card's stylesheet and of the popover shell's, which sets that color for its own.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *
