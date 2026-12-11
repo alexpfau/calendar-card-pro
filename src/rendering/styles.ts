@@ -464,7 +464,7 @@ export const EVENT_WASH_HOVER = css`color-mix(in srgb, var(--ha-ripple-hover-col
 export const EVENT_WASH_PRESSED = css`color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)`;
 export const EVENT_WASH_HOVER_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.08)`;
 export const EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX = css`rgba(128, 128, 128, 0.16)`;
-export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-line-color-vertical)`;
+export const EVENT_FOCUS_RING = css`2px solid var(--calendar-card-focus-ring-color)`;
 
 /**
  * The toolbar's fills, described where `.card-toolbar` sets them (below), and shared with the
@@ -672,9 +672,30 @@ export const cardStyles = css`
     outline: none;
   }
 
+  /* The keyboard's focus ring, wherever the card draws one: its accent mixed 40% into the theme's
+     text color, which clears 3:1 on every ground the card paints, tinted events and the sidebar's
+     gray included, where the accent alone fell to 2.2:1 in a light theme (backlog item 732). Set
+     where the accent is written inline, on the card and on the Day Panel's rows; a popover sets
+     its own. Without color-mix() (Safari before 16.2) the text color alone. */
+  ha-card,
+  .day-panel-rows {
+    --calendar-card-focus-ring-color: color-mix(
+      in srgb,
+      var(--ha-ripple-hover-color) 40%,
+      var(--primary-text-color)
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    ha-card,
+    .day-panel-rows {
+      --calendar-card-focus-ring-color: var(--primary-text-color);
+    }
+  }
+
   ha-card:focus-visible,
   ha-card:has(> .card-tap-control:focus-visible) {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
   }
 
   /* The control that runs the card's tap while the card hosts controls of its own (render.ts,
@@ -2150,7 +2171,7 @@ export const cardStyles = css`
   .date-navigation-segment:focus-visible,
   .toolbar-month-button:focus-visible,
   .legend-chip:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: 2px;
   }
 
@@ -2160,7 +2181,7 @@ export const cardStyles = css`
   .legend-menu-action:focus-visible,
   .custom-menu-row:focus-visible,
   .layout-menu-row:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -4543,7 +4564,7 @@ export const cardStyles = css`
   }
 
   .event-link:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: 0;
     border-radius: 2px;
   }
@@ -5759,7 +5780,7 @@ export const cardStyles = css`
   }
 
   .event-interactive:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -5782,7 +5803,7 @@ export const cardStyles = css`
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
     pointer-events: none;
   }
@@ -5832,7 +5853,7 @@ export const cardStyles = css`
       outline-color: var(--primary-color);
     }
     100% {
-      outline-color: var(--calendar-card-line-color-vertical);
+      outline-color: var(--calendar-card-focus-ring-color);
     }
   }
 
@@ -6086,7 +6107,7 @@ export const cardStyles = css`
   }
 
   .day-add-button:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -8059,7 +8080,7 @@ export const cardStyles = css`
   }
 
   .grid-more:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -10322,7 +10343,7 @@ export const cardStyles = css`
   }
 
   .month-day:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -10668,7 +10689,7 @@ export const cardStyles = css`
   }
 
   .month-more:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -11135,7 +11156,7 @@ export const cardStyles = css`
   }
 
   .month-day-list-rows.scrolls:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
@@ -11183,7 +11204,7 @@ export const cardStyles = css`
   }
 
   .month-day-list-more:focus-visible {
-    outline: 2px solid var(--calendar-card-line-color-vertical);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 
