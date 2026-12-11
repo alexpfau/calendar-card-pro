@@ -2366,6 +2366,16 @@ describe('card stylesheet', () => {
       expect(declared(`${header}::after`, 'background-color')).toBe(
         'var(--calendar-card-day-add-wash, transparent)',
       );
+      // The wash fades on the layer that paints it, the header's own being clear (backlog item 732).
+      expect(flat(declared(`${header}::after`, 'transition'))).toBe(
+        'background-color var(--calendar-card-motion-out, 150ms) cubic-bezier(0.4, 0, 0.2, 1)',
+      );
+      expect(
+        declared(
+          '.column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header::after',
+          'transition-duration',
+        ),
+      ).toBe('var(--calendar-card-motion-press, 40ms)');
       expect(declared(header, 'background-color')).toBe('transparent');
       const pressed = '.day-column[data-add-pressed] > .column-day-header';
       expect(declared(pressed, 'background-color')).toBe('var(--calendar-card-day-add-wash)');

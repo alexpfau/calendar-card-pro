@@ -139,9 +139,10 @@ card_mod:
   in `todo_lists`.
 - A list's circles hold 3:1 against what they are drawn on in Home Assistant's default light and
   dark themes: the card, the dashboard under a transparent card, the sidebar's tint, the weekend
-  shading of Grid and Month and Grid's marker wash, and a popover's glass. They hold 2:1 while
-  the pointer is on a circle or its row, or presses it, when both light up in the list's own
-  color. On the glass of a popover or the Day Panel, each circle stands on a small
+  shading of Grid and Month and Grid's marker wash, a popover's glass, and any wash in another
+  color. While the pointer is on a circle or its row, or presses it, both light up in the list's
+  own color, and there a circle holds 2:1, since 3:1 would take a tint too faint to show the
+  list's color. On the glass of a popover or the Day Panel, each circle stands on a small
   solid backing in the glass's own color over the card, so what shows through the glass does not
   lower it. To hold it in both themes they draw a list's color mixed toward `--primary-text-color`
   by as much as the color needs, which darkens it on a light theme and lightens it on a dark one.

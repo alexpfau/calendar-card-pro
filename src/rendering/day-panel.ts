@@ -1075,15 +1075,19 @@ export class DayPanel extends Shell.PopoverShell {
     const day = html`<span id="day-panel-day" lang=${language}
       >${params.source.title?.() ?? params.title}</span
     >`;
-    // The card's custom properties reach the rows alone, read once for both; the title's washes are
-    // the rows', so it takes the card's hover and press colors they mix, and a sidebar block's peek
-    // the color its title's ink is mixed from (backlog item 559), unset for a day.
+    // The card's custom properties reach the rows alone, read once for both; the title washes as
+    // the rows do, so it takes the card's hover and press colors they mix and the shares a dark
+    // theme writes (backlog item 732), and a sidebar block's peek the color its title's ink is mixed
+    // from (backlog item 559), unset for a day.
     const card = params.source.styles();
-    const headStyle = {
-      '--ha-ripple-hover-color': card['--ha-ripple-hover-color'],
-      '--ha-ripple-pressed-color': card['--ha-ripple-pressed-color'],
-      '--calendar-card-todo-ring': card['--calendar-card-todo-ring'],
-    };
+    const headStyle = Object.fromEntries(
+      Object.entries(card).filter(
+        ([property]) =>
+          /^--ha-ripple-(hover|pressed)-color$/.test(property) ||
+          property === '--calendar-card-todo-ring' ||
+          /^--calendar-card-(wash|disc)-(hover|pressed)-share$/.test(property),
+      ),
+    );
     const back = page
       ? html`<button
           type="button"

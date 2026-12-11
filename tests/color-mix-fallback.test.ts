@@ -163,6 +163,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.column-grid.with-lanes { --calendar-card-lane-band }',
       '.column-grid.with-lanes { --calendar-card-lane-head-rule }',
       '.date-navigation .date-navigation-segment.home-done { background }',
+      '.day-panel-head { --calendar-card-wash-hover }',
+      '.day-panel-head { --calendar-card-wash-pressed }',
       '.day-panel-rows { --calendar-card-focus-ring-color }',
       '.day-panel-rows { --calendar-card-wash-hover }',
       '.day-panel-rows { --calendar-card-wash-pressed }',

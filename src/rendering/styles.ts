@@ -738,6 +738,7 @@ export const cardStyles = css`
      card its events' shares (generateCustomPropertiesObject). Without color-mix() (Safari before
      16.2) every wash is the neutral gray it always was. */
   ha-card,
+  .day-panel-head,
   .day-panel-rows {
     --calendar-card-state-color: var(--ha-ripple-hover-color);
     --calendar-card-wash-hover: color-mix(
@@ -772,6 +773,7 @@ export const cardStyles = css`
 
   @supports not (color: color-mix(in srgb, red, blue)) {
     ha-card,
+    .day-panel-head,
     .day-panel-rows,
     .event-interactive {
       --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
@@ -787,6 +789,7 @@ export const cardStyles = css`
      step laid over a fill as a gradient, as a popover's buttons and the add row's do, snaps, as no
      browser interpolates a gradient. */
   ha-card,
+  .day-panel-head,
   .day-panel-rows {
     --calendar-card-motion-in: 90ms;
     --calendar-card-motion-out: 150ms;
@@ -795,6 +798,7 @@ export const cardStyles = css`
 
   @media (prefers-reduced-motion: reduce) {
     ha-card,
+    .day-panel-head,
     .day-panel-rows {
       --calendar-card-motion-in: 0s;
       --calendar-card-motion-out: 0s;
@@ -815,12 +819,17 @@ export const cardStyles = css`
   .legend-menu-row,
   .legend-menu-action,
   .legend-menu-disclose,
-  .date-column:has(> .day-add-button),
   .column-day-header.day-add-button,
   .month-day-list-header.day-add-button,
   .grid-more,
   .month-more,
   .month-day-list-more {
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--calendar-card-motion-out, 150ms);
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .date-column:has(> .day-add-button) {
     transition-property: background-color, box-shadow;
     transition-duration: var(--calendar-card-motion-out, 150ms);
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -840,12 +849,16 @@ export const cardStyles = css`
     .legend-menu-row:hover,
     .legend-menu-action:hover,
     .legend-menu-disclose:hover,
-    .date-column:has(> .day-add-button):hover,
     .column-day-header.day-add-button:hover,
     .month-day-list-header.day-add-button:hover,
     .grid-more:hover,
     .month-more:hover,
     .month-day-list-more:hover {
+      transition-duration: var(--calendar-card-motion-in, 90ms);
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .date-column:has(> .day-add-button):hover {
       transition-duration: var(--calendar-card-motion-in, 90ms);
       transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
     }
@@ -864,12 +877,15 @@ export const cardStyles = css`
   .legend-menu-row:active,
   .legend-menu-action:active,
   .legend-menu-disclose:active,
-  .date-column:has(> .day-add-button):active,
   .column-day-header.day-add-button:active,
   .month-day-list-header.day-add-button:active,
   .grid-more:active,
   .month-more:active,
   .month-day-list-more:active {
+    transition-duration: var(--calendar-card-motion-press, 40ms);
+  }
+
+  .date-column:has(> .day-add-button):active {
     transition-duration: var(--calendar-card-motion-press, 40ms);
   }
 
@@ -891,7 +907,6 @@ export const cardStyles = css`
       .legend-menu-row:hover:not(:focus-visible),
       .legend-menu-action:hover:not(:focus-visible),
       .legend-menu-disclose:hover:not(:focus-visible),
-      .date-column:has(> .day-add-button):hover:not(:focus-visible),
       .column-day-header.day-add-button:hover:not(:focus-visible),
       .month-day-list-header.day-add-button:hover:not(:focus-visible),
       .grid-more:hover:not(:focus-visible),
@@ -900,26 +915,35 @@ export const cardStyles = css`
         outline: 1px dashed Highlight;
         outline-offset: -1px;
       }
+
+      .date-column:has(> .day-add-button):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
     }
 
-    .event-interactive:active,
-    .event-link:active,
-    .toolbar-button:active,
-    .date-navigation-segment:active,
-    .view-switcher-segment:active,
-    .toolbar-month-button:active,
-    .legend-chip:active,
-    .custom-menu-row:active,
-    .layout-menu-row:active,
-    .legend-menu-row:active,
-    .legend-menu-action:active,
-    .legend-menu-disclose:active,
-    .date-column:has(> .day-add-button):active,
-    .column-day-header.day-add-button:active,
-    .month-day-list-header.day-add-button:active,
-    .grid-more:active,
-    .month-more:active,
-    .month-day-list-more:active {
+    .event-interactive:active:not(:focus-visible),
+    .event-link:active:not(:focus-visible),
+    .toolbar-button:active:not(:focus-visible),
+    .date-navigation-segment:active:not(:focus-visible),
+    .view-switcher-segment:active:not(:focus-visible),
+    .toolbar-month-button:active:not(:focus-visible),
+    .legend-chip:active:not(:focus-visible),
+    .custom-menu-row:active:not(:focus-visible),
+    .layout-menu-row:active:not(:focus-visible),
+    .legend-menu-row:active:not(:focus-visible),
+    .legend-menu-action:active:not(:focus-visible),
+    .legend-menu-disclose:active:not(:focus-visible),
+    .column-day-header.day-add-button:active:not(:focus-visible),
+    .month-day-list-header.day-add-button:active:not(:focus-visible),
+    .grid-more:active:not(:focus-visible),
+    .month-more:active:not(:focus-visible),
+    .month-day-list-more:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+
+    .date-column:has(> .day-add-button):active:not(:focus-visible) {
       outline: 3px double Highlight;
       outline-offset: -3px;
     }
@@ -6675,8 +6699,22 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
+  /* The wash fades here, on the layer that paints it, as it does on an unpinned header (HOVER
+     MOTION, backlog item 732). */
   .column-grid[data-pinned] > .day-column > .column-day-header::after {
     background-color: var(--calendar-card-day-add-wash, transparent);
+    transition: background-color var(--calendar-card-motion-out, 150ms) cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @media (hover: hover) {
+    .column-grid[data-pinned] > .day-column > .column-day-header.day-add-button:hover::after {
+      transition-duration: var(--calendar-card-motion-in, 90ms);
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    }
+  }
+
+  .column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header::after {
+    transition-duration: var(--calendar-card-motion-press, 40ms);
   }
 
   /* An event that takes focus, or that a search rings, is brought into view below the pinned

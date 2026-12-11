@@ -25,7 +25,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { shellStyles } from '../src/rendering/popover-shell';
-import { generateCustomPropertiesObject } from '../src/rendering/styles';
+import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as EventUtils from '../src/utils/events';
@@ -480,7 +480,7 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
     expect(rings.filter((ring) => !listColor(ring)).map((ring) => ring.outerHTML)).toEqual([]);
   });
 
-  /** The dark shares written inline on the card and on the Day Panel's rows, in that order. */
+  /** The dark shares written inline on the card, the Day Panel's rows and its title, in order. */
   const shares = async (dark: boolean) => {
     const card = document.createElement('calendar-card-pro-dev') as Card;
     card.setConfig({
@@ -501,11 +501,14 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
     const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
     opener._openDayPanel(new Date(2026, 5, 17), card.shadowRoot!.querySelector('ha-card')!);
     await play(card);
-    const rows = roots(card)
-      .map((root) => root.querySelector<HTMLElement>('.day-panel-rows'))
-      .find(Boolean);
-    expect(rows).toBeTruthy();
-    return [card.shadowRoot!.querySelector<HTMLElement>('ha-card')!, rows!].map((element) =>
+    const panel = (selector: string) =>
+      roots(card)
+        .map((root) => root.querySelector<HTMLElement>(selector))
+        .find(Boolean)!;
+    // The rows, and the title beside them, which washes as they do.
+    const [rows, head] = [panel('.day-panel-rows'), panel('.day-panel-head')];
+    expect(rows && head).toBeTruthy();
+    return [card.shadowRoot!.querySelector<HTMLElement>('ha-card')!, rows, head].map((element) =>
       [
         '--calendar-card-wash-hover-share',
         '--calendar-card-wash-pressed-share',
@@ -519,10 +522,17 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
 
   it('raises every share where Home Assistant draws dark, on the card and the Day Panel', async () => {
     const dark = ['13%', '25%', '24%', '40%', '17%', '30%'];
-    expect(await shares(true)).toEqual([dark, dark]);
+    // The title holds no event, so it takes the washes' shares and not an event's.
+    const head = (all: string[]) => [...all.slice(0, 4), '', ''];
+    expect(await shares(true)).toEqual([dark, dark, head(dark)]);
     document.body.replaceChildren();
     const light = ['', '', '', '', '13%', '24%'];
-    expect(await shares(false)).toEqual([light, light]);
+    expect(await shares(false)).toEqual([light, light, head(light)]);
+    // The title sets its washes from them, as the rows do: it sits beside the rows, not in them.
+    const washed = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-wash-hover' && d.at.length === 0,
+    );
+    expect(washed.some((d) => d.selectors.includes('.day-panel-head'))).toBe(true);
   });
 });
 

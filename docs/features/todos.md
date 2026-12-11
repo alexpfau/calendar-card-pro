@@ -35,10 +35,11 @@ todo_lists:
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
 - A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
-  light and dark themes, as a control's outline should, and at least 2:1 while you point at or
-  press one, when it and its row light up in the list's own color. So
-  they draw its color mixed a little toward the text color: darker on a light theme, lighter on a
-  dark one. A color you set stays as written on the list's dot, name and lane.
+  light and dark themes, as a control's outline should, at rest and under any wash in another
+  color. So they draw its color mixed a little toward the text color: darker on a light theme,
+  lighter on a dark one. While you point at or press a circle, it and its row light up in the
+  list's own color, and there it keeps at least 2:1: holding 3:1 would take a tint too faint to
+  show the list's color. A color you set stays as written on the list's dot, name and lane.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - A to-do's time is written as the card writes an event's, wherever it shows: in the clock

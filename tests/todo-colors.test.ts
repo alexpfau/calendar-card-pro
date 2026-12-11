@@ -416,7 +416,8 @@ describe('a ring’s color', () => {
 
   // Backlog item 732: a ring's own row washes, and its disc grows, in its list's color, which
   // lowers what the ring stands out from. 3:1 there would take washes too faint to read as the
-  // list's, so a ring holds 2:1 under its own hover and press, and 3:1 everywhere else.
+  // list's, so a ring holds 3:1 at rest and on every wash in another color (the test above), and
+  // at least 2:1 only under its own hover, press or disc (this one).
   it('holds 2:1 under its own row’s wash and its disc, for every color a list draws', () => {
     const colors = [
       ...listColors(Array(8).fill(U), []),

@@ -1307,6 +1307,9 @@ export function renderBanner(
             ? { gridRow: `${row} / span ${layout.rows}`, alignSelf: 'start' }
             : { gridRow: String(row) }),
         backgroundColor: presentation.entityAccentBackgroundColor,
+        // A banner draws no bar, so it names the color its washes are in itself (OWN-COLOR
+        // WASHES, backlog item 732); inline, it outweighs the bar's color an event takes them from.
+        '--calendar-card-state-color': presentation.entityAccentColor,
         ...presentation.accentTextProperties,
         ...presentation.textScaleProperties,
       })}

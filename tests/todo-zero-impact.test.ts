@@ -56,7 +56,8 @@
  * Washing everything in its own color (backlog item 732) changes the card's fingerprint again, and
  * adds two reads to every card's activity, `themes` and `themes.darkMode`, which the card takes to
  * raise its washes' shares in a dark theme. A tinted card's inline style writes its events' shares
- * in place of the two currentColor washes it wrote before. No DOM changes.
+ * in place of the two currentColor washes it wrote before, and a Grid or Month banner writes its
+ * calendar's accent as the color its washes are in (`--calendar-card-state-color`). No other DOM changes.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *

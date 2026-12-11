@@ -5451,9 +5451,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue,
     .todo-mark-overdue,
     .todo-add-mode,
-    .day-panel-back,
-    .day-line .date-column:has(> .day-heading > .day-add-button),
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button),
     .todo-row::before,
     .todo-clear::before,
     .todo-sb-head button.todo-route::before,
@@ -5461,6 +5458,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold::before,
     .todo-sb-head .todo-add-to::before,
     .todo-card-head .todo-add-to::before {
+      transition-property: background-color, box-shadow;
+      transition-duration: var(--calendar-card-motion-out, 150ms);
+      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .day-line .date-column:has(> .day-heading > .day-add-button),
+    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
       transition-property: background-color, box-shadow;
       transition-duration: var(--calendar-card-motion-out, 150ms);
       transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -5483,9 +5487,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-overdue:hover,
       .todo-mark-overdue:hover,
       .todo-add-mode:hover,
-      .day-panel-back:hover,
-      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover,
       .todo-row:hover::before,
       .todo-clear:hover::before,
       .todo-sb-head button.todo-route:hover::before,
@@ -5493,6 +5494,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-fold:hover::before,
       .todo-sb-head .todo-add-to:hover::before,
       .todo-card-head .todo-add-to:hover::before {
+        transition-duration: var(--calendar-card-motion-in, 90ms);
+        transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
         transition-duration: var(--calendar-card-motion-in, 90ms);
         transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
       }
@@ -5514,9 +5521,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue:active,
     .todo-mark-overdue:active,
     .todo-add-mode:active,
-    .day-panel-back:active,
-    .day-line .date-column:has(> .day-heading > .day-add-button):active,
-    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active,
     .todo-row:active::before,
     .todo-clear:active::before,
     .todo-sb-head button.todo-route:active::before,
@@ -5524,6 +5528,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold:active::before,
     .todo-sb-head .todo-add-to:active::before,
     .todo-card-head .todo-add-to:active::before {
+      transition-duration: var(--calendar-card-motion-press, 40ms);
+    }
+
+    .day-line .date-column:has(> .day-heading > .day-add-button):active,
+    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active {
       transition-duration: var(--calendar-card-motion-press, 40ms);
     }
 
@@ -5538,11 +5547,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         button.todo-picker:hover:not(:focus-visible),
         .todo-add-send:hover:not(:focus-visible),
         .todo-view-surface button.todo-row.todo-failed:hover:not(:focus-visible),
-        .day-line .date-column:has(> .day-heading > .day-add-button):hover:not(:focus-visible),
-        .day-line
-          .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover:not(
-            :focus-visible
-          ),
         .todo-rail-row:hover:not(:focus-visible),
         .todo-info:hover:not(:focus-visible),
         .todo-add-info:hover:not(:focus-visible),
@@ -5565,35 +5569,48 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           outline: 1px dashed Highlight;
           outline-offset: -1px;
         }
+
+        /* One line each, as every parser reads a selector the same way then. */
+        /* prettier-ignore */
+        .day-line .date-column:has(> .day-heading > .day-add-button):hover:not(:focus-visible),
+        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover:not(:focus-visible) {
+          outline: 1px dashed Highlight;
+          outline-offset: -1px;
+        }
       }
 
-      .todo-row > .todo-body:active,
-      .todo-tile:active,
-      .todo-button:active,
-      button.todo-picker:active,
-      .todo-add-send:active,
-      .todo-view-surface button.todo-row.todo-failed:active,
-      .day-line .date-column:has(> .day-heading > .day-add-button):active,
-      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active,
-      .todo-rail-row:active,
-      .todo-info:active,
-      .todo-add-info:active,
-      button.todo-sb-more:active,
-      .todo-more:active,
-      .todo-line[role='button']:active,
-      button.todo-grid-pill:active,
-      button.todo-grid-marker:active,
-      button.todo-entry:active,
-      button.todo-grid-overdue:active,
-      .todo-mark-overdue[role='button']:active,
-      .todo-add-mode:active,
-      .day-panel-back:active,
-      .todo-sb-head button.todo-route:active,
-      .todo-card-head button.todo-route:active,
-      .todo-fold:active,
-      .todo-sb-head .todo-add-to:active,
-      .todo-card-head .todo-add-to:active,
-      .todo-clear:active {
+      .todo-row > .todo-body:active:not(:focus-visible),
+      .todo-tile:active:not(:focus-visible),
+      .todo-button:active:not(:focus-visible),
+      button.todo-picker:active:not(:focus-visible),
+      .todo-add-send:active:not(:focus-visible),
+      .todo-view-surface button.todo-row.todo-failed:active:not(:focus-visible),
+      .todo-rail-row:active:not(:focus-visible),
+      .todo-info:active:not(:focus-visible),
+      .todo-add-info:active:not(:focus-visible),
+      button.todo-sb-more:active:not(:focus-visible),
+      .todo-more:active:not(:focus-visible),
+      .todo-line[role='button']:active:not(:focus-visible),
+      button.todo-grid-pill:active:not(:focus-visible),
+      button.todo-grid-marker:active:not(:focus-visible),
+      button.todo-entry:active:not(:focus-visible),
+      button.todo-grid-overdue:active:not(:focus-visible),
+      .todo-mark-overdue[role='button']:active:not(:focus-visible),
+      .todo-add-mode:active:not(:focus-visible),
+      .day-panel-back:active:not(:focus-visible),
+      .todo-sb-head button.todo-route:active:not(:focus-visible),
+      .todo-card-head button.todo-route:active:not(:focus-visible),
+      .todo-fold:active:not(:focus-visible),
+      .todo-sb-head .todo-add-to:active:not(:focus-visible),
+      .todo-card-head .todo-add-to:active:not(:focus-visible),
+      .todo-clear:active:not(:focus-visible) {
+        outline: 3px double Highlight;
+        outline-offset: -3px;
+      }
+
+      /* prettier-ignore */
+      .day-line .date-column:has(> .day-heading > .day-add-button):active:not(:focus-visible),
+      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active:not(:focus-visible) {
         outline: 3px double Highlight;
         outline-offset: -3px;
       }

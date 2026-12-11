@@ -724,7 +724,8 @@ describe('a pressed day on the day line (backlog item 732)', () => {
 
 describe('every hover and press, in motion and in forced colors (backlog item 732)', () => {
   /** The card's own sheets; the popovers and the search panel keep their own (not in item 732). */
-  const OWN = ['card', 'seams', 'todos'].map((name) => declarations(SHEETS[name].cssText));
+  const OWN_TEXT = ['card', 'seams', 'todos'].map((name) => SHEETS[name].cssText);
+  const OWN = OWN_TEXT.map((text) => declarations(text));
   const all = OWN.flat();
 
   /**
@@ -801,15 +802,29 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         );
       expect(missing, state).toEqual([]);
     }
-    // Never over the keyboard's ring.
-    const dashed = all.filter(
-      (d) => d.at.some((at) => at.includes('forced-colors')) && /dashed Highlight/.test(d.value),
-    );
+    // A press ties a hover's specificity and comes after it, so a mouse's press shows doubled;
+    // neither is drawn over the keyboard's ring, nor on a press made from the keyboard.
+    const drawn = (value: string) =>
+      all
+        .filter((d) => d.at.some((at) => at.includes('forced-colors')) && flat(d.value) === value)
+        .flatMap((d) =>
+          d.selectors.map((selector) =>
+            selector.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')'),
+          ),
+        );
     expect(
-      dashed
-        .flatMap((d) => d.selectors)
-        .every((s) => s.replace(/\s+/g, '').endsWith(':not(:focus-visible)')),
-    ).toBe(true);
+      drawn('1px dashed Highlight').filter((s) => !s.endsWith(':hover:not(:focus-visible)')),
+    ).toEqual([]);
+    expect(
+      drawn('3px double Highlight').filter((s) => !s.endsWith(':active:not(:focus-visible)')),
+    ).toEqual([]);
+    for (const sheet of OWN_TEXT) {
+      const text = sheet.replace(/\s+/g, '');
+      if (!text.includes(':active:not(:focus-visible)')) continue;
+      expect(text.lastIndexOf(':hover:not(:focus-visible)')).toBeLessThan(
+        text.indexOf(':active:not(:focus-visible)'),
+      );
+    }
   });
 
   it('fades every wash in, out and on a press by the motion tokens', () => {
@@ -874,6 +889,24 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     }
   });
 
+  // A browser without :has() drops a whole rule that names one, so a :has() selector never shares
+  // a fade's or a forced-colors outline's rule with selectors that do not need it.
+  it('keeps every :has() selector of the fades and outlines in a rule of its own', () => {
+    const mixed = all
+      .filter(
+        (d) =>
+          /--calendar-card-motion-|Highlight/.test(d.value) ||
+          (d.property === 'transition-property' && /background-color, box-shadow/.test(d.value)),
+      )
+      .filter(
+        (d) =>
+          d.selectors.some((s) => s.includes(':has(')) &&
+          d.selectors.some((s) => !s.includes(':has(')),
+      )
+      .map((d) => d.selectors.join(', '));
+    expect(mixed).toEqual([]);
+  });
+
   it('sets the motion tokens where the washes are, and zeroes them under reduced motion', () => {
     const tokens = (reduced: boolean) =>
       declarations(cardStyles.cssText)
@@ -884,14 +917,14 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         )
         .map((d) => `${d.selectors.join(', ')} | ${d.property}: ${flat(d.value)}`);
     expect(tokens(false)).toEqual([
-      'ha-card, .day-panel-rows | --calendar-card-motion-in: 90ms',
-      'ha-card, .day-panel-rows | --calendar-card-motion-out: 150ms',
-      'ha-card, .day-panel-rows | --calendar-card-motion-press: 40ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 90ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 150ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 40ms',
     ]);
     expect(tokens(true)).toEqual([
-      'ha-card, .day-panel-rows | --calendar-card-motion-in: 0s',
-      'ha-card, .day-panel-rows | --calendar-card-motion-out: 0s',
-      'ha-card, .day-panel-rows | --calendar-card-motion-press: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 0s',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 0s',
     ]);
   });
 });
