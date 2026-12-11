@@ -877,6 +877,76 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     expect(missing(painted('active'), pressIn), 'press').toEqual([]);
   });
 
+  // What the card draws in the overdue color answered in the accent, which over an entry's amber
+  // tint read as a muddy green (backlog item 756). Each declares the overdue color and the card's
+  // washes from it, and does so after the list's color, which a wide Month's entry line
+  // (.todo-line), Grid's entry pill (.todo-grid-pill) and the Overdue heading (.todo-route) also
+  // match at the same specificity.
+  it('washes what is drawn in the overdue color in it, after the list’s color', () => {
+    const overdue = [
+      '.todo-entry',
+      '.todo-entry-line',
+      '.todo-grid-entry',
+      '.todo-grid-overdue',
+      '.todo-mark-overdue',
+      '.todo-picker.todo-overdue',
+      '.todo-sb-head button.todo-route-overdue',
+    ].join(', ');
+    const ink =
+      'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
+    const decls = declarations(SHEETS.todos.cssText);
+    const tidy = (value: string) => flat(value).replace(/\( /g, '(').replace(/ \)/g, ')');
+    const declared = decls
+      .filter((d) => d.at.length === 0 && d.selectors.join(', ') === overdue)
+      .map((d) => `${d.property}: ${tidy(d.value)}`);
+    expect(declared).toEqual([
+      '--calendar-card-state-color: var(--calendar-card-todo-overdue, var(--warning-color, #ffa600))',
+      `--calendar-card-wash-hover: color-mix(in srgb, ${ink} var(--calendar-card-wash-hover-share, 9%), transparent)`,
+      `--calendar-card-wash-pressed: color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), transparent)`,
+      '--todo-row-wash-hover: var(--calendar-card-wash-hover)',
+      '--todo-row-wash-pressed: var(--calendar-card-wash-pressed)',
+      // The add row's date steps over its picker with the same wash.
+      '--calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover)',
+      '--calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed)',
+    ]);
+    expect(
+      decls
+        .filter((d) => d.at.some((a) => /not\s*\(\s*color:\s*color-mix/.test(a)))
+        .filter((d) => d.selectors.join(', ') === overdue)
+        .map((d) => `${d.property}: ${flat(d.value)}`),
+    ).toEqual([
+      '--calendar-card-wash-hover: rgba(128, 128, 128, 0.08)',
+      '--calendar-card-wash-pressed: rgba(128, 128, 128, 0.16)',
+    ]);
+    const at = (selectors: string) =>
+      decls.findIndex(
+        (d) =>
+          d.at.length === 0 &&
+          d.selectors.join(', ') === selectors &&
+          d.property === '--calendar-card-state-color',
+      );
+    const list = decls.find(
+      (d) =>
+        d.at.length === 0 &&
+        d.selectors.includes('.todo-line') &&
+        d.property === '--calendar-card-state-color',
+    )!;
+    expect(at(overdue)).toBeGreaterThan(at(list.selectors.join(', ')));
+    // Nothing after it gives these elements another color.
+    const later = decls
+      .slice(at(overdue) + 1)
+      .filter(
+        (d) =>
+          /^--calendar-card-(state-color|wash-hover|wash-pressed)$|^--todo-row-wash-/.test(
+            d.property,
+          ) &&
+          d.selectors.join(', ') !== overdue &&
+          !d.at.some((a) => /not\s*\(\s*color:\s*color-mix/.test(a)),
+      )
+      .map((d) => d.selectors.join(', '));
+    expect(later).toEqual([]);
+  });
+
   it('washes a to-do in its list’s color, declared on the to-do so it resolves there', () => {
     // A custom property holding var() resolves where it is declared: inherited from the card, a
     // to-do's wash would be the card's accent whatever its list. So each to-do declares its own,

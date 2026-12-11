@@ -1645,6 +1645,20 @@ describe('◧ and the sidebar’s life', () => {
     expect($(other, '.todo-sb.unmeasured')).not.toBeNull();
   });
 
+  it('marks the Overdue heading’s route alone, which washes in the overdue color (backlog item 756)', async () => {
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    const routes = $$(card, '.todo-sb-head button.todo-route');
+    expect(routes.length).toBeGreaterThan(1);
+    expect(
+      routes
+        .filter((route) => route.classList.contains('todo-route-overdue'))
+        .map((route) =>
+          route.querySelector('.todo-list-name')!.classList.contains('todo-sb-section-overdue'),
+        ),
+    ).toEqual([true]);
+  });
+
   it('takes its own first reading over the one it was made with, though keyboard focus holds it', async () => {
     const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
     await press(card, '.todo-sb-segment[data-mode="today"]');
