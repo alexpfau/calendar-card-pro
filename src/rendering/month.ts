@@ -51,6 +51,7 @@ import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
+import { languageDirection } from '../translations/language-codes';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import * as Dates from '../utils/dates';
@@ -682,7 +683,12 @@ function renderDay(
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
   const otherMonth = isOtherMonth(date, headerMonth);
   const translations = Localize.getTranslations(language);
-  const mark = TextDirection.languageMark(language, hass);
+  const showsMonth = date.getDate() === 1 && config.show_month;
+  const dashboardDirection = TextDirection.dashboardDirection(hass);
+  const direction = languageDirection(language);
+  // When the text runs the other way, the date's flex-start is the dashboard's inline end.
+  const dateDir =
+    showsMonth && dashboardDirection && direction !== dashboardDirection ? direction : undefined;
   const gridColumn = String(column + 1);
 
   // The date is a flex row, so the whitespace between its parts draws nothing; a literal space
@@ -698,18 +704,17 @@ function renderDay(
     style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
     >${date.getDate()}</span
   >`;
-  const parts =
-    date.getDate() === 1 && config.show_month
-      ? firstOfMonthParts(date, language, translations).map((part) =>
-          part.day
-            ? number
-            : html`<span
-                class="month-date-month"
-                style=${ink(own.month ?? Leaves.inlineCardValue(config.month_color))}
-                >${TextDirection.inLanguageDirection(part.text, mark)}</span
-              >`,
-        )
-      : [number];
+  const parts = showsMonth
+    ? firstOfMonthParts(date, language, translations).map((part) =>
+        part.day
+          ? number
+          : html`<span
+              class="month-date-month"
+              style=${ink(own.month ?? Leaves.inlineCardValue(config.month_color))}
+              >${part.text}</span
+            >`,
+      )
+    : [number];
 
   return html`
     <div
@@ -733,8 +738,9 @@ function renderDay(
     ></div>
     <div
       class="month-date"
+      dir=${dateDir ?? nothing}
       id=${dayLabelId ?? nothing}
-      style=${styleMap({ gridColumn })}
+      style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
       ${parts}
