@@ -1,0 +1,609 @@
+/**
+ * Editing a to-do in place in the To-dos view (backlog item 755): a press on an open to-do's row
+ * opens it as the add row's own block, its ring its checkbox, its fields the to-do's, offering only
+ * what the list keeps; leaving it saves only what changed, in one `update_item`; Escape discards; a
+ * cleared title keeps the title it had; the (i) hands what it holds to the details, unsaved; and
+ * once closed the row says how the write went. Completed rows, read-only lists and a locked card
+ * open the details, as before; All's list cards draw a to-do's notes in a line or two and edit in
+ * place as a list's page does. Only Home Assistant is a fake.
+ */
+
+import { css } from 'lit';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
+import { type FakeCall, fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { PRESS_CLICK_WAIT, SAVING_SHOW_MS } from '../src/todos/add-row';
+import { editChange, pressedPart } from '../src/todos/edit';
+import { draftOf } from '../src/todos/popover';
+import { todoStyles } from '../src/todos/styles';
+import * as Loader from '../src/utils/todos-loader';
+
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+const ANNA = 'calendar.anna';
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+const LOCKED = 'todo.locked';
+
+type Card = HTMLElement & {
+  setConfig(config: Record<string, unknown>): void;
+  hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
+};
+
+/** Chores keeps everything (127); Shopping titles alone (15); Locked takes no changes (1). */
+const LISTS = {
+  [CHORES]: { state: '3', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '1', attributes: { supported_features: 15, friendly_name: 'Shopping' } },
+  [LOCKED]: { state: '1', attributes: { supported_features: 1, friendly_name: 'Locked' } },
+};
+
+function home() {
+  const fake = fakeTodoHass({ lists: LISTS });
+  const hass = {
+    ...fake.hass,
+    states: {
+      ...fake.hass.states,
+      [ANNA]: {
+        entity_id: ANNA,
+        state: 'off',
+        attributes: { friendly_name: 'Anna' },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    },
+    locale: { language: 'en', time_format: '24' },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callApi: () => Promise.resolve([]),
+    callService: () => {},
+  } as unknown as Types.Hass;
+  return { fake, hass };
+}
+
+type Home = ReturnType<typeof home>;
+
+let recorder: Recorder;
+let requests: Array<{ dialogTag: string; dialogParams: unknown }>;
+
+beforeEach(() => {
+  requests = [];
+  recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+  recorder.install();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  recorder.uninstall();
+});
+
+const CHORE_ITEMS = [
+  pushed('w1', 'Water the plants', { due: '2026-11-21' }),
+  pushed('p1', 'Call the plumber', { description: 'Kitchen sink\nAsk about Tuesday' }),
+  pushed('d1', 'Dust the shelves'),
+  pushed('c1', 'Clean the windows', { status: 'completed' }),
+];
+
+/** A card on the To-dos view, on a destination, every list delivered. */
+async function onTodos(
+  at: Home,
+  destination = `list:${CHORES}`,
+  config: Record<string, unknown> = {},
+): Promise<Card> {
+  const card = document.createElement('calendar-card-pro-dev') as Card;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA],
+    todo_lists: Object.keys(LISTS),
+    view: 'todos',
+    toolbar: { show: true },
+    ...config,
+  });
+  card.hass = at.hass;
+  card.addEventListener('show-dialog', (ev) =>
+    requests.push((ev as Event & { detail: (typeof requests)[number] }).detail),
+  );
+  document.body.appendChild(card);
+  await settle([card]);
+  deliverWidth(card, 1200);
+  vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+  await settle([card]);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle([card]);
+  at.fake.push(CHORES, CHORE_ITEMS);
+  at.fake.push(SHOPPING, [pushed('m1', 'Milk')]);
+  at.fake.push(LOCKED, [pushed('l1', 'Read the meter')]);
+  await settle([card]);
+  $(card, `.todo-rail [data-at="${destination}"]`)!.click();
+  await settle([card]);
+  return card;
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(card: Card, selector: string) =>
+  card.shadowRoot!.querySelector<T>(selector);
+const $$ = (card: Card, selector: string) => [
+  ...card.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/g, ' ').trim();
+
+const rowKey = (list: string, uid: string) => `uid\n${list}\n${uid}`;
+const row = (card: Card, list: string, uid: string) =>
+  $(card, `[data-key="${CSS.escape(rowKey(list, uid))}"]`);
+const editRow = (card: Card) => $(card, '.todo-edit-row');
+const title = (card: Card) => $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!;
+const notesField = (card: Card) => $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes');
+
+/** A pointer's click on a part of a row, as a finger or the mouse makes it. */
+async function tap(card: Card, target: Element): Promise<void> {
+  target.dispatchEvent(
+    new PointerEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+  );
+  await settle([card]);
+}
+
+/** Types into a field of the open row. */
+async function type(card: Card, box: HTMLTextAreaElement, words: string) {
+  box.value = words;
+  box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await settle([card]);
+}
+
+/** Presses a key in an element; returns the event. */
+async function key(card: Card, target: Element, name: string, init: KeyboardEventInit = {}) {
+  const ev = new KeyboardEvent('keydown', {
+    key: name,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(ev);
+  await settle([card]);
+  return ev;
+}
+
+/**
+ * A press somewhere outside the open row, as a pointer makes one: down, focus leaving, up, its
+ * click, then the task after, when the press has ended.
+ */
+async function pressOutside(card: Card, target: Element): Promise<void> {
+  const init = { bubbles: true, composed: true, pointerId: 7, isPrimary: true };
+  target.dispatchEvent(new PointerEvent('pointerdown', init));
+  (card.shadowRoot!.activeElement as HTMLElement | null)?.blur();
+  await settle([card]);
+  target.dispatchEvent(new PointerEvent('pointerup', init));
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+  await vi.advanceTimersByTimeAsync(0);
+  await settle([card]);
+}
+
+/** The `update_item` calls sent, their service data. */
+const updates = (at: Home) =>
+  at.fake.calls
+    .filter((call: FakeCall) => call.message.service === 'update_item')
+    .map((call: FakeCall) => call.message.service_data);
+
+describe('a press on an open to-do in the To-dos view', () => {
+  it('opens its row in place, as the add row’s block, and opens no details', async () => {
+    const card = await onTodos(home());
+    await tap(card, row(card, CHORES, 'p1')!.querySelector('.todo-title')!);
+    expect(requests).toEqual([]);
+    const open = editRow(card)!;
+    expect(open.classList.contains('todo-add-row')).toBe(true);
+    expect(open.dataset.key).toBe(rowKey(CHORES, 'p1'));
+    expect(open.getAttribute('role')).toBe('group');
+    expect(open.getAttribute('aria-label')).toBe('Edit item, Call the plumber');
+    expect(title(card).value).toBe('Call the plumber');
+    expect(notesField(card)?.value).toBe('Kitchen sink\nAsk about Tuesday');
+    // Its ring is the to-do's own checkbox, its (i) the details'.
+    expect(open.querySelector('input.todo-ring')).not.toBeNull();
+    expect(open.querySelector('.todo-add-info')?.getAttribute('aria-label')).toBe('More options');
+    expect(text(open.querySelector('.todo-picker[data-picker="date"]'))).toBe('Add Date');
+    // No Cancel and no Add; Done only on a touch screen.
+    expect(open.querySelector('.todo-add-cancel, .todo-add-send, .todo-edit-done')).toBeNull();
+    // The caret lands in its title, at the end where the press had no point in its words.
+    expect(card.shadowRoot!.activeElement).toBe(title(card));
+  });
+
+  it('opens one row at a time, and a key on a row’s body opens it too', async () => {
+    const card = await onTodos(home());
+    row(card, CHORES, 'd1')!.querySelector<HTMLElement>('.todo-body')!.click();
+    await settle([card]);
+    expect(editRow(card)?.dataset.key).toBe(rowKey(CHORES, 'd1'));
+    await tap(card, row(card, CHORES, 'w1')!.querySelector('.todo-title')!);
+    expect($$(card, '.todo-edit-row').map((each) => each.dataset.key)).toEqual([
+      rowKey(CHORES, 'w1'),
+    ]);
+  });
+
+  it('offers only what the list keeps: a shopping list its title alone', async () => {
+    const card = await onTodos(home(), `list:${SHOPPING}`);
+    await tap(card, row(card, SHOPPING, 'm1')!.querySelector('.todo-title')!);
+    expect(title(card).value).toBe('Milk');
+    expect(notesField(card)).toBeNull();
+    expect(editRow(card)!.querySelector('.todo-picker, .todo-add-controls')).toBeNull();
+  });
+
+  it('opens the date menu for a press on the due line', async () => {
+    const card = await onTodos(home());
+    await tap(card, row(card, CHORES, 'w1')!.querySelector('.todo-meta')!);
+    await settle([card]);
+    expect($<HTMLDialogElement>(card, '.todo-edit-row dialog[data-menu="date"]')?.open).toBe(true);
+  });
+
+  it('draws Done at the date line’s end on a touch screen, which saves and closes', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const done = $(card, '.todo-edit-row .todo-add-controls > .todo-add-actions > .todo-edit-done');
+    expect(text(done)).toBe('Done');
+    await type(card, title(card), 'Dust every shelf');
+    done!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Dust every shelf' }]);
+  });
+
+  it('keeps opening the details of a completed to-do, a read-only list’s and a locked card’s', async () => {
+    const at = home();
+    let card = await onTodos(at, 'completed');
+    row(card, CHORES, 'c1')!.querySelector<HTMLElement>('.todo-body')!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(requests).toHaveLength(1);
+    document.body.replaceChildren();
+    card = await onTodos(home(), `list:${LOCKED}`);
+    row(card, LOCKED, 'l1')!.querySelector<HTMLElement>('.todo-body')!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(requests).toHaveLength(2);
+    document.body.replaceChildren();
+    card = await onTodos(home(), `list:${CHORES}`, { todos: { allow_edit: false } });
+    row(card, CHORES, 'd1')!.querySelector<HTMLElement>('.todo-body')!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(requests).toHaveLength(3);
+  });
+});
+
+describe('leaving the open row', () => {
+  it('saves only what changed, once, on Return in the title, focus back on the row', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'p1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Call the plumber today');
+    await key(card, title(card), 'Enter');
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([{ item: 'p1', rename: 'Call the plumber today' }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(card.shadowRoot!.activeElement).toBe(
+      row(card, CHORES, 'p1')!.querySelector('.todo-body'),
+    );
+  });
+
+  it('saves the notes and a date, and starts a line on Return in the notes', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    const box = notesField(card)!;
+    const ev = await key(card, box, 'Enter');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(editRow(card)).not.toBeNull();
+    await type(card, box, 'Top shelf first');
+    $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!.click();
+    await settle([card]);
+    const tomorrow = [...$$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === 'Tomorrow',
+    )!;
+    tomorrow.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    await key(card, title(card), 'Enter', { ctrlKey: true });
+    expect(updates(at)).toEqual([
+      { item: 'd1', description: 'Top shelf first', due_date: '2026-11-21' },
+    ]);
+  });
+
+  it('saves once a press elsewhere has ended, never before, and nothing where nothing changed', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await pressOutside(card, $(card, '.todo-pane-title')!);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([]);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust the top shelves');
+    const init = { bubbles: true, composed: true, pointerId: 8, isPrimary: true };
+    const elsewhere = $(card, '.todo-pane-title')!;
+    elsewhere.dispatchEvent(new PointerEvent('pointerdown', init));
+    title(card).blur();
+    await settle([card]);
+    // Still open while the press lasts, so nothing moves under it.
+    expect(editRow(card)).not.toBeNull();
+    expect(updates(at)).toEqual([]);
+    elsewhere.dispatchEvent(new PointerEvent('pointerup', init));
+    await vi.advanceTimersByTimeAsync(PRESS_CLICK_WAIT);
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Dust the top shelves' }]);
+  });
+
+  it('saves the open row as another opens, and as the destination changes', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust');
+    await tap(card, row(card, CHORES, 'w1')!.querySelector('.todo-title')!);
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Dust' }]);
+    await type(card, title(card), 'Water');
+    $(card, '.todo-rail [data-at="all"]')!.click();
+    await settle([card]);
+    expect(updates(at)).toEqual([
+      { item: 'd1', rename: 'Dust' },
+      { item: 'w1', rename: 'Water' },
+    ]);
+  });
+
+  it('discards everything on Escape, a native picker first', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Something else');
+    const ev = await key(card, title(card), 'Escape');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([]);
+    expect(text(row(card, CHORES, 'd1')!.querySelector('.todo-title'))).toBe('Dust the shelves');
+  });
+
+  it('keeps the title it had when the title was cleared, saves the rest, and says so', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'p1')!.querySelector('.todo-title')!);
+    await type(card, title(card), '   ');
+    await type(card, notesField(card)!, 'Kitchen sink');
+    await key(card, title(card), 'Enter');
+    expect(updates(at)).toEqual([{ item: 'p1', description: 'Kitchen sink' }]);
+    expect(text($(card, '.todo-status'))).toBe(
+      'A to-do needs a title, so Call the plumber kept its own.',
+    );
+  });
+
+  it('saves its edits before the ring checks it off', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust it all');
+    $(card, '.todo-edit-row input.todo-ring')!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([{ item: 'd1', rename: 'Dust it all' }]);
+    // Not checked off while the edit holds the to-do.
+    expect(
+      row(card, CHORES, 'd1')!.querySelector<HTMLInputElement>('input.todo-ring')!.checked,
+    ).toBe(false);
+    at.fake.calls[0].resolve({ context: {} });
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((each) => (each.uid === 'd1' ? { ...each, summary: 'Dust it all' } : each)),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    await settle([card]);
+    expect(updates(at)).toEqual([
+      { item: 'd1', rename: 'Dust it all' },
+      { item: 'd1', status: 'completed' },
+    ]);
+  });
+
+  it('hands what it holds to the details through its (i), unsaved', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust the bookcase');
+    $(card, '.todo-edit-row .todo-add-info')!.click();
+    await settle([card]);
+    expect(editRow(card)).toBeNull();
+    expect(updates(at)).toEqual([]);
+    expect(requests).toHaveLength(1);
+    const element = document.createElement(requests[0].dialogTag) as Card & {
+      showDialog(params: unknown): void;
+    };
+    element.hass = at.hass;
+    element.showDialog(requests[0].dialogParams);
+    document.body.appendChild(element);
+    await settle([element, card]);
+    expect(
+      element.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea.cell.title')?.value,
+    ).toBe('Dust the bookcase');
+  });
+});
+
+describe('a row once it closed', () => {
+  it('shows what it was edited to, says Saving… only once the write is slow, and settles', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust the hall');
+    await key(card, title(card), 'Enter');
+    const dust = () => row(card, CHORES, 'd1')!;
+    expect(text(dust().querySelector('.todo-title'))).toBe('Dust the hall');
+    expect(dust().querySelector('.todo-line-status')).toBeNull();
+    await vi.advanceTimersByTimeAsync(SAVING_SHOW_MS);
+    await settle([card]);
+    const saving = dust().querySelector('.todo-line-status')!;
+    expect(text(saving)).toBe('Saving…');
+    expect(saving.classList.contains('todo-line-quiet')).toBe(true);
+    at.fake.calls[0].resolve({ context: {} });
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((each) => (each.uid === 'd1' ? { ...each, summary: 'Dust the hall' } : each)),
+    );
+    await settle([card]);
+    expect(dust().querySelector('.todo-line-status')).toBeNull();
+  });
+
+  it('says why a write was refused, and opens on what was sent when pressed', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    await type(card, title(card), 'Dust the hall');
+    await key(card, title(card), 'Enter');
+    at.fake.calls[0].reject({ code: 'home_assistant_error', message: 'Nope' });
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    const dust = row(card, CHORES, 'd1')!;
+    expect(text(dust.querySelector('.todo-title'))).toBe('Dust the shelves');
+    const status = dust.querySelector('.todo-line-status')!;
+    expect(text(status)).toBe('Not saved: Nope');
+    expect(status.classList.contains('todo-line-quiet')).toBe(false);
+    await tap(card, dust.querySelector('.todo-title')!);
+    expect(title(card).value).toBe('Dust the hall');
+  });
+});
+
+describe('All’s list cards', () => {
+  it('draw a to-do’s notes in two lines at most, each cut, and edit in place', async () => {
+    const at = home();
+    const card = await onTodos(at, 'all');
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS,
+      pushed('n1', 'Cover the roses', {
+        description: 'Frost Thursday\n\nFleece in the shed\nAsk Ben',
+      }),
+    ]);
+    await settle([card]);
+    const roses = row(card, CHORES, 'n1')!;
+    const notes = roses.querySelector('.todo-notes')!;
+    expect(notes.classList.contains('todo-note-lines')).toBe(true);
+    expect(
+      [...notes.querySelectorAll<HTMLElement>('.todo-note-line')].map((line) => [
+        line.textContent,
+        line.dataset.at,
+      ]),
+    ).toEqual([
+      ['Frost Thursday', '0'],
+      ['Fleece in the shed …', '16'],
+    ]);
+    // Read whole, as notes that wrap are.
+    expect(text(notes.querySelector('.todo-visually-hidden'))).toBe(
+      'Frost Thursday Fleece in the shed Ask Ben',
+    );
+    await tap(card, roses.querySelector('.todo-title')!);
+    expect(editRow(card)?.closest('.todo-board-card')).not.toBeNull();
+    expect(notesField(card)?.value).toBe('Frost Thursday\n\nFleece in the shed\nAsk Ben');
+  });
+
+  it('cut every line to one in the stylesheet', () => {
+    const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
+    expect(sheet).toContain(
+      '.todo-note-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }',
+    );
+  });
+});
+
+describe('the inline editor’s look (backlog item 755)', () => {
+  it('draws an open row, adding or editing, as a shade with no border and no outline', () => {
+    const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
+    expect(sheet).toContain(
+      '.todo-add-row.open { margin-block-end: 6px; background: var(--todo-editor-shade); }',
+    );
+    expect(sheet).not.toMatch(/\.todo-add-row\.open:focus-within \{ box-shadow/);
+    expect(sheet).toContain(
+      '--todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);',
+    );
+  });
+});
+
+describe('Done, on a touch screen’s open row', () => {
+  it('is Clear’s word, drawn by Clear’s own rules: font, size, weight, ink and pill', () => {
+    const all = declarations(todoStyles(css).cssText);
+    const clear = all.filter((decl) =>
+      decl.selectors.some((selector) => /\.todo-clear(?![-\w])/.test(selector)),
+    );
+    expect(clear.length).toBeGreaterThan(10);
+    // Every rule that draws Clear, save its disabled state, draws Done in the same declaration.
+    for (const decl of clear) {
+      for (const selector of decl.selectors) {
+        if (
+          !/\.todo-clear(?![-\w])/.test(selector) ||
+          /^\.todo-clear\[disabled\]$/.test(selector)
+        ) {
+          continue;
+        }
+        expect(decl.selectors, `${selector} { ${decl.property} }`).toContain(
+          selector.replace(/\.todo-clear(?![-\w])/, '.todo-edit-done'),
+        );
+      }
+    }
+    // And nothing draws Done that does not draw Clear.
+    const own = all.filter(
+      (decl) =>
+        decl.selectors.some((selector) => selector.includes('.todo-edit-done')) &&
+        !decl.selectors.some((selector) => /\.todo-clear(?![-\w])/.test(selector)),
+    );
+    expect(own.map((decl) => `${decl.selectors.join(', ')} { ${decl.property} }`)).toEqual([]);
+    const font = (selector: string, property: string) =>
+      all.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+    for (const property of ['font', 'font-weight', 'color', 'min-block-size', 'padding-inline']) {
+      expect(font('.todo-edit-done', property), property).toBe(font('.todo-clear', property));
+    }
+  });
+});
+
+describe('what an edit sends (`edit.ts`)', () => {
+  const opened = {
+    title: 'Call the plumber',
+    notes: 'Kitchen sink',
+    due: draftOf({ kind: 'none' }, new Date()),
+  };
+
+  it('sends only what differs from the to-do as the row opened', () => {
+    expect(editChange(opened, { ...opened }, undefined, { kind: 'none' }, true)).toEqual({
+      change: {},
+      titleKept: false,
+    });
+    expect(
+      editChange(opened, { ...opened, title: ' Call Ben ' }, undefined, { kind: 'none' }, true),
+    ).toEqual({ change: { summary: 'Call Ben' }, titleKept: false });
+    // Notes a list does not keep are never sent; cleared ones go as null.
+    expect(
+      editChange(opened, { ...opened, notes: '' }, undefined, { kind: 'none' }, false),
+    ).toEqual({
+      change: {},
+      titleKept: false,
+    });
+    expect(
+      editChange(opened, { ...opened, notes: ' ' }, undefined, { kind: 'none' }, true),
+    ).toEqual({
+      change: { description: null },
+      titleKept: false,
+    });
+  });
+
+  it('keeps a cleared title and a due the list cannot keep as they were', () => {
+    expect(
+      editChange(opened, { ...opened, title: '', notes: 'Bathroom' }, null, { kind: 'none' }, true),
+    ).toEqual({ change: { description: 'Bathroom' }, titleKept: true });
+  });
+
+  it('reads a key’s press as the title’s end', () => {
+    expect(pressedPart(new MouseEvent('click', { detail: 0 }), true)).toEqual({ kind: 'end' });
+    expect(pressedPart(undefined, true)).toEqual({ kind: 'end' });
+  });
+});

@@ -134,6 +134,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   48: ['559f3f6aac3dc460'],
   // The card's language file carries the group-source string (backlog item 735).
   49: ['02b7c5883dbe33de'],
+  // The language file carries the strings of editing a to-do in place (backlog item 755).
+  50: ['b734fe1d6e867b34'],
 };
 
 describe('the kit version', () => {

@@ -562,6 +562,13 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
   );
 }
 
+/** What a row edited in place hands its details: the fields it changed, as it holds them. */
+export interface ItemSeed {
+  readonly summary?: string;
+  readonly description?: string | null;
+  readonly due?: DueDraft;
+}
+
 /**
  * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
  * Delete, edited in place, Cancel and Save once something changed. Where the item can move (spec
@@ -575,6 +582,8 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
  * @param done - Told when it closes after a write, for focus to move as the row leaves
  * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
  *   (backlog item 460), so Save moves the to-do there once its lines are read
+ * @param seed - What a row edited in place held as its (i) was pressed (backlog item 755): the
+ *   details open on it, unsaved, so Save or Cancel decides
  * @returns The popover's session
  */
 export function itemSession(
@@ -583,6 +592,7 @@ export function itemSession(
   key: string,
   done?: (deleted: boolean) => void,
   moveTo?: string,
+  seed?: ItemSeed,
 ): TodoPopoverSession {
   const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
@@ -610,7 +620,7 @@ export function itemSession(
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
-  } = moveTo === undefined ? {} : { list: moveTo };
+  } = { ...seed, ...(moveTo !== undefined && { list: moveTo }) };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */

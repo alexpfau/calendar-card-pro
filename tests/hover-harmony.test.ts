@@ -215,7 +215,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // The add row's Add, filled with the primary, as a popover's Save.
       'todos | .todo-add-send:not([disabled]):hover | away from its text',
       'todos | .todo-add-send:not([disabled]):active | away from its text',
+      // An open row's Done is Clear's word, drawn by its rules (backlog item 755).
+      'todos | .todo-edit-done:not([disabled]):hover::before | wash',
       'todos | .todo-clear:not([disabled]):hover::before | wash',
+      'todos | .todo-edit-done:not([disabled]):active::before | wash',
       'todos | .todo-clear:not([disabled]):active::before | wash',
       // The add form's Event | To-do switch, a segment over its track as the view switcher's.
       "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover | wash",

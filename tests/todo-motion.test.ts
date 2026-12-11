@@ -435,11 +435,18 @@ describe('rows leave and arrive in place (backlog item 459)', () => {
     const shown = dialogs(card);
 
     // Space or Enter lands on the focused control wherever it is drawn; a pointer may have missed.
+    // A row there opens in place for editing (backlog item 755), and Escape closes it again.
     const mop = `[data-key="${CSS.escape(key('m1'))}"]`;
     await tap(card, `${mop} .todo-body`);
-    expect(shown).toEqual([]);
+    expect($(card, '.todo-edit-row')).toBeNull();
     await press(card, `${mop} .todo-body`);
-    expect(shown).toHaveLength(1);
+    expect($(card, `.todo-edit-row${mop}`)).not.toBeNull();
+    expect(shown).toEqual([]);
+    $(card, `${mop} .todo-add-field`)!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    expect($(card, '.todo-edit-row')).toBeNull();
 
     await tap(card, `${mop} input`);
     expect($<HTMLInputElement>(card, `${mop} input`)?.checked).toBe(false);

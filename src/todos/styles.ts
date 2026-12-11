@@ -73,6 +73,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-text-color)
       );
       --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+      /* The inline editor's rows, adding and editing alike (backlog item 755). */
+      --todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
       --todo-selected: color-mix(
         in srgb,
         var(--primary-color) 16%,
@@ -97,6 +99,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A list's name in its heading ink, and the Day Panel's title where a sidebar block's peek
        names its block in it (backlog item 559), mixed from the ring the panel's head passes on. */
     .todo-list-heading,
+    .todo-edit-done,
     .todo-clear,
     .day-panel-title {
       --todo-heading-ink: color-mix(
@@ -145,12 +148,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-panel,
       .todo-cal,
       .todo-list-heading,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-overdue-ink: var(--primary-text-color);
         --todo-error-ink: var(--primary-text-color);
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
+        --todo-editor-shade: rgba(127, 127, 127, 0.12);
         --todo-selected: rgba(127, 127, 127, 0.16);
         --todo-current: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
@@ -183,6 +188,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
       }
       .todo-list-heading,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-heading-ink: color-mix(
@@ -218,6 +224,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
       .todo-list-heading,
+      .todo-edit-done,
       .todo-clear,
       .day-panel-title {
         --todo-heading-ink: oklab(
@@ -1550,6 +1557,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        line's size and ink, the writer's own line breaks kept, eight lines at most, the eighth
        ending in an ellipsis where they run on. A word or an address too long for the row breaks
        rather than widening it. */
+    /* On All's list cards, a line or two, each cut to one line (backlog item 755). */
+    .todo-notes.todo-note-lines {
+      display: block;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+    }
+
+    .todo-note-line {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
     .todo-notes {
       display: -webkit-box;
       overflow: hidden;
@@ -1566,6 +1587,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-error,
     .todo-danger {
       color: var(--todo-error-ink);
+    }
+
+    /* An edit on its way, which has not failed (backlog item 755). */
+    .todo-line-status.todo-line-quiet {
+      color: var(--secondary-text-color);
     }
 
     /* A row's title takes the completed ink over the ring's pop, and leaves it as fast. */
@@ -1804,14 +1830,38 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 12px;
     }
 
+    /* An open row, adding or editing, is a soft shade with no border (backlog item 755): it
+       marks where the row ends on a list with no lines between its rows. A focus ring is drawn on
+       each control a key reaches, never around the row. */
     .todo-add-row.open {
       margin-block-end: 6px;
-      background: var(--todo-tint);
-      box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127, 127, 127, 0.3));
+      background: var(--todo-editor-shade);
     }
 
-    .todo-add-row.open:focus-within {
-      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
+    /* The notes sit right under the title, as they do at rest: the title gives up the room under
+       its first line, and the ring and the (i), which keep their 44 px, reach into the notes'. */
+    .todo-add-row.open.has-notes > .todo-add-field {
+      padding-block-end: 0;
+    }
+
+    .todo-add-row.open.has-notes > .todo-check,
+    .todo-add-row.open.has-notes > .todo-add-info {
+      margin-block-end: -12px;
+    }
+
+    /* A to-do's row open for editing: the ring its own checkbox, and on a touch screen Done at the
+       end of the date line, which the date and time buttons wrap before. */
+    .todo-edit-row {
+      margin-block: 2px 8px;
+    }
+
+    .todo-edit-row > .todo-add-controls {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+
+    .todo-edit-row > .todo-add-controls > .todo-add-pickers > .todo-meta {
+      align-self: center;
     }
 
     .todo-add-row > .todo-check {
@@ -1865,7 +1915,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-add-notes {
       grid-column: 2 / -1;
       max-block-size: 8lh;
-      padding-block: 0 6px;
+      padding-block: 0 8px;
       padding-inline-end: 12px;
       font-size: var(--calendar-card-font-size-time, 0.9em);
       line-height: 1.45;
@@ -2290,7 +2340,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Clear: a word in the accent's ink, as a list's heading is inked from its color, with a pill
-       of its own on hover and press, and 44px tall where a finger presses it. */
+       of its own on hover and press, and 44px tall where a finger presses it. An open row's Done
+       is the same word, font and ink and all, by these very rules (backlog item 755). */
+    .todo-edit-done,
     .todo-clear {
       --calendar-card-todo-ring: var(--primary-color);
       position: relative;
@@ -2309,6 +2361,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-tap-highlight-color: transparent;
     }
 
+    .todo-edit-done::before,
     .todo-clear::before {
       content: '';
       position: absolute;
@@ -2326,19 +2379,23 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @media (hover: hover) {
+      .todo-edit-done:not([disabled]):hover::before,
       .todo-clear:not([disabled]):hover::before {
         background: var(--todo-row-wash-hover);
       }
     }
 
+    .todo-edit-done:not([disabled]):active::before,
     .todo-clear:not([disabled]):active::before {
       background: var(--todo-row-wash-pressed);
     }
 
+    .todo-edit-done:focus-visible,
     .todo-clear:focus-visible {
       outline: none;
     }
 
+    .todo-edit-done:focus-visible::before,
     .todo-clear:focus-visible::before {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
@@ -5362,6 +5419,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route:active::before,
       .todo-card-head button.todo-route:active::before,
       .todo-fold:active::before,
+      .todo-edit-done:not([disabled]):active::before,
       .todo-clear:not([disabled]):active::before {
         outline: 1px solid Highlight;
       }
@@ -5533,6 +5591,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-mark-overdue,
     .todo-add-mode,
     .todo-row::before,
+    .todo-edit-done::before,
     .todo-clear::before,
     .todo-sb-head button.todo-route::before,
     .todo-card-head button.todo-route::before,
@@ -5569,6 +5628,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-mark-overdue:hover,
       .todo-add-mode:hover,
       .todo-row:hover::before,
+      .todo-edit-done:hover::before,
       .todo-clear:hover::before,
       .todo-sb-head button.todo-route:hover::before,
       .todo-card-head button.todo-route:hover::before,
@@ -5601,6 +5661,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-mark-overdue:active,
     .todo-add-mode:active,
     .todo-row:active::before,
+    .todo-edit-done:active::before,
     .todo-clear:active::before,
     .todo-sb-head button.todo-route:active::before,
     .todo-card-head button.todo-route:active::before,
@@ -5644,6 +5705,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         .todo-fold:hover:not(:focus-visible),
         .todo-sb-head .todo-add-to:hover:not(:focus-visible),
         .todo-card-head .todo-add-to:hover:not(:focus-visible),
+        .todo-edit-done:hover:not(:focus-visible),
         .todo-clear:hover:not(:focus-visible) {
           outline: 1px dashed Highlight;
           outline-offset: -1px;
@@ -5682,6 +5744,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-fold:active:not(:focus-visible),
       .todo-sb-head .todo-add-to:active:not(:focus-visible),
       .todo-card-head .todo-add-to:active:not(:focus-visible),
+      .todo-edit-done:active:not(:focus-visible),
       .todo-clear:active:not(:focus-visible) {
         outline: 3px double Highlight;
         outline-offset: -3px;

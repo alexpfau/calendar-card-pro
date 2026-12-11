@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 49;
+export const KIT_VERSION = 50;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already

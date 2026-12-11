@@ -931,12 +931,13 @@ describe('a pointer', () => {
     dust.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
     await settle([card]);
     expect(dialogs).toEqual([]);
+    expect($(card, '.todo-edit-row')).toBeNull();
     expect(moves(at)).toEqual([]);
-    // The next click is the row's own again.
+    // The next click is the row's own again: it opens the row in place (backlog item 755).
     await vi.advanceTimersByTimeAsync(0);
     dust.click();
     await settle([card]);
-    expect(dialogs).toHaveLength(1);
+    expect($(card, '.todo-edit-row')).not.toBeNull();
   });
 
   it('drags no row of Completed, one reopened there and kept in its place included', async () => {

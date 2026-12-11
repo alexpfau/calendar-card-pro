@@ -1,4 +1,8 @@
 /**
+ * The To-dos view's inline editor, one for adding and editing (backlog item 755). Its rows look
+ * alike: a soft shade with rounded corners, the title, the notes under it, the date and time
+ * buttons and the (i) at the title's end.
+ *
  * A list's add row in the To-dos view (spec §7.6, backlog items 502 and 543): a field that opens
  * into a small inline form while it has focus or holds a draft. Under the title, which wraps and
  * grows as the notes do, it offers what the list keeps and nothing else: a Notes line (bit 64), and
@@ -17,12 +21,24 @@
  * survives switching list, destination or layout, and the card leaving the page and coming back;
  * the overlay's card, which writes into its opener's, hands its drafts back to the card when it
  * closes (backlog item 543).
+ *
+ * A to-do's row opens in place for editing (backlog item 755), one row at a time, its ring its
+ * own checkbox and its fields the to-do's: the title, the notes where the view draws them, and the
+ * date and time buttons with the add row's menus. Leaving it saves: a press elsewhere, once that
+ * press has ended so nothing moves under it, focus leaving, Return in the title, Ctrl or Cmd+Return,
+ * Done on a touch screen, opening another row, switching destination, and the view going away.
+ * Escape steps back and then discards. Only what differs from the to-do as the row opened is
+ * written, in one `update_item`; a cleared title keeps the title it had. The (i) hands what the row
+ * holds to the details, unsaved. Once closed, the row says how the write went: Saving… past
+ * {@link SAVING_SHOW_MS}, Not saved with the reason, which a press opens again on, or Not confirmed
+ * yet until the list next changes.
  */
 
 import type { TemplateResult } from 'lit';
 
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
+import { type EditValues, editChange, pressedPart } from './edit';
 import {
   ICON_CHECK,
   ICON_CLOCK,
@@ -32,12 +48,13 @@ import {
   ICON_INFO,
   ICON_MENU,
 } from './icons';
-import type { ListModel } from './model';
+import type { ListModel, RowModel } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
-import type { AddOperation } from './ops';
+import type { AddOperation, Operation } from './ops';
 import {
   type AddSeed,
   type DueDraft,
+  type ItemSeed,
   dateValue,
   draftOf,
   dueFrom,
@@ -60,7 +77,7 @@ import {
   timeText,
   weekdayDay,
 } from './text';
-import { addData } from './writes';
+import { addData, editWrite } from './writes';
 import type { MenuParts } from '../rendering/menu';
 
 /** A send from an add row, drawn under its field until it lands (spec §3.5). */
@@ -118,6 +135,59 @@ interface RowState {
   /** Whether the last draw drew it open; undefined before its first. */
   drawn?: boolean;
 }
+
+/** A to-do's row open for editing in place (backlog item 755). */
+interface Edit {
+  readonly listId: string;
+  /** The row's key. */
+  readonly key: string;
+  readonly uid: string;
+  /** The to-do as the row opened: only what differs from it is written. */
+  readonly opened: EditValues;
+  readonly openedDue: Due;
+  draft: Draft;
+}
+
+/** An edit sent from a row that has closed, until it settles or the list next changes. */
+interface Sent {
+  state: 'sending' | 'failed' | 'uncertain';
+  readonly since: number;
+  /** What the row held, which a press on a refused one opens it on again. */
+  readonly values: Draft;
+  /** What the row shows in the to-do's place while the write is out. */
+  readonly shown: EditShown;
+  reason?: string;
+  uncertainAt?: number;
+}
+
+/** A to-do's values as a row shows them while an edit of it is sent. */
+export interface EditShown {
+  readonly summary: string;
+  readonly description: string | null;
+  readonly due: Due;
+}
+
+/** How an edit sent from a row stands, for the row to say once it closed. */
+export interface EditStatus {
+  /** Its words, or empty while a send is young enough to say nothing. */
+  readonly text: string;
+  readonly error: boolean;
+  /** What the row shows in place of the to-do's own values, while the write is out. */
+  readonly shown?: EditShown;
+}
+
+/** What the view hands an open row. */
+export interface EditRowOptions {
+  /** A press on its ring: the view's check-off, which the row saves before. */
+  readonly press: (ev: MouseEvent) => void;
+  /** Whether the view draws the to-do's notes, and the row its notes field. */
+  readonly notes: boolean;
+  /** The line under the title at rest, drawn where the list keeps no dates. */
+  readonly meta: TemplateResult | string;
+}
+
+/** How long a send goes unsaid before its row says Saving…, in ms. */
+export const SAVING_SHOW_MS = 600;
 
 /** Where a view draws an add row, for a view that draws more than one for a list. */
 export interface AddRowPlace {
@@ -287,6 +357,13 @@ export interface AddRowParts {
   readonly session: Session;
   /** Opens the add form, seeded, beside a control; `added` is told once Home Assistant took it. */
   readonly openAdd: (seed: AddSeed, anchor: Element, added: (add: AddOperation) => void) => void;
+  /** Opens a to-do's details on what its open row changed, unsaved, once the view drew it closed. */
+  readonly openDetails?: (row: RowModel, seed: ItemSeed) => void;
+  /**
+   * A row is about to be drawn open or closed for editing, a new element in its place: the view's
+   * rows play nothing for that draw, which is the row's own glide rather than a row leaving.
+   */
+  readonly swapping?: () => void;
   /** How many changes of the lists the view has seen, which a row left uncertain waits past. */
   readonly changes: () => number;
 }
@@ -309,6 +386,21 @@ export interface AddRows {
   prune(changes: number): void;
   /** Sizes the rows' fields to their words, where the browser cannot (`grow`). */
   updated(): void;
+  /** A to-do's row open for editing, or undefined where it is not the one open. */
+  edit(list: ListModel, row: RowModel, options: EditRowOptions): TemplateResult | undefined;
+  /**
+   * Opens a to-do's row for editing, the caret where the press was: in the title or the notes, the
+   * date menu for the due line, the title's end otherwise. The row open before is saved first.
+   */
+  openEdit(list: ListModel, row: RowModel, ev: MouseEvent | undefined, notes: boolean): void;
+  /** Whether a to-do's row is open for editing. */
+  editing(): boolean;
+  /** Saves the row open for editing and closes it, focus left where it is. */
+  commitEdit(): void;
+  /** How an edit sent from a to-do's row stands, by the row's key. */
+  editStatus(key: string): EditStatus | undefined;
+  /** Whether a press on a to-do's row opens it on an edit that was refused. */
+  refused(key: string): boolean;
   /** Stops drawing again for the card's other views. */
   dispose(): void;
 }
@@ -330,6 +422,25 @@ export function createAddRows(parts: AddRowParts): AddRows {
   /** Each section's row as last drawn, which a send reads its draft against. */
   const sectionPlaces = new Map<string, SectionPlace>();
   const pending = new Map<string, Pending[]>();
+  /** The to-do rows open for editing, by row key (`editKey`); one at a time. */
+  const edits = new Map<string, Edit>();
+  /** The row open for editing, if one is. */
+  let openKey: string | undefined;
+  /** Edits sent from rows that closed, by the to-do's row key. */
+  const sent = new Map<string, Sent>();
+  const savingTimers = new Set<ReturnType<typeof setTimeout>>();
+  /**
+   * To-dos whose ring was pressed on their open row as its edit was sent: checked off once the edit
+   * is confirmed, by their row's own ring, since the write holds the to-do until then.
+   */
+  const checkAfter = new Set<string>();
+  /** Where a to-do's row stood before it opened or closed for editing, by its key: its glide. */
+  const editGlides = new Map<string, { readonly height: number; readonly margin: string }>();
+  /**
+   * Presses under way outside the row open for editing: it is saved and closed once the last has
+   * ended, so a row it would shrink never moves out from under the press.
+   */
+  let outside = 0;
   /** Where a row opening or closing in this draw stood before it, its glide's start. */
   const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
   /** The glide each row plays, which a later one replaces. */
@@ -378,6 +489,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     return kept;
   };
   const draftOfRow = (rowKey: string): Draft =>
+    edits.get(rowKey)?.draft ??
     book().drafts.get(rowKey) ?? { title: '', notes: '', due: seedOf(rowKey) };
   const stateOf = (rowKey: string): RowState => {
     let state = states.get(rowKey);
@@ -405,6 +517,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param change - What changes
    */
   const write = (rowKey: string, change: Partial<Draft>) => {
+    const edit = edits.get(rowKey);
+    if (edit) {
+      edit.draft = { ...edit.draft, ...change };
+      host.requestUpdate();
+      return;
+    }
     let next: Draft = { ...draftOfRow(rowKey), ...change };
     const begunOn = sectionLists.get(rowKey);
     if (begunOn && !next.listId) next = { ...next, listId: begunOn };
@@ -510,18 +628,24 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param selector - The part
    * @param picker - Whether to open the field's picker too, where the browser offers one
    * @param quiet - Whether the row stays closed as focus lands, as after Escape or Cancel
+   * @param at - Where the caret goes in a text field; its end where omitted
    */
   const focusLater = (
     rowKey: string,
     selector = '.todo-add-field',
     picker = false,
     quiet = false,
+    at?: number,
   ) => {
     void Promise.resolve().then(() => {
       const target = rowOf(rowKey)?.querySelector<HTMLInputElement>(selector);
       quietFocus = quiet;
       target?.focus();
       quietFocus = false;
+      if (at !== undefined && target instanceof HTMLTextAreaElement) {
+        const caret = Math.min(at, target.value.length);
+        target.setSelectionRange(caret, caret);
+      }
       if (!picker) return;
       try {
         target?.showPicker?.();
@@ -760,13 +884,29 @@ export function createAddRows(parts: AddRowParts): AddRows {
    */
   const rowKeys = (list: ListModel, rowKey: string, ev: KeyboardEvent) => {
     if ((ev.target as Element).closest?.('dialog')) return;
+    const edit = edits.get(rowKey);
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing) {
       ev.preventDefault();
-      send(list, rowKey, 'key');
+      if (edit) commitEdit('key');
+      else send(list, rowKey, 'key');
       return;
     }
     if (ev.key !== 'Escape') return;
     const state = stateOf(rowKey);
+    if (edit) {
+      // A native picker first, then the whole edit, which is let go.
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (state.picking) {
+        state.picking = undefined;
+        host.requestUpdate();
+        focusLater(rowKey);
+        return;
+      }
+      closeEdit(rowKey);
+      focusBody(edit.key);
+      return;
+    }
     let closed = false;
     if (state.picking) {
       state.picking = undefined;
@@ -829,6 +969,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param state - How it is drawn
    */
   const leave = (row: HTMLElement, state: RowState) => {
+    const rowKey = row.dataset.row;
+    if (rowKey !== undefined && edits.has(rowKey)) {
+      if (pressing > 0 || outside > 0) return;
+      if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
+      if (row.querySelector('dialog[open]')) return;
+      if (openKey === rowKey) commitEdit('leave');
+      return;
+    }
     if (pressing > 0 || !state.open) return;
     if (row.contains((row.getRootNode() as ShadowRoot).activeElement)) return;
     // A menu of the row's own is open, whatever focus says.
@@ -1655,6 +1803,433 @@ export function createAddRows(parts: AddRowParts): AddRows {
       </div>`;
   };
 
+  //---------------------------------------------------------------------------
+  // EDITING IN PLACE (backlog item 755)
+  //---------------------------------------------------------------------------
+
+  /** An open row's key, apart from every add row's: a list's id or a Today section's. */
+  const editKey = (key: string) => `edit\n${key}`;
+
+  /** A to-do's row in this view as last drawn, open or not, never a copy playing its way out. */
+  const rowByKey = (key: string) =>
+    [...(host.root()?.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? [])].find(
+      (element) => !leaving(element),
+    ) ?? null;
+
+  /** Puts focus on a to-do's row once the card drew it closed. */
+  const focusBody = (key: string) => {
+    void Promise.resolve().then(() =>
+      rowByKey(key)?.querySelector<HTMLElement>('.todo-body')?.focus(),
+    );
+  };
+
+  /** Notes where a to-do's row glides from, as it opens or closes. */
+  const noteGlide = (key: string) => {
+    if (host.inert() || !motionAllowed()) return;
+    const element = rowByKey(key);
+    if (!element) return;
+    editGlides.set(key, {
+      height: element.getBoundingClientRect().height,
+      margin: getComputedStyle(element).marginBlockEnd,
+    });
+  };
+
+  /**
+   * A press that began outside the open row: the row is saved once the press has ended, after its
+   * click, so the press lands on what was under it (`followPress`).
+   *
+   * @param ev - The press
+   */
+  const pressOutside = (ev: PointerEvent) => {
+    if (!openKey) return;
+    const row = rowOf(openKey);
+    if (row && ev.composedPath().includes(row)) return;
+    outside += 1;
+    followPress(ev.pointerId, () => {
+      outside -= 1;
+      if (!openKey) return;
+      const open = rowOf(openKey);
+      if (open) leave(open, stateOf(openKey));
+      else commitEdit('leave');
+    });
+  };
+
+  /** Listens for presses outside while a row is open, and no longer once none is. */
+  const watchOutside = (on: boolean) => {
+    if (on) document.addEventListener('pointerdown', pressOutside, true);
+    else document.removeEventListener('pointerdown', pressOutside, true);
+  };
+
+  /**
+   * Closes a row open for editing, writing nothing: Escape, a save, or the (i).
+   *
+   * @param rowKey - The row
+   */
+  const closeEdit = (rowKey: string) => {
+    const edit = edits.get(rowKey);
+    if (!edit) return;
+    noteGlide(edit.key);
+    parts.swapping?.();
+    edits.delete(rowKey);
+    states.delete(rowKey);
+    if (openKey === rowKey) {
+      openKey = undefined;
+      watchOutside(false);
+    }
+    host.requestUpdate();
+  };
+
+  /**
+   * Opens a to-do's row for editing (`AddRows.openEdit`).
+   *
+   * @param list - Its list
+   * @param row - Its row
+   * @param ev - The press, or none for a key
+   * @param notes - Whether the view draws the to-do's notes
+   */
+  const openEdit = (list: ListModel, row: RowModel, ev: MouseEvent | undefined, notes: boolean) => {
+    const uid = row.item.uid;
+    if (host.inert() || !uid) return;
+    const rowKey = editKey(row.key);
+    if (openKey === rowKey) return;
+    // Read before anything draws: where the press was, in the row as it stands.
+    const part = pressedPart(ev, list.keeps.date);
+    commitEdit();
+    const opened: EditValues = {
+      title: row.item.summary,
+      notes: row.item.description ?? '',
+      due: draftOf(row.item.due, new Date()),
+    };
+    // A refused edit opens on what was sent, and says nothing more once it does.
+    const refusal = sent.get(row.key);
+    const draft = refusal?.state === 'failed' ? refusal.values : { ...opened };
+    if (refusal?.state === 'failed') sent.delete(row.key);
+    noteGlide(row.key);
+    parts.swapping?.();
+    edits.set(rowKey, {
+      listId: list.id,
+      key: row.key,
+      uid,
+      opened,
+      openedDue: row.item.due,
+      draft,
+    });
+    openKey = rowKey;
+    const state = stateOf(rowKey);
+    state.open = true;
+    watchOutside(true);
+    host.requestUpdate();
+    if (part.kind === 'title') {
+      focusLater(rowKey, '.todo-add-field', false, false, part.at);
+    } else if (part.kind === 'notes' && notes && list.keeps.notes) {
+      // The notes drawn at rest are the to-do's trimmed: the caret is counted in them.
+      const lead = opened.notes.indexOf(opened.notes.trim());
+      focusLater(rowKey, '.todo-add-notes', false, false, Math.max(lead, 0) + part.at);
+    } else if (part.kind === 'due') {
+      focusLater(rowKey, '.todo-picker[data-picker="date"]');
+      openLater(rowKey, 'date');
+    } else {
+      focusLater(rowKey, '.todo-add-field', false, false, opened.title.length);
+    }
+  };
+
+  /**
+   * Settles an edit sent from a row that closed.
+   *
+   * @param key - The to-do's row key
+   * @param entry - The send
+   * @param op - The write as it moved on
+   * @param title - The to-do's title, which an announcement names
+   */
+  const settleEdit = (key: string, entry: Sent, op: Operation, title: string) => {
+    if (sent.get(key) !== entry) return;
+    const s = session.strings();
+    switch (op.outcome) {
+      case 'confirmed':
+        sent.delete(key);
+        if (checkAfter.delete(key)) {
+          void Promise.resolve().then(() =>
+            rowByKey(key)?.querySelector<HTMLInputElement>('input.todo-ring')?.click(),
+          );
+        }
+        break;
+      case 'rejected':
+      case 'blocked':
+      case 'busy':
+      case 'canceled':
+        checkAfter.delete(key);
+        entry.state = 'failed';
+        entry.reason = reasonText(op.reason, s);
+        session.announce(`${title}: ${fill(s.saveFailed, { reason: entry.reason })}`);
+        break;
+      case 'unknown':
+      case 'unconfirmed':
+        checkAfter.delete(key);
+        entry.state = 'uncertain';
+        entry.uncertainAt = parts.changes() + 1;
+        session.announce(`${title}: ${s.notConfirmed}`);
+        break;
+      default:
+        return;
+    }
+    host.requestUpdate();
+  };
+
+  /**
+   * Saves the row open for editing and closes it (`AddRows.commitEdit`): only what differs from
+   * the to-do as it opened, in one `update_item`, unless the to-do left the list meanwhile.
+   *
+   * @param how - A key, which puts focus back on the row; a press or a leaving, which leave it
+   */
+  function commitEdit(how: 'key' | 'press' | 'leave' | 'quiet' = 'quiet'): void {
+    const rowKey = openKey;
+    const edit = rowKey === undefined ? undefined : edits.get(rowKey);
+    if (!rowKey || !edit) return;
+    const s = session.strings();
+    const list = session.model().lists.find((each) => each.id === edit.listId);
+    const row = list?.rows.find((each) => each.key === edit.key);
+    const state = stateOf(rowKey);
+    state.pressingAdd = undefined;
+    state.leave = undefined;
+    if (list) takeTyped(list, rowKey);
+    const draft = edit.draft;
+    closeEdit(rowKey);
+    if (how === 'key') focusBody(edit.key);
+    if (!list || !row || row.item.uid !== edit.uid) {
+      session.announce(`${edit.opened.title}: ${s.itemGone}`);
+      return;
+    }
+    const dueEdited = !sameDraft(draft.due, edit.opened.due);
+    const due = dueEdited ? dueFrom(draft.due, list) : undefined;
+    const { change, titleKept } = editChange(
+      edit.opened,
+      draft,
+      due,
+      edit.openedDue,
+      list.keeps.notes,
+    );
+    if (titleKept) session.announce(fill(s.titleKept, { title: edit.opened.title }));
+    const ops = session.consumer.ops;
+    if (!Object.keys(change).length || !ops) return;
+    const entry: Sent = {
+      state: 'sending',
+      since: Date.now(),
+      values: draft,
+      shown: {
+        summary: change.summary ?? row.item.summary,
+        description: change.description !== undefined ? change.description : row.item.description,
+        due: change.due ?? row.item.due,
+      },
+    };
+    sent.set(row.key, entry);
+    const timer = setTimeout(() => {
+      savingTimers.delete(timer);
+      if (sent.get(row.key) === entry) host.requestUpdate();
+    }, SAVING_SHOW_MS);
+    savingTimers.add(timer);
+    ops.start({
+      ...editWrite(list.id, edit.uid, change, list.mask, session.gate(list.id, 'allow_edit')),
+      onChange: (op) => settleEdit(row.key, entry, op, change.summary ?? row.item.summary),
+    });
+  }
+
+  /**
+   * Hands what an open row changed to the to-do's details, unsaved, and closes the row.
+   *
+   * @param list - The list
+   * @param row - The row
+   * @param rowKey - The open row
+   */
+  const carry = (list: ListModel, row: RowModel, rowKey: string) => {
+    const edit = edits.get(rowKey);
+    if (!edit) return;
+    takeTyped(list, rowKey);
+    const draft = edit.draft;
+    const title = draft.title.trim();
+    const seed: { -readonly [K in keyof ItemSeed]: ItemSeed[K] } = {};
+    if (title && title !== edit.opened.title.trim()) seed.summary = title;
+    if (list.keeps.notes && draft.notes.trim() !== edit.opened.notes.trim()) {
+      seed.description = draft.notes.trim() || null;
+    }
+    if (!sameDraft(draft.due, edit.opened.due)) seed.due = draft.due;
+    closeEdit(rowKey);
+    parts.openDetails?.(row, seed);
+  };
+
+  /** Whether a touch screen's Done is drawn: where the pointer is coarse. */
+  const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+  /** A to-do's row open for editing (`AddRows.edit`). */
+  const drawEdit = (
+    list: ListModel,
+    row: RowModel,
+    options: EditRowOptions,
+  ): TemplateResult | undefined => {
+    const rowKey = editKey(row.key);
+    const edit = edits.get(rowKey);
+    if (!edit || openKey !== rowKey) return undefined;
+    const s = session.strings();
+    const draft = edit.draft;
+    const state = stateOf(rowKey);
+    const notes = options.notes && list.keeps.notes;
+    const done = coarse();
+    const more = s.moreOptions;
+    const classes = ['todo-add-row', 'open', 'todo-edit-row', notes && 'has-notes'];
+    return html`<div
+      class=${classes.filter(Boolean).join(' ')}
+      data-row=${rowKey}
+      data-key=${row.key}
+      role="group"
+      aria-label=${session.inDirection(
+        `${session.ha('ui.components.todo.item.edit', 'Edit item')}, ${edit.opened.title}`,
+      )}
+      style="--calendar-card-todo-ring:${list.ring}"
+      @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
+      @pointerdown=${(ev: PointerEvent) => {
+        const element = ev.currentTarget as HTMLElement;
+        pressing += 1;
+        followPress(ev.pointerId, () => {
+          pressing -= 1;
+          leave(element, state);
+        });
+      }}
+      @focusout=${(ev: FocusEvent) => {
+        const element = ev.currentTarget as HTMLElement;
+        const next = ev.relatedTarget as Node | null;
+        if (next && element.contains(next)) return;
+        if ((ev.target as Element).closest?.('dialog')) return;
+        void Promise.resolve().then(() => leave(element, state));
+      }}
+    >
+      <label class="todo-check"
+        ><input
+          type="checkbox"
+          class="todo-ring"
+          .checked=${row.done}
+          aria-label=${row.item.summary}
+          @click=${(ev: MouseEvent) => {
+            commitEdit();
+            // An edit on its way holds the to-do: it is checked off once the edit is confirmed.
+            if (sent.get(row.key)?.state === 'sending') {
+              ev.preventDefault();
+              checkAfter.add(row.key);
+              return;
+            }
+            options.press(ev);
+          }}
+      /></label>
+      <textarea
+        class="todo-add-field"
+        rows="1"
+        enterkeyhint="done"
+        dir="auto"
+        .value=${draft.title}
+        aria-label=${s.todo}
+        @input=${(ev: Event) => write(rowKey, { title: oneLine(ev.target as HTMLTextAreaElement) })}
+        @keydown=${(ev: KeyboardEvent) => {
+          if (ev.key !== 'Enter' || isComposing(ev) || ev.ctrlKey || ev.metaKey) return;
+          ev.preventDefault();
+          commitEdit('key');
+        }}
+      ></textarea>
+      ${
+        notes
+          ? html`<textarea
+              class="todo-add-notes"
+              rows="1"
+              dir=${draft.notes ? 'auto' : nothing}
+              enterkeyhint="enter"
+              .value=${draft.notes}
+              placeholder=${s.notes}
+              aria-label=${s.notes}
+              @input=${(ev: Event) => {
+                const box = ev.target as HTMLTextAreaElement;
+                grow(box);
+                write(rowKey, { notes: box.value });
+              }}
+            ></textarea>`
+          : nothing
+      }
+      ${
+        list.keeps.date || done || options.meta
+          ? html`<div class="todo-add-controls">
+              <div class="todo-add-pickers">
+                ${
+                  list.keeps.date
+                    ? pickers(list, rowKey, draft, state)
+                    : options.meta
+                      ? html`<span class="todo-meta">${options.meta}</span>`
+                      : nothing
+                }
+              </div>
+              ${
+                done
+                  ? html`<div class="todo-add-actions">
+                      <button
+                        type="button"
+                        class="todo-edit-done"
+                        @pointerdown=${(ev: PointerEvent) => {
+                          if (state.picking !== undefined) followAddPress(rowKey, ev.pointerId);
+                        }}
+                        @click=${(ev: MouseEvent) => commitEdit(ev.detail === 0 ? 'key' : 'press')}
+                      >
+                        ${s.done}
+                      </button>
+                    </div>`
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+      <button
+        type="button"
+        class="todo-add-info"
+        aria-label=${more}
+        title=${more}
+        @click=${() => carry(list, row, rowKey)}
+      >
+        ${svg(ICON_INFO)}
+      </button>
+      ${list.keeps.date ? dateMenu(list, rowKey, draft) : nothing}
+      ${list.keeps.date && list.keeps.time && draft.due.on ? timeMenu(list, rowKey, draft) : nothing}
+    </div>`;
+  };
+
+  /**
+   * Plays a row's room from where it stood to where it stands, as it opens or closes.
+   *
+   * @param row - The row
+   * @param from - Where it stood
+   */
+  const glide = (row: HTMLElement, from: { readonly height: number; readonly margin: string }) => {
+    glides.get(row)?.cancel();
+    const height = row.getBoundingClientRect().height;
+    const margin = getComputedStyle(row).marginBlockEnd;
+    if (Math.abs(height - from.height) < 1 && margin === from.margin) return;
+    // Laid out as it ends, its tracks at their full size rather than squeezed into the height of
+    // the moment, and clipped by its overflow.
+    const frame = (at: number, end: string): Keyframe => ({
+      height: `${at}px`,
+      marginBlockEnd: end,
+      minHeight: '0px',
+      boxSizing: 'border-box',
+      overflow: 'hidden',
+      gridAutoRows: 'max-content',
+      alignContent: 'start',
+    });
+    const played = row.animate([frame(from.height, from.margin), frame(height, margin)], {
+      duration: GLIDE_MS,
+      easing: GLIDE_EASING,
+    });
+    glides.set(row, played);
+    played.finished.then(
+      () => {
+        if (glides.get(row) === played) glides.delete(row);
+      },
+      () => undefined,
+    );
+  };
+
   const render = (list: ListModel, place: AddRowPlace = {}): TemplateResult =>
     draw(list, place.key ?? list.id, place.due);
 
@@ -1682,6 +2257,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
       return !!row?.contains((row.getRootNode() as ShadowRoot).activeElement);
     },
     prune(changes: number) {
+      for (const [key, entry] of sent) {
+        if (entry.uncertainAt !== undefined && entry.uncertainAt < changes) sent.delete(key);
+      }
       for (const [rowKey, rows] of pending) {
         const left = rows.filter(
           (row) => row.uncertainAt === undefined || row.uncertainAt >= changes,
@@ -1697,37 +2275,39 @@ export function createAddRows(parts: AddRowParts): AddRows {
       for (const [rowKey, from] of glideFrom) {
         glideFrom.delete(rowKey);
         const row = rowOf(rowKey);
-        if (!row) continue;
-        glides.get(row)?.cancel();
-        const height = row.getBoundingClientRect().height;
-        const margin = getComputedStyle(row).marginBlockEnd;
-        if (Math.abs(height - from.height) < 1 && margin === from.margin) continue;
-        // Laid out as it ends, its tracks at their full size rather than squeezed into the height
-        // of the moment, and clipped by its overflow, which leaves its outline, an inset shadow,
-        // drawn.
-        const frame = (at: number, end: string): Keyframe => ({
-          height: `${at}px`,
-          marginBlockEnd: end,
-          minHeight: '0px',
-          boxSizing: 'border-box',
-          overflow: 'hidden',
-          gridAutoRows: 'max-content',
-          alignContent: 'start',
-        });
-        const glide = row.animate([frame(from.height, from.margin), frame(height, margin)], {
-          duration: GLIDE_MS,
-          easing: GLIDE_EASING,
-        });
-        glides.set(row, glide);
-        glide.finished.then(
-          () => {
-            if (glides.get(row) === glide) glides.delete(row);
-          },
-          () => undefined,
-        );
+        if (row) glide(row, from);
+      }
+      for (const [key, from] of editGlides) {
+        editGlides.delete(key);
+        const row = rowByKey(key);
+        if (row) glide(row, from);
       }
     },
+    edit: drawEdit,
+    openEdit,
+    editing: () => openKey !== undefined,
+    commitEdit: () => commitEdit(),
+    editStatus(key) {
+      const entry = sent.get(key);
+      if (!entry) return undefined;
+      const s = session.strings();
+      if (entry.state === 'failed') {
+        return { text: fill(s.saveFailed, { reason: entry.reason ?? '' }), error: true };
+      }
+      if (entry.state === 'uncertain') return { text: s.notConfirmed, error: true };
+      return {
+        text: Date.now() - entry.since >= SAVING_SHOW_MS ? s.saving : '',
+        error: false,
+        shown: entry.shown,
+      };
+    },
+    refused: (key) => sent.get(key)?.state === 'failed',
     dispose() {
+      // The view going away saves the row open in it, as leaving it does.
+      commitEdit();
+      watchOutside(false);
+      for (const timer of savingTimers) clearTimeout(timer);
+      savingTimers.clear();
       clearTimeout(typingTimer);
       const own = redraws.get(cardId);
       own?.delete(redraw);

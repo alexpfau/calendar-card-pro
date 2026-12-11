@@ -641,7 +641,8 @@ view: todos
   from earlier days first under **Overdue**, **All** each list as a card of its next to-dos, and
   **Completed** what was checked off, newest first. A list under **My Lists** opens on its own, with
   [a field at the top](#adding-from-a-list) to add to it.
-- A to-do's [notes](#notes-under-the-title) show under its title, everywhere but All.
+- A to-do's [notes](#notes-under-the-title) show under its title, and on All in a line or two.
+- Press a to-do to [edit it where it is](#editing-in-place), and its **ⓘ** for its details.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
   and **+N more** opens the list for the rest. Where the card has a height of its own, such as a
   `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
@@ -788,10 +789,11 @@ todos:
 | -------------------- | ------- | ------- | --------------------------------------------------------------- |
 | `todos → show_notes` | boolean | `true`  | Whether a to-do's notes show under its title, up to eight lines |
 
-- Notes longer than eight lines end in **…** on the eighth. Press the to-do to read them whole in its
-  details, where links work.
-- They show on Today, Scheduled, Completed and each list's own page. The sidebar, All's list cards
-  and calendar days keep to one line per to-do, so they fit as many as they do now.
+- Notes longer than eight lines end in **…** on the eighth. Press the to-do to read them whole as
+  you [edit it](#editing-in-place), or its **ⓘ** to read them in its details, where links work.
+- They show on Today, Scheduled, Completed and each list's own page. All's list cards show their
+  first two lines, each cut to one line, and **…** where more follow. The sidebar and calendar days
+  keep to one line per to-do, so they fit as many as they do now.
 - On a shared wall tablet, `show_notes: false` keeps notes in each to-do's details, out of view.
 
 ### Adding From a List
@@ -832,8 +834,33 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
   language when no country is set, so it is Friday and Saturday in Israel and Sunday alone in
   India. The card's `language` only words the date.
 - The **ⓘ** at the end of the title opens the full form with everything typed, for another list.
-- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details as a
-  press on the to-do does. On a touch screen, press the to-do.
+- With a mouse, an **ⓘ** also shows at the end of a to-do you point at, and opens its details. On a
+  touch screen, press the to-do, then the **ⓘ** of the row it opens.
+
+### Editing in Place
+
+Press a to-do in the To-dos view to edit it where it is, as you add one: its title, its notes and
+its date and time, with no form to open and nothing to save. The row opens with the cursor where you
+pressed, in the title or the notes, and the date's menu opens when you press its date.
+
+- Leaving the row saves what you changed: press anywhere else, another to-do, **Return** in the
+  title or **Ctrl+Return** (**⌘+Return** on a Mac) anywhere, or switch to another list. On a touch
+  screen, **Done** at the end of the date line saves too. **Return** in the notes starts a new line.
+- **Escape** throws away what you changed and closes the row.
+- The row offers what the list keeps, as the [add row](#adding-from-a-list) does: a shopping list
+  that keeps titles alone opens its title alone.
+- A title left empty is not saved: the to-do keeps its title, and the rest of what you changed is
+  saved. The card tells a screen reader so.
+- The **ⓘ** at the end of the title opens the to-do's details with what you changed, still unsaved,
+  to move it to another list or delete it. **Save** or **Cancel** there decides.
+- Pressing the circle of a row you changed saves first, then checks the to-do off once the change
+  is saved.
+- The row shows what you changed at once. **Saving…** shows under it when Home Assistant takes a
+  moment, and **Not saved** with the reason where it refused; press the to-do to try again with what
+  you typed.
+- Completed to-dos, a [read-only list's](#what-each-list-can-do) and those on a
+  [locked card](#locking-a-wall-tablet) open their details instead. The sidebar and the calendar's
+  days open details, as they always have.
 
 ### Without a To-dos View
 
@@ -952,7 +979,8 @@ Press a to-do's circle to check it off, and press it again within 3 seconds to t
 only then is it sent to Home Assistant. A completed to-do has a check inside its circle; an overdue
 mark is a bullseye. A checked to-do stays where it is until the list has been
 left alone for 5 seconds, then moves to Completed. Press a to-do's title for its details, to
-rename it, give it notes or a due date, check it off or reopen it, or delete it.
+rename it, give it notes or a due date, check it off or reopen it, or delete it. In the To-dos view,
+a press [edits it in place](#editing-in-place), and its **ⓘ** opens its details.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
@@ -1060,11 +1088,11 @@ todo_lists:
 | The list takes                | What the card offers                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
 | New items                     | **+**, a list's add row and the add form; a list that takes new items but no changes says **Add only** |
-| Changes                       | The circle, and renaming in a to-do's details                                                          |
+| Changes                       | The circle, [editing in place](#editing-in-place), and renaming in a to-do's details                   |
 | Deleting                      | **Delete** in a to-do's details, and **Clear** for completed to-dos                                    |
 | Reordering                    | [Dragging](#drag-drop) a to-do among the list's to-dos without a due date                              |
 | Due dates, or dates and times | A due date in the add row, the add form and the details, and a time where the list keeps one           |
-| Notes                         | **Notes** in the add row, the add form and the details                                                 |
+| Notes                         | **Notes** in the add row, a row edited in place, the add form and the details                          |
 
 - A list that takes none of them shows its to-dos read only, with a thinner circle and **Read
   only** beside its name.
