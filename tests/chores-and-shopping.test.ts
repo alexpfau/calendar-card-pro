@@ -39,7 +39,7 @@ describe('the Chores & Shopping card behaves as its page describes', () => {
   });
 
   it(
-    'opens on All, a card per list in the page’s order, notes left to each list’s page',
+    'opens on All, a card per list in the page’s order, notes in a line or two',
     { timeout: 15_000 },
     async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -63,7 +63,10 @@ describe('the Chores & Shopping card behaves as its page describes', () => {
       );
       expect(requests).toEqual([]);
       expect(text(root.querySelector('.todo-tile.selected .todo-tile-name'))).toBe('All');
-      expect(root.querySelector('.todo-notes')).toBeNull();
+      // All's cards draw a to-do's notes in a line or two (backlog item 755).
+      expect(text(root.querySelector('.todo-board-card .todo-note-line'))).toBe(
+        'Whole grain, sliced',
+      );
 
       (root.querySelector('[data-at="list:todo.shopping"]') as HTMLElement).click();
       await vi.waitFor(

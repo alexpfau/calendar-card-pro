@@ -1012,7 +1012,7 @@ describe('the To-dos view', () => {
     const other = await mount(CHIPS_CARD, at, 1400);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     const select = () => root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
     const options = () => [...select().options].map((option) => option.value);
@@ -1615,7 +1615,7 @@ describe('a write keeps to the connection and the lock it started under', () => 
     const at = home();
     const card = await mount(LIST_CARD, at);
     await onList(card, CHORES);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Dust the bookshelves';
@@ -1634,7 +1634,7 @@ describe('a write keeps to the connection and the lock it started under', () => 
     const at = home();
     const card = await mount(LIST_CARD, at);
     await onList(card, CHORES);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     button(root, 'Delete')!.click();
     await settle([card]);
@@ -2117,7 +2117,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     expect(requests).toHaveLength(1);
     return { at, card, root: await popover(card, at) };
   }
@@ -2148,7 +2148,7 @@ describe('the to-do popover', () => {
     await settle([card]);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
     const root = await popover(card, at);
     const due = root.querySelector('.todo-due-summary')!;
     expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed.');
@@ -2247,7 +2247,7 @@ describe('the to-do popover', () => {
     ]);
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-rail [data-at="completed"]');
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
     const root = await popover(card, at);
     const done = root.querySelector('label.todo-done-row')!;
     expect(text(done)).toMatch(/^Completed .*19, 8:04$/);
@@ -2277,7 +2277,7 @@ describe('the to-do popover', () => {
       await press(card, '[data-view="todos"]');
       await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
       words.push(text($(card, `.todo-view [data-key="${t1}"]`)));
-      await press(card, `.todo-view [data-key="${t1}"] .todo-body`);
+      await press(card, `.todo-view [data-key="${t1}"] .todo-info`);
       const root = await popover(card, at);
       words.push(root.querySelector('[aria-label^="Due date, "]')?.getAttribute('aria-label'));
       card.remove();
@@ -2336,7 +2336,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2378,7 +2378,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2440,7 +2440,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2564,7 +2564,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const element = await shown(card, at);
     element.shadowRoot!.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
     await settle([element, card]);
@@ -2588,7 +2588,7 @@ describe('the to-do popover', () => {
 
     (root.host as HTMLElement).remove();
     await settle([card]);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-info`);
     const again = await popover(card, at);
     again.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
     await settle([card]);
@@ -2968,7 +2968,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     expect(button(root, 'Save')).toBeUndefined();
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
@@ -3430,6 +3430,8 @@ describe('All on a card with room (backlog item 545)', () => {
       ['board-row1', 44],
       ['board-row2', 49.6],
       ['board-row3', 70],
+      ['board-row4', 86],
+      ['board-row5', 102],
       ['board-more', 44],
       ['board-state', 44],
     ] as const) {

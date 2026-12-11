@@ -56,6 +56,16 @@ export interface RowOptions {
    * eight lines, the eighth ending "…" where they run on. Read as part of its description.
    */
   readonly notes?: boolean;
+  /**
+   * The most lines its notes take, each cut to one line, the last ending "…" where more follow:
+   * on All's list cards, which plan their rows' heights (backlog item 755). Eight, wrapped, where
+   * omitted.
+   */
+  readonly noteLines?: number;
+  /** What its (i) does, where it differs from a press on its body (backlog item 755). */
+  readonly details?: (anchor: Element, ev: MouseEvent) => void;
+  /** How an edit sent from it stands, said under its title as a check-off's state is. */
+  readonly edit?: { readonly text: string; readonly error: boolean };
 }
 
 /**
@@ -85,7 +95,10 @@ export function rowTemplate(
   // A to-do a drop is moving here checks and opens nothing until it has landed (backlog item 606).
   const press = row.moving ? (ev: MouseEvent) => ev.preventDefault() : options.press;
   const open = row.moving ? () => undefined : options.open;
-  const status = checkoffText(intent, s);
+  const checkoff = checkoffText(intent, s);
+  const status = checkoff || options.edit?.text || '';
+  // An edit still being sent is said quietly; every failure in the error ink, as a check-off's.
+  const statusQuiet = !checkoff && !!options.edit && !options.edit.error;
   const id = `${options.prefix}-${encodeId(row.key)}`;
   const statusId = status ? `${id}-status` : undefined;
   // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as the
@@ -117,7 +130,8 @@ export function rowTemplate(
         aria-label=${s.moreOptions}
         aria-describedby=${described}
         title=${s.moreOptions}
-        @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
+        @click=${(ev: MouseEvent) =>
+          (row.moving ? open : (options.details ?? open))(ev.currentTarget as Element, ev)}
       >
         <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d=${ICON_INFO}></path>
@@ -135,8 +149,8 @@ export function rowTemplate(
   const body = html`<span class="todo-title" dir="auto"
       >${label === nothing || inMeta ? item.summary : html`${label}${item.summary}`}</span
     >
-    ${notes ? html`<span class="todo-notes" id=${notesId!} dir="auto">${notes}</span>${line}` : line}
-    ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
+    ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
+    ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;
   // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
   // row too narrow for its check draws before its title, which once drew in the primary color.
   if (!row.checkable) {
@@ -190,6 +204,35 @@ export function rowTemplate(
     </button>
     ${tail}
   </div>`;
+}
+
+/**
+ * Notes cut to their first lines, each on one line, the last ending "…" where more follow; each
+ * line marks where it starts in the notes (`data-at`), so a press on it opens the notes' field
+ * with the caret in the same place (`edit.ts` › `caretOffset`). The notes whole are read as the
+ * row's description, as notes that wrap are.
+ *
+ * @param session - The host's session
+ * @param notes - The notes, trimmed
+ * @param most - The most lines drawn
+ * @returns The lines
+ */
+function noteLines(session: Session, notes: string, most: number): TemplateResult {
+  const { html } = session.kit.lit;
+  const lines: Array<{ readonly at: number; readonly text: string }> = [];
+  let at = 0;
+  for (const text of notes.split('\n')) {
+    if (text.trim()) lines.push({ at, text });
+    at += text.length + 1;
+  }
+  const shown = lines.slice(0, most);
+  const more = lines.length > most;
+  return html`${shown.map(
+      (line, index) =>
+        html`<span class="todo-note-line" aria-hidden="true" data-at=${line.at}
+          >${more && index === shown.length - 1 ? `${line.text} …` : line.text}</span
+        >`,
+    )}<span class="todo-visually-hidden">${notes}</span>`;
 }
 
 /**

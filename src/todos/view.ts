@@ -24,7 +24,7 @@ import { type BoardMetrics, boardColumns, boardFloor, columnsFit, planBoard } fr
 import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
 import { TODO_SORT_ORDERS } from './config';
 import { densityOf, densityStyle } from './density';
-import type { Due } from './due';
+import { type Due, dueState } from './due';
 import {
   ICON_ALL,
   ICON_CHECK,
@@ -57,6 +57,7 @@ import { createRowMotion, leaving } from './motion';
 import type { AddOperation } from './ops';
 import {
   type AddSeed,
+  type ItemSeed,
   addSession,
   checkoffPress,
   checkoffText,
@@ -124,11 +125,19 @@ interface BoardReadings extends BoardMetrics {
   readonly width: number;
   /** The board's gap between columns. */
   readonly columnGap: number;
-  /** A row of one line, of two (its due), and of three (a status line under them). */
+  /**
+   * A row of one line, of two (its due), of three (a status line under them), and of four and
+   * five, where a card draws a to-do's notes under its title (backlog item 755).
+   */
   readonly row1: number;
   readonly row2: number;
   readonly row3: number;
+  readonly row4: number;
+  readonly row5: number;
 }
+
+/** The most lines a to-do's notes take on All's list cards (backlog item 755). */
+const BOARD_NOTE_LINES = 2;
 
 /** The To-dos view's handle, with what `◧` and the toolbar's + reach. */
 export interface ViewSurface extends TodoSurfaceHandle {
@@ -316,6 +325,14 @@ export function createView(
   const addRows = createAddRows({
     session,
     openAdd: (seed, anchor, added) => openAdd(seed, anchor, added),
+    // Once the row is drawn closed, beside its body, as a press on its (i) would open them.
+    openDetails: (row, seed) =>
+      void Promise.resolve().then(() => {
+        const body = root()?.querySelector(`[data-key="${CSS.escape(row.key)}"] .todo-body`);
+        openItem(row, body ?? root() ?? document.body, undefined, seed);
+      }),
+    swapping: () => motion.skip(),
+    checkOff: (key) => checkOffLater(key),
     changes: () => changes,
   });
 
@@ -396,6 +413,8 @@ export function createView(
       overdueFolded = undefined;
       boardPlan = undefined;
       restoreScroll = true;
+      // Leaving a destination saves the row open in it, as leaving the row does.
+      addRows.commitEdit();
       rowDrag.clearNotice();
       rowDrag.putBack(false);
       // A new pane is drawn where the viewer looked, not shifted under a press (R3-02).
@@ -509,20 +528,77 @@ export function createView(
   };
 
   /**
+   * Checks off a to-do whose ring was pressed on its open row while its edit was sent, once the edit
+   * is confirmed (backlog item 755): from the lists as they are now, wherever its row is drawn, and
+   * kept in its place as a press keeps it. Not where it was checked off meanwhile.
+   *
+   * @param key - The row's key
+   */
+  const checkOffLater = (key: string) => {
+    const row = findRow(session.model(), key);
+    if (disposed || host.inert() || !row?.item.uid || row.done || inFlight(row)) return;
+    const box =
+      root()?.querySelector<HTMLInputElement>(`[data-key="${CSS.escape(key)}"] input.todo-ring`) ??
+      undefined;
+    const result = session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
+    if (result === 'held' && !kept.has(row.key)) kept.set(row.key, { side: 'open', due: row.due });
+    touch();
+    host.requestUpdate();
+  };
+
+  /**
    * Opens a row's details popover beside its details button.
    *
    * @param row - The row
    * @param anchor - Its details button
    * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
+   * @param seed - What a row open for editing changed, which the details open on, unsaved
    */
-  const openItem = (row: RowModel, anchor: Element, moveTo?: string) => {
+  const openItem = (row: RowModel, anchor: Element, moveTo?: string, seed?: ItemSeed) => {
     if (host.inert()) return;
     popoverOpen = true;
     host.openPopover(
-      ended(itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo)),
+      ended(itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo, seed)),
       anchor,
     );
   };
+
+  /**
+   * A row as it is drawn while an edit sent from it is out: with what it was edited to (backlog
+   * item 755), so it never flashes back to what it was before Home Assistant confirms it.
+   *
+   * @param model - The model
+   * @param row - The row
+   * @param side - Whether it is drawn among open or completed rows
+   * @returns The row as drawn
+   */
+  const shownRow = (model: Model, row: RowModel, side: 'open' | 'done'): RowModel => {
+    const list = model.lists.find((each) => each.id === row.listId);
+    const shown =
+      list && editsInPlace(list, row, side) ? addRows.editStatus(row.key)?.shown : undefined;
+    return shown
+      ? { ...row, item: { ...row.item, ...shown }, due: dueState(shown.due, !row.done, model.now) }
+      : row;
+  };
+
+  /**
+   * Whether a row opens in place for editing (backlog item 755): an open to-do of a list that takes
+   * changes, the lock allowing them, with an identity to write to. Completed rows, read-only lists
+   * and a to-do on its way elsewhere open their details, as everywhere else.
+   *
+   * @param list - Its list
+   * @param row - The row
+   * @param side - Whether it is drawn among open or completed rows
+   * @returns Whether it does
+   */
+  const editsInPlace = (list: ListModel, row: RowModel, side: 'open' | 'done') =>
+    side === 'open' &&
+    !row.done &&
+    !row.moving &&
+    list.can.edit &&
+    row.checkable &&
+    !!row.item.uid &&
+    row.item.identity;
 
   /**
    * A popover session that tells the pane when it ends, so the fold timer waits no longer.
@@ -695,6 +771,7 @@ export function createView(
       pointerDown ||
       popoverOpen ||
       rowDrag.busy() ||
+      addRows.editing() ||
       kept.size > 0 ||
       (modality.keyboard && !!active && !!pane?.contains(active)) ||
       Date.now() < quietUntil
@@ -786,35 +863,57 @@ export function createView(
     meta: TemplateResult | string,
     side: 'open' | 'done',
     moves = false,
-  ): TemplateResult =>
-    rowTemplate(
-      session,
-      model.lists.find((each) => each.id === row.listId)!,
-      row,
-      meta,
-      {
+  ): TemplateResult => {
+    const list = model.lists.find((each) => each.id === row.listId)!;
+    // A to-do's notes under its title (backlog item 720), wherever a destination draws it; on
+    // All's list cards, which plan their rows' heights by their lines, in a line or two (backlog
+    // item 755).
+    const notes = session.todos().show_notes;
+    const inPlace = editsInPlace(list, row, side);
+    if (inPlace) {
+      const open = addRows.edit(list, row, {
         press: (ev) => press(ev, row, side),
-        open: (anchor, ev) => {
-          if (!motion.moving(anchor, ev)) openItem(row, anchor);
-        },
-        prefix: 'todo',
-        info: true,
-        keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-        // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
-        // its label beside its name under the title; a list's own page, a card on the board and
-        // Completed's groups by list are one list's.
-        label:
-          destination === 'today' ||
-          destination === 'scheduled' ||
-          (destination === 'completed' && completedByDate)
-            ? session.label(model.lists.find((each) => each.id === row.listId)!)
-            : undefined,
-        labelInMeta: true,
-        // A to-do's notes under its title (backlog item 720), wherever a destination draws it but
-        // on the board, whose cards plan their rows' heights by their lines.
-        notes: destination !== 'all' && session.todos().show_notes,
+        notes,
+        meta,
+      });
+      if (open) return open;
+    }
+    const status = inPlace ? addRows.editStatus(row.key) : undefined;
+    return rowTemplate(session, list, shownRow(model, row, side), meta, {
+      press: (ev) => press(ev, row, side),
+      open: (anchor, ev) => {
+        if (motion.moving(anchor, ev)) return;
+        // A press on a to-do's body edits it in place, the caret where it was pressed; a key
+        // on the body does too, at the title's end. Its (i) opens its details.
+        if (inPlace) {
+          if (!session.consumer.ops?.busy(row.listId, row.item.uid!)) {
+            addRows.openEdit(list, row, ev, notes);
+          }
+          return;
+        }
+        openItem(row, anchor);
       },
-    );
+      details: (anchor, ev) => {
+        if (!motion.moving(anchor, ev)) openItem(row, anchor);
+      },
+      prefix: 'todo',
+      info: true,
+      keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
+      // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
+      // its label beside its name under the title; a list's own page, a card on the board and
+      // Completed's groups by list are one list's.
+      label:
+        destination === 'today' ||
+        destination === 'scheduled' ||
+        (destination === 'completed' && completedByDate)
+          ? session.label(list)
+          : undefined,
+      labelInMeta: true,
+      notes,
+      noteLines: destination === 'all' ? BOARD_NOTE_LINES : undefined,
+      edit: status?.text ? status : undefined,
+    });
+  };
 
   /**
    * Rows of one group, paged by {@link PAGE_ROWS}, keyed by item, each remembered where it was drawn
@@ -869,7 +968,7 @@ export function createView(
           renderRow(
             model,
             row,
-            meta(row),
+            meta(shownRow(model, row, side)),
             side,
             run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
@@ -1338,17 +1437,29 @@ export function createView(
   };
 
   /**
-   * A row's height on the board, as its probe measured it: one line, two with its due, three with
-   * a status line under them.
+   * A row's height on the board, as its probe measured it: one line, a line more for each of its
+   * due, a status line and its notes' lines drawn (backlog item 755). A row open for editing grows
+   * past it, which the plan, held while the row is open, does not count.
    *
    * @param row - The row
    * @param measured - What the board measured
    * @returns Its height
    */
   const boardRowHeight = (row: RowModel, measured: BoardReadings) => {
+    const notes = session.todos().show_notes
+      ? Math.min(
+          BOARD_NOTE_LINES,
+          (row.item.description ?? '').split('\n').filter((line) => line.trim()).length,
+        )
+      : 0;
     const lines =
-      1 + (row.item.due.kind === 'none' ? 0 : 1) + (checkoffText(row.intent, strings()) ? 1 : 0);
-    return lines === 1 ? measured.row1 : lines === 2 ? measured.row2 : measured.row3;
+      1 +
+      (row.item.due.kind === 'none' ? 0 : 1) +
+      (checkoffText(row.intent, strings()) || addRows.editStatus(row.key)?.text ? 1 : 0) +
+      notes;
+    return [measured.row1, measured.row2, measured.row3, measured.row4, measured.row5][
+      Math.min(lines, 5) - 1
+    ];
   };
 
   /**
@@ -1424,7 +1535,7 @@ export function createView(
       </div>
       <div class="todo-board-probe">
         <div class="todo-rows">
-          ${[1, 2, 3].map(
+          ${[1, 2, 3, 4, 5].map(
             (lines) =>
               html`<div class="todo-row" data-measure=${`board-row${lines}`}>
                 <label class="todo-check"
@@ -1433,7 +1544,7 @@ export function createView(
                 <button type="button" class="todo-body" tabindex="-1">
                   <span class="todo-text"
                     ><span class="todo-title">M</span
-                    >${lines > 1 ? html`<span class="todo-meta">M</span>` : nothing}${lines > 2 ? html`<span class="todo-line-status">M</span>` : nothing}</span
+                    >${lines > 4 ? html`<span class="todo-notes todo-note-lines"><span class="todo-note-line">M</span><span class="todo-note-line">M</span></span>` : lines > 3 ? html`<span class="todo-notes todo-note-lines"><span class="todo-note-line">M</span></span>` : nothing}${lines > 1 ? html`<span class="todo-meta">M</span>` : nothing}${lines > 2 ? html`<span class="todo-line-status">M</span>` : nothing}</span
                   >
                 </button>
               </div>`,
@@ -2192,11 +2303,13 @@ export function createView(
       probe('board-row1'),
       probe('board-row2'),
       probe('board-row3'),
+      probe('board-row4'),
+      probe('board-row5'),
       probe('board-more'),
       probe('board-state'),
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [room, width, head, row1, row2, row3, more, state] = values as number[];
+    const [room, width, head, row1, row2, row3, row4, row5, more, state] = values as number[];
     const board = surface.querySelector('.todo-board');
     const style = board ? getComputedStyle(board) : undefined;
     const px = (value: string | undefined) => {
@@ -2210,6 +2323,8 @@ export function createView(
       row1,
       row2,
       row3,
+      row4,
+      row5,
       more,
       state,
       gap: px(style?.rowGap),
