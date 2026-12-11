@@ -32,5 +32,6 @@
   "undo": "Poništi",
   "showAll": "Pokaži sve",
   "hideAll": "Sakrij sve",
+  "groupSources": "Iz kalendara: {names}",
   "private": "Privatno"
 }

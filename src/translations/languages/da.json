@@ -32,5 +32,6 @@
   "undo": "Fortryd",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
+  "groupSources": "Fra {names}",
   "private": "Privat"
 }

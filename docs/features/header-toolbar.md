@@ -482,6 +482,93 @@ presses it.
 
 :::
 
+## 🗂️ Named Groups
+
+`group` puts several calendars, or several entries, under one name in the calendar filter, so one
+chip or one row shows or hides all of them. It is for the calendars you think of as a single
+thing: the birthdays of three family members, or the business and private entries of one
+account. The name is yours, shown as written and never translated, and the row's second line
+names the calendars behind it: **From Anna, Ben and Mia**.
+
+```yaml
+type: custom:calendar-card-pro
+title: Family
+entities:
+  - entity: calendar.anna_birthdays
+    group: Birthdays
+    accent_color: '#8e24aa'
+  - entity: calendar.ben_birthdays
+    group: Birthdays
+  - entity: calendar.mia_birthdays
+    group: birthdays
+  - entity: calendar.anna
+    accent_color: '#e53935'
+toolbar:
+  show: true
+  legend: menu
+```
+
+| Option  | Type   | Default | Description                                                                                                                                      |
+| ------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group` | string | `-`     | Set on one entry in `entities`. Entries with the same name share one row or chip in the calendar filter, and their events show and hide together |
+
+Here the filter lists two rows, **Birthdays** and Anna's calendar. Pressing **Birthdays** hides
+the events of all three birthday calendars, and the row says which they are.
+
+- **Names match without regard to case,** so `Birthdays` and `birthdays` are one group. The row
+  uses the spelling of the group's first entry, and the color of that entry's calendar.
+- **An entry is in one group at most.** An empty `group` is no group.
+- **`show_in_legend` and `hidden_by_default` on a grouped entry are the group's.** Set on any
+  entry of the group, the first one that sets it wins, so `hidden_by_default: true` starts the
+  whole group hidden.
+- **Show all and Hide all, and the reset button, act on the groups** as they do on calendars. A
+  device keeps what it chose until the configuration changes, as for any other row.
+- **A group is only a filter.** It changes neither how an event is drawn nor which lane it takes;
+  [lanes](/features/lanes) stay as they were.
+- **In the visual editor** it is the **Group** field on each calendar's page, under **Name &
+  Look**, after **Hidden by Default** and offered while the toolbar shows a filter. For a
+  Google Calendar's **Birthdays** calendar the field offers **Group as Birthdays**, one press
+  to give it the name.
+
+::: details Why a Group, and Not a Color or a Private Flag?
+
+Google Calendar lets you color an event and mark it private, and people ask for a filter by
+either. Home Assistant passes neither to the card: an event arrives with a title, times,
+a location and a description, and no color or flag. Even if it did, a filter by "private" would
+ask the person looking to hide the very events they came to read. A group answers the same need
+from the other side: you split the events into calendars where they come from, such as a
+business calendar and a private one, and name the calendars that belong together.
+
+```yaml
+entities:
+  - entity: calendar.work_account
+    group: Business
+  - entity: calendar.work_shared
+    group: Business
+  - entity: calendar.home_account
+    group: Private
+```
+
+:::
+
+::: details Groups & Person Rows
+
+- A person row from `link_calendar` joins its calendar's own row. Where every entry of that
+  calendar is in a group, the calendar has no row of its own, so the person's row stands alone.
+- A calendar can have some entries in a group and some outside one. Its own row hides the
+  entries outside, and the group's row hides the entries in it.
+- The visual editor writes `show_in_legend`, `hidden_by_default` and `name` to every entry of a
+  calendar, grouped or not. Set them in YAML where a grouped entry and a loose one of the same
+  calendar need different values.
+- A chip names its calendars in its tooltip and, for screen readers, in its description.
+- The [add button](/features/actions#add-event-button) preselects a calendar only if one of its
+  entries is shown by the filter and by its visibility conditions. A calendar whose entries are
+  each hidden by one or the other is skipped.
+
+:::
+
+**→ [Per-entity options](/reference/configuration#per-entity-options)** — `group` among the other options of one calendar.
+
 ## ↩️ Resetting the Card
 
 The reset button undoes, in one press, every choice made on this device. It is for a card

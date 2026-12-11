@@ -218,8 +218,8 @@ event, by the card (`_writeMove`). Every write then goes through
 - **`add-event.ts`** lists the writable calendars, without failing ones; none means no button. A new
   event lasts an hour: from the current hour for the add button, or the window's first day when
   today is outside it (`newEventDate`), from that hour on a pressed day, or from the quarter hour
-  pressed in a grid (`newEventTimesOn`). The first writable calendar the legend shows is
-  preselected, or the first writable one when it hides them all (`preselectedCalendarId`).
+  pressed in a grid (`newEventTimesOn`). The first writable calendar the legend shows through an entry no visibility condition hides
+  (`_addEventHiddenIds`) is preselected, or the first writable one when it hides them all (`preselectedCalendarId`).
 - **`calendar-writes.ts`** reads feature bits as Home Assistant's Calendar panel does
   (`calendarSupports`) and writes timed events as UTC instants, because Home Assistant requires
   start and end in one zone, which two offsets around a clock change are not.

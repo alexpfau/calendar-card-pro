@@ -45,5 +45,6 @@
   "undo": "復原",
   "showAll": "顯示全部",
   "hideAll": "隱藏全部",
+  "groupSources": "來自 {names}",
   "private": "私人"
 }

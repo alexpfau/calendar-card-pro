@@ -32,5 +32,6 @@
   "undo": "실행 취소",
   "showAll": "모두 표시",
   "hideAll": "모두 숨기기",
+  "groupSources": "캘린더: {names}",
   "private": "비공개"
 }

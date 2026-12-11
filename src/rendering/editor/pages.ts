@@ -997,6 +997,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:show_in_legend', A],
       // Beside it: both say how the calendar filter treats this calendar.
       ['calendar:hidden_by_default', A],
+      // Beside both: it decides which row of the calendar filter the entry belongs to.
+      ['calendar:group', A],
       // Where the entry's events go while a layout draws lanes, before how they look.
       ['calendar:lane', A],
       ['calendar:label_type', E],

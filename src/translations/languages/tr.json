@@ -32,5 +32,6 @@
   "undo": "Geri al",
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",
+  "groupSources": "Takvimler: {names}",
   "private": "Özel"
 }

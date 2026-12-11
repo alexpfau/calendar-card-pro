@@ -3108,6 +3108,24 @@ export function getEntityAccentColorWithOpacity(
 }
 
 /**
+ * The accent color of one entry of the configuration, resolved from that entry rather than from
+ * the first one written for its calendar (a group's row takes its first entry's color).
+ *
+ * @param entry - An entry under `entities`
+ * @param config - Current card configuration
+ * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @returns The solid color to draw
+ */
+export function getEntryAccentColor(
+  entry: string | Types.EntityConfig,
+  config: Types.Config,
+  registryColors?: ReadonlyMap<string, string>,
+): string {
+  const entityId = typeof entry === 'string' ? entry : entry.entity;
+  return resolveAccentColor(entityId, config, entry, registryColors);
+}
+
+/**
  * Walk the accent-color chain for one calendar.
  *
  * @param entityId - Calendar the event came from

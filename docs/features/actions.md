@@ -108,7 +108,7 @@ all-day event on that day. A timed one lasts an hour. That is only a starting po
 lets you change the start, the end and All day before you add it.
 
 The calendar is the one [the add button](#add-event-button) would preselect: the first in
-`entities` that accepts new events and that the calendar filter shows. With
+`entities` that accepts new events and that the calendar filter shows through an entry its visibility conditions leave visible. With
 [calendar lanes](/features/lanes#adding-moving-events) on, a tap in a lane preselects that
 lane's calendar instead.
 

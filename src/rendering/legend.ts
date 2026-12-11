@@ -22,7 +22,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Menu from './menu';
-import { configuredHiddenByDefault, configuredShowInLegend } from '../config/config';
+import * as Groups from '../config/groups';
 
 export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
@@ -32,7 +32,7 @@ export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
 /** One calendar the legend lists. */
 export interface LegendCalendar {
-  /** The calendar's entity id. */
+  /** The calendar's entity id, or a group's unit key (`group:<name>`). */
   id: string;
   /** Its name, as Home Assistant holds it. */
   name: string;
@@ -45,6 +45,11 @@ export interface LegendCalendar {
    * then a person's, and the menu splits it into this calendar and each of them.
    */
   parts?: ReadonlyArray<LegendCalendar>;
+  /**
+   * For a group, the calendars it joins in words ("From Anna, Ben and Mia"): a second line in the
+   * menu, and the chip's tooltip and description. Undefined for everything else.
+   */
+  sources?: string;
 }
 
 /** What the card hands the wrapper when it should draw the legend. */
@@ -271,9 +276,11 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             class=${chipClass(legend, calendar)}
             style=${legendColor(calendar)}
             data-calendar=${calendar.id}
+            data-sources=${calendar.sources ?? nothing}
+            title=${calendar.sources ?? nothing}
             aria-pressed=${calendar.parts ? nothing : calendar.shown ? 'true' : 'false'}
             aria-checked=${calendar.parts ? checkedOf(membersOf(calendar)) : nothing}
-            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : nothing}
+            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-label">${calendar.name}</span>
@@ -281,6 +288,16 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
       )}
     </div>
   </div>`;
+}
+
+/**
+ * A group's label in the menu: its name, and under it the calendars it joins.
+ *
+ * @param calendar - The group's row
+ * @returns The label's content
+ */
+function groupLabel(calendar: LegendCalendar): TemplateResult {
+  return html`${calendar.name}<span class="legend-menu-sources">${calendar.sources}</span>`;
 }
 
 /**
@@ -370,7 +387,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
                   legend.onToggle(calendar.id);
                 }}
               />
-              <span class="legend-menu-label">${split?.label ?? calendar.name}</span>
+              <span class="legend-menu-label">${calendar.sources ? groupLabel(calendar) : (split?.label ?? calendar.name)}</span>
             </label>`;
   // A person: a checkbox for all of them, mixed while partly shown, and a button that opens their
   // split, their calendar and each of their lists by name. It opens by itself while they are
@@ -510,12 +527,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
 export function legendCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  const ids: string[] = [];
-  for (const entry of entities) {
-    const id = typeof entry === 'string' ? entry : entry?.entity;
-    if (typeof id === 'string' && id !== '' && !ids.includes(id)) ids.push(id);
-  }
-  return ids.filter((id) => configuredShowInLegend(entities, id) !== false);
+  return Groups.listedUnits(entities);
 }
 
 /**
@@ -524,14 +536,12 @@ export function legendCalendarIds(
  * again.
  *
  * @param entities - The card's normalized entities
- * @returns Entity ids, in the legend's order
+ * @returns Entity ids and group keys, in the legend's order
  */
 export function startHiddenCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  return legendCalendarIds(entities).filter(
-    (id) => configuredHiddenByDefault(entities, id) === true,
-  );
+  return Groups.startHiddenUnits(entities);
 }
 
 /**
@@ -547,7 +557,7 @@ export function startHiddenCalendarIds(
 export function markShortenedChips(root: ParentNode): void {
   for (const label of root.querySelectorAll<HTMLElement>('.legend-chip-label')) {
     const chip = label.closest('.legend-chip');
-    if (!chip) continue;
+    if (!chip || chip.hasAttribute('data-sources')) continue;
     if (label.scrollWidth > label.clientWidth + 0.5) {
       chip.setAttribute('title', label.textContent ?? '');
     } else {

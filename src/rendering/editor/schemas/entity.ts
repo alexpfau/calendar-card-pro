@@ -2,6 +2,7 @@
  * Per-calendar entity schema rows.
  */
 
+import { filterUnits } from '../../../config/groups';
 import { isEntityColorSentinel } from '../../../utils/entity-colors';
 import { isEntityIconSentinel } from '../../../utils/entity-icons';
 import { type LabelType, getLabelType, labelParts } from '../../../utils/helpers';
@@ -148,6 +149,9 @@ export const SHOW_IN_LEGEND = 'show_in_legend';
 
 /** Whether the calendar filter starts with this calendar hidden. */
 export const HIDDEN_BY_DEFAULT = 'hidden_by_default';
+
+/** The named group this entry shares one row of the calendar filter with. */
+export const GROUP = 'group';
 
 /** A calendar's visibility conditions, in Home Assistant's own shapes. */
 export const VISIBILITY = 'visibility';
@@ -406,6 +410,23 @@ function labelFields(
 }
 
 /**
+ * The Group field: a dropdown of the groups already on the card that also takes a new name, so
+ * entries cannot drift apart by a typo and a first group can still be typed.
+ *
+ * @param ctx - Schema context
+ * @returns The field
+ */
+function groupField(ctx: SchemaCtx): SelectorSchema {
+  const options = filterUnits(ctx.config.entities ?? [])
+    .map((unit) => unit.group)
+    .filter((group): group is string => group !== undefined);
+  return {
+    name: GROUP,
+    selector: { select: { mode: 'dropdown', custom_value: true, options } },
+  };
+}
+
+/**
  * Builds the schema rendered for each configured calendar.
  *
  * Ordered on the same spine as the card-level content group, because the two panels
@@ -444,6 +465,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // Right after it: the other half of how the filter treats this calendar, whether it starts
     // hidden there.
     bool(HIDDEN_BY_DEFAULT),
+    // Then the third thing the filter does with an entry: which row it shares. An entry's own,
+    // unlike the two above, so one calendar's work entry and its private one can sit in two groups.
+    groupField(ctx),
     // Where this entry's events go while a layout draws lanes, before how they look: an entry's
     // own, unlike the two above, so two entries of one calendar can take a lane each.
     text('lane'),
@@ -713,6 +737,10 @@ export function entitySchemaFor(
     // Nor does starting hidden there, and not for a calendar the filter leaves out either: nothing
     // could show its events again.
     if (node.name === HIDDEN_BY_DEFAULT) return hasLegend && listedInFilter ? [node] : [];
+
+    // Nor does the group, on a card whose toolbar shows no calendar filter: a group is a row of
+    // that filter, so there is nothing for it to share.
+    if (node.name === GROUP) return hasLegend ? [node] : [];
 
     // Nor does the weather switch, on a card that draws no weather beside events: there is
     // none for this calendar to leave out. A stored `false` stays in the YAML meanwhile, as

@@ -346,7 +346,9 @@ describe('what the editor reads of hass while it renders', () => {
         await settle();
       }
 
-      const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, 'states']);
+      // A calendar's page offers to group Google's Birthdays calendar, which the registry
+      // identifies, so a card with calendars reads and keys on the registry too.
+      const allowed = new Set<string>([...EDITOR_HASS_MEMBERS, 'entities', 'states']);
       const drawn = editorEntityIds({ ...Config.DEFAULT_CONFIG, ...config } as Types.Config);
       console.info(
         `Read set: ${recorder.members.size} members and ${recorder.states.size} states, ` +
@@ -430,10 +432,10 @@ describe('what the editor reads of hass while it renders', () => {
     ]);
     expect(recorder.states).toContain('calendar.anna');
     expect(recorder.states).toContain('weather.home');
+    // The registry is keyed on for the calendars it was given, as the Birthdays offer needs it.
+    const keyed: ReadonlyArray<string> = [...EDITOR_HASS_MEMBERS, 'entities'];
     expect([...recorder.members].filter((member) => member !== 'states')).toEqual(
-      [...recorder.members].filter((member) =>
-        (EDITOR_HASS_MEMBERS as ReadonlyArray<string>).includes(member),
-      ),
+      [...recorder.members].filter((member) => keyed.includes(member)),
     );
     expect([...recorder.states].filter((id) => !drawn.has(id))).toEqual([]);
   });

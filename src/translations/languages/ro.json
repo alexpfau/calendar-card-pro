@@ -32,5 +32,6 @@
   "undo": "Anulează",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",
+  "groupSources": "Calendare: {names}",
   "private": "Privat"
 }

@@ -710,6 +710,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:name E',
       'calendar:show_in_legend A',
       'calendar:hidden_by_default A',
+      'calendar:group A',
       'calendar:lane A SLCG',
       'calendar:label_type E',
       'calendar:label_icon_source W',
@@ -828,8 +829,8 @@ describe('the page registry places every built field exactly once', () => {
     );
     expect(WORKSPACES).toHaveLength(5);
     // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
-    expect(BUILT.size).toBe(307);
-    expect(PLACED).toHaveLength(307);
+    expect(BUILT.size).toBe(308);
+    expect(PLACED).toHaveLength(308);
   });
 
   it('has no field built but unplaced', () => {

@@ -132,6 +132,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   47: ['05fa2ac960c5249a'],
   // Linked list colors follow their opener's calendar templates.
   48: ['559f3f6aac3dc460'],
+  // The card's language file carries the group-source string (backlog item 735).
+  49: ['02b7c5883dbe33de'],
 };
 
 describe('the kit version', () => {
