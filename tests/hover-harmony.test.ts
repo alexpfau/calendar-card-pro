@@ -636,3 +636,77 @@ describe('the popover’s accent and washes, from the theme (backlog item 558)',
     }
   });
 });
+
+/**
+ * A selector's specificity as ids, classes and types, for the plain selectors the stylesheets
+ * write: `:is()`, `:not()` and `:has()` count their most specific argument, `:where()` nothing.
+ */
+function specificity(selector: string): [number, number, number] {
+  let rest = selector.replace(/::[\w-]+/g, '');
+  const total: [number, number, number] = [0, 0, 0];
+  const functional = /:(is|not|has|where)\(/;
+  for (let match = functional.exec(rest); match; match = functional.exec(rest)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    for (; depth > 0; end++) depth += rest[end] === '(' ? 1 : rest[end] === ')' ? -1 : 0;
+    const inner = rest.slice(match.index + match[0].length, end - 1);
+    if (match[1] !== 'where') {
+      const best = inner
+        .split(',')
+        .map((part) => specificity(part.replace(/^\s*[>+~]\s*/, '')))
+        .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0];
+      for (let i = 0; i < 3; i++) total[i] += best[i];
+    }
+    rest = rest.slice(0, match.index) + rest.slice(end);
+  }
+  total[0] += (rest.match(/#[\w-]+/g) ?? []).length;
+  total[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? []).length;
+  total[2] += (rest.replace(/\[[^\]]*\]/g, '').match(/(?:^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
+  return total;
+}
+
+/** Whether a outranks b, comparing ids, then classes, then types. */
+function outranks(a: string, b: string): boolean {
+  const [x, y] = [specificity(a), specificity(b)];
+  const step = x.map((n, i) => n - y[i]).find((d) => d !== 0) ?? 0;
+  return step > 0;
+}
+
+describe('a pressed day on the day line (backlog item 732)', () => {
+  it('measures specificity as a browser does', () => {
+    expect(
+      specificity('.day-line .date-column:has(> .day-heading > .day-add-button):hover'),
+    ).toEqual([0, 5, 0]);
+    expect(specificity('.day-table[data-add-pressed] td.date-column')).toEqual([0, 3, 1]);
+    expect(specificity(':where(.a) b::before')).toEqual([0, 0, 1]);
+  });
+
+  it('takes the pressed wash over the day line’s hover on a List date', () => {
+    const todos = declarations(todoStyles(css).cssText).filter(
+      (d) => d.property === 'background-color' && !d.at.some((at) => at === NO_MIX),
+    );
+    const hover = todos
+      .flatMap((d) => d.selectors)
+      .filter((s) => s.startsWith('.day-line .date-column:has(') && s.endsWith(':hover'));
+    const pressed = todos.filter((d) =>
+      d.selectors.some((s) => s.includes('.day-table[data-add-pressed] td.date-column')),
+    );
+    expect(hover).toHaveLength(2);
+    expect(pressed).toHaveLength(1);
+    // Every date the hover washes, the press reaches too, and outranks the hover there.
+    for (const h of hover) {
+      const heading = /:has\((.*)\):hover$/.exec(h)![1];
+      const press = pressed[0].selectors.find((s) => s.endsWith(`:has(${heading})`));
+      expect(press, h).toBeDefined();
+      expect(outranks(press!, h), `${press} over ${h}`).toBe(true);
+    }
+    const wash = declarations(todoStyles(css).cssText).find(
+      (d) =>
+        d.property === '--calendar-card-day-add-wash' &&
+        d.selectors.join() === pressed[0].selectors.join() &&
+        !d.at.some((at) => at === NO_MIX),
+    );
+    const tight = (v: string) => v.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    expect(tight(wash!.value)).toBe(tight(PRESS_WASH));
+  });
+});
