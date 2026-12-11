@@ -3327,6 +3327,9 @@ describe('card stylesheet', () => {
       expect(declared('.grid-banner.past-event .grid-banner-title', 'opacity')).toBe(
         'var(--calendar-card-past-event-opacity, 0.6)',
       );
+      expect(declared('.grid-banner.past-event .month-bar-start-label', 'opacity')).toBe(
+        'var(--calendar-card-past-event-opacity, 0.6)',
+      );
       for (const selector of ['.event', '.grid-event', '.grid-banner', '.event-title']) {
         expect(declared(selector, 'opacity'), selector).toBe('');
       }

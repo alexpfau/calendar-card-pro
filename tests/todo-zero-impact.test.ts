@@ -62,6 +62,8 @@
  * in (`--calendar-card-state-color`). No other DOM changes.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
+ * Aligning visible Wide Month labels at the row's start changes only the card's stylesheet
+ * fingerprint; these fixtures have no visible labels on Month bars.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

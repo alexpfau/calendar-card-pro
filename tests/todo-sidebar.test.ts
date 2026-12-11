@@ -553,6 +553,18 @@ describe('the sidebar', () => {
     expect(choices()).toEqual([]);
   });
 
+  it('uses the Hebrew signed number in the hidden count and its accessible name', async () => {
+    const at = home();
+    at.hass.language = 'he';
+    at.hass.locale = { language: 'he', time_format: '24' };
+    const card = await mount({ ...CARD, language: 'he' }, at);
+    await measure(card, { height: 400 });
+    const line = $(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`);
+    const count = new Intl.NumberFormat('he', { signDisplay: 'always' }).format(3);
+    expect(text(line)).toBe(`עוד ${count}`);
+    expect(line?.getAttribute('aria-label')).toBe(`Shopping: עוד ${count}`);
+  });
+
   it('shares Today mode’s room out to Overdue and Coming Up once Today is whole (559, 595)', async () => {
     // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
     // two-line rows of 60 px. Today keeps its two, Coming Up its two, Overdue takes the three left,

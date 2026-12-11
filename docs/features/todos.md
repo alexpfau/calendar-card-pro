@@ -691,10 +691,11 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   It counts as overdue only from the start of the next local day, just like a date-only to-do.
   Under Overdue, a to-do shows its day alone, such as **Mon 23**, or its month and day from another
   month, such as **Nov 25**.
-- From about 1,150 px of room beside the rail, Overdue and Any Time share the first column and each
-  part of the day gets one. Narrower, the sections sit in one column. Any Time and every part of
-  the day show on every width, empty or not, each with its **Add item**, wherever a list can add
-  to it, so nothing comes or goes as the clock passes 12:00 and 17:00.
+- With about 1,000 px of room beside the rail at the default text size, Overdue and Any Time
+  share the first column and each part of the day gets one. Narrower, the sections sit in one
+  column. Any Time and every part of the day show on every width, empty or not, each with its
+  **Add item**, wherever a list can add to it, so nothing comes or goes as the clock passes
+  12:00 and 17:00.
 - Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
   passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
   the list and the time on **Add item** before it opens. Once a part of the day has no full hour

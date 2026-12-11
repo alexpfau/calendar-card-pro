@@ -436,8 +436,8 @@ describe('events in the cells', () => {
       text(bar).endsWith('Holiday'),
     )!;
     const title = pill.querySelector('.grid-banner-title')!;
-    expect(title.firstElementChild?.className).toBe('grid-banner-label');
-    expect(text(title)).toBe('🧳 Holiday');
+    expect(title.previousElementSibling?.classList.contains('grid-banner-label')).toBe(true);
+    expect(text(pill)).toBe('🧳 Holiday');
     const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
     expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
   });
@@ -1103,9 +1103,12 @@ describe('a representative month', () => {
  */
 describe('a title running against the dashboard', () => {
   /** The card on a dashboard Home Assistant draws in `language`, as its metadata says it runs. */
-  async function mountOn(language: 'he' | 'en'): Promise<CardUnderTest> {
+  async function mountOn(
+    language: 'he' | 'en',
+    config: Record<string, unknown> = {},
+  ): Promise<CardUnderTest> {
     const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
-    card.setConfig(BASE);
+    card.setConfig({ ...BASE, ...config });
     card.hass = {
       ...hass(),
       language,
@@ -1149,6 +1152,37 @@ describe('a title running against the dashboard', () => {
     expect(lines.length).toBeGreaterThan(0);
     expect(new Set(lines)).toEqual(new Set([null]));
     expect(Object.values(bars)).toEqual(Object.values(bars).map(() => null));
+  });
+
+  it('keeps bar and line labels at the row start, outside an English title on a Hebrew dashboard', async () => {
+    const card = await mountOn('he', {
+      entities: [{ entity: 'calendar.anna', label: '🧳' }],
+      month: { show_time: true },
+    });
+    const bars = [...month(card).querySelectorAll<HTMLElement>('.month-bar')];
+    for (const [summary, segments] of [
+      ['Holiday', 1],
+      ['Trip', 2],
+    ] as const) {
+      const wrappers = bars
+        .map((bar) => bar.querySelector('.grid-banner-title')!)
+        .filter((title) => text(title).endsWith(summary));
+      expect(wrappers).toHaveLength(segments);
+      for (const wrapper of wrappers) {
+        expect(wrapper.getAttribute('dir')).toBeNull();
+        const label = wrapper.parentElement?.querySelector('.month-bar-start-label');
+        const title = wrapper.firstElementChild!;
+        expect(label?.compareDocumentPosition(wrapper)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(text(label)).toBe('🧳');
+        expect(text(title)).toBe(summary);
+        expect(title.getAttribute('dir')).toBe('ltr');
+      }
+    }
+
+    const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
+    expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
+    expect(text(line.querySelector('.month-line-time'))).toBe('14:00');
+    expect(line.querySelector('.month-line-title')?.getAttribute('dir')).toBe('ltr');
   });
 
   it('reads the dashboard’s direction once for an event, its title’s and its mark’s alike', () => {

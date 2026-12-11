@@ -1078,7 +1078,14 @@ function renderWeek(
               hass,
               eventsTappable,
               dayLabelIds[item.placement.columnIndex],
-              { firstColumn: 1, className: 'month-bar', id, tabIndex: '-1', rows: span },
+              {
+                firstColumn: 1,
+                className: 'month-bar',
+                id,
+                tabIndex: '-1',
+                rows: span,
+                labelAtStart: true,
+              },
             )
           : renderLine(
               item,

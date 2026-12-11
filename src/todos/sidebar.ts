@@ -39,6 +39,7 @@ import {
   todayFloors,
 } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
+import { intlLocales } from './intl-locales';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
@@ -1189,7 +1190,15 @@ export function createSidebar(
     if (anchor && more > 0) anchor.count = more;
     const count = more > 0 ? more : (anchor?.count ?? 0);
     if (count <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
-    const text = session.inDirection(fill(session.t().moreEvents, { count }));
+    const language = host.language();
+    const pattern = session.t().moreEvents;
+    const text = session.inDirection(
+      language === 'he'
+        ? fill(pattern.replace('+{count}', '{count}'), {
+            count: count.toLocaleString(intlLocales(language), { signDisplay: 'always' }),
+          })
+        : fill(pattern, { count }),
+    );
     return html`<button
       type="button"
       class="todo-sb-more"
