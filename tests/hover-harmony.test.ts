@@ -962,6 +962,41 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     ).toBe(true);
   });
 
+  // A wash comes and goes in 15 ms, linearly, wherever it is timed: a rule that falls back to the
+  // old 90/150/40 ms or eases would bring back the lag a quick sweep left behind (backlog item 752).
+  it('times every wash at 15 ms, linearly, falling back to the same', () => {
+    const timed = all.filter((d) => /--calendar-card-motion-/.test(d.value));
+    expect(timed.length).toBeGreaterThan(15);
+    expect(
+      timed
+        .filter((d) => !d.property.startsWith('--'))
+        .filter(
+          (d) =>
+            !/^var\(--calendar-card-motion-(in|out|press), 15ms\)( linear)?$/.test(
+              flat(d.value).replace(/^background-color /, ''),
+            ) ||
+            (d.property === 'transition' && !flat(d.value).endsWith(' linear')),
+        )
+        .map((d) => `${d.selectors.join(', ')} { ${d.property}: ${flat(d.value)} }`),
+    ).toEqual([]);
+    const washed = new Set(
+      all
+        .filter(
+          (d) =>
+            /--calendar-card-motion-/.test(d.value) ||
+            (d.property === 'transition-property' && /background-color, box-shadow/.test(d.value)),
+        )
+        .flatMap((d) => d.selectors),
+    );
+    const easings = all.filter(
+      (d) => d.property === 'transition-timing-function' && d.selectors.some((s) => washed.has(s)),
+    );
+    expect(easings.length).toBeGreaterThan(3);
+    expect(
+      easings.filter((d) => flat(d.value) !== 'linear').map((d) => d.selectors.join(', ')),
+    ).toEqual([]);
+  });
+
   it('sets the motion tokens where the washes are, and zeroes them under reduced motion', () => {
     const tokens = (reduced: boolean) =>
       declarations(cardStyles.cssText)

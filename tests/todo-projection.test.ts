@@ -4911,7 +4911,12 @@ describe('what the to-do stylesheet keeps', () => {
       '--calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius)',
       'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
     ]);
+    // The bar's ends keep the insets the card's own corner gives them, not the row's new corner.
+    expect(of('.day-axis .month-day-table')).toEqual([
+      '--todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
     expect(of('.day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar')).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius)',
       `inset-inline-start: ${on}`,
     ]);
     // A to-do's check target centered on it, a one-line row as tall as a one-line event's.
