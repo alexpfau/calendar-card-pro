@@ -628,7 +628,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-more:focus-visible,
     .todo-grid-pill:focus-visible,
     .todo-grid-marker:focus-visible,
-    .todo-grid-overdue:focus-visible {
+    .todo-grid-overdue:focus-visible,
+    .todo-line:focus-visible,
+    .todo-entry:focus-visible,
+    .todo-mark-overdue:focus-visible,
+    .todo-info:focus-visible {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
@@ -4042,6 +4046,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
           background-color: rgba(128, 128, 128, 0.08);
         }
+      }
+    }
+
+    /* A pressed day's date takes the card's pressed wash, as it does without the day line. The
+       hover rule above outranks the card's pressed one (DAYS THAT ADD AN EVENT), which left a
+       mouse's press at the hover's strength, so the day line restates it. A lane's date needs
+       nothing: its press is an image laid over the hover. */
+    .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+    .day-line
+      .day-table[data-add-pressed]
+      td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      --calendar-card-day-add-wash: color-mix(
+        in srgb,
+        var(--ha-ripple-pressed-color) 16%,
+        transparent
+      );
+      background-color: var(--calendar-card-day-add-wash);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+      .day-line
+        .day-table[data-add-pressed]
+        td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+        background-color: rgba(128, 128, 128, 0.16);
       }
     }
 
