@@ -2711,9 +2711,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        hover and press already do, so the pointer, the press and the selection read as one color
        instead of falling back to the card's accent on selecting (backlog item 754). The same three
        tiers as the tokens above, mixed from the ring the row passes on; a list with no color falls
-       back to the primary, and where color-mix() is unknown the floors above stand. Measured
-       against the rail: the line holds 4.7:1 or better, the name 4.59:1 or better, light and dark,
-       on an amber list and a navy one. */
+       back to the primary, and where color-mix() is unknown the floors above stand. The list's
+       weight in the line is kept to a third so that a black or a white list still leaves it 3:1
+       against the rail. Measured against the rail in Chromium and WebKit, light and dark: the line
+       holds 5.9:1 or better on an amber list and a navy one, and 3.8:1 or better on a black one
+       and a white one. */
     @supports (color: color-mix(in srgb, red, blue)) {
       .todo-rail-row.selected {
         --todo-current: color-mix(
@@ -2723,7 +2725,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
         --todo-chosen-ink: color-mix(
           in srgb,
-          var(--calendar-card-todo-ring, var(--primary-color)) 30%,
+          var(--calendar-card-todo-ring, var(--primary-color)) 25%,
           var(--primary-text-color)
         );
       }
@@ -2732,7 +2734,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected {
         --todo-chosen-ink: color-mix(
           in oklab,
-          var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+          var(--calendar-card-todo-ring, var(--primary-color)) 35%,
           var(--primary-text-color)
         );
       }
@@ -2744,7 +2746,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           from
             color-mix(
               in oklab,
-              var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+              var(--calendar-card-todo-ring, var(--primary-color)) 35%,
               var(--primary-text-color)
             )
             l calc(a * 2.2) calc(b * 2.2)

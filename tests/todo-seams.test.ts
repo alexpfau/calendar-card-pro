@@ -2620,7 +2620,8 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
 
   it('takes the chosen list’s own color for its tint and line in the rail, and no other tile’s (754)', () => {
     // The pointer's wash and press already use the ring a row passes on; the selection reads from
-    // the same ring in every token tier, falling back to the primary for a list with no color.
+    // the same ring in every token tier, falling back to the primary for a list with no color. The
+    // line's list weight stays low so a black or a white list still leaves it 3:1 on the rail.
     const ring = 'var(--calendar-card-todo-ring, var(--primary-color))';
     // Prettier breaks the long values across lines, so compare without the space around brackets.
     const tight = (value: string) => value.replace(/\s*([()])\s*/g, '$1');
@@ -2642,18 +2643,18 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
       [
         `@supports ${srgb}`,
         '--todo-chosen-ink',
-        tight(mixed('srgb', 30, 'var(--primary-text-color)')),
+        tight(mixed('srgb', 25, 'var(--primary-text-color)')),
       ],
       [
         `@supports ${oklab}`,
         '--todo-chosen-ink',
-        tight(mixed('oklab', 45, 'var(--primary-text-color)')),
+        tight(mixed('oklab', 35, 'var(--primary-text-color)')),
       ],
       [
         `@supports ${lch}`,
         '--todo-chosen-ink',
         tight(
-          `oklab(from ${mixed('oklab', 45, 'var(--primary-text-color)')} l calc(a * 2.2) calc(b * 2.2))`,
+          `oklab(from ${mixed('oklab', 35, 'var(--primary-text-color)')} l calc(a * 2.2) calc(b * 2.2))`,
         ),
       ],
     ]);
