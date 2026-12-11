@@ -882,7 +882,18 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     // to-do's wash would be the card's accent whatever its list. So each to-do declares its own,
     // from the list's color it or a box around it sets (todo-checkbox-hover.test.ts finds one over
     // every checkbox), else the card's accent.
-    const items = '.todo-row, .todo-line, .todo-grid-pill, .todo-grid-marker, .todo-rail-row';
+    const items = [
+      '.todo-row',
+      '.todo-line',
+      '.todo-grid-pill',
+      '.todo-grid-marker',
+      '.todo-rail-row',
+      // A list heading's title and + (backlog item 754).
+      '.todo-sb-head button.todo-route',
+      '.todo-card-head button.todo-route',
+      '.todo-sb-head .todo-add-to',
+      '.todo-card-head .todo-add-to',
+    ].join(', ');
     const ink =
       'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
     const declared = declarations(SHEETS.todos.cssText)
@@ -894,6 +905,15 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       `--calendar-card-wash-pressed: color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), transparent)`,
       '--todo-row-wash-hover: var(--calendar-card-wash-hover)',
       '--todo-row-wash-pressed: var(--calendar-card-wash-pressed)',
+    ]);
+    // A browser without color-mix keeps the neutral grey on the very same list (item 754).
+    const fallback = declarations(SHEETS.todos.cssText)
+      .filter((d) => d.at.some((a) => /not\s*\(\s*color:\s*color-mix/.test(a)))
+      .filter((d) => d.selectors.join(', ') === items)
+      .map((d) => `${d.property}: ${flat(d.value)}`);
+    expect(fallback).toEqual([
+      '--calendar-card-wash-hover: rgba(128, 128, 128, 0.08)',
+      '--calendar-card-wash-pressed: rgba(128, 128, 128, 0.16)',
     ]);
     // The card's own formula, so a to-do and an event of one color wash alike.
     const card = declarations(cardStyles.cssText).filter(
