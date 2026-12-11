@@ -1140,6 +1140,17 @@ class CalendarCardPro extends LitElement {
     return this._cardActionRuns('hold');
   }
 
+  /**
+   * The calendars a new event is not preselected in: those the filter hides and those with no
+   * entry left that both the filter and the visibility conditions show.
+   */
+  private get _addEventHiddenIds(): ReadonlySet<string> {
+    const verdicts = this._visibility;
+    return Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
+      Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
+    );
+  }
+
   /** The card's calendars a new event can be written to now, in configuration order. */
   private get _writableCalendars(): string[] {
     const unwritable = this._visibility.calendars.size
@@ -10290,7 +10301,7 @@ class CalendarCardPro extends LitElement {
   private _draftCalendarId(lane?: string): string | undefined {
     return AddEvent.preselectedCalendarId(
       this._writableCalendars,
-      Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars),
+      this._addEventHiddenIds,
       this._laneCalendars(lane),
     );
   }
@@ -13730,7 +13741,7 @@ class CalendarCardPro extends LitElement {
     const writable = this._writableCalendars;
     const calendarId = AddEvent.preselectedCalendarId(
       writable,
-      Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars),
+      this._addEventHiddenIds,
       this._laneCalendars(lane),
     );
     if (!calendarId) {

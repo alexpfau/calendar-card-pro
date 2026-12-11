@@ -621,4 +621,45 @@ describe('the readers that do not draw events', () => {
       BEN,
     );
   });
+
+  it('does not count an entry a condition hides as keeping its calendar shown', () => {
+    const grouped = entries([{ entity: BEN, group: 'Family' }, { entity: BEN }, MIA]);
+    const byCondition = (entry: unknown): boolean =>
+      (entry as Types.EntityConfig).group === 'Family';
+    const filter = new Set([BEN]);
+
+    // The filter hides Ben's loose entry and a condition hides his grouped one: nothing shows.
+    expect(Groups.hiddenEntityIds(grouped, filter, byCondition).has(BEN)).toBe(true);
+    expect(Groups.hiddenEntityIds(grouped, filter).has(BEN)).toBe(false);
+    // Without anything hidden by a condition the set is the one the filter alone gave.
+    expect(Groups.hiddenEntityIds(grouped, filter, () => false)).toEqual(
+      Groups.hiddenEntityIds(grouped, filter),
+    );
+  });
+
+  it('preselects a calendar with an entry that both the filter and the conditions show', async () => {
+    const card = await mount({
+      entities: [
+        {
+          entity: BEN,
+          group: 'Family',
+          visibility: [{ condition: 'screen', media_query: '(max-width: 1px)' }],
+        },
+        BEN,
+        MIA,
+      ],
+      days_to_show: 2,
+      toolbar: TOOLBAR,
+    });
+    const draft = (): string | undefined =>
+      (
+        card as unknown as { _draftCalendarId(lane?: string): string | undefined }
+      )._draftCalendarId();
+    expect(draft()).toBe(BEN);
+
+    // Ben's grouped entry is out by its condition and his other one by the filter, so no entry
+    // of his calendar could draw a new event.
+    await press(card, BEN);
+    expect(draft()).toBe(MIA);
+  });
 });

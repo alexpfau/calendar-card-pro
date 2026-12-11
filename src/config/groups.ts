@@ -216,13 +216,19 @@ export function entryHiddenByFilter(
  * Returns the same set where the card has no group, so a card without groups reads exactly what
  * it read before.
  *
+ * An entry the viewer's visibility conditions already hide (`unavailable`) does not keep its
+ * calendar shown, so a calendar whose entries are each hidden by the filter or by a condition,
+ * neither alone hiding all of them, counts as hidden.
+ *
  * @param entities - The card's `entities` list
  * @param hidden - The filter's hidden set
+ * @param unavailable - Whether an entry is hidden for another reason than the filter
  * @returns The hidden calendars and lists
  */
 export function hiddenEntityIds(
   entities: ReadonlyArray<unknown> | undefined,
   hidden: ReadonlySet<string>,
+  unavailable?: (entry: unknown) => boolean,
 ): ReadonlySet<string> {
   if (hidden.size === 0 || !Array.isArray(entities)) return hidden;
   if (
@@ -237,7 +243,7 @@ export function hiddenEntityIds(
     const id = typeof entry === 'string' ? entry : (entry as { entity?: unknown } | null)?.entity;
     if (typeof id !== 'string') continue;
     seen.add(id);
-    if (!hidden.has(filterUnit(entry))) shown.add(id);
+    if (!hidden.has(filterUnit(entry)) && !unavailable?.(entry)) shown.add(id);
   }
 
   const derived = new Set<string>();

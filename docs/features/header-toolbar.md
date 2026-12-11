@@ -561,6 +561,9 @@ entities:
   calendar, grouped or not. Set them in YAML where a grouped entry and a loose one of the same
   calendar need different values.
 - A chip names its calendars in its tooltip and, for screen readers, in its description.
+- The [add button](/features/actions#add-event-button) preselects a calendar only if one of its
+  entries is shown by the filter and by its visibility conditions. A calendar whose entries are
+  each hidden by one or the other is skipped.
 
 :::
 
