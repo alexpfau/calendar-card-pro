@@ -67,9 +67,9 @@ export function resetColorMixSupport(): void {
  *   theme's own quieter text color, which is within ten levels of the mix on either default
  *   card.
  *
- * A tinted event's two washes, mixes of currentColor, have no entry: they are not written at all
- * without color-mix(), since the stylesheet replaces every rule reading them with its own gray
- * there (TAPPABLE EVENTS in `styles.ts`).
+ * The washes have no entry: what the card writes for them are shares, plain percentages, and
+ * without color-mix() the stylesheet replaces every wash with its own gray (OWN-COLOR WASHES in
+ * `styles.ts`).
  */
 export const COLOR_MIX_FLOORS: ReadonlyMap<string, string> = new Map([
   ['color-mix(in srgb, var(--divider-color) 75%, transparent)', 'rgba(128, 128, 128, 0.18)'],

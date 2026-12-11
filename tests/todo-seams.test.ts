@@ -1478,6 +1478,27 @@ describe('the seams’ stylesheet', () => {
         'outline-offset',
         '-2px',
       ],
+      // Under the pointer and pressed they answer as every control does (backlog item 732).
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline',
+        '1px dashed Highlight',
+      ],
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline-offset',
+        '-1px',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline',
+        '3px double Highlight',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline-offset',
+        '-3px',
+      ],
       ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
       ['.todos-button.overdue::after', 'background', 'Mark'],
       ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],
@@ -1512,20 +1533,14 @@ describe('the seams’ stylesheet', () => {
             decl.at.join(' ') === at.join(' '),
         )
         .map((decl) => decl.value);
-    const untinted = (value: string) =>
-      /^var\(--calendar-card-event-wash-\w+, (.*)\)$/.exec(value)?.[1];
     const hover = row('--todo-row-wash-hover');
     const pressed = row('--todo-row-wash-pressed');
     expect(hover).toHaveLength(1);
     expect(pressed).toHaveLength(1);
     expect(
-      event('.event-button:hover::before', 'background-color', ['@media (hover: hover)']).map(
-        untinted,
-      ),
+      event('.event-button:hover::before', 'background-color', ['@media (hover: hover)']),
     ).toEqual(hover);
-    expect(event('.event-button:active::before', 'background-color').map(untinted)).toEqual(
-      pressed,
-    );
+    expect(event('.event-button:active::before', 'background-color')).toEqual(pressed);
     const gray = ['@supports not (color: color-mix(in srgb, red, blue))'];
     expect(row('--todo-row-wash-hover', gray)).toEqual(
       event('.event-button:hover::before', 'background-color', [...gray, '@media (hover: hover)']),
@@ -1842,8 +1857,9 @@ describe('the seams’ stylesheet', () => {
     const washes = card
       .filter(
         (decl) =>
-          decl.selectors.includes('.toolbar-month-button:hover') ||
-          decl.selectors.includes('.toolbar-month-button:active'),
+          /^background/.test(decl.property) &&
+          (decl.selectors.includes('.toolbar-month-button:hover') ||
+            decl.selectors.includes('.toolbar-month-button:active')),
       )
       .map((decl) => [decl.at.join(), decl.selectors[decl.selectors.length - 1], decl.value]);
     expect(washes).toEqual([
@@ -2412,7 +2428,8 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
   it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
     expect(states.length).toBeGreaterThan(10);
     // The toolbar's fills and steps, an event's washes and a day's: each the theme's accent. A
-    // checkbox's disc falls back to the popover's own wash in a to-do's details (backlog item 731).
+    // checkbox's disc is its list's own color, else the card's accent, else the popover's (backlog
+    // items 731 and 732).
     const tokens =
       /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
     for (const decl of states) {
@@ -2424,7 +2441,10 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
         decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
         (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
           decl.value.includes('var(--todo-error-ink)')) ||
-        tokens.test(decl.value);
+        tokens.test(decl.value) ||
+        /^color-mix\( in srgb, var\(--calendar-card-todo-ring, var\(--ha-ripple-hover-color, var\(--accent\)\)\) var\(--calendar-card-disc-(hover|pressed)-share, \d+%\), transparent \)$/.test(
+          decl.value,
+        );
       expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
         true,
       );
@@ -2436,7 +2456,12 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     const hovered = new Set(
       states
         .filter((decl) => decl.at.includes('@media (hover: hover)'))
-        .flatMap((decl) => decl.selectors.map((selector) => selector.replace(/:hover.*$/, ''))),
+        // A dense line stands still while its ring is under a mouse (backlog item 732).
+        .flatMap((decl) =>
+          decl.selectors.map((selector) =>
+            selector.replace(/:hover.*$/, '').replace(':not([data-ring-hover])', ''),
+          ),
+        ),
     );
     for (const control of [
       '.todo-sb-head button.todo-route',

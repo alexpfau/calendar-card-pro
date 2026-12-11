@@ -53,6 +53,13 @@
  * alone, and every card record and other editor page is unchanged.
  * One focus ring color that clears 3:1 on every ground (backlog item 732) changes only the
  * fingerprints of the card's stylesheet and of the popover shell's, which sets that color for its own.
+ * Washing everything in its own color (backlog item 732) changes the card's fingerprint again, the
+ * popover shell's in the event popover and the Day Panel (a dark disc's share), and the Day Panel's
+ * own (its title's fade and forced-colors outlines), and adds two reads to every card's activity,
+ * `themes` and `themes.darkMode`, which the card takes to raise its washes' shares in a dark theme.
+ * A tinted card's inline style writes its events' shares in place of the two currentColor washes it
+ * wrote before, and a Grid or Month banner writes its calendar's accent as the color its washes are
+ * in (`--calendar-card-state-color`). No other DOM changes.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *

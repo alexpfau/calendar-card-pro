@@ -451,7 +451,7 @@
       #comment "?lit$#$"
       #comment ""
       #text "\n    "
-      <div class=" event grid-banner past-event event-interactive month-bar " style="grid-column: 1 / span 1; grid-row: 2; --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" id="month-item-2026-06-15-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-15">
+      <div class=" event grid-banner past-event event-interactive month-bar " style="grid-column: 1 / span 1; grid-row: 2; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" id="month-item-2026-06-15-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-15">
         #text "\n      "
         #comment "?lit$#$"
         <span class="grid-banner-title">
@@ -462,7 +462,7 @@
       #comment ""
       #comment ""
       #text "\n    "
-      <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
+      <div class=" event grid-banner event-interactive month-bar " style="grid-column: 5 / span 3; grid-row: 2; --calendar-card-state-color: var(--primary-color, #03a9f4); --calendar-card-color-event: var(--calendar-card-accent-ink); --calendar-card-color-time: var(--calendar-card-accent-ink); --calendar-card-weather-event-color: var(--calendar-card-accent-ink); --calendar-card-accent-ink-source: var(--primary-color, #03a9f4);" id="month-item-2026-06-19-0" role="button" tabindex="-1" aria-describedby="calendar-card-day-2026-06-19">
         #text "\n      "
         #comment "?lit$#$"
         <span class="grid-banner-title">

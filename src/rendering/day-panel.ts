@@ -1075,15 +1075,19 @@ export class DayPanel extends Shell.PopoverShell {
     const day = html`<span id="day-panel-day" lang=${language}
       >${params.source.title?.() ?? params.title}</span
     >`;
-    // The card's custom properties reach the rows alone, read once for both; the title's washes are
-    // the rows', so it takes the card's hover and press colors they mix, and a sidebar block's peek
-    // the color its title's ink is mixed from (backlog item 559), unset for a day.
+    // The card's custom properties reach the rows alone, read once for both; the title washes as
+    // the rows do, so it takes the card's hover and press colors they mix and the shares a dark
+    // theme writes (backlog item 732), and a sidebar block's peek the color its title's ink is mixed
+    // from (backlog item 559), unset for a day.
     const card = params.source.styles();
-    const headStyle = {
-      '--ha-ripple-hover-color': card['--ha-ripple-hover-color'],
-      '--ha-ripple-pressed-color': card['--ha-ripple-pressed-color'],
-      '--calendar-card-todo-ring': card['--calendar-card-todo-ring'],
-    };
+    const headStyle = Object.fromEntries(
+      Object.entries(card).filter(
+        ([property]) =>
+          /^--ha-ripple-(hover|pressed)-color$/.test(property) ||
+          property === '--calendar-card-todo-ring' ||
+          /^--calendar-card-(wash|disc)-(hover|pressed)-share$/.test(property),
+      ),
+    );
     const back = page
       ? html`<button
           type="button"
@@ -1269,7 +1273,7 @@ export class DayPanel extends Shell.PopoverShell {
       }
       /* The row whose popover is open above the panel, in its hover wash (backlog item 604). */
       .event-button[data-stacked]::before {
-        background-color: var(--calendar-card-event-wash-hover, ${EVENT_WASH_HOVER});
+        background-color: ${EVENT_WASH_HOVER};
       }
       @supports not (color: color-mix(in srgb, red, blue)) {
         .event-button[data-stacked]::before {
@@ -1298,6 +1302,37 @@ export class DayPanel extends Shell.PopoverShell {
       }
       .day-panel-close:active {
         background-image: linear-gradient(var(--press-wash), var(--press-wash));
+      }
+      /* The title's wash fades as the card's do, and in forced colors the title and Close outline
+         their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
+         backlog item 732). Close's step is a gradient, which cannot fade. */
+      .day-panel-add {
+        transition-property: background-color, box-shadow;
+        transition-duration: var(--calendar-card-motion-out, 150ms);
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      @media (hover: hover) {
+        .day-panel-add:hover {
+          transition-duration: var(--calendar-card-motion-in, 90ms);
+          transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        }
+      }
+      .day-panel-add:active {
+        transition-duration: var(--calendar-card-motion-press, 40ms);
+      }
+      @media (forced-colors: active) {
+        @media (hover: hover) {
+          .day-panel-add:hover:not(:focus-visible),
+          .day-panel-close:hover:not(:focus-visible) {
+            outline: 1px dashed Highlight;
+            outline-offset: -1px;
+          }
+        }
+        .day-panel-add:active:not(:focus-visible),
+        .day-panel-close:active:not(:focus-visible) {
+          outline: 3px double Highlight;
+          outline-offset: -3px;
+        }
       }
       .day-panel-close svg {
         width: 16px;

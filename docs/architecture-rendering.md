@@ -411,11 +411,13 @@ the card's whole body.
 - **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
   the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
   details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
-  the row washes under the pointer and takes the keyboard's ring as a List view event does, in the
-  values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
-  `todo-styles.ts`). The Day Panel draws its rows in a root of its own, which `todo-styles.ts`
-  never reaches, so `todos.js` gives `.day-panel-rows` the same two washes, held to them by value
-  in `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
+  the row washes under the pointer and takes the keyboard's ring as a List view event does. Each
+  to-do declares its washes from its list's color by the card's own formula (OWN-COLOR WASHES in
+  `styles.ts`), because a custom property holding `var()` resolves where it is declared, and one
+  inherited from the card would be the card's accent; `tests/hover-harmony.test.ts` holds the two
+  formulas equal. The Day Panel draws its rows in a root of its own, which `todo-styles.ts` never
+  reaches, so `todos.js` gives `.day-panel-rows` the card's washes, held to them by value in
+  `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
   theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).
 - **Motion** (backlog item 459). In the sidebar's scroller and the To-dos view's pane, a block that
   left (a row, or the section, fold or line that went with it) is put back where it sat as an

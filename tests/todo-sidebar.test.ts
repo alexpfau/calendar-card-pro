@@ -2308,7 +2308,9 @@ describe('the sidebar’s slots and geometry', () => {
       ),
     ).toBe(true);
     // The fold starts at its pane's edge: its pill sits 4 px in, so the ring outside it shows.
-    const fold = rules.filter((rule) => rule.selector === '.todo-fold::before');
+    const fold = rules.filter(
+      (rule) => rule.selector === '.todo-fold::before' && /inset-inline/.test(rule.body),
+    );
     expect(fold[fold.length - 1]?.body).toMatch(/inset-inline:\s*4px/);
     // Forced colors keep a pressed state, which the fills lose there.
     expect(
@@ -2732,7 +2734,15 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     const card = await mount(CARD, home());
     const { sidebar, view } = await rowsIn(card);
     const rules = rulesIn();
-    const reading = (selector: string) => rules.filter((rule) => rule.selector === selector);
+    // The paint only: how fast a wash fades and what forced colors draw in its place are the
+    // hover system's (backlog item 732).
+    const reading = (selector: string) =>
+      rules.filter(
+        (rule) =>
+          rule.selector === selector &&
+          !rule.media.includes('forced-colors') &&
+          !/^(\s*transition[\w-]*:[^;]*;)+\s*$/.test(rule.body),
+      );
     const has = '@supports selector(:has(*))';
     const fill = (rule: { body: string }) => rule.body.replace(/\s+/g, ' ').trim();
     const at = (selector: string) =>
@@ -2841,8 +2851,9 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     ]) {
       expect(of(words), words).toContain('align-self: baseline');
     }
-    // A row: the cell and the text on one baseline, the text filling the row.
-    expect(of('.todo-row')).toEqual([
+    // A row: the cell and the text on one baseline, the text filling the row. Its washes' color
+    // and their motion are pinned with the hover system's (backlog item 732).
+    expect(of('.todo-row').filter((decl) => !/^(--|transition)/.test(decl))).toEqual([
       'position: relative',
       'display: grid',
       'grid-template-columns: auto minmax(0, 1fr)',
@@ -2853,7 +2864,10 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'border-radius: 10px',
     ]);
     // The text in its own column, even where a narrow row hides the check cell.
-    expect(of('.todo-row > .todo-body')).toEqual(['grid-column: 2', 'min-block-size: 100%']);
+    expect(of('.todo-row > .todo-body').filter((decl) => !decl.startsWith('transition'))).toEqual([
+      'grid-column: 2',
+      'min-block-size: 100%',
+    ]);
     // The dot lies over the ring, so the ring holds nothing to take a baseline from.
     expect(of('.todo-ring::before').slice(0, 4)).toEqual([
       "content: ''",

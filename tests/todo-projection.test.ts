@@ -4536,10 +4536,16 @@ describe('what the to-do stylesheet keeps', () => {
       .filter((rule) => rule.declarations.includes("content: ''"))
       .map((rule) => rule.selector.replace(/:not\([^)]*\)/g, ''));
     expect(segments).toHaveLength(9);
+    // A date that adds an event outlines its press there instead of a wash (backlog item 732),
+    // pinned with every hover and press in hover-harmony.test.ts.
+    const outlines = (rule: { declarations: string[] }) =>
+      rule.declarations.some((declaration) => declaration.startsWith('outline'));
     expect(
       all.filter(
         (rule) =>
-          rule.at === '@media (forced-colors: active)' && rule.selector.startsWith('.day-line'),
+          rule.at === '@media (forced-colors: active)' &&
+          rule.selector.startsWith('.day-line') &&
+          !outlines(rule),
       ),
     ).toEqual(
       segments.map((selector) => ({
@@ -4548,6 +4554,12 @@ describe('what the to-do stylesheet keeps', () => {
         declarations: ['display: none'],
       })),
     );
+    expect(
+      all
+        .filter((rule) => rule.at.includes('forced-colors') && outlines(rule))
+        .filter((rule) => rule.selector.startsWith('.day-line'))
+        .every((rule) => /^\.day-line \.date-column:has\(/.test(rule.selector)),
+    ).toBe(true);
     // A date that is the day's button keeps the cell's pointer and hover wash inside its heading.
     for (const selector of [
       '.day-line .date-column:has(> .day-heading > .day-add-button):hover',

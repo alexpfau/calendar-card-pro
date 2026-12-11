@@ -17,6 +17,7 @@
 import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildConfig } from './fixtures';
 import { declarations } from './helpers/css-declarations';
 import { layOutGrid, setDateWidth, setPlaneHeight } from './helpers/grid-geometry';
 import { pushed } from './helpers/todo-fakes';
@@ -24,6 +25,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { shellStyles } from '../src/rendering/popover-shell';
+import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
@@ -192,6 +194,7 @@ const checkable = (ring: HTMLElement) =>
 function hoverRules(): string[] {
   return declarations(todoStyles(css).cssText)
     .filter((d) => d.property === 'background' && d.at.some((at) => at.includes('(hover: hover)')))
+    .filter((d) => !d.at.some((at) => at.startsWith('@supports not')))
     .flatMap((d) => d.selectors)
     .filter((selector) => /::after$/.test(selector) && /:hover|\[data-ring-hover\]/.test(selector))
     .filter((selector) => /\.todo-(line-)?ring\b[^>]*::after$/.test(selector))
@@ -339,7 +342,7 @@ const PLACES: [string, () => Promise<Card>, number][] = [
   ],
 ];
 
-describe('one hover for every to-do checkbox (backlog item 731)', () => {
+describe('one hover for every to-do checkbox (backlog items 731 and 732)', () => {
   it('reads three targets from the stylesheet: a row’s check cell, a Done row and a dense line', () => {
     expect(hoverRules()).toEqual([
       "label.todo-check[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
@@ -348,7 +351,7 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
     ]);
   });
 
-  it('draws the disc as a box of its own behind the ring, in a wash every root defines', () => {
+  it('draws the disc as a box of its own behind the ring, in a color every root defines', () => {
     const todo = declarations(todoStyles(css).cssText).filter((d) => d.at.length === 0);
     const of = (selector: string) =>
       todo.filter((d) => d.selectors.includes(selector)).map((d) => `${d.property}: ${d.value}`);
@@ -364,18 +367,71 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
         ]),
       );
     }
-    // Each root WASHED names defines the wash the disc reads, where color-mix() is known.
-    const defines = (sheet: string, selector: string, property: string) =>
-      declarations(sheet).some(
-        (d) =>
-          d.property === property &&
-          d.selectors.includes(selector) &&
-          !d.at.some((at) => at.startsWith('@supports not')),
+    // The disc is its list's color, else the card's accent, else a popover's (backlog item 732).
+    const discs = declarations(todoStyles(css).cssText).filter(
+      (d) =>
+        d.property === 'background' &&
+        d.selectors.some((selector) => /ring::after$/.test(selector)) &&
+        d.at.every((at) => !at.startsWith('@supports not')),
+    );
+    expect(discs.map((d) => d.value.replace(/\s+/g, ' ').trim())).toEqual([
+      'transparent',
+      ...['hover', 'pressed'].map(
+        (state) =>
+          'color-mix( in srgb, var(--calendar-card-todo-ring, var(--ha-ripple-hover-color, ' +
+          `var(--accent))) var(--calendar-card-disc-${state}-share, ${state === 'hover' ? 18 : 32}%), ` +
+          'transparent )',
+      ),
+    ]);
+    // Each root WASHED names defines a color the disc falls back to: the card and the Day Panel's
+    // rows the card's accent, written inline from the configuration, and a popover its own.
+    expect(generateCustomPropertiesObject(buildConfig({}))['--ha-ripple-hover-color']).toBeTruthy();
+    const defines = (selector: string) =>
+      declarations(shellStyles.cssText).some(
+        (d) => d.property === '--accent' && d.selectors.includes(selector),
       );
-    expect(defines(todoSeamStyles.cssText, 'ha-card', '--todo-row-wash-hover')).toBe(true);
-    expect(defines(todoStyles(css).cssText, '.day-panel-rows', '--todo-row-wash-hover')).toBe(true);
-    expect(defines(shellStyles.cssText, '.light', '--hover-wash')).toBe(true);
-    expect(defines(shellStyles.cssText, '.dark', '--hover-wash')).toBe(true);
+    expect(defines('.light') && defines('.dark')).toBe(true);
+  });
+
+  it('grows the disc in from 65% as it fades in, and only fades under reduced motion', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const of = (selector: string, at: (rules: readonly string[]) => boolean) =>
+      todo
+        .filter((d) => d.selectors.includes(selector) && at(d.at))
+        .map((d) => `${d.property}: ${d.value.replace(/\s+/g, ' ').trim()}`);
+    const plain = (rules: readonly string[]) => rules.length === 0;
+    for (const ring of ['input.todo-ring::after', '.todo-line-ring::after']) {
+      expect(of(ring, plain)).toEqual(
+        expect.arrayContaining([
+          'transform: scale(0.65)',
+          'transition: background-color 120ms ease, transform 120ms ease',
+        ]),
+      );
+      expect(
+        of(ring, (rules) => rules.some((at) => at.includes('prefers-reduced-motion'))),
+      ).toEqual(['transform: none']);
+    }
+    // Full size wherever it shows, hovered or pressed.
+    const shown = todo.filter(
+      (d) =>
+        d.property === 'background' &&
+        d.selectors.some(
+          (s) => /ring::after$/.test(s) && /:hover|:active|\[data-ring-hover\]/.test(s),
+        ) &&
+        d.at.every((at) => !at.startsWith('@supports not')),
+    );
+    expect(shown.length).toBe(2);
+    for (const rule of shown) {
+      expect(
+        todo.some(
+          (d) =>
+            d.property === 'transform' &&
+            d.value === 'none' &&
+            d.selectors.join() === rule.selectors.join(),
+        ),
+        rule.selectors.join(),
+      ).toBe(true);
+    }
   });
 
   it('never draws a check on a ring under a pointer', () => {
@@ -407,6 +463,146 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
     expect(answers(live, rules)).toBe(true);
     live.setAttribute('aria-disabled', 'true');
     expect(answers(live, rules)).toBe(false);
+  });
+});
+
+describe('a disc and a wash in the to-do’s own color (backlog item 732)', () => {
+  /** The list's color a ring's disc reads: the nearest inline one above it, if any. */
+  const listColor = (ring: HTMLElement) =>
+    ring
+      .closest<HTMLElement>('[style*="--calendar-card-todo-ring"]')
+      ?.style.getPropertyValue('--calendar-card-todo-ring')
+      .trim();
+
+  it.each(PLACES)('reads its list’s color in %s', async (_place, reach) => {
+    const card = await reach();
+    const rings = ringsOf(card).filter(checkable);
+    expect(rings.length).toBeGreaterThan(0);
+    expect(rings.filter((ring) => !listColor(ring)).map((ring) => ring.outerHTML)).toEqual([]);
+  });
+
+  /**
+   * Every wash the card's stylesheets paint under a pointer or a press, as the selector of the box
+   * it paints: its states and the layer it is painted on taken off.
+   */
+  const WASHES = [cardStyles.cssText, todoSeamStyles.cssText, todoStyles(css).cssText].flatMap(
+    (sheet) =>
+      declarations(sheet)
+        .filter(
+          (d) =>
+            /^(background|background-color|background-image|box-shadow)$/.test(d.property) &&
+            !/^(inset 0 0 0 100vmax )?(transparent|none)$/.test(
+              d.value.replace(/\s+/g, ' ').trim(),
+            ) &&
+            !d.at.some((at) => at.includes('forced-colors') || at.startsWith('@supports not')),
+        )
+        .flatMap((d) => d.selectors.map((selector) => ({ selector, value: d.value })))
+        .filter(({ selector }) => /:(hover|active)\b|\[data-ring-hover\]/.test(selector))
+        .map(({ selector, value }) => ({
+          selector: selector
+            .replace(/:not\(\[data-ring-hover\]\)/g, '')
+            .replace(/:(hover|active)\b/g, '')
+            .replace(/\[data-ring-hover\]/g, '')
+            .replace(/::(before|after)$/, '')
+            .trim(),
+          ground: /--calendar-card-(wash-ground|lane-wash)\b/.test(value),
+        })),
+  );
+  const ITEMS = '.todo-row, .todo-line, .todo-grid-pill, .todo-grid-marker, .todo-rail-row';
+
+  // A ring holds 3:1 at rest and 2:1 under its own wash (todo-colors.test.ts), and the card's
+  // item wash in another color would take it under 3:1. So no box around a ring washes in another
+  // color, but in the ground wash the oracle holds a ring on: each is its own to-do, which washes
+  // in its list's color, or a popover's cell, whose gray the oracle holds it on too. A press on a
+  // day or an hour washes a layer the rings are not inside, which happy-dom cannot place, so the
+  // ground wash it lays there is held in hover-harmony.test.ts.
+  it.each(PLACES)('draws no wash of another color around a ring in %s', async (_place, reach) => {
+    const card = await reach();
+    const rings = ringsOf(card).filter(checkable);
+    expect(rings.length).toBeGreaterThan(0);
+    const stray: string[] = [];
+    let found = 0;
+    for (const ring of rings) {
+      const own = ring.closest(ITEMS);
+      for (let box = ring.parentElement; box; box = box.parentElement) {
+        const washes = WASHES.filter(({ selector }) => {
+          try {
+            return box!.matches(selector);
+          } catch {
+            return false;
+          }
+        });
+        // A popover's cell washes in the popover's own sheet, in a gray the 3:1 oracle holds.
+        if (box.matches('.cell')) found += 1;
+        if (washes.length === 0) continue;
+        found += 1;
+        const mine = own !== null && (box === own || own.contains(box));
+        const other = washes.filter((wash) => !wash.ground);
+        if (!mine && other.length > 0 && !box.matches('.cell, .cell *')) {
+          stray.push(
+            `${box.tagName.toLowerCase()}.${box.className} ← ${other.map((w) => w.selector).join(' | ')}`,
+          );
+        }
+      }
+    }
+    expect([...new Set(stray)]).toEqual([]);
+    // The walk finds the washes there are: every ring's own, at least.
+    expect(found).toBeGreaterThanOrEqual(rings.length);
+  });
+
+  /** The dark shares written inline on the card, the Day Panel's rows and its title, in order. */
+  const shares = async (dark: boolean) => {
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      todo_lists: [CHORES],
+      days_to_show: 3,
+      view: 'list',
+      event_background_opacity: 20,
+      todos: { sidebar: 'closed' },
+    });
+    card.hass = { ...fakeHass(), themes: { darkMode: dark } } as Types.Hass;
+    document.body.appendChild(card);
+    await play(card, 0);
+    deliverWidth(card, 700);
+    vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+    await play(card);
+    const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+    opener._openDayPanel(new Date(2026, 5, 17), card.shadowRoot!.querySelector('ha-card')!);
+    await play(card);
+    const panel = (selector: string) =>
+      roots(card)
+        .map((root) => root.querySelector<HTMLElement>(selector))
+        .find(Boolean)!;
+    // The rows, and the title beside them, which washes as they do.
+    const [rows, head] = [panel('.day-panel-rows'), panel('.day-panel-head')];
+    expect(rows && head).toBeTruthy();
+    return [card.shadowRoot!.querySelector<HTMLElement>('ha-card')!, rows, head].map((element) =>
+      [
+        '--calendar-card-wash-hover-share',
+        '--calendar-card-wash-pressed-share',
+        '--calendar-card-disc-hover-share',
+        '--calendar-card-disc-pressed-share',
+        '--calendar-card-event-hover-share',
+        '--calendar-card-event-pressed-share',
+      ].map((property) => element.style.getPropertyValue(property).trim()),
+    );
+  };
+
+  it('raises every share where Home Assistant draws dark, on the card and the Day Panel', async () => {
+    const dark = ['13%', '25%', '24%', '34%', '17%', '30%'];
+    // The title holds no event, so it takes the washes' shares and not an event's.
+    const head = (all: string[]) => [...all.slice(0, 4), '', ''];
+    expect(await shares(true)).toEqual([dark, dark, head(dark)]);
+    document.body.replaceChildren();
+    const light = ['', '', '', '', '13%', '24%'];
+    expect(await shares(false)).toEqual([light, light, head(light)]);
+    // The title sets its washes from them, as the rows do: it sits beside the rows, not in them.
+    const washed = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-wash-hover' && d.at.length === 0,
+    );
+    expect(washed.some((d) => d.selectors.includes('.day-panel-head'))).toBe(true);
   });
 });
 
