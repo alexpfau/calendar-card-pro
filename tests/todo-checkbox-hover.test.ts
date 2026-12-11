@@ -434,7 +434,10 @@ describe('a focus ring of the card’s own on every to-do control', () => {
       );
   }
 
-  /** Whether a control, once focused, matches a ring: on itself or on an element holding it. */
+  /**
+   * Whether a control, once focused, matches a ring: on itself, on an element holding it, or on a
+   * part of its own, as the sidebar's resize edge rings its grip.
+   */
   function ringed(control: HTMLElement, rules: readonly string[]): boolean {
     control.setAttribute('data-focused', '');
     try {
@@ -443,7 +446,7 @@ describe('a focus ring of the card’s own on every to-do control', () => {
         holders.push(e);
       return rules.some((rule) => {
         try {
-          return holders.some((holder) => holder.matches(rule));
+          return holders.some((holder) => holder.matches(rule)) || !!control.querySelector(rule);
         } catch {
           return false;
         }
