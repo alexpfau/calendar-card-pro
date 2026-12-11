@@ -127,12 +127,12 @@ card_mod:
     }
 ```
 
-| Custom Property                      | Default                                                   | Affects                                                                    |
-| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot         |
-| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view     |
-| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view              |
-| `--calendar-card-day-line-color`     | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days |
+| Custom Property                      | Default                                                   | Affects                                                                                              |
+| ------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, the sidebar button's dot, and the hover on what is drawn in it |
+| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view                               |
+| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view                                        |
+| `--calendar-card-day-line-color`     | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days                           |
 
 - A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
   card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list

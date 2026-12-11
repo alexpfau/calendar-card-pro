@@ -1877,8 +1877,21 @@ describe('the seams’ stylesheet', () => {
       ],
     ]);
     // Its pill, hover, press, ring and caret are the month's rules (toolbar-month-button and
-    // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them.
-    expect(on(todo, '.todo-title-menu')).toEqual([]);
+    // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them, only
+    // the color its washes are mixed from, its list's where it names one (backlog item 756,
+    // pinned in hover-harmony.test.ts).
+    expect(
+      on(todo, '.todo-title-menu').filter(([, property]) => !property.startsWith('--')),
+    ).toEqual([]);
+    expect(on(todo, '.todo-title-menu').map(([, property]) => property)).toEqual([
+      '--calendar-card-state-color',
+      '--calendar-card-wash-hover',
+      '--calendar-card-wash-pressed',
+      '--todo-row-wash-hover',
+      '--todo-row-wash-pressed',
+      '--calendar-card-wash-hover',
+      '--calendar-card-wash-pressed',
+    ]);
     expect(on(todo, '.toolbar-month-button')).toEqual([]);
     expect(on(todo, '.toolbar-month-icon')).toEqual([]);
     for (const selector of ['.toolbar-month-button:hover', '.toolbar-month-button:focus-visible']) {

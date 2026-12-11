@@ -1376,7 +1376,7 @@ export function createSidebar(
           reachable
             ? html`<button
                 type="button"
-                class="todo-route"
+                class=${key === 'overdue' ? 'todo-route todo-route-overdue' : 'todo-route'}
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(sectionRoute(key), key)}
               >

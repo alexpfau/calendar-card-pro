@@ -2466,6 +2466,7 @@ export function createView(
                   : html`<button
                       type="button"
                       class="todo-title-menu toolbar-month-button"
+                      style=${list ? `--calendar-card-todo-ring:${list.color}` : nothing}
                       aria-haspopup="dialog"
                       aria-expanded="false"
                       aria-label=${session.inDirection(`${name}${count !== undefined ? `, ${count}` : ''}`)}
