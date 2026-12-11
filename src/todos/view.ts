@@ -1322,6 +1322,7 @@ export function createView(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${`--calendar-card-todo-ring:${list.color}`}
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
               @click=${(ev: Event) =>
                 openAdd(

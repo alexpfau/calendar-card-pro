@@ -2707,6 +2707,53 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: inset 0 0 0 1px var(--todo-chosen-ink);
     }
 
+    /* A list chosen in the To-dos view's rail takes its own color for the tint and the line, as its
+       hover and press already do, so the pointer, the press and the selection read as one color
+       instead of falling back to the card's accent on selecting (backlog item 754). The same three
+       tiers as the tokens above, mixed from the ring the row passes on; a list with no color falls
+       back to the primary, and where color-mix() is unknown the floors above stand. The list's
+       weight in the line is kept to a third so that a black or a white list still leaves it 3:1
+       against the rail. Measured against the rail in Chromium and WebKit, light and dark: the line
+       holds 5.9:1 or better on an amber list and a navy one, and 3.8:1 or better on a black one
+       and a white one. */
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-rail-row.selected {
+        --todo-current: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 16%,
+          transparent
+        );
+        --todo-chosen-ink: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 25%,
+          var(--primary-text-color)
+        );
+      }
+    }
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-rail-row.selected {
+        --todo-chosen-ink: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--primary-color)) 35%,
+          var(--primary-text-color)
+        );
+      }
+    }
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-rail-row.selected {
+        --todo-chosen-ink: oklab(
+          from
+            color-mix(
+              in oklab,
+              var(--calendar-card-todo-ring, var(--primary-color)) 35%,
+              var(--primary-text-color)
+            )
+            l calc(a * 2.2) calc(b * 2.2)
+        );
+      }
+    }
+
     /* The keyboard's ring stands inside the selection's line rather than on it. */
     .todo-tile.selected:focus-visible,
     .todo-rail-row.selected:focus-visible {
@@ -2982,7 +3029,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       44px target, the toolbar's width, which leaves 6px between the last count and the circle
       without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
       which with the title's color and chevron is what tells a touch that they are pressable. Both
-      wash as the rows under them do, the theme's accent over nothing: they rest on nothing, and the
+      wash as the rows under them do, over nothing, in their list's color where the heading is a
+      list's and the theme's accent where it is not (backlog item 754): they rest on nothing, and the
       toolbar's fills, made for a control on a gray of its own, drew them about three times as
       strong as a row (backlog item 558).
     */
@@ -5048,14 +5096,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* A to-do answers in its list's color, as an event does in its calendar's (OWN-COLOR WASHES in
        the card's stylesheet, backlog item 732): a row, a Month line, a Grid pill or marker and a
-       list's row in the rail set the color and the washes from it, at the card's shares. Where no
+       list's row in the rail, and a list heading's title and + (backlog item 754), set the color and the
+       washes from it, at the card's shares. Where no
        list's color is set (a List date's entry of several lists), the card's accent. Outside the
        card, where neither is set, every rule falls back to what it read before. */
     .todo-row,
     .todo-line,
     .todo-grid-pill,
     .todo-grid-marker,
-    .todo-rail-row {
+    .todo-rail-row,
+    .todo-sb-head button.todo-route,
+    .todo-card-head button.todo-route,
+    .todo-sb-head .todo-add-to,
+    .todo-card-head .todo-add-to {
       --calendar-card-state-color: var(--calendar-card-todo-ring, var(--ha-ripple-hover-color));
       --calendar-card-wash-hover: color-mix(
         in srgb,
@@ -5078,7 +5131,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-line,
       .todo-grid-pill,
       .todo-grid-marker,
-      .todo-rail-row {
+      .todo-rail-row,
+      .todo-sb-head button.todo-route,
+      .todo-card-head button.todo-route,
+      .todo-sb-head .todo-add-to,
+      .todo-card-head .todo-add-to {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
       }

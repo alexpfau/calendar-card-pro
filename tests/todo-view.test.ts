@@ -501,6 +501,11 @@ describe('the To-dos view', () => {
       head.style.getPropertyValue('--calendar-card-todo-ring'),
     );
     expect(head.querySelector('.todo-chevron')?.classList).toContain('todo-list-heading');
+    // The board's "+" passes the same ring on, so its pointer and press wash in the list's color (754).
+    const add = $(card, `[data-group="board:${CHORES}"] .todo-add-to`) as HTMLElement;
+    expect(add.style.getPropertyValue('--calendar-card-todo-ring')).toBe(
+      head.style.getPropertyValue('--calendar-card-todo-ring'),
+    );
     // Its overdue badge, as the sidebar's header draws it, and both counts in its name.
     expect(text(row.querySelector('.todo-counts .todo-badge'))).toBe('⊙ 1');
     expect(row.getAttribute('aria-label')).toBe('Chores, 4, 1 overdue');

@@ -2408,6 +2408,10 @@ describe('the sidebar’s slots and geometry', () => {
     expect(chevron.previousElementSibling?.classList.contains('todo-list-name')).toBe(true);
     expect(chevron.classList.contains('todo-list-heading')).toBe(true);
     expect(route.getAttribute('style')).toContain('--calendar-card-todo-ring:');
+    // Its "+" passes the same ring on, so its pointer and press wash in the list's color (754).
+    const add = $(card, `${head} .todo-add-to`)!;
+    expect(add.getAttribute('style')).toContain('--calendar-card-todo-ring:');
+    expect(add.getAttribute('style')).toBe(route.getAttribute('style'));
     const declared = (element: Element, property: string) =>
       styleRules()
         .filter((rule) => element.matches(rule.selector))

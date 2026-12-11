@@ -1323,6 +1323,7 @@ export function createSidebar(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${ring}
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
               @click=${(ev: Event) => openAdd(list.id, ev.currentTarget as Element)}
             >

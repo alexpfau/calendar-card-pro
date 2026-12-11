@@ -2618,6 +2618,58 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     ]);
   });
 
+  it('takes the chosen list’s own color for its tint and line in the rail, and no other tile’s (754)', () => {
+    // The pointer's wash and press already use the ring a row passes on; the selection reads from
+    // the same ring in every token tier, falling back to the primary for a list with no color. The
+    // line's list weight stays low so a black or a white list still leaves it 3:1 on the rail.
+    const ring = 'var(--calendar-card-todo-ring, var(--primary-color))';
+    // Prettier breaks the long values across lines, so compare without the space around brackets.
+    const tight = (value: string) => value.replace(/\s*([()])\s*/g, '$1');
+    const tokens = todo
+      .filter(
+        (decl) =>
+          decl.selectors.includes('.todo-rail-row.selected') &&
+          (decl.property === '--todo-current' || decl.property === '--todo-chosen-ink'),
+      )
+      .map((decl) => [decl.at.join(' '), decl.property, tight(decl.value)]);
+    const mixed = (space: string, share: number, other: string) =>
+      `color-mix(in ${space}, ${ring} ${share}%, ${other})`;
+    const srgb = '(color: color-mix(in srgb, red, blue))';
+    const oklab = '(color: color-mix(in oklab, red, blue))';
+    const lch =
+      '(color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))';
+    expect(tokens).toEqual([
+      [`@supports ${srgb}`, '--todo-current', tight(mixed('srgb', 16, 'transparent'))],
+      [
+        `@supports ${srgb}`,
+        '--todo-chosen-ink',
+        tight(mixed('srgb', 25, 'var(--primary-text-color)')),
+      ],
+      [
+        `@supports ${oklab}`,
+        '--todo-chosen-ink',
+        tight(mixed('oklab', 35, 'var(--primary-text-color)')),
+      ],
+      [
+        `@supports ${lch}`,
+        '--todo-chosen-ink',
+        tight(
+          `oklab(from ${mixed('oklab', 35, 'var(--primary-text-color)')} l calc(a * 2.2) calc(b * 2.2))`,
+        ),
+      ],
+    ]);
+    // The tiles and the menu's rows keep the card's accent: only the rail's list rows take a color.
+    expect(
+      todo.filter(
+        (decl) =>
+          (decl.property === '--todo-current' || decl.property === '--todo-chosen-ink') &&
+          decl.selectors.some(
+            (selector) => selector.includes('.todo-tile') || selector.includes('.todo-menu'),
+          ),
+      ),
+    ).toEqual([]);
+  });
+
   it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {
     const value = (sheet: typeof todo, selector: string, property: string) =>
       sheet
