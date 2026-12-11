@@ -332,6 +332,7 @@ export function createView(
         openItem(row, body ?? root() ?? document.body, undefined, seed);
       }),
     swapping: () => motion.skip(),
+    checkOff: (key) => checkOffLater(key),
     changes: () => changes,
   });
 
@@ -522,6 +523,25 @@ export function createView(
       );
     }
     if (result !== 'held' && result !== 'canceled') box.checked = row.done;
+    touch();
+    host.requestUpdate();
+  };
+
+  /**
+   * Checks off a to-do whose ring was pressed on its open row while its edit was sent, once the edit
+   * is confirmed (backlog item 755): from the lists as they are now, wherever its row is drawn, and
+   * kept in its place as a press keeps it. Not where it was checked off meanwhile.
+   *
+   * @param key - The row's key
+   */
+  const checkOffLater = (key: string) => {
+    const row = findRow(session.model(), key);
+    if (disposed || host.inert() || !row?.item.uid || row.done || inFlight(row)) return;
+    const box =
+      root()?.querySelector<HTMLInputElement>(`[data-key="${CSS.escape(key)}"] input.todo-ring`) ??
+      undefined;
+    const result = session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
+    if (result === 'held' && !kept.has(row.key)) kept.set(row.key, { side: 'open', due: row.due });
     touch();
     host.requestUpdate();
   };

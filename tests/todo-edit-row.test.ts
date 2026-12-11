@@ -411,6 +411,53 @@ describe('leaving the open row', () => {
     ]);
   });
 
+  it('checks it off once confirmed even where the snapshot moved its row first', async () => {
+    const at = home();
+    const card = await onTodos(at);
+    await tap(card, row(card, CHORES, 'd1')!.querySelector('.todo-title')!);
+    $(card, '.todo-edit-row .todo-picker[data-picker="date"]')!.click();
+    await settle([card]);
+    const today = [...$$(card, '.todo-edit-row dialog[data-menu="date"] .layout-menu-row')].find(
+      (each) => text(each.querySelector('.layout-menu-label')) === 'Today',
+    )!;
+    today.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    await settle([card]);
+    $(card, '.todo-edit-row input.todo-ring')!.click();
+    await settle([card]);
+    expect(updates(at)).toEqual([{ item: 'd1', due_date: '2026-11-20' }]);
+    // The item's push comes before the call's answer, as Home Assistant's own lists send them: the
+    // row moves to the top of the list a moment before the edit is confirmed.
+    at.fake.push(
+      CHORES,
+      CHORE_ITEMS.map((each) => (each.uid === 'd1' ? { ...each, due: '2026-11-20' } : each)),
+    );
+    await settle([card]);
+    at.fake.calls[0].resolve({ context: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await settle([card]);
+    expect(updates(at)).toEqual([
+      { item: 'd1', due_date: '2026-11-20' },
+      { item: 'd1', status: 'completed' },
+    ]);
+  });
+
+  it('keeps focus on the ring a key checked off', async () => {
+    const card = await onTodos(home());
+    row(card, CHORES, 'd1')!.querySelector<HTMLElement>('.todo-body')!.click();
+    await settle([card]);
+    const ring = $<HTMLInputElement>(card, '.todo-edit-row input.todo-ring')!;
+    ring.focus();
+    ring.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 0 }));
+    await settle([card]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(editRow(card)).toBeNull();
+    expect(card.shadowRoot!.activeElement).toBe(
+      row(card, CHORES, 'd1')!.querySelector('input.todo-ring'),
+    );
+  });
+
   it('hands what it holds to the details through its (i), unsaved', async () => {
     const at = home();
     const card = await onTodos(at);
@@ -551,16 +598,18 @@ describe('Done, on a touch screen’s open row', () => {
         );
       }
     }
-    // And nothing draws Done that does not draw Clear.
+    // And nothing draws Done that does not draw Clear, but less room either side of its word.
     const own = all.filter(
       (decl) =>
         decl.selectors.some((selector) => selector.includes('.todo-edit-done')) &&
         !decl.selectors.some((selector) => /\.todo-clear(?![-\w])/.test(selector)),
     );
-    expect(own.map((decl) => `${decl.selectors.join(', ')} { ${decl.property} }`)).toEqual([]);
+    expect(
+      own.map((decl) => `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`),
+    ).toEqual(['.todo-edit-done { padding-inline: 4px }']);
     const font = (selector: string, property: string) =>
       all.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
-    for (const property of ['font', 'font-weight', 'color', 'min-block-size', 'padding-inline']) {
+    for (const property of ['font', 'font-weight', 'color', 'min-block-size']) {
       expect(font('.todo-edit-done', property), property).toBe(font('.todo-clear', property));
     }
   });

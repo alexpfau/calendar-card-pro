@@ -2401,6 +2401,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-offset: 2px;
     }
 
+    /* Done is Clear's word in Clear's font and ink, with less room either side of it, so it keeps
+       to the date line beside a date and a time on a phone; its pill keeps to the word. */
+    .todo-edit-done {
+      padding-inline: 4px;
+    }
+
     /* The confirming button, in the error ink: two classes, so .todo-button's color: inherit,
        later in the sheet, does not take it back. */
     .todo-button.todo-danger {

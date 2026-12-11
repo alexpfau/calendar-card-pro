@@ -364,6 +364,11 @@ export interface AddRowParts {
    * rows play nothing for that draw, which is the row's own glide rather than a row leaving.
    */
   readonly swapping?: () => void;
+  /**
+   * Checks a to-do off by its row's key, as a press on its ring does: one whose ring was pressed
+   * on its open row while its edit was sent, once the edit is confirmed.
+   */
+  readonly checkOff?: (key: string) => void;
   /** How many changes of the lists the view has seen, which a row left uncertain waits past. */
   readonly changes: () => number;
 }
@@ -431,7 +436,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const savingTimers = new Set<ReturnType<typeof setTimeout>>();
   /**
    * To-dos whose ring was pressed on their open row as its edit was sent: checked off once the edit
-   * is confirmed, by their row's own ring, since the write holds the to-do until then.
+   * is confirmed (`AddRowParts.checkOff`), since the write holds the to-do until then.
    */
   const checkAfter = new Set<string>();
   /** Where a to-do's row stood before it opened or closed for editing, by its key: its glide. */
@@ -1947,11 +1952,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     switch (op.outcome) {
       case 'confirmed':
         sent.delete(key);
-        if (checkAfter.delete(key)) {
-          void Promise.resolve().then(() =>
-            rowByKey(key)?.querySelector<HTMLInputElement>('input.todo-ring')?.click(),
-          );
-        }
+        if (checkAfter.delete(key)) parts.checkOff?.(key);
         break;
       case 'rejected':
       case 'blocked':
