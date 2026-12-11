@@ -503,7 +503,7 @@ describe('the stylesheet', () => {
       position: 'absolute',
       inset: '0',
       'border-radius': 'inherit',
-      outline: '2px solid var(--calendar-card-line-color-vertical)',
+      outline: '2px solid var(--calendar-card-focus-ring-color)',
       'outline-offset': '-2px',
       'pointer-events': 'none',
     });

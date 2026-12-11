@@ -542,7 +542,7 @@ export const todoSeamStyles: CSSResult = css`
   }
 
   .legend-menu-disclose:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--calendar-card-focus-ring-color);
     outline-offset: -2px;
   }
 

@@ -51,6 +51,8 @@
  * `year_pattern`, backlog item 736, issue #1275), inserted whole between Text Replacement and
  * Multi-Day Events; `editor-calendar-0.txt` and `editor-calendar-1.txt` differ in that section
  * alone, and every card record and other editor page is unchanged.
+ * One focus ring color that clears 3:1 on every ground (backlog item 732) changes only the
+ * fingerprints of the card's stylesheet and of the popover shell's, which sets that color for its own.
  * The card's activity record leaves out what remembering calendar-subscription support across page
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  *

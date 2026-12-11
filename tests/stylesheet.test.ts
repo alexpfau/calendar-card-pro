@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
@@ -3518,7 +3519,7 @@ describe('a tappable event', () => {
 });
 
 describe("the card's own accent", () => {
-  /** The ripple's hover and press colors and the focus rings' color, in that order. */
+  /** The ripple's hover and press colors and the vertical lines' color, in that order. */
   const accentColors = (accent: string) => {
     const props = generateCustomPropertiesObject(buildConfig({ accent_color: accent }));
     return [
@@ -3546,9 +3547,27 @@ describe("the card's own accent", () => {
   it('is what every focus ring reads, so the guard covers them all', () => {
     const rings = [...CSS.matchAll(/outline:\s*2px solid var\((--[\w-]+)\)/g)].map((m) => m[1]);
     expect(rings.length).toBeGreaterThan(3);
+    // The theme's primary rings only a search result's moment of highlight, which is no focus ring.
     expect(new Set(rings)).toEqual(
-      new Set(['--calendar-card-line-color-vertical', '--primary-color']),
+      new Set(['--calendar-card-focus-ring-color', '--primary-color']),
     );
+    const primary = RULES.filter((r) => /outline:\s*2px solid var\(--primary-color\)/.test(r.body));
+    expect(primary.flatMap((r) => r.selectors).every((s) => s.includes('search-ring'))).toBe(true);
+  });
+
+  it('mixes the focus ring from it, 40% into the text color, which clears 3:1 (backlog item 732)', () => {
+    const ring = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-focus-ring-color',
+    );
+    const at = (supports: boolean) =>
+      ring
+        .filter((d) => d.at.some((a) => a.startsWith('@supports not')) !== supports)
+        .map((d) => `${d.selectors.join(', ')} | ${flat(d.value)}`);
+    // Where the accent is written inline: on the card, and on the Day Panel's rows.
+    expect(at(true)).toEqual([
+      'ha-card, .day-panel-rows | color-mix(in srgb, var(--ha-ripple-hover-color) 40%, var(--primary-text-color))',
+    ]);
+    expect(at(false)).toEqual(['ha-card, .day-panel-rows | var(--primary-text-color)']);
   });
 });
 
