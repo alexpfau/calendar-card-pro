@@ -186,7 +186,7 @@ export function darkStrengths(config: Types.Config, dark: boolean): Record<strin
     '--calendar-card-wash-hover-share': '13%',
     '--calendar-card-wash-pressed-share': '25%',
     '--calendar-card-disc-hover-share': '24%',
-    '--calendar-card-disc-pressed-share': '40%',
+    '--calendar-card-disc-pressed-share': '34%',
     ...(config.event_background_opacity > 0 && {
       '--calendar-card-event-hover-share': TINTED_SHARES_DARK.hover,
       '--calendar-card-event-pressed-share': TINTED_SHARES_DARK.pressed,
@@ -6713,7 +6713,9 @@ export const cardStyles = css`
     }
   }
 
-  .column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header::after {
+  .column-grid[data-pinned]
+    > .day-column[data-add-pressed]
+    > .column-day-header.day-add-button::after {
     transition-duration: var(--calendar-card-motion-press, 40ms);
   }
 

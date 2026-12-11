@@ -2370,12 +2370,21 @@ describe('card stylesheet', () => {
       expect(flat(declared(`${header}::after`, 'transition'))).toBe(
         'background-color var(--calendar-card-motion-out, 150ms) cubic-bezier(0.4, 0, 0.2, 1)',
       );
-      expect(
-        declared(
-          '.column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header::after',
-          'transition-duration',
-        ),
-      ).toBe('var(--calendar-card-motion-press, 40ms)');
+      const pressRule =
+        '.column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header.day-add-button::after';
+      const hoverRule =
+        '.column-grid[data-pinned] > .day-column > .column-day-header.day-add-button:hover::after';
+      expect(declared(pressRule, 'transition-duration')).toBe(
+        'var(--calendar-card-motion-press, 40ms)',
+      );
+      // A press under the pointer takes the press's timing: as specific as the hover, and after it.
+      const weight = (selector: string) =>
+        selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g)!.length;
+      expect(weight(pressRule)).toBeGreaterThanOrEqual(weight(hoverRule));
+      const flatCss = CSS.replace(/\s+/g, '');
+      const at = (selector: string) => flatCss.indexOf(selector.replace(/\s+/g, ''));
+      expect(at(hoverRule)).toBeGreaterThan(0);
+      expect(at(pressRule)).toBeGreaterThan(at(hoverRule));
       expect(declared(header, 'background-color')).toBe('transparent');
       const pressed = '.day-column[data-add-pressed] > .column-day-header';
       expect(declared(pressed, 'background-color')).toBe('var(--calendar-card-day-add-wash)');
@@ -3523,7 +3532,7 @@ describe('a tappable event', () => {
       '--calendar-card-wash-hover-share': '13%',
       '--calendar-card-wash-pressed-share': '25%',
       '--calendar-card-disc-hover-share': '24%',
-      '--calendar-card-disc-pressed-share': '40%',
+      '--calendar-card-disc-pressed-share': '34%',
     };
     expect(darkStrengths(buildConfig({}), true)).toEqual(shares);
     expect(darkStrengths(buildConfig({ event_background_opacity: 25 }), true)).toEqual({

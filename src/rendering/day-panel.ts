@@ -1303,6 +1303,37 @@ export class DayPanel extends Shell.PopoverShell {
       .day-panel-close:active {
         background-image: linear-gradient(var(--press-wash), var(--press-wash));
       }
+      /* The title's wash fades as the card's do, and in forced colors the title and Close outline
+         their hover and press as the card's controls do (HOVER MOTION in the card's stylesheet,
+         backlog item 732). Close's step is a gradient, which cannot fade. */
+      .day-panel-add {
+        transition-property: background-color, box-shadow;
+        transition-duration: var(--calendar-card-motion-out, 150ms);
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      @media (hover: hover) {
+        .day-panel-add:hover {
+          transition-duration: var(--calendar-card-motion-in, 90ms);
+          transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        }
+      }
+      .day-panel-add:active {
+        transition-duration: var(--calendar-card-motion-press, 40ms);
+      }
+      @media (forced-colors: active) {
+        @media (hover: hover) {
+          .day-panel-add:hover:not(:focus-visible),
+          .day-panel-close:hover:not(:focus-visible) {
+            outline: 1px dashed Highlight;
+            outline-offset: -1px;
+          }
+        }
+        .day-panel-add:active:not(:focus-visible),
+        .day-panel-close:active:not(:focus-visible) {
+          outline: 3px double Highlight;
+          outline-offset: -3px;
+        }
+      }
       .day-panel-close svg {
         width: 16px;
         height: 16px;

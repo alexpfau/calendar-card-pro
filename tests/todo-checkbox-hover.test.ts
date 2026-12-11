@@ -26,6 +26,7 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { todoStyles } from '../src/todos/styles';
 import * as EntityColors from '../src/utils/entity-colors';
 import * as EventUtils from '../src/utils/events';
@@ -480,6 +481,69 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
     expect(rings.filter((ring) => !listColor(ring)).map((ring) => ring.outerHTML)).toEqual([]);
   });
 
+  /**
+   * Every wash the card's stylesheets paint under a pointer or a press, as the selector of the box
+   * it paints: its states and the layer it is painted on taken off.
+   */
+  const WASHES = [cardStyles.cssText, todoSeamStyles.cssText, todoStyles(css).cssText].flatMap(
+    (sheet) =>
+      declarations(sheet)
+        .filter(
+          (d) =>
+            /^(background|background-color|background-image|box-shadow)$/.test(d.property) &&
+            !/^(inset 0 0 0 100vmax )?(transparent|none)$/.test(
+              d.value.replace(/\s+/g, ' ').trim(),
+            ) &&
+            !d.at.some((at) => at.includes('forced-colors') || at.startsWith('@supports not')),
+        )
+        .flatMap((d) => d.selectors)
+        .filter((selector) => /:(hover|active)\b|\[data-ring-hover\]/.test(selector))
+        .map((selector) =>
+          selector
+            .replace(/:not\(\[data-ring-hover\]\)/g, '')
+            .replace(/:(hover|active)\b/g, '')
+            .replace(/\[data-ring-hover\]/g, '')
+            .replace(/::(before|after)$/, '')
+            .trim(),
+        ),
+  );
+  const ITEMS = '.todo-row, .todo-line, .todo-grid-pill, .todo-grid-marker, .todo-rail-row';
+
+  // A ring holds 3:1 at rest and 2:1 under its own wash (todo-colors.test.ts), and a wash of
+  // another color, the card's accent, would take it under 3:1. So no box around a ring washes in
+  // another color: each is its own to-do, which washes in its list's color, or a popover's cell,
+  // whose gray the 3:1 oracle holds it on.
+  it.each(PLACES)('draws no wash of another color around a ring in %s', async (_place, reach) => {
+    const card = await reach();
+    const rings = ringsOf(card).filter(checkable);
+    expect(rings.length).toBeGreaterThan(0);
+    const stray: string[] = [];
+    let found = 0;
+    for (const ring of rings) {
+      const own = ring.closest(ITEMS);
+      for (let box = ring.parentElement; box; box = box.parentElement) {
+        const washes = WASHES.filter((selector) => {
+          try {
+            return box!.matches(selector);
+          } catch {
+            return false;
+          }
+        });
+        // A popover's cell washes in the popover's own sheet, in a gray the 3:1 oracle holds.
+        if (box.matches('.cell')) found += 1;
+        if (washes.length === 0) continue;
+        found += 1;
+        const mine = own !== null && (box === own || own.contains(box));
+        if (!mine && !box.matches('.cell, .cell *')) {
+          stray.push(`${box.tagName.toLowerCase()}.${box.className} ← ${washes.join(' | ')}`);
+        }
+      }
+    }
+    expect([...new Set(stray)]).toEqual([]);
+    // The walk finds the washes there are: every ring's own, at least.
+    expect(found).toBeGreaterThanOrEqual(rings.length);
+  });
+
   /** The dark shares written inline on the card, the Day Panel's rows and its title, in order. */
   const shares = async (dark: boolean) => {
     const card = document.createElement('calendar-card-pro-dev') as Card;
@@ -521,7 +585,7 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
   };
 
   it('raises every share where Home Assistant draws dark, on the card and the Day Panel', async () => {
-    const dark = ['13%', '25%', '24%', '40%', '17%', '30%'];
+    const dark = ['13%', '25%', '24%', '34%', '17%', '30%'];
     // The title holds no event, so it takes the washes' shares and not an event's.
     const head = (all: string[]) => [...all.slice(0, 4), '', ''];
     expect(await shares(true)).toEqual([dark, dark, head(dark)]);

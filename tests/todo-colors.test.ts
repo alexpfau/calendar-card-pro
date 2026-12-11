@@ -207,6 +207,18 @@ const OWN = {
     discs: ['disc-hover', 'disc-pressed'].map(darkShare),
   },
 };
+/** A popover's disc: the stylesheet's shares in its light glass, its own in its dark glass. */
+const POPOVER_DISCS = {
+  light: OWN.light.discs,
+  dark: ['hover', 'pressed'].map(
+    (name) =>
+      Number(
+        new RegExp(`\\.dark\\s*\\{[^}]*--calendar-card-disc-${name}-share:\\s*(\\d+)%`).exec(
+          shellStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, ''),
+        )![1],
+      ) / 100,
+  ),
+};
 /** The share of the list's color left once a wash mixes it into the text color. */
 const INK = Number(/\) (\d+)%, var\(--primary-text-color\)\)$/.exec(STATE_INK.cssText)![1]) / 100;
 
@@ -224,7 +236,7 @@ const THEMES = (['light', 'dark'] as const).flatMap((scheme) =>
     : ([[225, 225, 225]] as const)
   ).map((text) => ({
     name: `${scheme} ${text[0]}`,
-    own: OWN[scheme],
+    own: { ...OWN[scheme], popoverDiscs: POPOVER_DISCS[scheme] },
     text: text as Rgb,
     secondary: (scheme === 'light' ? [114, 114, 114] : [155, 155, 155]) as Rgb,
     grounds: (scheme === 'light'
@@ -311,20 +323,29 @@ function weakest(css: string, where: 'card' | 'cell' = 'card'): number {
 
 /**
  * What a ring in its own states is drawn on: each of the card's grounds above, under its row's
- * washes in its own color, and under its disc. The disc and its row's wash are never under it at
- * once: a row washes for its details button, and a dense line's own wash gives way while its ring
- * is under the mouse.
+ * washes in its own color, and under its disc; and on glass, the Day Panel's rows, which take no
+ * washes, and the to-do popover's Done row, its cell hovered, each under the disc. The disc and
+ * its row's wash are never under it at once: a row washes for its details button, and a dense
+ * line's own wash gives way while its ring is under the mouse.
  */
 function ownSurfaces(theme: (typeof THEMES)[number], ring: Rgb): Rgb[] {
   const ink = over(ring, INK, theme.text);
-  return theme.grounds.flatMap((ground) =>
-    [ground, over(theme.text, 0.03, ground), over(theme.text, WEEKEND, ground)]
-      .flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)])
-      .flatMap((base) => [
-        ...theme.own.washes.map((step) => over(ink, step, base)),
-        ...theme.own.discs.map((step) => over(ring, step, base)),
-      ]),
-  );
+  return theme.grounds.flatMap((ground) => {
+    const glass = [lay(theme.glass, ground), lay(theme.glass, lay(SHEET, ground))];
+    return [
+      ...[ground, over(theme.text, 0.03, ground), over(theme.text, WEEKEND, ground)]
+        .flatMap((tint) => [tint, over(theme.secondary, 0.14, tint)])
+        .flatMap((base) => [
+          ...theme.own.washes.map((step) => over(ink, step, base)),
+          ...theme.own.discs.map((step) => over(ring, step, base)),
+        ]),
+      ...glass.flatMap((each) =>
+        [each, lay(theme.cellHover, each)].flatMap((base) =>
+          theme.own.popoverDiscs.map((step) => over(ring, step, base)),
+        ),
+      ),
+    ];
+  });
 }
 
 /** The weakest contrast a ring in a color holds in its own states, in every theme. */
@@ -347,8 +368,10 @@ describe('a ring’s color', () => {
     expect(SHEET).toEqual([[0, 0, 0], 0.25]);
     expect(OWN).toEqual({
       light: { washes: [0.09, 0.18], discs: [0.18, 0.32] },
-      dark: { washes: [0.13, 0.25], discs: [0.24, 0.4] },
+      dark: { washes: [0.13, 0.25], discs: [0.24, 0.34] },
     });
+    // A dark popover's disc steps as a dark card's does, which holds a ring to 2:1 on its glass.
+    expect(POPOVER_DISCS).toEqual({ light: [0.18, 0.32], dark: [0.24, 0.34] });
     expect(INK).toBe(0.72);
     expect([WEEKEND, MONTH_DEFAULTS.weekend_background_color]).toEqual([
       0.04,

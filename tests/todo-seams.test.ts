@@ -1478,6 +1478,27 @@ describe('the seams’ stylesheet', () => {
         'outline-offset',
         '-2px',
       ],
+      // Under the pointer and pressed they answer as every control does (backlog item 732).
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline',
+        '1px dashed Highlight',
+      ],
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline-offset',
+        '-1px',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline',
+        '3px double Highlight',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline-offset',
+        '-3px',
+      ],
       ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
       ['.todos-button.overdue::after', 'background', 'Mark'],
       ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],

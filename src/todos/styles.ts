@@ -1423,7 +1423,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== One hover for every checkbox (backlog items 731 and 732) =====
        Every ring a press checks off answers the pointer in a disc behind the ring, in its list's
-       color: 18% of it hovered, 32% pressed (24% and 40% in a dark theme, darkStrengths), raw rather
+       color: 18% of it hovered, 32% pressed (24% and 34% in a dark theme, darkStrengths), raw rather
        than mixed toward the text color, so it reads as the list's even on its row's own wash. The
        disc grows in from 65% as it fades in, over the 120 ms a sidebar heading's + takes, and
        without growing under reduced motion. A check is drawn only once the to-do is checked, so a
@@ -5347,6 +5347,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-add-mode[aria-pressed='true']:not(:focus-visible) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
+      }
+      /* Under the pointer and pressed, as every control answers there (backlog item 732). */
+      @media (hover: hover) {
+        .todo-add-mode[aria-pressed='true']:hover:not(:focus-visible) {
+          outline: 1px dashed Highlight;
+          outline-offset: -1px;
+        }
+      }
+      .todo-add-mode[aria-pressed='true']:active:not(:focus-visible) {
+        outline: 3px double Highlight;
+        outline-offset: -3px;
       }
       /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
          telling it apart (spec 16). */

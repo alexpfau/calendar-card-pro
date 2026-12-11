@@ -723,8 +723,11 @@ describe('a pressed day on the day line (backlog item 732)', () => {
 });
 
 describe('every hover and press, in motion and in forced colors (backlog item 732)', () => {
-  /** The card's own sheets; the popovers and the search panel keep their own (not in item 732). */
-  const OWN_TEXT = ['card', 'seams', 'todos'].map((name) => SHEETS[name].cssText);
+  /**
+   * The card's own sheets and the Day Panel's; the popovers and the search panel keep their own
+   * (not in item 732).
+   */
+  const OWN_TEXT = ['card', 'seams', 'todos', 'day panel'].map((name) => SHEETS[name].cssText);
   const OWN = OWN_TEXT.map((text) => declarations(text));
   const all = OWN.flat();
 
@@ -818,12 +821,22 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     expect(
       drawn('3px double Highlight').filter((s) => !s.endsWith(':active:not(:focus-visible)')),
     ).toEqual([]);
+    // A control whose outline says it is pressed or selected answers the pointer over it.
+    for (const selected of drawn('2px solid Highlight').filter((s) =>
+      s.endsWith(':not(:focus-visible)'),
+    )) {
+      const at = (state: string) => selected.replace(/:not\(:focus-visible\)$/, `:${state}$&`);
+      expect(drawn('1px dashed Highlight'), selected).toContain(at('hover'));
+      expect(drawn('3px double Highlight'), selected).toContain(at('active'));
+    }
+    // Each press comes after the hover of the same control, which it ties.
     for (const sheet of OWN_TEXT) {
       const text = sheet.replace(/\s+/g, '');
-      if (!text.includes(':active:not(:focus-visible)')) continue;
-      expect(text.lastIndexOf(':hover:not(:focus-visible)')).toBeLessThan(
-        text.indexOf(':active:not(:focus-visible)'),
-      );
+      for (const press of drawn('3px double Highlight')) {
+        const at = text.indexOf(`${press.replace(/\s+/g, '')}`);
+        const hover = text.indexOf(press.replace(/\s+/g, '').replace(':active:', ':hover:'));
+        if (at !== -1 && hover !== -1) expect(hover, press).toBeLessThan(at);
+      }
     }
   });
 
