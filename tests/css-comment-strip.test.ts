@@ -282,7 +282,7 @@ describe('stripComments', () => {
     expect(saved).toBeLessThan(317_000);
     // The notes on washing everything in its own color move it to 317,000 (backlog item 732): the
     // washes' color and shares, their fade, what forced colors draw in their place, and the focus
-    // ring's token. The reading went to 315,385, taken with stripComments after the last comment
+    // ring's token. The reading went to 315,761, taken with stripComments after the last comment
     // was written.
     // The notes on Columns' laned band staying whole at the top of a scrolling area move it to
     // 315,000 (backlog item 729): its ground and gray, its rungs, and the week numbers, the headers

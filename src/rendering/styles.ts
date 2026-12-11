@@ -486,6 +486,12 @@ export const EVENT_WASH_HOVER = css`var(--calendar-card-wash-hover)`;
 export const EVENT_WASH_PRESSED = css`var(--calendar-card-wash-pressed)`;
 
 /**
+ * The wash a press lays under everything a day or an hour holds, a to-do's ring among them:
+ * described at OWN-COLOR WASHES below.
+ */
+export const WASH_GROUND = css`var(--calendar-card-wash-ground)`;
+
+/**
  * A wash's color: the color of what is pointed at, `--calendar-card-state-color`, 72% of it mixed
  * into the text color, so a calendar or a list in a very light or a very dark color still answers
  * on any ground (backlog item 732).
@@ -736,7 +742,12 @@ export const cardStyles = css`
      raised (13% and 25%, a tinted event 17% and 30%), because a translucent step shifts a dark ground
      less: the card writes the shares from Home Assistant's dark mode (darkStrengths), and a tinted
      card its events' shares (generateCustomPropertiesObject). Without color-mix() (Safari before
-     16.2) every wash is the neutral gray it always was. */
+     16.2) every wash is the neutral gray it always was.
+
+     A press on a whole day or an hour (a wide month's day, Grid's hour, a lane's part of a day)
+     washes under all that stands on it, to-dos' rings among them, whose colors are held to 3:1
+     over 16% of the accent as it is. That ground wash keeps that strength, unmixed and not raised
+     in a dark theme, where the item washes' strength would take a ring under 3:1. */
   ha-card,
   .day-panel-head,
   .day-panel-rows {
@@ -749,6 +760,11 @@ export const cardStyles = css`
     --calendar-card-wash-pressed: color-mix(
       in srgb,
       ${STATE_INK} var(--calendar-card-wash-pressed-share, 18%),
+      transparent
+    );
+    --calendar-card-wash-ground: color-mix(
+      in srgb,
+      var(--calendar-card-state-color) 16%,
       transparent
     );
   }
@@ -778,6 +794,7 @@ export const cardStyles = css`
     .event-interactive {
       --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+      --calendar-card-wash-ground: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
     }
   }
 
@@ -6249,7 +6266,7 @@ export const cardStyles = css`
     inset-inline: 0;
     top: var(--calendar-card-add-hour-top, 0);
     height: var(--calendar-card-add-hour-height, 0);
-    background-color: ${EVENT_WASH_PRESSED};
+    background-color: ${WASH_GROUND};
     pointer-events: none;
   }
 
@@ -6993,7 +7010,7 @@ export const cardStyles = css`
      pinned on its own ground while the lanes scroll keeps that ground under the wash. */
   .lane-cell[data-add-pressed],
   .lane-day[data-add-pressed] > .date-column {
-    --calendar-card-lane-wash: ${EVENT_WASH_PRESSED};
+    --calendar-card-lane-wash: ${WASH_GROUND};
     background-image: linear-gradient(
       var(--calendar-card-lane-wash),
       var(--calendar-card-lane-wash)
@@ -10954,7 +10971,7 @@ export const cardStyles = css`
      today washes over its shade: a color here would replace the shade, and on a weekend today
      lose to the tint's more specific rule. */
   .month-day[data-add-pressed] {
-    background-image: linear-gradient(${EVENT_WASH_PRESSED}, ${EVENT_WASH_PRESSED});
+    background-image: linear-gradient(${WASH_GROUND}, ${WASH_GROUND});
   }
 
   @supports not (color: color-mix(in srgb, red, blue)) {

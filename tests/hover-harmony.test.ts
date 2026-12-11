@@ -833,8 +833,9 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     for (const sheet of OWN_TEXT) {
       const text = sheet.replace(/\s+/g, '');
       for (const press of drawn('3px double Highlight')) {
-        const at = text.indexOf(`${press.replace(/\s+/g, '')}`);
-        const hover = text.indexOf(press.replace(/\s+/g, '').replace(':active:', ':hover:'));
+        // The last of each, as the last rule of a specificity is the one that wins.
+        const at = text.lastIndexOf(press.replace(/\s+/g, ''));
+        const hover = text.lastIndexOf(press.replace(/\s+/g, '').replace(':active:', ':hover:'));
         if (at !== -1 && hover !== -1) expect(hover, press).toBeLessThan(at);
       }
     }
@@ -918,6 +919,43 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       )
       .map((d) => d.selectors.join(', '));
     expect(mixed).toEqual([]);
+  });
+
+  // A press on a day's or an hour's body washes under what stands on it, to-dos' rings among them,
+  // which todo-colors.test.ts holds to 3:1 over the ground wash and which the item wash would take
+  // under it. A date column or a header holds no ring, so it washes as any control does.
+  it('lays the ground wash wherever a press washes under a day’s or an hour’s contents', () => {
+    const HEADS = /(date-column|day-header|day-list-header)(::[\w-]+)?$/;
+    const bodies = all
+      .filter(
+        (d) =>
+          (PAINTS.test(d.property) || /-wash$/.test(d.property)) &&
+          !d.at.some((at) => at.includes('forced-colors') || at === NO_MIX),
+      )
+      .flatMap((d) =>
+        d.selectors
+          .filter((s) => s.includes('[data-add-pressed]') && !s.startsWith('ha-card:has('))
+          .filter((s) => !HEADS.test(s.replace(/:has\(.*\)$/, '')))
+          .map((s) => [s, flat(d.value)]),
+      );
+    expect(
+      bodies.filter(([, value]) => !/--calendar-card-(wash-ground|lane-wash)\b/.test(value)),
+    ).toEqual([]);
+    // A wide month's day, Grid's hour, a lane's part of a day.
+    expect(new Set(bodies.map(([s]) => s.split('[data-add-pressed]')[0]))).toEqual(
+      new Set(['.month-day', '.grid-day-body', '.lane-cell']),
+    );
+    // The lane's wash is the ground wash.
+    expect(
+      all
+        .filter((d) => d.property === '--calendar-card-lane-wash' && !d.at.includes(NO_MIX))
+        .map((d) => flat(d.value)),
+    ).toEqual(['var(--calendar-card-wash-ground)']);
+    expect(
+      all
+        .filter((d) => d.property === '--calendar-card-lane-wash' && !d.at.includes(NO_MIX))
+        .every((d) => d.selectors.every((selector) => selector.includes('[data-add-pressed]'))),
+    ).toBe(true);
   });
 
   it('sets the motion tokens where the washes are, and zeroes them under reduced motion', () => {

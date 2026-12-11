@@ -181,11 +181,19 @@ const WEEKEND =
     )![1],
   ) / 100;
 /**
- * The washes a row took before backlog item 732: 8% and 16% of the theme's primary. A ring's color
- * is still held to 3:1 under them (`colors.ts` › `surfacesOf`), so every ring kept the color it
- * had. A row now washes in its own list's color, which the test of a ring's own states holds.
+ * The washes of another color a ring stands on, as shares of the theme's primary: the ground wash
+ * a press on a whole day or an hour lays under all it holds (OWN-COLOR WASHES), read from the card's
+ * stylesheet, and 8%, the hover a row took before backlog item 732. A ring's color is held to 3:1
+ * under both (`colors.ts` › `surfacesOf`), so every ring kept the color it had. A row now washes in
+ * its own list's color, which the test of a ring's own states holds.
  */
-const ACCENT_WASHES = [0.08, 0.16] as const;
+const GROUND =
+  Number(
+    /--calendar-card-wash-ground:\s*color-mix\(\s*in srgb,\s*var\(--calendar-card-state-color\) (\d+)%,\s*transparent\s*\)/.exec(
+      cardStyles.cssText,
+    )![1],
+  ) / 100;
+const ACCENT_WASHES = [0.08, GROUND] as const;
 
 /**
  * A ring's own states (backlog item 732): its row's washes, in its list's color mixed into the
@@ -372,6 +380,7 @@ describe('a ring’s color', () => {
     });
     // A dark popover's disc steps as a dark card's does, which holds a ring to 2:1 on its glass.
     expect(POPOVER_DISCS).toEqual({ light: [0.18, 0.32], dark: [0.24, 0.34] });
+    expect(ACCENT_WASHES).toEqual([0.08, 0.16]);
     expect(INK).toBe(0.72);
     expect([WEEKEND, MONTH_DEFAULTS.weekend_background_color]).toEqual([
       0.04,

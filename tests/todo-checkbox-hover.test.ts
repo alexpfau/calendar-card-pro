@@ -496,23 +496,26 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
             ) &&
             !d.at.some((at) => at.includes('forced-colors') || at.startsWith('@supports not')),
         )
-        .flatMap((d) => d.selectors)
-        .filter((selector) => /:(hover|active)\b|\[data-ring-hover\]/.test(selector))
-        .map((selector) =>
-          selector
+        .flatMap((d) => d.selectors.map((selector) => ({ selector, value: d.value })))
+        .filter(({ selector }) => /:(hover|active)\b|\[data-ring-hover\]/.test(selector))
+        .map(({ selector, value }) => ({
+          selector: selector
             .replace(/:not\(\[data-ring-hover\]\)/g, '')
             .replace(/:(hover|active)\b/g, '')
             .replace(/\[data-ring-hover\]/g, '')
             .replace(/::(before|after)$/, '')
             .trim(),
-        ),
+          ground: /--calendar-card-(wash-ground|lane-wash)\b/.test(value),
+        })),
   );
   const ITEMS = '.todo-row, .todo-line, .todo-grid-pill, .todo-grid-marker, .todo-rail-row';
 
-  // A ring holds 3:1 at rest and 2:1 under its own wash (todo-colors.test.ts), and a wash of
-  // another color, the card's accent, would take it under 3:1. So no box around a ring washes in
-  // another color: each is its own to-do, which washes in its list's color, or a popover's cell,
-  // whose gray the 3:1 oracle holds it on.
+  // A ring holds 3:1 at rest and 2:1 under its own wash (todo-colors.test.ts), and the card's
+  // item wash in another color would take it under 3:1. So no box around a ring washes in another
+  // color, but in the ground wash the oracle holds a ring on: each is its own to-do, which washes
+  // in its list's color, or a popover's cell, whose gray the oracle holds it on too. A press on a
+  // day or an hour washes a layer the rings are not inside, which happy-dom cannot place, so the
+  // ground wash it lays there is held in hover-harmony.test.ts.
   it.each(PLACES)('draws no wash of another color around a ring in %s', async (_place, reach) => {
     const card = await reach();
     const rings = ringsOf(card).filter(checkable);
@@ -522,7 +525,7 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
     for (const ring of rings) {
       const own = ring.closest(ITEMS);
       for (let box = ring.parentElement; box; box = box.parentElement) {
-        const washes = WASHES.filter((selector) => {
+        const washes = WASHES.filter(({ selector }) => {
           try {
             return box!.matches(selector);
           } catch {
@@ -534,8 +537,11 @@ describe('a disc and a wash in the to-do’s own color (backlog item 732)', () =
         if (washes.length === 0) continue;
         found += 1;
         const mine = own !== null && (box === own || own.contains(box));
-        if (!mine && !box.matches('.cell, .cell *')) {
-          stray.push(`${box.tagName.toLowerCase()}.${box.className} ← ${washes.join(' | ')}`);
+        const other = washes.filter((wash) => !wash.ground);
+        if (!mine && other.length > 0 && !box.matches('.cell, .cell *')) {
+          stray.push(
+            `${box.tagName.toLowerCase()}.${box.className} ← ${other.map((w) => w.selector).join(' | ')}`,
+          );
         }
       }
     }
