@@ -1657,7 +1657,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
 
-    /* One column; from a pane about 1,150 px wide, Overdue and Any Time share the first column and
+    /* One column; from a pane about 1,000 px wide, Overdue and Any Time share the first column and
        each period has one, the columns sharing the width. A browser without container queries
        keeps one column. */
     .todo-today {
@@ -1675,7 +1675,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    @container todo-today (width >= 1150px) {
+    @container todo-today (width >= 62.5rem) {
       .todo-today-columns {
         display: grid;
         grid-auto-flow: column;

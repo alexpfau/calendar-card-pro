@@ -138,8 +138,9 @@ across them, as Grid's all-day band draws it.
   has one, and every calendar's label on an event
   [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged. An event that runs past midnight but less than a day has a line on each day it
   touches, the later one reading "until 01:30".
-- **A bar** is an all-day or multi-day event, in its calendar's color, with its calendar's label
-  before its title, as a line has. One all-day day is a short bar of its own; a longer event
+- **A bar** is an all-day or multi-day event, in its calendar's color. Bars and lines put the
+  calendar's label on the same side, even when the title reads in a different direction. One
+  all-day day is a short bar of its own; a longer event
   spans its days and starts again, with its title, at the start of each row it continues on. Its
   title is set in the lines' weight, a step lighter than Grid's banners and the titles of other
   layouts, as every title in the month's days is.

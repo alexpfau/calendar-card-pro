@@ -1241,7 +1241,7 @@ function renderOverflow(
  *   and Month's is its first, with `month-bar`. Month also gives it an id, which its day's cell
  *   owns it by, and takes a tappable banner out of the Tab order (`tabIndex: '-1'`), since its
  *   day's panel is the keyboard's way to it, and the lines a bar set in larger text takes
- *   (`rows`)
+ *   (`rows`), and keeps its calendar label at the row's start (`labelAtStart`)
  * @returns Rendered banner
  */
 export function renderBanner(
@@ -1259,6 +1259,7 @@ export function renderBanner(
     id?: string;
     tabIndex?: string;
     rows?: number;
+    labelAtStart?: boolean;
   } = {
     firstColumn: 2,
   },
@@ -1278,11 +1279,26 @@ export function renderBanner(
       ? FormatUtils.formatEventDuration(event, language, bannerShowsPart(event, placement))
       : null;
   const duration = lasts ? html`<span class="grid-banner-duration">${lasts}</span>` : nothing;
-  // A title running against the dashboard is cut at its own end rather than its start
-  // (`titleAgainstDashboard`). Not where the banner carries on past the window: the marks saying so
-  // are the title's own ::before and ::after, which its direction would carry to the wrong ends.
+  const label = Leaves.renderLabelRun(presentation.contentParts, event._matchedConfig, hass);
+  const separateLabel = layout.labelAtStart === true && label !== nothing;
+  // Keep the continuation marks in the row's direction, even when its title reads the other way.
   const titleDir =
-    placement.continuesBefore || placement.continuesAfter ? undefined : presentation.titleDir;
+    separateLabel || placement.continuesBefore || placement.continuesAfter
+      ? nothing
+      : (presentation.titleDir ?? nothing);
+  const titleClassName = separateLabel
+    ? `${titleClass(event)} month-bar-labeled-title`
+    : titleClass(event);
+  const ink = titleStyle(event);
+  const startTime = bannerStartTime(times?.start);
+  const rowLabel = separateLabel ? bannerLabel(label, ink) : nothing;
+  const title = bannerTitle(
+    event,
+    presentation.contentParts,
+    label,
+    separateLabel,
+    presentation.titleDir,
+  );
 
   return html`
     <div
@@ -1330,21 +1346,20 @@ export function renderBanner(
               language,
               hass,
               duration,
-              titleDir,
+              {
+                title,
+                titleDir,
+                titleClassName,
+                ink,
+                start: separateLabel ? html`${rowLabel}${startTime}` : startTime,
+              },
             )
-          : lasts
-            ? html`<span
-                  class=${titleClass(event)}
-                  dir=${titleDir ?? nothing}
-                  style=${titleStyle(event)}
-                  >${bannerTitle(event, presentation.contentParts, hass)}</span
-                >${duration}`
-            : html`<span
-                class=${titleClass(event)}
-                dir=${titleDir ?? nothing}
-                style=${titleStyle(event)}
-                >${bannerTitle(event, presentation.contentParts, hass)}</span
-              >`
+          : separateLabel
+            ? html`${rowLabel}<span class=${titleClassName} style=${ink}>${title}</span>${duration}`
+            : lasts
+              ? html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span
+                  >${duration}`
+              : html`<span class=${titleClassName} dir=${titleDir} style=${ink}>${title}</span>`
       }
     </div>
   `;
@@ -1390,36 +1405,44 @@ function titleStyle(event: Types.CalendarEventData): string | typeof nothing {
 }
 
 /**
- * A banner's title: the event's, after a lock where it is a private event's Private, and before
- * both its calendar's label, as a Month line and a timed block draw it (backlog item 486). The
- * label goes inside the title, inline, so a continuation mark still leads the banner and a banner
- * too narrow for both cuts the title, then the label, with an ellipsis. Banners are not drawn in
- * lanes, so a lane's header never takes it.
+ * The banner title, including its private-event lock or hidden calendar names. A visible
+ * label reads with the title in Grid, and with the row in Wide Month.
  *
  * @param event - The banner's event
  * @param parts - Its shared content, for its label
- * @param hass - Connection whose template values are drawn
+ * @param label - The rendered calendar labels, if any
+ * @param separateLabel - Whether the title reads independently of its label
+ * @param direction - The independent title's direction
  * @returns The title
  */
 function bannerTitle(
   event: Types.CalendarEventData,
   parts: Leaves.EventContentParts,
-  hass?: Types.Hass | null,
+  label: ReturnType<typeof Leaves.renderLabelRun>,
+  separateLabel: boolean,
+  direction?: 'ltr' | 'rtl',
 ): TemplateResult | string {
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass);
   const title = event._privateTitle
     ? html`${PrivateLock.renderRowLock()}${event.summary ?? ''}`
     : (event.summary ?? '');
-  if (label === nothing) {
-    const hidden = parts.hiddenLabelNames;
-    return hidden?.length ? html`${Leaves.renderHiddenLabelNames(hidden)}${title}` : title;
+  if (label === nothing) return Leaves.withHiddenLabelNames(parts.hiddenLabelNames, title);
+  if (separateLabel) {
+    return html`<span class="month-bar-title" dir=${direction ?? nothing}>${title}</span>`;
   }
-  // A real space after each part, so a banner named by its text reads a merged duplicate's labels
-  // and its title as words of their own, "Anna Ben Holiday"; `.grid-banner-label` takes the
-  // parts' own margins off, so each gap is that space.
+  // Keep the inline label and title in one template for Grid.
   const run = Array.isArray(label) ? label : [label];
   // prettier-ignore
   return html`<span class="grid-banner-label">${run.map((part) => html`${part} `)}</span>${title}`;
+}
+
+/** Render the separate Month label; a real space keeps each label distinct in the accessible name. */
+function bannerLabel(
+  label: ReturnType<typeof Leaves.renderLabelRun>,
+  ink: string | typeof nothing,
+): TemplateResult {
+  const run = Array.isArray(label) ? label : [label];
+  const classes = `grid-banner-label month-bar-start-label${ink === nothing ? '' : ' own-color'}`;
+  return html`<span class=${classes} style=${ink}>${run.map((part) => html`${part} `)}</span>`;
 }
 
 /**
@@ -1498,6 +1521,16 @@ function bannerTimes(
 }
 
 /**
+ * The start time of a timed banner, if it has one.
+ *
+ * @param start - The start time on this segment
+ * @returns The visible start time
+ */
+function bannerStartTime(start: string | null | undefined): TemplateResult | typeof nothing {
+  return start == null ? nothing : html`<span class="grid-banner-time">${start}</span>`;
+}
+
+/**
  * A timed banner's content: its start time, its title and its end time, drawn for the eye,
  * and a name of its own for assistive technology, as a timed block has (`grid-accessibility.ts`).
  *
@@ -1508,7 +1541,7 @@ function bannerTimes(
  * @param language - Language code for translations
  * @param hass - Home Assistant instance
  * @param duration - The event's length, drawn after the title (`show_duration`)
- * @param titleDir - The title's own direction, where it runs against the dashboard
+ * @param content - The title, plus the start time and any label that precede it
  * @returns The content
  */
 function renderTimedBannerContent(
@@ -1517,9 +1550,15 @@ function renderTimedBannerContent(
   parts: Leaves.EventContentParts,
   config: Types.Config,
   language: string,
-  hass?: Types.Hass | null,
-  duration: TemplateResult | typeof nothing = nothing,
-  titleDir?: 'ltr' | 'rtl',
+  hass: Types.Hass | null | undefined,
+  duration: TemplateResult | typeof nothing,
+  content: {
+    title: TemplateResult | string;
+    titleDir: 'ltr' | 'rtl' | typeof nothing;
+    titleClassName: string;
+    ink: string | typeof nothing;
+    start: TemplateResult | typeof nothing;
+  },
 ): TemplateResult {
   return html`<div
       class="grid-event-accessible"
@@ -1535,9 +1574,9 @@ function renderTimedBannerContent(
       })}
       aria-hidden="true"
     >
-      ${times.start === null ? nothing : html`<span class="grid-banner-time">${times.start}</span>`}
-      <span class=${titleClass(event)} dir=${titleDir ?? nothing} style=${titleStyle(event)}
-        >${bannerTitle(event, parts, hass)}</span
+      ${content.start}
+      <span class=${content.titleClassName} dir=${content.titleDir} style=${content.ink}
+        >${content.title}</span
       >${duration}
       ${
         times.end === null

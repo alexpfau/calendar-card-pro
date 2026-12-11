@@ -337,6 +337,7 @@ describe('Pick From Preview part map', () => {
       '.legend-menu ⊃ span.legend-menu-surface',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
+      '.month-bar .grid-banner-title ⊃ span.month-bar-title',
       '.month-container ⊃ div.month-probe',
       '.month-date ⊃ span.day',
       '.month-date ⊃ span.month-date-month',

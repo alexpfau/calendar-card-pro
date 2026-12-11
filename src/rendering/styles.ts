@@ -3170,8 +3170,9 @@ export const cardStyles = css`
    * the title derives its ink by the rule the accent's is derived by, in the same four tiers,
    * so a color set for text stays legible on both themes and keeps its hue. The title derives
    * it, not the banner: the banner's times and badge read the banner's own ink and stay as they
-   * are. A private banner's lock sits inside the title and inherits the result. Without a color
-   * the title carries no mark, and reads the card's Event Color as it always has. */
+   * are. A private banner's lock inherits from the title; a separate Month label reads the same
+   * ink. Without a color these parts read the card's Event Color as they always have. */
+  .month-bar-start-label.own-color,
   .grid-banner-title.own-color {
     --calendar-card-title-ink: color-mix(
       in srgb,
@@ -3184,12 +3185,14 @@ export const cardStyles = css`
   /* Without color-mix() the ink is invalid, and the color with it. The floor is the theme's text
      color, as the accent's ink falls back to it. */
   @supports not (color: color-mix(in srgb, red, blue)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: var(--primary-text-color);
     }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: color-mix(
         in oklab,
@@ -3201,6 +3204,7 @@ export const cardStyles = css`
 
   @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
     (width: round(1px, 1px)) {
+    .month-bar-start-label.own-color,
     .grid-banner-title.own-color {
       --calendar-card-title-ink: oklab(
         from
@@ -3469,6 +3473,7 @@ export const cardStyles = css`
      finished meeting that dimmed, and dimmed in list and column but not here. Same
      opacity, applied to what the banner does emit. */
   .grid-banner.past-event .grid-banner-title,
+  .grid-banner.past-event .month-bar-start-label,
   .grid-banner.past-event .grid-banner-time {
     opacity: var(--calendar-card-past-event-opacity, 0.6);
   }
@@ -8378,7 +8383,7 @@ export const cardStyles = css`
     }
   }
 
-  /* A banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
+  /* In Grid, a banner's label leads its title inside it, inline, so a banner too narrow for both cuts it
      with the title's ellipsis rather than dropping it whole (bannerTitle in grid.ts). A banner is
      one line of text high, as a Month line is, so its picture stays the text's height whatever
      label_image_size says; the day's panel and the List rows draw rows, which take it. Each part
@@ -10752,6 +10757,51 @@ export const cardStyles = css`
   .month-bar {
     margin: 0.75px 3px;
     padding-block: 0.25px;
+  }
+
+  .month-bar-labeled-title {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .month-bar-start-label {
+    flex: none;
+    min-width: 0;
+    max-inline-size: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--calendar-card-font-size-event);
+    font-weight: var(--calendar-card-font-weight-event, 500);
+    line-height: 1.2;
+    color: var(--calendar-card-color-event);
+  }
+
+  @supports (overflow: clip) and (contain-intrinsic-size: 1px) {
+    .month-bar-start-label {
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+  }
+
+  .month-bar:not(.grid-banner-timed) > .month-bar-start-label {
+    margin-inline-end: 0.3em;
+  }
+
+  .grid-banner.continues-before .month-bar-start-label::before {
+    content: var(--calendar-card-banner-carry-before, '\\25C2\\00A0');
+  }
+
+  .grid-banner.continues-before .month-bar-labeled-title::before {
+    content: none;
+  }
+
+  .month-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline: var(--calendar-card-inline-room);
+    margin-inline: calc(-1 * var(--calendar-card-inline-room));
   }
 
   .month-bar.continues-before {

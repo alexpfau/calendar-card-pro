@@ -149,6 +149,7 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
         'min-width': '0',
       },
       '.grid-banner-title': { ...INLINE_AXIS, 'min-width': '0' },
+      '.month-bar-start-label': INLINE_AXIS,
       '.grid-event-disclosure .summary-row': INLINE_AXIS,
       '.grid-event-disclosure .event-title': {
         'overflow-x': 'clip',
@@ -424,6 +425,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   // The row a title is cut in beside its time, which clamps in place of its summary.
   [CUT_ROW]: [CUT_ROW],
   '.grid-banner-title': ['.grid-banner-title'],
+  '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
+  '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
   '.month-week': 'a row of day cells, whose lines, bars and dates keep their own',
   '.month-line': 'a line, whose own padding is its room',
@@ -539,6 +542,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '.grid-event-disclosure': { '--calendar-card-time-inline-room': '0px' },
       [SPANS]: ROOM,
       '.grid-banner-title': ROOM,
+      '.month-bar-title': ROOM,
       '.month-line-title': ROOM,
       // The row around a grid title, in the title's size rather than its own.
       '.grid-event-disclosure .summary-row': {
@@ -774,7 +778,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         );
       }
     }
-    expect(pairs).toBe(13);
+    expect(pairs).toBe(14);
   });
 });
 
