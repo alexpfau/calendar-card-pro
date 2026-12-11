@@ -1308,17 +1308,16 @@ export class DayPanel extends Shell.PopoverShell {
          backlog item 732). Close's step is a gradient, which cannot fade. */
       .day-panel-add {
         transition-property: background-color, box-shadow;
-        transition-duration: var(--calendar-card-motion-out, 150ms);
-        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        transition-duration: var(--calendar-card-motion-out, 15ms);
+        transition-timing-function: linear;
       }
       @media (hover: hover) {
         .day-panel-add:hover {
-          transition-duration: var(--calendar-card-motion-in, 90ms);
-          transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+          transition-duration: var(--calendar-card-motion-in, 15ms);
         }
       }
       .day-panel-add:active {
-        transition-duration: var(--calendar-card-motion-press, 40ms);
+        transition-duration: var(--calendar-card-motion-press, 15ms);
       }
       @media (forced-colors: active) {
         @media (hover: hover) {
