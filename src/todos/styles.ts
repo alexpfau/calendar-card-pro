@@ -1578,7 +1578,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-add-row.open:focus-within {
-      box-shadow: inset 0 0 0 1.5px var(--primary-color);
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
     }
 
     .todo-add-row > .todo-check {
