@@ -38,7 +38,8 @@ export const todoSeamStyles: CSSResult = css`
 
   /* A to-do's row, line, pill, marker and "+N more" wash and ring as an event and the card's own
      "+N more" do, in the event's own values, which todos.js reads from these (backlog items 499
-     and 511). On the card, which sets the accent they mix. */
+     and 511). On the card, in the card's accent; a to-do declares its own washes in its list's
+     color (todos.js, backlog item 732), and what has no list's color, a "+N more", reads these. */
   ha-card {
     --todo-row-wash-hover: ${EVENT_WASH_HOVER};
     --todo-row-wash-pressed: ${EVENT_WASH_PRESSED};

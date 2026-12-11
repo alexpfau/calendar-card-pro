@@ -671,7 +671,9 @@ Because these are forwarded, the parameters are Home Assistant's own — see the
 ::: details Ripple, Wash & Haptics
 
 - A tap or hold on the card shows Home Assistant's own ripple, in the card's `accent_color`, or your theme's primary color where that is `home-assistant`.
-- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens. The wash is the same accent, unless events have a background tint under `event_background_opacity`; there it is a faint layer of the event's text color, which lightens or deepens the tint without changing its hue.
+- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens.
+- Everything washes under the pointer and a press in its own color: an event in its calendar's, a to-do in its list's, and a day, a "+N more" or a toolbar control in the card's accent. The color is mixed a little toward the theme's text color, so a very light or very dark calendar still shows, and is a step stronger on an event with a background tint under `event_background_opacity` and on a dark theme.
+- A wash fades in and out quickly, at once where the device asks for reduced motion. In forced colors, such as Windows' high contrast, where no wash is drawn, the pointer draws a dashed outline and a press a double one.
 - Haptic feedback comes from Home Assistant, which adds it for some of the actions it runs, such as `toggle` and `perform-action`, on devices that support it; `expand`, `refresh`, `reset`, `back` and `details` have none.
 
 :::

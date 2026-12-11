@@ -1269,7 +1269,7 @@ export class DayPanel extends Shell.PopoverShell {
       }
       /* The row whose popover is open above the panel, in its hover wash (backlog item 604). */
       .event-button[data-stacked]::before {
-        background-color: var(--calendar-card-event-wash-hover, ${EVENT_WASH_HOVER});
+        background-color: ${EVENT_WASH_HOVER};
       }
       @supports not (color: color-mix(in srgb, red, blue)) {
         .event-button[data-stacked]::before {

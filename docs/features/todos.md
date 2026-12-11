@@ -35,7 +35,8 @@ todo_lists:
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
 - A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
-  light and dark themes, as a control's outline should, under the pointer and pressed too. So
+  light and dark themes, as a control's outline should, and at least 2:1 while you point at or
+  press one, when it and its row light up in the list's own color. So
   they draw its color mixed a little toward the text color: darker on a light theme, lighter on a
   dark one. A color you set stays as written on the list's dot, name and lane.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
@@ -953,9 +954,10 @@ rename it, give it notes or a due date, check it off or reopen it, or delete it.
 
 - What a to-do's details offer depends on [what its list can do](#what-each-list-can-do), and
   the [lock](#locking-a-wall-tablet) narrows it further.
-- With a mouse, every circle you can check off lights up in the card's hover color when you point
-  at it, in every layout, the sidebar, the To-dos view and a to-do's details. Only a checked circle
-  holds a check. A read-only list's circles don't light up.
+- With a mouse, every circle you can check off lights up in its list's color when you point at
+  it, a disc that grows in behind it, in every layout, the sidebar, the To-dos view and a to-do's
+  details. The row under it washes in the same color. Only a checked circle holds a check. A
+  read-only list's circles don't light up.
 - On a dense Month or Grid line, click the circle to check off the to-do. A tap with a finger or
   pen opens Details instead.
 - A to-do's details open where [an event's](/features/actions#the-event-popover) would in the same

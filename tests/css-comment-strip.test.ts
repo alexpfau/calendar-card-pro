@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(315_000);
+    expect(saved).toBeLessThan(317_000);
+    // The notes on washing everything in its own color move it to 317,000 (backlog item 732): the
+    // washes' color and shares, their fade, what forced colors draw in their place, and the focus
+    // ring's token. The reading went to 315,248, taken with stripComments after the last comment
+    // was written.
     // The notes on Columns' laned band staying whole at the top of a scrolling area move it to
     // 315,000 (backlog item 729): its ground and gray, its rungs, and the week numbers, the headers
     // and a header's rule sticking where they stand. The reading went to 313,164, taken with

@@ -478,7 +478,7 @@ describe('the stylesheet', () => {
     expect(Object.fromEntries(compact[0].declarations)['inset-inline']).toBe(`${START} 4px`);
   });
 
-  it('reads the bar color in exactly two places: the bar and a raised block outline', () => {
+  it('reads the bar color in exactly three places: the bar, a raised block outline and the wash', () => {
     const readers = innermost.flatMap((rule) =>
       rule.declarations
         .filter(([, value]) => value.includes('--calendar-card-event-accent-bar-color'))
@@ -486,6 +486,7 @@ describe('the stylesheet', () => {
     );
 
     expect(readers).toEqual([
+      '.event-interactive { --calendar-card-state-color }',
       '.event-accent-bar { border-inline-start }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
     ]);

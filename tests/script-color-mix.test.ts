@@ -109,16 +109,13 @@ function looseMixes(): string[] {
 /**
  * The mixes in script that need no floor from the table, each for its own reason: the probe is
  * a question rather than a color, an event's tint gives its own floor (`translucentVar` in
- * `helpers.ts`), a to-do list's ring is written unmixed where color-mix() is unknown
- * (`ringColor` in `todos/colors.ts`, held below), and the two washes are not written at all
- * there.
+ * `helpers.ts`), and a to-do list's ring is written unmixed where color-mix() is unknown
+ * (`ringColor` in `todos/colors.ts`, held below).
  */
 const RESOLVED_ELSEWHERE = new Set([
   'color-mix(in srgb, red, blue)',
   'color-mix(in srgb, ${color} ${opacity}%, transparent)',
   'color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
-  'color-mix(in srgb, currentColor 6%, transparent)',
-  'color-mix(in srgb, currentColor 10%, transparent)',
 ]);
 
 /**
@@ -150,8 +147,6 @@ const FLOORS: Readonly<Record<string, string | undefined>> = {
   'color-mix(in srgb, var(--primary-text-color) 4%, transparent)': 'rgba(128, 128, 128, 0.08)',
   'color-mix(in srgb, var(--primary-text-color) 60%, transparent)': 'var(--secondary-text-color)',
   'color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent)': 'rgba(128, 128, 128, 0.2)',
-  'color-mix(in srgb, currentColor 6%, transparent)': undefined,
-  'color-mix(in srgb, currentColor 10%, transparent)': undefined,
 };
 
 /** Every option whose default is a mix, as `scope:path`, nested options included. */
@@ -475,8 +470,6 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 18%, var(--calendar-card-lane-paper))',
       'config/view.ts: color-mix(in srgb, var(--primary-text-color) 4%, transparent)',
-      'rendering/styles.ts: color-mix(in srgb, currentColor 10%, transparent)',
-      'rendering/styles.ts: color-mix(in srgb, currentColor 6%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, var(--primary-text-color) 60%, transparent)',
       'todos/colors.ts: color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
       'utils/color-mix.ts: color-mix(in srgb, red, blue)',

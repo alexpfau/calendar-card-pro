@@ -7359,7 +7359,11 @@ class CalendarCardPro extends LitElement {
         // looks the same from Grid as from Month, and as the Day List does; on the to-do axis
         // with the event font size as a length, which the axis is scaled by.
         styles: () => {
-          const properties = Styles.generateCustomPropertiesObject(config());
+          const resolved = config();
+          const properties = {
+            ...Styles.generateCustomPropertiesObject(resolved),
+            ...Styles.darkStrengths(resolved, this._panelsDark()),
+          };
           return this._todoAxis
             ? {
                 ...properties,
@@ -7498,7 +7502,7 @@ class CalendarCardPro extends LitElement {
       styles: () => {
         const ring = peek.ring();
         return {
-          ...Styles.generateCustomPropertiesObject(this.effectiveConfig),
+          ...this._customProperties(),
           ...this._todoSurfaceType(),
           ...(ring && { '--calendar-card-todo-ring': ring }),
         };
@@ -9130,10 +9134,15 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The custom properties the card's configuration writes, without the card's own size: what the
-   * day panel's rows read, which size to their day rather than to the card.
+   * day panel's rows read, which size to their day rather than to the card. With them the washes'
+   * shares in a dark theme (`Styles.darkStrengths`).
    */
   private _customProperties(): Record<string, string> {
-    return Styles.generateCustomPropertiesObject(this.effectiveConfig);
+    const config = this.effectiveConfig;
+    return {
+      ...Styles.generateCustomPropertiesObject(config),
+      ...Styles.darkStrengths(config, this._panelsDark()),
+    };
   }
 
   /**
