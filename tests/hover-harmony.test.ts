@@ -282,6 +282,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-grid-marker:not([data-ring-hover]):hover | wash',
       'todos | button.todo-entry:hover | wash',
       'todos | button.todo-grid-overdue:hover | wash',
+      // A wide Month's overdue mark answers a hover as its press does (backlog item 756).
+      "todos | .todo-mark-overdue[role='button']:hover | wash",
       'todos | .todo-tile:not(.selected):active | fill',
       'todos | .todo-button:not([disabled]):active | fill',
       'todos | button.todo-picker:active | step',
@@ -894,6 +896,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.todo-mark-overdue',
       '.todo-picker.todo-overdue',
       '.todo-sb-head button.todo-route-overdue',
+      // The To-dos view's Overdue "Show N more" and "Show less".
+      '.todo-overdue-toggle',
     ].join(', ');
     const ink =
       'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';

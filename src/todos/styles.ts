@@ -4775,7 +4775,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    /* Its press washes it in the corners a day's "+N more" takes. */
+    /* Its hover and press wash it in the corners a day's "+N more" takes. */
     .todo-mark-overdue[role='button'] {
       border-radius: 4px;
       cursor: pointer;
@@ -5210,20 +5210,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* What is drawn in the overdue color answers in it (backlog item 756): the overdue entry on a
        date, a wide Month's "N overdue" line, Grid's overdue pill and mark, the date-row mark, the
-       sidebar's Overdue heading, and the add row's date while it is past. Each set the accent's
-       wash before, which over the entry's amber tint read as a muddy green. The overdue color is
-       the theme's to-do overdue color where it sets one, else its warning color, the source the
-       overdue ink is mixed from; the washes are the card's formula, so it answers as a list's
-       to-do does. A date's step over its picker is the same wash. Declared after the list's
-       color, which a wide Month's entry line and Grid's pill would otherwise take, at the same
-       specificity. */
+       sidebar's Overdue heading, the To-dos view's Overdue "Show N more" and "Show less", and the
+       add row's date while it is past. Each set the accent's wash before, which over the entry's
+       amber tint read as a muddy green. The overdue color is the theme's to-do overdue color where
+       it sets one, else its warning color, the source the overdue ink is mixed from; the washes
+       are the card's formula, so it answers as a list's to-do does. A date's step over its picker
+       is the same wash. Declared after the list's color, which a wide Month's entry line and
+       Grid's pill would otherwise take, at the same specificity. */
     .todo-entry,
     .todo-entry-line,
     .todo-grid-entry,
     .todo-grid-overdue,
     .todo-mark-overdue,
     .todo-picker.todo-overdue,
-    .todo-sb-head button.todo-route-overdue {
+    .todo-sb-head button.todo-route-overdue,
+    .todo-overdue-toggle {
       --calendar-card-state-color: var(--calendar-card-todo-overdue, var(--warning-color, #ffa600));
       --calendar-card-wash-hover: color-mix(
         in srgb,
@@ -5250,7 +5251,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-overdue,
       .todo-mark-overdue,
       .todo-picker.todo-overdue,
-      .todo-sb-head button.todo-route-overdue {
+      .todo-sb-head button.todo-route-overdue,
+      .todo-overdue-toggle {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
       }
@@ -5293,7 +5295,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-pill:not([data-ring-hover]):hover,
       button.todo-grid-marker:not([data-ring-hover]):hover,
       button.todo-entry:hover,
-      button.todo-grid-overdue:hover {
+      button.todo-grid-overdue:hover,
+      .todo-mark-overdue[role='button']:hover {
         box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
       }
     }
@@ -5351,7 +5354,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A wide month's overdue mark answers a press as its entry does: the card takes the native
-       highlight away, which was all it drew. */
+       highlight away, which was all it drew. It answers a hover the same way (backlog item 756). */
     .todo-line[role='button']:not([data-ring-hover]):active,
     button.todo-grid-pill:not([data-ring-hover]):active,
     button.todo-grid-marker:not([data-ring-hover]):active,
