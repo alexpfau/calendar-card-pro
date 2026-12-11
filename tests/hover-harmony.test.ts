@@ -175,6 +175,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'card | .grid-more:active | wash',
       'card | .month-more:hover | wash',
       'card | .month-more:active | wash',
+      // A narrow month's day that is not the selected one: a gray tile in its number's box, the
+      // shape of today's tile and the selected mark, not the accent (backlog item 752).
+      'card | .month-narrow .month-day:not(.month-selected):hover .month-date > .day | linear-gradient( var(--calendar-card-day-mark-hover), var(--calendar-card-day-mark-hover) )',
+      'card | .month-narrow .month-day:not(.month-selected):active .month-date > .day | linear-gradient( var(--calendar-card-day-mark-pressed), var(--calendar-card-day-mark-pressed) )',
       'card | .month-day-list-more:hover | wash',
       'card | .month-day-list-more:active | wash',
       'card | .month-day-list-header.day-add-button:hover | wash',
@@ -958,6 +962,41 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     ).toBe(true);
   });
 
+  // A wash comes and goes in 15 ms, linearly, wherever it is timed: a rule that falls back to the
+  // old 90/150/40 ms or eases would bring back the lag a quick sweep left behind (backlog item 752).
+  it('times every wash at 15 ms, linearly, falling back to the same', () => {
+    const timed = all.filter((d) => /--calendar-card-motion-/.test(d.value));
+    expect(timed.length).toBeGreaterThan(15);
+    expect(
+      timed
+        .filter((d) => !d.property.startsWith('--'))
+        .filter(
+          (d) =>
+            !/^var\(--calendar-card-motion-(in|out|press), 15ms\)( linear)?$/.test(
+              flat(d.value).replace(/^background-color /, ''),
+            ) ||
+            (d.property === 'transition' && !flat(d.value).endsWith(' linear')),
+        )
+        .map((d) => `${d.selectors.join(', ')} { ${d.property}: ${flat(d.value)} }`),
+    ).toEqual([]);
+    const washed = new Set(
+      all
+        .filter(
+          (d) =>
+            /--calendar-card-motion-/.test(d.value) ||
+            (d.property === 'transition-property' && /background-color, box-shadow/.test(d.value)),
+        )
+        .flatMap((d) => d.selectors),
+    );
+    const easings = all.filter(
+      (d) => d.property === 'transition-timing-function' && d.selectors.some((s) => washed.has(s)),
+    );
+    expect(easings.length).toBeGreaterThan(3);
+    expect(
+      easings.filter((d) => flat(d.value) !== 'linear').map((d) => d.selectors.join(', ')),
+    ).toEqual([]);
+  });
+
   it('sets the motion tokens where the washes are, and zeroes them under reduced motion', () => {
     const tokens = (reduced: boolean) =>
       declarations(cardStyles.cssText)
@@ -968,9 +1007,9 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         )
         .map((d) => `${d.selectors.join(', ')} | ${d.property}: ${flat(d.value)}`);
     expect(tokens(false)).toEqual([
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 90ms',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 150ms',
-      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 40ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 15ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-out: 15ms',
+      'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-press: 15ms',
     ]);
     expect(tokens(true)).toEqual([
       'ha-card, .day-panel-head, .day-panel-rows | --calendar-card-motion-in: 0s',

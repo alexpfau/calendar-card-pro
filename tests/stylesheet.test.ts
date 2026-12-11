@@ -2368,14 +2368,14 @@ describe('card stylesheet', () => {
       );
       // The wash fades on the layer that paints it, the header's own being clear (backlog item 732).
       expect(flat(declared(`${header}::after`, 'transition'))).toBe(
-        'background-color var(--calendar-card-motion-out, 150ms) cubic-bezier(0.4, 0, 0.2, 1)',
+        'background-color var(--calendar-card-motion-out, 15ms) linear',
       );
       const pressRule =
         '.column-grid[data-pinned] > .day-column[data-add-pressed] > .column-day-header.day-add-button::after';
       const hoverRule =
         '.column-grid[data-pinned] > .day-column > .column-day-header.day-add-button:hover::after';
       expect(declared(pressRule, 'transition-duration')).toBe(
-        'var(--calendar-card-motion-press, 40ms)',
+        'var(--calendar-card-motion-press, 15ms)',
       );
       // A press under the pointer takes the press's timing: as specific as the hover, and after it.
       const weight = (selector: string) =>

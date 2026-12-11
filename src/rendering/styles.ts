@@ -799,18 +799,21 @@ export const cardStyles = css`
   }
 
   /* ===== HOVER MOTION =====
-     Every wash fades rather than snaps (backlog item 732): in over 90 ms on a quick ease, out over a
-     calmer 150 ms, and a press in 40 ms, so a tap reads at once. Color only, nothing moves. Under
-     reduced motion every one is at once. The durations are custom properties, so a later layout
-     takes the same motion by reading them. A to-do's controls fade the same way (todos.js). A
-     step laid over a fill as a gradient, as a popover's buttons and the add row's do, snaps, as no
-     browser interpolates a gradient. */
+     Every wash, in, out and on a press, crosses in 15 ms, linearly (backlog items 732 and 752): one
+     frame at 60 Hz, Home Assistant's own ripple hover duration, so the wash is on the row under the
+     pointer and nowhere else however fast it sweeps. A longer fade lagged it: 90 ms in and 150 ms
+     out on easing curves left the rows a quick sweep had passed still lit, the brightest behind the
+     pointer, and each fade is a color animation restyled and repainted every frame for every row
+     still fading. Color only, nothing moves. Under reduced motion every one is at once. The
+     durations are custom properties, so a later layout takes the same motion by reading them. A
+     to-do's controls fade the same way (todos.js). A step laid over a fill as a gradient, as a
+     popover's buttons and the add row's do, snaps, as no browser interpolates a gradient. */
   ha-card,
   .day-panel-head,
   .day-panel-rows {
-    --calendar-card-motion-in: 90ms;
-    --calendar-card-motion-out: 150ms;
-    --calendar-card-motion-press: 40ms;
+    --calendar-card-motion-in: 15ms;
+    --calendar-card-motion-out: 15ms;
+    --calendar-card-motion-press: 15ms;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -842,14 +845,14 @@ export const cardStyles = css`
   .month-more,
   .month-day-list-more {
     transition-property: background-color, box-shadow;
-    transition-duration: var(--calendar-card-motion-out, 150ms);
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
   }
 
   .date-column:has(> .day-add-button) {
     transition-property: background-color, box-shadow;
-    transition-duration: var(--calendar-card-motion-out, 150ms);
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--calendar-card-motion-out, 15ms);
+    transition-timing-function: linear;
   }
 
   @media (hover: hover) {
@@ -871,13 +874,11 @@ export const cardStyles = css`
     .grid-more:hover,
     .month-more:hover,
     .month-day-list-more:hover {
-      transition-duration: var(--calendar-card-motion-in, 90ms);
-      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      transition-duration: var(--calendar-card-motion-in, 15ms);
     }
 
     .date-column:has(> .day-add-button):hover {
-      transition-duration: var(--calendar-card-motion-in, 90ms);
-      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      transition-duration: var(--calendar-card-motion-in, 15ms);
     }
   }
 
@@ -899,11 +900,11 @@ export const cardStyles = css`
   .grid-more:active,
   .month-more:active,
   .month-day-list-more:active {
-    transition-duration: var(--calendar-card-motion-press, 40ms);
+    transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
   .date-column:has(> .day-add-button):active {
-    transition-duration: var(--calendar-card-motion-press, 40ms);
+    transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
   /* In forced colors (Windows' high contrast) a wash is discarded with every background and
@@ -6725,20 +6726,19 @@ export const cardStyles = css`
      MOTION, backlog item 732). */
   .column-grid[data-pinned] > .day-column > .column-day-header::after {
     background-color: var(--calendar-card-day-add-wash, transparent);
-    transition: background-color var(--calendar-card-motion-out, 150ms) cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color var(--calendar-card-motion-out, 15ms) linear;
   }
 
   @media (hover: hover) {
     .column-grid[data-pinned] > .day-column > .column-day-header.day-add-button:hover::after {
-      transition-duration: var(--calendar-card-motion-in, 90ms);
-      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      transition-duration: var(--calendar-card-motion-in, 15ms);
     }
   }
 
   .column-grid[data-pinned]
     > .day-column[data-add-pressed]
     > .column-day-header.day-add-button::after {
-    transition-duration: var(--calendar-card-motion-press, 40ms);
+    transition-duration: var(--calendar-card-motion-press, 15ms);
   }
 
   /* An event that takes focus, or that a search rings, is brought into view below the pinned
@@ -11108,15 +11108,24 @@ export const cardStyles = css`
     content: none;
   }
 
-  /* Every number sits in the same box, so today's tile and the selected day's mark draw
-     around it without moving it. The tile centers its digits its own way, on their cap height
-     where the browser can, so only the other numbers are made flex boxes here. */
+  /* Every number sits in the same box, so today's tile, the selected day's mark and the
+     pointer's tile draw around it without moving it, and in one shape: this box, its 0.6em
+     corner, and today's tile's continuous corners where the browser draws a squircle
+     (.day.today-tile). Without one, all three are plain round. The tile centers its digits its
+     own way, on their cap height where the browser can, so only the other numbers are made flex
+     boxes here. */
   .month-narrow .month-date > .day {
     box-sizing: border-box;
     width: 1.75em;
     height: 1.75em;
     margin: 0;
     border-radius: 0.6em;
+  }
+
+  @supports (corner-shape: squircle) {
+    .month-narrow .month-date > .day {
+      corner-shape: squircle;
+    }
   }
 
   .month-narrow .month-date > .day:not(.today-tile) {
@@ -11163,12 +11172,58 @@ export const cardStyles = css`
     font-weight: 600;
   }
 
-  /* The mark takes today's tile's shape, so the two read as one shape in the same weeks (backlog
-     item 716): the box and the 0.6em corner above, both shared, and the tile's continuous corners
-     where the browser draws a squircle (.day.today-tile). Without one, both are plain round. */
-  @supports (corner-shape: squircle) {
-    .month-narrow .month-day.month-selected .month-date > .day:not(.today-tile) {
-      corner-shape: squircle;
+  /* A day under the pointer, or pressed, that is not the day selected: a gray tile in the
+     number's box above, the shape of today's tile and the selected day's mark (backlog items 716
+     and 752), the text color at 10%, 20% pressed. A faint step toward the mark a tap draws, and
+     gray rather than the accent, which on any other day would read as a second, fainter today.
+     Laid over the number's own fill as a gradient, so on today's tile it deepens the tile rather
+     than replacing it; as a gradient it changes at once, which no browser interpolates. Without
+     color-mix() the card's neutral gray stands in. */
+  ha-card {
+    --calendar-card-day-mark-hover: color-mix(in srgb, var(--primary-text-color) 10%, transparent);
+    --calendar-card-day-mark-pressed: color-mix(
+      in srgb,
+      var(--primary-text-color) 20%,
+      transparent
+    );
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    ha-card {
+      --calendar-card-day-mark-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
+      --calendar-card-day-mark-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
+    }
+  }
+
+  @media (hover: hover) {
+    .month-narrow .month-day:not(.month-selected):hover .month-date > .day {
+      background-image: linear-gradient(
+        var(--calendar-card-day-mark-hover),
+        var(--calendar-card-day-mark-hover)
+      );
+    }
+  }
+
+  .month-narrow .month-day:not(.month-selected):active .month-date > .day {
+    background-image: linear-gradient(
+      var(--calendar-card-day-mark-pressed),
+      var(--calendar-card-day-mark-pressed)
+    );
+  }
+
+  /* In forced colors, where the tile is discarded, the day outlines its hover dashed and its
+     press doubled, as every control does (HOVER MOTION), and never over the keyboard's ring. */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .month-narrow .month-day:not(.month-selected):hover:not(:focus-visible) {
+        outline: 1px dashed Highlight;
+        outline-offset: -1px;
+      }
+    }
+
+    .month-narrow .month-day:not(.month-selected):active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
     }
   }
 

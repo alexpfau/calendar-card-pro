@@ -4454,11 +4454,24 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px));
     }
 
+    /* The bar stands on the axis, inside the row, rather than flush on its start edge, so the
+       row has no straight edge for that side's corners to run along: they round as the far side's
+       do, and the hover wash and the focus ring, which take the row's corners, are one shape at
+       both ends (backlog item 752). A tinted row's are already round. The bar's ends keep the
+       insets they had, read from the card's own corner on its side through the table: a rounded
+       theme would otherwise keep them clear of a curve they are already inside of, and a large
+       corner left no bar in a short row. */
+    .day-axis .month-day-table {
+      --todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px);
+    }
+
     .day-axis .month-day-table td.event:not(.todo-cell) {
+      --calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius);
       padding-inline-start: calc(var(--todo-day-axis) + 13px);
     }
 
     .day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar {
+      --calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius);
       inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
     }
 
@@ -5443,7 +5456,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== Hover motion (backlog item 732) =====
        A to-do's controls fade their washes as the card's do (HOVER MOTION in the card's
-       stylesheet): in over the card's 90 ms, out over its 150 ms, a press in 40 ms, all at once
+       stylesheet): over the card's 15 ms, in, out and on a press, all at once
        under reduced motion, which the card's durations already say. Last, so it times the washes
        that faded over 120 ms before. */
     .todo-row,
@@ -5470,15 +5483,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head .todo-add-to::before,
     .todo-card-head .todo-add-to::before {
       transition-property: background-color, box-shadow;
-      transition-duration: var(--calendar-card-motion-out, 150ms);
-      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
     }
 
     .day-line .date-column:has(> .day-heading > .day-add-button),
     .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
       transition-property: background-color, box-shadow;
-      transition-duration: var(--calendar-card-motion-out, 150ms);
-      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      transition-duration: var(--calendar-card-motion-out, 15ms);
+      transition-timing-function: linear;
     }
 
     @media (hover: hover) {
@@ -5505,14 +5518,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-fold:hover::before,
       .todo-sb-head .todo-add-to:hover::before,
       .todo-card-head .todo-add-to:hover::before {
-        transition-duration: var(--calendar-card-motion-in, 90ms);
-        transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        transition-duration: var(--calendar-card-motion-in, 15ms);
       }
 
       .day-line .date-column:has(> .day-heading > .day-add-button):hover,
       .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
-        transition-duration: var(--calendar-card-motion-in, 90ms);
-        transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        transition-duration: var(--calendar-card-motion-in, 15ms);
       }
     }
 
@@ -5539,12 +5550,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold:active::before,
     .todo-sb-head .todo-add-to:active::before,
     .todo-card-head .todo-add-to:active::before {
-      transition-duration: var(--calendar-card-motion-press, 40ms);
+      transition-duration: var(--calendar-card-motion-press, 15ms);
     }
 
     .day-line .date-column:has(> .day-heading > .day-add-button):active,
     .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):active {
-      transition-duration: var(--calendar-card-motion-press, 40ms);
+      transition-duration: var(--calendar-card-motion-press, 15ms);
     }
 
     /* In forced colors hover and press drew nothing, their washes discarded: an outline in the

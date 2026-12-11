@@ -196,6 +196,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.toolbar-button.refresh-button.refresh-done { background }',
       '.toolbar-button.refresh-button.refresh-failed { background }',
       '.toolbar-button.reset-button.reset-done { background }',
+      'ha-card { --calendar-card-day-mark-hover }',
+      'ha-card { --calendar-card-day-mark-pressed }',
       'ha-card { --calendar-card-focus-ring-color }',
       'ha-card { --calendar-card-wash-ground }',
       'ha-card { --calendar-card-wash-hover }',

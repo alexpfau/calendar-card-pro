@@ -340,7 +340,10 @@ describe('the stylesheet', () => {
       (rule) =>
         rule.selector.includes('.event-accent-bar') &&
         !/grid-|month-line/.test(rule.selector) &&
-        rule.declarations.some(([property]) => property.endsWith('radius')),
+        // A custom property ending in radius sets no corner; the Day List's bar reads one (752).
+        rule.declarations.some(
+          ([property]) => property.endsWith('radius') && !property.startsWith('--'),
+        ),
     );
     expect(radiusRules.map((rule) => rule.selector)).toEqual([
       '.event-accent-bar',

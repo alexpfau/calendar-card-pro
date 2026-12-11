@@ -4904,11 +4904,19 @@ describe('what the to-do stylesheet keeps', () => {
       '--todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px))',
     ]);
     const on = 'calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2)';
-    // An event's bar on it, its title 13px past it, half a check target, as a to-do's is.
+    // An event's bar on it, its title 13px past it, half a check target, as a to-do's is. The
+    // bar is inside the row there, so the row's start corners round as its end corners do, and
+    // the hover wash and focus ring that take them do not square off beside the bar (752).
     expect(of('.day-axis .month-day-table td.event:not(.todo-cell)')).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius)',
       'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
     ]);
+    // The bar's ends keep the insets the card's own corner gives them, not the row's new corner.
+    expect(of('.day-axis .month-day-table')).toEqual([
+      '--todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
     expect(of('.day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar')).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius)',
       `inset-inline-start: ${on}`,
     ]);
     // A to-do's check target centered on it, a one-line row as tall as a one-line event's.

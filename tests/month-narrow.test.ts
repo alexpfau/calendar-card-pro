@@ -2646,8 +2646,12 @@ describe('the selected day’s mark in a narrow month', () => {
       round: shape(numberBox(card, 18), false),
     }).toEqual(tileShape);
     expect({ squircle: shape(mark, true), round: shape(mark, false) }).toEqual(tileShape);
-    // The control: a day neither selected nor today draws nothing, and keeps the plain corner.
-    expect(shape(numberBox(card, 11), true)['corner-shape']).toBe('round');
+    // A day neither selected nor today draws nothing at rest, in the same box: the pointer's tile
+    // is drawn there (backlog item 752).
+    expect({
+      squircle: shape(numberBox(card, 11), true),
+      round: shape(numberBox(card, 11), false),
+    }).toEqual(tileShape);
     // A month's 1st, whose box widens to name its month, keeps the two marks one shape too.
     mark.classList.add('month-first');
     numberBox(card, 18).classList.add('month-first');
@@ -2655,6 +2659,43 @@ describe('the selected day’s mark in a narrow month', () => {
       expect(shape(mark, squircle)).toEqual(shape(numberBox(card, 18), squircle));
       expect(shape(mark, squircle).width).toBe('auto');
     }
+  });
+
+  it('draws the pointer’s gray tile in that box, with no shape of its own (752)', async () => {
+    const card = await mount({}, 375);
+    const tileShape = {
+      squircle: shape(numberBox(card, 18), true),
+      round: shape(numberBox(card, 18), false),
+    };
+    // The tile is painted on the number's box itself, a plain day's and today's, which take the
+    // shape above, so the hover cannot drift from the marks by a rule of its own.
+    const paints = declarations(cardStyles.cssText).filter(
+      (d) =>
+        d.property === 'background-image' &&
+        d.selectors.some(
+          (s) => s.startsWith('.month-narrow .month-day') && /:(hover|active)/.test(s),
+        ),
+    );
+    expect(paints.map((d) => d.selectors.join(', '))).toEqual([
+      '.month-narrow .month-day:not(.month-selected):hover .month-date > .day',
+      '.month-narrow .month-day:not(.month-selected):active .month-date > .day',
+    ]);
+    // Today's tile, once another day is selected, and a plain day.
+    await tap(card, day(card, 12));
+    for (const date of [11, 18]) {
+      const box = numberBox(card, date);
+      for (const d of paints)
+        expect(box.matches(d.selectors[0].replace(/:(hover|active)/, '')), `${date}`).toBe(true);
+      expect({ squircle: shape(box, true), round: shape(box, false) }).toEqual(tileShape);
+    }
+    // No rule a pointer state reaches gives a narrow day's box a shape of its own.
+    const own = declarations(cardStyles.cssText).filter(
+      (d) =>
+        (/radius|corner/.test(d.property) ||
+          ['width', 'height', 'padding', 'margin'].includes(d.property)) &&
+        d.selectors.some((s) => s.includes('.month-narrow') && /:(hover|active)/.test(s)),
+    );
+    expect(own).toEqual([]);
   });
 
   it('marks today selected without the tile in that shape too', async () => {
