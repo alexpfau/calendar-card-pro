@@ -580,8 +580,11 @@ export const shellStyles = css`
     --danger: #ff453a;
     color-scheme: dark;
   }
+  /* A to-do's controls drawn in a popover ring in the popover's own ink, as its buttons do; the
+     card's focus ring color is not set here (backlog item 732). */
   .light,
   .dark {
+    --calendar-card-focus-ring-color: var(--accent-ink);
     --hover-wash: rgba(128, 128, 128, 0.08);
     --press-wash: rgba(128, 128, 128, 0.16);
     --accent-on: #fff;

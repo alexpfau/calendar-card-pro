@@ -1369,7 +1369,7 @@ describe('a day’s cell under what is drawn on it', () => {
     ).toEqual([]);
     const ring = rules.find(({ selectors }) => selectors.includes('.month-day:focus-visible'));
     expect(ring?.body.replace(/\s+/g, ' ').trim()).toBe(
-      'outline: 2px solid var(--calendar-card-line-color-vertical); outline-offset: -2px;',
+      'outline: 2px solid var(--calendar-card-focus-ring-color); outline-offset: -2px;',
     );
   });
 });

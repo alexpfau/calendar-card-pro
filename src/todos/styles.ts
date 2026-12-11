@@ -538,7 +538,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* Drawn inside the heading, matching .todo-title-menu and .todo-sort, so it stays whole inside
        .todo-pane-title's vertical clip and never crosses the header above it. */
     .todo-pane-heading:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -817,8 +817,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-more:focus-visible,
     .todo-grid-pill:focus-visible,
     .todo-grid-marker:focus-visible,
-    .todo-grid-overdue:focus-visible {
-      outline: 2px solid var(--primary-color);
+    .todo-grid-overdue:focus-visible,
+    .todo-line:focus-visible,
+    .todo-entry:focus-visible,
+    .todo-mark-overdue:focus-visible,
+    .todo-info:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -1343,7 +1347,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     input.todo-ring:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -1767,7 +1771,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-add-row.open:focus-within {
-      box-shadow: inset 0 0 0 1.5px var(--primary-color);
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
     }
 
     .todo-add-row > .todo-check {
@@ -2028,7 +2032,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-picker:focus-visible,
     .todo-add-cancel:focus-visible,
     .todo-add-send:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -2123,7 +2127,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-add-info:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -2296,7 +2300,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-clear:focus-visible::before {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -2670,7 +2674,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-segment:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
 
@@ -3076,7 +3080,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-fold:focus-visible::before,
     .todo-sb-head .todo-add-to:focus-visible::before,
     .todo-card-head .todo-add-to:focus-visible::before {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: 2px;
     }
 
@@ -4342,6 +4346,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
+    /* A pressed day's date takes the card's pressed wash, as it does without the day line. The
+       hover rule above outranks the card's pressed one (DAYS THAT ADD AN EVENT), which left a
+       mouse's press at the hover's strength, so the day line restates it. A lane's date needs
+       nothing: its press is an image laid over the hover. */
+    .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+    .day-line
+      .day-table[data-add-pressed]
+      td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      --calendar-card-day-add-wash: color-mix(
+        in srgb,
+        var(--ha-ripple-pressed-color) 16%,
+        transparent
+      );
+      background-color: var(--calendar-card-day-add-wash);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+      .day-line
+        .day-table[data-add-pressed]
+        td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+        background-color: rgba(128, 128, 128, 0.16);
+      }
+    }
+
     /* A to-do's row between events ends their run, as the day's edge does: a tinted
        event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
        bar stays flush with the row, as a joined day's bars are. */
@@ -4961,7 +4991,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
       /* A sidebar block's peek draws the sidebar's rows here (backlog item 559), which ring under
          the keyboard in an event's ring, as on the card (the seams' EVENT_FOCUS_RING). */
-      --todo-row-focus-ring: 2px solid var(--calendar-card-line-color-vertical);
+      --todo-row-focus-ring: 2px solid var(--calendar-card-focus-ring-color);
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {

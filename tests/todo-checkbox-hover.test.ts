@@ -269,6 +269,76 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Each place a to-do ring is drawn, how to reach it, and how many rings it checks off at least. */
+const PLACES: [string, () => Promise<Card>, number][] = [
+  ['List', () => mount({ view: 'list' }, 700), 3],
+  ['Columns', () => mount({ view: 'column' }, 1200), 3],
+  [
+    'Grid’s pills and markers',
+    async () => {
+      unlayOut = layOutGrid();
+      return mount({ view: 'grid', days_to_show: 7 }, 1200);
+    },
+    3,
+  ],
+  ['a wide month’s lines', () => mount({ view: 'month' }, 1400), 3],
+  ['a narrow month’s Day List', () => mount({ view: 'month' }, 400), 2],
+  [
+    'the Day Panel',
+    async () => {
+      const card = await mount({ view: 'list' }, 700);
+      const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+      opener._openDayPanel(new Date(2026, 5, 17), card.shadowRoot!.querySelector('ha-card')!);
+      await play(card);
+      return card;
+    },
+    4,
+  ],
+  [
+    'the overdue entry’s peek',
+    async () => {
+      const card = await mount({ view: 'list' }, 700);
+      await press(card, '.todo-entry');
+      return card;
+    },
+    4,
+  ],
+  ['the sidebar’s lists', () => mount({ view: 'grid', todos: { sidebar: 'open' } }, 1200), 4],
+  [
+    'the sidebar’s Today, compact',
+    () =>
+      mount(
+        {
+          view: 'grid',
+          todos: { sidebar: 'open', sidebar_mode: 'today', sidebar_density: 'compact' },
+        },
+        1200,
+      ),
+    3,
+  ],
+  ['the To-dos view’s Today', () => mount({ view: 'todos' }, 1200), 3],
+  ...(['scheduled', 'completed', 'all', `list:${CHORES}`] as const).map(
+    (at): [string, () => Promise<Card>, number] => [
+      `the To-dos view’s ${at}`,
+      async () => {
+        const card = await mount({ view: 'todos' }, 1200);
+        await press(card, `.todo-tile[data-at="${at}"], .todo-rail-row[data-at="${at}"]`);
+        return card;
+      },
+      at === 'completed' ? 1 : 3,
+    ],
+  ),
+  [
+    'a to-do’s details',
+    async () => {
+      const card = await mount({ view: 'list' }, 700);
+      await press(card, '.todo-row:not(.todo-read-only):not(.todo-completed) > .todo-body');
+      return card;
+    },
+    4,
+  ],
+];
+
 describe('one hover for every to-do checkbox (backlog item 731)', () => {
   it('reads three targets from the stylesheet: a row’s check cell, a Done row and a dense line', () => {
     expect(hoverRules()).toEqual([
@@ -316,76 +386,6 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
     expect(previews).toEqual([]);
   });
 
-  /** Each place a to-do ring is drawn, how to reach it, and how many rings it checks off at least. */
-  const PLACES: [string, () => Promise<Card>, number][] = [
-    ['List', () => mount({ view: 'list' }, 700), 3],
-    ['Columns', () => mount({ view: 'column' }, 1200), 3],
-    [
-      'Grid’s pills and markers',
-      async () => {
-        unlayOut = layOutGrid();
-        return mount({ view: 'grid', days_to_show: 7 }, 1200);
-      },
-      3,
-    ],
-    ['a wide month’s lines', () => mount({ view: 'month' }, 1400), 3],
-    ['a narrow month’s Day List', () => mount({ view: 'month' }, 400), 2],
-    [
-      'the Day Panel',
-      async () => {
-        const card = await mount({ view: 'list' }, 700);
-        const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
-        opener._openDayPanel(new Date(2026, 5, 17), card.shadowRoot!.querySelector('ha-card')!);
-        await play(card);
-        return card;
-      },
-      4,
-    ],
-    [
-      'the overdue entry’s peek',
-      async () => {
-        const card = await mount({ view: 'list' }, 700);
-        await press(card, '.todo-entry');
-        return card;
-      },
-      4,
-    ],
-    ['the sidebar’s lists', () => mount({ view: 'grid', todos: { sidebar: 'open' } }, 1200), 4],
-    [
-      'the sidebar’s Today, compact',
-      () =>
-        mount(
-          {
-            view: 'grid',
-            todos: { sidebar: 'open', sidebar_mode: 'today', sidebar_density: 'compact' },
-          },
-          1200,
-        ),
-      3,
-    ],
-    ['the To-dos view’s Today', () => mount({ view: 'todos' }, 1200), 3],
-    ...(['scheduled', 'completed', 'all', `list:${CHORES}`] as const).map(
-      (at): [string, () => Promise<Card>, number] => [
-        `the To-dos view’s ${at}`,
-        async () => {
-          const card = await mount({ view: 'todos' }, 1200);
-          await press(card, `.todo-tile[data-at="${at}"], .todo-rail-row[data-at="${at}"]`);
-          return card;
-        },
-        at === 'completed' ? 1 : 3,
-      ],
-    ),
-    [
-      'a to-do’s details',
-      async () => {
-        const card = await mount({ view: 'list' }, 700);
-        await press(card, '.todo-row:not(.todo-read-only):not(.todo-completed) > .todo-body');
-        return card;
-      },
-      4,
-    ],
-  ];
-
   it.each(PLACES)(
     'answers in %s on every ring a press checks off, and on none other',
     async (_place, reach, least) => {
@@ -407,5 +407,76 @@ describe('one hover for every to-do checkbox (backlog item 731)', () => {
     expect(answers(live, rules)).toBe(true);
     live.setAttribute('aria-disabled', 'true');
     expect(answers(live, rules)).toBe(false);
+  });
+});
+
+/**
+ * Every to-do control a keyboard reaches draws the card's focus ring rather than the browser's: a
+ * Month line, a List date's entry, the overdue mark and a row's (i) once drew the browser's own.
+ * Each control is reconciled against the focus rules of the root it is drawn in, read from that
+ * root's own stylesheets, so a rule elsewhere cannot vouch for it. happy-dom matches no
+ * `:focus-visible`, so the focused state is written as an attribute the rules are rewritten to read.
+ */
+describe('a focus ring of the card’s own on every to-do control', () => {
+  const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex], [role="button"]';
+
+  /** The root's keyboard focus rules that draw a ring, as selectors reading `data-focused`. */
+  function focusRules(root: ParentNode): string[] {
+    const sheets = (root as ShadowRoot).adoptedStyleSheets ?? [];
+    const text = sheets.map((sheet) => [...sheet.cssRules].map((r) => r.cssText).join('\n'));
+    return declarations(text.join('\n'))
+      .filter((d) => /^(outline|outline-style|box-shadow)$/.test(d.property) && d.value !== 'none')
+      .filter((d) => !d.at.some((at) => at.includes('forced-colors')))
+      .flatMap((d) => d.selectors)
+      .filter((selector) => selector.includes(':focus-visible'))
+      .map((selector) =>
+        selector.replace(/:focus-visible\b/g, '[data-focused]').replace(/::(before|after)$/, ''),
+      );
+  }
+
+  /**
+   * Whether a control, once focused, matches a ring: on itself, on an element holding it, or on a
+   * part of its own, as the sidebar's resize edge rings its grip.
+   */
+  function ringed(control: HTMLElement, rules: readonly string[]): boolean {
+    control.setAttribute('data-focused', '');
+    try {
+      const holders: Element[] = [];
+      for (let e: Element | null = control; e && holders.length < 4; e = e.parentElement)
+        holders.push(e);
+      return rules.some((rule) => {
+        try {
+          return holders.some((holder) => holder.matches(rule)) || !!control.querySelector(rule);
+        } catch {
+          return false;
+        }
+      });
+    } finally {
+      control.removeAttribute('data-focused');
+    }
+  }
+
+  /** Every control of a to-do's the card draws: one whose own class names a to-do's part. */
+  function controlsOf(root: ParentNode): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      .filter((e) => [...e.classList].some((c) => c.startsWith('todo-')))
+      .filter((e) => !e.closest('[data-measure], .todo-board-probe') && !e.hasAttribute('disabled'))
+      .filter((e) => !e.matches('dialog, input[type="text"], textarea, select'));
+  }
+
+  it.each(PLACES)('draws one on every to-do control in %s', async (_place, reach) => {
+    const card = await reach();
+    const wrong: string[] = [];
+    let count = 0;
+    for (const root of roots(card)) {
+      const rules = focusRules(root);
+      for (const control of controlsOf(root)) {
+        count++;
+        if (!ringed(control, rules))
+          wrong.push(`${control.localName}.${[...control.classList].join('.')}`);
+      }
+    }
+    expect([...new Set(wrong)]).toEqual([]);
+    expect(count).toBeGreaterThan(0);
   });
 });

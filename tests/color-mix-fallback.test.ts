@@ -142,7 +142,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // the pointer and pressed, its own "+N more" under the pointer, and the month's two rules, the
   // theme's divider at 75% and the stronger one under the weekday names. The overlay's Close, at
   // rest, under the pointer and pressed. And the wash a press lays on a lane's part of a day, or
-  // on a list day's date beside lanes, and the lanes' band and header rule, in List and Columns.
+  // on a list day's date beside lanes, and the lanes' band and header rule, in List and Columns. And
+  // the focus ring's color, on the card and on the Day Panel's rows (backlog item 732).
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -166,6 +167,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.date-column:has(> .day-add-button):hover { --calendar-card-day-add-wash }',
       '.date-navigation .date-navigation-segment.home-done { background }',
       '.day-column[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',
+      '.day-panel-rows { --calendar-card-focus-ring-color }',
       '.day-table[data-add-pressed] td.date-column { --calendar-card-day-add-wash }',
       '.error { background }',
       '.event { --calendar-card-accent-ink }',
@@ -216,6 +218,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.toolbar-button.reset-button.reset-done { background }',
       '.toolbar-month-button:active { background }',
       '.toolbar-month-button:hover { background }',
+      'ha-card { --calendar-card-focus-ring-color }',
     ]);
   });
 
