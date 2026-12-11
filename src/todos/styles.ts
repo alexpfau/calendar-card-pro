@@ -5099,7 +5099,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        list's row in the rail, and a list heading's title and + (backlog item 754), set the color and the
        washes from it, at the card's shares. Where no
        list's color is set (a List date's entry of several lists), the card's accent. Outside the
-       card, where neither is set, every rule falls back to what it read before. */
+       card, where neither is set, every rule falls back to what it read before. A narrow card's
+       title menu names the list its pane shows, in the list's ink, and passes on its color the
+       same way; on Today, Scheduled, All or Completed it passes none, so the accent (item 756). */
     .todo-row,
     .todo-line,
     .todo-grid-pill,
@@ -5108,7 +5110,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-sb-head button.todo-route,
     .todo-card-head button.todo-route,
     .todo-sb-head .todo-add-to,
-    .todo-card-head .todo-add-to {
+    .todo-card-head .todo-add-to,
+    .todo-title-menu {
       --calendar-card-state-color: var(--calendar-card-todo-ring, var(--ha-ripple-hover-color));
       --calendar-card-wash-hover: color-mix(
         in srgb,
@@ -5135,7 +5138,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-sb-head button.todo-route,
       .todo-card-head button.todo-route,
       .todo-sb-head .todo-add-to,
-      .todo-card-head .todo-add-to {
+      .todo-card-head .todo-add-to,
+      .todo-title-menu {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
       }

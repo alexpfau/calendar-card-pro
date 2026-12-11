@@ -963,6 +963,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '.todo-card-head button.todo-route',
       '.todo-sb-head .todo-add-to',
       '.todo-card-head .todo-add-to',
+      // A narrow card's title menu, in the color of the list its pane shows (backlog item 756).
+      '.todo-title-menu',
     ].join(', ');
     const ink =
       'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
