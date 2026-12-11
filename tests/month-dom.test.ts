@@ -112,10 +112,10 @@ const BASE = {
   time_24h: true,
 };
 
-async function mount(config: Record<string, unknown> = {}): Promise<CardUnderTest> {
+async function mount(config: Record<string, unknown> = {}, home = hass()): Promise<CardUnderTest> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({ ...BASE, ...config });
-  card.hass = hass();
+  card.hass = home;
   document.body.appendChild(card);
   await card.updateEvents(true);
   await card.updateComplete;
@@ -329,6 +329,29 @@ describe('the month grid', () => {
     expect(text(first.querySelector('.day'))).toBe('1');
     expect(text(first.querySelector('.month-date-month'))).toBe('. Dez.');
   });
+
+  it.each([
+    { language: 'en', dashboard: 'he', dir: 'ltr' },
+    { language: 'he', dashboard: 'en', dir: 'rtl' },
+    { language: 'en', dashboard: 'en', dir: null },
+  ])(
+    'keeps a $language first-of-month date in reading order on a $dashboard dashboard',
+    async ({ language, dashboard, dir }) => {
+      const card = await mount(
+        { language },
+        {
+          ...hass(),
+          language: dashboard,
+          translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+        },
+      );
+      const first = dateOf(cell(card, 5, 1));
+      expect(first.querySelector('.month-date-month')).not.toBeNull();
+      expect(first.getAttribute('dir')).toBe(dir);
+      expect(first.style.justifyContent).toBe(dir ? 'flex-start' : '');
+      expect(dateOf(cell(card, 5, 2)).getAttribute('dir')).toBeNull();
+    },
+  );
 
   it('dims the days of the months either side of the one the header names', async () => {
     const card = await mount();

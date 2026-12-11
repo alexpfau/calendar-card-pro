@@ -51,7 +51,8 @@ today, and `start_date: 2027-01-15` opens January 2027.
 - **The toolbar's heading names one month:** the one with the most days on screen. Its tooltip
   gives the exact dates the six weeks span.
 - **Days of the months around it** are dimmed and keep their events, and the 1st of each month
-  carries its month's name, such as "1 Dec".
+  carries its month's name, such as "1 Dec". The order follows the card's language, even when
+  the dashboard reads in the opposite direction.
 - **Today** sits on the [date tile](/features/layout-appearance#the-date-tile), filled with
   `today_indicator_color`, a deeper shade of it where the color is too light, and its number in
   white, so it stands out among the events,
