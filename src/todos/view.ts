@@ -2154,13 +2154,14 @@ export function createView(
             type="button"
             class=${selected ? 'todo-tile selected' : 'todo-tile'}
             data-at=${tile.at}
+            style="--todo-disc:${tile.disc}"
             tabindex=${inMenu || tile.at === stop ? '0' : '-1'}
             aria-current=${selected ? 'true' : nothing}
             aria-label=${selectedName(tile.name, tile.count, tile.overdue)}
             ?autofocus=${inMenu && selected}
             @click=${pick(tile.at)}
           >
-            <span class="todo-tile-disc" style="--todo-disc:${tile.disc}"
+            <span class="todo-tile-disc"
               >${svg(tile.icon)}${
                 // "Has overdue" is a dot on the icon, as ◧ carries it, so "⊙ N" always counts
                 // overdue to-dos where it shows (backlog item 559).

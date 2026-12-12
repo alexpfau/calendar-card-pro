@@ -940,7 +940,11 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
         d.property === '--calendar-card-state-color',
     )!;
     expect(at(overdue)).toBeGreaterThan(at(list.selectors.join(', ')));
-    // Nothing after it gives these elements another color.
+    // Nothing after it gives these elements another color: no later rule whose subject carries a
+    // class one of them carries sets the color or the washes.
+    const theirs =
+      /\.(todo-entry|todo-cal|todo-target|month-line|todo-line|todo-grid-pill|todo-grid-entry|todo-grid-overdue|todo-mark-overdue|todo-picker|todo-overdue|todo-route|todo-route-overdue|todo-more|todo-overdue-toggle)\b/;
+    const subject = (selector: string) => selector.split(/\s*[>+~\s]\s*/).pop() ?? '';
     const later = decls
       .slice(at(overdue) + 1)
       .filter(
@@ -949,6 +953,7 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
             d.property,
           ) &&
           d.selectors.join(', ') !== overdue &&
+          d.selectors.some((selector) => theirs.test(subject(selector))) &&
           !d.at.some((a) => /not\s*\(\s*color:\s*color-mix/.test(a)),
       )
       .map((d) => d.selectors.join(', '));

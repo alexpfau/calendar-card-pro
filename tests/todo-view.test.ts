@@ -353,6 +353,27 @@ describe('the To-dos view', () => {
     expect(stops()).toEqual(['completed']);
   });
 
+  it('puts each tile’s color on the tile, which its disc, its hover and its selection read (756)', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const tiles = $$(card, '#todo-rail .todo-tile');
+    expect(
+      Object.fromEntries(
+        tiles.map((tile) => [tile.dataset.at, tile.style.getPropertyValue('--todo-disc')]),
+      ),
+    ).toEqual({
+      today: 'var(--primary-color)',
+      scheduled: 'var(--red-color, #f44336)',
+      // en-us-ignore: Home Assistant theme variable.
+      all: 'var(--blue-grey-color, #607d8b)',
+      // en-us-ignore: Home Assistant theme variable.
+      completed: 'var(--grey-color, #9e9e9e)',
+    });
+    expect(
+      tiles.every((tile) => !tile.querySelector('.todo-tile-disc')!.hasAttribute('style')),
+    ).toBe(true);
+  });
+
   it('describes each row by its due and its list, so two of one title can be told apart', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
