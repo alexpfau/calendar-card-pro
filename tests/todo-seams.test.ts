@@ -2640,18 +2640,19 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
       `--todo-sel-base: color-mix(in srgb, var(--primary-text-color) 5%, ${card})`,
       '--todo-sel-bg: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--todo-sel-base))',
       '--todo-sel-ink: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--primary-text-color))',
-      '--todo-sel-overdue: color-mix(in srgb, var(--warning-color, #ffa600) 20%, var(--primary-text-color))',
+      // Where relative colors are unknown, the overdue count takes the ink, which holds 4.5:1.
+      '--todo-sel-overdue: var(--todo-sel-ink)',
     ]);
     expect(of('.todo-rail-row.selected', oklab)).toEqual([
       '--todo-sel-bg: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base))',
       '--todo-sel-ink: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color))',
-      '--todo-sel-overdue: color-mix(in oklab, var(--warning-color, #ffa600) 22%, var(--primary-text-color))',
+      '--todo-sel-overdue: var(--todo-sel-ink)',
     ]);
     expect(of('.todo-rail-row.selected', lch)).toEqual([
       '--todo-sel-bg: oklab(from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base)) l calc(a * 2) calc(b * 2))',
       '--todo-sel-ink: oklab(from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color)) l calc(a * 2.2) calc(b * 2.2))',
       // The overdue count at the ink's lightness, in the warning color's hue (review of 756).
-      '--todo-sel-overdue: oklch(from color-mix(in oklch, oklch(from var(--todo-sel-ink) l 0 none), oklch(from var(--warning-color, #ffa600) 0.5 c h)) calc(l * 2 - 0.5) calc(c * 0.9) h)',
+      '--todo-sel-overdue: oklab(from color-mix(in oklab, oklab(from var(--todo-sel-ink) l 0 0 / 1), oklab(from var(--warning-color, #ffa600) 0.5 a b / 1)) calc((l * 2 - 0.5) + 0.05 * clamp(-1, (l * 2 - 1) * 1000, 1)) calc(a * 0.9) calc(b * 0.9) / 1)',
     ]);
     // Completed is gray among gray tiles: a deeper step of the text color, its icon turned over.
     expect(of(".todo-tile.selected[data-at='completed']", srgb)).toEqual([
@@ -2660,7 +2661,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     ]);
     expect(of(".todo-tile.selected[data-at='completed'] .todo-tile-disc")).toEqual([
       'background: var(--primary-text-color)',
-      'color: var(--card-background-color, #fff)',
+      'color: var(--primary-background-color, #fff)',
     ]);
     // No frame: nothing chosen draws a line, outside forced colors.
     expect(
@@ -2695,6 +2696,15 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     ]);
     expect(of('.todo-rail-row.selected:focus-visible')).toEqual([
       'outline-color: var(--todo-sel-ink)',
+    ]);
+    // Where the tint's luminance can be read, the ring is black or white, whichever holds on it.
+    expect(
+      of(
+        '.todo-rail-row.selected:focus-visible',
+        '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
+      ),
+    ).toEqual([
+      'outline-color: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1)',
     ]);
     expect(
       of(

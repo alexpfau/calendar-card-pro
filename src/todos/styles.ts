@@ -2818,11 +2818,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
         --todo-sel-bg: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--todo-sel-base));
         --todo-sel-ink: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--primary-text-color));
-        --todo-sel-overdue: color-mix(
-          in srgb,
-          var(--warning-color, #ffa600) 20%,
-          var(--primary-text-color)
-        );
+        --todo-sel-overdue: var(--todo-sel-ink);
       }
 
       .todo-tile.selected[data-at='completed'] {
@@ -2840,11 +2836,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected {
         --todo-sel-bg: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base));
         --todo-sel-ink: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color));
-        --todo-sel-overdue: color-mix(
-          in oklab,
-          var(--warning-color, #ffa600) 22%,
-          var(--primary-text-color)
-        );
+        --todo-sel-overdue: var(--todo-sel-ink);
       }
 
       .todo-tile.selected[data-at='completed'] {
@@ -2871,18 +2863,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             calc(a * 2.2) calc(b * 2.2)
         );
         /* The overdue count in the warning color's hue at the ink's own lightness, which holds
-           4.5:1 on the tint: the ink without its hue mixed half and half in Oklch with the
-           warning color held at a lightness of 0.5, whose hue the mix takes as the ink has none,
-           then solved back for the ink's lightness. Mixed toward the text color instead, a light
-           list's tint left it at 4.07:1 in a dark theme. */
-        --todo-sel-overdue: oklch(
+           4.5:1 on the tint, pushed a little further from the tint: the ink without its hue mixed
+           half and half in Oklab with the warning color held at a lightness of 0.5, both opaque,
+           then solved back for the ink's lightness and moved 0.05 away from the middle, the side
+           the ink already stands on, as a hue at one lightness can read a little darker or
+           lighter than a gray. Its hue is the warning color's, at nine tenths of half its chroma.
+           Mixed toward the text color instead, a light list's tint left it at 4.07:1 in a dark
+           theme. Where relative colors are unknown the count takes the ink itself (above). */
+        --todo-sel-overdue: oklab(
           from
             color-mix(
-              in oklch,
-              oklch(from var(--todo-sel-ink) l 0 none),
-              oklch(from var(--warning-color, #ffa600) 0.5 c h)
+              in oklab,
+              oklab(from var(--todo-sel-ink) l 0 0 / 1),
+              oklab(from var(--warning-color, #ffa600) 0.5 a b / 1)
             )
-            calc(l * 2 - 0.5) calc(c * 0.9) h
+            calc((l * 2 - 0.5) + 0.05 * clamp(-1, (l * 2 - 1) * 1000, 1)) calc(a * 0.9)
+            calc(b * 0.9) / 1
         );
       }
 
@@ -2932,6 +2928,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       outline-color: var(--todo-sel-ink);
     }
 
+    /* Where the tint's luminance can be read, the ring is black or white, whichever holds more on
+       it, which is 4.5:1 or more on any tint, whatever the theme's text color. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected:focus-visible,
+      .todo-rail-row.selected:focus-visible {
+        outline-color: color(
+          from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1
+        );
+      }
+    }
+
     .todo-rail-row.selected .todo-badge,
     .todo-rail .todo-rail-row.selected .todo-badge {
       color: var(--calendar-card-todo-overdue, var(--todo-sel-overdue, var(--primary-text-color)));
@@ -2942,7 +2951,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        among gray tiles still says so. Today's overdue dot is ringed in the tile's own fill. */
     .todo-tile.selected[data-at='completed'] .todo-tile-disc {
       background: var(--primary-text-color);
-      color: var(--card-background-color, #fff);
+      color: var(--primary-background-color, #fff);
     }
 
     /* Black or white, whichever the text color is not, as Add's text is worked out from the
