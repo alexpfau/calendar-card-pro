@@ -2870,9 +2870,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color)) l
             calc(a * 2.2) calc(b * 2.2)
         );
-        --todo-sel-overdue: oklab(
-          from color-mix(in oklab, var(--warning-color, #ffa600) 22%, var(--primary-text-color)) l
-            calc(a * 2.2) calc(b * 2.2)
+        /* The overdue count in the warning color's hue at the ink's own lightness, which holds
+           4.5:1 on the tint: the ink without its hue mixed half and half in Oklch with the
+           warning color held at a lightness of 0.5, whose hue the mix takes as the ink has none,
+           then solved back for the ink's lightness. Mixed toward the text color instead, a light
+           list's tint left it at 4.07:1 in a dark theme. */
+        --todo-sel-overdue: oklch(
+          from
+            color-mix(
+              in oklch,
+              oklch(from var(--todo-sel-ink) l 0 none),
+              oklch(from var(--warning-color, #ffa600) 0.5 c h)
+            )
+            calc(l * 2 - 0.5) calc(c * 0.9) h
         );
       }
 
@@ -2893,10 +2903,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-tile.selected .todo-tile-name,
-    .todo-tile.selected .todo-tile-count,
+    .todo-tile.selected .todo-tile-count {
+      color: var(--todo-sel-ink);
+      font-weight: 700;
+    }
+
+    /* A name and counts colored by the card's sidebar_list_name_color and
+       sidebar_secondary_color keep them when chosen, as they do at rest. */
     .todo-rail-row.selected > .todo-list-name.todo-list-heading,
     .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading {
-      color: var(--todo-sel-ink);
+      color: var(--todo-sb-name-color, var(--todo-sel-ink));
       font-weight: 700;
     }
 
@@ -2904,8 +2920,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-rail-row.selected .todo-count-sep,
     .todo-rail .todo-rail-row.selected .todo-count,
     .todo-rail .todo-rail-row.selected .todo-count-sep {
-      color: var(--todo-sel-ink);
+      color: var(--todo-sb-meta-color, var(--todo-sel-ink));
       font-weight: 600;
+    }
+
+    /* The keyboard's ring on a chosen tile or list is in its ink, which holds 4.5:1 on its tint, so
+       the ring keeps 3:1 there whatever the list's color; the card's ring color, mixed from its
+       accent, fell to 2.85:1 on a chosen Black list in a light theme. */
+    .todo-tile.selected:focus-visible,
+    .todo-rail-row.selected:focus-visible {
+      outline-color: var(--todo-sel-ink);
     }
 
     .todo-rail-row.selected .todo-badge,
@@ -2918,7 +2942,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        among gray tiles still says so. Today's overdue dot is ringed in the tile's own fill. */
     .todo-tile.selected[data-at='completed'] .todo-tile-disc {
       background: var(--primary-text-color);
-      color: var(--calendar-card-background-color, var(--card-background-color));
+      color: var(--card-background-color, #fff);
+    }
+
+    /* Black or white, whichever the text color is not, as Add's text is worked out from the
+       primary: the card's own background may be transparent, which would leave no icon. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected[data-at='completed'] .todo-tile-disc {
+        color: color(
+          from var(--primary-text-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1
+        );
+      }
     }
 
     .todo-tile.selected .todo-tile-dot {
@@ -5676,8 +5712,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         color: HighlightText;
       }
       .todo-rail-row.selected .todo-badge,
-      .todo-rail .todo-rail-row.selected .todo-badge {
+      .todo-rail .todo-rail-row.selected .todo-badge,
+      .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading,
+      .todo-rail .todo-rail-row.selected .todo-count,
+      .todo-rail .todo-rail-row.selected .todo-count-sep {
         color: HighlightText;
+      }
+      /* A list's icon label is colored inline (label_icon_color), which only an important rule
+         outranks; on the system's selection fill it must be the selection's text color. */
+      .todo-rail-row.selected .label-icon {
+        color: HighlightText !important;
       }
       .todo-tile.selected .todo-tile-disc,
       .todo-tile.selected[data-at] .todo-tile-disc {
