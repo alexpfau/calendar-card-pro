@@ -75,6 +75,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
       /* The inline editor's rows, adding and editing alike (backlog item 755). */
       --todo-editor-shade: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+      /* Cancel in words, on that shade and on the Clear question's tint: the secondary ink with a
+         fifth of the text's, so it steps back from the text yet holds 4.5:1 on the shade, where
+         the secondary ink alone fell to 4.3:1 in the default light theme (backlog item 757). */
+      --todo-cancel-ink: color-mix(
+        in srgb,
+        var(--secondary-text-color) 80%,
+        var(--primary-text-color)
+      );
       --todo-selected: color-mix(
         in srgb,
         var(--primary-color) 16%,
@@ -156,6 +164,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-heading-ink: var(--primary-text-color);
         --todo-tint: rgba(127, 127, 127, 0.06);
         --todo-editor-shade: rgba(127, 127, 127, 0.12);
+        --todo-cancel-ink: var(--secondary-text-color);
         --todo-selected: rgba(127, 127, 127, 0.16);
         --todo-current: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
@@ -2085,7 +2094,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
       border-radius: 18px;
       background: none;
-      color: var(--secondary-text-color);
+      color: var(--todo-cancel-ink);
       font: inherit;
       font-size: var(--ha-font-size-m, 14px);
       font-weight: var(--ha-font-weight-medium, 500);
@@ -2411,6 +2420,20 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        later in the sheet, does not take it back. */
     .todo-button.todo-danger {
       color: var(--todo-error-ink);
+    }
+
+    /* The question's Cancel is the add row's, its words alone (backlog item 757), with no fill
+       under the pointer or a press either: a filled button's would take its dimmer words below
+       4.5:1. It starts the row, so its words line up with the question's text. */
+    .todo-button.todo-confirm-cancel,
+    .todo-button.todo-confirm-cancel:not([disabled]):hover,
+    .todo-button.todo-confirm-cancel:not([disabled]):active {
+      background: transparent;
+    }
+
+    .todo-button.todo-confirm-cancel {
+      margin-inline-start: -12px;
+      color: var(--todo-cancel-ink);
     }
 
     .todo-confirm {

@@ -1989,7 +1989,9 @@ export class EventPopover extends Shell.PopoverShell {
         <button class="btn" @click=${() => void this._requestClose('save', '')}>
           ${this._t('thisEvent')}
         </button>
-        <button class="btn" @click=${() => this._backOut()}>${this._t('cancel')}</button>
+        <button class="btn words cancel" @click=${() => this._backOut()}>
+          ${this._t('cancel')}
+        </button>
       </div>`;
     }
     if (this._phase !== 'delete') return nothing;
@@ -1999,7 +2001,9 @@ export class EventPopover extends Shell.PopoverShell {
         <button class="btn danger" @click=${() => void this._delete('')}>
           ${this._t('delete')}
         </button>
-        <button class="btn" @click=${() => (this._phase = 'edit')}>${this._t('cancel')}</button>
+        <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+          ${this._t('cancel')}
+        </button>
       </div>`;
     }
     return html`<div class="ask" role="group" aria-label=${this._t('deleteRecurring')}>
@@ -2010,7 +2014,9 @@ export class EventPopover extends Shell.PopoverShell {
       <button class="btn danger" @click=${() => void this._delete('THISANDFUTURE')}>
         ${this._t('future')}
       </button>
-      <button class="btn" @click=${() => (this._phase = 'edit')}>${this._t('cancel')}</button>
+      <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+        ${this._t('cancel')}
+      </button>
     </div>`;
   }
 
@@ -2027,7 +2033,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     if (this._phase === 'unconfirmed') {
       return html`<div class="foot">
-        <button class="btn end" @click=${() => this._requestClose('discard')}>
+        <button class="btn end words finish" @click=${() => this._requestClose('discard')}>
           ${this._t('close')}
         </button>
       </div>`;
@@ -2039,14 +2045,14 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn" @click=${() => (this._phase = 'delete')}>
+          ? html`<button class="btn words" @click=${() => (this._phase = 'delete')}>
               ${this._t('delete')}
             </button>`
           : nothing
       }
       ${
         changed
-          ? html`<button class="btn end" @click=${() => this._requestClose('discard')}>
+          ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
                 ${this._t('cancel')}
               </button>
               <button class="btn primary" @click=${() => this._requestClose('save')}>
@@ -2390,6 +2396,31 @@ export class EventPopover extends Shell.PopoverShell {
         background: var(--cell);
       }
     }
+    /* Delete's answers and the error line take the theme's error color, as the To-dos view's
+       Remove does, darkened or lightened only as far as they must be to hold 4.5:1 (backlog item
+       757): at rest and on the error line's tint over any page the dim words hold over, and under
+       the pointer and a press, whose washes are the red's own, over the default dashboards. That
+       is a lightness of at most 0.38 in light, its chroma kept to 0.20 so a wide-gamut red cannot
+       glow past it, and in dark at least 0.90 with the chroma kept to 0.08, past the accent's ink
+       since a button is a step further from the text than a row; and always opaque, so a
+       translucent error color cannot thin the words. Where relative colors are unknown, which
+       could not make the color opaque, it is the default error color worked out the same way.
+       The search panel keeps the shell's red. */
+    .light {
+      --danger: #8d0000;
+    }
+    .dark {
+      --danger: #ffcbc0;
+    }
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .light {
+        --danger: oklch(from var(--error-color, #db4437) min(l, 0.38) min(c, 0.2) h / 1);
+      }
+      .dark {
+        --danger: oklch(from var(--error-color, #db4437) max(l, 0.9) min(c, 0.08) h / 1);
+      }
+    }
     .ask {
       display: flex;
       flex-direction: column;
@@ -2435,9 +2466,48 @@ export class EventPopover extends Shell.PopoverShell {
       font-weight: 500;
       cursor: pointer;
     }
+    /* The foot's and a question's buttons are the To-dos view's add row's (backlog item 757):
+       pills 36px tall, 44px where a finger presses them, the filled one with Add's wider sides.
+       The rest keep the rule above: the round close and back, and what the keyboard reveals. */
+    .foot .btn,
+    .ask .btn {
+      height: auto;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 18px;
+    }
+    .foot .btn.primary {
+      padding: 0 16px;
+    }
     .ask .btn {
       width: 100%;
-      height: 30px;
+    }
+    @media (pointer: coarse) {
+      .foot .btn,
+      .ask .btn {
+        min-height: 44px;
+        border-radius: 22px;
+      }
+    }
+    /* Only the button a dialog is for keeps a fill; Cancel, Close and the foot's Delete are their
+       words alone, as the add row's Cancel and the edit row's Done are. Cancel steps back in the
+       dim ink, Close finishes in the accent's ink as Done does, and Delete, which only asks,
+       keeps the text's. Their wash still answers the pointer behind the words. */
+    .btn.words {
+      background-color: transparent;
+    }
+    .btn.words.cancel {
+      color: var(--dim-text);
+    }
+    .btn.words.finish {
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    /* A question's Cancel, its words alone under the filled answers, takes back the gap between
+       answers: without a fill to show where it starts, the gap read as Cancel standing apart.
+       Its box still meets the answer's above without reaching into it. */
+    .ask .btn.words {
+      margin-top: -6px;
     }
     .btn.primary {
       background: var(--accent);

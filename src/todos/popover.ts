@@ -1317,8 +1317,11 @@ export function itemSession(
                   >${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}</b
                 >
                 <span dir="auto">${item.summary}</span>
+                <button class="btn danger" @click=${() => remove(closeIt)}>
+                  ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
+                </button>
                 <button
-                  class="btn"
+                  class="btn words cancel"
                   autofocus
                   @click=${() => {
                     phase = 'edit';
@@ -1328,34 +1331,31 @@ export function itemSession(
                 >
                   ${session.ha('ui.common.cancel', 'Cancel')}
                 </button>
-                <button class="btn danger" @click=${() => remove(closeIt)}>
-                  ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
-                </button>
               </div>`
             : phase === 'moving'
               ? html`<div class="foot">
                   <span class="sub" role="status">${strings.moving}</span>
-                  <button class="btn end" @click=${() => close(closeIt)}>
+                  <button class="btn end words finish" @click=${() => close(closeIt)}>
                     ${session.ha('ui.common.close', 'Close')}
                   </button>
                 </div>`
               : phase === 'settled'
                 ? html`<div class="foot">
-                    <button class="btn end" @click=${() => close(closeIt)}>
+                    <button class="btn end words finish" @click=${() => close(closeIt)}>
                       ${session.ha('ui.common.close', 'Close')}
                     </button>
                   </div>`
                 : phase === 'unknown'
                   ? html`<div class="foot">
                       <span class="sub">${strings.notConfirmed}</span>
-                      <button class="btn end" @click=${() => close(closeIt)}>
+                      <button class="btn end words finish" @click=${() => close(closeIt)}>
                         ${session.ha('ui.common.close', 'Close')}
                       </button>
                     </div>`
                   : busy
                     ? html`<div class="foot">
                         <span class="spinner" role="progressbar"></span>
-                        <button class="btn end" @click=${() => close(closeIt)}>
+                        <button class="btn end words finish" @click=${() => close(closeIt)}>
                           ${session.ha('ui.common.close', 'Close')}
                         </button>
                       </div>`
@@ -1364,10 +1364,12 @@ export function itemSession(
                           ${
                             list.can.delete && item.identity && !gone
                               ? html`<button
-                                  class="btn"
+                                  class="btn words"
                                   @click=${() => {
                                     phase = 'delete';
-                                    updateFocusing('.ask .btn');
+                                    // Cancel, which the question draws last as the event's do
+                                    // (backlog item 757), so Return keeps the to-do.
+                                    updateFocusing('.ask .btn.cancel');
                                   }}
                                 >
                                   ${session.ha('ui.common.delete', 'Delete')}
@@ -1376,7 +1378,10 @@ export function itemSession(
                           }
                           ${
                             dirty && !gone
-                              ? html`<button class="btn end" @click=${() => close(closeIt)}>
+                              ? html`<button
+                                  class="btn end words cancel"
+                                  @click=${() => close(closeIt)}
+                                >
                                   ${session.ha('ui.common.cancel', 'Cancel')}
                                 </button>`
                               : nothing
@@ -1715,7 +1720,7 @@ export function addSession(
           phase === 'unknown'
             ? html`<div class="foot">
                 <span class="sub">${strings.notConfirmed}</span>
-                <button class="btn end" @click=${() => closeIt()}>
+                <button class="btn end words finish" @click=${() => closeIt()}>
                   ${session.ha('ui.common.close', 'Close')}
                 </button>
               </div>`
@@ -1723,7 +1728,7 @@ export function addSession(
               busy || title.trim()
               ? html`<div class="foot">
                   ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
-                  <button class="btn end" @click=${() => closeIt()}>
+                  <button class="btn end words cancel" @click=${() => closeIt()}>
                     ${session.ha('ui.common.cancel', 'Cancel')}
                   </button>
                   <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>
