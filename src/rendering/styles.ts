@@ -787,11 +787,29 @@ export const cardStyles = css`
     );
   }
 
+  /* A filter menu's row answers in its calendar's or its list's color, the color of its check box,
+     as its chip on the toolbar does (backlog item 756). Show all and Hide all are the card's own
+     and keep its accent. */
+  .legend-menu-row {
+    --calendar-card-state-color: var(--calendar-card-legend-color, var(--ha-ripple-hover-color));
+    --calendar-card-wash-hover: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-hover-share, 9%),
+      transparent
+    );
+    --calendar-card-wash-pressed: color-mix(
+      in srgb,
+      ${STATE_INK} var(--calendar-card-wash-pressed-share, 18%),
+      transparent
+    );
+  }
+
   @supports not (color: color-mix(in srgb, red, blue)) {
     ha-card,
     .day-panel-head,
     .day-panel-rows,
-    .event-interactive {
+    .event-interactive,
+    .legend-menu-row {
       --calendar-card-wash-hover: ${EVENT_WASH_HOVER_WITHOUT_COLOR_MIX};
       --calendar-card-wash-pressed: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};
       --calendar-card-wash-ground: ${EVENT_WASH_PRESSED_WITHOUT_COLOR_MIX};

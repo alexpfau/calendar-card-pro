@@ -27,6 +27,7 @@ import { SearchPanel } from '../src/rendering/search-panel';
 import {
   EVENT_WASH_HOVER,
   EVENT_WASH_PRESSED,
+  STATE_INK,
   TOOLBAR_FILLS,
   TOOLBAR_FILLS_WITHOUT_COLOR_MIX,
   cardStyles,
@@ -952,6 +953,45 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       )
       .map((d) => d.selectors.join(', '));
     expect(later).toEqual([]);
+  });
+
+  // A filter menu's row answers in its calendar's or its list's color, as its chip does, and a
+  // search result in its own (backlog item 756).
+  it('washes a filter menu’s row and a search result in their own colors', () => {
+    const tidy = (value: string) => flat(value).replace(/\( /g, '(').replace(/ \)/g, ')');
+    const ink = flat(STATE_INK.cssText);
+    const row = declarations(cardStyles.cssText).filter(
+      (d) => d.selectors.join(', ') === '.legend-menu-row' && d.property.startsWith('--'),
+    );
+    expect(
+      row.filter((d) => d.at.length === 0).map((d) => `${d.property}: ${tidy(d.value)}`),
+    ).toEqual([
+      '--calendar-card-state-color: var(--calendar-card-legend-color, var(--ha-ripple-hover-color))',
+      `--calendar-card-wash-hover: color-mix(in srgb, ${ink} var(--calendar-card-wash-hover-share, 9%), transparent)`,
+      `--calendar-card-wash-pressed: color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), transparent)`,
+    ]);
+    expect(
+      declarations(cardStyles.cssText).some(
+        (d) =>
+          d.at.includes(NO_MIX) &&
+          d.selectors.includes('.legend-menu-row') &&
+          d.property === '--calendar-card-wash-hover',
+      ),
+    ).toBe(true);
+    const search = declarations((SearchPanel.styles as CSSResult).cssText).filter(
+      (d) => d.selectors.some((s) => /^(\.dark )?\.result$/.test(s)) && d.property.startsWith('--'),
+    );
+    expect(
+      search.map(
+        (d) => `${d.at.join(' ')} | ${d.selectors.join(', ')} | ${d.property}: ${tidy(d.value)}`,
+      ),
+    ).toEqual([
+      '@supports (color: color-mix(in srgb, red, blue)) | .result | --result-ink: color-mix(in srgb, var(--event-color) 72%, var(--text))',
+      '@supports (color: color-mix(in srgb, red, blue)) | .result | --cell-hover: color-mix(in srgb, var(--result-ink) 10%, var(--cell))',
+      '@supports (color: color-mix(in srgb, red, blue)) | .result | --press-wash: color-mix(in srgb, var(--result-ink) 16%, transparent)',
+      '@supports (color: color-mix(in srgb, red, blue)) | .dark .result | --cell-hover: color-mix(in srgb, var(--result-ink) 14%, var(--cell))',
+      '@supports (color: color-mix(in srgb, red, blue)) | .dark .result | --press-wash: color-mix(in srgb, var(--result-ink) 22%, transparent)',
+    ]);
   });
 
   it('washes a to-do in its list’s color, declared on the to-do so it resolves there', () => {
