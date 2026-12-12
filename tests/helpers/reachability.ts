@@ -14,7 +14,7 @@ import { setTimeout as nodeTimeout } from 'node:timers/promises';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { type MountedEditor, mountEditor, unfoldAll } from './editor-host';
+import { type MountedEditor, mountEditor, offeredOn, unfoldAll } from './editor-host';
 import { shardIndices, shardOf } from './file-shards';
 import * as Config from '../../src/config/config';
 import type * as Types from '../../src/config/types';
@@ -78,7 +78,9 @@ export function presentFields({ workspace, state }: ScopedState): IndexedField[]
   const config = state.config as Types.Config;
   const ctx = schemaCtx(config, workspace, 'en');
   return [...buildFieldIndex(ctx).fields.values()].filter(
-    (field) => !leavesKeptOut(field.id, config as unknown as Record<string, unknown>, workspace),
+    (field) =>
+      !leavesKeptOut(field.id, config as unknown as Record<string, unknown>, workspace) &&
+      offeredOn(config, field.id),
   );
 }
 

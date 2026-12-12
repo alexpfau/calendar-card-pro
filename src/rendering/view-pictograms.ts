@@ -8,6 +8,8 @@
  * are built from them and must not change by a character.
  */
 
+import { mdiOrderBoolDescending } from '@mdi/js';
+
 import * as Types from '../config/types';
 
 /** One rectangle: x, y, width, height and corner radius, then an opacity when not solid. */
@@ -20,8 +22,20 @@ export type PictogramRect = readonly [
   opacity?: string,
 ];
 
-/** Every pictogram is drawn in this frame. */
+/** The calendar layout pictograms' shared frame. */
 export const VIEW_PICTOGRAM_VIEWBOX = '0 0 48 32';
+
+/**
+ * To-dos: Material Design's order-bool-descending, a filled and an open circle beside three lines
+ * (backlog item 717). Its ink spans 20 by 18 of the icon's 24 by 24, centered on (12, 12); the
+ * frame is the layouts' 3 to 2 around it, 20 units tall, so at the switcher's 24 by 16 its ink is
+ * 14.4px tall. That is a little taller than the layout pictograms' 13px, whose solid bars carry
+ * more weight than its 2-unit strokes; at their height it read smaller than its neighbors.
+ */
+export const TODOS_PICTOGRAM = {
+  viewBox: '-3 2 30 20',
+  path: mdiOrderBoolDescending,
+} as const;
 
 export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray<PictogramRect>>> =
   {
@@ -96,9 +110,12 @@ export const VIEW_PICTOGRAMS: Readonly<Record<Types.EffectiveView, ReadonlyArray
  * A view's rectangles as SVG markup, for a context that needs text rather than a template.
  *
  * @param view - The view to draw
- * @returns `<rect/>` elements, in drawing order
+ * @returns The pictogram's SVG elements, in drawing order
  */
-export function pictogramMarkup(view: Types.EffectiveView): string {
+export function pictogramMarkup(view: Types.SwitcherEntry): string {
+  if (view === 'todos') {
+    return `<path d="${TODOS_PICTOGRAM.path}"/>`;
+  }
   return VIEW_PICTOGRAMS[view]
     .map(
       ([x, y, width, height, rx, opacity]) =>

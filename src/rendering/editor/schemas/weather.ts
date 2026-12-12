@@ -8,6 +8,7 @@ import * as Helpers from '../../../utils/helpers';
 import { weatherEntityOf } from '../../../utils/weather-position';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx } from '../panels';
+import { todoOnly } from '../todos';
 
 function styling(): HaFormSchema[] {
   return [text('icon_size'), text('font_size'), color('color')];
@@ -111,14 +112,19 @@ const weatherSchema = Helpers.memoizeLast(
   },
 );
 
+/** The Weather panel on a card with lists alone: nothing (`todos.ts` › `CALENDAR_FIELDS`). */
+const NO_WEATHER: HaFormSchema[] = [];
+
 /**
  * Builds the Weather panel schema for a context: the layout being edited, or the card's entity
- * alone where no layout is.
+ * alone where no layout is, and nothing on a card with lists alone.
  *
  * @param ctx - Schema context
  * @returns The panel's schema
  */
 export function buildWeatherSchema(ctx: SchemaCtx): HaFormSchema[] {
+  // A card with lists alone draws no forecast: its To-dos view has no days or events to put one by.
+  if (todoOnly(ctx.config)) return NO_WEATHER;
   const workspace = ctx.workspace ?? ctx.view;
   const view = workspace === 'shared' ? undefined : workspace;
   const weather = view === undefined ? undefined : ViewConfig.layoutWeather(ctx.config, view);

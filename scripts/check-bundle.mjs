@@ -6,12 +6,13 @@
  * language. This script checks the real emitted output for code-splitting, stale editor and
  * language URLs, lost `import.meta.url`, missing query propagation, language files built for
  * another editor, translations or Day.js locales left inside the editor, sourcemap leaks,
- * unpublished files, and syntax and regular expressions Safari 15 cannot parse.
+ * unpublished files, syntax and regular expressions Safari 15 cannot parse, and the card's
+ * renamed private members left as a property or read by name.
  *
  * Usage: `npm run check:bundle` — after `npm run build` or `npx rollup -c`.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
 import { createRequire } from 'module';
 import { basename, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -21,12 +22,15 @@ import { parse as parseAcorn } from 'acorn';
 import { parseAst } from 'rollup/parseAst';
 
 import {
+  BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
+  cardTableValues,
   editorKeyFingerprint,
   parseEditorTranslation,
   parseEnglishStrings,
   validateDayjsUsage,
 } from './compact-payloads.mjs';
+import { cardPrivateMembers, editorStateMembers } from '../rollup.config.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -35,13 +39,24 @@ const DIST = join(ROOT, 'dist');
  * The card and editor each build variant emits, and the prefix of its language files.
  */
 const VARIANTS = {
-  'calendar-card-pro.js': { editor: 'editor.js', languages: 'editor-', label: 'production' },
+  'calendar-card-pro.js': {
+    editor: 'editor.js',
+    languages: 'editor-',
+    cardLanguages: 'calendar-card-pro-',
+    todos: 'todos.js',
+    label: 'production',
+  },
   'calendar-card-pro-dev.js': {
     editor: 'editor-dev.js',
     languages: 'editor-dev-',
+    cardLanguages: 'calendar-card-pro-dev-',
+    todos: 'todos-dev.js',
     label: 'dev',
   },
 };
+
+/** `src/todos/kit.ts`, whose KIT_VERSION the card and `todos.js` must both carry. */
+const KIT_TS = join(ROOT, 'src', 'todos', 'kit.ts');
 
 const STRINGS_TS = join(ROOT, 'src', 'rendering', 'editor', 'strings.ts');
 const TRANSLATIONS = join(ROOT, 'src', 'rendering', 'editor', 'translations');
@@ -58,6 +73,23 @@ function languageCodes() {
     .map((file) => file.slice(0, -5))
     .filter((code) => !BUILT_IN_EDITOR_LANGUAGES.includes(code))
     .map((code) => code.toLowerCase())
+    .sort();
+}
+
+const CARD_LANGUAGES_DIR = join(ROOT, 'src', 'translations', 'languages');
+const TODO_LANGUAGES_DIR = join(ROOT, 'src', 'translations', 'todos');
+
+/**
+ * The card languages shipped as files of their own: every card language on disk but the
+ * built-in, as their files spell them.
+ *
+ * @returns Language codes, sorted
+ */
+function cardLanguageCodes() {
+  return readdirSync(CARD_LANGUAGES_DIR)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) => file.slice(0, -5))
+    .filter((code) => !BUILT_IN_CARD_LANGUAGES.includes(code))
     .sort();
 }
 
@@ -210,9 +242,12 @@ function editorImportShape(ast) {
       urlLiterals.push(node.arguments[0].value);
     }
 
-    // `new URL(`./editor-${code}.js`, …)` — a language file's URL, as its fixed parts.
-    if (isNewUrl(node) && node.arguments[0]?.type === 'TemplateLiteral') {
-      urlTemplates.push(node.arguments[0].quasis.map((quasi) => quasi.value.cooked).join('*'));
+    // `./editor-${code}.js` — a language file's URL, as its fixed parts. Read wherever it is
+    // written rather than only inside `new URL()`, since it is handed to `siblingFileUrl`, which
+    // the minifier may or may not inline.
+    if (node.type === 'TemplateLiteral') {
+      const fixed = node.quasis.map((quasi) => quasi.value.cooked).join('*');
+      if (/^\.\/[^*]*\*\.js$/.test(fixed)) urlTemplates.push(fixed);
     }
 
     // `new URL(cardUrl).search` — the value being propagated.
@@ -804,17 +839,19 @@ function findVariant(jsFiles) {
   }
 
   const card = cards[0];
-  const { editor, languages: prefix, label } = VARIANTS[card];
+  const { editor, languages: prefix, cardLanguages: cardPrefix, todos, label } = VARIANTS[card];
   const languages = languageCodes().map((code) => `${prefix}${code}.js`);
-  const expected = [card, editor, ...languages];
+  const cardLanguages = cardLanguageCodes().map((code) => `${cardPrefix}${code.toLowerCase()}.js`);
+  const expected = [card, ...cardLanguages, editor, ...languages, todos];
   const unexpected = jsFiles.filter((f) => !expected.includes(f));
 
   // Exactly the card, the matching editor and one file per shipped editor language.
   for (const file of unexpected) {
     error(
       `dist/${file}`,
-      `is not part of a ${label} build, which emits exactly ${card}, ${editor} and ` +
-        `${languages.length} language files named ${prefix}<code>.js. Either a build ` +
+      `is not part of a ${label} build, which emits exactly ${card}, ${editor}, ${todos}, ` +
+        `${cardLanguages.length} card language files named ${cardPrefix}<code>.js and ` +
+        `${languages.length} editor language files named ${prefix}<code>.js. Either a build ` +
         'code-split (which is what reintroduces the ?hacstag= double-evaluation trap) or this ' +
         'ran over a dirty dist/. release.yml attaches dist/*.js, so it would be published',
     );
@@ -828,6 +865,14 @@ function findVariant(jsFiles) {
     );
   }
 
+  for (const file of cardLanguages.filter((f) => !jsFiles.includes(f))) {
+    error(
+      'dist/',
+      `holds no ${file}, though its translation is on disk. The card asks for it by URL before ` +
+        'it first draws, so a card in that language waits out its hold and then draws in English',
+    );
+  }
+
   if (!jsFiles.includes(editor)) {
     error(
       'dist/',
@@ -837,7 +882,15 @@ function findVariant(jsFiles) {
     return null;
   }
 
-  return { card, editor, prefix, languages, label };
+  if (!jsFiles.includes(todos)) {
+    error(
+      'dist/',
+      `holds ${card} but not ${todos}. A card with a to-do list imports it by URL at runtime, ` +
+        'so nothing fails until such a card loads — and then its lists never appear',
+    );
+  }
+
+  return { card, editor, prefix, languages, cardPrefix, cardLanguages, todos, label };
 }
 
 /**
@@ -896,6 +949,106 @@ function checkLanguageFile(file, code, english) {
     );
   }
   return values.filter((value) => typeof value === 'string');
+}
+
+/**
+ * The exact shape the build writes a card language file in (`cardLanguageFileSource`).
+ */
+const CARD_LANGUAGE_FILE =
+  /^export default\{v:("[^"\\]*"),k:("[0-9a-f]{8}"),s:(\[[\s\S]*\]),t:("[0-9a-f]{8}"),d:(\[[\s\S]*\])\};\n$/;
+
+/**
+ * Check one card language file against the card and `todos.js` it ships with and the
+ * translations it came from.
+ *
+ * The card reads its table by position and refuses a file whose version or key fingerprint is
+ * not its own, and `todos.js` does the same for the to-do table; either falls back to English. So
+ * each table must hold exactly what its JSON holds, in English's key order, with `null` wherever
+ * the language gives English's own value.
+ *
+ * @param file - File name in `dist/`
+ * @param code - Language code as its JSON files spell it
+ * @returns Every translated string the file holds, for the leak check
+ */
+function checkCardLanguageFile(file, code) {
+  const label = `dist/${file}`;
+  const found = readFileSync(join(DIST, file), 'utf8').match(CARD_LANGUAGE_FILE);
+  if (!found) {
+    error(label, 'is not in the form the build writes, export default{v:…,k:…,s:[…],t:…,d:[…]};');
+    return [];
+  }
+
+  const [version, cardPrint, cardValues, todoPrint, todoValues] = found
+    .slice(1)
+    .map((part) => JSON.parse(part));
+  if (version !== VERSION) {
+    error(
+      label,
+      `is stamped ${version}, but package.json is ${VERSION}. The card refuses a language file ` +
+        'from another version and draws in English',
+    );
+  }
+
+  const strings = [];
+  for (const [what, dir, print, values] of [
+    ['card', CARD_LANGUAGES_DIR, cardPrint, cardValues],
+    ['to-do', TODO_LANGUAGES_DIR, todoPrint, todoValues],
+  ]) {
+    const english = JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'));
+    const translated = JSON.parse(readFileSync(join(dir, `${code}.json`), 'utf8'));
+    if (print !== editorKeyFingerprint(Object.keys(english))) {
+      error(
+        label,
+        `was built for a different set of ${what} strings than en.json holds now, so it is ` +
+          'refused and the language shows in English',
+      );
+    }
+    const expected = cardTableValues(english, translated, `${code}.json`);
+    if (JSON.stringify(values) !== JSON.stringify(expected)) {
+      error(
+        label,
+        `does not hold exactly the ${what} strings of its ${code}.json in English's key order. ` +
+          'It is read by position, so every string would land in the wrong place',
+      );
+    }
+    strings.push(...values.flatMap((value) => (value === null ? [] : allStrings(value))));
+  }
+  return strings;
+}
+
+/**
+ * Every string in a table value: the string itself, a list's, or a plural set's.
+ *
+ * @param value - A value
+ * @returns Its strings
+ */
+function allStrings(value) {
+  if (typeof value === 'string') return [value];
+  return Object.values(value).filter((each) => typeof each === 'string');
+}
+
+/**
+ * Translated strings found inside a bundle that ships only English: the card and `todos.js`.
+ *
+ * Every other card language costs nothing until a card is drawn in it, which holds only while
+ * neither bundle holds one: importing `translations/registry.ts` where `localize.ts` is meant, or
+ * `translations/todos/registry.ts` where `todos/strings.ts` is, puts every table back on every
+ * dashboard and still passes every other check.
+ *
+ * @param code - The emitted bundle
+ * @param translated - Every card language file's strings
+ * @param english - Every English string, the card's and the to-dos'
+ * @returns How many strings were looked for, and those found
+ */
+function cardTranslationsIn(code, translated, english) {
+  const looked = [
+    ...new Set(
+      translated.filter(
+        (value) => value.length >= 24 && !/["'`\\]/.test(value) && !english.has(value),
+      ),
+    ),
+  ];
+  return { looked: looked.length, found: looked.filter((value) => code.includes(value)) };
 }
 
 /**
@@ -979,8 +1132,9 @@ function dayjsLocalesIn(ast) {
 }
 
 /**
- * The six transfer sizes `docs/guide/installation.md` quotes: the card, the editor, and the
- * largest language file, since a user downloads at most one of those.
+ * The ten transfer sizes `docs/guide/installation.md` quotes: the card, the largest card
+ * language file, the editor, the largest editor language file, since a user downloads at most one
+ * of each kind, and the to-do file.
  *
  * The page tells someone deciding whether to gzip by hand exactly what they save, so the
  * numbers have to be the numbers this build actually emits. They are prose, and prose does
@@ -992,35 +1146,59 @@ function dayjsLocalesIn(ast) {
  * pattern that stops matching is itself a failure: reword the page and this check would
  * otherwise go quiet while still reporting success.
  *
- * The two claims are held to different standards, because only one of them is reproducible.
- * A build's byte count is the same everywhere, so the uncompressed pair is exact. Deflate
- * output is not: the same bytes at the same level measured 57,860 under Node 25 (zlib-ng)
- * and 58,448 under Node 22 (zlib 1.3.1), and the page's own `gzip -9` gave 57,881
+ * The page says "about", and each figure may sit within `share` of the build, 5%. An exact
+ * figure changed with nearly every pull request that touched `src/`, and since parallel
+ * branches each wrote their own, merging them conflicted on this one line over and over
+ * (backlog item 450). A reader deciding whether to gzip by hand is served as well by 860 KB
+ * as by 862 KB, and a figure further off than 5% still fails, naming the one to write, which
+ * resets the headroom.
+ *
+ * Under that band sits a floor per claim, for the files too small for 5% to reach a
+ * kilobyte. A build's byte count is the same everywhere, so the uncompressed floor is 0.
+ * Deflate output is not: the same bytes at the same level measured 57,860 under Node 25
+ * (zlib-ng) and 58,448 under Node 22 (zlib 1.3.1), and the page's own `gzip -9` gave 57,881
  * under Apple gzip — a ~1% spread that happens to straddle a kilobyte, so the honest figure
  * is 57 or 58 depending on who is asking. The published pair is the one a Linux host gives,
- * since that is what Home Assistant runs on; the tolerance absorbs the rest. This is not
- * slack for drift — a bundle that grows past a kilobyte of headroom still fails.
+ * since that is what Home Assistant runs on; the gzipped floor of 1 KB absorbs the rest.
  */
 const DOC_SIZES = {
   path: join(ROOT, 'docs', 'guide', 'installation.md'),
-  files: ['calendar-card-pro.js', 'editor.js', 'the largest language file'],
+  files: [
+    'calendar-card-pro.js',
+    'the largest card language file',
+    'editor.js',
+    'the largest editor language file',
+    'todos.js',
+  ],
   claims: [
     {
       what: 'uncompressed',
       pattern:
-        /the card transfers at its full\s+(\d+)\s*KB, the editor at\s+(\d+)\s*KB and a language\s+file at up to\s+(\d+)\s*KB/,
-      tolerance: 0,
+        /the card transfers at its full\s+size of about\s+(\d+)\s*KB, its\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB,\s+the\s+editor\s+at\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+at\s+up\s+to\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+at\s+(\d+)\s*KB/,
+      floor: 0,
       measure: (file) => statSync(join(DIST, file)).size,
     },
     {
       what: 'gzipped',
       pattern:
-        /brings the card to\s+(\d+)\s*KB, the editor to\s+(\d+)\s*KB and a language file to\s+at most\s+(\d+)\s*KB/,
-      tolerance: 1,
+        /brings the card to\s+about\s+(\d+)\s*KB, its\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB,\s+the\s+editor\s+to\s+(\d+)\s*KB,\s+an\s+editor\s+language\s+file\s+to\s+at\s+most\s+(\d+)\s*KB and\s+the\s+to-do\s+file\s+to\s+(\d+)\s*KB/,
+      floor: 1,
       measure: (file) => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length,
     },
   ],
+  share: 0.05,
 };
+
+/**
+ * How far, in whole kilobytes, the installation page may stray from a file's size.
+ *
+ * @param actual - The file's size in whole kilobytes, truncated
+ * @param floor - The claim's own allowance, which applies where 5% of the file is less
+ * @returns The largest difference between the page's figure and `actual` that passes
+ */
+export function sizeAllowance(actual, floor) {
+  return Math.max(floor, Math.floor(actual * DOC_SIZES.share));
+}
 
 /**
  * Check the installation page's transfer sizes against the emitted files.
@@ -1035,7 +1213,10 @@ function checkDocumentedSizes() {
 
   // The page quotes the released files; a dev-only build has nothing to compare against.
   const languages = languageCodes().map((code) => `editor-${code}.js`);
-  const sets = [['calendar-card-pro.js'], ['editor.js'], languages];
+  const cardLanguages = cardLanguageCodes().map(
+    (code) => `calendar-card-pro-${code.toLowerCase()}.js`,
+  );
+  const sets = [['calendar-card-pro.js'], cardLanguages, ['editor.js'], languages, ['todos.js']];
   if (!sets.flat().every((file) => existsSync(join(DIST, file)))) return;
 
   let page;
@@ -1046,12 +1227,13 @@ function checkDocumentedSizes() {
     return;
   }
 
-  for (const { what, pattern, tolerance, measure } of DOC_SIZES.claims) {
+  for (const { what, pattern, floor, measure } of DOC_SIZES.claims) {
+    if (!Number.isFinite(floor)) throw new Error(`DOC_SIZES' ${what} claim has no numeric floor`);
     const found = page.match(pattern);
     if (!found) {
       error(
         label,
-        `no longer states the ${what} sizes of the card, the editor and a language file in a form this check can read. The ` +
+        `no longer states the ${what} sizes of the card, its language file, the editor, an editor language file and the to-do file in a form this check can read. The ` +
           'sentence moved or was reworded — update the matching pattern in ' +
           'scripts/check-bundle.mjs, because a check that cannot find its subject reports ' +
           'success forever',
@@ -1062,12 +1244,12 @@ function checkDocumentedSizes() {
     for (const [index, file] of DOC_SIZES.files.entries()) {
       const claimed = Number(found[index + 1]);
       const actual = Math.floor(Math.max(...sets[index].map(measure)) / 1000);
-      if (Math.abs(claimed - actual) > tolerance) {
+      const allowance = sizeAllowance(actual, floor);
+      if (Math.abs(claimed - actual) > allowance) {
         error(
           label,
-          `says ${file} is ${claimed} KB ${what}; this build emits ${actual} KB` +
-            (tolerance > 0 ? `, beyond the ${tolerance} KB allowed for compressor spread` : '') +
-            `. Change the figure to ${actual}`,
+          `says ${file} is about ${claimed} KB ${what}; this build emits ${actual} KB, ` +
+            `beyond the ${allowance} KB the page's "about" allows. Change the figure to ${actual}`,
         );
       }
     }
@@ -1129,7 +1311,7 @@ function checkDocumentedSizes() {
  * on the installation page describe what a user downloads *today*, so they track the
  * bundle. Historical claims freeze; current figures track. That is the whole distinction.
  */
-const SIZE_CLAIMS = {
+export const SIZE_CLAIMS = {
   baseline: { version: 'v3.6.0', raw: 351905, gzip: 98613 },
   file: 'calendar-card-pro.js',
 
@@ -1170,18 +1352,25 @@ const SIZE_CLAIMS = {
  * build itself while that release is still being prepared. See the note on
  * {@link SIZE_CLAIMS} for why the two cases cannot be the same case.
  *
- * @returns Nothing; failures are collected in `errors`
+ * @param table - The claims to check; a test hands in its own
+ * @returns The failures this call added to `errors`
  */
-function checkSizeClaims() {
+export function checkSizeClaims(table = SIZE_CLAIMS) {
+  const start = errors.length;
   // The claims compare the released card; a dev-only build has nothing to compare against.
-  if (!existsSync(join(DIST, SIZE_CLAIMS.file))) return;
+  if (!existsSync(join(DIST, table.file))) return [];
 
-  const frozen = SIZE_CLAIMS.published;
+  const frozen = table.published;
   let sitesRead = 0;
 
-  for (const { what, tolerance, measure, against, sites } of SIZE_CLAIMS.claims) {
-    const before = against(SIZE_CLAIMS.baseline);
-    const measured = Math.round(((before - measure(SIZE_CLAIMS.file)) / before) * 100);
+  for (const { what, tolerance, measure, against, sites } of table.claims) {
+    // A missing or renamed allowance compares as `> undefined`, which is never true, so every
+    // figure would pass whatever it says.
+    if (!Number.isFinite(tolerance)) {
+      throw new Error(`SIZE_CLAIMS' ${what} claim has no numeric tolerance`);
+    }
+    const before = against(table.baseline);
+    const measured = Math.round(((before - measure(table.file)) / before) * 100);
 
     // A shipped figure is checked against what shipped, never against today's bundle.
     const expected = frozen ? frozen[what] : measured;
@@ -1221,12 +1410,12 @@ function checkSizeClaims() {
         error(
           relative,
           frozen
-            ? `says the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}, ` +
+            ? `says the card is ${claimed}% smaller ${what} than ${table.baseline.version}, ` +
                 `but ${frozen.version} shipped with ${expected}% and its release notes are ` +
                 `published — that sentence is a record of what was announced, not a live ` +
                 `measurement. Restore ${expected}. If the bundle has grown, that is expected ` +
                 `and belongs in the next release's notes, not in this one`
-            : `claims the card is ${claimed}% smaller ${what} than ${SIZE_CLAIMS.baseline.version}; ` +
+            : `claims the card is ${claimed}% smaller ${what} than ${table.baseline.version}; ` +
                 `this build measures ${measured}%` +
                 (allowed > 0 ? `, beyond the ${allowed} point allowed for compressor spread` : '') +
                 `. Change the figure to ${measured}`,
@@ -1243,6 +1432,7 @@ function checkSizeClaims() {
         'pattern went stale at once, or the site list was emptied',
     );
   }
+  return errors.slice(start);
 }
 
 /**
@@ -1288,10 +1478,375 @@ function checkEditorLanguageUrls(file, ast, variant) {
 }
 
 /**
- * Run every check.
+ * Check how the card locates its language files, as the editor's are checked: beside the card,
+ * by this build's prefix, with the card's query copied on.
  *
- * @returns Nothing; failures are collected in `errors`
+ * @param file - The card's file name
+ * @param ast - Its parsed module
+ * @param variant - The build variant
  */
+function checkCardLanguageUrls(file, ast, variant) {
+  const { urlTemplates } = editorImportShape(ast);
+  const expected = `./${variant.cardPrefix}*.js`;
+  if (!urlTemplates.includes(expected)) {
+    const named = urlTemplates.filter((v) => v.includes('calendar-card-pro'));
+    error(
+      `dist/${file}`,
+      `never constructs a URL like '${expected.replace(/\*/g, '<code>')}'` +
+        `${named.length ? ` (found ${named.map((v) => `'${v.replace(/\*/g, '<code>')}'`).join(', ')})` : ''}. ` +
+        `This is a ${variant.label} build, so it must name the ${variant.label} card language ` +
+        "files — the replace() entry for 'calendar-card-pro-dev' in rollup.config.mjs is what " +
+        'rewrites it. A mismatch is a card that waits out its hold and then draws in English',
+    );
+    return;
+  }
+
+  // The query is copied where the URL is built: in the function holding the template, or in the
+  // function the template is handed to (`siblingFileUrl`), whether the minifier inlined it or not.
+  // Scoped so, as `checkTodosImport` is, because the editor's and the to-do URL copy a query too.
+  const functions = new Map();
+  walk(ast.body, (node) => {
+    if (node.type === 'FunctionDeclaration' && node.id) functions.set(node.id.name, node);
+    if (
+      node.type === 'VariableDeclarator' &&
+      node.id?.type === 'Identifier' &&
+      /Function/.test(node.init?.type ?? '')
+    ) {
+      functions.set(node.id.name, node.init);
+    }
+  });
+  const copiesQuery = (fn) => {
+    let reads = false;
+    let copies = false;
+    walk(fn, (node) => {
+      if (isMemberNamed(node, 'search') && isNewUrl(node.object)) reads = true;
+      if (node.type === 'AssignmentExpression' && isMemberNamed(node.left, 'search')) copies = true;
+    });
+    return reads && copies;
+  };
+  const isTemplate = (node) =>
+    node?.type === 'TemplateLiteral' &&
+    node.quasis.map((quasi) => quasi.value.cooked).join('*') === expected;
+  const builders = [];
+  const visit = (node, enclosing) => {
+    if (!node || typeof node.type !== 'string') return;
+    const inner = /Function/.test(node.type) ? node : enclosing;
+    if (node.type === 'CallExpression' && node.arguments.some(isTemplate)) {
+      const callee =
+        node.callee.type === 'Identifier' ? functions.get(node.callee.name) : node.callee;
+      builders.push([inner, /Function/.test(callee?.type ?? '') ? callee : null]);
+    } else if (isTemplate(node) && !builders.some(([fn]) => fn === inner)) {
+      builders.push([inner, null]);
+    }
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((child) => visit(child, inner));
+      else if (value && typeof value.type === 'string') visit(value, inner);
+    }
+  };
+  visit(ast, null);
+  const unbusted = builders.filter(
+    ([fn, callee]) => !(fn && copiesQuery(fn)) && !(callee && copiesQuery(callee)),
+  );
+  if (builders.length === 0 || unbusted.length > 0) {
+    error(
+      `dist/${file}`,
+      `does not copy its own query onto the URL of its language files (${expected.replace(/\*/g, '<code>')}). ` +
+        'HACS serves /hacsfiles/** for a month and appends ?hacstag= to the registered resource ' +
+        'only, so a language file would never be fetched afresh after an update and would be ' +
+        'refused as stale — see cardLanguageFileUrl() in src/translations/card-language-files.ts',
+    );
+  }
+}
+
+/**
+ * The card's import of `todos.js`: a URL built beside the card's own, naming this build's to-do
+ * file, with the card's query copied onto it in the same function. Scoped to that function rather
+ * than to the whole file, because the editor's URL, built the same way, would otherwise answer
+ * for a to-do URL that lost its query. And a dynamic import that takes no literal, which the card
+ * must hold besides the editor's.
+ *
+ * @param file - The card file
+ * @param ast - Its AST
+ * @param variant - The build variant
+ */
+function checkTodosImport(file, ast, variant) {
+  const scopes = [];
+  let imports = 0;
+  const visit = (node, scope) => {
+    if (!node || typeof node.type !== 'string') return;
+    let inner = scope;
+    if (/Function/.test(node.type)) {
+      inner = { names: false, copies: false, reads: false };
+      scopes.push(inner);
+    }
+    if (node.type === 'ImportExpression' && node.source?.type !== 'Literal') imports += 1;
+    if (inner) {
+      if (isNewUrl(node) && node.arguments[0]?.value === `./${variant.todos}`) inner.names = true;
+      if (isMemberNamed(node, 'search') && isNewUrl(node.object)) inner.reads = true;
+      if (node.type === 'AssignmentExpression' && isMemberNamed(node.left, 'search')) {
+        inner.copies = true;
+      }
+    }
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (Array.isArray(value)) value.forEach((child) => visit(child, inner));
+      else if (value && typeof value.type === 'string') visit(value, inner);
+    }
+  };
+  visit(ast, null);
+  const builders = scopes.filter((scope) => scope.names);
+  if (builders.length !== 1) {
+    error(
+      `dist/${file}`,
+      `builds a URL for './${variant.todos}' in ${builders.length} places, not one. The ` +
+        "replace() entry for './todos-dev.js' in rollup.config.mjs names this build's file; a " +
+        'mismatch is a card with lists whose to-do file 404s, and nothing else',
+    );
+  } else if (!builders[0].reads || !builders[0].copies) {
+    error(
+      `dist/${file}`,
+      `does not copy its own query onto the URL of ${variant.todos}. HACS serves /hacsfiles/** ` +
+        'for a month and appends ?hacstag= to the registered resource only, so the to-do file ' +
+        'would never be fetched afresh — see todosModuleUrl() in src/utils/todos-loader.ts',
+    );
+  }
+  if (imports < 2) {
+    error(
+      `dist/${file}`,
+      `holds ${imports} dynamic import of a computed URL, where it imports the editor and ` +
+        `${variant.todos} by one each`,
+    );
+  }
+}
+
+/**
+ * What `todos.js` must and must not hold: no import of any kind, since it is handed everything
+ * it needs as the card's kit; no Lit of its own, which would draw with another build's Lit; no
+ * custom element; no Day.js locale; and the card's version and kit version, which the card
+ * checks before it installs the file.
+ *
+ * @param file - The to-do file
+ * @param code - Its text
+ * @param ast - Its AST
+ */
+function checkTodosFile(file, code, ast) {
+  let imports = 0;
+  walk(ast.body, (node) => {
+    if (node.type === 'ImportExpression') imports += 1;
+  });
+  if (imports > 0) {
+    error(`dist/${file}`, 'imports a module at run time. It must take everything from the kit');
+  }
+  if (code.includes('litHtmlVersions')) {
+    error(
+      `dist/${file}`,
+      'carries a Lit runtime of its own. Lit comes from the card through the kit ' +
+        '(src/todos/kit.ts); a second copy draws with another build and doubles the download',
+    );
+  }
+  if (code.includes('customElements')) {
+    error(`dist/${file}`, 'touches customElements. The to-do file defines no element of its own');
+  }
+  const locales = dayjsLocalesIn(ast);
+  if (locales.length > 0) {
+    error(`dist/${file}`, `holds Day.js locale data (${locales.slice(0, 3).join(', ')})`);
+  }
+  const exported = exportedConstants(ast);
+  const kit = Number(readFileSync(KIT_TS, 'utf8').match(/KIT_VERSION = (\d+);/)?.[1]);
+  if (exported.get('VERSION') !== VERSION) {
+    error(
+      `dist/${file}`,
+      `exports VERSION ${JSON.stringify(exported.get('VERSION'))}, not ${VERSION}. The card ` +
+        "refuses a to-do file of another version; the replace() of CURRENT: 'vPLACEHOLDER' did " +
+        'not reach src/todos/index.ts',
+    );
+  }
+  if (!Number.isInteger(kit) || exported.get('KIT_VERSION') !== kit) {
+    error(
+      `dist/${file}`,
+      `exports KIT_VERSION ${exported.get('KIT_VERSION')}, where src/todos/kit.ts says ${kit}`,
+    );
+  }
+}
+
+/**
+ * The constant values a module exports, by exported name, where each is a literal: directly
+ * (`export const X = 1`) or through a local constant (`const a = 1; export { a as X }`).
+ *
+ * @param ast - The module's AST
+ * @returns The values
+ */
+function exportedConstants(ast) {
+  const locals = new Map();
+  walk(ast.body, (node) => {
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+      if (node.init?.type === 'Literal') locals.set(node.id.name, node.init.value);
+      // A stamp read off an object: `const s = { CURRENT: "6.2.0" }; const v = s.CURRENT`.
+      if (node.init?.type === 'ObjectExpression') {
+        for (const property of node.init.properties) {
+          if (property.value?.type === 'Literal') {
+            locals.set(
+              `${node.id.name}.${property.key?.name ?? property.key?.value}`,
+              property.value.value,
+            );
+          }
+        }
+      }
+      if (node.init?.type === 'MemberExpression' && node.init.object.type === 'Identifier') {
+        const key = `${node.init.object.name}.${node.init.property.name ?? node.init.property.value}`;
+        if (locals.has(key)) locals.set(node.id.name, locals.get(key));
+      }
+    }
+  });
+  const exported = new Map();
+  walk(ast.body, (node) => {
+    if (node.type !== 'ExportNamedDeclaration') return;
+    for (const specifier of node.specifiers ?? []) {
+      exported.set(specifier.exported.name, locals.get(specifier.local.name));
+    }
+    for (const declaration of node.declaration?.declarations ?? []) {
+      exported.set(declaration.id.name, locals.get(declaration.id.name));
+    }
+  });
+  return exported;
+}
+
+/**
+ * Check the editor element's `@state()` members in an emitted editor, dev or production. The
+ * build renames each with the string its decorator hands Lit (`keyEditorStates` in
+ * `rollup.config.mjs`); a name left behind in either place means Lit and the element disagree on
+ * it, and the editor stops redrawing when that state changes, with nothing thrown. So each name a
+ * decorator hands Lit (`decorate([…], X.prototype, "k")`) must also be read as a property, or the
+ * two were renamed apart.
+ *
+ * @param file - The editor bundle
+ * @param ast - Its AST
+ * @returns The sentence for the success line
+ */
+function checkEditorStates(file, ast) {
+  const names = new Set(editorStateMembers(join(ROOT, 'src')));
+  const left = new Set();
+  const keys = new Set();
+  const read = new Set();
+  walk(ast.body, (node) => {
+    if (node.type === 'Literal' && names.has(node.value)) left.add(node.value);
+    if (node.type === 'MemberExpression' && !node.computed) {
+      if (names.has(node.property.name)) left.add(node.property.name);
+      read.add(node.property.name);
+    }
+    const [, owner, key] = node.type === 'CallExpression' ? node.arguments : [];
+    if (
+      owner?.type === 'MemberExpression' &&
+      owner.property.name === 'prototype' &&
+      key?.type === 'Literal' &&
+      typeof key.value === 'string'
+    ) {
+      keys.add(key.value);
+    }
+  });
+  if (names.size === 0 || keys.size < names.size) {
+    error(
+      `dist/${file}`,
+      `could not be checked: element.ts declares ${names.size} @state() members and the bundle ` +
+        `holds ${keys.size} decorated keys`,
+    );
+  }
+  const unread = [...keys].filter((key) => !read.has(key));
+  if (unread.length) {
+    error(
+      `dist/${file}`,
+      `decorates ${unread.slice(0, 5).join(', ')} for Lit, which nothing reads as a property: ` +
+        'the decorator and the member were renamed apart, and the editor will not redraw for ' +
+        'it; see keyEditorStates() in rollup.config.mjs',
+    );
+  }
+  if (left.size) {
+    error(
+      `dist/${file}`,
+      `still names ${[...left].slice(0, 5).join(', ')}, which the build renames with the string ` +
+        "its @state() decorator hands Lit. Lit and the element then disagree on the member's " +
+        'name and the editor stops redrawing for it; see keyEditorStates() in rollup.config.mjs',
+    );
+  }
+  return ` ${file}: none of its ${names.size} @state() names survives.`;
+}
+
+/**
+ * Check renamed private members in the emitted production card or to-do bundle.
+ *
+ * The build renames them by a rule over the source (`cardPrivateMembers` in `rollup.config.mjs`),
+ * and refuses a source that names one in a string. This reads the bundle instead, which holds
+ * the libraries too: a renamed name left as a property name means terser was handed a pattern
+ * the bundle disagrees with, and one in a string or a template's property binding is a read by
+ * name that the rename broke. The names the rule keeps must still appear, or the scan proved
+ * nothing.
+ *
+ * @param file - The production bundle
+ * @param ast - Its AST
+ * @param todos - Whether this is the to-do bundle
+ * @returns The sentence for the success line
+ */
+function checkRenamedMembers(file, ast, todos = false) {
+  const { names, kept } = cardPrivateMembers(join(ROOT, 'src'), todos);
+  const renamed = new Set(names);
+  const keptNames = new Set(kept);
+  const survived = new Set();
+  const quoted = new Set();
+  let keptSeen = 0;
+  const todoNames = todos ? names.filter((name) => !name.startsWith('_')) : [];
+
+  walk(ast.body, (node) => {
+    const key =
+      node.type === 'MemberExpression' && !node.computed
+        ? node.property
+        : (node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') && !node.computed
+          ? node.key
+          : null;
+    if (key?.type === 'Identifier') {
+      // Terser's own names for the renamed members are one or two characters and may coincide
+      // with a short original (`_t`), so only a longer name tells a survivor apart.
+      if (renamed.has(key.name) && key.name.length > 3) survived.add(key.name);
+      if (keptNames.has(key.name)) keptSeen++;
+    }
+    if (node.type === 'Literal' && typeof node.value === 'string' && renamed.has(node.value)) {
+      quoted.add(node.value);
+    }
+    if (node.type === 'TemplateElement') {
+      for (const [, name] of (node.value.cooked ?? '').matchAll(/\s\.([\w$]+)\s*=/g)) {
+        if (renamed.has(name)) quoted.add(name);
+      }
+    }
+  });
+
+  if (names.length === 0 || keptSeen === 0 || (todos && todoNames.length === 0)) {
+    error(
+      `dist/${file}`,
+      `could not be checked for its renamed members: the rule renames ${names.length} and the ` +
+        `bundle holds ${keptSeen} uses of the ${kept.length} it keeps` +
+        `${todos ? ` and has ${todoNames.length} plain to-do candidates` : ''}, so the scan proved ` +
+        'nothing. See cardPrivateMembers() in rollup.config.mjs',
+    );
+  }
+  if (survived.size) {
+    error(
+      `dist/${file}`,
+      `still names ${[...survived].slice(0, 5).join(', ')} as a property, which the build ` +
+        'renames. Terser was handed a pattern this bundle disagrees with; see cardMemberPattern() ' +
+        'in rollup.config.mjs',
+    );
+  }
+  if (quoted.size) {
+    error(
+      `dist/${file}`,
+      `names ${[...quoted].slice(0, 5).join(', ')} in a string or a template binding, but the ` +
+        'build renames that member, so whatever reads it by name finds nothing. Read the ' +
+        'member directly, or keep it by the rule in cardPrivateMembers() in rollup.config.mjs',
+    );
+  }
+  return ` ${file}: none of the ${names.length} eligible private names survives as a property name or is named in a string.`;
+}
+
 function main() {
   let entries;
   try {
@@ -1334,12 +1889,14 @@ function main() {
   const variant = findVariant(jsFiles);
   const english = parseEnglishStrings(readFileSync(STRINGS_TS, 'utf8'), STRINGS_TS);
   const translated = [];
+  const cardTranslated = [];
   const scanWorks = lookbehindScanWorks();
   const syntaxWorks = syntaxCheckWorks();
   let literalsScanned = 0;
   const asts = new Map();
   let readInFull = 0;
   let readInPart = 0;
+  const renamedLines = [];
 
   for (const file of jsFiles) {
     const code = readFileSync(join(DIST, file), 'utf-8');
@@ -1352,19 +1909,26 @@ function main() {
     }
 
     // A language file is data, checked for its exact content; a partial translation is small.
-    const language = variant?.languages.includes(file);
-    if (language) {
+    const editorLanguage = variant?.languages.includes(file);
+    if (editorLanguage) {
       const lang = file.slice(variant.prefix.length, -'.js'.length);
       translated.push(...checkLanguageFile(file, lang, english.keys));
     }
+    const cardLanguage = variant?.cardLanguages.includes(file);
+    if (cardLanguage) {
+      const lang = file.slice(variant.cardPrefix.length, -'.js'.length);
+      const spelled = cardLanguageCodes().find((code) => code.toLowerCase() === lang);
+      cardTranslated.push(...checkCardLanguageFile(file, spelled));
+    }
+    const language = editorLanguage || cardLanguage;
 
     const bytes = Buffer.byteLength(code);
     if (!language && bytes < STUB_MAX_BYTES) {
       error(
         `dist/${file}`,
         `is only ${bytes} B — too small to be a real build, so it is a stub or a facade. The ` +
-          'card and the editor are meant to be self-contained bundles; a facade entry is the ' +
-          'shape this build deliberately left behind',
+          'card, the editor and the to-do file are meant to be self-contained bundles; a facade ' +
+          'entry is the shape this build deliberately left behind',
       );
     }
 
@@ -1425,10 +1989,21 @@ function main() {
 
     if (variant && file === variant.editor) {
       checkEditorLanguageUrls(file, ast, variant);
+      renamedLines.push(checkEditorStates(file, ast));
+      continue;
+    }
+
+    if (variant && file === variant.todos) {
+      checkTodosFile(file, code, ast);
+      if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast, true));
       continue;
     }
 
     if (!variant || file !== variant.card) continue;
+
+    checkTodosImport(file, ast, variant);
+    checkCardLanguageUrls(file, ast, variant);
+    if (variant.label === 'production') renamedLines.push(checkRenamedMembers(file, ast));
 
     const { urlLiterals, hasImportMetaUrl, propagatesQuery } = editorImportShape(ast);
 
@@ -1494,6 +2069,42 @@ function main() {
     leakLine = ` None of ${looked} translated strings is inside ${variant.editor}.`;
   }
 
+  // Card and to-do translations bundled back into the card or `todos.js`, which every dashboard
+  // with them would pay for.
+  let cardLeakLine = '';
+  if (variant && variant.cardLanguages.length > 0) {
+    const englishStrings = new Set(
+      [CARD_LANGUAGES_DIR, TODO_LANGUAGES_DIR].flatMap((dir) =>
+        Object.values(JSON.parse(readFileSync(join(dir, 'en.json'), 'utf8'))).flatMap(allStrings),
+      ),
+    );
+    let looked = 0;
+    for (const file of [variant.card, variant.todos].filter((f) => jsFiles.includes(f))) {
+      const result = cardTranslationsIn(
+        readFileSync(join(DIST, file), 'utf8'),
+        cardTranslated,
+        englishStrings,
+      );
+      looked = result.looked;
+      for (const value of result.found.slice(0, 3)) {
+        error(
+          `dist/${file}`,
+          `holds the translated string ${JSON.stringify(value)}. Every card language but English ` +
+            'ships as a file of its own, so a translation here is downloaded by every dashboard. ' +
+            'Look for an import of translations/registry.ts or translations/todos/registry.ts',
+        );
+      }
+    }
+    if (looked === 0) {
+      error(
+        `dist/${variant.card}`,
+        'could not be checked for bundled card translations: no translated string qualified, ' +
+          'so the check proved nothing. See cardTranslationsIn() in scripts/check-bundle.mjs',
+      );
+    }
+    cardLeakLine = ` None of ${looked} translated card and to-do strings is inside ${variant.card} or ${variant.todos}.`;
+  }
+
   // Day.js locales bundled into the editor or a language file. The card is the control: it
   // must hold every locale the card imports, so a shape the build no longer emits fails here
   // rather than passing the editor for the wrong reason.
@@ -1511,7 +2122,9 @@ function main() {
           'scripts/check-bundle.mjs',
       );
     }
-    const editorFiles = [variant.editor, ...variant.languages].filter((file) => asts.has(file));
+    const editorFiles = [variant.editor, ...variant.languages, ...variant.cardLanguages].filter(
+      (file) => asts.has(file),
+    );
     for (const file of editorFiles) {
       const found = dayjsLocalesIn(asts.get(file));
       if (found.length) {
@@ -1526,7 +2139,7 @@ function main() {
       }
     }
     dayjsLine =
-      ` No Day.js locale is inside ${variant.editor} or its ${editorFiles.length - 1} ` +
+      ` No Day.js locale is inside ${variant.editor} or the ${editorFiles.length - 1} ` +
       `language files; the card holds all ${expected.length}.`;
   }
 
@@ -1559,8 +2172,13 @@ function main() {
   console.log(
     `Bundle is intact: ${sizes}. Every file parses as ES${SYNTAX_FLOOR} with no class static ` +
       `block, as Safari 15 does. No lookbehind in ${readInFull} regular expressions read in ` +
-      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${dayjsLine}`,
+      `full, or in the fixed parts of ${readInPart} built at runtime.${leakLine}${cardLeakLine}${dayjsLine}${renamedLines.join('')}`,
   );
 }
 
-main();
+// Run as a script, but not when a test imports the size allowance above. Real paths on both
+// sides, because a gate that misjudged this through a symlink would exit 0 having checked nothing.
+const invokedDirectly =
+  process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+
+if (invokedDirectly) main();

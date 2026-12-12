@@ -69,7 +69,9 @@ with its neighbors. The columns are as tall as the tallest day and stay at the t
 leaves space beneath its last event, and a card taller than its columns leaves room under them.
 
 - **The day headers stay at the top** while the events scroll under them, unless they would take
-  more than two thirds of the events area. Week numbers above them scroll away.
+  more than two thirds of the events area. Week numbers above them scroll away, except with
+  [lanes](/features/lanes#a-row-per-lane-in-column-view), where the whole band stays, week
+  numbers included.
 
 ### Height in Grid View
 
@@ -89,9 +91,10 @@ card_height: 600px
 - **The day headers and the all-day band stay at the top** while the hours scroll under them, so
   an all-day event stays in sight, as long as together they take at most two thirds of the events
   area. Past that the day headers stay alone and the band scrolls under them with the hours; where
-  the headers alone would take more, everything scrolls. Under `min_days_fallback: cramp` nothing
-  stays. On a translucent card background the hours show faintly through them as they pass
-  under.
+  the headers alone would take more, everything scrolls. A grid whose days
+  [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards) scrolls sideways keeps
+  them at the top the same way, the hours staying at the start. On a translucent card background
+  the hours show faintly through them as they pass under.
 
 **→ [How Tall an Hour Is](/features/grid-view#how-tall-an-hour-is)** — `hour_height` and when a fixed height takes over.
 

@@ -465,6 +465,108 @@ describe('what a term finds', () => {
 });
 
 //-----------------------------------------------------------------------------
+// TO-DOS
+//-----------------------------------------------------------------------------
+
+/**
+ * A row as the card describes a to-do (backlog item 530): its due or, checked, when it was
+ * completed as its start, its notes found unmarked, and its list's name drawn but never searched.
+ *
+ * @param title - Its title
+ * @param todo - Whether it is checked, overdue and dated, and its start and notes
+ */
+function todoRow(
+  title: string,
+  todo: { at?: string; done?: boolean; overdue?: boolean; notes?: string; group?: string },
+): Search.SearchRow {
+  const start = todo.at ? new Date(todo.at).getTime() : 0;
+  const month = todo.group ?? (todo.at ? todo.at.slice(0, 7) : 'undated');
+  return {
+    ...row(todo.at ?? '2026-01-01T00:00:00.000Z', title),
+    id: `todo:${title}`,
+    location: 'Shopping',
+    folded: {
+      title: Search.foldText(title, 'en'),
+      location: { text: '' },
+      unmarked: Search.foldText(todo.notes ?? '', 'en').text,
+    },
+    start,
+    end: start,
+    monthKey: month,
+    month,
+    todo: {
+      listId: 'todo.shopping',
+      key: title,
+      done: todo.done === true,
+      overdue: todo.overdue === true,
+      dated: todo.at !== undefined,
+      word: 'To-do',
+    },
+  };
+}
+
+describe('what a term finds among to-dos', () => {
+  const now = NOW.getTime();
+
+  it('puts open dated to-dos among the upcoming events, overdue first, then the undated, the past and the checked', () => {
+    const rows = [
+      row('2026-06-20T09:00:00.000Z', 'Pick up the parcel'),
+      row('2026-05-02T09:00:00.000Z', 'Parcel office'),
+      todoRow('Pay the bill', { at: '2026-06-01T00:00:00.000Z', overdue: true }),
+      todoRow('Pack the bag', { at: '2026-07-04T00:00:00.000Z' }),
+      todoRow('Paper towels', {}),
+      todoRow('Paint', {}),
+      todoRow('Parsley', { at: '2026-06-10T08:00:00.000Z', done: true, group: 'Completed' }),
+      todoRow('Pancakes', { at: '2026-06-12T08:00:00.000Z', done: true, group: 'Completed' }),
+    ];
+
+    expect(shape(Search.findRows(rows, 'pa', 'en', now))).toEqual([
+      ['2026-06', false, ['todo:Pay the bill', 'Pick up the parcel@2026-06-20T09:00:00.000Z']],
+      ['2026-07', false, ['todo:Pack the bag']],
+      ['undated', false, ['todo:Paper towels', 'todo:Paint']],
+      ['2026-05', true, ['Parcel office@2026-05-02T09:00:00.000Z']],
+      ['checked', true, ['todo:Pancakes', 'todo:Parsley']],
+    ]);
+  });
+
+  it('heads the undated and the checked groups with their rows’ words', () => {
+    const rows = [
+      todoRow('Milk', { group: 'No date' }),
+      todoRow('Mint', { at: '2026-06-10T08:00:00.000Z', done: true, group: 'Completed' }),
+    ];
+
+    expect(Search.findRows(rows, 'mi', 'en', now).groups.map((group) => group.label)).toEqual([
+      'No date',
+      'Completed',
+    ]);
+  });
+
+  it('finds a to-do by its notes, unmarked, and never by its list’s name', () => {
+    const rows = [todoRow('Milk', { notes: 'oat, not cow' })];
+
+    const byNotes = Search.findRows(rows, 'oat', 'en', now);
+    expect(byNotes.total).toBe(1);
+    expect(byNotes.groups[0].hits[0]).toMatchObject({ title: undefined, location: undefined });
+    expect(Search.findRows(rows, 'shopping', 'en', now).total).toBe(0);
+  });
+
+  it('cuts the checked to-dos first under the cap, and counts them', () => {
+    const rows = [
+      todoRow('Milk', {}),
+      row('2026-06-01T09:00:00.000Z', 'Mill tour'),
+      todoRow('Mint', { at: '2026-06-10T08:00:00.000Z', done: true }),
+    ];
+
+    const results = Search.findRows(rows, 'mi', 'en', now, 2);
+    expect(results.total).toBe(3);
+    expect(shape(results)).toEqual([
+      ['undated', false, ['todo:Milk']],
+      ['2026-06', true, ['Mill tour@2026-06-01T09:00:00.000Z']],
+    ]);
+  });
+});
+
+//-----------------------------------------------------------------------------
 // OCCURRENCES
 //-----------------------------------------------------------------------------
 

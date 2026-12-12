@@ -18,7 +18,8 @@
  * putting its words in the field: the combobox pattern allows a pick to perform such a default
  * action, as its own example of a messaging app accepting a recipient does. How many results a
  * term finds is announced once typing pauses, as Home Assistant's own search does. Every word it
- * shows is Home Assistant's own (`hass.localize`), so it needs no translation of its own.
+ * shows is Home Assistant's own (`hass.localize`), so it needs no translation of its own; a to-do's
+ * due, its group's heading and its "To-do" are the to-do file's words, which the card hands it.
  */
 
 import { mdiClose, mdiMagnify } from '@mdi/js';
@@ -62,7 +63,7 @@ export interface SearchSource {
    */
   attach(panel: SearchPanelHandle): () => void;
   /**
-   * Pages the card to a result's day, and rings the event there.
+   * Takes the card to a result and rings it there.
    *
    * @param id - The result's row (`SearchRow.id`)
    */
@@ -463,7 +464,7 @@ export class SearchPanel extends Shell.PopoverShell {
   }
 
   /**
-   * Picks a result: the panel closes, and the card pages to its day and rings it.
+   * Closes the panel and takes the card to the result.
    *
    * @param id - The result's row
    */
@@ -713,6 +714,7 @@ export class SearchPanel extends Shell.PopoverShell {
    */
   private _renderHit(hit: Search.SearchHit, index: number, active: boolean): TemplateResult {
     const row = hit.row;
+    if (row.todo) return this._renderTodo(hit, row.todo, index, active);
     const name = [row.title, row.dayText, row.timeText, row.calendar]
       .filter((part) => part.trim() !== '')
       .join(', ');
@@ -739,6 +741,47 @@ export class SearchPanel extends Shell.PopoverShell {
           ${row.timeText}${
             row.location ? html` · ${marked(row.location, hit.location)}` : nothing
           }</span
+        >
+      </span>
+    </div>`;
+  }
+
+  /**
+   * One to-do found (backlog item 530): a ring in its list's color where an event draws its bar,
+   * a dot in it once it is checked off, as the card's rings draw one; its title; and a line with
+   * its due, in the error color while overdue, and its list. Named by its title, "To-do", its due
+   * and its list.
+   *
+   * @param hit - The result
+   * @param todo - Its to-do's own
+   * @param index - Its place among the rows drawn
+   * @param active - Whether the keyboard is on it
+   * @returns The option
+   */
+  private _renderTodo(
+    hit: Search.SearchHit,
+    todo: NonNullable<Search.SearchRow['todo']>,
+    index: number,
+    active: boolean,
+  ): TemplateResult {
+    const row = hit.row;
+    const name = [row.title, todo.word, row.dayText, row.calendar]
+      .filter((part) => part.trim() !== '')
+      .join(', ');
+    return html`<div
+      class="cell group result todo${todo.done ? ' done' : ''}${todo.overdue ? ' overdue' : ''}"
+      id="search-option-${index}"
+      role="option"
+      aria-selected=${active ? 'true' : 'false'}
+      aria-label=${name}
+      style="--event-color:${row.color}"
+      @click=${() => this._pick(row.id)}
+    >
+      <span class="bar"></span>
+      <span class="lines">
+        <span class="result-title">${marked(row.title, hit.title)}</span>
+        <span class="result-detail"
+          >${row.dayText ? html`<span class="due">${row.dayText}</span> · ` : nothing}${row.location}</span
         >
       </span>
     </div>`;
@@ -790,17 +833,14 @@ export class SearchPanel extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
-    /* The secondary ink of the words that tell results apart, a day and a month: at least 4.5:1
-       over the glass on the light and the dark card, where the shell's --dim, which keeps to
-       icons and placeholders, reached 2.5:1 on a light card. The dark glass is more opaque here
-       than the shell's, so a bright page behind it does not lift it out of that. */
+    /* The words that tell results apart, a day and a month, and the field's prompt, step back in
+       the shell's --dim-text, its icons in --dim. The dark glass is more opaque here than the
+       shell's, so a bright page behind it does not lift it out of that. */
     .light {
       --mark: rgba(255, 204, 0, 0.45);
-      --dim-text: rgba(0, 0, 0, 0.62);
     }
     .dark {
       --mark: rgba(255, 214, 10, 0.24);
-      --dim-text: rgba(255, 255, 255, 0.68);
       --pop-bg: rgba(44, 44, 46, 0.94);
     }
     .panel.search {
@@ -832,15 +872,9 @@ export class SearchPanel extends Shell.PopoverShell {
       gap: 8px;
       padding: 6px 6px 6px 12px;
     }
+    /* The popover's ring, the accent as ink, which holds 3:1 on the glass (backlog item 558). */
     .field:focus-within {
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
-    }
-    /* Without color-mix() (Safari before 16.2) the ring above is no ring at all, as the
-       popover's focus rings are not; a thinner one in the solid accent stands in, as there. */
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      .field:focus-within {
-        box-shadow: 0 0 0 2px var(--accent);
-      }
+      box-shadow: 0 0 0 2px var(--accent-ink);
     }
     /* The magnifier, and in its place, once the year has been loading for a second, a spinner.
        A load that ends sooner, as most do, shows the magnifier alone: until then the search
@@ -912,7 +946,7 @@ export class SearchPanel extends Shell.PopoverShell {
       appearance: none;
     }
     .field-input::placeholder {
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .field-clear {
       flex: none;
@@ -933,7 +967,14 @@ export class SearchPanel extends Shell.PopoverShell {
     .field-clear:disabled {
       visibility: hidden;
     }
-    /* ✕ answers a press as the popover's buttons do, the accent's wash over its fill. */
+    /* ✕ answers as the popover's buttons do, the accent's wash over its fill. */
+    @media (hover: hover) {
+      .field-clear:hover,
+      .field-close:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    /* A press the accent's wash over its fill. */
     .field-clear:active,
     .field-close:active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
@@ -1007,7 +1048,7 @@ export class SearchPanel extends Shell.PopoverShell {
     @supports not (color: color-mix(in srgb, red, blue)) {
       .result[aria-selected='true'] {
         background: var(--cell);
-        box-shadow: inset 0 0 0 2px var(--accent);
+        box-shadow: inset 0 0 0 2px var(--accent-ink);
       }
     }
     /* Pressed, a result answers as a button does, the wash over its own fill; after the selected
@@ -1026,6 +1067,9 @@ export class SearchPanel extends Shell.PopoverShell {
     }
     .past .result:not([aria-selected='true']):hover {
       background: var(--cell-hover);
+    }
+    .past .result:not([aria-selected='true']):active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .lines {
       display: flex;
@@ -1052,6 +1096,37 @@ export class SearchPanel extends Shell.PopoverShell {
     .result-detail {
       font-size: 13px;
       color: var(--dim-text);
+    }
+    /* A to-do's ring where an event's bar is, as its rows draw it on the card. The ring's
+       column is wider than the bar's, so the result starts further out and the ring stands
+       closer to its words, which then line up with the events': 6 + 14 + 5 = 10 + 5 + 10. */
+    .result.todo {
+      grid-template-columns: 14px minmax(0, 1fr);
+      column-gap: 5px;
+      padding-inline-start: 6px;
+    }
+    .todo > .bar {
+      position: relative;
+      box-sizing: border-box;
+      width: 14px;
+      height: 14px;
+      margin-top: 2px;
+      border: 2px solid var(--event-color);
+      border-radius: 50%;
+      background: transparent;
+    }
+    .todo.done > .bar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--event-color);
+    }
+    .todo.overdue .due {
+      color: var(--danger);
     }
     /* The found words keep the full text ink, not the dimmed one of the line they sit in. */
     mark {

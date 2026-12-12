@@ -41,7 +41,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
-import { type Declaration, declarations } from './helpers/css-declarations';
+import { declarations } from './helpers/css-declarations';
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import type * as Types from '../src/config/types';
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { findDayHit } from '../src/rendering/activation';
@@ -49,7 +50,17 @@ import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { SEARCH_PANEL_TAG } from '../src/rendering/search-panel';
 import { cardStyles } from '../src/rendering/styles';
+import * as Loader from '../src/utils/todos-loader';
 import '../src/calendar-card-pro';
+
+// A card with lists loads the real `todos.js` from source, as the to-do tests load it.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
 
 /**
  * Every element listening for a click, as WebKit on iOS reads it to choose what a tap highlights.
@@ -493,10 +504,19 @@ const ANSWERS_ITSELF =
 const OUT_OF_REACH = '[hidden], [inert], [aria-hidden="true"]';
 
 /**
- * The layout already shown, in the switcher and in its menu: a press on it changes nothing, and
- * the stylesheet keeps it still on purpose (`:not(.selected)`).
+ * The layout already shown, in the switcher and in its menu, the to-do sidebar's chosen tab, the
+ * add form's shown mode, and the to-do view's chosen list or tile: a press on one changes nothing
+ * but close its menu, and the stylesheet keeps it still on purpose (`:not(.selected)`,
+ * `:not([aria-pressed='true'])`), so a wash is never taken for the selection's tint.
  */
-const STILL_ON_PURPOSE = '.view-switcher-segment.selected, .layout-menu-row.selected';
+const STILL_ON_PURPOSE = [
+  '.view-switcher-segment.selected',
+  '.layout-menu-row.selected',
+  '.todo-sb-segment[aria-pressed="true"]',
+  '.todo-add-mode[aria-pressed="true"]',
+  '.todo-tile.selected',
+  '.todo-rail-row.selected',
+].join(', ');
 
 /** The attribute that stands in for `:active` below. */
 const PRESSED = 'data-test-pressed';
@@ -520,24 +540,107 @@ const DRAWS_NOTHING = /^(none|0|0px|transparent|initial|inherit|unset)$/;
  */
 const NOT_ON_TOUCH = /\(hover: ?hover\)|forced-colors|^@supports not\b/;
 
-/** The press rules of each element's own stylesheet, by its constructor. */
-const PRESS_SHEETS = new Map<unknown, string[]>();
+/**
+ * A press rule as the model reads it, one declaration each: its selector, the same with
+ * {@link PRESSED} in place of `:active` and without a closing pseudo-element, that pseudo-element,
+ * and where it falls in the cascade.
+ */
+interface PressRule {
+  readonly selector: string;
+  readonly base: string;
+  readonly pseudo: string;
+  readonly property: string;
+  readonly value: string;
+  readonly index: number;
+}
 
 /**
- * Every declaration of an element's own stylesheet that a current touch screen reads, in a rule
- * a press selects.
+ * The text of every stylesheet a shadow root draws with, in the order it applies them: its adopted
+ * sheets, each read from the element's own source where it is one of its static styles, and from
+ * the CSSOM where it was adopted at runtime, as `todos.js` adopts its own and the seams'.
  *
- * @param host - An element with a shadow root
- * @returns The declarations
+ * @param root - A card's or a panel's shadow root
+ * @returns The text
  */
-function pressDeclarationsOf(host: Element): Declaration[] {
-  const type = host.constructor as { elementStyles?: Array<{ cssText?: string }> };
-  const text = (type.elementStyles ?? []).map((style) => style.cssText ?? '').join('\n');
-  return declarations(text).filter(
-    (d) =>
-      d.selectors.some((selector) => PRESS.test(selector)) &&
-      !d.at.some((prelude) => NOT_ON_TOUCH.test(prelude)),
-  );
+function rootSheetText(root: ShadowRoot): string {
+  const type = root.host.constructor as {
+    elementStyles?: Array<{ cssText: string; styleSheet?: CSSStyleSheet }>;
+  };
+  const own = type.elementStyles ?? [];
+  const adopted = [...(root.adoptedStyleSheets ?? [])];
+  if (!adopted.length) return own.map((style) => style.cssText).join('\n');
+  return adopted
+    .map(
+      (sheet) =>
+        own.find((style) => style.styleSheet === sheet)?.cssText ??
+        [...sheet.cssRules].map((rule) => rule.cssText).join('\n'),
+    )
+    .join('\n');
+}
+
+/**
+ * Every rule a shadow root draws with that a press selects and a current touch screen reads.
+ *
+ * @param root - A card's or a panel's shadow root
+ * @returns The rules, in source order
+ */
+function pressRulesOf(root: ShadowRoot): PressRule[] {
+  return declarations(rootSheetText(root))
+    .filter((d) => !d.at.some((prelude) => NOT_ON_TOUCH.test(prelude)))
+    .flatMap((d) =>
+      d.selectors
+        .filter((selector) => PRESS.test(selector))
+        .map((selector) => {
+          const pseudo = /::?(before|after)$/.exec(selector)?.[0] ?? '';
+          return {
+            selector,
+            base: selector
+              .slice(0, selector.length - pseudo.length)
+              .replace(new RegExp(ACTIVE.source, 'g'), `[${PRESSED}]`),
+            pseudo: pseudo.replace(/^:+/, '::'),
+            property: d.property,
+            value: d.value,
+            index: d.index,
+          };
+        }),
+    );
+}
+
+/**
+ * Presses a control as a browser does: marks it and every element around it in its shadow root
+ * as pressed, as `:active` does, and a day's add button as the recognizer does, then hands each
+ * element the press may paint, the control, one around it or one inside it, the press rules it
+ * takes only while pressed.
+ *
+ * @param control - A control the card or a panel draws
+ * @param rules - Its root's press rules
+ * @returns The rules each element takes while pressed
+ */
+function pressedRules(control: Element, rules: PressRule[]): Map<Element, PressRule[]> {
+  const chain: Element[] = [];
+  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
+  const candidates = [...chain, ...control.querySelectorAll('*')];
+  const before = rules.map((rule) => new Set(candidates.filter((c) => matches(c, rule.base))));
+  const adds = (control as { calendarCardDayAdd?: number }).calendarCardDayAdd !== undefined;
+  const card = chain.find((element) => element.localName === 'ha-card') ?? null;
+  const day = adds
+    ? (findDayHit(chain, card, { x: 0, y: 0 })?.element as Element | undefined)
+    : undefined;
+  for (const element of chain) element.setAttribute(PRESSED, '');
+  day?.setAttribute('data-add-pressed', '');
+  try {
+    const taken = new Map<Element, PressRule[]>();
+    rules.forEach((rule, at) => {
+      for (const c of candidates) {
+        if (before[at].has(c) || !matches(c, rule.base)) continue;
+        taken.set(c, [...(taken.get(c) ?? []), rule]);
+      }
+    });
+    return taken;
+  } finally {
+    for (const element of chain) element.removeAttribute(PRESSED);
+    day?.removeAttribute('data-add-pressed');
+  }
 }
 
 /**
@@ -548,97 +651,43 @@ function pressDeclarationsOf(host: Element): Declaration[] {
  * @returns Each layer's declarations, as `selector { property: value }`
  */
 function pressLayers(control: Element): { under: string[]; over: string[] } {
-  const root = control.getRootNode() as ShadowRoot;
-  const under: string[] = [];
-  const over: string[] = [];
-  const chain: Element[] = [];
-  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
-  const base = (selector: string) =>
-    selector
-      .replace(new RegExp(ACTIVE.source, 'g'), `[${PRESSED}]`)
-      .replace(/::?(before|after)$/, '');
-  const rules = pressDeclarationsOf(root.host).flatMap((d) =>
-    d.selectors
-      .filter((selector) => ACTIVE.test(selector) && !matches(control, base(selector)))
-      .map((selector) => ({ d, selector })),
+  const rules = pressedRules(control, pressRulesOf(control.getRootNode() as ShadowRoot)).get(
+    control,
   );
-  for (const element of chain) element.setAttribute(PRESSED, '');
-  try {
-    for (const { d, selector } of rules) {
-      if (!matches(control, base(selector))) continue;
-      const line = `${selector} { ${d.property}: ${d.value} }`;
-      if (/::?after$/.test(selector)) over.push(line);
-      else if (PAINTS.test(d.property) && !DRAWS_NOTHING.test(d.value)) under.push(line);
-    }
-  } finally {
-    for (const element of chain) element.removeAttribute(PRESSED);
-  }
-  return { under, over };
+  const line = (rule: PressRule) => `${rule.selector} { ${rule.property}: ${rule.value} }`;
+  return {
+    under: (rules ?? [])
+      .filter((rule) => rule.pseudo !== '::after')
+      .filter((rule) => PAINTS.test(rule.property) && !DRAWS_NOTHING.test(rule.value))
+      .map(line),
+    over: (rules ?? []).filter((rule) => rule.pseudo === '::after').map(line),
+  };
 }
 
 /**
- * Every selector in an element's own stylesheet that paints a press a touch screen sees, written
- * with {@link PRESSED} in place of `:active`, and without a closing pseudo-element, whose element
- * is the one that answers.
- *
- * @param host - An element with a shadow root
- * @returns The selectors
- */
-function pressSelectorsOf(host: Element): string[] {
-  const type = host.constructor;
-  if (!PRESS_SHEETS.has(type)) {
-    const selectors = new Set<string>();
-    for (const d of pressDeclarationsOf(host)) {
-      if (!PAINTS.test(d.property) || DRAWS_NOTHING.test(d.value)) continue;
-      for (const selector of d.selectors) {
-        if (!PRESS.test(selector)) continue;
-        selectors.add(
-          selector
-            .replace(new RegExp(ACTIVE.source, 'g'), `[${PRESSED}]`)
-            .replace(/::?(before|after)$/, ''),
-        );
-      }
-    }
-    PRESS_SHEETS.set(type, [...selectors]);
-  }
-  return PRESS_SHEETS.get(type)!;
-}
-
-/**
- * What a press on a control draws: marks it and every element around it in its shadow root as
- * pressed, as `:active` does, and a day's add button as the recognizer does, then collects each
- * element a press rule of that root's stylesheet now paints, the control, one around it or one
- * inside it, which it did not paint before.
+ * What a press on a control draws: each element that, once every press rule it takes is weighed
+ * in source order, a property for itself or a pseudo-element of its own paints. A later rule that
+ * takes a wash back, as the to-do row takes its body's where `:has()` lets it wash the row, wins.
+ * Specificity is not weighed: these sheets write an override after the rule it overrides.
  *
  * @param control - A control the card or a panel draws
+ * @param rules - Its root's press rules
  * @returns The elements the press paints
  */
-function pressAnswers(control: Element): Element[] {
-  const root = control.getRootNode();
-  if (!(root instanceof ShadowRoot)) return [];
-  const chain: Element[] = [];
-  for (let at: Element | null = control; at; at = at.parentElement) chain.push(at);
-  const candidates = [...chain, ...control.querySelectorAll('*')];
-  const selectors = pressSelectorsOf(root.host);
-  const before = selectors.map((selector) => candidates.filter((c) => matches(c, selector)));
-  const adds = (control as { calendarCardDayAdd?: number }).calendarCardDayAdd !== undefined;
-  const card = chain.find((element) => element.localName === 'ha-card') ?? null;
-  const day = adds
-    ? (findDayHit(chain, card, { x: 0, y: 0 })?.element as Element | undefined)
-    : undefined;
-  for (const element of chain) element.setAttribute(PRESSED, '');
-  day?.setAttribute('data-add-pressed', '');
-  try {
-    const painted = new Set<Element>();
-    selectors.forEach((selector, at) => {
-      for (const c of candidates)
-        if (!before[at].includes(c) && matches(c, selector)) painted.add(c);
-    });
-    return [...painted];
-  } finally {
-    for (const element of chain) element.removeAttribute(PRESSED);
-    day?.removeAttribute('data-add-pressed');
+function pressAnswers(control: Element, rules: PressRule[]): Element[] {
+  const painted: Element[] = [];
+  for (const [element, taken] of pressedRules(control, rules)) {
+    const last = new Map<string, PressRule>();
+    for (const rule of taken) {
+      const key = `${rule.pseudo}|${rule.property}`;
+      if ((last.get(key)?.index ?? -1) < rule.index) last.set(key, rule);
+    }
+    const paints = [...last.values()].some(
+      (rule) => PAINTS.test(rule.property) && !DRAWS_NOTHING.test(rule.value),
+    );
+    if (paints) painted.push(element);
   }
+  return painted;
 }
 
 /**
@@ -657,6 +706,7 @@ function pressStates(root: ParentNode): {
   const silent = new Set<string>();
   const doubled = new Set<string>();
   const names = new Set<string>();
+  const rules = new Map<ShadowRoot, PressRule[]>();
   let controls = 0;
   for (const element of deepElements(root)) {
     if (!element.matches(CONTROL) || element.matches(ANSWERS_ITSELF)) continue;
@@ -671,7 +721,9 @@ function pressStates(root: ParentNode): {
     if (element.matches(STILL_ON_PURPOSE)) continue;
     controls += 1;
     names.add(named(element));
-    const painted = pressAnswers(element);
+    const root = element.getRootNode() as ShadowRoot;
+    if (!rules.has(root)) rules.set(root, pressRulesOf(root));
+    const painted = pressAnswers(element, rules.get(root)!);
     if (!painted.length) silent.add(named(element));
     if (painted.length > 1) doubled.add(`${named(element)}: ${painted.map(named).join(', ')}`);
   }
@@ -751,6 +803,118 @@ const POOL = {
     attributes: { friendly_name: 'Riverside Pool', latitude: 52.5, longitude: 13.45 },
   },
 };
+
+/** Every resize observer the card makes while {@link Sizing} stands in, and what each watches. */
+class Sizing {
+  static all: Sizing[] = [];
+  readonly watched: Element[] = [];
+  constructor(readonly callback: ResizeObserverCallback) {
+    Sizing.all.push(this);
+  }
+  observe(target: Element): void {
+    this.watched.push(target);
+  }
+  unobserve(target: Element): void {
+    this.watched.splice(this.watched.indexOf(target), 1);
+  }
+  disconnect(): void {
+    this.watched.length = 0;
+  }
+}
+
+/** Hands each observer watching an element the size a browser would lay it out at. */
+function tell(element: Element, width: number, height: number): void {
+  const entry = {
+    target: element,
+    contentRect: { width, height, top: 0, left: 0, right: width, bottom: height },
+    borderBoxSize: [{ inlineSize: width, blockSize: height }],
+    contentBoxSize: [{ inlineSize: width, blockSize: height }],
+  };
+  for (const observer of Sizing.all) {
+    if (observer.watched.includes(element)) {
+      observer.callback([entry as unknown as ResizeObserverEntry], observer as never);
+    }
+  }
+}
+
+const CHORES = 'todo.chores';
+const SHOPPING = 'todo.shopping';
+
+/** Chores keeps dates, times and notes, one of them overdue and one done; Shopping keeps none. */
+const LISTS = {
+  [CHORES]: { state: '6', attributes: { supported_features: 127, friendly_name: 'Chores' } },
+  [SHOPPING]: { state: '5', attributes: { supported_features: 15, friendly_name: 'Shopping' } },
+};
+const CHORE_ITEMS = [
+  pushed('d1', 'Dust the shelves'),
+  pushed('p1', 'Paint the fence', { due: '2026-06-19' }),
+  pushed('v1', 'Vacuum', { due: '2026-06-18' }),
+  pushed('t1', 'Take out the recycling', { due: '2026-06-17T18:00:00Z' }),
+  pushed('b1', 'Bins out', { due: '2026-06-17' }),
+  pushed('w1', 'Water the plants', { due: '2026-06-16' }),
+  pushed('c1', 'Clean the windows', { status: 'completed' }),
+];
+const SHOPPING_ITEMS = ['Milk', 'Eggs', 'Bread', 'Apples', 'Oranges'].map((name) =>
+  pushed(name.toLowerCase(), name),
+);
+
+/**
+ * Mounts a card with Anna's and Ben's calendars and two lists, its `todos.js` loaded, both lists
+ * delivered, and the sidebar laid out as a browser would, 400 px tall, so each list is cut short.
+ *
+ * @param overrides - What differs from the card
+ * @param width - The card's width
+ * @returns The card
+ */
+async function mountWithLists(
+  overrides: Record<string, unknown>,
+  width: number,
+): Promise<CardUnderTest> {
+  const lists = fakeTodoHass({ lists: LISTS });
+  const calendars = hass(true);
+  const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+  card.setConfig({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA, BEN],
+    days_to_show: 3,
+    todo_lists: [CHORES, SHOPPING],
+    toolbar: { show: true },
+    ...overrides,
+  });
+  card.hass = {
+    ...lists.hass,
+    ...calendars,
+    states: { ...lists.hass.states, ...calendars.states },
+    language: 'en',
+    config: { time_zone: 'UTC', version: '2026.11.0' },
+    entities: {},
+    callService: () => {},
+  };
+  document.body.appendChild(card);
+  await settle(card);
+  card.fitToWidth(width);
+  await settle(card);
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await settle(card);
+  lists.push(CHORES, CHORE_ITEMS);
+  lists.push(SHOPPING, SHOPPING_ITEMS);
+  await settle(card);
+  const sized = (selector: string, inline: number, block: number) => {
+    for (const element of card.shadowRoot!.querySelectorAll(selector)) tell(element, inline, block);
+  };
+  sized('.todo-sb', 320, 500);
+  sized('.todo-sb-scroll', 304, 400);
+  sized('[data-measure="head"]', 304, 45);
+  sized('[data-measure="row"]', 304, 44);
+  sized('[data-measure="row2"]', 304, 60);
+  sized('[data-measure="status"]', 304, 44);
+  sized('[data-measure="more"]', 304, 28);
+  sized('[data-measure="room"]', 200, 20);
+  sized('.todo-sb-due', 50, 18);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await settle(card);
+  return card;
+}
 
 /** The panels Home Assistant's dialog manager made for a card in this test, newest last. */
 let surfaces: Array<HTMLElement & { readonly updateComplete?: Promise<boolean> }> = [];
@@ -835,7 +999,8 @@ describe('the tap highlight on a card without a tap of its own', () => {
     const { silent, doubled } = pressStates(card.shadowRoot!);
 
     expect(links).toHaveLength(2);
-    for (const link of links) expect(pressAnswers(link)).toEqual([link]);
+    const rules = pressRulesOf(card.shadowRoot!);
+    for (const link of links) expect(pressAnswers(link, rules)).toEqual([link]);
     expect(silent).toEqual([]);
     expect(doubled).toEqual([]);
   });
@@ -1017,5 +1182,84 @@ describe('the tap highlight on what a card opens over the page', () => {
         'button.day.on',
       ]),
     );
+  });
+  describe('on a card with to-do lists', () => {
+    const resizeObserver = globalThis.ResizeObserver;
+
+    beforeEach(() => {
+      Sizing.all = [];
+      globalThis.ResizeObserver = Sizing as unknown as typeof ResizeObserver;
+    });
+
+    afterEach(() => {
+      globalThis.ResizeObserver = resizeObserver;
+    });
+
+    it.each([
+      ['in Month, beside the sidebar', { view: 'month' }, 1200, '.todo-sb .todo-body'],
+      ['in the To-dos view', { view: 'todos' }, 1200, '.todo-view-surface .todo-body'],
+      ['in List, its to-dos among the events', { view: 'list' }, 900, 'td.todo-cell'],
+    ] as const)('answers a press on every control %s', async (_name, overrides, width, draws) => {
+      const card = await mountWithLists(overrides, width);
+
+      const { controls, names, silent, doubled } = pressStates(card.shadowRoot!);
+      const { colored } = presses(card.shadowRoot!);
+
+      expect(card.shadowRoot!.querySelector(draws), draws).not.toBeNull();
+      expect(controls).toBeGreaterThan(10);
+      expect(
+        names.some((name) => name.includes('todo')),
+        names.join(', '),
+      ).toBe(true);
+      expect(silent).toEqual([]);
+      expect(doubled).toEqual([]);
+      expect(colored).toEqual([]);
+    });
+
+    it("answers a press on every control of a list's peek", async () => {
+      const card = await mountWithLists({ view: 'month' }, 1200);
+
+      const peek = await open(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`);
+      const { controls, silent, doubled } = pressStates(peek.shadowRoot!);
+      const { colored } = presses(peek.shadowRoot!);
+
+      expect(peek.shadowRoot!.querySelector('.todo-row'), '.todo-row').not.toBeNull();
+      expect(controls).toBeGreaterThan(4);
+      expect(silent).toEqual([]);
+      expect(doubled).toEqual([]);
+      expect(colored).toEqual([]);
+    });
+
+    it('answers a press on every control of the add form, as an event and as a to-do', async () => {
+      const card = await mountWithLists({ toolbar: { show: true, add_event: true } }, 900);
+
+      const form = await open(card, '.add-event-button');
+      const root = form.shadowRoot!;
+      const modes = () => [...root.querySelectorAll<HTMLButtonElement>('button.todo-add-mode')];
+      const seen: string[] = [];
+      for (const mode of [0, 1]) {
+        if (mode) {
+          modes()[1].click();
+          await settle(card);
+          await (form as HTMLElement & { readonly updateComplete: Promise<boolean> })
+            .updateComplete;
+        }
+        const { controls, names, silent, doubled } = pressStates(root);
+        const { colored } = presses(root);
+        seen.push(
+          modes()
+            .map((button) => button.getAttribute('aria-pressed'))
+            .join(' '),
+        );
+
+        expect(names).toContain('button.todo-add-mode');
+        expect(names).toContain('button.btn.reveal');
+        expect(controls).toBeGreaterThan(1);
+        expect(silent).toEqual([]);
+        expect(doubled).toEqual([]);
+        expect(colored).toEqual([]);
+      }
+      expect(seen).toEqual(['true false', 'false true']);
+    });
   });
 });

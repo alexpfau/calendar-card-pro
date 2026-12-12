@@ -72,6 +72,8 @@ export type Selector =
         reorder?: boolean;
         /** Entities the picker does not offer: Add Calendar's, the calendars already shown. */
         exclude_entities?: ReadonlyArray<string>;
+        /** The only entities the picker offers: a list's Calendar, the card's own calendars. */
+        include_entities?: ReadonlyArray<string>;
       } | null;
     };
 interface BaseSchema {

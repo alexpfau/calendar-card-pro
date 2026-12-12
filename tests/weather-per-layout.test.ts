@@ -501,10 +501,10 @@ describe('forecast subscriptions follow the views the card can show', () => {
       await flush();
       expect(card.effectiveView, view).toBe(view);
     }
-    // Columns, then too narrow for them: List stands in, and comes back out.
+    // Columns, then too narrow for one of them: List stands in, and comes back out.
     card._chooseView('column');
     await card.updateComplete;
-    await resize(card, 300);
+    await resize(card, 150);
     expect(card.effectiveView).toBe('list');
     await resize(card, 1200);
     expect(card.effectiveView).toBe('column');

@@ -7,8 +7,8 @@ agent-facing summary plus the things that are easy to get wrong.
 ## Project
 
 Calendar Card Pro is a custom Lovelace card for Home Assistant, written in TypeScript
-with Lit 3 and bundled with Rollup into two ES modules — the card and its editor. It is
-distributed via HACS.
+with Lit 3 and bundled with Rollup into three ES modules — the card, its editor, and the to-do
+lists' file. It is distributed via HACS.
 
 There is **no runtime framework beyond Lit** — no React, no state library. Keep it that
 way; bundle size is a design constraint.
@@ -24,17 +24,17 @@ production bundle by 3 bytes, all of which were a bug fix.
 These are the npm scripts. Do not invent others — add one only when a command is run often
 enough that people will otherwise get it wrong.
 
-| Command                | Output                                                 | Element names                                           | Logging |
-| ---------------------- | ------------------------------------------------------ | ------------------------------------------------------- | ------- |
-| `npm run dev`          | `dist/calendar-card-pro-dev.js` + `dist/editor-dev.js` | `calendar-card-pro-dev`, `calendar-card-pro-dev-editor` | verbose |
-| `npm run build`        | `dist/calendar-card-pro.js` + `dist/editor.js`         | `calendar-card-pro`, `calendar-card-pro-editor`         | silent  |
-| `npm run lint`         | — (eslint, `--fix`)                                    |                                                         |         |
-| `npm run format`       | — (prettier, `--write`)                                |                                                         |         |
-| `npm test`             | — (vitest, single run)                                 |                                                         |         |
-| `npm run check:format` | — (prettier, `--check`)                                |                                                         |         |
-| `npm run check:i18n`   | — (translation wiring check)                           |                                                         |         |
-| `npm run check:docs`   | — (docs/config parity check)                           |                                                         |         |
-| `npm run check:bundle` | — (emitted-file check)                                 |                                                         |         |
+| Command                | Output                                                                       | Element names                                           | Logging |
+| ---------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- | ------- |
+| `npm run dev`          | `dist/calendar-card-pro-dev.js` + `dist/editor-dev.js` + `dist/todos-dev.js` | `calendar-card-pro-dev`, `calendar-card-pro-dev-editor` | verbose |
+| `npm run build`        | `dist/calendar-card-pro.js` + `dist/editor.js` + `dist/todos.js`             | `calendar-card-pro`, `calendar-card-pro-editor`         | silent  |
+| `npm run lint`         | — (eslint, `--fix`)                                                          |                                                         |         |
+| `npm run format`       | — (prettier, `--write`)                                                      |                                                         |         |
+| `npm test`             | — (vitest, single run)                                                       |                                                         |         |
+| `npm run check:format` | — (prettier, `--check`)                                                      |                                                         |         |
+| `npm run check:i18n`   | — (translation wiring check)                                                 |                                                         |         |
+| `npm run check:docs`   | — (docs/config parity check)                                                 |                                                         |         |
+| `npm run check:bundle` | — (emitted-file check)                                                       |                                                         |         |
 
 `lint` covers **`src/`, `tests/` and `scripts/`**; `format` and `check:format` cover the
 **whole repo**. `scripts/` was outside both until v4 — 220 KB of logic that gates every PR,
@@ -60,23 +60,43 @@ Three further scripts build the documentation site (see _Documenting a change_):
 `docs:dev` (dev server), `docs:build` (static build into `docs/.vitepress/dist/`, the
 command Cloudflare runs), and `docs:preview` (serve the built output).
 
-**The card ships as two bundles and a file per editor language.** `rollup.config.mjs`
-exports an **array of two configs**, so each build emits the pair named in the table above,
-and the editor is fetched only when someone opens it — which keeps it off every dashboard
-load. The editor build also writes each editor translation but British English into a file
+**The card ships as three bundles and a file per language.** `rollup.config.mjs`
+exports an **array of three configs**, so each build emits the files named in the table above.
+The editor is fetched only when someone opens it — which keeps it off every dashboard load —
+and `todos.js` only by a card with to-do lists (see _The to-do file_ below). The editor build also writes each editor translation but British English into a file
 of its own, `editor-de.js` and so on (`editor-dev-de.js` in a dev build), and the editor
-fetches only the language it is drawn in. Every file has a stable, human-readable name.
+fetches only the language it is drawn in. The card build does the same for each card language
+but English and British English, `calendar-card-pro-de.js` and so on, holding the card's strings
+and the to-do strings, and the card fetches only the language it is drawn in. Every file has a stable, human-readable name.
 `hacs.json` names the card and needs no change; HACS downloads every asset attached to a
 release, and `filename` only selects which one becomes the Lovelace resource. Five
 consequences worth holding on to: **no emitted file may import another**, **every emitted
 file must sit directly in `dist/`** because HACS fetches no subdirectories, **`import.meta`
 must survive into the output** (below), **both bundles stamp the same version** so the card
 can warn when a stale editor is paired with a fresh card, and **each language file carries
-the version and a fingerprint of the English keys**, so the editor refuses a stale one and
-shows English instead. `npm run check:bundle` enforces all five, and also that no
-translation is left inside `editor.js`, and no Day.js locale inside it or a language file:
+the version and a fingerprint of the English keys**, so the editor or the card refuses a stale
+one and shows English instead. `todos.js` keeps the first three, carries the card's version and its own
+kit version, and the card refuses it on either mismatch. `npm run check:bundle` enforces all
+of that, and also that no
+translation is left inside `editor.js`, the card or `todos.js`, and no Day.js locale inside the
+editor or a language file:
 any editor import that leads to `utils/format.ts` brings Day.js and every locale with it,
 about 29 KB, which is why `entities.ts` › `resolvedLabel` mirrors the card's resolver by hand.
+
+**The to-do file.** Everything a card with to-do lists needs beyond the eager seams lives in
+`todos.js`: its stylesheet, its English strings, the store and the write
+coordinator (`src/todos/store.ts`, `ops.ts`), and, as later landings add them, the views and the
+sidebar. The card imports it once per page, by a URL it
+computes beside its own (`src/utils/todos-loader.ts` › `todosModuleUrl`, query copied as for the
+editor), and hands it Lit and the logger through a kit (`src/todos/kit.ts`), so it carries no
+Lit runtime and defines no element. The build fails if anything outside `src/todos/` and
+`src/translations/todos/` reaches its graph (`rollup.config.mjs` › `todosGraph`). What it needs of
+the card's own code comes through the kit too, as the very function: its `Intl` calls take their
+locales from `src/todos/intl-locales.ts`, which the kit fills with the card's `intlLocales`, and
+`tests/intl-fallback.test.ts` fails on a call that does not, or on a binding that is not the
+card's. It asks the card's `supportsColorMix` the same way before writing a mix into a style.
+A card without lists never asks for it, and `tests/todo-zero-impact.test.ts` holds every such
+card's DOM and activity byte for byte.
 
 **Why a language is a file of its own.** The translations were half the editor: 539 KB of
 1,040 KB raw, measured on a production build of cd58d4ac, and every editor open downloaded
@@ -93,16 +113,40 @@ by language; drawing in German before German arrived left Quick Setup in English
 Tests hold every language from the start (`tests/setup/editor-languages.ts`);
 `tests/editor-language-files.test.ts` takes that away to test the loading.
 
-**Why two builds and not one build with code-splitting.** Rollup, given one entry and a
+**The card's languages are files of their own too, behind its first draw (backlog item 686).**
+The card's 39 tables and `todos.js`'s 39 were 41 KB gzip -9 of `todos.js` and 13 KB of the card,
+paid on every cold load whatever the language. Each card language but English now ships as
+`calendar-card-pro-<code>.js`, about 1.5 KB gzip -9, holding the card's table (`k`, `s`) and the
+to-do table (`t`, `d`); the card and `todos.js` keep English as the per-key fallback. One file
+per language, not one per surface: a card with lists would otherwise fetch two, and the to-do
+strings are a kilobyte. The editor's files stay apart, because folding them in would charge
+every German dashboard for an editor it rarely opens. The difference from the editor is that a
+dashboard must not draw piecemeal. A file the card asks for resolves only once the dashboard's
+own work leaves the main thread free, after the card's first paint even from cache, so the card
+holds that paint for it (`_holdFirstPaint`, `FIRST_PAINT_HOLD`), under the one hold and timeout
+`todos.js` already had: a German card appears once, in German. It asks as soon as the language is
+known, from `language:` in `setConfig` or the first `hass`, even one set while the draw already
+waits for `todos.js`; the hold waits only for the language last asked for, never past its one
+timeout. A language changed later keeps the old one drawn until the new file is in
+(`_adoptLanguage`). `todos.js` reads its table through the kit (`todoLanguage`) and checks its own
+fingerprint (`todos/strings.ts`); a language whose table is missing or refused shows its to-dos in
+English, never in a neighboring language, as the card's own strings do. Day.js locales stay
+in the card: they are small and their loading would need a second rule. Tests hold every
+language from the start (`tests/setup/card-languages.ts`, through `vi.mock` so a fresh module
+holds them too); `tests/card-language-files.test.ts` takes German away to test the loading and the
+hold.
+
+**Why three builds and not one build with code-splitting.** Rollup, given one entry and a
 dynamic `import()`, puts the modules the card and editor share into a chunk that the
 editor imports _back from the card_. That is the one thing which cannot work here: the
 import would read `./calendar-card-pro.js` while HACS had loaded that very file as
 `./calendar-card-pro.js?hacstag=…`, and a browser treats those as two different modules.
 The card evaluates twice, the second `customElements.define` throws, and the editor is
-dead — possibly the card too. Two entries remove the trap at its root rather than working
+dead — possibly the card too. Three entries remove the trap at its root rather than working
 around it: no emitted file imports another at all, so there is nothing for the query to
-be dropped from. The card names the editor through a URL it computes at runtime
-(`src/utils/editor-url.ts`), which is invisible to both module graphs.
+be dropped from. The card names the editor and `todos.js` through URLs it computes at runtime
+(`src/utils/editor-url.ts`, `src/utils/todos-loader.ts`), which are invisible to the module
+graphs.
 
 The cost is that the shared modules are **duplicated into the editor** — measured at
 +16.8 KB gzip, paid only by people who open it. Two things make that acceptable rather
@@ -185,7 +229,7 @@ removes anything in `dist/` it will not itself write — not the whole directory
 the watcher rebuilds only the config whose inputs moved and a wipe would delete the editor
 on every card-only edit. What it is guarding against is the _other_ variant's output: dev
 and production files have different names, so without it a `npm run build` after a
-`npm run dev` would leave the dev pair behind for `release.yml`'s `dist/*.js` glob to
+`npm run dev` would leave the dev files behind for `release.yml`'s `dist/*.js` glob to
 publish.
 
 There **is** a test suite — Vitest with happy-dom, in `tests/`. It does not aim at coverage;
@@ -258,6 +302,16 @@ defaulting to `false` renders nothing and is invisible to it unless a test sets 
 branches were missed that way, including two the suite existed to protect. When you add a
 config option, add a test that turns it on.
 
+🚨 **`tests/todo-zero-impact.test.ts` is the proof that to-do lists cost a card without them
+nothing**, and it is read the same way. For each no-list configuration it records the card's
+and the editor's DOM, line per node, and everything they did: `hass` reads, messages, fetches,
+timers, observers, listeners, stylesheets and storage, bytes included. The records were taken
+on the tree before any to-do code existed. A diff there means a card without lists changed,
+whatever the change was for; read it, and fix the code rather than the record. One case,
+`reconfigured-from-a-list`, is a card that had lists, so it is compared through a rule
+(`beyondRebuild`) that allows its one rebuild and its release of the lists' leases and nothing
+else; a test beside it proves the release finishes.
+
 🚨 **A fake `hass.connection.subscribeMessage` must refuse `calendar/event/subscribe`.** Since
 v5.1 the card subscribes to every calendar it shows (`src/utils/live-calendars.ts`). A fake that
 resolves any subscription and never pushes leaves each calendar waiting
@@ -268,11 +322,34 @@ a failed calendar. Unless the test is about live updates, answer it as Home Assi
 2026.5 does, with `Promise.reject({ code: 'unknown_command' })`; `tests/live-updates.test.ts`
 has a fake that pushes.
 
+🚨 **A card with to-do lists waits for `todos.js` before it first draws, and its lists remember
+their last snapshot.** The wait is `FIRST_PAINT_HOLD` (`scheduleUpdate`), so a test whose
+`loadTodos` never settles waits that much fake time on every mount and its `updateComplete` never
+resolves; set the hold to 0 for the file, as `tests/todo-seams.test.ts` does. The snapshots live in
+`localStorage` (`src/todos/cache.ts`), so a list a later test in the same file holds starts `ready`
+with an earlier test's items unless the file clears storage between tests, as
+`tests/todo-store.test.ts` does.
+
 The card also subscribes with `subscribe_condition` for each visibility condition only Home
 Assistant can judge (`src/utils/core-conditions.ts`). A fake that resolves it and never pushes is
 harmless there, as such a calendar stays hidden until an answer comes, which is what a test of
 those conditions expects anyway; to make one show, push an answer, as `withCore` in
 `tests/visibility-card.test.ts` does.
+
+**The same holds for `todo/item/subscribe`.** A card with to-do lists subscribes to each
+(`src/todos/store.ts`), and a fake that resolves the subscription and never pushes leaves every
+list loading. Unless the test is about to-dos, refuse it with
+`Promise.reject({ code: 'unknown_command' })`, which the card reads as to-do lists not set up;
+`tests/helpers/todo-fakes.ts` has a fake that pushes snapshots and answers writes.
+
+🚨 **A configuration is never changed once it has been resolved, and neither is the answer.**
+`resolveEffectiveConfig` remembers its answer per configuration object and view, and
+`resolveViewOption` reads it, so an edit made in place afterwards is never seen: the next caller
+gets the answer for a configuration that no longer exists. Build a new object instead, as every
+caller in `src/` does. `tests/setup/freeze-remembered.ts` freezes every remembered configuration,
+the view blocks it holds and its answer for the whole suite, so code or a test that edits one
+throws where it does. Seven tests edited one when the memo arrived, and one of them failed on the
+stale answer.
 
 🚨 **A test that walks a table's own keys cannot notice a key leaving it.** The idiom
 `for (const key of Object.keys(TABLE)) expect(somethingAbout(key)).toBeDefined()` reads
@@ -318,7 +395,7 @@ rather than a skip — a dropdown labeled outside the string table is untranslat
 treating it as out of scope is how a gate silently stops covering the thing it was written
 for.
 
-### The suite runs as five projects, and the split is load-bearing
+### The suite runs as six projects, and the split is load-bearing
 
 `vitest.config.mjs` defines a `projects` array, so `npm test` runs the same files under
 more than one timezone:
@@ -330,6 +407,7 @@ more than one timezone:
 | `dst-sydney`   | `Australia/Sydney` | `tests/**/*.dst.test.ts`                            |
 | `dst-new_york` | `America/New_York` | `tests/**/*.dst.test.ts`                            |
 | `dst-azores`   | `Atlantic/Azores`  | `tests/**/*.dst.test.ts`                            |
+| `dst-santiago` | `America/Santiago` | `tests/list-repeated-evening.dst.test.ts` only      |
 
 The UTC pin on `unit` is deliberate and must stay — without it a date renders one way
 locally and another in CI. But UTC is also the **only zone with no DST transitions**, so any
@@ -362,7 +440,12 @@ one as one, and an event running past the spring change lost its last day.
 `tests/all-day-multiday-split.dst.test.ts` pins them, and planting either fix's revert fails
 only `dst-azores`. When you add a zone, say which failure mode it is the only one able to see.
 
-**Every `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
+**Santiago repeats 23:xx rather than an hour earlier in the day.** It runs only the List
+split regression: in the repeated hour, constructing the first day's end as local 23:59
+selects its first occurrence, before an event that started in the second. The other projects
+do not repeat that hour and cannot expose that defect.
+
+**Every general `.dst.test.ts` file runs under Azores, so write its zone tables and guards for it.**
 Its summer offset is zero, so a fixture meant to read differently from UTC belongs in January,
 where every zone here is off UTC; a June one proves nothing there. Its spring day has no 00:00,
 so a "midnight" is the day's first moment, 01:00 on that day, and a helper that steps a `Date`
@@ -603,11 +686,11 @@ Three things make the split work, and each constrains new tests:
   least, and starts the costliest first in every run, locally too, where Vitest's own cached
   durations take precedence. A file missing from the table still runs; it only counts as
   1 s, so balance drifts as files grow. **Add a file to `WEIGHTS` once it takes 10 s on CI**,
-  reading the costliest files from the `lint-build` job's summary, which lists them on every
-  run, measured the way the table is: from a file's start to its end.
+  reading the files from the `lint-build` job's summary, which lists every one that took 10 s
+  or more on every run, measured the way the table is: from a file's start to its end.
 - **A job cannot end before its longest file, and a file's tests run one after another.** So
   a corpus walk too long for one job's share runs in files of its own:
-  `editor-warm-up-corpus-<n>.test.ts` (six), `editor-reachability-<n>.test.ts` (three),
+  `editor-warm-up-corpus-<n>.test.ts` (nine), `editor-reachability-<n>.test.ts` (three),
   `editor-field-index-walk-<n>.test.ts` and `editor-field-index-lift-<n>.test.ts` (five each,
   one per workspace, since a check of each needs a workspace whole), identical files that read
   their shard from their own name (`tests/helpers/file-shards.ts`).
@@ -622,12 +705,15 @@ Three things make the split work, and each constrains new tests:
   `vitest list --filesOnly`, file by file. `tests/vitest-sequencer.test.ts` checks the deal
   itself on the suite's own files, for one to eight jobs.
 
-Two things the split cannot fix, both measured. **One runner in four is usually slower**, 35 to
-40% on every file, and a different one each run, so the slowest job is that runner's rather than
-the deal's; `WEIGHTS` takes the lower of two runs so that it does not learn a slow runner as a
-heavy file. And **a worker on every core is slower than Vitest's own count**, one per core but
-one: with four workers on the four cores, every heavy file took 20 to 45% longer and two tests
-hit their 180 s limit, so `ci.yml` leaves the count to Vitest.
+Two things the split cannot fix, both measured. **Runners differ in speed, by a quarter or more,
+in no fixed pattern**: the nine warm-up corpus files do the same work, and on Dec 1 one took
+64 to 103 s by the runner it met, with one, two or three of a run's four runners on the slow
+side. So the slowest job is its runner's rather than the deal's, and `WEIGHTS` takes the lower
+of two runs, picked by their corpus files so that between them every job met a fast runner;
+otherwise it learns a slow runner as a heavy file. And **a worker on every core is slower than
+Vitest's own count**, one per core but one: with four workers on the four cores, every heavy
+file took 20 to 45% longer and two tests hit their 180 s limit, so `ci.yml` leaves the count to
+Vitest.
 
 Shard with care if you change any of this: `shard` and the JSON reporter are set in
 `vitest.config.mjs` from `VITEST_SHARD` and `VITEST_REPORT`, not passed as arguments, so that
@@ -636,7 +722,7 @@ list to name. `npm test` with neither set, as anywhere but CI, runs and reports 
 
 ### `scripts/`
 
-Fifteen files, and only three are reachable through `package.json`, so the rest are easy to
+Sixteen files, and only three are reachable through `package.json`, so the rest are easy to
 mistake for leftovers. They are not. What each one is:
 
 | Script                      | Kind           | How it runs                          |
@@ -648,6 +734,7 @@ mistake for leftovers. They are not. What each one is:
 | `compact-payloads.mjs`      | build library  | imported by `rollup.config.mjs`      |
 | `extract-release-notes.mjs` | release        | `release.yml`, stdout → release body |
 | `generate-en-gb.mjs`        | generator      | by hand — see below                  |
+| `kit-shape.mjs`             | proof          | by hand — see below                  |
 | `editor-glossary.mjs`       | data           | imported by the i18n gate            |
 | `en-gb.mjs`                 | data           | imported by gate + generator         |
 | `load-editor-schema.mjs`    | library        | imported by the i18n gate            |
@@ -666,13 +753,50 @@ guard. The emitted equivalence tests run through the real Rollup plugin chain un
 the DST projects. Incremental builds must regenerate every language vector when English keys
 change. See _Compact Payloads, Readable Sources_ in `docs/architecture.md`.
 
-The editor build goes further, and two of its steps constrain source. It collapses the
-indentation in editor `html` and `css` templates, so an editor template must never render text
-under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`. And it renames the
-undecorated `private` and `protected` members of `element.ts` (`rollup.config.mjs` ›
-`editorPrivateMembers`), so never read one by its name as a string; the build refuses to start
-if one appears as a whole string literal in `src/`. The editor's component tests import source,
-so neither step is visible to them; compare a built bundle when changing either.
+All three builds also collapse the indentation in every `css` template in `src/`
+(`rollup.config.mjs` › `collapseCssWhitespace`), the card's stylesheets above all. That
+constrains nothing: a stylesheet's own whitespace is never drawn, and quoted strings, such as
+a `content` value or `grid-template-areas`, are kept as written. The card's `html` templates
+lose only the indentation inside their tags, between attributes and outside quotes, which never
+reaches the DOM; whitespace beside a text node there is part of its snapshots and is kept.
+`tests/card-template-whitespace.test.ts` parses every template in `src/` both ways. One
+thing does change: a value holding `var()` keeps its source whitespace in CSSOM, so its
+`cssText` in a built card reads as one line where the source has several.
+
+The editor's and the to-do file's builds go further: each collapses the indentation in its own
+`html` templates too (`rollup.config.mjs` › `collapseHtmlWhitespace`, over
+`src/rendering/editor/` and `src/todos/`). That changes what is drawn only where a template's
+static text holds a line break inside an element drawn under `white-space: pre`, `pre-wrap`,
+`pre-line` or `break-spaces`, so the build refuses exactly that (`preTextViolations` in
+`scripts/compact-payloads.mjs`). It reads which classes every stylesheet in `src/` draws that
+way, adds `<textarea>` and `<pre>`, and fails on such a break inside one of them, in its
+descendants, or in a template of the same file interpolated into it. A template imported from
+another module is not followed, so keep the text an element under those classes draws in the
+file that draws the element. A rule that keeps whitespace on a selector naming no class or
+element, such as `:host`, fails the build too, since the gate cannot tell what it reaches.
+
+The editor build also renames the undecorated `private` and `protected` members of
+`element.ts` and its `@state()` fields (`rollup.config.mjs` › `editorPrivateMembers`), so never
+read one by its name as a string; the build refuses to start if one appears as a whole string
+literal in `src/`. A `@state()` field's decorator hands Lit its name as a string, which
+`keyEditorStates` marks for terser to rename with the member, and `check:bundle` fails on an
+editor in which one survives: Lit and the element would disagree on the name and the editor would
+stop redrawing for that state, with nothing thrown. The
+editor's and the to-do file's tests import source, so neither step is visible to them; compare a
+built bundle when changing either.
+
+A production build renames the card's own members too (`rollup.config.mjs` ›
+`cardPrivateMembers`), by rule rather than by list, so a member is covered the day it lands:
+every undecorated `private` or `protected` member whose name starts with `_`, in every class
+outside the editor, unless `src/` uses that name anywhere a rename cannot follow. That means
+declared public or with a decorator, declared in an interface or a type, written as an object
+literal's or a destructuring key, or read off anything but `this`. The one thing to avoid is
+reading a member by its name: every build, dev included, refuses to start on a string naming a
+renamed member outside a type (`CalendarCardPro['_move']` is fine, `changed.has('_move')` is
+not) and on a template binding such as `._move=`. Decorate a member Lit has to see by name. A
+dev build renames nothing, so its members stay readable when inspecting a card in Home
+Assistant. `check:bundle` reads the production card for a renamed name left as a property or
+named in a string; the suite imports source and sees none of this.
 
 **`generate-en-gb.mjs` is the one with a trap in it.** `src/rendering/editor/translations/en-GB.json`
 is generated, not maintained — `en-gb.mjs` holds the substitution list, the generator writes
@@ -690,6 +814,29 @@ hand and why neither has an npm script. `l10n-oracle.mjs` gathers the evidence a
 decision cites; `l10n-handoff.mjs` writes per-language starting files for editor translation
 work into a gitignored `l10n-handoff/`. Absence from `package.json` is the design, not an
 oversight — do not "fix" it by wiring them into the gates.
+
+**`kit-shape.mjs` is how a toolchain change is told from a contract change.**
+`tests/todos-bundle.test.ts` records the hash of the contract `src/todos/kit.ts` promises, per kit
+version, and an entry already written never changes. The hash is a reader's, and the reader is
+TypeScript plus `tests/helpers/kit-shape.ts`, so it can move with a toolchain change that leaves the
+contract alone. The reader hashes each declaration as a tree of node kinds and names, never as the
+printer's text, so a new printer, quote or line break moves nothing; TypeScript 5.9.3 and 6.0.3 read
+the kit identically. The reader also hashes local reference targets and inferred types, keeps
+overloads in declaration order, and reads the members a mapped type selects from an excluded type.
+When a Dependabot bump or a change to the helper still moves it:
+
+```bash
+node scripts/kit-shape.mjs <base>   # a commit, branch or tag from before the change
+```
+
+It reads the base's kit with this tree's reader. The same hash means the toolchain moved and the
+contract did not: **append** the printed hash to the version's entry in `KIT_SHAPES`, never change
+a reading already there. CI runs `node scripts/kit-shape.mjs --check-history HEAD^1` on the pull
+request's merge result and requires every base entry to remain an unchanged prefix. A different
+contract reading from the base lists the declarations that
+differ, and that is a new kit version instead. Do not use this to wave through a contract change
+made in the same PR: the base is the commit before it, so such a PR reads differently and the
+script says so.
 
 ## Branch model
 
@@ -1210,9 +1357,9 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    review that you cannot give yourself, so this needs `gh pr merge <n> --merge --admin`.
 
    **This merge is also the docs deploy.** The moment it lands, the site and the README
-   advertise the new version and — since the two-file split — tell manual installers to
-   download both files and their language "from the latest release", while `releases/latest` still resolves
-   to the _previous_ release, which carries only one of them. Steps 4–7 are therefore one
+   advertise the new version and — since the split into multiple files — tell manual installers to
+   download the new release's files "from the latest release", while `releases/latest` still resolves
+   to the _previous_ release, which may not carry every file the docs now name. Steps 4–7 are therefore one
    operation rather than a merge now and a publish when convenient: the gap between them
    is a window in which the published install instructions describe a release that does
    not exist yet.
@@ -1226,8 +1373,9 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    passes the tag/`package.json` check — would otherwise have produced a complete,
    publishable draft release built from code that never went through the release PR.
 7. `.github/workflows/release.yml` builds and creates a **draft** GitHub release. It
-   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, `editor.js` and every
-   `editor-<code>.js`, a set `check:bundle` has already asserted. Publish it manually.
+   attaches `dist/*.js` and nothing else — `calendar-card-pro.js`, every
+   `calendar-card-pro-<code>.js`, `editor.js`, every `editor-<code>.js` and `todos.js`, a set
+   `check:bundle` has already asserted. Publish it manually.
 8. **Answer the issues the release resolved.** The merge to `main` closes whichever ones a
    commit message named with a closing keyword, and leaves every other one open — see
    _Branch model_. So part of this now happens for you, silently, and the part that
@@ -1348,7 +1496,8 @@ visual editor, a failure that appears nowhere near the omission that caused it. 
 own" in as many words. If the file layout ever changes again, those two pages are the fix;
 there is no packaging step to lean on. A language file is optional by design: without it the
 editor opens in English, and logs which file it could not load. Both pages say so, and that a
-manual installer needs only the language they use.
+manual installer needs only the language they use. `todos.js` is optional the same way: only a
+card with to-do lists loads it, and without it those lists say they could not load.
 
 **The convenience zip was removed, deliberately, before v4 shipped.** Up to that point the
 release also attached a flat `calendar-card-pro.zip` holding the same two files plus a
@@ -1367,8 +1516,8 @@ in `custom_components/hacs/repositories/base.py` saves each downloaded file — 
 included — through `async_save_file` in `custom_components/hacs/base.py`, whose
 `# Create gz for .js files` branch gzips it at Python's default level 9. Home Assistant's
 `http` component serves static files through aiohttp's `FileResponse`, which picks a `.gz`
-sibling when the browser accepts gzip. So **HACS users get the compressed transfer for both
-files, automatically**, and always did. Manual installers get it only by creating the `.gz`
+sibling when the browser accepts gzip. So **HACS users get the compressed transfer for every
+file, automatically**, and always did. Manual installers get it only by creating the `.gz`
 files themselves, which `docs/guide/installation.md` explains; the zip's `.gz` siblings only
 ever helped them. This paragraph used to say the opposite — that HACS has no compression
 logic and its users never got a compressed transfer — and `installation.md` repeated it, both
@@ -1382,8 +1531,8 @@ between them.**
 
 - **One bundled file.** A single asset, so there is nothing to choose. Splitting the editor
   out is what took this card off this shape.
-- **Attach every chunk and absorb the cost.** This card's shape: the card, its editor and one
-  file per editor language. Every HACS user downloads all of them, used or not, and nothing in
+- **Attach every chunk and absorb the cost.** This card's shape: the card, one file per card
+  language, its editor, one file per editor language, and the to-do file. Every HACS user downloads all of them, used or not, and nothing in
   `hacs.json` narrows that (see below), so the cost is simply paid. Splitting the languages
   out cost HACS nothing to speak of, because it stores the same bytes as before in more files;
   what it bought is the browser fetching one language rather than all of them.
@@ -1403,9 +1552,9 @@ it only with those three costs in hand.
 failure it prevents is invisible from the manifest — which is why this warning lives here
 rather than as a comment in the file, JSON having nowhere to put one. Today HACS reaches
 `gather_files_to_download()` with releases in play, appends _every_ asset and returns, so
-both `.js` files arrive. Setting `content_in_root: true` makes `update_filenames()` skip
+every `.js` file arrives. Setting `content_in_root: true` makes `update_filenames()` skip
 the release-asset branch entirely and resolve `filename` against the repository tree, and
-the download narrows to that one file. `editor.js` would stop being delivered. The card
+the download narrows to that one file. `editor.js` and `todos.js` would stop being delivered. The card
 would still render for every HACS user; it would 404 only when someone opens the visual
 editor, so the break would look like an editor bug and not a packaging change.
 
@@ -1529,8 +1678,8 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
 
 - **A bump to anything that reaches `dist/` can fail `check:bundle`**: `lit`, `dayjs`,
   `@mdi/js`, and the bundler chain. The gate reconciles the sizes `docs/guide/installation.md`
-  quotes against the build, so correct the figure in the Dependabot PR rather than loosening
-  the gate. It also fails on a regular expression lookbehind in either file, which Safari before
+  quotes against the build, within 5% so that parallel branches rarely touch them, so correct
+  the figure in the Dependabot PR rather than loosening the gate. It also fails on a regular expression lookbehind in any emitted file, which Safari before
   16.4 cannot parse; a pattern built at runtime is read only in its fixed parts, and the success
   line says how many were. `tests/regex-lookbehind.test.ts` keeps `src/` free of them, so one
   there came in with the bump. The same holds for syntax: each file must parse as ES2022 (acorn)
@@ -1574,13 +1723,13 @@ Neither has a workflow file, so neither shows up in `.github/workflows/`.
   `import-x/order` warnings, and `npm run lint` (which runs `--fix`) would rewrite hundreds
   of files. `eslint.config.mjs` therefore pins the order: a shared `PARENT_AFTER_SIBLING`
   path group ranks every `../` import just after the sibling group, so siblings first, each
-  group alphabetized, stays valid. Twelve files do not fit that order, in two blocks. Six
+  group alphabetized, stays valid. Fourteen files do not fit that order, in two blocks. Six
   (five schemas and `views/quick-setup.ts`) put every parent before any sibling: their block
   ranks `./` imports just after the parents, so `alphabetize` still checks them, externals
-  included, and none of their imports moves. The other six (`schemas/card.ts`,
-  `schemas/separators.ts` and four tests) mix parents and siblings, so no single sorted order
+  included, and none of their imports moves. The other eight (`schemas/card.ts`,
+  `schemas/separators.ts` and six tests) mix parents and siblings, so no single sorted order
   accepts them; their block keeps group order and the blank lines between groups but drops
-  `alphabetize`. Reordering those six and deleting that block is the cleaner end state. The
+  `alphabetize`. Reordering those eight and deleting that block is the cleaner end state. The
   shared path group is a brace list of five `../` depths, because a bare `../**` pattern left
   121 warnings.
 
@@ -1686,9 +1835,18 @@ This is the most error-prone area of the codebase; the same mistake has shipped
 repeatedly. A language is only fully wired up when **all** of these are done:
 
 1. `src/translations/languages/<code>.json` — must contain every **top-level** key present
-   in `en.json`. `en.json` is the reference. **Card strings only.** An `editor` section
-   here is now a `check:i18n` error, because these files are imported statically for all
-   39 languages and land on every dashboard load.
+   in `en.json`. `en.json` is the reference. The language's to-do strings go beside it in
+   `src/translations/todos/<code>.json`, imported and registered in
+   `src/translations/todos/registry.ts`; `check:i18n` fails on a missing file, a missing
+   registration, or a to-do key in `languages/`. The build writes both into
+   `calendar-card-pro-<code>.js` (`emitCardLanguages`), read straight from the JSON on disk,
+   which the card loads only when it is drawn in that language and hands `todos.js` the to-do
+   half of (see _Why a language is a file of its own_). **Card strings only.** An `editor`
+   section here is a `check:i18n` error, because a dashboard in that language downloads it.
+
+   English is built into the card and `todos.js`, and British English shares it:
+   `BUILT_IN_CARD_LANGUAGES` ships no file for `en-GB`, so `check:i18n` fails if either
+   `en-GB.json` differs from its `en.json`, since the difference would never be shown.
 
 2. `src/rendering/editor/translations/<code>.json` — the editor's strings, **optional and
    may be partial**. Twelve of the 39 languages translate the editor; the other 27 have no
@@ -1724,14 +1882,18 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    never registered — and its code in `EDITOR_LANGUAGE_FILES` in `translations/files.ts`, or
    the build writes its file and the editor never asks for it. `check:i18n` fails on either.
 
-3. `src/translations/localize.ts` — the `import` **and** an entry in the `TRANSLATIONS`
-   map. **The map key must be lowercase** (`'en-gb'`, `'zh-cn'`), because lookups
-   lowercase the configured value before matching. The same code goes into
-   `CARD_LANGUAGES` in `src/translations/language-codes.ts`, which `getEffectiveLanguage`
-   resolves against. It is a separate module so the editor can resolve a language without
-   bundling all 36 card-language tables, and **it must import nothing** for that reason. The
-   map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two disagree, and
-   `check:i18n` reconciles the list with the files.
+3. `src/translations/registry.ts` — the `import` **and** an entry in the
+   `CARD_LANGUAGE_STRINGS` map. **The map key must be lowercase** (`'en-gb'`, `'zh-cn'`),
+   because lookups lowercase the configured value before matching. The card does not import
+   the registry: it holds English (`localize.ts` › `TRANSLATIONS`) and adds a language there
+   once its file loads (`card-language-files.ts`), while the tests hold every language from the
+   start (`tests/setup/card-languages.ts`), and `check:bundle` fails on a translated string in
+   the card or `todos.js`. The same code goes into `CARD_LANGUAGES` in
+   `src/translations/language-codes.ts`, which `getEffectiveLanguage` resolves against and
+   which names the files the card asks for. It is a separate module so the editor can resolve
+   a language without bundling any card-language table, and **it must import nothing** for
+   that reason. The map `satisfies Record<CardLanguage, …>`, so `tsc` fails if the two
+   disagree, and `check:i18n` reconciles the list with the files.
 4. `src/translations/dayjs.ts` — **two separate edits**, both required:
    - `import 'dayjs/locale/<code>';`
    - add the base code to the `supportedLocales` array inside `mapLocale()`
@@ -1951,12 +2113,12 @@ name the members explicitly and gate on them.
 
 For a **timed** event running 23:30 to 00:30:
 
-| asked of                                                        | answer                                                                             |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `isMultiDayEvent` (`events.ts`, drives splitting)               | **yes** — it renders as two rows                                                   |
-| `isMultiDayAllDayEvent` (`format.ts`, drives display)           | **no** — `false` for any timed event, deliberately, pinned by a test               |
-| `!event.start.dateTime` on a split **middle segment**           | reads **all-day** — `splitMultiDayEvent` rewrites middle days as `start: { date }` |
-| `fullDaySpan` (`format.ts`, drives banners and the day counter) | **no** — a full day or longer on the wall clock, over two or more dates            |
+| asked of                                                       | answer                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `isMultiDayEvent` (`events.ts`, drives splitting)              | **yes** — it renders as two rows                                                   |
+| `isMultiDayAllDayEvent` (`format.ts`, drives display)          | **no** — `false` for any timed event, deliberately, pinned by a test               |
+| `!event.start.dateTime` on a split **middle segment**          | reads **all-day** — `splitMultiDayEvent` rewrites middle days as `start: { date }` |
+| `fullDaySpan` (`dates.ts`, drives banners and the day counter) | **no** — a full day or longer on the wall clock, over two or more dates            |
 
 None is wrong for its own caller. The third bites silently: anything filtering on event
 class must run **before** `processMultiDayEvents`, or it sees the middle of a three-day
@@ -2068,6 +2230,8 @@ Five things are easy to get wrong:
   entry and button carries a key the editor keeps beside its list (`_entryKeys`,
   `_buttonKeys`). An entry's page is keyed by its key, and a button's row is drawn with Lit's
   keyed `repeat` by it, so a removal above either cannot hand it another's forms and listeners.
+  Where a configuration from outside the editor changes either list, nothing says which member is
+  which, so every key of that list retires instead (`write-frames.ts` › `keysFromOutside`).
   What Home Assistant's Visibility editor last sent is kept by entry key too
   (`_emittedConditions`), so a move keeps an open condition open. Its forms write through a frame
   (`write-frames.ts` › `OwnedFrame`) that resolves the key when the change arrives, re-reads the
@@ -2122,7 +2286,9 @@ exist, and they are one option each, never two:
   leaves (`chips.ts` › `layoutsKeptOnStart`). A list written by hand can still offer the starting
   layout alone; then a line under the checkboxes says no switcher is drawn, and the line's
   `aria-describedby` names it (`switcherAlone`). `changeField` asks for the whole list and clicks
-  each box that differs, drawing between clicks.
+  each box that differs, drawing between clicks. On a card with lists and a calendar, To-dos is a
+  box after the layouts; under Offered On's Full Size Only the card's own is kept unchecked the same
+  way, its reason Full Size Only (`chips.ts` › `entryChips`), since the card offers no To-dos view.
 
 ### Pick From Preview reads the card's class names
 
@@ -2233,6 +2399,20 @@ above it or an undo. `_writeList` stores the keys **before** `_report`, because 
 can arrive before it returns. Quick Setup still rebuilds the list a calendar at a time and carries
 the keys through `write-frames.ts` › `carryEntryKeys`, which relies on the same rule: each
 calendar's entries keep their order, so the n-th entry of a calendar keeps the n-th key it had.
+A configuration from outside the editor, such as YAML edited elsewhere, another tab or Home
+Assistant's own Undo, keeps to no such rule and says nothing of which entry is which: an entry moved
+cannot be told from two edited in place, nor one entry from another holding the same, and a revert
+can hand an entry what another held a moment before. So `keysFromOutside` keeps every key only
+for a list left exactly as it was, written the same way; any other change to `entities` gives every
+entry a new key, closing an open entry page, and a late edit from it writes nothing. The toolbar's
+buttons say no more of which is which, so `toolbar.buttons` takes the same rule, closing every open
+button row; until v7.0 a list of the same length kept its keys by place, and a row left open across
+such a change wrote to whichever button took its place. Closing a page or a row is always safe;
+writing onto an entry or a button it was not opened for is not, so do not match entries or buttons
+by place, calendar or content there. A configuration matching an earlier write rather than the
+last is a change from outside too, never passed over: it cannot be told from a genuine revert, and
+passing a revert over would leave the editor holding what Home Assistant does not, for its next
+write to put back.
 
 **A calendar's page belongs to no layout.** Its options are stored once and apply wherever a
 layout reads them, so its fields are built for every layout the card can show, plus the one a
@@ -2464,6 +2644,16 @@ do. Say in the PR body which page, heading and appearance it took, and why. The 
 `tests/editor-page-registry.test.ts` pins every placement by value, so the move shows up there as
 a deliberate edit.
 
+**A setting lives in the scope its YAML writes, and a surface it affects draws a reference to
+it.** Where a setting decides what another page's surface shows, that page draws a `reference` row
+to it, and its home names that surface, with a link where the registry has one (`crossLink`,
+`full-size-link`). Never move such a setting to the other surface's page, nor copy it there
+editable, unless it writes that page's scope: a setting on Full-Size Settings that is not under
+`overlay:` is the mix this rule prevents. Offered On is the worked example. `todos.view_in` takes
+the To-dos view off the card itself, so it is the card's and lives on the To-dos page; Full-Size
+Settings draws it as To-dos View beside the switcher whose To-dos it decides
+(`HeadingDef.referenceLabelKeys`), and the To-dos page leads back with the full-size line.
+
 `npm run check:i18n` reconciles `strings.ts` against the fields the schemas reference and the
 strings the page registry names, in both directions, by importing both. A new field with no
 string fails it, and so does a heading string no page names any more.
@@ -2544,10 +2734,13 @@ export function getView(config: Config): View {
 are a string literal, so no minifier looks inside one — comments there used to ship to every
 user, and half the stylesheet was comment. That is fixed at build time by the
 `strip-css-comments` plugin in `rollup.config.mjs`, which removes them from both
-`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **62 KB raw** off
+`rendering/styles.ts` and `rendering/editor/styles.ts` and takes roughly **290 KB raw** off
 the eager path — nearly all of it the card, since
 `rendering/styles.ts` is where the reasoning lives and the editor's share has held at 860
-bytes across every rebase.
+bytes across every rebase. The indentation left around the rules does not ship either:
+`collapse-css-whitespace` runs next and takes about 28 KB raw more off the card. It runs in
+both arms of the measurement below, and it leaves comments as written, so the delta is the
+comments alone.
 
 🚨 **That figure is deliberately approximate, and writing an exact one here is a mistake the
 same author has now made three times, in one session.** It moves with every comment anyone
@@ -2585,14 +2778,14 @@ nowhere near the backtick. Write property names bare in CSS comments.
 ## Reference
 
 - [`docs/architecture.md`](./docs/architecture.md) — the overview: module map, the view
-  split, the two-bundle build and a task map into the four pages beside it,
+  split, the three-bundle build and a task map into the four pages beside it,
   [`architecture-data.md`](./docs/architecture-data.md) (loading and caching),
   [`architecture-rendering.md`](./docs/architecture-rendering.md) (rendering and views),
   [`architecture-interaction.md`](./docs/architecture-interaction.md) (gestures, actions and
   event writes) and [`architecture-toolbar.md`](./docs/architecture-toolbar.md) (toolbar and
   navigation). Read before making structural changes. The overview's _Four Views, One
   Agenda_ and _One Card, Its Editor & Its Languages_ sections are the current description of the view split
-  and the two-bundle build.
+  and the three-bundle build.
 - [`docs/features/column-view.md`](./docs/features/column-view.md) — what column view does,
   which options it overrides per view, and which it deliberately ignores. Read before
   touching the rendering pipeline, the view dispatch, or any view-dependent config key.
@@ -2816,15 +3009,17 @@ different artifacts.
   sweep at all — it is costing a proposed change.** A green result invites the suspicion this
   rule is built on; a small non-zero result invites confidence, because it reads as a complete
   measurement of a cheap change. Pricing a candidate fix to `resolveViewOption` gave **2 of
-  4,354** failing, which was reported as the whole blast radius. `resolveEffectiveConfig` is a
-  second, independent implementation of the same rule — it seeds `{ ...block.defaultOverrides }`
-  and returns `{ ...config, ...applied }`, so the view defaults spread _last_ and win by a
+  4,354** failing, which was reported as the whole blast radius. `resolveEffectiveConfig` was a
+  second, independent implementation of the same rule — it seeded `{ ...block.defaultOverrides }`
+  and returned `{ ...config, ...applied }`, so the view defaults spread _last_ and won by a
   different mechanism, with no `??` to grep for — and it is the one the card itself calls.
   Patching both gave **25 across 7 files**, adding the rendered-DOM suite the single-site figure
   had missed entirely. So the first number was not merely 12× low; it was the wrong _kind_ of
   answer, describing a resolver nicety where the change alters what users see. **Before quoting
   a cost, ask whether the behavior you edited is implemented once** — a rule expressed both
-  per-key and in bulk is two sites, and the bulk one is usually the one production takes.
+  per-key and in bulk is two sites, and the bulk one is usually the one production takes. That
+  pair is one site now (`resolveViewOption` reads `resolveEffectiveConfig`); the question is not
+  about that pair.
 
 - **"Already fixed at the tip" does not establish that a report was stale.** A triage run
   against a tip that has already absorbed the report cannot detect the report: it reports

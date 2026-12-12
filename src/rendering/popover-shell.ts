@@ -12,7 +12,7 @@
  * and close, and the cells their content is drawn in. What each holds is its own.
  */
 
-import { LitElement, PropertyValues, TemplateResult, css, html, nothing } from 'lit';
+import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
 import * as Types from '../config/types';
@@ -64,6 +64,13 @@ const EAR_INSET = 32;
 export const LEAVE_MS = 180;
 export const LEAVE_SCALE = 0.15;
 export const LEAVE_SHRINK = 'cubic-bezier(0.37, 0, 0.63, 1)';
+
+/** The anchored popover and full-size overlay share their entrance. */
+export const GROW_FROM = 0.1;
+export const GROW_MS = 230;
+export const GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+export const FADE_IN_MS = 180;
+export const FADE_IN_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
 
 /**
  * How a sheet is dragged down to close it: how far a finger moves before it is a drag and not a
@@ -267,13 +274,15 @@ export function placeBeside(
 ): Placement {
   const { width, height } = viewport;
   const centerY = (rect.top + rect.bottom) / 2;
+  // A side is taken only where the whole panel is on screen there, whichever side the box is.
+  const fits = (at: number) => at >= MARGIN && at + panelWidth <= width - MARGIN;
   let side: 'left' | 'right' | undefined = 'left';
   let left = rect.right + GAP;
-  if (left + panelWidth > width - MARGIN) {
+  if (!fits(left)) {
     side = 'right';
     left = rect.left - GAP - panelWidth;
   }
-  if (left < MARGIN) {
+  if (!fits(left)) {
     side = undefined;
     left = Math.max(MARGIN, (width - panelWidth) / 2);
   }
@@ -343,12 +352,12 @@ export function placeBelow(
 }
 
 /**
- * Where a panel goes for the press that opened it. A press on an event comes with what can be
- * seen of the event, and the panel opens beside it, as macOS opens one beside an event: the edge
- * of its box, or the end of its text where it draws no box (`eventBox`). A press with no event
- * under it, on a day or an empty slot, comes with its point alone, and the panel opens right
- * there. A toolbar button asks for the panel below it instead. Without a press, the panel is
- * centered on the screen.
+ * Where a panel goes for the press that opened it. A press on an event or a to-do comes with its
+ * row's box, and the panel opens beside it, as macOS opens one beside an event (`detailsBox`): the
+ * whole row, or in List the end of its words where it draws no box, and beside its words where no
+ * side of the row has room. A press with no row under it, on a day or an empty slot, comes with its
+ * point alone, and the panel opens right there. A toolbar button asks for the panel below it
+ * instead. Without a press, the panel is centered on the screen.
  *
  * @param anchor - Where the press was, if anywhere
  * @param panelHeight - The panel's height
@@ -374,9 +383,12 @@ export function placeAt(
     top: anchor.y,
     bottom: anchor.y,
   };
-  return anchor.below
-    ? placeBelow(rect, panelHeight, viewport, panelWidth)
-    : placeBeside(rect, panelHeight, viewport, panelWidth);
+  if (anchor.below) return placeBelow(rect, panelHeight, viewport, panelWidth);
+  const beside = placeBeside(rect, panelHeight, viewport, panelWidth);
+  // A row too wide for anything beside it: beside its words, which leave room on their right.
+  return !beside.arrow && anchor.words
+    ? placeBeside(anchor.words, panelHeight, viewport, panelWidth)
+    : beside;
 }
 
 //-----------------------------------------------------------------------------
@@ -476,20 +488,20 @@ export const shellStyles = css`
      where the system asks for less. */
   dialog.popover[open][data-placed] > .panel {
     animation:
-      pop-grow 230ms cubic-bezier(0.33, 1, 0.68, 1),
-      pop-fade 180ms cubic-bezier(0, 0, 0.58, 1);
+      pop-grow ${GROW_MS}ms ${unsafeCSS(GROW_EASING)},
+      pop-fade ${FADE_IN_MS}ms ${unsafeCSS(FADE_IN_EASING)};
   }
   dialog.popover[open][data-placed] > .arrow {
     animation:
-      pop-grow 230ms cubic-bezier(0.33, 1, 0.68, 1),
-      pop-fade 180ms cubic-bezier(0, 0, 0.58, 1);
+      pop-grow ${GROW_MS}ms ${unsafeCSS(GROW_EASING)},
+      pop-fade ${FADE_IN_MS}ms ${unsafeCSS(FADE_IN_EASING)};
   }
   dialog.sheet[open][data-placed] > .panel {
     animation: sheet-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
   }
   @keyframes pop-grow {
     from {
-      transform: scale(0.1);
+      transform: scale(${GROW_FROM});
     }
   }
   @keyframes pop-fade {
@@ -513,6 +525,31 @@ export const shellStyles = css`
   dialog.sheet::backdrop {
     background: rgba(0, 0, 0, 0.25);
   }
+  /* The glass's palette. Its grays and its red are a system sheet's; its accent is the theme's
+     primary, and it answers the pointer as the card does (backlog item 558): a cell under the
+     pointer deepens in the theme's text color, a button lays the accent's wash over its own fill,
+     at the card's 8% and 16%. Without color-mix() the washes are a neutral gray at those strengths.
+
+     The accent is drawn three ways. --accent fills: Save, a chosen weekday, the spinner. Text on
+     that fill is --accent-on, black or white, whichever holds more contrast, so it holds 4.5:1 on
+     any primary; --accent-away is the other, which a filled button's hover and press lay over it,
+     away from its text. Where contrast-color() is unknown the same choice is worked out from the
+     primary's luminance, and where relative colors are unknown too it is white, as it always was.
+     --accent-ink is the accent as text or as a ring on the glass, links and Done and every focus
+     ring: the primary, darkened in a light panel and lightened in a dark one only as far as it
+     must be to hold 4.5:1 on the glass and its cells (oklch lightness at most 0.48; at least 0.76,
+     with its chroma kept to 0.16, since a vivid red lifted that far is still too dark once it is
+     brought into gamut). Where relative colors are unknown it is mixed toward black, half and half,
+     or toward white, with a quarter of the accent, which holds 4.5:1 for every primary, black too;
+     where color-mix() is unknown too, it is the panel's own text color.
+
+     Its grays are two: --dim for marks, the grabber and an icon, and --dim-text for words that
+     step back, a field's label, a prompt in an empty field, a tag. --dim stood for both, and a
+     word in it read 2.5:1 on a light panel's field and 3.4:1 on a dark one. --dim-text holds 4.5:1
+     on a field and on the glass, blurred or not: on a light panel over any page, on a dark one over
+     the default dark dashboard and anything up to a mid-gray behind it; and in an empty field of
+     its own fill in a cell under the pointer, a blank due date's, over the default dashboards. It
+     stays a step below the panel's text. */
   .light {
     --pop-bg: rgba(246, 246, 246, 0.82);
     --pop-edge: rgba(0, 0, 0, 0.12);
@@ -521,8 +558,10 @@ export const shellStyles = css`
     --cell-hover: rgba(0, 0, 0, 0.07);
     --text: rgba(0, 0, 0, 0.86);
     --dim: rgba(0, 0, 0, 0.36);
+    --dim-text: rgba(0, 0, 0, 0.62);
     --button: rgba(0, 0, 0, 0.07);
-    --accent: #007aff;
+    --accent: var(--primary-color, #03a9f4);
+    --accent-ink: rgba(0, 0, 0, 0.86);
     --danger: #ff3b30;
     color-scheme: light;
   }
@@ -534,26 +573,80 @@ export const shellStyles = css`
     --cell-hover: rgba(255, 255, 255, 0.11);
     --text: rgba(255, 255, 255, 0.92);
     --dim: rgba(255, 255, 255, 0.42);
+    --dim-text: rgba(255, 255, 255, 0.74);
     --button: rgba(255, 255, 255, 0.13);
-    --accent: #0a84ff;
+    --accent: var(--primary-color, #03a9f4);
+    --accent-ink: rgba(255, 255, 255, 0.92);
     --danger: #ff453a;
     color-scheme: dark;
   }
-  /* A press washes a control in the accent at the card's 16%, over its own fill, as a press on an
-     event does on the card; one filled with the accent takes black instead, away from its white
-     words, and a destructive one its own red. Without color-mix() the washes are a neutral gray
-     at the same strength. */
+  /* A to-do's controls drawn in a popover ring in the popover's own ink, as its buttons do; the
+     card's focus ring color is not set here (backlog item 732). */
   .light,
   .dark {
+    --calendar-card-focus-ring-color: var(--accent-ink);
+    --hover-wash: rgba(128, 128, 128, 0.08);
     --press-wash: rgba(128, 128, 128, 0.16);
+    --accent-on: #fff;
+    --accent-away: #000;
+    --accent-hover: rgba(0, 0, 0, 0.08);
     --accent-press: rgba(0, 0, 0, 0.16);
+    --danger-hover: rgba(128, 128, 128, 0.08);
     --danger-press: rgba(128, 128, 128, 0.16);
   }
   @supports (color: color-mix(in oklab, red, blue)) {
+    .light {
+      --cell-hover: color-mix(in srgb, var(--primary-text-color, #000) 7%, transparent);
+      --accent-ink: color-mix(in oklab, var(--accent) 50%, #000);
+    }
+    .dark {
+      --cell-hover: color-mix(in srgb, var(--primary-text-color, #fff) 11%, transparent);
+      --accent-ink: color-mix(in oklab, var(--accent) 25%, #fff);
+    }
     .light,
     .dark {
+      --hover-wash: color-mix(in srgb, var(--accent) 8%, transparent);
       --press-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+      --accent-hover: color-mix(in srgb, var(--accent-away) 8%, transparent);
+      --accent-press: color-mix(in srgb, var(--accent-away) 16%, transparent);
+      --danger-hover: color-mix(in srgb, var(--danger) 8%, transparent);
       --danger-press: color-mix(in srgb, var(--danger) 16%, transparent);
+    }
+  }
+  /* Every relative color here sits behind content-visibility and round() as the card's do: the
+     accent is the theme's, which may be a color-mix(), and Safari 16.4 to 17.6 and Chrome 119 to
+     124 fail on a relative color whose origin is one (#731, #742). They take the mix above. */
+  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .light {
+      --accent-ink: oklch(from var(--accent) min(l, 0.48) c h);
+    }
+    .dark {
+      --accent-ink: oklch(from var(--accent) max(l, 0.76) min(c, 0.16) h);
+    }
+  }
+  /* In XYZ, y is the relative luminance WCAG 2 reads, and 0.179 is where black and white hold the
+     same contrast: below it the text is white, written in XYZ as D65's white, above it black. */
+  @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+    (width: round(1px, 1px)) {
+    .light,
+    .dark {
+      --accent-on: color(
+        from var(--accent) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+          clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+      );
+      --accent-away: color(
+        from var(--accent) xyz-d65 calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+          calc(1 - clamp(0, (0.179 - y) * 100000, 1))
+          calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+      );
+    }
+  }
+  @supports (color: contrast-color(red)) {
+    .light,
+    .dark {
+      --accent-on: contrast-color(var(--accent));
+      --accent-away: contrast-color(var(--accent-on));
     }
   }
   .panel {
@@ -757,34 +850,27 @@ export const cellStyles = css`
   button.cell {
     cursor: pointer;
   }
-  .cell:hover {
-    background: var(--cell-hover);
+  /* Under a real pointer only, so a tap's hover does not stay on a touch screen. */
+  @media (hover: hover) {
+    .cell:hover {
+      background: var(--cell-hover);
+    }
   }
   /* A cell that is a button answers a press as a button does, the wash over its own fill. */
   button.cell:active {
     background-image: linear-gradient(var(--press-wash), var(--press-wash));
   }
+  /* The ring is the accent as ink, which holds 3:1 on the glass and on a cell with any primary;
+     the accent itself, a third of the way into the glass as it was, fell under it with the
+     theme's (backlog item 558). */
   .cell:focus-visible,
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline: 2px solid var(--accent-ink);
     outline-offset: 0;
-  }
-  /* Where color-mix() is unknown (Safari before 16.2) the ring above is invalid once its var()
-     is substituted, and an invalid outline is no outline at all, so the keyboard would lose its
-     place. A thinner ring in the solid accent stands in, about as heavy as the softer one. */
-  @supports not (color: color-mix(in srgb, red, blue)) {
-    .cell:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible,
-    button:focus-visible,
-    a:focus-visible {
-      outline: 2px solid var(--accent);
-    }
   }
   input.cell,
   textarea.cell {
@@ -882,9 +968,11 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
  * under it. A one-line field takes everything but Page Up and Page Down, which Chromium and
  * WebKit scroll the page under, and Home and End only while they can move its caret: macOS moves
  * no caret with them, and the page scrolls instead, so with the caret already at that end of the
- * field, as typing leaves it, they are stopped everywhere. A button, a switch and the like take
- * Space; a link takes nothing, and Space scrolls the page from one. A date, a time, a number, a
- * choice or text of several lines takes them all.
+ * field, as typing leaves it, they are stopped everywhere. A field of several lines that grows
+ * with its words rather than scrolling, as the popovers' titles do, has nothing of its own to
+ * scroll, so the page scrolled under it just the same; it is taken as a one-line field. A button,
+ * a switch and the like take Space; a link takes nothing, and Space scrolls the page from one. A
+ * date, a time, a number, a choice or text that scrolls takes them all.
  *
  * @param target - Where the key was pressed
  * @param key - The key
@@ -893,15 +981,13 @@ const PRESSED_ROLES = /^(?:button|checkbox|switch|radio|tab|option|menuitem(?:ch
 function controlTakes(target: EventTarget | undefined, key: string): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  if (target instanceof HTMLSelectElement) return true;
+  if (target instanceof HTMLTextAreaElement) {
+    return target.scrollHeight > target.clientHeight || lineTakes(target, key);
+  }
   if (target instanceof HTMLInputElement) {
     const type = target.type.toLowerCase();
-    if (LINE_FIELDS.has(type)) {
-      if (key === 'PageDown' || key === 'PageUp') return false;
-      if (key !== 'Home' && key !== 'End') return true;
-      const end = key === 'Home' ? 0 : target.value.length;
-      return !(target.selectionStart === end && target.selectionEnd === end);
-    }
+    if (LINE_FIELDS.has(type)) return lineTakes(target, key);
     if (PRESSED_FIELDS.has(type)) return key === ' ';
     return true;
   }
@@ -914,11 +1000,26 @@ function controlTakes(target: EventTarget | undefined, key: string): boolean {
 }
 
 /**
+ * Whether a one-line field, or a growing one with nothing to scroll, takes a key
+ * (`controlTakes`): all but Page Up and Page Down, and Home and End while they can move its caret.
+ *
+ * @param field - The field
+ * @param key - The key
+ * @returns True to leave the key to the field
+ */
+function lineTakes(field: HTMLInputElement | HTMLTextAreaElement, key: string): boolean {
+  if (key === 'PageDown' || key === 'PageUp') return false;
+  if (key !== 'Home' && key !== 'End') return true;
+  const end = key === 'Home' ? 0 : field.value.length;
+  return !(field.selectionStart === end && field.selectionEnd === end);
+}
+
+/**
  * The element focus is on, through every shadow root, or null for none.
  *
  * @returns The element
  */
-function deepActiveElement(): Element | null {
+export function deepActiveElement(): Element | null {
   let active = document.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
@@ -1402,7 +1503,17 @@ export abstract class PopoverShell extends LitElement {
     this.renderRoot?.addEventListener('focusout', this._onFocusMove);
   }
 
-  private readonly _onRoomChange = (): void => this._keepInView();
+  private readonly _onRoomChange = (): void => {
+    this._fitContent();
+    this._keepInView();
+  };
+
+  /**
+   * Sizes what the panel draws to the width it now has, before the panel is kept in view: a
+   * field a browser cannot size to its text grows or shrinks as its lines rewrap. Called as the
+   * panel or the screen changes size, which the panel's width follows. Nothing here.
+   */
+  protected _fitContent(): void {}
 
   /**
    * A field taking or losing the focus changes whether the visual viewport is read

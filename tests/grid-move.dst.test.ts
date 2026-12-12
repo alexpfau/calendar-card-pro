@@ -1,17 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import type { Hass, WebSocketMessage } from '../src/config/types';
 import * as GridMove from '../src/interaction/grid-move';
 import { getTranslations } from '../src/translations/localize';
+import '../src/calendar-card-pro';
 
 /**
  * An event a drag moves in a grid, on the days the clocks change (`grid-move.ts`).
  *
- * Runs under every DST project (Berlin, Sydney, New York). A drag moves an event to a day by
+ * Runs under the four general DST projects. A drag moves an event to a day by
  * calendar days and to a time by wall-clock quarter hours, and keeps its length in time. The
  * obvious "simplification", moving by the pointer's distance in milliseconds, lands the event an
  * hour off from wherever a change lies between where it was and where it went. The oracle is
  * `Intl.DateTimeFormat` in the zone under test, not the `Date` getters the code is built from.
- * No zone is uniquely required: each has two days the clocks change, and any of the three
+ * No zone is uniquely required: each has two days the clocks change, and any of the four
  * catches either mistake.
  */
 
@@ -51,6 +53,17 @@ function changeDays(): number[] {
 
 const HOUR = 3_600_000;
 
+function shortDay(): Date {
+  const short = changeDays().find((time) => {
+    const day = new Date(time);
+    return (
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() - time === 23 * HOUR
+    );
+  });
+  if (short === undefined) throw new Error(`No 23-hour day found in ${ZONE}`);
+  return new Date(short);
+}
+
 describe(`a moved event on the days the clocks change, in ${ZONE}`, () => {
   it('runs in a zone with DST', () => {
     expect(new Date(2026, 0, 15).getTimezoneOffset()).not.toBe(
@@ -73,6 +86,8 @@ describe(`a moved event on the days the clocks change, in ${ZONE}`, () => {
         { timestamp: before.getTime(), minute: 630 },
         { timestamp: after.getTime(), minute: 630 },
       );
+      expect(moved).toBeDefined();
+      if (!moved) continue;
       expect(wallClock(moved.start)).toBe(`${wallClock(after).slice(0, 10)} 10:00`);
       expect(moved.end.getTime() - moved.start.getTime()).toBe(HOUR);
     }
@@ -90,9 +105,116 @@ describe(`a moved event on the days the clocks change, in ${ZONE}`, () => {
         { timestamp: midnight, minute: 500 },
         { timestamp: midnight, minute: 680 },
       );
+      expect(moved).toBeDefined();
+      if (!moved) continue;
       expect(wallClock(moved.start)).toBe(`${day} 11:00`);
       expect(moved.end.getTime() - moved.start.getTime()).toBe(2 * HOUR);
     }
+  });
+
+  it('refuses a 24-hour event on the short day but accepts an exact fit', () => {
+    const spring = shortDay();
+    const previous = new Date(spring.getFullYear(), spring.getMonth(), spring.getDate() - 1);
+    const start = new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() - 1);
+    const grab = { timestamp: start.getTime(), minute: 0 };
+    const destination = { timestamp: spring.getTime(), minute: 0 };
+    const move = (hours: number) =>
+      GridMove.movedTimes(
+        { allDay: false, start, end: new Date(start.getTime() + hours * HOUR) },
+        grab,
+        destination,
+      );
+    expect(move(24)).toBeUndefined();
+    expect(move(23)).toEqual({
+      allDay: false,
+      start: spring,
+      end: new Date(spring.getFullYear(), spring.getMonth(), spring.getDate() + 1),
+    });
+  });
+
+  it('notifies without writing when a drag crosses a valid slot and drops on the short day', async () => {
+    const spring = shortDay();
+    const date = (days: number, hour = 0) =>
+      new Date(spring.getFullYear(), spring.getMonth(), spring.getDate() + days, hour);
+    vi.useFakeTimers();
+    vi.setSystemTime(date(-2, 6));
+    const card = document.createElement('calendar-card-pro-dev') as HTMLElement & {
+      setConfig(config: Record<string, unknown>): void;
+      hass: Hass;
+    };
+    onTestFinished(() => {
+      card.remove();
+      localStorage.clear();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    const entity = 'calendar.anna';
+    const callWS = vi.fn(async (message: WebSocketMessage): Promise<never> => {
+      throw new Error(`Unexpected WebSocket call: ${message.type}`);
+    });
+    const notices: string[] = [];
+    card.addEventListener('hass-notification', (event) =>
+      notices.push((event as CustomEvent<{ message: string }>).detail.message),
+    );
+    card.setConfig({ entities: [entity], view: 'grid', days_to_show: 3, show_empty_days: true });
+    card.hass = {
+      states: {
+        [entity]: { entity_id: entity, state: 'off', attributes: { supported_features: 7 } },
+      },
+      locale: { language: 'en', time_format: '24' },
+      callService: vi.fn(),
+      callWS,
+      callApi: async () => [
+        {
+          uid: 'uid-day-shift',
+          summary: 'Day shift',
+          start: { dateTime: date(-2).toISOString() },
+          end: { dateTime: date(-1).toISOString() },
+        },
+      ],
+      localize: (key: string) =>
+        key === 'ui.components.calendar.event.invalid_duration' ? 'Invalid event duration' : '',
+    };
+    document.body.append(card);
+    const root = card.shadowRoot!;
+    const origin = () => root.querySelector('.grid-day-body .grid-event');
+    await vi.waitFor(() => expect(origin()?.textContent).toContain('Day shift'));
+    const days = [...root.querySelectorAll('.grid-day-body')];
+    expect(days).toHaveLength(3);
+    const left = (column: number) => 50 + column * 100;
+    days.forEach((day, column) => {
+      vi.spyOn(day, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(left(column), 80, 100, 900),
+      );
+    });
+    const block = origin()!;
+    const pointer = (type: string, column: number) =>
+      block.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: 'mouse',
+          clientX: left(column) + 50,
+          clientY: 400,
+        }),
+      );
+    const lifted = () => root.querySelector('.grid-new-event');
+
+    pointer('pointerdown', 0);
+    pointer('pointermove', 1);
+    expect(lifted()?.closest('.grid-day-body')).toBe(days[1]);
+    pointer('pointermove', 2);
+    expect(lifted()?.closest('.grid-day-body')).toBe(days[1]);
+    pointer('pointerup', 2);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(callWS).not.toHaveBeenCalled();
+    expect(notices).toEqual(['Invalid event duration']);
+    expect(lifted()).toBeNull();
   });
 });
 
@@ -135,6 +257,7 @@ describe(`a moved event in the hour the clocks pass twice, in ${ZONE}`, () => {
       { timestamp: start.getTime(), minute },
       { timestamp: start.getTime(), minute: minute + by },
     );
+    if (!moved) throw new Error('The quarter-hour event should fit');
     // `Date` reads a wall-clock time the clocks pass twice as its first passing, so a move down
     // from the second passing would otherwise land three quarters of an hour earlier.
     expect(moved.start.getTime() - start.getTime()).toBe(by * 60_000);

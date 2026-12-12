@@ -332,6 +332,65 @@ describe('the field and its results', () => {
     expect(plain.querySelector('.private-lock')).toBeNull();
   });
 
+  it('draw a to-do with its list’s ring, its due and its list, a checked one dotted and dimmed', async () => {
+    const todo = (
+      title: string,
+      extra: { done?: boolean; overdue?: boolean; due?: string; month?: string },
+    ): Search.SearchRow => ({
+      ...row('2026-06-20T09:00:00.000Z', title),
+      id: `todo:${title}`,
+      location: 'Chores',
+      folded: { title: Search.foldText(title, 'en'), location: { text: '' }, unmarked: '' },
+      monthKey: extra.month ?? '2026-06',
+      month: extra.month ?? 'Month 2026-06',
+      dayText: extra.due ?? '',
+      timeText: '',
+      color: 'rgb(51, 102, 204)',
+      calendar: 'Chores',
+      todo: {
+        listId: 'todo.chores',
+        key: title,
+        done: extra.done === true,
+        overdue: extra.overdue === true,
+        dated: extra.due !== undefined,
+        word: 'To-do',
+      },
+    });
+    const stub = stubSource([
+      todo('Water the plants', { overdue: true, due: 'Overdue, Wed 18' }),
+      todo('Wash the car', { month: 'No date' }),
+      todo('Wipe the table', { done: true, due: 'Jun 10', month: 'Completed' }),
+    ]);
+    const { type, options, root } = await open({}, { source: stub });
+    await type('w');
+
+    const [overdue, undated, checked] = options();
+    expect(overdue.className).toBe('cell group result todo overdue');
+    expect(overdue.getAttribute('style')).toBe('--event-color:rgb(51, 102, 204)');
+    expect(overdue.getAttribute('aria-label')).toBe(
+      'Water the plants, To-do, Overdue, Wed 18, Chores',
+    );
+    expect(withoutComments(overdue.querySelector('.result-title')!).innerHTML).toBe(
+      '<mark>W</mark>ater the plants',
+    );
+    expect(
+      withoutComments(overdue.querySelector('.result-detail')!).innerHTML.replace(/\s+/g, ' '),
+    ).toBe('<span class="due">Overdue, Wed 18</span> · Chores');
+    expect(undated.querySelector('.result-detail')!.textContent).toBe('Chores');
+    expect(undated.getAttribute('aria-label')).toBe('Wash the car, To-do, Chores');
+    expect(checked.className).toBe('cell group result todo done');
+    expect(
+      Array.from(root.querySelectorAll('.month')).map((month) => [
+        month.className,
+        month.querySelector('.month-name')!.textContent,
+      ]),
+    ).toEqual([
+      ['month', 'Month 2026-06'],
+      ['month', 'No date'],
+      ['month past past-start', 'Completed'],
+    ]);
+  });
+
   it('start the past at a rule only where upcoming results come before it', async () => {
     const { type, root } = await open();
     await type('cleaning');
@@ -472,6 +531,35 @@ describe('a press', () => {
 
     expect(panel.pick).toHaveBeenCalledWith('Dentist cleaning@2026-06-10T09:00:00.000Z');
     expect(panel.closed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['click', 'Enter'])('closes before picking a to-do by %s', async (method) => {
+    const todo: Search.SearchRow = {
+      ...row('2026-06-20T09:00:00.000Z', 'Water the plants'),
+      id: 'todo:plants',
+      todo: {
+        listId: 'todo.chores',
+        key: 'plants',
+        done: false,
+        overdue: false,
+        dated: true,
+        word: 'To-do',
+      },
+    };
+    const stub = stubSource([todo]);
+    const panel = await open({}, { source: stub });
+    await panel.type('water');
+    if (method === 'click') panel.options()[0].click();
+    else {
+      await panel.key('ArrowDown');
+      await panel.key('Enter');
+    }
+    await panel.el.updateComplete;
+    expect(panel.pick).toHaveBeenCalledWith(todo.id);
+    expect(panel.closed).toHaveBeenCalledTimes(1);
+    expect(panel.closed.mock.invocationCallOrder[0]).toBeLessThan(
+      panel.pick.mock.invocationCallOrder[0],
+    );
   });
 
   it('empties the field from its ✕ and keeps focus there, where Close is the button beside it', async () => {

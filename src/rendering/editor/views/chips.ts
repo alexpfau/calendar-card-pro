@@ -113,7 +113,15 @@ export interface QualifierChoice {
    * choice stays focusable, `aria-disabled`, and a click leaves it as it is.
    */
   readonly kept?: string;
+  /** Whether a rule sets it apart from the choices before it, as To-dos after the layouts. */
+  readonly divided?: boolean;
 }
+
+/**
+ * The rule before a choice set apart, inline so that a card without to-do lists, which draws no
+ * such choice, adopts the very stylesheet it did before them (`tests/todo-zero-impact.test.ts`).
+ */
+const DIVIDED = 'border-inline-start: 1px solid var(--divider-color); padding-inline-start: 16px';
 
 /** A qualifier line: what a pressed control offers or shows, under the chips. */
 export interface QualifierModel {
@@ -161,7 +169,10 @@ export function qualifier(model: QualifierModel): TemplateResult {
     <div class="qualifier-choices">
       ${model.choices.map(
         (choice) =>
-          html`<label class="qualifier-choice${choice.kept === undefined ? '' : ' kept'}">
+          html`<label
+            class="qualifier-choice${choice.kept === undefined ? '' : ' kept'}"
+            style=${choice.divided ? DIVIDED : nothing}
+          >
             <input
               type=${model.kind}
               name=${`qualifier-${name}`}

@@ -13,10 +13,17 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import {
+  type DayBoundary,
+  type DaySeparator,
+  computeDayBoundaries,
+  resolveSeparator,
+} from './day-separators';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
+import { type EventRun, todoLeaves } from './todo-seam';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -25,89 +32,18 @@ import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 
 //-----------------------------------------------------------------------------
-// DAY BOUNDARIES
-//-----------------------------------------------------------------------------
-
-/**
- * Where each day sits relative to the one before it.
- */
-interface DayBoundary {
-  isNewWeek: boolean;
-
-  isNewMonth: boolean;
-}
-
-/**
- * Classify every day in a run by the boundaries it opens.
- *
- * Week boundaries compare week numbers, not weekday indices, so missing days under
- * `show_empty_days: false` do not hide the boundary.
- *
- * @param days - Days to classify, already grouped and in ascending date order
- * @returns One entry per day, index-aligned with the input
- */
-function computeDayBoundaries(days: Types.EventsByDay[]): DayBoundary[] {
-  return days.map((day, index) => {
-    const prevDay = index > 0 ? days[index - 1] : undefined;
-
-    return {
-      isNewWeek: !prevDay || day.weekNumber !== prevDay.weekNumber,
-      isNewMonth: Boolean(prevDay && day.monthNumber !== prevDay.monthNumber),
-    };
-  });
-}
-
-//-----------------------------------------------------------------------------
 // SEPARATORS
 //-----------------------------------------------------------------------------
 
-type SeparatorKind = 'day' | 'week' | 'month';
-
-interface ColumnSeparator {
-  kind: SeparatorKind;
-  width: string;
-  color: string;
-  /** The pill's number color, for a week separator that takes the pill's background. */
-  ink?: string;
-}
-
 /**
- * Decide which rule, if any, belongs in the gutter to the inline-start of a column.
+ * The widest line a lane's start can stand beside, as a CSS length (`ViewConfig.columnRuleWidths`).
  *
- * Precedence is month, then week, then day, matching list view. Each family is gated
- * on its own width: week-number pills live inside columns, while rules live between
- * columns, so there is no list-view-style collision to suppress.
- *
- * @param boundary - What this column opens relative to the one before it
  * @param config - Card configuration, already resolved for the column view
- * @param lanes - Whether the grid draws a row per lane, which rules its days where the card does
- *   not ({@link ViewConfig.daySeparatorRule})
- * @returns The rule to draw, or null when this gutter carries none
+ * @returns The length
  */
-function resolveSeparator(
-  boundary: DayBoundary,
-  config: Types.Config,
-  lanes = false,
-): ColumnSeparator | null {
-  if (boundary.isNewMonth && !ViewConfig.isZeroLength(config.month_separator_width)) {
-    return {
-      kind: 'month',
-      width: config.month_separator_width,
-      color: config.month_separator_color,
-    };
-  }
-
-  if (boundary.isNewWeek && !ViewConfig.isZeroLength(config.week_separator_width)) {
-    return {
-      kind: 'week',
-      width: config.week_separator_width,
-      color: Leaves.weekSeparatorColor(config),
-      ink: Leaves.weekSeparatorInk(config),
-    };
-  }
-
-  const day = ViewConfig.daySeparatorRule(config, lanes);
-  return day ? { kind: 'day', ...day } : null;
+function columnRuleWidth(config: Types.Config): string {
+  const widths = [...new Set(ViewConfig.columnRuleWidths(config))];
+  return widths.length === 1 ? widths[0] : `max(${widths.join(', ')})`;
 }
 
 /**
@@ -132,8 +68,8 @@ function resolveSeparator(
  * @param lanes - Whether the grid draws a row per lane
  * @returns Rendered separator
  */
-function renderColumnSeparator(
-  separator: ColumnSeparator,
+function renderDaySeparator(
+  separator: DaySeparator,
   columnIndex: number,
   gap: string,
   lanes = false,
@@ -173,6 +109,8 @@ function renderColumnSeparator(
  * @param countdownRepeated - Whether the countdown repeats the one above it and is left out
  * @param laneLabel - In a lane, the label its header shows alone, and how, which the event
  *   leaves out where it would draw the same
+ * @param rows - The day's rows, its to-dos' included where it holds any
+ * @param run - Where it starts or ends a run of events inside a day holding to-dos
  * @returns Rendered event
  */
 function renderColumnEvent(
@@ -187,6 +125,8 @@ function renderColumnEvent(
   dayLabelId?: string,
   countdownRepeated = false,
   laneLabel?: LaneRender.LaneOfEvent['label'],
+  rows = day.events.length,
+  run?: EventRun,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = Presentation.withoutLaneLabel(
@@ -198,13 +138,15 @@ function renderColumnEvent(
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
 
   const isFirst = index === 0;
-  const isLast = index === day.events.length - 1;
+  const isLast = index === rows - 1;
 
   const eventClasses = {
     event: true,
     'event-first': isFirst,
     'event-middle': !isFirst && !isLast,
     'event-last': isLast,
+    'event-run-start': run?.start === true,
+    'event-run-end': run?.end === true,
     'past-event': presentation.isPastEvent,
     'event-interactive': tap !== undefined,
     'event-now': presentation.isNow,
@@ -233,6 +175,7 @@ function renderColumnEvent(
         weatherPlacement: 'row',
         progressPlacement: 'row',
         countdownPlacement: 'text',
+        keepCountdownTogether: true,
         hass,
         links: Presentation.rowLinksOn(config),
         timePosition: Helpers.resolveTimePosition(config.time_position),
@@ -276,6 +219,8 @@ function renderColumnLaneCells(
   const eventsClass = ViewConfig.hasEventGap(config)
     ? 'column-events with-event-gap'
     : 'column-events';
+  const keys = heads.map((head) => head.key);
+  const leaves = todoLeaves(day.todos);
 
   // Each lane's cell is placed outright, in its lane's row, so the notice laid down the lanes
   // over the empty cells cannot move one out of its place.
@@ -287,8 +232,26 @@ function renderColumnLaneCells(
     const repeated = Presentation.repeatedCountdowns(laneDay.events, config, language);
     const ofEvent = lane ? LaneRender.laneOfEvent(lane.head, lane.index) : undefined;
     const describedBy = [dayLabelId, ofEvent?.id].filter(Boolean).join(' ') || undefined;
-    // A lane's cell holding events is a group named by its header, as a list's is.
-    const grouped = ofEvent !== undefined && events.length > 0;
+    // The to-dos of the lists drawn in this lane, among its events (spec §5).
+    const todos = lane && leaves?.inLane(day.todos, lane.head.key, keys) ? leaves : undefined;
+    // A lane's cell holding events or to-dos is a group named by its header, as a list's is.
+    const grouped = ofEvent !== undefined && (events.length > 0 || todos !== undefined);
+    const event = (index: number, at = index, rows?: number, run?: EventRun) =>
+      renderColumnEvent(
+        laneDay.events[index],
+        laneDay,
+        at,
+        config,
+        language,
+        weatherForecasts,
+        hass,
+        eventsTappable,
+        describedBy,
+        repeated.has(index),
+        ofEvent?.label,
+        rows,
+        run,
+      );
     return html`<div
       class=${lane ? 'lane-cell' : 'lane-cell lane-across'}
       data-lane=${lane?.head.key ?? nothing}
@@ -298,24 +261,22 @@ function renderColumnLaneCells(
       .calendarCardDaySlot=${lane ? Activation.daySlot(day.timestamp, lane.head.key) : undefined}
     >
       <div class=${eventsClass}>
-        ${repeat(
-          laneDay.events,
-          (event, index) => `${event._entityId}-${event.summary}-${index}`,
-          (event, index) =>
-            renderColumnEvent(
-              event,
-              laneDay,
-              index,
-              config,
-              language,
-              weatherForecasts,
-              hass,
-              eventsTappable,
-              describedBy,
-              repeated.has(index),
-              ofEvent?.label,
-            ),
-        )}
+        ${
+          todos && lane
+            ? todos.rows('column', day.todos, {
+                events,
+                scaled: TextScale.scalerFor(config),
+                event,
+                lane: lane.head.key,
+                lanes: keys,
+                laneLabel: ofEvent?.label,
+              })
+            : repeat(
+                laneDay.events,
+                (each, index) => `${each._entityId}-${each.summary}-${index}`,
+                (_each, index) => event(index),
+              )
+        }
       </div>
     </div>`;
   };
@@ -367,6 +328,7 @@ function renderDayColumn(
     ? null
     : { width: separatorWidth, color: separatorColor };
   const repeatedCountdowns = Presentation.repeatedCountdowns(day.events, config, language);
+  const leaves = todoLeaves(day.todos);
   // With lanes the day's events box gives its place in the day's column to a cell per lane
   // (display: contents), each in that lane's row; without, it is the stack of events it always was.
   const lanes = heads.length > 0;
@@ -402,6 +364,7 @@ function renderDayColumn(
         hass,
         dayLabelId,
         dayAdd && { label: dayAdd.label, timestamp: day.timestamp },
+        leaves?.dated(day.todos) ?? nothing,
       )}
       <div class=${eventsClass}>
         ${
@@ -416,23 +379,44 @@ function renderDayColumn(
                 eventsTappable,
                 dayLabelId,
               )
-            : repeat(
-                day.events,
-                (event, index) => `${event._entityId}-${event.summary}-${index}`,
-                (event, index) =>
-                  renderColumnEvent(
-                    event,
-                    day,
-                    index,
-                    config,
-                    language,
-                    weatherForecasts,
-                    hass,
-                    eventsTappable,
-                    dayLabelId,
-                    repeatedCountdowns.has(index),
-                  ),
-              )
+            : leaves
+              ? leaves.rows('column', day.todos, {
+                  events: day.events,
+                  scaled: TextScale.scalerFor(config),
+                  event: (index, at, rows, run) =>
+                    renderColumnEvent(
+                      day.events[index],
+                      day,
+                      at,
+                      config,
+                      language,
+                      weatherForecasts,
+                      hass,
+                      eventsTappable,
+                      dayLabelId,
+                      repeatedCountdowns.has(index),
+                      undefined,
+                      rows,
+                      run,
+                    ),
+                })
+              : repeat(
+                  day.events,
+                  (event, index) => `${event._entityId}-${event.summary}-${index}`,
+                  (event, index) =>
+                    renderColumnEvent(
+                      event,
+                      day,
+                      index,
+                      config,
+                      language,
+                      weatherForecasts,
+                      hass,
+                      eventsTappable,
+                      dayLabelId,
+                      repeatedCountdowns.has(index),
+                    ),
+                )
         }
       </div>
     </div>
@@ -497,7 +481,9 @@ function buildWeekRows(
  * Render grouped events as side-by-side day columns.
  *
  * Tracks use `minmax(0, 1fr)` so long titles wrap instead of forcing the grid wider
- * than the card. Every item is placed explicitly because auto-placement would move
+ * than the card, except while the card holds its days below `min_day_width` under `cramp`:
+ * each then keeps that width and the events area scrolls sideways (`days-scroll` on the card,
+ * backlog item 663). Every item is placed explicitly because auto-placement would move
  * day columns when separator overlays claim the same grid row.
  *
  * @param days - Days to render, already grouped and sorted
@@ -510,6 +496,8 @@ function buildWeekRows(
  *   on a day adds nothing
  * @param heads - The lanes drawn (`lanes`): a track at the start naming each, and a row per lane
  *   across the days; none for the plain columns
+ * @param scrollDayPx - The width each day keeps while the days scroll sideways, `0` while they
+ *   fit
  * @returns Rendered column grid
  */
 export function renderColumnGroupedEvents(
@@ -521,8 +509,25 @@ export function renderColumnGroupedEvents(
   eventsTappable = false,
   dayAdd?: Activation.DayAddButtons,
   heads: ReadonlyArray<LaneRender.LaneHead> = [],
+  scrollDayPx = 0,
 ): TemplateResult {
   const headerGap = ViewConfig.resolveColumnOption(config, 'day_header_gap');
+  const dayTrack = scrollDayPx > 0 ? `minmax(${scrollDayPx}px, 1fr)` : 'minmax(0, 1fr)';
+  // While the days scroll under the lane names, the corner over the band at the names' start,
+  // which a press on must not reach the day it covers, as a press on a name must not (backlog
+  // item 663).
+  // Drawn among the day rules, in their binding, so a card whose days fit has the DOM it had.
+  const corners =
+    scrollDayPx > 0 && heads.length > 0
+      ? (['week', 'head'] as const).map(
+          (row) =>
+            html`<span
+              class="lane-corner lane-corner-${row}"
+              aria-hidden="true"
+              .calendarCardDaySlot=${Activation.OFF_DAYS}
+            ></span>`,
+        )
+      : [];
   const gutter = ViewConfig.sanitizeGutter(config.day_spacing);
   const boundaries = computeDayBoundaries(days);
   const lanes = heads.length > 0;
@@ -534,7 +539,7 @@ export function renderColumnGroupedEvents(
     .map((boundary, index) => ({ separator: resolveSeparator(boundary, config, lanes), index }))
     .filter(({ separator, index }) => separator !== null && index > 0)
     .map(({ separator, index }) =>
-      renderColumnSeparator(separator as ColumnSeparator, index + offset, gutter, lanes),
+      renderDaySeparator(separator as DaySeparator, index + offset, gutter, lanes),
     );
 
   return html`
@@ -542,13 +547,21 @@ export function renderColumnGroupedEvents(
       class=${lanes ? 'column-grid with-lanes' : 'column-grid'}
       style=${styleMap({
         gridTemplateColumns: lanes
-          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, minmax(0, 1fr))`
-          : `repeat(${days.length}, minmax(0, 1fr))`,
+          ? `${Constants.UI.LANE_TRACK}px repeat(${days.length}, ${dayTrack})`
+          : `repeat(${days.length}, ${dayTrack})`,
         gridTemplateRows: lanes ? `auto auto repeat(${heads.length}, auto)` : undefined,
         columnGap: gutter,
         '--calendar-card-column-header-gap': headerGap,
         ...(lanes
-          ? { '--calendar-card-column-gap': gutter, ...LaneRender.laneRuleProperties(config) }
+          ? {
+              '--calendar-card-column-gap': gutter,
+              ...LaneRender.laneRuleProperties(config),
+              // The widest line a lane's start can stand beside, which the to-do stylesheet keeps
+              // a ring clear of (`ViewConfig.columnRuleWidths`).
+              ...(config._todoDays && {
+                '--todo-day-rule-width': columnRuleWidth(config),
+              }),
+            }
           : {}),
       })}
       .calendarCardDaySlot=${Activation.COLUMNS_AMONG_CHILDREN}
@@ -581,7 +594,9 @@ export function renderColumnGroupedEvents(
           heads,
         ),
       )}
-      ${separators}${heads.map((head, index) => LaneRender.renderLaneHeader(head, index, 3 + index))}
+      ${[...corners, ...separators]}${heads.map((head, index) =>
+        LaneRender.renderLaneHeader(head, index, 3 + index, Activation.OFF_DAYS),
+      )}
     </div>
   `;
 }

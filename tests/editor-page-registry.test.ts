@@ -25,15 +25,21 @@ import {
   type FamilyId,
   type HeadingDef,
   PAGES,
+  TODO_LIST_GROUPS,
+  TODO_ONLY_COPIES,
+  TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
+  isUnscopedPage,
   isWholeCard,
   keepsNoLayoutCopy,
   placementOf,
 } from '../src/rendering/editor/pages';
 import { PANELS, walkSchema } from '../src/rendering/editor/panels';
 import { buildToolbarButtonSchema } from '../src/rendering/editor/schemas/card';
+import { buildTodoListSchema } from '../src/rendering/editor/schemas/todo-list';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import { isTodoField, todosApply } from '../src/rendering/editor/todos';
 import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
 
 /** Every leaf the builders build, by id: the workspaces it is built in, and its nodes. */
@@ -84,6 +90,10 @@ const BUILT = (() => {
       for (const entry of state.config.entities ?? []) {
         walkInto(built, 'calendar', entrySchema(entry, ctx), workspace);
       }
+      // A list's page, on a card with lists (spec §18.2).
+      if (todosApply(state.config)) {
+        walkInto(built, 'todo_list', buildTodoListSchema(), workspace);
+      }
     }
     walkInto(built, 'button', buildToolbarButtonSchema(), workspace);
   }
@@ -104,6 +114,9 @@ const ENTRIES: ReadonlyArray<{
   ),
   ...ENTRY_GROUPS.flatMap((heading) =>
     heading.fields.map(([id, appearance]) => ({ id, appearance, page: 'entry', heading })),
+  ),
+  ...TODO_LIST_GROUPS.flatMap((heading) =>
+    heading.fields.map(([id, appearance]) => ({ id, appearance, page: 'todo_list', heading })),
   ),
 ];
 
@@ -221,6 +234,8 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     [
       'card:toolbar.show E',
+      // On a card with to-do lists alone: the sidebar button leads the toolbar, so its chip leads.
+      'card:toolbar.todos T',
       'card:toolbar.add_event T',
       'card:toolbar.view_switcher T',
       'card:toolbar.legend T',
@@ -391,6 +406,7 @@ const APPROVED_MAP: ReadonlyArray<
       'events:accent_color_mode A',
       'events:accent_color W',
       'events:vertical_line_width A',
+      'events:day_line_mode A SLC',
       'events:event_background_opacity A',
     ],
   ],
@@ -526,8 +542,6 @@ const APPROVED_MAP: ReadonlyArray<
       'layout:narrow_fit E CG',
       'layout:column.min_days_to_show W C',
       'layout:time_grid.min_days_to_show W G',
-      'layout:column.min_days_fallback W C',
-      'layout:time_grid.min_days_fallback W G',
       'layout:column.min_day_width A C',
       'layout:time_grid.min_day_width A G',
       'layout:min_lane_width A SLG',
@@ -604,6 +618,35 @@ const APPROVED_MAP: ReadonlyArray<
       'weather:weather.event.max_lines A LCG',
     ],
   ],
+  // Above Taps & Refresh, as the overview's Whole Card lists it (backlog item 614). On a card with
+  // to-do lists alone (spec §18.3): how the sidebar starts, its two refinements,
+  // folded until opened; then where the To-dos view is offered, folded too; then the sidebar's and
+  // the list rail's density and text (backlog item 605), every one folded; then how to-dos show
+  // on calendar days; then the lock. The first three wait on a calendar.
+  [
+    'To-dos',
+    'Sidebar',
+    '',
+    ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
+  ],
+  ['To-dos', 'To-dos View', '', ['card:todos.view_in A', 'card:todos.show_notes A']],
+  [
+    'To-dos',
+    'Text & Spacing',
+    '',
+    [
+      'card:todos.sidebar_density A',
+      'card:todos.sidebar_list_name_font_size A',
+      'card:todos.sidebar_list_name_color A',
+      'card:todos.sidebar_todo_font_size A',
+      'card:todos.sidebar_todo_color A',
+      'card:todos.sidebar_secondary_font_size A',
+      'card:todos.sidebar_secondary_color A',
+      'card:todos.sidebar_row_height A',
+    ],
+  ],
+  ['To-dos', 'In the Calendar', '', ['card:todos.show_completed E']],
+  ['To-dos', 'Changing To-dos', '', ['card:todos.allow_edit E', 'card:todos.allow_delete E']],
   [
     'Taps & Refresh',
     'Taps',
@@ -617,6 +660,7 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:open_links A SLCM',
       'actions:allow_event_edit E',
       'actions:allow_event_delete E',
+      'actions:minute_step A',
     ],
   ],
   [
@@ -637,6 +681,7 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     [
       'actions:overlay.toolbar.show E',
+      'actions:overlay.toolbar.todos T',
       'actions:overlay.toolbar.add_event T',
       'actions:overlay.toolbar.view_switcher T',
       'actions:overlay.toolbar.legend T',
@@ -715,12 +760,36 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:show_weather A LCGM',
     ],
   ],
+  // A list's page (spec §18.2): who the list is first, whom it belongs to, a calendar it follows or
+  // a lane of its own, with the one its choice calls for (backlog item 504), its label as a
+  // calendar's page offers one (backlog item 481), then where it appears: on calendar days. What
+  // This List Can Do draws facts and no field, so it holds no row here.
+  [
+    'To-do List',
+    'Name & Look',
+    '',
+    [
+      'todo_list:name E',
+      'todo_list:lane_mode E',
+      'todo_list:link_calendar W',
+      'todo_list:lane W',
+      'todo_list:color E',
+      'todo_list:label_type E',
+      'todo_list:label_icon_source W',
+      'todo_list:label_image_source W',
+      'todo_list:label W',
+      'todo_list:label_icon_color A',
+    ],
+  ],
+  ['To-do List', 'Who Sees It', '', ['todo_list:visibility A']],
+  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
 ];
 
-/** Every heading in the registry, entry groups included. */
+/** Every heading in the registry, entry groups and a to-do list's included. */
 const HEADINGS: ReadonlyArray<HeadingDef> = [
   ...PAGES.flatMap((page) => page.headings),
   ...ENTRY_GROUPS,
+  ...TODO_LIST_GROUPS,
 ];
 
 describe('the page registry places every built field exactly once', () => {
@@ -733,13 +802,20 @@ describe('the page registry places every built field exactly once', () => {
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, the line between two lanes, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
     // countdown settings among them, and every one of them is built under some workspace and state.
+    // Then the twenty-seven only a card with to-do lists builds: the Sidebar Button, the full-size
+    // card's (backlog item 608), the Day Line and the To-dos page's, Show Notes (backlog item 720)
+    // and Text & Spacing's eight among
+    // them (backlog item 605), and a list's page's eleven: its name, its Linked Calendar, its color, its
+    // label's five (as a calendar's, less Image Size), Show on Calendar Days, its Lane and its
+    // conditions (backlog item 671). Then Minute Steps, on Taps & Refresh (issue #1123). Then
+    // Columns' and Grid's Below That left, which When Too Narrow writes alone (backlog item 663).
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(271);
-    expect(PLACED).toHaveLength(271);
+    expect(BUILT.size).toBe(301);
+    expect(PLACED).toHaveLength(301);
   });
 
   it('has no field built but unplaced', () => {
@@ -760,7 +836,12 @@ describe('the page registry places every built field exactly once', () => {
     for (const { id, page, heading } of PLACED) {
       const at = placementOf(id);
       expect(at?.page, id).toBe(page);
-      const headings = page === 'entry' ? ENTRY_GROUPS : PAGES.find((p) => p.id === page)!.headings;
+      const headings =
+        page === 'entry'
+          ? ENTRY_GROUPS
+          : page === 'todo_list'
+            ? TODO_LIST_GROUPS
+            : PAGES.find((p) => p.id === page)!.headings;
       expect(headings[at!.heading], id).toBe(heading);
     }
   });
@@ -816,6 +897,7 @@ describe('the page registry places every built field exactly once', () => {
         ),
       ),
       ...ENTRY_GROUPS.map((heading) => row('Calendar Entry', words(heading.key), heading.fields)),
+      ...TODO_LIST_GROUPS.map((heading) => row('To-do List', words(heading.key), heading.fields)),
     ];
     const markers = new Map<string, number>();
     for (const { appearance } of PLACED) {
@@ -842,9 +924,23 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Which Events › Date Range: content:start_date_offset copy',
   'Which Events › Selection & Order: content:event_type reference',
   'Which Events › Empty Days: content:hide_when_empty reference',
+  // On a card with to-do lists alone, which reaches no layout's page: Card Height, as Layout
+  // Defaults sets it, beside the card's background (spec §18.1).
+  'Card & Header › General: layout:height_mode copy',
+  'Card & Header › General: layout:fixed_height copy',
+  'Card & Header › General: layout:maximum_height copy',
+  'Card & Header › To-do Text: events:event_font_size copy',
+  'Card & Header › To-do Text: events:time_font_size copy',
+  'Card & Header › To-do Text: events:time_two_digit_hours copy',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
   'Weather › Forecast: weather:weather_entity copy',
+  // On a card with to-do lists alone: the to-do lock beside the events' own, and the toolbar's
+  // Sidebar Button beside how the sidebar starts (spec §18.3, §18.4).
+  'To-dos › Sidebar: card:toolbar.todos reference',
+  'Taps & Refresh › Taps: card:todos.allow_edit reference',
+  'Taps & Refresh › Taps: card:todos.allow_delete reference',
+  'Full-Size Settings › Toolbar: card:todos.view_in reference',
 ];
 
 describe('a whole-card setting drawn on a topic', () => {
@@ -861,14 +957,38 @@ describe('a whole-card setting drawn on a topic', () => {
 
   it('is at home on a Whole Card page and drawn on a topic', () => {
     for (const { id, page } of BORROWED) {
+      // The other way round, for a card of lists alone: Card Height at home on Size & Spacing and
+      // the to-dos' text and hours on Event Appearance, drawn on Card & Header, which such a card
+      // reaches.
+      if (TODO_ONLY_COPIES.has(id)) {
+        expect(
+          [['size_spacing', 'events'].includes(placementOf(id)?.page as string), page],
+          id,
+        ).toEqual([true, 'card_header']);
+        continue;
+      }
+      // A to-do setting names its counterpart across the pages no layout owns, To-dos among them:
+      // each is the whole card's, wherever it is drawn.
+      if (isTodoField(id)) {
+        expect(isUnscopedPage(placementOf(id)?.page as never), id).toBe(true);
+        expect(isUnscopedPage(page as never), id).toBe(true);
+        expect(
+          TODO_PAGES.has(placementOf(id)?.page as never) || TODO_PAGES.has(page as never),
+          id,
+        ).toBe(true);
+        continue;
+      }
       expect(WHOLE_CARD_PAGES.has(placementOf(id)?.page as never), id).toBe(true);
       expect(WHOLE_CARD_PAGES.has(page as never), id).toBe(false);
     }
   });
 
   it('has one value for every layout', () => {
-    // A setting a layout can store a value of its own for belongs on that layout's topic.
-    expect(BORROWED.map(({ id }) => id).filter((id) => !keepsNoLayoutCopy(id))).toEqual([]);
+    // A setting a layout can store a value of its own for belongs on that layout's topic. Card
+    // Height's copies edit Layout Defaults' value, the root one a card of lists alone reads.
+    expect(BORROWED.map(({ id }) => id).filter((id) => !keepsNoLayoutCopy(id))).toEqual([
+      ...TODO_ONLY_COPIES,
+    ]);
   });
 
   it('is drawn once on a page, as a copy or a reference', () => {
@@ -887,6 +1007,7 @@ describe('the page registry is consistent with itself', () => {
         page.headings.map((heading, at) => ({ where: page.id, heading, at })),
       ),
       ...ENTRY_GROUPS.map((heading, at) => ({ where: 'entry', heading, at })),
+      ...TODO_LIST_GROUPS.map((heading, at) => ({ where: 'todo_list', heading, at })),
     ]
       .filter(({ heading }) => heading.key === undefined || !(heading.key in EDITOR_STRINGS))
       .map(({ where, at }) => `${where} #${at}`);
@@ -902,6 +1023,7 @@ describe('the page registry is consistent with itself', () => {
       'events',
       'size_spacing',
       'weather',
+      'todos',
       'taps_refresh',
       'full_size',
     ]);
@@ -909,7 +1031,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(23);
+    expect(modes).toHaveLength(26);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(
@@ -1005,7 +1127,14 @@ describe('the page registry is consistent with itself', () => {
 
   it('draws each extra once, the own buttons over their own rows', () => {
     const extras = HEADINGS.flatMap((heading) => heading.extras ?? []);
-    expect(extras.sort()).toEqual(['full-size-lines', 'full-size-link', 'own-buttons', 'split']);
+    expect(extras.sort()).toEqual([
+      'full-size-lines',
+      'full-size-link',
+      'own-buttons',
+      'split',
+      'todo-facts',
+      'todos-full-size-link',
+    ]);
 
     const own = HEADINGS.find((heading) => heading.extras?.includes('own-buttons'));
     expect(own?.fields.map(([id]) => id)).toEqual(
@@ -1018,6 +1147,10 @@ describe('the page registry is consistent with itself', () => {
     expect([lines?.key, lines?.fields]).toEqual(['heading.full_size_more', []]);
     expect(HEADINGS.find((heading) => heading.extras?.includes('full-size-link'))?.key).toBe(
       'heading.taps',
+    );
+    // And from To-dos View, while Offered On keeps the To-dos view for full size (item 608).
+    expect(HEADINGS.find((heading) => heading.extras?.includes('todos-full-size-link'))?.key).toBe(
+      'heading.todos_view',
     );
   });
 
@@ -1037,9 +1170,11 @@ describe('the page registry is consistent with itself', () => {
   it('derives which pages apply to the whole card', () => {
     // Weather is each layout's own, with the entity they share copied onto it. Full-Size
     // Settings' settings have one value for the whole card, written under `overlay:`.
+    // To-dos holds the card's to-do settings, one value for the whole card.
     expect(PAGES.filter((page) => isWholeCard(page)).map((page) => page.id)).toEqual([
       'card_header',
       'events_weather_language',
+      'todos',
       'full_size',
     ]);
     expect(isWholeCard({ headings: ENTRY_GROUPS })).toBe(false);
@@ -1129,6 +1264,7 @@ describe('the registry heads what the builders used to', () => {
   it("captions only the toolbar's own settings with the toolbar heading, as D09 orders them", () => {
     expect(under('card_header', 'heading_toolbar')).toEqual([
       'card:toolbar.show',
+      'card:toolbar.todos',
       'card:toolbar.add_event',
       'card:toolbar.view_switcher',
       'card:toolbar.legend',

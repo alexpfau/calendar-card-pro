@@ -5,8 +5,8 @@ title: Data Loading & Caching
 # Data Loading & Caching
 
 This page is for contributors changing what the card fetches, how long it keeps it, how live
-updates and timers reach the screen, or how a write makes stored data stale. For the map of the
-whole card, start at the [architecture overview](/architecture).
+updates and timers reach the screen, how a write makes stored data stale, or how to-do lists are
+subscribed. For the map of the whole card, start at the [architecture overview](/architecture).
 
 ## 🔀 Event Data Flow
 
@@ -86,14 +86,18 @@ A card-level change to an option in `PROCESSING_TIME_KEYS` reprocesses like a pe
 
 Each store has one owner and one scope. Only the `localStorage` stores outlive a reload.
 
-| Store         | Where                                      | Holds                                       | Kept                                                            |
-| ------------- | ------------------------------------------ | ------------------------------------------- | --------------------------------------------------------------- |
-| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines | due after `refresh_interval`; drawn until 24 h old              |
-| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused              | as the event cache; expired by any later write                  |
-| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                      | dropped on read if fetched before a write                       |
-| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                | see [Search](/architecture-interaction#search)                  |
-| Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars   | until the configuration changes; pruned past `MAX_VIEW_CHOICES` |
-| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                    | 30 days, a miss 7 days, a failure an hour; 300 names            |
+| Store         | Where                                      | Holds                                            | Kept                                                              |
+| ------------- | ------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------- |
+| Event cache   | `localStorage`, `utils/events.ts`          | the home window, its failures and deadlines      | due after `refresh_interval`; drawn until 24 h old                |
+| Held entries  | memory, the 16 used last (`heldEntries`)   | windows `localStorage` refused                   | as the event cache; expired by any later write                    |
+| Page store    | memory, the 16 used last (`pageStore`)     | windows away from home                           | dropped on read if fetched before a write                         |
+| Search load   | memory, on the card's `SearchSession`      | a year back and a year ahead                     | see [Search](/architecture-interaction#search)                    |
+| Device choice | `localStorage`, `utils/view-choice.ts`     | the switcher's view, the hidden calendars        | until the configuration changes; pruned past `MAX_VIEW_CHOICES`   |
+| To-do choice  | `localStorage`, `utils/todo-choice.ts`     | a card with lists' body, sidebar and lists       | until the configuration changes; the newest `MAX_TODO_CHOICES`    |
+| To-do lists   | memory, `todos/store.ts`                   | each list's last snapshot, per connection        | while a card holds the list, then `LINGER`                        |
+| To-do cache   | `localStorage`, `todos/cache.ts`           | each list's last snapshot, per instance and user | rewritten at every snapshot; drawn until 24 h old                 |
+| Live support  | `localStorage`, `utils/live-calendars.ts`  | that a Home Assistant pushes calendar changes    | until its URL or version changes, or it answers `unknown_command` |
+| Place lookups | `localStorage`, `interaction/event-map.ts` | a location's coordinates                         | 30 days, a miss 7 days, a failure an hour; 300 names              |
 
 No Home Assistant calendar searches text, or limits how many days it is asked for, so the search
 load asks for its whole window, one request per calendar, and the card searches the events itself.
@@ -112,8 +116,13 @@ one-off events.
   The key begins with the card's query identity (`_instanceIdForPage`), which counts the first day
   of the week by the same rule (`firstDayKeyPart`), resolved from the profile as it is now, so cards
   asking for one window share one entry and a profile that moves the week starts a new query.
-- **Lifetime.** An entry is due one `refresh_interval` after its fetch, or after 15 seconds when
-  every calendar answered empty (`EMPTY_RESULTS_CACHE_DURATION_SECONDS`).
+- **Lifetime.** A calendar is due one `refresh_interval` after its last successful load. A
+  live update that carries a polled calendar's events forward does not restart its clock.
+  An entry where every calendar answered empty is fresh for up to 15 seconds on appearance
+  (`EMPTY_RESULTS_CACHE_DURATION_SECONDS`); that shorter lifetime does not schedule polling.
+- **Cleanup.** The page's first persistent cache load removes malformed entries and entries at
+  least 24 hours old, including keys for earlier versions and configurations no card uses now.
+  Stale entries still eligible to draw are kept.
 - **Failures.** Each entry records which calendars failed and when to retry, so every card sharing
   it follows one backoff: 1 minute, doubling up to the refresh interval. A failing calendar keeps
   its last loaded events for up to 24 hours from its own load, while the calendars that answered
@@ -122,7 +131,8 @@ one-off events.
   stands in (`_failureCountHint`), and only for the query it was counted for.
 - **`refresh_on_navigate`.** An appearing card refetches in the background only with it on, no
   calendar failing, and data at least 5 seconds old.
-- **One writer.** Only the newest request for a key writes the cache.
+- **One writer.** Only the newest request for a key writes the cache. It releases its sequence
+  when it settles; an older request is not allowed to write afterward.
 
 ::: warning Two Freshness Guards
 The cache's one-writer rule does not protect a card. Each card also discards a response its own
@@ -133,6 +143,43 @@ configuration has moved on from, never reaches the screen. A new load path needs
 Pages away from home stay in the page store, so a tablet paging all week leaves nothing in storage
 shared with Home Assistant. A card that heard of a write while paged away fetches home on the way
 back (`_homeStale`).
+
+### To-do Choice
+
+A card with lists remembers what a viewer chose for its to-dos under its own key,
+`calendar_card_pro_todo_choice` (`TODO_CHOICE_STORAGE_KEY`), beside the device choice's, which it
+still writes its layout and hidden calendars to. Entries are keyed by the same configuration
+fingerprint, so an edit starts afresh.
+
+| Member        | Holds                                                                             | Read by    |
+| ------------- | --------------------------------------------------------------------------------- | ---------- |
+| `surface`     | the body shown, `calendar` or `todos`                                             | the card   |
+| `sidebarOpen` | the left column, sidebar or rail, open or closed; read only while ◧ is drawn      | the card   |
+| `hiddenLists` | the lists the filter hides                                                        | the card   |
+| `sidebarMode` | `lists` or `today`                                                                | `todos.js` |
+| `destination` | the To-dos view's: `today`, `scheduled`, `all`, `completed`, or `list:` and an id | `todos.js` |
+| `add`         | the add form's mode, `event` or `todo`                                            | `todos.js` |
+
+- **Two readers, two tables.** The card reads its three before `todos.js` arrives, with validators
+  of its own in `utils/todo-choice.ts` (`readTodoChoice`); `todos.js` reads the rest through
+  `TODO_CHOICE_MEMBERS` (`todos/choice.ts`), so the eager file carries none of their validators. A
+  member holding anything else is not read.
+- **Written on a choice only.** `writeTodoChoice` patches every member a choice changes in one read
+  and one write, and only on a viewer's explicit choice: never while the card is edited or in the
+  overlay (`_storeTodoChoice`). Reset forgets the card's entry. Where storage refuses a write, the
+  card keeps the choice for the session, all but the add form's mode, which the form reads from
+  storage each time it opens (`sharedAdd`). The sidebar's mode is held on the card itself
+  (`_heldSidebarMode`, read through `Session.sidebarMode`), because the sidebar that chose it is
+  disposed whenever it is not drawn: the To-dos view, a layout or width without one, ◧, a
+  reconnect. It is read from the device, or in the overlay from the opener, once per
+  configuration, and a press changes it, so it holds where storage refuses or stops answering and
+  in the overlay, which stores nothing. A new configuration reads it afresh; Reset holds the
+  author's, so neither the opener's mode nor a stored one the device would not forget comes back.
+- **Never over another build's.** An entry this build cannot parse, or of another version, is left
+  as it is, and members it does not know are kept.
+- **Two halves of one filter.** The filter's hidden set holds calendars and lists together, but
+  each half lives under its own key, and a `storage` event on either re-reads that half alone
+  (`_handleStorageChanged`).
 
 ### Cold Loads
 
@@ -160,7 +207,15 @@ On Home Assistant 2026.5 and later every calendar shown is subscribed to over
   connection, reference counted across every card on the page, and never writes the cache or draws.
 - **Support.** `unknown_command` means polling on that connection, asking again after 30 minutes
   (`PROBE_AGAIN_AFTER`), since Home Assistant also answers it while the calendar integration is
-  loading.
+  loading. While support is unknown, the first subscription is a probe and every other waits for
+  its answer, a round trip later. A yes is remembered in the browser (`LIVE_SUPPORT_STORAGE_KEY`),
+  keyed by the URL the frontend signed in to and Home Assistant's version, read once per
+  connection, so the next page of the same instance at the same version sends every subscription
+  at once. Another instance, an upgrade or a downgrade probes again; `unknown_command` forgets what
+  is held for that URL at any version. Once a connection comes back, support is unknown again
+  whatever it was: the next subscription probes, nothing remembered stands in, and no yes is
+  remembered on that connection, since the `hass` naming a new version can reach the card after
+  its first subscriptions.
 - **Change counts.** A push saying the same as the last (`fingerprintEvents`) notifies nobody.
   `changeCount` counts every change, first pushes included; `eventChanges` counts real changes only,
   and is what search reads. Such pushes are common: Home Assistant sends a calendar's events again
@@ -181,6 +236,105 @@ connection is down, drops a failed resubscription silently, and can resubscribe 
 or reuse an old id on reconnect. Hence `ANSWER_TIMEOUT`, `RECONNECT_TIMEOUT` and unsubscribing only
 after a push. `STATE_PUSH_TIMEOUT` remakes a subscription that stays silent after its calendar's
 state changed (`observeStates`), because one stays bound to an entity its integration replaced.
+:::
+
+The visibility-condition subscriptions (`utils/core-conditions.ts`) send a new request on
+`ready` instead of relying on automatic resubscription. Each keeps its last answer until the new
+socket pushes an answer or explicitly refuses the request; an unsubscribe from the old socket
+never runs on the new one.
+
+## ☑️ To-do Lists
+
+To-do lists never enter the event pipeline. `todos/store.ts` subscribes to each list a card shows
+and keeps what Home Assistant pushes, with no cache, no REST read and no refresh timer, and a card
+of lists alone loads no events and arms no refresh timer either. One store serves every card that
+loaded the same `todos.js` (`createTodoStore`, made once by `install`), with a registry per connection holding each list's
+last snapshot, that connection's write coordinator and its check-off ledger.
+
+- **Leases.** Each host holds a `TodoConsumer` and calls `update` with its `hass` and list ids on
+  connecting, on every change of its lists and on every `hass`. A list is subscribed over
+  `todo/item/subscribe` while any consumer holds it, once its entity has a state, and unsubscribed
+  `LINGER` after the last lets go, so a card drawn again on the same page keeps the subscription. A
+  replaced `hass.connection` moves every lease to the new connection.
+- **Snapshots.** `normalizeItems` reads either payload shape, keeps provider order and ignores a
+  malformed snapshot with a warning. An item can be written only where its uid is present and
+  appears once in its list (`identity`); one without is drawn read-only, keyed by its place. A
+  due keeps its shape (`due.ts` › `parseDue`): a date-only due is a civil date, never parsed as UTC
+  midnight.
+- **Freshness.** A list is `fresh` once its current lease has a snapshot: its subscription's
+  delivery, or the fallback read below. Four generations
+  decide what a snapshot or a result may prove: the connection's, the list's lease, the snapshot's
+  sequence and each write's operation id. A lease's first snapshot is a baseline, answering a
+  request sent before any write, so it confirms none (see
+  [To-do Writes](/architecture-interaction#to-do-writes)).
+- **Fallback read.** An available list still without a snapshot `FALLBACK_READ` after subscribing
+  is read once with `todo/item/list`, kept as a baseline only if nothing arrived meanwhile on the
+  same connection. Once that read supplies the baseline, the first push can confirm a write.
+  If the read fails while the list is still loading, the list shows its normal load error.
+  Refresh starts a new subscription, and a late push from the existing one can also recover it.
+- **Reconnects.** On the connection's `ready` its generation moves and every reservation ends
+  (`TodoOps.invalidate`). Each subscription's next push is a baseline, and one still silent
+  `RECONNECT_TIMEOUT` later is subscribed afresh, as `live-calendars.ts` does; a list that had
+  failed is subscribed again at once. An integration reload silences a subscription with no error,
+  so a `last_changed` that moves with no push within `RELOAD_WINDOW` resubscribes the list, once.
+  Refresh subscribes every list the card holds afresh (`TodoConsumer.refresh`).
+- **Day boundaries.** One timer per store, at the next local midnight or open due instant
+  (`armBoundary`, `due.ts` › `nextBoundary`), tells every consumer, so overdue and due-today flags
+  move with no snapshot; a tab coming back tells them at once.
+
+A list's name, feature bits and availability come from its state on `hass`, which the card watches
+because `hass-relevance.ts` › `configEntityIds` walks every entity id the configuration names; the
+merged configuration is never stripped of `todo_lists` for that reason.
+
+### List Status & the Version Floor
+
+Each list a card reads carries a status (`TodoListStatus`), which every surface says in its place.
+
+| Status         | When                                                                            |
+| -------------- | ------------------------------------------------------------------------------- |
+| `loading`      | subscribed, no snapshot yet, and none kept from an earlier page                 |
+| `ready`        | the current lease has a snapshot, pushed or read, or one is kept (not `fresh`)  |
+| `unavailable`  | its state is `unavailable` or `unknown`; it counts nowhere until it comes back  |
+| `notFound`     | it has no state, or was refused as `invalid_entity_id` or `not_found`           |
+| `needsVersion` | refused as `unknown_command` on a Home Assistant known to be older than 2023.12 |
+| `notSetUp`     | refused as `unknown_command` on any other, the to-do integration not loaded     |
+| `failed`       | any other refusal, or a failed fallback read for a loading list                 |
+
+A `failed` or `notFound` list is subscribed again when its state changes, and every refused list
+when the connection comes back.
+
+A list new to the page starts from the snapshot the last page kept (`todos/cache.ts`), so a card
+draws its to-dos with its events. The cache follows the event cache's rules: one entry per list
+under `cache_todos_`, the Home Assistant's URL, the signed-in user's id, the entity id and the card
+version, the first two because to-dos are personal and an origin may serve two instances; nothing older than `MAX_STALE_HOURS`
+drawn; a malformed entry removed; a write counted only when read back, and the entry before a
+refused write removed, so the next page never draws a snapshot older than one already shown. It holds the items as Home
+Assistant sent them, read through `normalizeItems` as a push is. Such a list is `ready` but not
+`fresh`, so every write waits for its subscription's first push (`listGate`, `itemGate`), and that
+push, a baseline over the kept items, tells the cards only what changed meanwhile; a check-off
+pressed before it, refused as loading, clears with it. A list Home Assistant does not have, with no
+state when a page first reads it, whose state goes, or refused as not found, is forgotten: its
+items and its kept snapshot, so an entity made again under the same id starts afresh. A list the
+viewer's visibility conditions hide is not subscribed by that card, and so nothing of it is kept;
+one that shows again, as a time or a screen condition turns, is taken up before the card draws it
+(`Session.model` syncs first), from its live subscription where the page still holds one, for
+another card or within `LINGER`, else subscribed again from what was kept while it last showed. `todos.js` keeps its own copy of the two cache constants, since it
+imports nothing of the card; `tests/todo-store.test.ts` holds them equal.
+
+`todos/version.ts` holds two floors: `READS_FROM`, 2023.12, when `todo/item/subscribe` arrived, and
+`WRITES_FROM`, 2024.1, the first release that clears a due or notes with `null`. `parseVersion`
+reads `hass.config.version` as year, month and patch, and `atLeast` compares them as numbers, never
+as text, where `2024.10` would sort before `2024.9`. Reads ask for no version first: the
+subscription is tried, and the version only names a refusal. Writes need `canWrite`: a version
+known to be 2024.1 or later, and a way to send (`callWS`, else `sendMessagePromise`). An unknown or
+unreadable version reads but never writes, so the floor fails closed. The editor reads the same
+floors for its hints (`rendering/editor/todo-list.ts`).
+
+::: warning Test Fakes Refuse the Subscription
+A fake `hass.connection.subscribeMessage` that resolves `todo/item/subscribe` and never pushes
+leaves every list loading. Unless a test is about to-dos, refuse it with
+`Promise.reject({ code: 'unknown_command' })`, which the card reads as to-do lists not set up;
+`tests/helpers/todo-fakes.ts` has a fake that pushes snapshots and answers writes.
 :::
 
 ## ⏱️ Timers
@@ -223,6 +377,13 @@ rule it protects: **a refresh for a write never accepts work started before the 
 4. `calendar-changes.ts` announces the change with the generation, so every other card showing the
    calendar refreshes the same way, and an open search is told (`calendarsChanged`).
 
-The popover closes once Home Assistant has saved, without waiting for the refresh. The generation
-lives on `globalThis` under a registered symbol, because a development build and a release on one
-dashboard each have their own copy of `events.ts`.
+The popover closes once Home Assistant has saved, without waiting for the refresh. Grid's temporary
+block is replaced only by a complete, current load started since the write that has an answer
+from the destination calendar. A slow or failed answer there keeps the block; a failure elsewhere
+does not. If a cached draw supersedes a refresh before it commits, it still asks for an answer
+or waits for the destination's scheduled retry. If the connection drops before Home Assistant
+acknowledges Add, the popover offers Close only and the card requests a refresh, since repeating
+the write could create a duplicate.
+
+The generation lives on `globalThis` under a registered symbol, because a development build
+and a release on one dashboard each have their own copy of `events.ts`.

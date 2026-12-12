@@ -74,6 +74,7 @@ The toolbar names the first month, and each month after it opens under a rule wi
 - **Countdowns only when close.** [`countdown_max_days: 14`](/features/event-content#countdowns-for-one-calendar) on the birthdays calendar counts down only the last two weeks to a birthday, and the holidays keep counting from 60 days out, for a break that needs planning.
 - **One family calendar.** Where birthdays and holidays share a calendar, list it twice, once with `allowlist: birthday` and the 🎂, once with `blocklist: birthday` and the 🎉, as the [Hallway Agenda](/guide/one-calendar-many-purposes#a-birthday-should-read-like-a-name) splits its own.
 - **Further ahead.** Raise `days_to_show`; the month rules keep a long list readable.
+- **A gifts list.** A to-do list that keeps due dates, such as a Local To-do list of presents to buy, wrap or send, given under `todo_lists` with `label: 🎁`, puts each one on its due date among the birthdays. Its dates are the deadlines you set, such as wrapping Mia's present the day before her birthday, not the birthdays themselves. Add `show_completed: false` under `todos:` so a wrapped present leaves the list, and `view_in: full_size` so the card draws no switcher of its own. See [On Calendar Days](/features/todos#on-calendar-days).
 - **Days into a break.** `show_progress_bar: true` writes "Day 3 of 5" on a holiday of several days once it has begun, so the family can see how much of the break is left. Before it starts, the countdown stays. See [Day Counter](/features/multi-day-events#day-counter).
 
 ## 📚 Next Steps

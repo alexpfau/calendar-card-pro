@@ -23,6 +23,7 @@ interface CardUnderTest extends HTMLElement {
   updateEvents(mode?: string): Promise<void>;
   refreshEvents(afterWrite?: number): Promise<void>;
   _refreshAfterWrite(changed: { ids: string[] }): void;
+  readonly _instanceId: string;
 }
 
 /** An event as Home Assistant pushes it (`CalendarEvent.as_dict`), in New York time. */
@@ -309,6 +310,26 @@ describe('a card on a Home Assistant that pushes', () => {
     expect(ha.calendarSubscribes()).toBe(2);
   });
 
+  it('releases live subscriptions and stops polling when the last calendars are removed', async () => {
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'calendar.ben': [at(DAY, 15, 'Ben piano')],
+    });
+    ha.refused.add('calendar.ben');
+    const card = attach(ha.hass);
+    await settleFor(card, 100);
+    expect(ha.open()).toHaveLength(1);
+    expect(ha.restCalls('calendar.ben')).toBe(1);
+
+    card.setConfig({ entities: [], title: 'Today' });
+    await settleFor(card, Live.DISCONNECT_LINGER + 100);
+    expect(card.isConnected).toBe(true);
+    expect(ha.open()).toHaveLength(0);
+    const load = vi.spyOn(card, 'updateEvents');
+    await settleFor(card, 31 * 60_000);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('shares one subscription per calendar between two cards on the same days', async () => {
     const ha = homeAssistant({
       'calendar.anna': [at(DAY, 14, 'Anna swim')],
@@ -445,6 +466,41 @@ describe('a calendar Home Assistant cannot read', () => {
     const calls = ha.restCalls();
     await settleFor(card, 2 * 60 * 60_000);
     expect(ha.restCalls()).toBe(calls);
+  });
+
+  it('keeps a carried calendar due at its original polling deadline after a live push', async () => {
+    const ha = homeAssistant({
+      'calendar.anna': [at(DAY, 14, 'Anna swim')],
+      'calendar.ben': [at(DAY, 15, 'Ben piano')],
+    });
+    ha.refused.add('calendar.ben');
+    const config = buildConfig({
+      entities: ['calendar.anna', 'calendar.ben'],
+      days_to_show: 1,
+      refresh_interval: 1,
+    });
+    const card = attach(ha.hass, { refresh_interval: 1 });
+    const snapshot = () => EventUtils.readEventSnapshot(ha.hass, config, card._instanceId);
+    await settleFor(card, 100);
+    expect(drawn(card)).toEqual(['Anna swim', 'Ben piano']);
+    const deadline = snapshot()!.nextAttemptAt;
+    expect(deadline - Date.now()).toBeGreaterThan(59_000);
+    expect(ha.restCalls('calendar.ben')).toBe(1);
+
+    await settleFor(card, 30_000);
+    ha.change('calendar.anna', [at(DAY, 14, 'Anna swim, lane 3')]);
+    await settleFor(card, 100);
+    expect(drawn(card)).toEqual(['Anna swim, lane 3', 'Ben piano']);
+    expect(snapshot()?.nextAttemptAt).toBe(deadline);
+    await settleFor(card, deadline - Date.now() - 1);
+    expect(snapshot()?.due).toBe(false);
+    expect(ha.restCalls('calendar.ben')).toBe(1);
+
+    await settleFor(card, 1);
+    expect(snapshot()?.due).toBe(true);
+    expect(ha.restCalls('calendar.ben')).toBe(2);
+    await settleFor(card, 100);
+    expect(snapshot()?.due).toBe(false);
   });
 
   it('is not asked again before its retry for a change to another calendar', async () => {

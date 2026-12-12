@@ -26,6 +26,7 @@ import { interpolate } from './strings';
 import { WEATHER_ENTITY } from './weather-fields';
 import * as Workspace from './workspace';
 import * as Config from '../../config/config';
+import { todoListIds } from '../../config/todo-config';
 import type * as Types from '../../config/types';
 import { VIEWS, isZeroLength } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
@@ -488,12 +489,7 @@ export const GATES: Readonly<Record<string, Gate>> = {
   },
   fewer_days: {
     fields: ['layout:column.min_days_to_show', 'layout:time_grid.min_days_to_show'],
-    requires: [oneOf('layout:narrow_fit', 'fewer', 'custom')],
-    kind: 'mode-value',
-  },
-  custom_fit: {
-    fields: ['layout:column.min_days_fallback', 'layout:time_grid.min_days_fallback'],
-    requires: [oneOf('layout:narrow_fit', 'custom')],
+    requires: [oneOf('layout:narrow_fit', 'fewer', 'cramp')],
     kind: 'mode-value',
   },
   // How narrow a lane may be, and what List does once its lanes no longer fit, while the layout
@@ -674,6 +670,63 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
 };
 
 /**
+ * The condition a card with to-do lists and no calendar leaves unmet: what the sidebar, a to-do's
+ * place on calendar days and the toolbar's calendar controls wait on there (spec §18.3, §18.4).
+ * Read from the card's own calendars, which no control of a page writes, so it is no gate of
+ * `GATES`: adding a calendar opens it, and the plan names it on a to-do-only card alone
+ * (`plan.ts` › `todoGate`). The corpus holds such cards beside the fresh one (`TODO_CARDS`).
+ */
+export const HAS_CALENDAR: Prereq = {
+  field: 'card:entities',
+  opens: ['calendar.anna'],
+  holds: (value) => Array.isArray(value) && value.length > 0,
+  needsKey: 'gate.needs.calendar',
+  whenKey: 'gate.when.calendar',
+};
+
+/** The gate {@link HAS_CALENDAR} is the one condition of; its fields are the plan's to name. */
+export const CALENDAR_GATE: Gate = { fields: [], requires: [HAS_CALENDAR], kind: 'gate' };
+
+/**
+ * What a to-do list's Lane waits on (spec §5): a layout of the card's drawing lanes. Read for the
+ * card as a whole by the list's page, which belongs to no layout (`plan.ts` › `planTodoList`).
+ */
+export const LANES_DRAWN: Prereq = {
+  field: 'layout:lanes',
+  opens: [true],
+  holds: (value) => value === true,
+  needsKey: 'gate.needs.lanes_drawn',
+  whenKey: 'gate.when.lanes_drawn',
+};
+
+/** The gate {@link LANES_DRAWN} is the one condition of. */
+export const LANE_GATE: Gate = { fields: [], requires: [LANES_DRAWN], kind: 'gate' };
+
+/**
+ * The condition a card with to-do lists leaves unmet: what Hide The Card When Empty waits on,
+ * since the card ignores `hide_when_empty` while it has a list (spec §2.2). Read from the card's
+ * lists, which no control of a page writes, so it is no gate of `GATES`: removing the last list
+ * opens it, and the plan names it on a card with lists alone (`plan.ts` › `todoGate`).
+ */
+export const NO_TODO_LIST: Prereq = {
+  field: 'card:todo_lists',
+  opens: [],
+  holds: (value) => todoListIds(value).length === 0,
+  needsKey: 'gate.needs.no_todo_list',
+  whenKey: 'gate.when.no_todo_list',
+};
+
+/** The gate {@link NO_TODO_LIST} is the one condition of. */
+export const NO_LIST_GATE: Gate = { fields: [], requires: [NO_TODO_LIST], kind: 'gate' };
+
+/** The gates outside `GATES` and `ENTRY_GATES`, which the kind of card opens, by name. */
+export const KIND_GATES: Readonly<Record<string, Gate>> = {
+  calendar: CALENDAR_GATE,
+  lanes: LANE_GATE,
+  no_list: NO_LIST_GATE,
+};
+
+/**
  * The edits that open a gate, in order: its requirements, then one of its `anyOf` branches.
  *
  * @param gate - Gate to open
@@ -797,7 +850,25 @@ export function whenText(
   labelOf: (id: FieldId) => string,
 ): string | undefined {
   const unmet = firstUnmet(gate, data);
-  if (unmet === undefined) return undefined;
+  return unmet === undefined ? undefined : whenClause(gate, unmet, language, labelOf);
+}
+
+/**
+ * The clause `whenText` words for a condition already known to be unmet, where the card's own kind
+ * decides it and no form data holds it (`HAS_CALENDAR`, `LANES_DRAWN`).
+ *
+ * @param gate - Gate
+ * @param unmet - The unmet condition
+ * @param language - Editor language
+ * @param labelOf - A control's label in that language
+ * @returns The clause
+ */
+export function whenClause(
+  gate: Gate,
+  unmet: Prereq,
+  language: string,
+  labelOf: (id: FieldId) => string,
+): string {
   const key = whenKeyOf(gate, unmet);
   const chip = CHIP_LABELS[unmet.field];
   return interpolate(lookup(language, key) ?? humanize(key), {
@@ -805,6 +876,9 @@ export function whenText(
     part: chip === undefined ? '' : (lookup(language, chip) ?? humanize(chip)),
   });
 }
+
+/** The corpus's calendar, an invented one. */
+const SAMPLE_CALENDAR = 'calendar.anna';
 
 /** One configuration of the corpus. */
 export interface CorpusState {
@@ -816,12 +890,25 @@ export interface CorpusState {
   readonly gate?: string;
   /** Which `anyOf` conjunction opened it. */
   readonly branch?: number;
+  /** For a card with to-do lists, which of `TODO_CARDS` it is; absent for one without. */
+  readonly todos?: TodoCard;
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Types.Config;
 }
 
-/** The corpus's calendar, an invented one. */
-const SAMPLE_CALENDAR = 'calendar.anna';
+/** The cards with to-do lists the corpus holds (`TODO_CARDS`). */
+export type TodoCard = 'mixed' | 'todo-only' | 'todo-only-two';
+
+/**
+ * The cards with to-do lists the corpus holds beside each scope's fresh cards, so the fields only
+ * such a card builds are in the universe (`todos.ts` › `TODO_FIELDS`): one with a calendar and a
+ * list, and two with lists alone, one list and two. Their lists are invented.
+ */
+export const TODO_CARDS: Readonly<Record<TodoCard, Readonly<Record<string, unknown>>>> = {
+  mixed: { entities: [SAMPLE_CALENDAR], todo_lists: ['todo.chores'] },
+  'todo-only': { entities: [], todo_lists: ['todo.chores'] },
+  'todo-only-two': { entities: [], todo_lists: ['todo.chores', 'todo.groceries'] },
+};
 
 /**
  * A fresh card displaying one layout, with one calendar, as the editor holds it.
@@ -831,6 +918,25 @@ const SAMPLE_CALENDAR = 'calendar.anna';
  */
 export function freshConfig(display: Types.EffectiveView): Types.Config {
   return { ...structuredClone(Config.DEFAULT_CONFIG), entities: [SAMPLE_CALENDAR], view: display };
+}
+
+/**
+ * A fresh card with to-do lists (`TODO_CARDS`) displaying one layout, as the editor holds it. Its
+ * toolbar writes no switcher list, as the editor's spread over the defaults would leave it: a
+ * copy of the shipped list would read as one the YAML writes (`todos.ts` › `writtenOf`).
+ *
+ * @param card - Which card
+ * @param display - The layout the card displays, List where not given
+ * @returns The configuration
+ */
+export function freshTodoConfig(
+  card: TodoCard,
+  display: Types.EffectiveView = 'list',
+): Types.Config {
+  const fresh = freshConfig(display);
+  const toolbar: Record<string, unknown> = { ...fresh.toolbar };
+  delete toolbar.view_switcher_layouts;
+  return { ...fresh, ...structuredClone(TODO_CARDS[card]), toolbar } as Types.Config;
 }
 
 /**
@@ -964,6 +1070,19 @@ export function corpus(): ReadonlyArray<CorpusState> {
             config,
           });
         }
+      }
+    }
+  }
+  // Last, so a lookup by gate finds a card without lists first: each card with lists, fresh and
+  // with its toolbar shown, in every scope, displaying the layout the scope is built as.
+  for (const workspace of Workspace.WORKSPACES) {
+    const display = Workspace.baseViewForWorkspace(workspace);
+    for (const todos of Object.keys(TODO_CARDS) as TodoCard[]) {
+      const fresh = freshTodoConfig(todos, display);
+      states.push({ workspace, display, todos, config: fresh });
+      const shown = applyFieldEdit(fresh, workspace, 'card:toolbar.show', true);
+      if (shown !== undefined) {
+        states.push({ workspace, display, todos, gate: 'toolbar', config: shown });
       }
     }
   }

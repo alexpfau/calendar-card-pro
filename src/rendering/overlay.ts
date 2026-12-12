@@ -5,7 +5,7 @@
  * hands it `hass`, gives it Back to close, and stacks it with whatever opens above it: a popover,
  * the Day Panel or the search panel opened inside it close before it does. Drawn as a native modal
  * `<dialog>` in the top layer, the whole screen below `SHEET_BELOW_PX` wide or below 500 px tall,
- * and otherwise 92% of it, no wider than `MAX_WIDTH`. It opens and closes as a popover does,
+ * and otherwise 92% of it, no wider than `MAX_WIDTH` and no narrower than the sidebar's floor. It opens and closes as a popover does,
  * growing out of the press that opened it and fading in, and shrinking back toward it as it fades
  * out. The popover shell gives it the contract, the guard on the page behind, Escape, the press
  * on the backdrop and focus coming back; it places nothing.
@@ -23,6 +23,7 @@ import { state } from 'lit/decorators.js';
 
 import * as Shell from './popover-shell';
 import { CLOSE_BUTTON_CLASS } from './toolbar';
+import { DOCK_MIN_WIDTH, type OverlayTodos } from '../config/todo-config';
 import type * as Types from '../config/types';
 import type * as Model from '../interaction/popover-model';
 
@@ -39,6 +40,8 @@ export interface OverlayFrame {
   close(): void;
   /** The calendars the card that opened it hides with its legend, which it starts with hidden. */
   readonly hidden: ReadonlyArray<string>;
+  /** The opener's to-do state, set only by a card with lists; without it the card has none. */
+  readonly todos?: OverlayTodos;
 }
 
 /** The card the overlay holds, as the overlay reaches it. */
@@ -63,6 +66,13 @@ export interface OverlayParams {
   day: Date | null;
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
+  /** The opener's to-do state, from a card with lists alone (`OverlayFrame.todos`). */
+  todos?: OverlayTodos;
+  /**
+   * The opener's own width in CSS pixels, where it drew a docked sidebar: the overlay then keeps at
+   * least that width, so the layouts that need more than the sidebar's floor to dock it still do.
+   */
+  dockWidth?: number;
   /** The overlay's accessible name: the card's title, or its first calendar's name. */
   label: string;
   /**
@@ -102,17 +112,6 @@ export const IN_OVERLAY_ATTRIBUTE = 'in-overlay';
 
 /** The widest the overlay grows on a large screen, in CSS pixels. */
 export const MAX_WIDTH = 1600;
-
-/*
- * How it opens, as a popover does (`pop-grow` and `pop-fade` in the popover shell's stylesheet):
- * growing from a tenth of its size, fast and then settling, over 230 ms, and fading in over
- * 180 ms. It leaves as a popover does too (`Shell.LEAVE_MS`).
- */
-export const GROW_FROM = 0.1;
-export const GROW_MS = 230;
-export const GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
-export const FADE_IN_MS = 180;
-export const FADE_IN_EASING = 'cubic-bezier(0, 0, 0.58, 1)';
 
 //-----------------------------------------------------------------------------
 // ELEMENT
@@ -160,7 +159,11 @@ export class CardOverlay extends Shell.PopoverShell {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
     const card = document.createElement(params.cardTag) as OverlayCard;
-    card.overlayFrame = { close: () => this._close(), hidden: params.hidden };
+    card.overlayFrame = {
+      close: () => this._close(),
+      hidden: params.hidden,
+      ...(params.todos && { todos: params.todos }),
+    };
     card.hass = this.hass;
     card.setConfig(params.config as Partial<Types.Config>);
     card.openOn(params.day);
@@ -223,13 +226,13 @@ export class CardOverlay extends Shell.PopoverShell {
     frame.style.transformOrigin = from ? `${from.x - box.left}px ${from.y - box.top}px` : 'center';
     if (typeof frame.animate !== 'function') return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    frame.animate([{ transform: `scale(${GROW_FROM})` }, { transform: 'scale(1)' }], {
-      duration: GROW_MS,
-      easing: GROW_EASING,
+    frame.animate([{ transform: `scale(${Shell.GROW_FROM})` }, { transform: 'scale(1)' }], {
+      duration: Shell.GROW_MS,
+      easing: Shell.GROW_EASING,
     });
     frame.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: FADE_IN_MS,
-      easing: FADE_IN_EASING,
+      duration: Shell.FADE_IN_MS,
+      easing: Shell.FADE_IN_EASING,
     });
   }
 
@@ -322,6 +325,12 @@ export class CardOverlay extends Shell.PopoverShell {
     return html`
       <dialog
         class="overlay"
+        data-docks=${params.todos ? '' : nothing}
+        style=${
+          params.dockWidth && params.dockWidth > 0
+            ? `--overlay-dock-width: ${Math.ceil(params.dockWidth)}px`
+            : nothing
+        }
         aria-label=${params.label || nothing}
         @cancel=${this._onCancel}
         @pointerdown=${this._onPointerDown}
@@ -378,7 +387,9 @@ export class CardOverlay extends Shell.PopoverShell {
    * areas at the top and the sides. The one at the foot, the home indicator's, goes to the card as
    * a property, which keeps clear of it itself (IN_OVERLAY_ATTRIBUTE): the larger of its own foot
    * room and the indicator's, and a narrow month's list scrolls under it. Otherwise 92% of the
-   * screen, centered, as wide as MAX_WIDTH at most.
+   * screen, centered, as wide as MAX_WIDTH at most, and never narrower than the sidebar's floor
+   * (DOCK_MIN_WIDTH) where the screen is as wide as that, so a card that showed the sidebar does
+   * not lose it to the overlay's margins.
    */
   static styles = css`
     /* No tap highlight, as on the card and the shell's panels: the backdrop's press closes the
@@ -413,6 +424,19 @@ export class CardOverlay extends Shell.PopoverShell {
       box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
       outline: none;
     }
+    /* An opener with lists keeps its sidebar: never narrower than the width it docks on, where the
+       screen is as wide as that, which 92% of it is not in a band just above. One that drew the
+       sidebar docked is never narrower than itself either, capped at the screen, since a layout
+       may need more than the floor to dock it. A card without lists draws as it always did. */
+    @media (min-width: 600px) and (min-height: 500px) {
+      dialog[data-docks] {
+        width: min(
+          max(92vw, ${DOCK_MIN_WIDTH}px, var(--overlay-dock-width, 0px)),
+          100vw,
+          max(${MAX_WIDTH}px, var(--overlay-dock-width, 0px))
+        );
+      }
+    }
     @media (max-width: 599.98px), (max-height: 499.98px) {
       dialog {
         width: 100vw;
@@ -431,7 +455,7 @@ export class CardOverlay extends Shell.PopoverShell {
     /* The frame grows in from script (_position), from the press that opened it; the backdrop
        fades in with it here. */
     dialog[open]::backdrop {
-      animation: backdrop-in ${FADE_IN_MS}ms ease;
+      animation: backdrop-in ${Shell.FADE_IN_MS}ms ease;
     }
     @keyframes backdrop-in {
       from {

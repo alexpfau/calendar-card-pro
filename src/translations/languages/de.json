@@ -19,6 +19,7 @@
   "viewColumns": "Spalten",
   "viewGrid": "Zeitraster",
   "viewMonth": "Monat",
+  "viewTodos": "Aufgaben",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "In voller Größe öffnen",

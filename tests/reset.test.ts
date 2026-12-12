@@ -767,9 +767,9 @@ describe('what reset undoes', () => {
     await pressView(card, 'list');
     expect(lit(card)).toBe(true);
 
-    // Too narrow for two columns, the configuration draws the list too, but the switcher marks
-    // the list picked, so there is still something to undo: the mark.
-    await measure(card, 300);
+    // Too narrow for one column, the configuration draws the list too, but the list is the
+    // pick, so there is still something to undo: the pick.
+    await measure(card, 150);
     expect(drawnView(card)).toBe('list');
     expect(lit(card)).toBe(true);
     await pressReset(card);
@@ -785,8 +785,8 @@ describe('what reset undoes', () => {
 
   /**
    * A layout picked with the switcher that the card is too narrow for falls back to the list.
-   * The switcher still marks it, so the button stays lit even where the configuration draws the
-   * list as well, and a press moves the mark back.
+   * The pick is held, and comes back with the room, so the button stays lit even where the
+   * configuration draws the list as well, and a press lets the pick go.
    */
   it('stays lit for a picked layout that falls back to the list the configuration draws', async () => {
     const card = await mount({ days_to_show: 7 });
@@ -795,7 +795,7 @@ describe('what reset undoes', () => {
     expect(drawnView(card)).toBe('column');
     expect(lit(card)).toBe(true);
 
-    await measure(card, 300);
+    await measure(card, 150);
     expect(drawnView(card)).toBe('list');
     expect(card.requestedView).toBe('column');
     expect(lit(card)).toBe(true);
@@ -809,8 +809,9 @@ describe('what reset undoes', () => {
   });
 
   it('lights up for a picked layout that falls back where the configuration draws another', async () => {
-    // A grid still fits one day at this width, so the configuration draws it, not the list.
-    const card = await mount({ view: 'grid', days_to_show: 7 });
+    // A grid still fits one day at this width, so the configuration draws it, not the list;
+    // columns this wide do not fit one.
+    const card = await mount({ view: 'grid', days_to_show: 7, column: { min_day_width: 320 } });
     await measure(card, 1400);
     await pressView(card, 'column');
     await measure(card, 300);
@@ -1026,13 +1027,13 @@ describe('the reset card action', () => {
   });
 
   it('clears a picked layout even while it falls back to the list the configuration draws', async () => {
-    // The action follows the button: the switcher marks the pick, so there is something to undo.
+    // The action follows the button: the pick is held, so there is something to undo.
     const overrides = { toolbar: NO_BUTTON, tap_action: { action: 'reset' }, days_to_show: 7 };
     const card = await mount(overrides);
     const fingerprint = configFingerprint(configFor(overrides));
     await measure(card, 1400);
     await pressView(card, 'column');
-    await measure(card, 300);
+    await measure(card, 150);
     expect(drawnView(card)).toBe('list');
     expect(card.requestedView).toBe('column');
 

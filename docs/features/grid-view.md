@@ -4,7 +4,7 @@ Grid view places the days side by side on an hour axis, so an event sits at the 
 starts and is as tall as it is long. It is the same agenda the other layouts show,
 measured against a clock instead of listed.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view on a wall tablet, under a two-row toolbar with a chip for each calendar: each person's events in their own color with their face in front of the title, shared plans in gold, all-day banners above the hours and a forecast in each date header"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub.png" alt="A family's week in grid view beside a to-do panel: the panel's Today and Lists tabs list Demo Anna's, Demo Ben's, the household's and the shopping to-dos with their due dates, two of them overdue in orange; the toolbar holds a view switcher with List, Columns, Grid, Month and To-dos and a chip for each calendar; each person's events are in their own color with their face in front of the title, shared plans in gold, to-dos as ringed pills in the all-day strip and among the hours, an overdue badge on today's date, and a forecast in each date header"><br>
 
 The [Family Hub](/guide/family-calendar) story: a fully configured grid card on a wall tablet. The YAML below is all it takes to switch a card to grid.
 
@@ -351,9 +351,9 @@ time_grid:
   [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only),
   so this is Friday and Saturday in Israel and Sunday alone in India, whatever language Home
   Assistant runs in. With no country set, Home Assistant's language decides instead. The
-  [`weekend_*` date colors](/features/layout-appearance#date-column-customization) and
-  [`days_of_week`](/features/filtering#showing-a-calendar-on-weekdays-only) use the same
-  definition.
+  [`weekend_*` date colors](/features/layout-appearance#date-column-customization),
+  [`days_of_week`](/features/filtering#showing-a-calendar-on-weekdays-only) and a to-do's
+  [**This Weekend**](/features/todos#adding-from-a-list) use the same definition.
 
 ::: details Where Two Weekend Days Meet
 Where two weekend days sit next to each other, the tint also fills the gap between them, so a
@@ -407,19 +407,29 @@ time_grid:
   a small arrow on that side and is squared off there, so a week-long holiday reads as
   continuing past the card's edge. An end where the event really starts or finishes is
   rounded into a full pill.
-- All-day banners show the title only, filled with the calendar's color and with no accent bar.
-  The title takes the calendar's own [`color`](/features/core-settings#available-options-for-entity-configuration-objects)
-  where one is set, and the card's `event_color` where it is not. A banner sits on a tint of the
-  accent, so the calendar's `color` is mixed toward your theme's text color to stay readable there;
-  a calendar without one keeps today's look. They follow background opacity and past-event dimming, but time badges, location,
-  description, event weather, countdowns, progress bars and label icons stay out of the band.
-  A timed banner adds its start and end times and nothing else. With
+- All-day banners show the calendar's
+  [label](/features/core-settings#available-options-for-entity-configuration-objects) and the
+  title, filled with the calendar's color and with no accent bar. A picture is held to the
+  height of the line, whatever `label_image_size` says. The title takes the calendar's own
+  [`color`](/features/core-settings#available-options-for-entity-configuration-objects) where
+  one is set, and the card's `event_color` where it is not. A banner sits on a tint of the
+  accent, so the calendar's `color` is mixed toward your theme's text color to stay readable
+  there; a calendar without one keeps today's look. Banners follow background opacity and
+  past-event dimming, but time badges, location, description, event weather, countdowns and
+  progress bars stay out of the band. A timed banner adds its start and end times and nothing
+  else. With
   [`show_duration`](/features/event-content#event-duration) either kind adds the event's length
   after its title, "Weekend away (3 days)", as a total where the banner shows only some of the
   event's days, cut off at the card's edge or with days left out of it, "(5 days total)".
-- Banners beyond `allday_band_max_rows` are dropped, so a week of long events cannot push the
-  hours off the bottom of the card. Positive fractional caps round down to whole rows, with a
-  minimum of one.
+- Where not all of a day's banners fit, its last row shows **+N more**, which counts the banners
+  it cannot show and opens the day's panel, so a week of long events cannot push the hours
+  off the bottom of the card. A banner is drawn only where every day it spans has room for it, so
+  one crossing such a day is counted on each of its days, as Month counts a bar. Positive
+  fractional caps round down to whole rows, with a minimum of one. A
+  [search](/features/header-toolbar#searching-the-card) pick it counts opens that day's panel, with
+  the event rung there.
+- A [to-do](/features/todos#on-calendar-days) with a date alone takes a row of the band its
+  day's all-day events leave free, and one with a time is a marker at its time.
 
 ::: details Filters & Duplicate Calendars
 
@@ -666,6 +676,8 @@ not fit is left out whole, never cut part way.
   block that starts an overnight event counts from the event's end.
 - A block left showing nothing but its title keeps it centered only while the title nearly
   fills the block; a tall, narrow one keeps it at the top.
+- Larger `time_font_size` values add room between the title and the time. In a tight block
+  that extra spacing gives way before a line of content does.
 - If your theme or `event_font_size` makes a detail row taller than its block, the card hides
   the optional detail rows rather than showing one partly clipped.
 - A countdown's dot stays at the end of the time's line, and the clock icon stays wherever it
@@ -793,7 +805,8 @@ else the card's `hold_action`, and with neither, what a tap does.
 The event follows the pointer in quarter hours, keeping its length and the minute it starts at
 within its quarter, so one at 10:10 moves to 10:25 or 9:55. Drag sideways to move it to another
 of the days shown. It stays on the day you drop it on: an event that would run past midnight
-stops where it still ends by then. While you drag, it is drawn where it would go, with its new
+stops where it still ends by then. If the destination day is too short to fit the whole event,
+letting go puts it back without saving. While you drag, it is drawn where it would go, with its new
 times; let go, and it is saved there at once. Let go where it started, or press Escape, and
 nothing changes.
 
@@ -848,23 +861,29 @@ time_grid:
 
 - `min_day_width`, `100` by default, is the narrowest a day column may be, in pixels, before the
   card sheds a day. Column view's default is `140`.
-- `min_days_to_show` defaults to `1`, with or without date navigation (Columns' default is two,
+- `min_days_to_show` defaults to `1`, with or without date navigation (Columns' default is one,
   and only with it), so a narrow five-day grid
   becomes a one-day view of today, with its now line.
 - `min_days_fallback` decides what happens when even `min_days_to_show` does not fit:
   - `list`, the default, switches to the list layout.
-  - `cramp` keeps the grid and lets the columns become narrower than `min_day_width`. At extreme
-    widths each day keeps a `2rem` floor and the grid scrolls sideways rather than collapsing
-    days to nothing; the axis and day gaps keep their sizes. On a touch screen a swipe across a
-    crammed grid scrolls rather than [paging](/features/header-toolbar#paging-through-dates);
-    the arrows still page.
+  - `cramp` keeps the grid: each day keeps `min_day_width`, or what its
+    [lanes](/features/lanes#how-narrow-a-lane-may-be) need where that is more, and the days
+    scroll sideways while the hours stay at the start. A touch swipe scrolls the days, and a
+    fresh swipe past a settled scroll edge
+    [turns the page](/features/header-toolbar#paging-through-dates). If the days fit without
+    sideways scrolling, swipe either way to page. The arrows still page. Every new page opens at
+    its first day, and so does a switch to another layout that scrolls its days.
 - The days that stay always include today, and they move on at midnight.
+- Beside a docked [to-do sidebar](/features/todos#the-sidebar), the days fit the room left beside
+  it, so the grid may show fewer of them there. Where it would switch to the list layout or cram
+  its days, the sidebar stays out.
 
 In the visual editor these sit under **Narrow Cards** on Grid's Size & Spacing, with the same
 **When Too Narrow** choices as
 [column view's](/features/column-view#setting-it-in-the-visual-editor). Grid's **Keep the days,
-narrower** also writes `min_days_to_show` at the number of days shown, since Grid would otherwise
-drop days down to one before narrowing them.
+scroll sideways** also writes `min_days_to_show` at the number of days shown, since Grid would
+otherwise drop days down to one before scrolling them, unless a lower **Down To** is already set,
+which stays.
 
 ::: warning Dropped Days Are Not Marked
 The card does not draw a marker saying days before or after the visible ones were hidden. If
@@ -877,7 +896,7 @@ time_grid:
   min_days_fallback: cramp
 ```
 
-`cramp` alone still sheds days down to one before it narrows them.
+`cramp` alone still sheds days down to one before it scrolls them.
 :::
 
 ::: details Which Days Stay & How Wide a Card Must Be
@@ -1037,6 +1056,7 @@ Grid** instead. Stored values are kept for the layouts they apply to.
 | `open_links`                                                                                                                       | Location and description stay text in a block; [Links in Events](/features/actions#links-in-events) has the list and column behavior                                                  |
 | `lanes_fallback`                                                                                                                   | A grid too narrow for its lanes shows fewer days, as [How Narrow a Lane May Be](/features/lanes#how-narrow-a-lane-may-be) describes; the plain list is a list's fallback              |
 | `lane_separator_width`, `lane_separator_color`                                                                                     | A grid's lanes are slices of each day's hours, told apart by the labels on their blocks, with no line between them; see [Lines Between Lanes](/features/lanes#lines-between-lanes)    |
+| `day_line`                                                                                                                         | A block sits on its hours, with no run of rows for the [day line](/features/todos#the-day-line) to join; List and Columns draw it                                                     |
 
 To edit any of these, open a layout they apply to under
 **Layouts**, which leaves the card's layout as it is (the all-day badge controls are in **Layout

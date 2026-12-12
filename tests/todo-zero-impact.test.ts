@@ -1,0 +1,1615 @@
+/**
+ * The no-change proof for to-dos: a card without a to-do list renders and behaves exactly as it
+ * did before to-dos existed.
+ *
+ * Its records were written on the tree before any to-do code landed, and every later change must
+ * reproduce them exactly. Each case mounts the real card under every configuration that holds no
+ * valid to-do list, from no `todo_lists` at all to a `todos:` block, a `view: todos` or a switcher
+ * naming To-dos with no list beside them, and records two things (`tests/helpers/zero-impact.ts`):
+ * the whole document, one node to a line with only Lit's random marker numbers masked, and the
+ * activity, from what was read from `hass` to every storage call and its bytes. A variant whose
+ * record equals another's is written once and named beside it.
+ *
+ * A case that mounts a card with lists first really loads `todos.js`, through the real loader,
+ * before its own configuration drops them. While the to-do surfaces landed one at a time, each case
+ * also ran with none of them on, against the same records.
+ *
+ * A record that differs is a stop, not something to update: the change has altered a card that
+ * has no lists. Never run `vitest -u` on this file, and never delete a record to make it pass.
+ * The editor's Add To-do List button, beside Add Calendar on every card (spec §18.1), is the one
+ * approved difference: the editor's comparison leaves out exactly that element, the button whose
+ * `data-focus` is `add-todo-list` and what it holds, before comparing (`withoutAddTodoList`), and
+ * a plant below proves any other element added beside it still fails. The records were not
+ * rewritten for it. The editor activity record drops one `states` read and one key enumeration
+ * per variant: the card picker's calendar is no longer looked up for an already-configured card.
+ * The editor's switcher line is pinned function by function in
+ * `tests/editor-switcher-todos.test.ts`. One record was taken later, on purpose: Full-Size
+ * Settings with size lines in `overlay:`, which backlog item 608 marks Not in Use on every card;
+ * its block at the end of this file says what it differed in on the tree before. One record was
+ * taken again later: Taps & Refresh gained Minute Steps (`minute_step`, issue #1123), which steps
+ * the event popover's time fields on every card, and the page differs from before in that setting's
+ * row alone, inserted whole after Allow Deleting Events.
+ * The card-wide Grid gap and Columns phrase fixes (backlog items 684 and 632) update only the
+ * adopted eager stylesheet fingerprint in these records. Their DOM and activity remain exact;
+ * the countdown wrapper's five markup changes are pinned in column-dom-snapshot instead.
+ * The single divider in the laned List header (backlog item 706) changes only that fingerprint.
+ * The view switcher's touch-action rule (backlog item 715) also changes only that fingerprint.
+ * So does the narrow month's selected mark taking today's tile's continuous corners (backlog item
+ * 716), which also brings back the tile's own squircle rules that backlog item 714 had dropped.
+ * The contrast fixes of backlog item 596 update the fingerprints of the card's, the Day Panel's,
+ * the event popover's and the editor's stylesheets, and take the inline secondary ink off another
+ * month's weekend numbers in the narrow month, four of them in `month-narrow-day-list`, which now
+ * step back by that month's fade alone; `tests/month-ink.test.ts` holds what they read.
+ * Columns' laned band staying whole at the top of a scrolling area (backlog item 729) also changes
+ * only the card's fingerprint.
+ * List's scrolling lanes cutting both axes rather than the inline one alone (backlog item 730) also
+ * changes only the card's fingerprint.
+ * One focus ring color that clears 3:1 on every ground (backlog item 732) changes only the
+ * fingerprints of the card's stylesheet and of the popover shell's, which sets that color for its own.
+ * The card's activity record leaves out what remembering calendar-subscription support across page
+ * loads reads, once per connection, on every card (`withoutLiveSupport`).
+ *
+ * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
+ */
+
+import { readFileSync } from 'node:fs';
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import {
+  type Activity,
+  Recorder,
+  callerInSrc,
+  deliverWidth,
+  serializeDocument,
+  settle,
+} from './helpers/zero-impact';
+import * as Constants from '../src/config/constants';
+import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG, type DayPanelSource } from '../src/rendering/day-panel';
+import { CalendarCardProEditor } from '../src/rendering/editor/element';
+import { LINGER } from '../src/todos/store';
+import * as EventUtils from '../src/utils/events';
+import { LIVE_SUPPORT_STORAGE_KEY } from '../src/utils/live-calendars';
+import * as Loader from '../src/utils/todos-loader';
+import { configFingerprint } from '../src/utils/view-choice';
+import '../src/calendar-card-pro';
+
+// The card's import of todos.js goes through the real loader to the real module; only the fetch
+// is replaced, by the module the build would have written.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return {
+    ...original,
+    loadTodos: vi.fn((url: string) => original.loadTodos(url, () => import('../src/todos/index'))),
+  };
+});
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+const NOW = new Date('2026-06-17T10:00:00Z');
+const ANNA = 'calendar.anna';
+const BEN = 'calendar.ben';
+const FAMILY = 'calendar.family';
+
+interface RawEvent {
+  calendar: string;
+  summary: string;
+  start: { dateTime?: string; date?: string };
+  end: { dateTime?: string; date?: string };
+  location?: string;
+}
+
+const timed = (calendar: string, summary: string, date: string, from: string, to: string) => ({
+  calendar,
+  summary,
+  start: { dateTime: `${date}T${from}:00Z` },
+  end: { dateTime: `${date}T${to}:00Z` },
+});
+
+/** Two calendars, a busy Thursday for Month's "+N more", and an all-day stretch. */
+const EVENTS: RawEvent[] = [
+  timed(ANNA, 'Standup', '2026-06-17', '08:00', '08:15'),
+  { ...timed(ANNA, 'Dentist', '2026-06-17', '15:00', '16:00'), location: 'Main Street 1' },
+  timed(BEN, 'Football', '2026-06-17', '18:00', '19:30'),
+  timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00'),
+  timed(ANNA, 'Lunch with David', '2026-06-18', '12:00', '13:00'),
+  timed(BEN, 'Swimming', '2026-06-18', '16:00', '17:00'),
+  timed(BEN, 'Piano', '2026-06-18', '17:30', '18:15'),
+  timed(ANNA, 'Book club', '2026-06-18', '19:00', '21:00'),
+  { calendar: BEN, summary: 'Camp', start: { date: '2026-06-19' }, end: { date: '2026-06-22' } },
+  timed(ANNA, 'Haircut', '2026-06-24', '11:00', '11:30'),
+];
+
+/** The words the card borrows from Home Assistant; anything else falls back to its own. */
+const STRINGS: Record<string, string> = {
+  'ui.common.reset': 'Reset',
+  'ui.common.refresh': 'Refresh',
+  'ui.common.previous': 'Previous',
+  'ui.common.next': 'Next',
+  'ui.common.close': 'Close',
+  'ui.components.calendar.my_calendars': 'My calendars',
+  'ui.components.calendar.event.add': 'Add event',
+};
+
+/**
+ * A Home Assistant for the card, every call and message written to the recorder. The connection
+ * refuses the calendar subscription as Home Assistant before 2026.5 does, so the card polls
+ * (AGENTS.md), and refuses `todo/item/subscribe` the same way: no case here is about to-dos.
+ */
+function fakeHass(recorder: Recorder): Types.Hass {
+  const state = (id: string, name: string) => ({
+    entity_id: id,
+    state: 'off',
+    attributes: { friendly_name: name, supported_features: 7 },
+    last_changed: '2026-06-17T08:00:00Z',
+    last_updated: '2026-06-17T08:00:00Z',
+  });
+  const send = (label: string, message: unknown) =>
+    recorder.message(`${label} ${JSON.stringify(message)}`);
+  return recorder.recordHass({
+    states: {
+      [ANNA]: state(ANNA, 'Anna'),
+      [BEN]: state(BEN, 'Ben'),
+      [FAMILY]: state(FAMILY, 'Family'),
+      'todo.chores': { ...state('todo.chores', 'Chores'), state: '2' },
+    },
+    locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+    language: 'en',
+    config: { country: 'DE', time_zone: 'UTC', version: '2026.6.0' },
+    themes: { darkMode: false },
+    user: { id: 'u-anna', is_admin: true },
+    entities: {},
+    devices: {},
+    areas: {},
+    connection: {
+      subscribeMessage: (_callback: unknown, message: { type: string }) => {
+        send('subscribeMessage', message);
+        return message.type === 'calendar/event/subscribe' || message.type === 'todo/item/subscribe'
+          ? Promise.reject({ code: 'unknown_command' })
+          : Promise.resolve(() => send('unsubscribe', message));
+      },
+      subscribeEvents: (_callback: unknown, type: string) => {
+        send('subscribeEvents', type);
+        return Promise.resolve(() => send('unsubscribeEvents', type));
+      },
+      sendMessagePromise: (message: unknown) => {
+        send('sendMessagePromise', message);
+        return Promise.resolve({});
+      },
+      addEventListener: (type: string) => send('connection.addEventListener', type),
+      removeEventListener: (type: string) => send('connection.removeEventListener', type),
+    },
+    callWS: (message: unknown) => {
+      send('callWS', message);
+      return Promise.resolve({});
+    },
+    callService: (domain: string, service: string, data: unknown) => {
+      send('callService', [domain, service, data]);
+      return Promise.resolve({});
+    },
+    callApi: (method: string, path: string) => {
+      send('callApi', [method, path]);
+      const [, id, query] = /^calendars\/([^?]+)\?(.*)$/.exec(path) ?? [];
+      if (!id) return Promise.resolve([]);
+      const params = new URLSearchParams(query);
+      const from = Date.parse(params.get('start')!);
+      const to = Date.parse(params.get('end')!);
+      const at = (when: { dateTime?: string; date?: string }) =>
+        Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
+      return Promise.resolve(
+        EVENTS.filter(
+          (event) => event.calendar === id && at(event.start) < to && at(event.end) > from,
+        ).map(({ calendar: _calendar, ...event }) => structuredClone(event)),
+      );
+    },
+    localize: (key: string) => STRINGS[key] ?? '',
+    formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+  }) as unknown as Types.Hass;
+}
+
+/** One case: a card, the width it is laid out at, and what is done to it once drawn. */
+interface Case {
+  readonly name: string;
+  readonly config: Record<string, unknown>;
+  readonly width: number;
+  /** Lays the card out as a browser would where happy-dom cannot; returns its undoing. */
+  readonly layout?: (width: number) => () => void;
+  /**
+   * What a viewer does once it is drawn. Each step notes what it pressed, or that nothing
+   * matched, which is a variant's honest answer where it draws another layout (`view: todos`).
+   */
+  readonly act?: (card: CardUnderTest, notes: string[]) => Promise<void>;
+  /**
+   * A card with a to-do list mounted, drawn and removed before this one, unrecorded, with ten
+   * seconds after it for whatever it leaves running to finish.
+   */
+  readonly afterListCard?: boolean;
+  /** The configuration this card is mounted with first, unrecorded, before its own replaces it. */
+  readonly reconfiguredFrom?: Record<string, unknown>;
+  /** What storage holds beyond the full legacy map. */
+  readonly storage?: Record<string, string>;
+}
+
+interface CardUnderTest extends HTMLElement {
+  setConfig(config: Record<string, unknown>): void;
+  hass: Types.Hass;
+  readonly updateComplete: Promise<boolean>;
+}
+
+const root = (card: CardUnderTest): ShadowRoot => card.shadowRoot!;
+
+/** Every element the card drew whose text includes `words`, among those taking a press. */
+function pressable(card: CardUnderTest, words: string): HTMLElement[] {
+  return [...root(card).querySelectorAll<HTMLElement>('[role="button"], button')].filter(
+    (element) => element.textContent?.includes(words),
+  );
+}
+
+/** Lets a step's renders, frames and short timers run, the way a second of real time would. */
+async function play(card: CardUnderTest | null, ms = 1000): Promise<void> {
+  const elements = [
+    card,
+    ...document.body.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>('*'),
+  ];
+  await settle(elements);
+  for (let step = 0; step < ms; step += 50) {
+    vi.advanceTimersByTime(50);
+    await settle(elements, 1);
+  }
+  await settle(elements);
+}
+
+/** Opens the first event button showing `summary`, as a mouse does. */
+async function openEvent(card: CardUnderTest, summary: string, notes: string[]): Promise<void> {
+  const button = pressable(card, summary)[0];
+  notes.push(button ? `pressed the event ${summary}` : `no event showing ${summary}`);
+  button?.click();
+  await play(card);
+}
+
+const TOOLBAR = { show: true };
+
+/** Own toolbar buttons, enough to fold some away on a narrow card. */
+const OWN_BUTTONS = [
+  { icon: 'mdi:arrow-left', name: 'Back', tap_action: { action: 'back' } },
+  {
+    icon: 'mdi:view-dashboard-outline',
+    name: 'Main dashboard',
+    tap_action: { action: 'navigate', navigation_path: '/lovelace/0' },
+  },
+  { icon: 'mdi:lamp', name: 'Hall lamp', entity: 'light.hall', tap_action: { action: 'toggle' } },
+  { icon: 'mdi:weather-partly-cloudy', tap_action: { action: 'more-info' } },
+];
+
+/** Presses the first element matching `selector` in the card. */
+async function press(card: CardUnderTest, selector: string, notes: string[]): Promise<void> {
+  const element = root(card).querySelector<HTMLElement>(selector);
+  notes.push(element ? `pressed ${selector}` : `nothing matched ${selector}`);
+  element?.click();
+  await play(card);
+}
+
+/**
+ * A heading row whose legend chips need 500px of the room it leaves them, as the browser would
+ * lay it out; every other element measures as happy-dom measures it, nothing.
+ *
+ * @returns Removes the stand-in
+ */
+function chipsTooWide(width: number): () => void {
+  const real = HTMLElement.prototype.getBoundingClientRect;
+  const box = (left: number, right: number) =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      right,
+      bottom: 40,
+      width: right - left,
+      height: 40,
+    }) as DOMRect;
+  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.localName === 'calendar-card-pro-dev') return box(0, width);
+    if (!this.closest('.toolbar-heading')) return real.call(this);
+    const classes = this.classList;
+    if (classes.contains('toolbar-heading')) return box(0, width);
+    if (classes.contains('toolbar-month') || classes.contains('toolbar-month-probe')) {
+      return box(0, 20);
+    }
+    if (classes.contains('toolbar-legend')) return box(20, width);
+    if (classes.contains('legend-chips')) return box(20, 520);
+    return real.call(this);
+  });
+  return () => spy.mockRestore();
+}
+
+/**
+ * Home Assistant's dialog manager, as far as `show-dialog` goes: each dialog made once, handed
+ * `hass` and shown, and attached to the document so the record holds it.
+ */
+function dialogManager(recorder: Recorder): () => void {
+  const made = new Map<string, HTMLElement & { hass?: unknown; showDialog(p: unknown): void }>();
+  const listener = (event: Event) => {
+    const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: unknown }>).detail;
+    recorder.message(`show-dialog ${detail.dialogTag}`);
+    if (!customElements.get(detail.dialogTag)) return;
+    let dialog = made.get(detail.dialogTag);
+    if (!dialog) {
+      dialog = document.createElement(detail.dialogTag) as never;
+      made.set(detail.dialogTag, dialog!);
+    }
+    dialog!.hass = (event.target as CardUnderTest).hass;
+    dialog!.showDialog(detail.dialogParams);
+    if (!dialog!.isConnected) document.body.appendChild(dialog!);
+  };
+  document.addEventListener('show-dialog', listener);
+  return () => document.removeEventListener('show-dialog', listener);
+}
+
+/** Every card the proof is taken on. */
+const CASES: ReadonlyArray<Case> = [
+  { name: 'list-toolbar-off', config: { view: 'list', days_to_show: 3 }, width: 400 },
+  {
+    name: 'list-toolbar-default',
+    config: { view: 'list', days_to_show: 3, toolbar: TOOLBAR },
+    width: 800,
+  },
+  { name: 'columns', config: { view: 'column', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
+  { name: 'grid', config: { view: 'grid', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
+  { name: 'month-wide', config: { view: 'month', toolbar: TOOLBAR }, width: 900 },
+  { name: 'month-narrow-day-list', config: { view: 'month', toolbar: TOOLBAR }, width: 360 },
+  {
+    name: 'day-panel-open',
+    config: { view: 'month', toolbar: TOOLBAR },
+    width: 900,
+    act: (card, notes) => press(card, '.month-more', notes),
+  },
+  {
+    name: 'event-popover-open',
+    config: {
+      view: 'list',
+      days_to_show: 3,
+      toolbar: TOOLBAR,
+      event_tap_action: { action: 'details' },
+    },
+    width: 800,
+    act: (card, notes) => openEvent(card, 'Dentist', notes),
+  },
+  {
+    name: 'overlay-open',
+    config: { view: 'list', days_to_show: 3, toolbar: { show: true, overlay: true } },
+    width: 800,
+    act: (card, notes) => press(card, '.overlay-button', notes),
+  },
+  {
+    name: 'toolbar-folded-own-buttons',
+    config: { view: 'list', days_to_show: 3, toolbar: { show: true, buttons: OWN_BUTTONS } },
+    width: 378,
+  },
+  {
+    name: 'switcher-collapsed',
+    config: { view: 'list', days_to_show: 3, toolbar: TOOLBAR },
+    width: 300,
+  },
+  {
+    name: 'legend-menu-open',
+    config: { view: 'list', days_to_show: 3, toolbar: { show: true, legend: 'menu' } },
+    width: 800,
+    act: (card, notes) => press(card, '.legend-button', notes),
+  },
+  {
+    name: 'legend-chips',
+    config: { view: 'list', days_to_show: 3, toolbar: { show: true, legend: 'chips' } },
+    width: 900,
+  },
+  {
+    name: 'legend-chips-folded',
+    config: {
+      view: 'list',
+      days_to_show: 3,
+      title: 'Family',
+      toolbar: {
+        show: true,
+        legend: 'chips',
+        refresh: true,
+        navigation: false,
+        reset: false,
+        view_switcher: false,
+      },
+    },
+    width: 380,
+    layout: chipsTooWide,
+  },
+  {
+    // A viewer's choices, then Reset: what is stored, and that the legacy map keeps its bytes.
+    name: 'choices-then-reset',
+    config: {
+      view: 'list',
+      days_to_show: 3,
+      toolbar: { show: true, legend: 'chips', reset: true },
+    },
+    width: 900,
+    act: async (card, notes) => {
+      await press(card, '.view-switcher [data-view="month"]', notes);
+      await press(card, '.legend-chips [data-calendar="calendar.ben"]', notes);
+      await press(card, '.reset-button', notes);
+    },
+  },
+  {
+    // Whatever a card with lists leaves on the page, this card neither sees nor shares.
+    name: 'after-a-list-card',
+    config: { view: 'list', days_to_show: 3, toolbar: TOOLBAR },
+    width: 800,
+    afterListCard: true,
+  },
+  {
+    // A card that had a list and lost it in an edit is a card without lists from then on.
+    name: 'reconfigured-from-a-list',
+    config: { view: 'month', toolbar: TOOLBAR },
+    width: 900,
+    reconfiguredFrom: {
+      view: 'month',
+      toolbar: TOOLBAR,
+      todo_lists: ['todo.chores'],
+      todos: { sidebar: 'open' },
+    },
+  },
+  {
+    name: 'detached-and-reattached',
+    config: { view: 'grid', days_to_show: 3, toolbar: TOOLBAR },
+    width: 900,
+    act: async (card, notes) => {
+      const parent = card.parentNode!;
+      card.remove();
+      await play(null);
+      parent.appendChild(card);
+      deliverWidth(card, 900);
+      await play(card);
+      notes.push('detached and reattached');
+    },
+  },
+  {
+    // A to-do card on this device stored choices under the to-do key; this card never reads it.
+    name: 'todo-key-stored',
+    config: { view: 'list', days_to_show: 3, toolbar: { show: true, legend: 'chips' } },
+    width: 900,
+    storage: {
+      calendar_card_pro_todo_choice: JSON.stringify({
+        version: 1,
+        choices: { abc123: { surface: 'todos', sidebarOpen: true, hiddenLists: ['todo.chores'] } },
+      }),
+    },
+    act: (card, notes) => press(card, '.legend-chips [data-calendar="calendar.ben"]', notes),
+  },
+];
+
+/**
+ * Every configuration without a valid to-do list (spec §21). Each is laid over the case's own,
+ * a toolbar member into the case's toolbar.
+ */
+const VARIANTS: ReadonlyArray<
+  readonly [string, (config: Record<string, unknown>) => Record<string, unknown>]
+> = [
+  ['no key', (config) => config],
+  ['todo_lists: []', (config) => ({ ...config, todo_lists: [] })],
+  ['todo_lists: null', (config) => ({ ...config, todo_lists: null })],
+  ['todo_lists: [calendar.family]', (config) => ({ ...config, todo_lists: [FAMILY] })],
+  ['todo_lists: [{ name }]', (config) => ({ ...config, todo_lists: [{ name: 'x' }] })],
+  ['todos: block', (config) => ({ ...config, todos: { show_completed: false } })],
+  [
+    'toolbar.todos',
+    (config) => ({ ...config, toolbar: { ...(config.toolbar as object), todos: true } }),
+  ],
+  ['overlay.todo_lists', (config) => ({ ...config, overlay: { todo_lists: ['todo.chores'] } })],
+  ['overlay.todos', (config) => ({ ...config, overlay: { todos: { allow_delete: false } } })],
+  ['overlay.toolbar.todos', (config) => ({ ...config, overlay: { toolbar: { todos: true } } })],
+  ['view: todos', (config) => ({ ...config, view: 'todos' })],
+  [
+    'switcher names todos',
+    (config) => ({
+      ...config,
+      toolbar: {
+        ...(config.toolbar as object),
+        view_switcher_layouts: ['list', 'column', 'grid', 'month', 'todos'],
+      },
+    }),
+  ],
+  [
+    'todos: policy and lock',
+    (config) => ({
+      ...config,
+      todos: { sidebar: 'open', sidebar_mode: 'today', allow_edit: false },
+    }),
+  ],
+];
+
+/** Storage as a device that has used fifty other cards finds it: the legacy map, full. */
+function seededStorage(): Record<string, string> {
+  const choices: Record<string, unknown> = {};
+  for (let at = 0; at < 50; at += 1) {
+    const fingerprint = configFingerprint({
+      type: 'custom:calendar-card-pro',
+      entities: [`calendar.other_${at}`],
+    });
+    choices[fingerprint] = {
+      view: at % 2 === 0 ? 'month' : 'list',
+      hidden: at % 5 === 0 ? [`calendar.other_${at}`] : undefined,
+    };
+  }
+  return { calendar_card_pro_view_choice: JSON.stringify({ version: 1, choices }) };
+}
+
+/**
+ * Waits for every load of `todos.js` asked for so far, and what the card does once it lands, so a
+ * card with lists mounted unrecorded is done with it before anything is recorded again; a slow
+ * machine would otherwise land it inside the next record.
+ */
+async function settleLoads(card: CardUnderTest | null): Promise<void> {
+  await Promise.allSettled(vi.mocked(Loader.loadTodos).mock.results.map((result) => result.value));
+  await play(card, 0);
+}
+
+/** A record: the document while the card was drawn, and what it did from mounting to removal. */
+interface CaseRecord {
+  readonly dom: string;
+  readonly activity: string;
+}
+
+/**
+ * Mounts one case under one variant, acts on it, removes it, and returns its record: the
+ * document while drawn, then the activity from mounting to removal.
+ */
+async function record(
+  entry: Case,
+  variant: (config: Record<string, unknown>) => Record<string, unknown>,
+): Promise<CaseRecord> {
+  const recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  EventUtils.clearPageStore();
+  recorder.install({ ...seededStorage(), ...entry.storage });
+  const stopDialogs = dialogManager(recorder);
+  const stopLayout = entry.layout?.(entry.width);
+  const full = (config: Record<string, unknown>) => ({
+    type: 'custom:calendar-card-pro',
+    entities: [ANNA, BEN],
+    ...config,
+  });
+  try {
+    if (entry.afterListCard) {
+      recorder.pause();
+      const sibling = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      sibling.setConfig(full({ ...entry.config, todo_lists: ['todo.chores'] }));
+      sibling.hass = fakeHass(recorder);
+      document.body.appendChild(sibling);
+      await play(sibling);
+      await settleLoads(sibling);
+      sibling.remove();
+      await play(null, 10_000);
+      document.body.replaceChildren();
+      recorder.resume();
+    }
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    if (entry.reconfiguredFrom) {
+      recorder.pause();
+      card.setConfig(full(entry.reconfiguredFrom));
+      card.hass = fakeHass(recorder);
+      document.body.appendChild(card);
+      await play(card, 0);
+      deliverWidth(card, entry.width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+      await settleLoads(card);
+      recorder.resume();
+      card.setConfig(full(variant(entry.config)));
+      await play(card);
+    } else {
+      card.setConfig(full(variant(entry.config)));
+      card.hass = fakeHass(recorder);
+      document.body.appendChild(card);
+      await play(card, 0);
+      deliverWidth(card, entry.width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+    }
+    const notes: string[] = [];
+    if (entry.act) await entry.act(card, notes);
+    const dom = [...notes.map((note) => `#act ${note}`), serializeDocument()].join('\n');
+    card.remove();
+    await play(null);
+    document.body.replaceChildren();
+    await play(null, 0);
+    const activity = withoutLiveSupport(recorder.activity());
+    return { dom, activity: JSON.stringify(activity, null, 2) };
+  } finally {
+    stopLayout?.();
+    stopDialogs();
+    document.body.replaceChildren();
+    recorder.uninstall();
+    vi.useRealTimers();
+  }
+}
+
+/**
+ * Every variant's record for a case. Each distinct document and each distinct activity is
+ * written once, and every variant names the two it produced.
+ */
+async function recordAll(entry: Case): Promise<string> {
+  const doms: string[] = [];
+  const activities: string[] = [];
+  const index: string[] = [];
+  const intern = (list: string[], text: string) => {
+    const at = list.indexOf(text);
+    if (at !== -1) return at + 1;
+    list.push(text);
+    return list.length;
+  };
+  for (const [name, variant] of VARIANTS) {
+    const { dom, activity } = await record(entry, variant);
+    // The case itself must reach what it acts on; only another layout may miss it.
+    if (name === 'no key') expect(dom).not.toMatch(/^#act (nothing matched|no event)/m);
+    index.push(`${name}: dom ${intern(doms, dom)}, activity ${intern(activities, activity)}`);
+  }
+  return [
+    `# ${entry.name}`,
+    ...index,
+    ...doms.map((text, at) => `## dom ${at + 1}\n${text}`),
+    ...activities.map((text, at) => `## activity ${at + 1}\n${text}`),
+    '',
+  ].join('\n');
+}
+
+beforeAll(async () => {
+  // A first card warms what the module keeps for the page, so no record depends on being first.
+  await record(CASES[0], (config) => config);
+}, 120_000);
+
+beforeEach(() => {
+  document.body.replaceChildren();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+/**
+ * The one case allowed to differ: `reconfigured-from-a-list`, a card whose
+ * lists really loaded before its configuration dropped them. A card with lists draws them in a
+ * template of its own, so dropping the last list rebuilds the card's DOM once. That is approved,
+ * and reversible should a later landing draw lists inside the plain template; every card that
+ * never had lists stays byte for byte as recorded.
+ *
+ * Its record is compared, unchanged, after a rule that allows the rebuild and nothing more:
+ *
+ * 1. Each style attribute is read as its declarations, sorted. A fresh element writes its styles
+ *    in Lit's order and spacing; one updated in place is written back by the CSSOM.
+ * 2. Each resize observer is named by the functions that make and stop it rather than by number,
+ *    and one stop, make and observe of the head-pin observer and of the month probes' observer
+ *    is dropped: the rebuild stops the observers watching the old elements and makes new ones
+ *    for the new elements.
+ * 3. Each activity record may hold the card letting go of the lists it had, once each and nothing
+ *    more, since a card that drops its lists must release their leases or leak their
+ *    subscriptions: the list's 5 s linger timer (`releaseList`), the day-boundary timer stopped
+ *    with the store's last consumer (`armBoundary`), and the store's `visibilitychange` listener
+ *    removed with it. The timers after the linger's are numbered as though it were absent. That
+ *    the release then finishes, with nothing of the lists left, is proved apart below.
+ * 3a. Likewise, once each, the sidebar it drew letting go of what it held: its measuring observer
+ *    disconnected (`sidebar.ts` › `dispose`), and the input-modality listeners it started removed
+ *    (`Session.stopModality`). A card that drops its lists with the sidebar open must, or it leaks
+ *    them. Activity records that are then byte for byte the same, once rules 2 and 3 have
+ *    named each observer by its role, taken out the release and numbered the timers in order, are
+ *    one record (`activitiesOnce`): `todos.js` arriving at another moment while the card was set
+ *    up numbers the observers apart. Nothing else is ignored, and two records one line apart stay
+ *    two, which fails.
+ * 4. Three declarations may differ, each exactly once, because happy-dom's CSSOM gets the
+ *    in-place path the record took wrong where a browser does not. Measured in this suite, and in
+ *    Chromium and WebKit, where a card reconfigured in place, one rebuilt and a fresh one hold the
+ *    same declarations and computed styles for all three:
+ *    - Lit clears a property it never wrote with `style.opacity = null`, which happy-dom writes
+ *      as `opacity: null`;
+ *    - happy-dom keeps `height: 760px` when Lit clears it with `style.height = null`;
+ *    - happy-dom drops a `color-mix()` background once it writes a style back in place.
+ *
+ * Anything else, an element, a text node, a declaration or an observer, fails it.
+ */
+const REBUILT_ONCE = 'reconfigured-from-a-list';
+
+/** A resize observer's role, by the functions that make and stop it. */
+const OBSERVER_ROLES: Readonly<Record<string, string>> = {
+  _syncHeadPin: 'head pin',
+  _stopHeadPinObserver: 'head pin',
+  _watchMonthProbes: 'month probes',
+  _stopMonthProbes: 'month probes',
+};
+
+/** The observers the rebuild makes again, once each. */
+const REMADE = ['head pin', 'month probes'];
+
+/** The card letting go of the lists it had: once each in every activity record. */
+const RELEASE = [
+  /^\s*"#\d+ setTimeout\(5000\) by releaseList @ src\/todos\/store\.ts",?$/,
+  /^\s*"clearTimeout\((?:#\d+|unknown)\) by armBoundary @ src\/todos\/store\.ts",?$/,
+  /^\s*"document remove visibilitychange by Object\.release @ src\/todos\/store\.ts",?$/,
+  /^\s*"ResizeObserver #\d+ disconnect by Object\.dispose @ src\/todos\/sidebar\.ts",?$/,
+  /^\s*"document remove keydown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
+  /^\s*"document remove pointerdown true by Session\.stopModality @ src\/todos\/checkoff\.ts",?$/,
+];
+
+/**
+ * A record without the release's lines, once each in every activity record, its timers numbered
+ * again in order of scheduling, and each line without the comma a removed neighbor leaves.
+ *
+ * @param text - A record
+ * @returns The record, or why the release is not as the rule allows
+ */
+function withoutRelease(text: string): { lines: string[] } | { error: string } {
+  const lines: string[] = [];
+  let counts: number[] | undefined;
+  const sections: number[][] = [];
+  for (const line of text.split('\n')) {
+    if (line.startsWith('## ')) {
+      counts = line.startsWith('## activity') ? RELEASE.map(() => 0) : undefined;
+      if (counts) sections.push(counts);
+    }
+    const which = RELEASE.findIndex((pattern) => pattern.test(line));
+    if (which === -1) {
+      lines.push(line);
+      continue;
+    }
+    if (!counts) return { error: `a release line outside an activity record: ${line}` };
+    counts[which] += 1;
+  }
+  const off = sections.find((each) => each.some((count) => count !== 1));
+  if (off) return { error: `release lines ${off}` };
+  return { lines: renumberTimers(lines) };
+}
+
+/**
+ * A record's lines with each activity record's timers numbered in order of scheduling, and no
+ * closing comma on an activity line. The record's DOM is left exactly as it is.
+ *
+ * @param lines - The record's lines
+ * @returns The lines
+ */
+function renumberTimers(lines: readonly string[]): string[] {
+  let numbers: Map<string, number> | undefined;
+  return lines.map((line) => {
+    if (line.startsWith('## ')) numbers = line.startsWith('## activity') ? new Map() : undefined;
+    if (!numbers) return line;
+    const timer =
+      /"(?:#(\d+) (?:setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\(|(?:clearTimeout|clearInterval|cancelAnimationFrame|cancelIdleCallback)\(#(\d+)\))/.exec(
+        line,
+      );
+    const id = timer?.[1] ?? timer?.[2];
+    let renamed = line;
+    if (id !== undefined) {
+      if (!numbers.has(id)) numbers.set(id, numbers.size);
+      renamed = line.replace(`#${id}`, `#${numbers.get(id)}`);
+    }
+    return renamed.replace(/,$/, '');
+  });
+}
+
+/** The declarations happy-dom's in-place path records otherwise: property, recorded, rebuilt. */
+const HAPPY_DOM_IN_PLACE: ReadonlyArray<readonly [string, string | undefined, string | undefined]> =
+  [
+    ['opacity', 'null', undefined],
+    ['height', '760px', undefined],
+    [
+      'background-color',
+      undefined,
+      'color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent)',
+    ],
+  ];
+
+const OBSERVER_LINE =
+  /ResizeObserver #\d+ (?:created|observe|disconnect).* by CalendarCardPro\.(\w+) @/;
+const STYLE = / style="([^"]*)"/g;
+
+/**
+ * A record's lines with each observer of a known role named by it.
+ *
+ * @param text - A record
+ * @returns Its lines
+ */
+const namedObservers = (text: string) =>
+  text.split('\n').map((line) => {
+    const role = OBSERVER_ROLES[OBSERVER_LINE.exec(line)?.[1] ?? ''];
+    return role ? line.replace(/#\d+/, `[${role}]`) : line;
+  });
+
+/**
+ * A record's lines with each activity record written once: equal records merged, and every
+ * variant's line naming the one it now has.
+ *
+ * @param lines - A record's lines
+ * @returns Its lines
+ */
+function activitiesOnce(lines: readonly string[]): string[] {
+  const sections: string[][] = [];
+  const head: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith('## ')) sections.push([line]);
+    else if (sections.length) sections[sections.length - 1].push(line);
+    else head.push(line);
+  }
+  const bodies: string[] = [];
+  const number = new Map<string, number>();
+  for (const section of sections) {
+    const at = /^## activity (\d+)$/.exec(section[0])?.[1];
+    if (at === undefined) continue;
+    const body = section.slice(1).join('\n');
+    if (!bodies.includes(body)) bodies.push(body);
+    number.set(at, bodies.indexOf(body) + 1);
+  }
+  return [
+    ...head.map((line) =>
+      line.replace(/, activity (\d+)$/, (_whole, at: string) => `, activity ${number.get(at)}`),
+    ),
+    ...sections.filter((section) => !section[0].startsWith('## activity')).flat(),
+    ...bodies.flatMap((body, at) => [`## activity ${at + 1}`, ...body.split('\n')]),
+  ];
+}
+
+/**
+ * A record with one variant pointed at a copy of its activity record in which one line other
+ * than an observer's differs: a delay one millisecond longer.
+ *
+ * @param lines - A record's lines
+ * @param variant - The variant
+ * @returns The record's lines
+ */
+function apartByOneLine(lines: readonly string[], variant: string): string[] {
+  const at = lines.findIndex((line) => line.startsWith(`${variant}: `));
+  const number = /, activity (\d+)$/.exec(lines[at])![1];
+  const start = lines.indexOf(`## activity ${number}`);
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const section = lines.slice(start + 1, end === -1 ? undefined : end);
+  const changed = section.findIndex((line) =>
+    /"#\d+ setTimeout\((\d+)\) by CalendarCard/.test(line),
+  );
+  expect(changed).toBeGreaterThan(-1);
+  const copy = section.map((line, index) =>
+    index === changed
+      ? line.replace(/setTimeout\((\d+)\)/, (_w, ms: string) => `setTimeout(${Number(ms) + 1})`)
+      : line,
+  );
+  const last = Math.max(...lines.map((line) => Number(/^## activity (\d+)$/.exec(line)?.[1] ?? 0)));
+  return [
+    ...lines.map((line, index) =>
+      index === at ? line.replace(/, activity \d+$/, `, activity ${last + 1}`) : line,
+    ),
+    `## activity ${last + 1}`,
+    ...copy,
+  ];
+}
+
+/**
+ * A style attribute's declarations.
+ *
+ * @param css - Its text
+ * @returns Each property's value
+ */
+function declarations(css: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const declaration of css.split(';')) {
+    const at = declaration.indexOf(':');
+    if (at > 0) found.set(declaration.slice(0, at).trim(), declaration.slice(at + 1).trim());
+  }
+  return found;
+}
+
+/**
+ * How a rebuilt record differs from its record beyond the rebuild, as the rule above reads it.
+ *
+ * @param rebuilt - The record taken of the card that had lists
+ * @param recorded - The record as written
+ * @returns Where it differs beyond the rule, or null where it does not
+ */
+function beyondRebuild(rebuilt: string, recorded: string): string | null {
+  const released = withoutRelease(rebuilt);
+  if ('error' in released) return released.error;
+  const ours = activitiesOnce(namedObservers(released.lines.join('\n')));
+  const kept: string[] = [];
+  const remade: string[] = [];
+  for (let at = 0; at < ours.length; at += 1) {
+    const role = /ResizeObserver \[([^\]]+)\] disconnect/.exec(ours[at])?.[1];
+    if (role && ours[at + 1]?.includes(`ResizeObserver [${role}] created`)) {
+      remade.push(role);
+      at += 1;
+      while (ours[at + 1]?.includes(`ResizeObserver [${role}] observe`)) at += 1;
+      continue;
+    }
+    kept.push(ours[at]);
+  }
+  if ([...remade].sort().join() !== REMADE.join()) return `observers made again: ${remade}`;
+  const theirs = namedObservers(renumberTimers(recorded.split('\n')).join('\n'));
+  if (kept.length !== theirs.length) return `${kept.length} lines, not ${theirs.length}`;
+  const used = HAPPY_DOM_IN_PLACE.map(() => 0);
+  for (const [line, mine] of kept.entries()) {
+    const written = theirs[line];
+    if (mine === written) continue;
+    if (mine.replace(STYLE, '') !== written.replace(STYLE, '')) return `line ${line + 1}`;
+    const styles = [...mine.matchAll(STYLE)].map((match) => declarations(match[1]));
+    const writtenStyles = [...written.matchAll(STYLE)].map((match) => declarations(match[1]));
+    for (const [index, style] of styles.entries()) {
+      const other = writtenStyles[index];
+      for (const property of new Set([...style.keys(), ...other.keys()])) {
+        if (style.get(property) === other.get(property)) continue;
+        const quirk = HAPPY_DOM_IN_PLACE.findIndex(
+          ([name, before, after]) =>
+            name === property && before === other.get(property) && after === style.get(property),
+        );
+        if (quirk === -1) return `line ${line + 1}: ${property}`;
+        used[quirk] += 1;
+      }
+    }
+  }
+  return used.every((count) => count === 1) ? null : `happy-dom differences used ${used}`;
+}
+
+describe('a card without a to-do list', () => {
+  for (const entry of CASES) {
+    // Thirteen mounts each, so a machine busy with other runs needs more than the default.
+    it(`records the same: ${entry.name}`, { timeout: 120_000 }, async () => {
+      const load = vi.mocked(Loader.loadTodos);
+      const before = load.mock.results.length;
+      const path = `./__snapshots__/todo-zero-impact/${entry.name}.txt`;
+      const text = await recordAll(entry);
+      if (entry.name === REBUILT_ONCE) {
+        const recorded = readFileSync(new URL(path, import.meta.url), 'utf8');
+        expect(text, 'the rebuild is gone: compare this case strictly').not.toBe(recorded);
+        expect(beyondRebuild(text, recorded)).toBeNull();
+        // The rule rejects anything else: an element, a text node, a declaration, an observer.
+        const lines = text.split('\n');
+        const card = lines.findIndex((line) => line.includes('<ha-card'));
+        const words = lines.findIndex((line, at) => at > card && /^\s+"[^"]+"$/.test(line));
+        const planted = [
+          [...lines.slice(0, card + 1), '<span class="planted"></span>', ...lines.slice(card + 1)],
+          lines.map((line, at) => (at === words ? line.replace(/"$/, ' planted"') : line)),
+          lines.map((line, at) =>
+            at === card ? line.replace('style="', 'style="color:red;') : line,
+          ),
+          lines.flatMap((line) =>
+            line.includes('ResizeObserver #0 disconnect')
+              ? ['"ResizeObserver #9 created by CalendarCardPro._syncHeadPin @ x",', line]
+              : [line],
+          ),
+          // A second linger timer, where the release allows one per record.
+          lines.flatMap((line) =>
+            RELEASE[0].test(line) ? [line, line.replace(/#\d+/, '#99')] : [line],
+          ),
+          // A second removal of the sidebar's modality listener, where it is allowed once.
+          lines.flatMap((line) => (RELEASE[4].test(line) ? [line, line] : [line])),
+          // Two variants one line apart beyond their observers' numbers, which are never merged.
+          apartByOneLine(lines, 'todo_lists: []'),
+        ];
+        for (const change of planted)
+          expect(beyondRebuild(change.join('\n'), recorded)).not.toBeNull();
+      } else {
+        await expect(text).toMatchFileSnapshot(path);
+      }
+      const loaded = load.mock.results.slice(before);
+      if (entry.afterListCard || entry.reconfiguredFrom) {
+        // The card with lists before it really had the runtime, so its leaving is what is proved.
+        expect(loaded.length).toBeGreaterThan(0);
+        for (const result of loaded) await expect(result.value).resolves.toHaveProperty('store');
+      } else {
+        expect(loaded).toEqual([]);
+      }
+    });
+  }
+});
+
+/**
+ * What `src/todos/` holds from the moment this is called: its timers still pending, and its
+ * listeners on the document and the window. The card's own code schedules no to-do timer, so
+ * this is everything to-dos can leave running.
+ *
+ * @returns The two, and a way to stop watching
+ */
+function watchTodos() {
+  const timers = new Map<unknown, string>();
+  const listeners: Array<{ target: string; type: string; listener: unknown; caller: string }> = [];
+  const restores: Array<() => void> = [];
+  const ours = (caller: string) => caller.includes('@ src/todos/');
+  // Every resize observer, what it watches, and whether `src/todos/` made it; a width is
+  // delivered to those watching an element, as the dashboard would.
+  const observers = new Set<{
+    callback: (entries: unknown[], observer: unknown) => void;
+    watching: Set<unknown>;
+    caller: string;
+    self: unknown;
+  }>();
+  for (const scope of [...new Set([globalThis, window])] as Array<Record<string, unknown>>) {
+    const Real = scope.ResizeObserver;
+    scope.ResizeObserver = class {
+      private readonly watching = new Set<unknown>();
+      constructor(callback: (entries: unknown[], observer: unknown) => void) {
+        observers.add({ callback, watching: this.watching, caller: callerInSrc(), self: this });
+      }
+      observe(target: Element) {
+        this.watching.add(target);
+      }
+      unobserve(target: Element) {
+        this.watching.delete(target);
+      }
+      disconnect() {
+        this.watching.clear();
+      }
+    };
+    restores.push(() => {
+      scope.ResizeObserver = Real;
+    });
+  }
+  for (const scope of [...new Set([globalThis, window])] as Array<Record<string, unknown>>) {
+    for (const [schedule, clear] of [
+      ['setTimeout', 'clearTimeout'],
+      ['setInterval', 'clearInterval'],
+      ['requestAnimationFrame', 'cancelAnimationFrame'],
+    ] as const) {
+      const realSchedule = scope[schedule] as (...args: unknown[]) => unknown;
+      const realClear = scope[clear] as (...args: unknown[]) => unknown;
+      scope[schedule] = function (this: unknown, callback: unknown, ...rest: unknown[]) {
+        const caller = callerInSrc();
+        if (!ours(caller) || typeof callback !== 'function')
+          return realSchedule.call(this, callback, ...rest);
+        let id: unknown;
+        const fired = (...args: unknown[]) => {
+          if (schedule !== 'setInterval') timers.delete(id);
+          return (callback as (...a: unknown[]) => unknown)(...args);
+        };
+        id = realSchedule.call(this, fired, ...rest);
+        timers.set(id, `${schedule} by ${caller}`);
+        return id;
+      };
+      scope[clear] = function (this: unknown, id: unknown) {
+        timers.delete(id);
+        return realClear.call(this, id);
+      };
+      restores.push(() => {
+        scope[schedule] = realSchedule;
+        scope[clear] = realClear;
+      });
+    }
+  }
+  for (const [name, target] of [
+    ['document', document],
+    ['window', window],
+  ] as const) {
+    const add = target.addEventListener;
+    const remove = target.removeEventListener;
+    target.addEventListener = function (this: EventTarget, ...args: Parameters<typeof add>) {
+      const caller = callerInSrc();
+      if (ours(caller)) listeners.push({ target: name, type: args[0], listener: args[1], caller });
+      return add.apply(this, args);
+    } as typeof add;
+    target.removeEventListener = function (this: EventTarget, ...args: Parameters<typeof remove>) {
+      const at = listeners.findIndex(
+        (each) => each.target === name && each.type === args[0] && each.listener === args[1],
+      );
+      if (at !== -1) listeners.splice(at, 1);
+      return remove.apply(this, args);
+    } as typeof remove;
+    restores.push(() => {
+      target.addEventListener = add;
+      target.removeEventListener = remove;
+    });
+  }
+  return {
+    timers: () => [...timers.values()],
+    listeners: () => listeners.map(({ target, type, caller }) => `${target} ${type} by ${caller}`),
+    observers: () =>
+      [...observers]
+        .filter(({ watching, caller }) => watching.size > 0 && ours(caller))
+        .map(({ caller }) => `ResizeObserver by ${caller}`),
+    deliverWidth: (element: Element, width: number, height = 600) => {
+      for (const { callback, watching, self } of observers) {
+        if (!watching.has(element)) continue;
+        const box = [{ inlineSize: width, blockSize: height }];
+        callback(
+          [
+            {
+              target: element,
+              contentRect: { width, height, top: 0, left: 0, right: width, bottom: height },
+              borderBoxSize: box,
+              contentBoxSize: box,
+            },
+          ],
+          self,
+        );
+      }
+    },
+    stop: () => restores.reverse().forEach((restore) => restore()),
+  };
+}
+
+/**
+ * The Day Panel's day line (`DayPanelSource.dayLine`) on a card without lists: none, and nothing of
+ * Home Assistant read to say so. A card without lists opens the panel from Grid's "+N more", which
+ * these cards' events never fill, so it is opened as that "+N more" opens it, through the card's
+ * own opener; List and Columns, which draw no "+N more" (backlog item 524), the same way. Month's
+ * is the record `day-panel-open`.
+ */
+describe('the Day Panel’s day line on a card without lists', () => {
+  it.each([
+    // With the toolbar's layouts, Month among them, so the card's own configuration reads the
+    // first weekday each time it is asked for (`effectiveConfig`), as the records' cards do.
+    ['grid', { view: 'grid', days_to_show: 3, toolbar: TOOLBAR }, 900],
+    ['list', { view: 'list', days_to_show: 3, toolbar: TOOLBAR }, 800],
+    ['column', { view: 'column', days_to_show: 3, toolbar: TOOLBAR }, 900],
+  ])('draws none, and reads nothing to say so, opened from %s', async (_view, config, width) => {
+    const recorder = new Recorder();
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    EventUtils.clearPageStore();
+    recorder.install(seededStorage());
+    const stopDialogs = dialogManager(recorder);
+    try {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig({ type: 'custom:calendar-card-pro', entities: [ANNA, BEN], ...config });
+      card.hass = fakeHass(recorder);
+      document.body.appendChild(card);
+      await play(card, 0);
+      deliverWidth(card, width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+      const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+      opener._openDayPanel(new Date(2026, 5, 18), card.shadowRoot!.querySelector('ha-card')!);
+      await play(card);
+      const panel = document.body.querySelector<HTMLElement>(DAY_PANEL_TAG)!;
+      expect(panel.shadowRoot!.querySelector('.day-panel-rows')).not.toBeNull();
+      expect(panel.shadowRoot!.querySelector('.day-line')).toBeNull();
+      // The panel asks each time it draws; the answer reads nothing, so it adds no read to those
+      // the card made before it had a day line to answer for.
+      const source = (panel as unknown as { _params: { source: DayPanelSource } })._params.source;
+      recorder.hassReads.clear();
+      expect(source.dayLine?.()).toBe(false);
+      expect(Object.fromEntries(recorder.hassReads)).toEqual({});
+      card.remove();
+      await play(null);
+    } finally {
+      stopDialogs();
+      document.body.replaceChildren();
+      recorder.uninstall();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('a card that dropped its lists', () => {
+  it('lets go of every one once the linger ends', { timeout: 60_000 }, async () => {
+    const entry = CASES.find((each) => each.name === REBUILT_ONCE)!;
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    EventUtils.clearPageStore();
+    const watch = watchTodos();
+    const todo = fakeTodoHass({ lists: { 'todo.chores': '1' } });
+    // The calendar side keeps a `ready` listener per connection for good (live-calendars.ts), so
+    // the connection's listeners are told apart by who added them.
+    const addedBy = new Map<unknown, string>();
+    const addOn = todo.connection.addEventListener;
+    todo.connection.addEventListener = (type, listener) => {
+      addedBy.set(listener, callerInSrc());
+      addOn(type, listener);
+    };
+    const onConnection = () =>
+      [...todo.listeners.ready, ...todo.listeners.disconnected]
+        .map((listener) => addedBy.get(listener) ?? '')
+        .filter((caller) => caller.includes('@ src/todos/'));
+    const calendar = (id: string, name: string) => ({
+      entity_id: id,
+      state: 'off',
+      attributes: { friendly_name: name },
+      last_changed: '2026-06-17T08:00:00Z',
+      last_updated: '2026-06-17T08:00:00Z',
+    });
+    const hass = {
+      ...todo.hass,
+      states: { ...todo.hass.states, [ANNA]: calendar(ANNA, 'Anna'), [BEN]: calendar(BEN, 'Ben') },
+      locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
+      language: 'en',
+      config: { country: 'DE', time_zone: 'UTC', version: '2026.11.0' },
+      themes: { darkMode: false },
+      user: { id: 'u-anna', is_admin: true },
+      entities: {},
+      devices: {},
+      areas: {},
+      callApi: () => Promise.resolve([]),
+      localize: (key: string) => STRINGS[key] ?? '',
+      formatEntityState: (_state: unknown, value?: string) => String(value ?? ''),
+    } as unknown as Types.Hass;
+    const full = (config: Record<string, unknown>) => ({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA, BEN],
+      ...config,
+    });
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    try {
+      card.setConfig(full(entry.reconfiguredFrom!));
+      card.hass = hass;
+      document.body.appendChild(card);
+      await play(card, 0);
+      watch.deliverWidth(card, entry.width);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await play(card);
+      await settleLoads(card);
+      todo.push('todo.chores', [pushed('w1', 'Water the plants')]);
+      await play(card);
+      // The list is really held: subscribed, watched for the connection and the tab, timed.
+      expect(todo.live('todo.chores')).toHaveLength(1);
+      expect(onConnection().length).toBeGreaterThan(0);
+      expect(watch.listeners()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^document visibilitychange by .* @ src\/todos\/store\.ts$/),
+        ]),
+      );
+      expect(watch.timers().length).toBeGreaterThan(0);
+      // Its sidebar is drawn: measured by an observer, and watching how input arrives (spec §6.6).
+      expect(watch.observers()).toEqual([
+        expect.stringMatching(/^ResizeObserver by .* @ src\/todos\/sidebar\.ts$/),
+      ]);
+      expect(watch.listeners()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^document keydown by .* @ src\/todos\/checkoff\.ts$/),
+          expect.stringMatching(/^document pointerdown by .* @ src\/todos\/checkoff\.ts$/),
+        ]),
+      );
+
+      card.setConfig(full(entry.config));
+      await play(card);
+      // Released, and lingering: the release has started and not yet finished.
+      expect(watch.timers()).toContain('setTimeout by releaseList @ src/todos/store.ts');
+      expect(todo.live('todo.chores')).toHaveLength(1);
+
+      await play(card, LINGER + 1000);
+      expect(watch.timers()).toEqual([]);
+      expect(watch.listeners()).toEqual([]);
+      expect(watch.observers()).toEqual([]);
+      expect(todo.live('todo.chores')).toEqual([]);
+      expect(onConnection()).toEqual([]);
+    } finally {
+      card.remove();
+      await play(null, 0);
+      watch.stop();
+      document.body.replaceChildren();
+      vi.useRealTimers();
+    }
+  });
+});
+
+/** The one element the editor of a card without lists may draw beyond its records (spec §21). */
+const ADD_TODO_LIST = /^<button\b[^>]* data-focus="add-todo-list"[ >]/;
+
+/**
+ * A serialized document without the editor's Add To-do List button: its line and every line under
+ * it, found by its `data-focus` alone, so nothing else drawn beside it is left out.
+ *
+ * @param dom - The document, one node to a line (`serializeDocument`)
+ * @returns The document without that button
+ */
+function withoutAddTodoList(dom: string): string {
+  const kept: string[] = [];
+  let inside: number | undefined;
+  for (const line of dom.split('\n')) {
+    const indent = line.length - line.trimStart().length;
+    if (inside !== undefined && indent > inside) continue;
+    inside = undefined;
+    if (ADD_TODO_LIST.test(line.trimStart())) {
+      inside = indent;
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
+/**
+ * A card's activity without what `live-calendars.ts` reads, once per connection, to find whether
+ * this browser remembers that Home Assistant pushes calendar changes: `hass.auth` and
+ * `hass.config.version` (one read of `config` with it), and one `getItem` of its key. Every card
+ * reads them, with lists or without, and the records were taken before. Each is left out once and
+ * only where it was read exactly once, so a second read, or a write of the key, still differs.
+ *
+ * @param activity - The record
+ * @returns The record without those reads
+ */
+function withoutLiveSupport(activity: Activity): Activity {
+  const reads = { ...activity.hassReads };
+  if (reads.auth === 1 && reads['config.version'] === 1 && reads.config > 0) {
+    delete reads.auth;
+    delete reads['config.version'];
+    reads.config -= 1;
+  }
+  const storage = [...activity.storage];
+  const read = `getItem ${LIVE_SUPPORT_STORAGE_KEY}`;
+  if (storage.filter((call) => call === read).length === 1)
+    storage.splice(storage.indexOf(read), 1);
+  return { ...activity, hassReads: reads, storage };
+}
+
+/** The card the editor is opened on, before each variant is laid over it. */
+const EDITOR_CONFIG = {
+  type: 'custom:calendar-card-pro',
+  entities: [ANNA, { entity: BEN, accent_color: '#64b5f6' }],
+  view: 'list',
+  title: 'Family',
+  toolbar: { show: true },
+};
+
+/** The editor's tag here, its own so no other test's is reused. */
+const EDITOR_TAG = 'calendar-card-pro-zero-impact-editor';
+
+/** The editor, as the proof drives it. */
+interface EditorUnderTest extends HTMLElement {
+  hass: Types.Hass;
+  setConfig(config: unknown): void;
+  readonly updateComplete: Promise<unknown>;
+}
+
+/** Presses one of the editor's own controls, named by its `data-focus`. */
+async function pressEditor(editor: EditorUnderTest, focus: string): Promise<boolean> {
+  const control = editor.shadowRoot?.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+  control?.click();
+  await play(null, 100);
+  return control !== null && control !== undefined;
+}
+
+/** Back to the overview, as a user goes: Back until there is none. */
+async function editorOverview(editor: EditorUnderTest): Promise<void> {
+  for (let guard = 0; guard < 4; guard += 1) {
+    if (!(await pressEditor(editor, 'back-top'))) return;
+  }
+}
+
+/** The `data-focus` keys of the rows drawn now that start with `prefix`. */
+function rows(editor: EditorUnderTest, prefix: string): string[] {
+  return [...(editor.shadowRoot?.querySelectorAll(`[data-focus^="${prefix}"]`) ?? [])].map((row) =>
+    row.getAttribute('data-focus')!,
+  );
+}
+
+/**
+ * Every place the editor shows for one configuration: its overview, every page its overview
+ * lists, the starting layout's page and each topic page under it, and each calendar's page, as a
+ * user reaches them. Each place's record is the document while it shows.
+ */
+async function recordEditor(
+  variant: (config: Record<string, unknown>) => Record<string, unknown>,
+): Promise<{ places: Map<string, string>; activity: string }> {
+  const recorder = new Recorder();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  recorder.install(seededStorage());
+  const places = new Map<string, string>();
+  const take = (place: string) =>
+    places.set(place, withoutAddTodoList(serializeDocument({ 'ha-form': ['schema', 'data'] })));
+  try {
+    if (!customElements.get(EDITOR_TAG)) {
+      customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
+    }
+    const editor = document.createElement(EDITOR_TAG) as unknown as EditorUnderTest;
+    editor.hass = fakeHass(recorder);
+    editor.setConfig(variant(structuredClone(EDITOR_CONFIG)));
+    document.body.appendChild(editor);
+    await play(null);
+    take('overview');
+    for (const row of rows(editor, 'nav:')) {
+      await pressEditor(editor, row);
+      take(`page ${row.slice('nav:'.length)}`);
+      await editorOverview(editor);
+    }
+    for (const layout of rows(editor, 'layout:').slice(0, 1)) {
+      await pressEditor(editor, layout);
+      take(`layout ${layout.slice('layout:'.length)}`);
+      for (const topic of rows(editor, 'nav:')) {
+        await pressEditor(editor, topic);
+        take(`layout ${layout.slice('layout:'.length)} / ${topic.slice('nav:'.length)}`);
+        await editorOverview(editor);
+        await pressEditor(editor, layout);
+      }
+      await editorOverview(editor);
+    }
+    for (const row of rows(editor, 'row:')) {
+      await pressEditor(editor, row);
+      take(`calendar ${row.slice('row:'.length)}`);
+      await editorOverview(editor);
+    }
+    // A few edits, as a user makes them, so what the editor writes is recorded too: the title, and
+    // the toolbar off and on again, which the toolbar's minimization answers.
+    editor.addEventListener('config-changed', (event) =>
+      recorder.message(
+        `config-changed ${JSON.stringify((event as CustomEvent<{ config: unknown }>).detail.config)}`,
+      ),
+    );
+    await pressEditor(editor, 'nav:card_header');
+    const forms = () => [
+      ...(editor.shadowRoot?.querySelectorAll<HTMLElement & { data?: Record<string, unknown> }>(
+        'ha-form',
+      ) ?? []),
+    ];
+    const edit = async (key: string, next: (data: Record<string, unknown>) => unknown) => {
+      const form = forms().find((candidate) => candidate.data && key in candidate.data);
+      recorder.message(form ? `edit ${key}` : `no form edits ${key}`);
+      form?.dispatchEvent(
+        new CustomEvent('value-changed', {
+          detail: { value: { ...form.data, [key]: next(form.data!) } },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await play(null, 100);
+    };
+    await edit('title', () => 'Family calendar');
+    await edit('toolbar', (data) => ({ ...(data.toolbar as object), show: false }));
+    await edit('toolbar', (data) => ({ ...(data.toolbar as object), show: true }));
+    take('page card_header, after edits');
+    await editorOverview(editor);
+    editor.remove();
+    await play(null);
+    return { places, activity: JSON.stringify(recorder.activity(), null, 2) };
+  } finally {
+    document.body.replaceChildren();
+    recorder.uninstall();
+    vi.useRealTimers();
+  }
+}
+
+describe('the reads remembering calendar-subscription support', () => {
+  const base: Activity = {
+    hassReads: { auth: 1, config: 3, 'config.version': 1, language: 2 },
+    messages: [],
+    requests: [],
+    timers: [],
+    observers: [],
+    listeners: [],
+    storage: ['getItem cache_data_x', `getItem ${LIVE_SUPPORT_STORAGE_KEY}`],
+    storageAfter: {},
+  };
+
+  it('are left out once each, and only they', () => {
+    expect(withoutLiveSupport(base)).toEqual({
+      ...base,
+      hassReads: { config: 2, language: 2 },
+      storage: ['getItem cache_data_x'],
+    });
+    // Planted: a second read, or a write of the key, still differs from the record.
+    const twice = { ...base, storage: [...base.storage, `getItem ${LIVE_SUPPORT_STORAGE_KEY}`] };
+    expect(withoutLiveSupport(twice).storage).toEqual(twice.storage);
+    const written = {
+      ...base,
+      storage: [...base.storage, `setItem ${LIVE_SUPPORT_STORAGE_KEY} x`],
+    };
+    expect(withoutLiveSupport(written).storage).toContain(`setItem ${LIVE_SUPPORT_STORAGE_KEY} x`);
+    const reread = { ...base, hassReads: { ...base.hassReads, auth: 2 } };
+    expect(withoutLiveSupport(reread).hassReads).toEqual(reread.hassReads);
+  });
+});
+
+describe('the editor’s one approved difference', () => {
+  /** The overview as recorded, a card without lists, before Add To-do List existed. */
+  const recorded = readFileSync(
+    `${process.cwd()}/tests/__snapshots__/todo-zero-impact/editor-overview.txt`,
+    'utf8',
+  )
+    .split('## dom 1\n')[1]
+    .split('\n## dom ')[0];
+  const lines = recorded.split('\n');
+  const at = lines.findIndex((line) => line.includes('data-focus="add-calendar"'));
+  const indent = lines[at].length - lines[at].trimStart().length;
+  let end = at + 1;
+  while (end < lines.length && lines[end].length - lines[end].trimStart().length > indent) end++;
+  /** The record with lines put in right after Add Calendar's button. */
+  const beside = (added: ReadonlyArray<string>): string =>
+    [...lines.slice(0, end), ...added, ...lines.slice(end)].join('\n');
+  /** Add Calendar's button, its `data-focus` given another value. */
+  const copy = (focus: string): string[] =>
+    lines.slice(at, end).map((line) => line.replace('"add-calendar"', `"${focus}"`));
+
+  it('leaves out Add To-do List, and only it, before comparing', () => {
+    expect(at).toBeGreaterThan(0);
+    expect(withoutAddTodoList(beside(copy('add-todo-list')))).toBe(recorded);
+    // Planted: any other element beside it, or a Lit marker with it, still differs.
+    expect(withoutAddTodoList(beside(copy('add-something-else')))).not.toBe(recorded);
+    const marker = `${' '.repeat(indent)}#comment "?lit$#$"`;
+    expect(withoutAddTodoList(beside([...copy('add-todo-list'), marker]))).not.toBe(recorded);
+    expect(withoutAddTodoList(beside([marker, ...copy('add-todo-list')]))).not.toBe(recorded);
+    // Add Calendar itself is never left out.
+    expect(withoutAddTodoList(recorded)).toBe(recorded);
+  });
+
+  it('is drawn on a card without lists, so leaving it out is not vacuous', async () => {
+    if (!customElements.get(EDITOR_TAG)) {
+      customElements.define(EDITOR_TAG, class extends CalendarCardProEditor {});
+    }
+    const editor = document.createElement(EDITOR_TAG) as unknown as EditorUnderTest;
+    editor.hass = fakeHass(new Recorder());
+    editor.setConfig(structuredClone(EDITOR_CONFIG));
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+    try {
+      const button = editor.shadowRoot!.querySelector('[data-focus="add-todo-list"]');
+      expect(button?.textContent?.trim()).toBe('Add To-do List');
+      // Right after Add Calendar, in the Calendars block.
+      expect(button?.previousElementSibling?.getAttribute('data-focus')).toBe('add-calendar');
+      const dom = serializeDocument({ 'ha-form': ['schema', 'data'] });
+      expect(dom).toContain('data-focus="add-todo-list"');
+      expect(withoutAddTodoList(dom)).not.toContain('add-todo-list');
+    } finally {
+      editor.remove();
+      document.body.replaceChildren();
+    }
+  });
+});
+
+describe('the editor, for a card without a to-do list', () => {
+  it('records the same in every place it shows', { timeout: 300_000 }, async () => {
+    const byPlace = new Map<string, Map<string, string[]>>();
+    const activities = new Map<string, string[]>();
+    for (const [name, variant] of VARIANTS) {
+      const { places, activity } = await recordEditor(variant);
+      for (const [place, dom] of places) {
+        const variants = byPlace.get(place) ?? new Map<string, string[]>();
+        variants.set(dom, [...(variants.get(dom) ?? []), name]);
+        byPlace.set(place, variants);
+      }
+      activities.set(activity, [...(activities.get(activity) ?? []), name]);
+    }
+    expect(byPlace.size).toBeGreaterThan(10);
+    for (const [place, variants] of byPlace) {
+      const doms = [...variants];
+      const text = [
+        `# editor: ${place}`,
+        ...doms.map(([, names], at) => `dom ${at + 1}: ${names.join(', ')}`),
+        ...doms.map(([dom], at) => `## dom ${at + 1}\n${dom}`),
+        '',
+      ].join('\n');
+      await expect(text).toMatchFileSnapshot(
+        `./__snapshots__/todo-zero-impact/editor-${place.replace(/[^a-z0-9]+/gi, '-')}.txt`,
+      );
+    }
+    const activityText = [
+      '# editor: activity',
+      ...[...activities].map(([, names], at) => `activity ${at + 1}: ${names.join(', ')}`),
+      ...[...activities].map(([text], at) => `## activity ${at + 1}\n${text}`),
+      '',
+    ].join('\n');
+    await expect(activityText).toMatchFileSnapshot(
+      './__snapshots__/todo-zero-impact/editor-activity.txt',
+    );
+  });
+});
+
+/** Size lines in `overlay:`, at its top and in a layout's block, which the full-size card drops. */
+const OVERLAY_SIZES = { card_height: '400px', time_grid: { max_height: '600px' } };
+
+describe('the editor, for a card without a to-do list whose overlay: sets a size', () => {
+  // The one record here not taken before to-dos existed: added with backlog item 608, which marks
+  // such a line Not in Use on every card, so the change it makes to a card without lists is on
+  // file. Recorded on feature/v7.0 before that change, the page differed from this record in the
+  // two Not in Use tags and in the page note `editor-page-full-size.txt` holds, and nothing else.
+  it('records Full-Size Settings', { timeout: 120_000 }, async () => {
+    const { places } = await recordEditor((config) => ({ ...config, overlay: OVERLAY_SIZES }));
+    const page = places.get('page full_size');
+    expect(page, 'Full-Size Settings is a page of the overview').toBeDefined();
+    await expect(
+      ['# editor: page full_size, overlay: sets a size', page, ''].join('\n'),
+    ).toMatchFileSnapshot(
+      './__snapshots__/todo-zero-impact/editor-page-full-size-overlay-size.txt',
+    );
+  });
+});

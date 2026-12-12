@@ -10,6 +10,7 @@
 
 import type { EventTimes } from './event-times';
 import * as Constants from '../config/constants';
+import { addDays, startOfDay } from '../utils/dates';
 
 /**
  * A day's local midnight, from any moment of it.
@@ -21,9 +22,7 @@ import * as Constants from '../config/constants';
  * @returns The day's local midnight
  */
 export function dayOf(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
+  return startOfDay(new Date(timestamp)).getTime();
 }
 
 /** A slot in a grid's time area: a day, and the first minute of its quarter hour. */
@@ -112,8 +111,7 @@ export function pieceOnDay(
   timestamp: number,
 ): { fromMin: number; untilMin: number } | undefined {
   const dayStart = new Date(dayOf(timestamp));
-  const nextDay = new Date(dayOf(timestamp));
-  nextDay.setDate(nextDay.getDate() + 1);
+  const nextDay = addDays(dayStart, 1);
   if (times.end <= dayStart || times.start >= nextDay) return undefined;
 
   const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes();

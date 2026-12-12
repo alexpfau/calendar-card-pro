@@ -2,8 +2,11 @@
  * Quick Setup in the editor (backlog item 188): a card started from an Example Story, with the
  * preview following every answer and Cancel putting the card back exactly as it was.
  *
- * The hard part is the echo. Every answer is a real write, which Home Assistant hands back
- * through `setConfig`, sometimes after a later write has gone out. So these tests run the editor
+ * The hard part is the echo. Mounted alone, as in a stack card's editor, the editor finds no
+ * preview beside it, so every answer is a real write, which Home Assistant hands back through
+ * `setConfig`, sometimes after a later write has gone out. Beside the card's preview in Home
+ * Assistant's dialog, the card draws the answers and nothing is written until Apply:
+ * `editor-preview-host.test.ts`. So these tests run the editor
  * against a host that echoes, and against one that echoes late or not at all, and pin that:
  * an echo of any preview leaves Quick Setup open; anything else closes it; Cancel restores the
  * card and the authorship it was opened with; Apply makes the result the authored truth, so the
@@ -26,6 +29,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type { HaFormSchema } from '../src/rendering/editor/ha-form';
+import * as QuickSetup from '../src/rendering/editor/quick-setup';
 import { storyById } from '../src/rendering/editor/stories';
 import { chassisSubforms } from '../src/rendering/editor/subforms';
 
@@ -48,9 +52,18 @@ const OPENING = {
   grid_options: { columns: 'full', rows: 'auto' },
 };
 
+const PICKER_STATES = {
+  'calendar.ben': { state: 'off' },
+  'calendar.anna': {
+    state: 'off',
+    attributes: { start_time: '2099-12-04 12:00:00', end_time: '2099-12-04 13:00:00' },
+  },
+  'weather.home': {},
+};
+
 async function mount(config: Record<string, unknown> = OPENING, echo = true) {
   const editor = await mountEditor(structuredClone(config), {
-    hass: fakeHass({ states: { 'calendar.anna': {}, 'calendar.ben': {}, 'weather.home': {} } }),
+    hass: fakeHass({ states: PICKER_STATES }),
   });
   const reports: Record<string, unknown>[] = [];
   editor.addEventListener('config-changed', (event) => {
@@ -144,17 +157,11 @@ describe('Quick Setup', () => {
   });
 
   it('names the calendar a fresh card was started with, and opens it to change it', async () => {
-    const fresh = (calendar: string) => ({
-      type: 'custom:calendar-card-pro',
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [calendar],
-      days_to_show: 3,
-    });
-    const { editor } = await mount(fresh('calendar.anna'));
+    const fresh = Config.pickerStarter(['calendar.anna']);
+    const { editor } = await mount(fresh);
     const line = () => root(editor).querySelector<HTMLElement>('[data-started-with]');
     expect(line()!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
-      'Home Assistant started this card with calendar.anna, the first calendar it lists. ' +
-        'Change Calendar',
+      'Home Assistant started this card with calendar.anna. Change Calendar',
     );
 
     await click(editor, '[data-focus="started-with"]');
@@ -164,11 +171,29 @@ describe('Quick Setup', () => {
     );
 
     // Once the card holds a calendar someone chose, nothing is said.
-    editor.setConfig({ ...fresh('calendar.anna'), entities: ['calendar.anna', 'calendar.ben'] });
+    editor.setConfig({ ...fresh, entities: ['calendar.ben'] });
     await goOverview(editor);
     expect(line()).toBeNull();
-    const chosen = await mount(fresh('calendar.ben'));
-    expect(root(chosen.editor).querySelector('[data-started-with]')).toBeNull();
+  });
+
+  it('offers to change all picker calendars and retires the note for edited starter YAML', async () => {
+    const fresh = Config.pickerStarter(['calendar.anna', 'calendar.ben']);
+    const { editor } = await mount(fresh);
+    const line = () => root(editor).querySelector<HTMLElement>('[data-started-with]');
+    expect(line()?.textContent).toContain('Home Assistant selected the calendars below.');
+    await click(editor, '[data-focus="started-with"]');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(root(editor).activeElement?.getAttribute('data-focus')).toMatch(/^row:/);
+
+    editor.setConfig({
+      ...fresh,
+      entities: [
+        { entity: 'calendar.anna', accent_color: '#123456' },
+        { entity: 'calendar.ben', accent_color: '#f4511e' },
+      ],
+    });
+    await editor.updateComplete;
+    expect(line()).toBeNull();
   });
 
   it('offers no banner on a card that already stores settings', async () => {
@@ -321,6 +346,85 @@ describe('Quick Setup', () => {
     // The panels come back closed, each mounting no form until it is opened.
     await openPanels(editor);
     expect(formsOf(editor, CARD)).not.toHaveLength(0);
+  });
+
+  it('puts focus back on Quick Setup’s button when its Cancel or an unchanged Apply closes it', async () => {
+    // Each press takes away the button that holds focus, which would leave it on nothing.
+    const press = async (editor: EditorHost, selector: string) => {
+      root(editor).querySelector<HTMLButtonElement>(selector)!.focus();
+      await click(editor, selector);
+      await new Promise((resolve) => setTimeout(resolve));
+      await editor.updateComplete;
+    };
+    const opener = (editor: EditorHost) => root(editor).querySelector('[data-quick-setup-open]');
+
+    const { editor } = await mount();
+    await press(editor, '[data-quick-setup-open]');
+    await press(editor, '[data-story="family_hub"]');
+    await press(editor, '[data-quick-setup-cancel]');
+    expect(step(editor)).toBeUndefined();
+    expect(root(editor).activeElement).toBe(opener(editor));
+
+    // Applied on a card it already made, the story changes nothing, so no status line takes
+    // focus.
+    const made = QuickSetup.buildQuickSetupConfig(
+      OPENING,
+      QuickSetup.initialAnswers(OPENING, 'family_hub', PICKER_STATES),
+    );
+    const again = (await mount(made)).editor;
+    await press(again, '[data-quick-setup-open]');
+    await press(again, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
+    await press(again, '[data-quick-setup-apply]');
+    expect(step(again)).toBeUndefined();
+    expect(lastConfig(again) ?? made).toEqual(made);
+    expect(root(again).querySelector('[data-status-bar]')).toBeNull();
+    expect(root(again).activeElement).toBe(opener(again));
+  });
+
+  it('leaves focus where a press left it, and finds a place when a search hides Quick Setup’s button', async () => {
+    const press = async (editor: EditorHost, selector: string, focus = true) => {
+      if (focus) root(editor).querySelector<HTMLButtonElement>(selector)!.focus();
+      await click(editor, selector);
+      await new Promise((resolve) => setTimeout(resolve));
+      await editor.updateComplete;
+    };
+
+    // A mouse press that focuses nothing, as Safari's, leaves focus on a control outside the editor.
+    const { editor } = await mount();
+    const outside = document.body.appendChild(document.createElement('button'));
+    await press(editor, '[data-quick-setup-open]');
+    await press(editor, '[data-story="family_hub"]');
+    outside.focus();
+    await press(editor, '[data-quick-setup-cancel]', false);
+    expect(step(editor)).toBeUndefined();
+    expect(document.activeElement).toBe(outside);
+
+    // A fresh card keeps its banner while a search hides More; once the banner goes with an Apply
+    // that changes nothing, the search's Clear takes focus.
+    const fresh = {
+      type: 'custom:calendar-card-pro',
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: ['calendar.anna'],
+    };
+    const made = QuickSetup.buildQuickSetupConfig(
+      fresh,
+      QuickSetup.initialAnswers(fresh, 'family_hub', PICKER_STATES),
+    );
+    const again = (await mount(fresh)).editor;
+    again.setConfig(structuredClone(made));
+    await again.updateComplete;
+    await changeField(again, 'filter:search', 'font');
+    expect(root(again).querySelector('[data-focus="more:example"]')).toBeNull();
+    await press(again, '[data-quick-setup-open]');
+    await press(again, '[data-story="family_hub"]');
+    for (let i = 0; i < 4; i++) await press(again, '[data-quick-setup-next]');
+    await press(again, '[data-quick-setup-apply]');
+    expect(step(again)).toBeUndefined();
+    expect(root(again).querySelector('[data-quick-setup-open]')).toBeNull();
+    expect(root(again).activeElement).toBe(
+      root(again).querySelector('[data-focus="search-clear"]'),
+    );
   });
 
   it('applies, and the next unrelated edit keeps every line the story wrote', async () => {
@@ -543,14 +647,12 @@ describe('Quick Setup', () => {
     });
   });
 
-  it('starts a fresh card with no calendar chosen, rather than the one it was started with', async () => {
-    const fresh = {
-      type: 'custom:calendar-card-pro',
-      config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
-      days_to_show: 3,
-    };
-    const { editor } = await mount(fresh);
+  it('starts a fresh card with no calendars chosen, even when the picker seeded several', async () => {
+    const fresh = Config.pickerStarter(['calendar.anna', 'calendar.ben']);
+    // By the time the editor opens, a different calendar could be the picker’s first choice.
+    const editor = await mountEditor(fresh, {
+      hass: fakeHass({ states: { 'calendar.ben': { state: 'off' }, 'calendar.anna': {} } }),
+    });
     await click(editor, '[data-quick-setup-open]');
     await click(editor, '[data-story="simple_agenda"]');
     await click(editor, '[data-quick-setup-next]');
@@ -561,6 +663,32 @@ describe('Quick Setup', () => {
     expect(root(editor).querySelector('.quick-setup-note')!.textContent!.trim()).toBe(
       'Choose at least one calendar to go on.',
     );
+  });
+
+  it('keeps the calendar the user picked in By entity even when By card would pick it too', async () => {
+    const hass = fakeHass({ states: PICKER_STATES });
+    const [plain] = Config.getEntitySuggestion(hass, 'calendar.anna')!;
+    expect(plain.config.entities).toEqual(['calendar.anna']);
+    const { editor } = await mount(plain.config);
+    expect(root(editor).querySelector('[data-started-with]')).toBeNull();
+    await click(editor, '[data-quick-setup-open]');
+    await click(editor, '[data-story="simple_agenda"]');
+    await click(editor, '[data-quick-setup-next]');
+    expect(step(editor)).toBe('calendars');
+    expect(root(editor).querySelector<HTMLButtonElement>('[data-quick-setup-next]')!.disabled).toBe(
+      false,
+    );
+  });
+
+  it('drops the picker metadata when the editor writes an edit', async () => {
+    const fresh = Config.pickerStarter(['calendar.anna']);
+    const { editor } = await mount(fresh);
+    await changeField(editor, 'card:title', 'Family');
+    expect(lastConfig(editor)).toMatchObject({
+      title: 'Family',
+      entities: [{ entity: 'calendar.anna', accent_color: '#1e88e5' }],
+    });
+    expect(lastConfig(editor)).not.toHaveProperty(Config.PICKER_CALENDAR_KEY);
   });
 
   it('marks its progress and the example picked, and asks step 4 with Home Assistant’s own switches', async () => {

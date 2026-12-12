@@ -32,6 +32,7 @@ import {
   chassisSubforms,
 } from '../src/rendering/editor/subforms';
 import { configKeysForField } from '../src/rendering/editor/synthetic';
+import { TODO_FIELDS } from '../src/rendering/editor/todos';
 import { type EditorWorkspace, WORKSPACES } from '../src/rendering/editor/workspace';
 
 // Complete shipped translations must not remove the partial-language fallback fixture.
@@ -197,6 +198,11 @@ function enabled(view: Types.EffectiveView): Partial<Types.Config> {
   };
 }
 
+/** The scoped keys only a card with lists builds a control for, which this card has none of. */
+const TODO_KEYS: ReadonlySet<string> = new Set(
+  Object.keys(TODO_FIELDS).flatMap((id) => configKeysForField(parseFieldId(id).name)),
+);
+
 /** The scoped keys Whole Card's pages hold, drawn whatever the workspace: Open Links. */
 const WHOLE_CARD_KEYS: ReadonlySet<string> = new Set(
   PAGES.filter((page) => WHOLE_CARD_PAGES.has(page.id)).flatMap((page) =>
@@ -219,6 +225,7 @@ function assertWorkspaceFields(editor: EditorHost, current: EditorWorkspace): vo
     const kept = leavesKeptOut(`layout:${key}`, stored, current);
     const expected =
       !kept &&
+      !TODO_KEYS.has(key) &&
       (WHOLE_CARD_KEYS.has(key) || (current === 'shared' ? scope.size > 1 : scope.has(current)));
     expect(main.includes(key), `${current}: ${key}`).toBe(expected);
   }

@@ -12,7 +12,7 @@
  * days on screen, so pages join up with no gap and no overlap.
  */
 
-import { getCalendarDayDiff, getLocalDateKey, parseAllDayDate } from './format';
+import { addDays, getCalendarDayDiff, getLocalDateKey, parseAllDayDate, startOfDay } from './dates';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 
 //-----------------------------------------------------------------------------
@@ -28,32 +28,8 @@ export interface PageRange {
 }
 
 //-----------------------------------------------------------------------------
-// DATE ARITHMETIC
+// PAGE KEYS
 //-----------------------------------------------------------------------------
-
-/**
- * Local midnight of the day a moment falls on.
- *
- * @param date - Any moment
- * @returns Midnight that day
- */
-export function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/**
- * The day a number of calendar days away, at local midnight.
- *
- * From local fields rather than by adding milliseconds, so a day either side of a
- * daylight-saving change still lands on the right date.
- *
- * @param date - Starting day
- * @param days - Days to move, negative for earlier
- * @returns Midnight of the day reached
- */
-export function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
 
 /**
  * A page start as the card keeps it: the day's local date key.

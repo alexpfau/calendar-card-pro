@@ -58,6 +58,13 @@ export const CACHE = {
   RETRY_INITIAL_SECONDS: 60,
 
   EVENT_CACHE_KEY_PREFIX: 'cache_data_',
+
+  /**
+   * Each to-do list's last snapshot, for a card with lists to draw on its first frame
+   * (`src/todos/cache.ts`). Not a prefix of `EVENT_CACHE_KEY_PREFIX`, whose keys a calendar write
+   * walks (`expireStoredCalendars`).
+   */
+  TODO_CACHE_KEY_PREFIX: 'cache_todos_',
 };
 
 export const LOGGING = {
@@ -155,12 +162,6 @@ export const TIMING = {
   DERIVED_CLICK_WINDOW: 1000,
 
   /**
-   * How long a grid keeps showing a new event the popover saved, at most, while the events that
-   * bring the real one are on their way; they take it away as soon as they arrive.
-   */
-  NEW_EVENT_HOLD: 5000,
-
-  /**
    * How long Home Assistant shows the notification a drag's move leaves, with its Undo. Longer
    * than its own default of three seconds, which is short for reading the time and reaching the
    * button.
@@ -174,7 +175,7 @@ export const TIMING = {
   /** How long the days take to spring back once a swipe's finger lifts or is canceled. */
   SWIPE_SPRING_BACK: 180,
 
-  /** How long a page a swipe asked for takes to slide in once it is drawn. */
+  /** How long new content takes to arrive once it is drawn. */
   SWIPE_ARRIVAL: 220,
 
   VISIBILITY_REFRESH_THRESHOLD: 300000, // 5 minutes
@@ -235,6 +236,16 @@ export const TIMING = {
    * stylesheet's fade lasts as long; only then does the button take its U-turn back, unseen.
    */
   RESET_FADE: 200,
+
+  /**
+   * The longest a card waits before it draws for the first time (`scheduleUpdate`) for what its
+   * configuration needs and the card does not hold: `todos.js` for a card with to-do lists, and its
+   * language's file for a card in any language but English. One hold and one timeout for both, so
+   * the card appears once, in its language, its to-dos from the cache with its events, rather than
+   * drawing in English and growing as each part lands. Every file is in well before this on any
+   * load measured; a load slower than this draws without it, as before, the part following.
+   */
+  FIRST_PAINT_HOLD: 1500,
 
   /**
    * Trailing delay, in milliseconds, between the last width measurement and acting on it.
@@ -316,6 +327,18 @@ export const UI = {
   SWIPE_ARRIVAL_OFFSET: 32,
 
   /**
+   * How far, in CSS pixels, a page the arrows, home or the date picker asked for slides in from:
+   * less than a swipe's, which follows a finger that traveled that far.
+   */
+  STEP_ARRIVAL_OFFSET: 20,
+
+  /**
+   * The opacity a page or a layout arriving starts at: readable from its first frame, never a
+   * blank card for one.
+   */
+  ARRIVAL_OPACITY: 0.25,
+
+  /**
    * Card width, in CSS pixels, from which the view switcher names its views in words rather than
    * pictograms, with no command beside it in the action row. "List", "Columns" and "Grid" need a
    * card of 242px, and the switcher showed them in words from 248px; German needs 274px, Italian
@@ -338,6 +361,22 @@ export const UI = {
    */
   TOOLBAR_SWITCHER_WORD_WIDTH: { list: 23, column: 56, grid: 26, month: 41 },
   TOOLBAR_SWITCHER_SEGMENT_PADDING: 14,
+
+  /**
+   * "To-dos" in English at the segment's font, for a card with to-do lists whose switcher offers
+   * them beside the layouts; added to the words' width as a layout's word is
+   * (`utils/toolbar-fold.ts` › `switcherLabelWidth`). Measured in Roboto Medium 14 in Chromium
+   * 151 at 43.32px, rounded up as the layouts' words are; the same measurement gives 23, 56, 26
+   * and 41 for those. German "Aufgaben" measures 60.42px, Italian "Attività" 44.78px and
+   * Lithuanian "Užduotys" 57.72px, which the live fit handles (`_syncToolbarLabelFit`).
+   */
+  TOOLBAR_SWITCHER_TODOS_WORD_WIDTH: 44,
+
+  /**
+   * The collapsed switcher with the To-dos segment beside its layout pill on one track, at most:
+   * a phone card keeps To-dos one tap away (spec §8.2).
+   */
+  TOOLBAR_SWITCHER_SPLIT_WIDTH: 90,
 
   /**
    * The width of each command in the action row, the folded filter, add, reset or refresh, all

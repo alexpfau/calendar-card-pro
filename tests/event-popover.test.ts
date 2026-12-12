@@ -1,5 +1,7 @@
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
 import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event-map';
@@ -165,7 +167,7 @@ describe('opening', () => {
 
   it('shows the title as the card does, and what is stored once you edit it', async () => {
     const { el, root } = await open({});
-    const title = root.querySelector<HTMLInputElement>('input.title')!;
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     expect(title.value).toBe('Swim');
     title.dispatchEvent(new Event('focus'));
     await el.updateComplete;
@@ -256,7 +258,7 @@ describe('the touch that opened it', () => {
 
   it('keeps the focus off a field the derived events focus anyway', async () => {
     const { el, root } = await open(touched);
-    root.querySelector<HTMLInputElement>('input.title')!.focus();
+    root.querySelector<HTMLTextAreaElement>('textarea.title')!.focus();
     await el.updateComplete;
     expect(root.activeElement).toBe(root.querySelector('h2#popover-title'));
   });
@@ -280,7 +282,7 @@ describe('the touch that opened it', () => {
     expect(root.querySelector('button.time')).toBeNull();
     expect(root.querySelector('.cell.time.open')).not.toBeNull();
     // The derived one may still come, on the title now where the times were.
-    const title = root.querySelector('input.title')!;
+    const title = root.querySelector('textarea.title')!;
     const down = new MouseEvent('mousedown', { bubbles: true, composed: true, cancelable: true });
     title.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
@@ -293,14 +295,14 @@ describe('the touch that opened it', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true }));
     await el.updateComplete;
     await Promise.resolve();
-    const notes = root.querySelector('textarea');
+    const notes = root.querySelector('textarea.notes');
     expect(notes).not.toBeNull();
     expect(root.activeElement).toBe(notes);
   });
 
   it('leaves a field the keyboard focuses, and still swallows what the finger may owe', async () => {
     const { el, root } = await open(touched);
-    const title = root.querySelector<HTMLInputElement>('input.title')!;
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     title.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, composed: true }),
     );
@@ -364,7 +366,7 @@ describe('telling the card', () => {
     const changed = vi.fn();
     const hook = vi.fn();
     const { el, closed, type } = await open({ changed, closed: hook });
-    await type('input.title', 'Swim practice');
+    await type('textarea.title', 'Swim practice');
     expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'Swim practice' }));
     expect(hook).not.toHaveBeenCalled();
 
@@ -403,7 +405,7 @@ describe('telling the card', () => {
 describe('saving and closing', () => {
   it('closes without writing when nothing changed, even after a field was focused', async () => {
     const { el, root, writes, closed, updated } = await open({});
-    root.querySelector('input.title')!.dispatchEvent(new Event('focus'));
+    root.querySelector('textarea.title')!.dispatchEvent(new Event('focus'));
     await el.updateComplete;
     expect(el.closeDialog()).toBe(true);
     expect(writes()).toEqual([]);
@@ -413,7 +415,7 @@ describe('saving and closing', () => {
 
   it('writes a changed title once, on Save, and refreshes the calendar', async () => {
     const { el, type, writes, closed, updated } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     await type('input.plain', '12 Mill Road');
     expect(writes()).toEqual([]);
 
@@ -441,7 +443,7 @@ describe('saving and closing', () => {
 
   it('throws the changes away on Escape', async () => {
     const { root, type, writes, closed } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     const cancel = new Event('cancel', { cancelable: true });
     root.querySelector('dialog')!.dispatchEvent(cancel);
     await Promise.resolve();
@@ -454,7 +456,7 @@ describe('saving and closing', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-03T08:00:00Z'));
     const { root, type, writes, closed } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     const dialog = root.querySelector('dialog')!;
     const backdropPress = () => {
       dialog.dispatchEvent(new Event('pointerdown'));
@@ -479,19 +481,11 @@ describe('saving and closing', () => {
 
   it("throws the changes away on Home Assistant's Back, as Cancel does", async () => {
     const { el, type, writes, closed, updated } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     expect(el.closeDialog()).toBe(true);
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([]);
     expect(updated).not.toHaveBeenCalled();
-  });
-
-  it('throws the changes away on its Close button, which the keyboard reaches first', async () => {
-    const { root, type, writes, closed, press } = await open({});
-    await type('input.title', 'Swim lesson');
-    await press(root.querySelector('button.reveal')!);
-    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
-    expect(writes()).toEqual([]);
   });
 
   it('throws a new event away on Back, adding nothing', async () => {
@@ -505,7 +499,7 @@ describe('saving and closing', () => {
         end: new Date('2026-11-03T17:00:00Z'),
       },
     });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     expect(el.closeDialog()).toBe(true);
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([]);
@@ -517,7 +511,7 @@ describe('saving and closing', () => {
       {},
       { write: () => new Promise<undefined>((resolve) => (answer = () => resolve(undefined))) },
     );
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     expect(save(el)).toBe(false);
     expect(el.closeDialog()).toBe(false);
     expect(closed).not.toHaveBeenCalled();
@@ -532,7 +526,7 @@ describe('saving and closing', () => {
       {},
       { write: async () => Promise.reject(answer) },
     );
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
 
     expect(save(el)).toBe(false);
     await vi.waitFor(() =>
@@ -546,6 +540,60 @@ describe('saving and closing', () => {
       expect(root.querySelector('[role="alert"]')?.textContent).toBe('Unknown error'),
     );
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to send Add again when its acknowledgment was lost', async () => {
+    const unconfirmed = vi.fn(() => undefined);
+    const added = vi.fn();
+    const renderTodo = vi.fn(() => html`<p>New to-do</p>`);
+    const { el, root, type, button, writes, updated, closed } = await open(
+      {
+        mode: 'new',
+        entry: undefined,
+        times: {
+          allDay: false,
+          start: new Date('2026-11-03T16:00Z'),
+          end: new Date('2026-11-03T17:00Z'),
+        },
+        unconfirmed,
+        shared: {
+          mode: 'event',
+          todo: { render: renderTodo, dispose: vi.fn() },
+          renderSwitch: (_mode, choose, busy) =>
+            html`<button ?disabled=${busy} @click=${() => choose('todo')}>To-do</button>`,
+          added,
+        },
+      },
+      {
+        write: async () =>
+          Promise.reject({
+            type: 'result',
+            success: false,
+            error: { code: 3, message: 'Connection lost' },
+          }),
+      },
+    );
+    await type('textarea.title', 'Swim lesson');
+    const switcher = button('To-do');
+    button('Add').click();
+    const close = () => root.querySelector<HTMLButtonElement>('.foot button');
+    await vi.waitFor(() => {
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe('Not confirmed yet');
+      expect(close()?.textContent?.trim()).toBe('Close');
+      expect(root.activeElement).toBe(close());
+    });
+    expect(writes().map(({ type }) => type)).toEqual(['calendar/event/create']);
+    expect(updated).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
+    expect(unconfirmed).toHaveBeenCalledExactlyOnceWith(BEN.id);
+    expect(root.querySelectorAll('.foot button')).toHaveLength(1);
+    expect(root.contains(switcher)).toBe(false);
+    switcher.click();
+    await el.updateComplete;
+    expect(renderTodo).not.toHaveBeenCalled();
+    close()?.click();
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()).toHaveLength(1);
   });
 
   it('refuses an end before the start without writing', async () => {
@@ -564,6 +612,97 @@ describe('saving and closing', () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    [undefined, '300'],
+    [1, '60'],
+    [15, '900'],
+  ])('steps the start and end minutes by minuteStep %s (issue #1123)', async (minuteStep, step) => {
+    const { root, press } = await open({ minuteStep });
+    await press(root.querySelector('button.time')!);
+    const times = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    expect(times.map((each) => each.getAttribute('step'))).toEqual([step, step]);
+  });
+
+  it('shows and saves a time off the step as it is (issue #1123)', async () => {
+    const { el, root, writes, press, type } = await open({
+      minuteStep: 5,
+      entry: { ...SWIM, dtstart: '2026-11-03T18:47:00+00:00', dtend: '2026-11-03T19:47:00+00:00' },
+    });
+    await press(root.querySelector('button.time')!);
+    const times = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map(
+        (each) => each.value,
+      );
+    expect(times()).toEqual(['18:47', '19:47']);
+    // A field off the step steps by single minutes, so no picker offers it only times it lacks.
+    expect(
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]')).map((each) =>
+        each.getAttribute('step'),
+      ),
+    ).toEqual(['60', '60']);
+    // Another field changed: the times are written as stored, never moved onto a step.
+    await type('textarea.title', 'Swim lesson');
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T18:47:00Z',
+      dtend: '2026-11-03T19:47:00Z',
+    });
+  });
+
+  it('keeps a time field’s step while it has focus, and steps it anew once left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const endTime = () =>
+      Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'))[1];
+    endTime().dispatchEvent(new Event('focus'));
+    // Chromium sends each digit of the minutes as a value: "4" then "7" from 17:05. A step changed
+    // at 17:04 would start its two-digit entry over, and the "7" would make 17:07.
+    for (const value of ['17:04', '17:47']) {
+      endTime().value = value;
+      endTime().dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([endTime().value, endTime().getAttribute('step')]).toEqual([value, '300']);
+    }
+    endTime().dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect([endTime().value, endTime().getAttribute('step')]).toEqual(['17:47', '60']);
+  });
+
+  it('keeps the start’s step while it has focus too, and moves the end’s once it is left (issue #1123)', async () => {
+    const { el, root, press } = await open({ minuteStep: 5 });
+    await press(root.querySelector('button.time')!);
+    const times = () => Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    times()[0].dispatchEvent(new Event('focus'));
+    for (const value of ['16:04', '16:47']) {
+      times()[0].value = value;
+      times()[0].dispatchEvent(new Event('input'));
+      await el.updateComplete;
+      expect([times()[0].value, times()[0].getAttribute('step')]).toEqual([value, '300']);
+    }
+    // The end moved with the start, and is not the field being typed in.
+    expect([times()[1].value, times()[1].getAttribute('step')]).toEqual(['17:47', '60']);
+    times()[0].dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(times().map((each) => each.getAttribute('step'))).toEqual(['60', '60']);
+  });
+
+  it('takes a time typed off the step as typed (issue #1123)', async () => {
+    const { el, root, writes, press } = await open({ minuteStep: 15 });
+    await press(root.querySelector('button.time')!);
+    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    endTime.value = '17:02';
+    endTime.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    endTime.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect([endTime.value, endTime.getAttribute('step')]).toEqual(['17:02', '60']);
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-03T16:00:00Z',
+      dtend: '2026-11-03T17:02:00Z',
+    });
+  });
+
   it('moves the end with the start, keeping the length', async () => {
     const { el, root, writes, press } = await open({});
     await press(root.querySelector('button.time')!);
@@ -578,10 +717,149 @@ describe('saving and closing', () => {
       dtend: '2026-11-03T19:30:00Z',
     });
   });
+
+  it('reads a time and a date as they are typed, since Safari commits them only once left', async () => {
+    const { el, root, writes, press, button, type } = await open({});
+    await press(root.querySelector('button.time')!);
+    expect(root.querySelector('.foot .btn.primary')).toBeNull();
+    // Nothing but `input`: Safari sends `change` only once the field loses focus, and a press
+    // outside that ends the field also ends the popover.
+    await type('.time.open input[type="time"]', '18:30');
+    expect(root.querySelector('.foot .btn.primary')?.textContent?.trim()).toBe('Save');
+    await type('.time.open input[type="date"]', '2026-11-05');
+    const [, endDate] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    const [, endTime] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    for (const [field, value] of [
+      [endTime, '20:15'],
+      [endDate, '2026-11-06'],
+    ] as const) {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    }
+    await press(button('Save'));
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2026-11-05T18:30:00Z',
+      dtend: '2026-11-06T20:15:00Z',
+    });
+  });
+
+  it('keeps the year typed into a date, digit by digit, never reading 0002 as 1902', async () => {
+    const { el, root, writes, press } = await open({});
+    await press(root.querySelector('button.time')!);
+    const [start] = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    // A date field passes through these on the way to 2027, firing for each digit as Chromium does,
+    // `input` then `change`, and is given the draft's day back each time: given 1902 or
+    // `202-11-03`, the year typed was lost.
+    for (const typed of ['0002-11-03', '0020-11-03', '0202-11-03', '2027-11-03']) {
+      start.value = typed;
+      start.dispatchEvent(new Event('input'));
+      start.dispatchEvent(new Event('change'));
+      await el.updateComplete;
+      expect(start.value).toBe(typed);
+    }
+    save(el);
+    expect(writes()[0].event).toMatchObject({
+      dtstart: '2027-11-03T16:00:00Z',
+      dtend: '2027-11-03T17:00:00Z',
+    });
+  });
+
+  it('reads the last day of a repeat as it is typed, as the times are', async () => {
+    const { el, root, writes, press, button } = await open({
+      entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
+    });
+    await press(root.querySelector('button.time')!);
+    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
+      Array.from(select.options).some((option) => option.value === 'on'),
+    )!;
+    end.value = 'on';
+    end.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    const until = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'))[2];
+    until.value = '2026-12-29';
+    until.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    save(el);
+    await el.updateComplete;
+    await press(button('This and all future events'));
+    expect(writes()[0].event).toMatchObject({
+      rrule: expect.stringMatching(/^FREQ=WEEKLY;BYDAY=TU;UNTIL=20261229T\d{6}Z$/),
+    });
+  });
+
+  it.each([
+    // Friday Dec 25, the last Friday, typed to Dec 31 by way of Dec 3, which has no last weekday:
+    // rebased from Dec 3, it came out on day 31, skipping every shorter month.
+    ['FREQ=MONTHLY;BYDAY=-1FR', '20261225T160000Z', ['2026-12-03', '2026-12-31'], 'BYDAY=-1TH'],
+    // Thursdays from a Friday, typed to Saturday by way of a Thursday: rebased from that Thursday,
+    // the rule followed it to Saturday, where a single move leaves Thursdays alone.
+    ['FREQ=WEEKLY;BYDAY=TH', '20261225T160000Z', ['2026-12-03', '2026-12-26'], 'BYDAY=TH'],
+  ])(
+    'moves %s with the start once, however many values typing it passes through',
+    async (rrule, recurrence, typed, kept) => {
+      const { el, root, writes, press, button } = await open({
+        entry: {
+          ...SWIM,
+          dtstart: '2026-12-25T16:00:00+00:00',
+          dtend: '2026-12-25T17:00:00+00:00',
+          rrule,
+          recurrence_id: recurrence,
+        },
+      });
+      await press(root.querySelector('button.time')!);
+      const start = root.querySelector<HTMLInputElement>('.time.open input[type="date"]')!;
+      start.dispatchEvent(new Event('focus'));
+      // Each key a value of its own, `input` then the `change` Chromium sends with it.
+      for (const value of typed) {
+        start.value = value;
+        start.dispatchEvent(new Event('input'));
+        start.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+      }
+      start.dispatchEvent(new Event('blur'));
+      await el.updateComplete;
+      save(el);
+      await el.updateComplete;
+      await press(button('This and all future events'));
+      expect(writes()[0].event).toMatchObject({
+        rrule: rrule.replace(/BYDAY=.*$/, kept),
+        dtstart: `${typed[typed.length - 1]}T16:00:00Z`,
+      });
+    },
+  );
 });
 
 describe('a repeating event', () => {
   const display = { title: 'Swim', location: '', description: '' };
+
+  it.each(['Close', 'Back'])(
+    'discards changes from the visible %s during a question',
+    async (label) => {
+      const detach = vi.fn();
+      const attach = label === 'Back' ? vi.fn(() => detach) : undefined;
+      const { el, root, type, writes, closed, press } = await open({
+        entry: WEEKLY,
+        display,
+        attach,
+      });
+      await type('textarea.title', 'Swim lesson');
+      expect(save(el)).toBe(false);
+      await el.updateComplete;
+      expect(root.querySelector('.ask')).not.toBeNull();
+
+      const exit = root.querySelector<HTMLButtonElement>('.details-exit')!;
+      expect(exit.getAttribute('aria-label')).toBe(label);
+      expect(exit.textContent?.trim()).toBe(attach ? 'Back' : '');
+      expect(exit.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      await press(exit);
+      await vi.waitFor(() => {
+        expect(closed).toHaveBeenCalledTimes(1);
+        if (attach) expect(detach).toHaveBeenCalledTimes(1);
+      });
+      expect(writes()).toEqual([]);
+    },
+  );
 
   it.each([
     ['This and all future events', 'THISANDFUTURE', { rrule: 'FREQ=WEEKLY;BYDAY=TU' }],
@@ -591,7 +869,7 @@ describe('a repeating event', () => {
       entry: WEEKLY,
       display,
     });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
 
     expect(save(el)).toBe(false);
     await el.updateComplete;
@@ -615,7 +893,7 @@ describe('a repeating event', () => {
 
   it('goes back to editing on Escape while it asks, closing nothing', async () => {
     const { el, root, type, closed } = await open({ entry: WEEKLY, display });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
 
@@ -627,7 +905,7 @@ describe('a repeating event', () => {
 
   it("goes back to editing on Home Assistant's Back while it asks, as Escape does", async () => {
     const { el, root, type, writes, closed } = await open({ entry: WEEKLY, display });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     expect(root.querySelector('.ask')).not.toBeNull();
@@ -730,7 +1008,7 @@ describe('a repeating event', () => {
 
     it('leaves a question asked about an ordinary change as it was', async () => {
       const { el, root, type, closed } = await open({ entry: WEEKLY, display });
-      await type('input.title', 'Swim lesson');
+      await type('textarea.title', 'Swim lesson');
       save(el);
       await el.updateComplete;
       lastAsk(root).click();
@@ -898,7 +1176,7 @@ describe('what an event may not do', () => {
 
   it('offers Delete alone where only deleting is allowed', async () => {
     const { root, buttons } = await open({ canEdit: false, canDelete: true });
-    expect(root.querySelector('input.title')).toBeNull();
+    expect(root.querySelector('textarea.title')).toBeNull();
     expect(buttons('.foot button').map((b) => b.textContent?.trim())).toEqual(['Delete']);
   });
 });
@@ -920,7 +1198,7 @@ describe('a new event', () => {
 
   it('opens in its title field by mouse or key, and adds nothing without a title', async () => {
     const { el, root, writes, closed } = await open(fresh);
-    expect(root.activeElement).toBe(root.querySelector('input.title'));
+    expect(root.activeElement).toBe(root.querySelector('textarea.title'));
     expect(el.closeDialog()).toBe(true);
     expect(writes()).toEqual([]);
     expect(closed).toHaveBeenCalledTimes(1);
@@ -932,7 +1210,7 @@ describe('a new event', () => {
     expect(Array.from(picker.options).map((o) => o.textContent?.trim())).toEqual(['Ben', 'Anna']);
     picker.value = 'calendar.anna';
     picker.dispatchEvent(new Event('change'));
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
 
     expect(save(el)).toBe(false);
     await vi.waitFor(() => expect(updated).toHaveBeenCalledWith('calendar.anna'));
@@ -955,7 +1233,7 @@ describe('a new event', () => {
   it('has nothing to delete, and throws it away on Cancel once anything was typed', async () => {
     const { root, type, button, press, writes, closed } = await open(fresh);
     expect(root.querySelector('.foot')).toBeNull();
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
     expect(
       Array.from(root.querySelectorAll('.foot button')).map((b) => b.textContent?.trim()),
     ).toEqual(['Cancel', 'Add']);
@@ -1001,10 +1279,10 @@ describe('links', () => {
       .querySelector<HTMLAnchorElement>('.notes a')!
       .addEventListener('click', (ev) => ev.preventDefault());
     await press(root.querySelector('.notes a')!);
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
 
     await press(root.querySelector('.notes')!);
-    expect(root.querySelector('textarea')?.value).toBe(description);
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe(description);
   });
 
   it('links the location of an event it may not change', async () => {
@@ -1021,6 +1299,41 @@ describe('links', () => {
 });
 
 describe('the map', () => {
+  it('does not add a pin when focusing an unchanged location with a text replacement', async () => {
+    const storedLocation = 'Riverside Pool, Main St 12';
+    const { el, root } = await open(
+      { entry: { ...SWIM, location: storedLocation } },
+      { states: POOL_ZONE },
+    );
+    const location = root.querySelector<HTMLInputElement>('.with-pin input')!;
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('focus'));
+    await el.updateComplete;
+    expect(location.value).toBe(storedLocation);
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+
+    location.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+    expect(location.value).toBe(SWIM.location);
+    expect(root.querySelector('a.map-link')).not.toBeNull();
+    expect(root.querySelector('a.pin')).toBeNull();
+  });
+
+  it('does not show the original map after the location changes in the draft', async () => {
+    const { el, root, type } = await open({}, { states: POOL_ZONE });
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    await type('.with-pin input', 'Community Center');
+    root.querySelector('.with-pin input')!.dispatchEvent(new Event('blur'));
+    await el.updateComplete;
+
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')?.getAttribute('href')).toContain('Community%20Center');
+  });
+
   it('draws a place Home Assistant knows from its own tiles, and links it to Google Maps', async () => {
     const { root, callWS } = await open({}, { states: POOL_ZONE });
     await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
@@ -1259,12 +1572,12 @@ describe('while Home Assistant is saving', () => {
   it('takes no input, so nothing typed meanwhile is silently left out', async () => {
     const { write, settle } = deferredWrite();
     const { el, root, type, writes, closed } = await open({}, { write });
-    await type('input.title', 'First');
+    await type('textarea.title', 'First');
     expect(save(el)).toBe(false);
     await el.updateComplete;
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(true);
 
-    const title = root.querySelector<HTMLInputElement>('input.title')!;
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     title.value = 'Second';
     title.dispatchEvent(new Event('input'));
     settle();
@@ -1296,7 +1609,7 @@ describe('while Home Assistant is saving', () => {
     // Chromium closes a modal at a second Escape with no press in between, refusing or not.
     const { write, settle } = deferredWrite();
     const { el, root, type, closed } = await open({}, { write });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     const dialog = root.querySelector('dialog')!;
@@ -1327,7 +1640,7 @@ describe('while Home Assistant is saving', () => {
   ])('leaves the event opened next alone when an earlier save %s', async (outcome, failure) => {
     const { write, settle } = deferredWrite();
     const { el, root, type, updated, closed } = await open({}, { write });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
 
     // Home Assistant reuses the element for the next event before the first save is back.
@@ -1350,7 +1663,7 @@ describe('while Home Assistant is saving', () => {
     await el.updateComplete;
 
     expect(root.querySelector('dialog')?.open).toBe(true);
-    expect(root.querySelector<HTMLInputElement>('input.title')?.value).toBe('Piano');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.title')?.value).toBe('Piano');
     expect(root.querySelector('[role="alert"]')).toBeNull();
     expect(root.querySelector('.panel')?.hasAttribute('inert')).toBe(false);
     expect(closed).not.toHaveBeenCalled();
@@ -1438,7 +1751,7 @@ describe('switching All day off again', () => {
     await allDay(false);
 
     expect(shown()).toEqual(['2026-11-04', '15:30', '2026-11-04', '16:30']);
-    await type('input.title', 'Swim');
+    await type('textarea.title', 'Swim');
     save(el);
     expect(writes()[0].event).toMatchObject({
       dtstart: new Date(2026, 10, 4, 15, 30).toISOString().slice(0, 19) + 'Z',
@@ -1537,7 +1850,7 @@ describe('moving a repeating event', () => {
     startDate.value = '2026-11-04';
     startDate.dispatchEvent(new Event('change'));
     await el.updateComplete;
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
 
     save(el);
     await el.updateComplete;
@@ -1576,7 +1889,7 @@ describe('the keyboard', () => {
     // drawn anew or gone once it is back.
     const { write, settle } = deferredWrite();
     const { el, root, type, button, press } = await open({ entry }, { write });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     if (from !== 'Save') {
       save(el);
       await el.updateComplete;
@@ -1594,7 +1907,7 @@ describe('the keyboard', () => {
 
   it('lands on the choices of a question, and back where it started once it is backed out of', async () => {
     const { el, root, type } = await open({ entry: WEEKLY });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     await el.updateComplete;
@@ -1614,7 +1927,7 @@ describe('the keyboard', () => {
     expect(edit.getAttribute('aria-label')).toBe('Edit: Description');
     edit.click();
     await el.updateComplete;
-    expect(root.querySelector('textarea')?.value).toBe('Bring goggles');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')?.value).toBe('Bring goggles');
   });
 });
 
@@ -1628,7 +1941,7 @@ describe('Cancel', () => {
   it('appears with Save at the end of the row, beside Delete, once anything was changed', async () => {
     const { root, type } = await open({});
     expect(foot(root)).toEqual([['Delete', false]]);
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     expect(foot(root)).toEqual([
       ['Delete', false],
       ['Cancel', true],
@@ -1636,13 +1949,13 @@ describe('Cancel', () => {
     ]);
     expect(root.querySelector('.foot .btn.primary')?.textContent?.trim()).toBe('Save');
     // Typed back to what it was, there is nothing to cancel.
-    await type('input.title', '🏊 Swim');
+    await type('textarea.title', '🏊 Swim');
     expect(foot(root)).toEqual([['Delete', false]]);
   });
 
   it('throws every change away and closes, writing nothing', async () => {
     const { root, type, press, button, writes, closed, updated } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     await type('input.plain', '12 Mill Road');
     await press(button('Cancel'));
     expect(writes()).toEqual([]);
@@ -1803,7 +2116,7 @@ describe('opening and closing', () => {
     await el.updateComplete;
     const dialog = root.querySelector('dialog')!;
     expect(dialog.open).toBe(true);
-    expect(root.querySelector<HTMLInputElement>('input.title')?.value).toBe('Piano');
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.title')?.value).toBe('Piano');
     expect(root.querySelector('.panel')!.hasAttribute('inert')).toBe(false);
     // The way out is canceled, not left filling: the panel is drawn again, not held shrunk.
     expect(leaving.map((animation) => animation.playState)).toEqual(leaving.map(() => 'idle'));
@@ -2046,7 +2359,7 @@ describe('moving to another calendar', () => {
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
       calendars: [BEN, ANNA],
     });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     save(el);
     await el.updateComplete;
     expect(buttons('.ask button').map((b) => b.textContent?.trim())).toEqual([
@@ -2077,15 +2390,19 @@ describe('moving to another calendar', () => {
   });
 
   it('offers nothing more to write once it is in both calendars, after the delete failed', async () => {
-    const { el, root, writes, updated, closed } = await open(
+    const { el, root, writes, updated, closed, type } = await open(
       { calendars: [BEN, ANNA] },
       {
+        states: POOL_ZONE,
         write: async (message) =>
           message.type === 'calendar/event/delete'
             ? Promise.reject({ message: 'Not found' })
             : undefined,
       },
     );
+    await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
+    await type('.with-pin input', 'Community Center');
+    root.querySelector('.with-pin input')!.dispatchEvent(new Event('blur'));
     await pick(root, el, 'calendar.anna');
     save(el);
     await vi.waitFor(() =>
@@ -2094,6 +2411,10 @@ describe('moving to another calendar', () => {
     expect(updated.mock.calls).toEqual([['calendar.anna']]);
     expect(root.querySelectorAll('input, textarea, select')).toHaveLength(0);
     expect(root.querySelector('.foot')).toBeNull();
+    expect(root.querySelector('a.map-link')).toBeNull();
+    expect(root.querySelector('a.pin')?.getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Community%20Center',
+    );
 
     expect(save(el)).toBe(true);
     expect(writes().map((w) => w.type)).toEqual(['calendar/event/create', 'calendar/event/delete']);
@@ -2104,7 +2425,7 @@ describe('moving to another calendar', () => {
 describe('Save and Add', () => {
   it('saves a change and closes, as closing the popover does', async () => {
     const { el, type, press, button, writes, closed, updated } = await open({});
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     await press(button('Save'));
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([expect.objectContaining({ type: 'calendar/event/update' })]);
@@ -2125,7 +2446,7 @@ describe('Save and Add', () => {
       },
       canDelete: false,
     });
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
     await press(button('Add'));
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()).toEqual([
@@ -2135,7 +2456,7 @@ describe('Save and Add', () => {
 
   it('asks which occurrences first, for a repeating event', async () => {
     const { root, type, press, button, writes } = await open({ entry: WEEKLY });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     await press(button('Save'));
     expect(root.querySelector('.ask')).not.toBeNull();
     expect(writes()).toEqual([]);
@@ -2143,8 +2464,8 @@ describe('Save and Add', () => {
 
   it('saves on Return in the title, but not while an input method composes', async () => {
     const { root, type, writes, closed } = await open({});
-    await type('input.title', 'Swim lesson');
-    const title = root.querySelector('input.title')!;
+    await type('textarea.title', 'Swim lesson');
+    const title = root.querySelector('textarea.title')!;
     title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
     await Promise.resolve();
     expect(writes()).toEqual([]);
@@ -2157,14 +2478,82 @@ describe('Save and Add', () => {
     expect(writes()).toHaveLength(1);
   });
 
+  // Backlog item 472: the title is a field of several lines, so a long one wraps rather than
+  // hiding its end, and it still holds one line of words, as an event's summary is.
+  it('holds the title to one line of words, a line break put in read as a space', async () => {
+    const { el, root, writes, closed } = await open({});
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    title.dispatchEvent(new Event('focus'));
+    await el.updateComplete;
+    title.value = 'Swim\r\nlesson\nat the pool';
+    // The caret after "lesson", as a paste there leaves it.
+    title.setSelectionRange(12, 12);
+    title.dispatchEvent(new Event('input'));
+    await el.updateComplete;
+    expect(title.value).toBe('Swim lesson at the pool');
+    expect([title.selectionStart, title.selectionEnd]).toEqual([11, 11]);
+    title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()[0].event).toMatchObject({ summary: 'Swim lesson at the pool' });
+  });
+
+  it('saves on a line break a keyboard sends as input, as Return does, and puts none in', async () => {
+    // A phone's keyboard may send its return key as input rather than as a key, which a
+    // one-line field dropped and a field of several lines would take as a new line.
+    const { root, type, writes, closed } = await open({});
+    await type('textarea.title', 'Swim lesson');
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    const composing = new InputEvent('beforeinput', {
+      inputType: 'insertParagraph',
+      isComposing: true,
+      cancelable: true,
+    });
+    title.dispatchEvent(composing);
+    await Promise.resolve();
+    expect(composing.defaultPrevented).toBe(false);
+    expect(writes()).toEqual([]);
+    const typed = new InputEvent('beforeinput', { inputType: 'insertText', cancelable: true });
+    title.dispatchEvent(typed);
+    expect(typed.defaultPrevented).toBe(false);
+    const linebreak = new InputEvent('beforeinput', {
+      inputType: 'insertLineBreak',
+      cancelable: true,
+    });
+    title.dispatchEvent(linebreak);
+    expect(linebreak.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+    expect(writes()[0].event).toMatchObject({ summary: 'Swim lesson' });
+  });
+
+  it('grows the title to its words where the browser cannot size a field so itself', async () => {
+    const { root, type } = await open({});
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    let scrollHeight = 96;
+    Object.defineProperty(title, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+    vi.stubGlobal('CSS', { supports: () => false });
+    await type('textarea.title', 'Swim lesson at the pool with Anna and Ben, then lunch');
+    expect(title.style.height).toBe('96px');
+    // A narrower screen rewraps it, with nothing typed and nothing drawn anew: a sheet as wide as
+    // the screen, turned or resized.
+    scrollHeight = 166;
+    window.dispatchEvent(new Event('resize'));
+    expect(title.style.height).toBe('166px');
+    // Where it can, the stylesheet sizes it, and no height is written.
+    title.style.height = '';
+    vi.stubGlobal('CSS', { supports: (property: string) => property === 'field-sizing' });
+    await type('textarea.title', 'Swim');
+    window.dispatchEvent(new Event('resize'));
+    expect(title.style.height).toBe('');
+  });
+
   it('asks on Return in the title of a repeating event, and the same key answers nothing', async () => {
     // A browser hands the key's keypress to whatever has the focus once the keydown is done,
     // and asking moves the focus to the first answer: unless the keydown is consumed, that
     // keypress clicks "This and all future events" before anyone chose it.
     const { el, root, type, writes } = await open({ entry: WEEKLY });
-    await type('input.title', 'Swim lesson');
+    await type('textarea.title', 'Swim lesson');
     const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
-    root.querySelector('input.title')!.dispatchEvent(enter);
+    root.querySelector('textarea.title')!.dispatchEvent(enter);
     await el.updateComplete;
     expect(enter.defaultPrevented).toBe(true);
     expect(root.querySelector('.ask')).not.toBeNull();
@@ -2176,7 +2565,7 @@ describe('Save and Add', () => {
       {},
       { strings: { 'ui.common.save': 'Speichern', 'ui.common.cancel': 'Abbrechen' } },
     );
-    await type('input.title', 'Schwimmen');
+    await type('textarea.title', 'Schwimmen');
     expect(
       Array.from(root.querySelectorAll('.foot button')).map((b) => b.textContent?.trim()),
     ).toEqual(['Delete', 'Abbrechen', 'Speichern']);
@@ -2222,9 +2611,9 @@ describe('a press that leaves a field', () => {
       },
       canDelete: false,
     });
-    await shown.type('input.title', 'Piano');
+    await shown.type('textarea.title', 'Piano');
     await shown.press(shown.root.querySelector('.notes')!);
-    const notes = shown.root.querySelector('textarea')!;
+    const notes = shown.root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
     notes.value = 'Bring the book';
     notes.dispatchEvent(new Event('input'));
     await shown.el.updateComplete;
@@ -2237,15 +2626,15 @@ describe('a press that leaves a field', () => {
     pointer(add, 'pointerdown');
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
+    expect(root.querySelector('textarea.notes')).toBe(notes);
     // Let go, the press is not over until its click: a browser may look again for what was
     // pressed as it comes up.
     pointer(add, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
+    expect(root.querySelector('textarea.notes')).toBe(notes);
 
     await press(add);
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
     expect(root.querySelector('.notes')?.textContent).toContain('Bring the book');
     await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
     expect(writes()[0].event).toMatchObject({ summary: 'Piano', description: 'Bring the book' });
@@ -2262,10 +2651,10 @@ describe('a press that leaves a field', () => {
       add.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true, detail: 1 }));
       notes.dispatchEvent(new Event('blur'));
       await el.updateComplete;
-      expect(root.querySelector('textarea')).toBe(notes);
+      expect(root.querySelector('textarea.notes')).toBe(notes);
       click(add);
       await el.updateComplete;
-      expect(root.querySelector('textarea')).toBeNull();
+      expect(root.querySelector('textarea.notes')).toBeNull();
       await vi.waitFor(() => expect(writes()).toHaveLength(1));
     },
   );
@@ -2277,10 +2666,10 @@ describe('a press that leaves a field', () => {
     notes.dispatchEvent(new Event('blur'));
     pointer(panel, 'pointerup');
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
+    expect(root.querySelector('textarea.notes')).toBe(notes);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
   });
 
   it("holds through another pointer's press, which this one's release still ends", async () => {
@@ -2297,12 +2686,12 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup', finger);
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
+    expect(root.querySelector('textarea.notes')).toBe(notes);
 
     pointer(add, 'pointerup');
     click(add);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
   });
 
   it('holds nothing for the middle or the right button, which end in no click', async () => {
@@ -2310,16 +2699,16 @@ describe('a press that leaves a field', () => {
     pointer(button('Add'), 'pointerdown', { button: 1 });
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
 
     // Nothing waits on it either: a press into the description again keeps it.
     await press(root.querySelector('.notes')!);
-    const again = root.querySelector('textarea')!;
+    const again = root.querySelector<HTMLTextAreaElement>('textarea.notes')!;
     pointer(again, 'pointerdown');
     pointer(again, 'pointerup');
     click(again);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(again);
+    expect(root.querySelector('textarea.notes')).toBe(again);
   });
 
   it('follows a press to its end outside the popover, over a dialog opened above it', async () => {
@@ -2330,7 +2719,7 @@ describe('a press that leaves a field', () => {
     pointer(above, 'pointerup');
     click(above);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
   });
 
   it('keeps a field open that the focus came back to before the press ended', async () => {
@@ -2342,26 +2731,24 @@ describe('a press that leaves a field', () => {
     pointer(panel, 'pointerup');
     click(panel);
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBe(notes);
+    expect(root.querySelector('textarea.notes')).toBe(notes);
   });
 
   it('gives a location its map back only once the press that left it ends', async () => {
-    const { el, root, button } = await open({}, { states: POOL_ZONE });
+    const { el, root } = await open({}, { states: POOL_ZONE });
     await vi.waitFor(() => expect(root.querySelector('a.map-link')).not.toBeNull());
     const location = root.querySelector<HTMLInputElement>('.cell.with-pin input')!;
     location.dispatchEvent(new Event('focus'));
-    location.value = 'Riverside Pool, lane 2';
-    location.dispatchEvent(new Event('input'));
     await el.updateComplete;
     expect(root.querySelector('.map')).toBeNull();
 
-    const save = button('Save');
-    pointer(save, 'pointerdown');
+    const panel = root.querySelector('.panel')!;
+    pointer(panel, 'pointerdown');
     location.dispatchEvent(new Event('blur'));
     await el.updateComplete;
     expect(root.querySelector('.map')).toBeNull();
     // A press the browser takes back ends as surely as one let go.
-    pointer(save, 'pointercancel');
+    pointer(panel, 'pointercancel');
     await el.updateComplete;
     expect(root.querySelector('.map')).not.toBeNull();
   });
@@ -2370,7 +2757,7 @@ describe('a press that leaves a field', () => {
     const { el, root, notes } = await describing();
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
   });
 
   it('takes a key for the end of a press no click followed, such as a finger held long', async () => {
@@ -2382,7 +2769,7 @@ describe('a press that leaves a field', () => {
     );
     notes.dispatchEvent(new Event('blur'));
     await el.updateComplete;
-    expect(root.querySelector('textarea')).toBeNull();
+    expect(root.querySelector('textarea.notes')).toBeNull();
   });
 });
 
@@ -2420,12 +2807,9 @@ describe('a button the keyboard revealed', () => {
     return reveal;
   };
 
-  it.each([
-    ['Close', '.reveal:not([aria-label])'],
-    ['Edit Description', '.notes .reveal'],
-  ])('keeps %s in place until a press begun while it shows has ended', async (_, selector) => {
+  it('keeps Edit Description in place until a press begun while it shows has ended', async () => {
     const { root } = await open({});
-    const reveal = await revealed(root, selector);
+    const reveal = await revealed(root, '.notes .reveal');
     const target = root.querySelector('.foot .btn')!;
 
     pointer(target, 'pointerdown');
@@ -2439,7 +2823,7 @@ describe('a button the keyboard revealed', () => {
 
   it('lets go of it when the browser takes the press back', async () => {
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2453,7 +2837,7 @@ describe('a button the keyboard revealed', () => {
     // gone from the button. The next press released that hold as it went down, before the browser
     // looked again for what was pressed: the same 37px moved under it a press later.
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2474,7 +2858,7 @@ describe('a button the keyboard revealed', () => {
     // it and WebKit does; released at the menu, the button gave its room back before that click,
     // which went to the panel instead of the description.
     const { root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     const notes = root.querySelector('.notes')!;
     pointer(notes, 'pointerdown');
     reveal.blur();
@@ -2487,26 +2871,26 @@ describe('a button the keyboard revealed', () => {
 
   it('holds only what the keyboard revealed, and only for the main button', async () => {
     const { root } = await open({});
-    const close = root.querySelector<HTMLElement>('.reveal:not([aria-label])')!;
+    const edit = root.querySelector<HTMLElement>('.notes .reveal')!;
     const notes = root.querySelector('.notes')!;
     // Focused, but not by the keyboard: hidden, so a press must not show it.
-    close.focus();
-    expect(root.activeElement).toBe(close);
+    edit.focus();
+    expect(root.activeElement).toBe(edit);
     pointer(notes, 'pointerdown');
-    expect(close.hasAttribute('data-held'), 'not focus-visible').toBe(false);
+    expect(edit.hasAttribute('data-held'), 'not focus-visible').toBe(false);
     pointer(notes, 'pointercancel');
 
-    await revealed(root, '.reveal:not([aria-label])');
+    await revealed(root, '.notes .reveal');
     pointer(notes, 'pointerdown', { button: 1 });
-    expect(close.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
+    expect(edit.hasAttribute('data-held'), 'no click follows the middle button').toBe(false);
     // The same button, by the main one: the two answers above are the guards', not the setup's.
     pointer(notes, 'pointerdown');
-    expect(close.hasAttribute('data-held')).toBe(true);
+    expect(edit.hasAttribute('data-held')).toBe(true);
   });
 
   it('leaves nothing held for the next event it opens on', async () => {
     const { el, root } = await open({});
-    const reveal = await revealed(root, '.reveal:not([aria-label])');
+    const reveal = await revealed(root, '.notes .reveal');
     pointer(root.querySelector('.notes')!, 'pointerdown');
     expect(reveal.hasAttribute('data-held')).toBe(true);
 
@@ -2522,6 +2906,49 @@ describe('a button the keyboard revealed', () => {
       hour24: true,
       dark: false,
     } as PopoverParams);
+    expect(reveal.hasAttribute('data-held')).toBe(false);
+  });
+
+  it('leaves nothing held for the to-do Add form it opens on next', async () => {
+    // The to-do Add form draws the same keyboard-only Close (todos/popover.ts › addSession), and a
+    // to-do's showing takes a branch of showDialog of its own. Lit keeps the button from one Add
+    // to the next, so a hold a press with no click left there drew Close, unfocused, on the next.
+    const addForm = () =>
+      html`<button class="btn reveal">Close</button>
+        <div class="cell title">Water the plants</div>`;
+    const showing = (): PopoverParams => ({
+      mode: 'event',
+      todo: {
+        render: () => addForm(),
+        dispose: () => {},
+        carry: { read: () => ({ title: '', notes: '' }), write: () => {} },
+      },
+      calendarId: '',
+      calendars: [],
+      canEdit: false,
+      canDelete: false,
+      updated: () => undefined,
+      language: 'en',
+      hour24: true,
+      dark: false,
+    });
+    const el = document.createElement(EVENT_POPOVER_TAG) as Popover;
+    el.hass = { states: {}, callWS: vi.fn(), localize: () => '' } as unknown as Types.Hass;
+    el.showDialog(showing());
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const reveal = await revealed(root, '.reveal');
+    const title = root.querySelector('.cell.title')!;
+    pointer(title, 'pointerdown');
+    reveal.blur();
+    pointer(title, 'pointerup');
+    expect(reveal.hasAttribute('data-held'), 'no click followed').toBe(true);
+
+    el.showDialog(showing());
+    await el.updateComplete;
+    expect(root.querySelector('.reveal'), 'the same button, kept by Lit').toBe(reveal);
     expect(reveal.hasAttribute('data-held')).toBe(false);
   });
 
@@ -2703,7 +3130,7 @@ describe('keeping in sight on the screen', () => {
     const { el, root, type } = await open({ ...FRESH, anchor: { x: 150, y } });
     expect(top(root)).toBe(window.innerHeight - 12 - 310);
 
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
     expect(root.querySelector('.foot .btn.primary')?.textContent?.trim()).toBe('Add');
     await grow(el, 350);
     // Up by the row's 40 pixels, and no further: its foot at the screen's margin.
@@ -2714,7 +3141,7 @@ describe('keeping in sight on the screen', () => {
   it('grows down without moving where there is room below', async () => {
     const { el, root, type } = await open({ ...FRESH, anchor: { x: 150, y: 300 } });
     const opened = dialogOf(root).getAttribute('style');
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
     await grow(el, 350);
     expect(dialogOf(root).getAttribute('style')).toBe(opened);
     expect(top(root) + arrowTop(root)).toBe(300);
@@ -2755,7 +3182,7 @@ describe('keeping in sight on the screen', () => {
     });
     const dialogStyle = dialogOf(root).getAttribute('style');
     const panelStyle = panelOf(root).getAttribute('style');
-    await type('input.title', 'Swim at noon');
+    await type('textarea.title', 'Swim at noon');
     await grow(el, 310);
     expect(dialogOf(root).getAttribute('style')).toBe(dialogStyle);
     expect(panelOf(root).getAttribute('style')).toBe(panelStyle);
@@ -2766,7 +3193,7 @@ describe('keeping in sight on the screen', () => {
     const { el, root } = await open({ ...FRESH, anchor: { x: 150, y: window.innerHeight - 40 } });
     const opened = top(root);
 
-    root.querySelector<HTMLInputElement>('input.title')!.focus();
+    root.querySelector<HTMLTextAreaElement>('textarea.title')!.focus();
     viewport.keyboard(300);
     await el.updateComplete;
     expect(top(root)).toBe(window.innerHeight - 300 - 12 - 310);
@@ -2790,7 +3217,7 @@ describe('keeping in sight on the screen', () => {
     expect(dialog.classList.contains('sheet')).toBe(true);
     expect(dialog.style.bottom).toBe('');
 
-    root.querySelector<HTMLInputElement>('input.title')!.focus();
+    root.querySelector<HTMLTextAreaElement>('textarea.title')!.focus();
     viewport.keyboard(300);
     await el.updateComplete;
     expect(dialog.style.bottom).toBe('300px');
@@ -2813,7 +3240,7 @@ describe('keeping in sight on the screen', () => {
     );
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 310);
     const { el, root, type } = await open({ ...FRESH, anchor: { x: 150, y: 300 } });
-    await type('input.title', 'Piano');
+    await type('textarea.title', 'Piano');
     expect(panelOf(root).classList.contains('scrolls')).toBe(false);
     scrolled = true;
     await grow(el, 310);
@@ -2877,7 +3304,7 @@ describe('keeping in sight on the screen', () => {
     const viewport = fakeViewport();
     const { el, root } = await open({ ...FRESH, anchor: { x: 100, y: 700 } });
     const dialog = dialogOf(root);
-    const title = root.querySelector<HTMLInputElement>('input.title')!;
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
     title.focus();
     viewport.keyboard(300);
     await el.updateComplete;
@@ -2899,7 +3326,7 @@ describe('keeping in sight on the screen', () => {
     const viewport = fakeViewport();
     const { el, root } = await open({ ...FRESH, anchor: { x: 100, y: 700 } });
     const dialog = dialogOf(root);
-    root.querySelector<HTMLInputElement>('input.title')!.focus();
+    root.querySelector<HTMLTextAreaElement>('textarea.title')!.focus();
     viewport.keyboard(300);
     await el.updateComplete;
     expect(dialog.style.bottom).toBe('300px');
@@ -2923,7 +3350,7 @@ describe('keeping in sight on the screen', () => {
     });
     const viewport = fakeViewport();
     const { el, root } = await open({ ...FRESH, anchor: { x: 100, y: 700 } });
-    root.querySelector<HTMLInputElement>('input.title')!.focus();
+    root.querySelector<HTMLTextAreaElement>('textarea.title')!.focus();
     // Scrolled down to the foot of the page with the keyboard up: the top is out of sight.
     viewport.keyboard(0, 300);
     await el.updateComplete;
@@ -2936,7 +3363,7 @@ describe('keeping in sight on the screen', () => {
     // A new event, opened by mouse, starts in its title.
     const { el, root } = await open({ ...FRESH, anchor: { x: 150, y: window.innerHeight - 40 } });
     expect(top(root)).toBe(window.innerHeight - 12 - 310);
-    expect(root.activeElement).toBe(root.querySelector('input.title'));
+    expect(root.activeElement).toBe(root.querySelector('textarea.title'));
     // Home Assistant reuses the element for the next event, as while a save is under way.
     el.showDialog({
       mode: 'event',
@@ -3061,6 +3488,29 @@ describe('the page behind', () => {
       }
     }
   });
+
+  it('stops the page under the keys its title cannot use, as under a one-line field', async () => {
+    // Backlog item 472: the title is a field of several lines that grows rather than scrolls, so
+    // it has nothing of its own to page through; Chromium and WebKit scrolled the page under it
+    // on Page Down, and on End with the caret already at the end, as under a one-line field.
+    const { root } = await open({});
+    const title = root.querySelector<HTMLTextAreaElement>('textarea.title')!;
+    const end = title.value.length;
+    expect(end).toBeGreaterThan(0);
+    title.setSelectionRange(end, end);
+    expect(key(title, 'PageDown')).toBe(true);
+    expect(key(title, 'PageUp')).toBe(true);
+    expect(key(title, 'End')).toBe(true);
+    // Keys that still move its caret, or type, are its own.
+    for (const name of ['Home', 'ArrowDown', 'ArrowUp', ' ']) expect(key(title, name)).toBe(false);
+    title.setSelectionRange(0, 0);
+    expect(key(title, 'Home')).toBe(true);
+    expect(key(title, 'End')).toBe(false);
+    // Text that scrolls takes them all, to scroll it.
+    Object.defineProperty(title, 'scrollHeight', { configurable: true, get: () => 400 });
+    Object.defineProperty(title, 'clientHeight', { configurable: true, get: () => 200 });
+    for (const name of ['PageDown', 'PageUp', 'Home', 'End']) expect(key(title, name)).toBe(false);
+  });
 });
 
 describe('lists of choices', () => {
@@ -3097,5 +3547,71 @@ describe('lists of choices', () => {
     expect(lists.length).toBeGreaterThanOrEqual(2);
     expect(lists.every((count) => count > 1)).toBe(true);
     expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+  });
+});
+
+describe('the words that step back', () => {
+  // A field's label ("Due date", "Start"), a prompt in an empty field ("Notes", "Add item") and a
+  // tag read in the shell's --dim-text, never in --dim, which a word read 2.5:1 in on a light
+  // panel's field. Read from the stylesheet's text: happy-dom computes no translucent ink.
+  const sheet = () =>
+    declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    );
+  const last = (selector: string, property: string) =>
+    sheet()
+      .filter((d) => d.at.length === 0 && d.selectors.includes(selector) && d.property === property)
+      .sort((x, y) => y.index - x.index)[0]?.value;
+  type Rgba = [number, number, number, number];
+  const rgba = (ink: string): Rgba =>
+    /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(ink)!.slice(1).map(Number) as Rgba;
+  const over = ([r, g, b, a]: Rgba, under: number[]) =>
+    [r, g, b].map((part, i) => part * a + under[i] * (1 - a));
+  const luminance = (rgb: number[]) =>
+    rgb
+      .map((value) => value / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
+    const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
+    expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
+      '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
+      '.badge | var(--dim-text)',
+      '.key | var(--dim-text)',
+    ]);
+    expect(last('.grabber::after', 'background')).toBe('var(--dim)');
+  });
+
+  it('reads at 4.5:1 on a field and on the glass, blurred or not, over the default themes', () => {
+    // What lies behind the glass: any gray under a light panel; under a dark one the default dark
+    // dashboard's page and card, and up to a mid-gray, which a blur averages a bright picture to.
+    const behind = { '.light': [0, 64, 128, 192, 250, 255], '.dark': [17, 28, 64, 96, 128] };
+    for (const [scheme, pages] of Object.entries(behind)) {
+      const glass = rgba(last(scheme, '--pop-bg')!);
+      const cell = rgba(last(scheme, '--cell')!);
+      const ink = rgba(last(scheme, '--dim-text')!);
+      const text = rgba(last(scheme, '--text')!);
+      const hover = rgba(last(scheme, '--cell-hover')!);
+      const button = rgba(last(scheme, '--button')!);
+      for (const page of pages) {
+        const pane = over(glass, [page, page, page]);
+        // A blank due date or time: a prompt in a field of its own fill, in a cell under the
+        // pointer, over the default dashboards' page and card.
+        const blank = [17, 28, 250, 255].includes(page)
+          ? [over(button, over(hover, pane)), over(button, over(cell, pane))]
+          : [];
+        for (const ground of [over(cell, pane), pane, ...blank]) {
+          expect(ratio(over(ink, ground), ground)).toBeGreaterThanOrEqual(4.5);
+          // A step below the panel's own text, so a label still reads as one.
+          expect(ratio(over(ink, ground), ground)).toBeLessThan(ratio(over(text, ground), ground));
+        }
+      }
+    }
   });
 });

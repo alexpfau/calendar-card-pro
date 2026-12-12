@@ -740,9 +740,6 @@ async function surveySplit(found: Found): Promise<void> {
     },
     { hass: fakeHass({ states: SPLIT_STATES, callApi: async () => upcoming() }) },
   );
-  editor.addEventListener('config-changed', (event) =>
-    editor.setConfig(structuredClone((event as CustomEvent).detail.config)),
-  );
   await goEntry(editor, keysOf(editor, 'entry')[0]);
   const press = async (focus: string) => {
     const target = editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
@@ -770,6 +767,49 @@ async function surveySplit(found: Found): Promise<void> {
   editor.remove();
 }
 
+/**
+ * Surveys a card with to-do lists: the overview with its list rows, the pages v7 adds, and a
+ * list's own page, which holds Who Sees It for lists.
+ *
+ * @param found - The tally to add to
+ */
+async function surveyTodos(found: Found): Promise<void> {
+  const editor = await mountEditor(
+    {
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      entities: [{ entity: 'calendar.anna' }],
+      todo_lists: ['todo.chores', 'todo.groceries'],
+    },
+    { hass: fakeHass(), every: true },
+  );
+  await new Promise((resolve) => setTimeout(resolve));
+  await goOverview(editor);
+  await unfoldAll(editor);
+  survey(editor, found);
+  for (const page of navPages(editor)) {
+    await goPage(editor, page);
+    await unfoldAll(editor);
+    await openColors(editor);
+    survey(editor, found);
+  }
+  await goOverview(editor);
+  const rows = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-focus^="todo-row:"]')];
+  expect(rows.length).toBe(2);
+  for (const row of rows) {
+    await goOverview(editor);
+    editor
+      .shadowRoot!.querySelector<HTMLElement>(`[data-focus="${row.getAttribute('data-focus')}"]`)!
+      .click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+    await unfoldAll(editor);
+    await openColors(editor);
+    survey(editor, found);
+    found.places.add('to-do list page');
+  }
+  editor.remove();
+}
+
 // One walk of every place serves the four tests that read it.
 let surveyed: ReturnType<typeof fresh> | undefined;
 async function surveyEverywhere() {
@@ -778,6 +818,7 @@ async function surveyEverywhere() {
     await surveyCard(found, VIEWS);
     await surveyQuickSetup(found);
     await surveySplit(found);
+    await surveyTodos(found);
     surveyed = found;
   }
   return surveyed;
@@ -924,6 +965,7 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
         'split',
         'quick setup: story',
         'quick setup: calendars',
+        'to-do list page',
       ]),
     );
     for (const name of [

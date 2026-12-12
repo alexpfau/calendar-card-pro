@@ -22,6 +22,7 @@
  * event at 13:00 on that day. See `tests/grid-geometry.dst.test.ts`.
  */
 
+import { addDays, startOfDay } from './dates';
 import * as FormatUtils from './format';
 import * as Types from '../config/types';
 
@@ -255,30 +256,6 @@ export function isRuledMinute(minute: number, slotMinutes: number): boolean {
  */
 export function minutesFromMidnight(d: Date): number {
   return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
-}
-
-/**
- * Local midnight on the same calendar day.
- *
- * @param d - Any local-time Date
- * @returns A new Date at local `00:00:00.000`
- */
-export function startOfDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-/**
- * Local midnight `days` days after `d`.
- *
- * Built by incrementing the date component rather than by adding milliseconds, so it
- * lands on local midnight on both DST transition days instead of 23:00 or 01:00.
- *
- * @param d - Any local-time Date
- * @param days - Whole days to add; may be negative
- * @returns A new Date at local midnight
- */
-export function addDays(d: Date, days: number): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 }
 
 //-----------------------------------------------------------------------------

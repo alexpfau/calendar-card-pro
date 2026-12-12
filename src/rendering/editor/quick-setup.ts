@@ -27,6 +27,7 @@ import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
+import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as Helpers from '../../utils/helpers';
@@ -84,60 +85,76 @@ const FRESH_KEYS: ReadonlySet<string> = new Set([
   'config_version',
 ]);
 
-/** The day count the card picker's stub writes (`getStubConfig`). */
-const STUB_DAYS = Config.getStubConfig({}).days_to_show;
+/**
+ * The card's to-do options, which no story sets and so none replaces (`ownedByCard`), but which
+ * make a card someone configured: a to-do-only card holds nothing else.
+ */
+const TODO_KEYS: ReadonlyArray<string> = ['todo_lists', 'todos'];
 
 /**
- * Whether a card is fresh, so the overview offers Quick Setup's banner: at most one calendar,
- * no layout block, and nothing stored beyond what the card picker's stub writes (`type`,
- * `entities`, `days_to_show`, `config_version`, and its `_description` note), besides keys
- * the card does not own, which Home Assistant or the user add (`grid_options`, `visibility`).
- * A day count other than the stub's was chosen by someone, so that card is theirs.
+ * Whether the overview offers Quick Setup's banner: the intact picker starter, or a plain
+ * card with at most one calendar and no saved choices beyond the default day count.
  *
  * @param raw - Configuration as the YAML holds it
  * @returns `true` for a fresh card
  */
 export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
+  if (Array.isArray(raw[Config.PICKER_CALENDAR_KEY])) return pickerCalendars(raw).length > 0;
+  return isPlainFreshCard(raw);
+}
+
+function isPlainFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
-  if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== STUB_DAYS) return false;
+  if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== Config.PICKER_DAYS) return false;
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return false;
   return Object.keys(raw).every(
     (key) => FRESH_KEYS.has(key) || key.startsWith('_') || !ownedByCard(key),
   );
 }
 
 /**
- * The calendar Home Assistant's card picker started a fresh card with, while that is all the card
- * holds: the picker's stub (`getStubConfig`) takes the first calendar Home Assistant lists, so the
- * card's preview has something to draw, and nobody chose it. A calendar given as a bare id and
- * equal to that first one is read as the stub's; once it is changed, another is added or the card
- * stores anything else of its own, it is the user's.
+ * The calendars Home Assistant's card picker started a fresh card with, while that is all the card
+ * holds: the picker's stub (`getStubConfig`) chooses a calendar so the card's preview has
+ * something to draw. Only the By card stub records the choice; a By entity suggestion or
+ * handwritten config can have the same calendar but the user chose it. The recorded choice
+ * stays stable as events come and go.
  *
  * @param raw - Configuration as the YAML holds it
- * @param first - The first calendar Home Assistant lists (`firstCalendar`)
- * @returns The calendar's entity id, or `undefined`
+ * @returns The picker-selected entity IDs, or an empty list for user selections
  */
-export function startedWith(
-  raw: Readonly<Record<string, unknown>>,
-  first: string | undefined,
-): string | undefined {
-  if (!isFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
-    return undefined;
+export function startedWith(raw: Readonly<Record<string, unknown>>): readonly string[] {
+  if (Array.isArray(raw[Config.PICKER_CALENDAR_KEY])) return pickerCalendars(raw);
+  if (!isPlainFreshCard(raw) || !Array.isArray(raw.entities) || raw.entities.length !== 1) {
+    return [];
   }
   const [only] = raw.entities as unknown[];
-  return typeof only === 'string' && only === first ? only : undefined;
+  return typeof only === 'string' && only === raw[Config.PICKER_CALENDAR_KEY] ? [only] : [];
 }
 
-/**
- * The first calendar Home Assistant lists, which its card picker starts a new card with
- * (`getStubConfig` › `findCalendarEntity`). It walks every state, so it is read outside a render.
- *
- * @param states - Home Assistant's `hass.states`
- * @returns Its entity id, or `undefined`
- */
-export function firstCalendar(states: unknown): string | undefined {
-  if (states === null || typeof states !== 'object') return undefined;
-  return Config.findCalendarEntity({ states } as never) ?? undefined;
+function pickerCalendars(raw: Readonly<Record<string, unknown>>): readonly string[] {
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return [];
+  const ids = raw[Config.PICKER_CALENDAR_KEY];
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 3 ||
+    !ids.every((id): id is string => typeof id === 'string' && /^calendar\.[^.]+$/.test(id)) ||
+    new Set(ids).size !== ids.length
+  ) {
+    return [];
+  }
+  const expected = Config.pickerStarter(ids);
+  if (
+    !Object.keys(expected).every(
+      (key) =>
+        key === 'type' || key === 'config_version' || Value.deepEqual(raw[key], expected[key]),
+    ) ||
+    !Object.keys(raw).every((key) => Helpers.hasOwn(expected, key) || !ownedByCard(key))
+  ) {
+    return [];
+  }
+  return ids;
 }
 
 /**
@@ -157,7 +174,7 @@ export function calendarsOf(config: Readonly<Record<string, unknown>>): string[]
 /**
  * A story's starting answers for a card.
  *
- * The title and calendars come from the card, except the calendar a fresh card was started with
+ * The title and calendars come from the card, except the calendars a fresh card was started with
  * (`startedWith`), which nobody chose and is left for the user to choose. The weather entity is
  * the card's own, else for a story that shows weather the home's only one, else none. The
  * toolbar and the taps come from the story.
@@ -180,8 +197,7 @@ export function initialAnswers(
   return {
     story: storyId,
     title: textOf(opening.title) || textOf(shell.title),
-    calendars:
-      startedWith(opening, firstCalendar(states)) === undefined ? calendarsOf(opening) : [],
+    calendars: startedWith(opening).length ? [] : calendarsOf(opening),
     weather: textOf(ownWeather) || (storyWeather ? (Config.findWeatherEntity(states) ?? '') : ''),
     toolbar: Helpers.isConfigBlock(shell.toolbar) && shell.toolbar.show === true,
     // A story that names no event tap opens events, as every card does by default.
@@ -334,12 +350,78 @@ export function buildQuickSetupConfig(
     };
   }
 
+  // `todo_lists` and `todos` are kept below with the user's keys: their defaults live outside
+  // `DEFAULT_CONFIG`, so the card does not own them here.
   for (const [key, value] of Object.entries(opening)) {
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
   }
+  carryTodoChoices(opening, desired);
 
   const merged = { ...Config.DEFAULT_CONFIG, ...desired } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(desired)), desired);
+}
+
+/**
+ * What a card with to-do lists keeps through a story, which replaces its toolbar: the sidebar
+ * button's `toolbar.todos` as written, and whether the switcher offers To-dos. Where To-dos was
+ * reachable and the story writes its own layouts, `todos` joins them; where the card had left
+ * To-dos out of its switcher, the story's layouts are written without it, so that choice
+ * survives a story that writes none (spec §18.7). A card whose `todos.view_in` keeps the view for
+ * the full-size card left nothing out of its switcher, so a story writing none stays so. The same
+ * holds full size: an `overlay.toolbar.view_switcher_layouts` that left To-dos out keeps it out of
+ * the full-size switcher the story writes. A card without lists keeps exactly what it did before.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param desired - The configuration being built, changed in place
+ */
+export function carryTodoChoices(
+  opening: Readonly<Record<string, unknown>>,
+  desired: Record<string, unknown>,
+): void {
+  const setup = resolveTodoSetup(
+    opening,
+    Config.mergeConfig(
+      Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+      opening as Record<string, unknown>,
+    ) as unknown as Types.Config,
+  );
+  if (setup.kind === 'none') return;
+  // A card that keeps the To-dos view for full size offers none by choice: no list to keep.
+  const keptOut = !setup.reachable && !viewFullSizeOnly(opening);
+  const toolbar: Record<string, unknown> = Helpers.isConfigBlock(desired.toolbar)
+    ? { ...desired.toolbar }
+    : {};
+  const written = Helpers.isConfigBlock(opening.toolbar) ? opening.toolbar.todos : undefined;
+  if (written !== undefined) toolbar.todos = structuredClone(written);
+  const layouts = toolbar.view_switcher_layouts;
+  if (Array.isArray(layouts)) {
+    if (setup.reachable && !layouts.includes('todos')) {
+      toolbar.view_switcher_layouts = [...layouts, 'todos'];
+    }
+  } else if (keptOut) {
+    toolbar.view_switcher_layouts = [...ViewConfig.VIEWS];
+  }
+  if (Object.keys(toolbar).length > 0) desired.toolbar = toolbar;
+
+  // The full-size card's switcher, which a story writes anew with the rest of `overlay:`: one the
+  // card wrote without To-dos left it out there (`_overlayTodos`), so the story's layouts, or the
+  // full-size default every layout where it writes none, are written without it too. A card that
+  // is its to-dos offers them full size whatever the list says.
+  const overlay = Helpers.isConfigBlock(opening.overlay) ? opening.overlay : undefined;
+  const fullSize =
+    overlay && Helpers.isConfigBlock(overlay.toolbar)
+      ? overlay.toolbar.view_switcher_layouts
+      : undefined;
+  if (setup.kind !== 'mixed' || !Array.isArray(fullSize) || fullSize.includes('todos')) return;
+  const desiredOverlay = Helpers.isConfigBlock(desired.overlay) ? { ...desired.overlay } : {};
+  const fullSizeToolbar = Helpers.isConfigBlock(desiredOverlay.toolbar)
+    ? { ...desiredOverlay.toolbar }
+    : {};
+  const storyLayouts = fullSizeToolbar.view_switcher_layouts;
+  fullSizeToolbar.view_switcher_layouts = Array.isArray(storyLayouts)
+    ? storyLayouts.filter((layout) => layout !== 'todos')
+    : [...ViewConfig.VIEWS];
+  desired.overlay = { ...desiredOverlay, toolbar: fullSizeToolbar };
 }
 
 /**
@@ -396,6 +478,7 @@ function blocksOf(
   config: Readonly<Record<string, unknown>>,
   calendar: string,
 ): Array<string | Types.EntityConfig> {
+  if (startedWith(config).includes(calendar)) return [];
   const entries = Array.isArray(config.entities) ? config.entities : [];
   return (entries as Array<string | Types.EntityConfig>).filter(
     (entry) => Synthetic.entityIdOf(entry) === calendar,
@@ -456,6 +539,14 @@ export function gridHours(
   return [at(from), at(until)];
 }
 
+/** The Stored Settings groups whose lines Apply can replace. */
+const REPLACED_GROUPS: ReadonlySet<AuditGroup['kind']> = new Set([
+  'whole',
+  'card',
+  'layout',
+  'full_size',
+]);
+
 /** One setting Apply replaces: the card's line as it was, and what Apply leaves there. */
 export interface Replacement {
   readonly line: AuditLine;
@@ -487,8 +578,8 @@ export function replacements(
   const replaced: Replacement[] = [];
   for (const group of groups) {
     // The full-size card's own settings too: Apply writes `overlay:` anew, keeping only the lines
-    // `keptOptions` keeps.
-    if (group.kind === 'entry' || group.kind === 'kept') continue;
+    // `keptOptions` keeps. Calendars and to-do lists keep their own, so neither is listed.
+    if (!REPLACED_GROUPS.has(group.kind)) continue;
     for (const line of group.lines) {
       if (line.field === undefined && line.page === undefined) continue;
       const next = valueAt(built, line.path);

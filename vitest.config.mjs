@@ -30,9 +30,14 @@ export default defineConfig({
     // setting this once avoids per-file environment annotations later.
     environment: 'happy-dom',
 
-    // Every editor language held from the start, as the built editor holds one once its file
-    // has loaded. See the module.
-    setupFiles: ['tests/setup/editor-languages.ts'],
+    // Every editor and card language held from the start, as the built editor and card hold one
+    // once its file has loaded; and whatever the resolver remembers frozen, so no code may change
+    // it. See the modules.
+    setupFiles: [
+      'tests/setup/editor-languages.ts',
+      'tests/setup/card-languages.ts',
+      'tests/setup/freeze-remembered.ts',
+    ],
 
     // Several worktrees often run the suite at once, so each run takes a share of the
     // machine beside the other runs testing on it. See the module for how.
@@ -107,12 +112,23 @@ export default defineConfig({
           test: {
             name: `dst-${timeZone.split('/')[1].toLowerCase()}`,
             include: ['tests/**/*.dst.test.ts'],
+            exclude: ['tests/list-repeated-evening.dst.test.ts'],
             env: {
               TZ: timeZone,
             },
           },
         }),
       ),
+      // Unlike the four general DST projects, Santiago repeats 23:xx before midnight.
+      // Only that transition can invert the List splitter's first timed segment.
+      {
+        extends: true,
+        test: {
+          name: 'dst-santiago',
+          include: ['tests/list-repeated-evening.dst.test.ts'],
+          env: { TZ: 'America/Santiago' },
+        },
+      },
     ],
   },
 });

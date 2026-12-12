@@ -17,6 +17,7 @@
 
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
+import { getLocalDateKey } from '../utils/dates';
 
 /** What a tap on one rendered event acts on. */
 export interface EventTapTarget {
@@ -71,9 +72,7 @@ export function eventTapTarget(
  * @returns The header's id
  */
 export function dayLabelId(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `calendar-card-day-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `calendar-card-day-${getLocalDateKey(new Date(timestamp))}`;
 }
 
 /**
@@ -171,14 +170,22 @@ export function startsOnRowLink(
   for (const node of path) {
     if (node === boundary) return false;
     if (
-      (node as Element).localName === 'a' &&
-      (node as Element).classList?.contains(ROW_LINK_CLASS)
+      ((node as Element).localName === 'a' &&
+        (node as Element).classList?.contains(ROW_LINK_CLASS)) ||
+      (node as Element).classList?.contains(TODO_TARGET_CLASS)
     ) {
       return true;
     }
   }
   return false;
 }
+
+/**
+ * The class every to-do target carries (a check cell, a details button, a dense line, a marker,
+ * "+N more"), so a press on one is its own as a row link's is: it never falls through to a
+ * day-add, Grid's drag or the card's action (spec §4.1).
+ */
+export const TODO_TARGET_CLASS = 'todo-target';
 
 //-----------------------------------------------------------------------------
 // DAYS
@@ -198,6 +205,15 @@ export function startsOnRowLink(
  *   event is all-day.
  * - `covered`: an event, or a grid `+N` block standing for several. It covers the day
  *   beneath it, so a press on it never adds there.
+ * - `off`: what names the days rather than being one, standing over them while they scroll
+ *   sideways under it: Columns' lane names and the corner over the band (backlog item 663). It
+ *   ends the walk even where events are walked past, so neither a day tap nor the card's own
+ *   `add-event` reaches the day scrolled beneath.
+ * - `rows`: a narrow month's Day List rows, the gaps between them and the room under them
+ *   included. It covers the day as an event does, and where a tap on the day runs something, a
+ *   press that starts there and misses every row runs nothing at all, not even the card's tap
+ *   (`startsAmongRows`): a finger that just missed a row should not open a new event or leave the
+ *   page (backlog item 603).
  *
  * Set through a Lit property binding like the tap target, so it leaves no trace in the markup.
  */
@@ -221,7 +237,9 @@ export type DaySlot =
       readonly among: 'children' | 'head';
       readonly allDay?: boolean;
     }
-  | { readonly kind: 'covered' };
+  | { readonly kind: 'covered' }
+  | { readonly kind: 'rows' }
+  | { readonly kind: 'off' };
 
 /** A rendered element that may carry a day slot. */
 export interface DaySlotElement extends Element {
@@ -230,6 +248,12 @@ export interface DaySlotElement extends Element {
 
 /** The slot every event and `+N` block carries. */
 export const COVERED: DaySlot = Object.freeze({ kind: 'covered' });
+
+/** The slot of what names the days, standing over them (`off`). */
+export const OFF_DAYS: DaySlot = Object.freeze({ kind: 'off' });
+
+/** The slot of a narrow month's Day List rows (`rows`). */
+export const ROWS: DaySlot = Object.freeze({ kind: 'rows' });
 
 /** The slot of a column-view grid, whose day columns are its children. */
 export const COLUMNS_AMONG_CHILDREN: DaySlot = Object.freeze({
@@ -436,8 +460,14 @@ export function findDayHit(
   for (const node of path) {
     if (node === boundary) return undefined;
     const slot = daySlotOn(node);
-    if (!throughEvents && (slot?.kind === 'covered' || tapTargetOn(node))) return undefined;
-    if (!slot || slot.kind === 'covered') continue;
+    if (slot?.kind === 'off') return undefined;
+    if (
+      !throughEvents &&
+      (slot?.kind === 'covered' || slot?.kind === 'rows' || tapTargetOn(node))
+    ) {
+      return undefined;
+    }
+    if (!slot || slot.kind === 'covered' || slot.kind === 'rows') continue;
 
     const element = node as Element;
     if (slot.kind === 'day') {
@@ -472,6 +502,29 @@ export function findDayHit(
 }
 
 /**
+ * Whether an input event started among a narrow month's Day List rows without starting on one of
+ * them: on a gap between two, or in the room under the last (`ROWS`). Innermost first, so an
+ * event's own row, which covers the day, or an event's tap target ends the walk with false.
+ * Stops at `boundary`, like `findDayHit`.
+ *
+ * @param path - The input event's composed path, innermost first
+ * @param boundary - Where the walk ends, exclusive
+ * @returns True for a press among the rows that missed them
+ */
+export function startsAmongRows(
+  path: ReadonlyArray<EventTarget>,
+  boundary: EventTarget | null,
+): boolean {
+  for (const node of path) {
+    if (node === boundary) return false;
+    if (tapTargetOn(node)) return false;
+    const slot = daySlotOn(node);
+    if (slot) return slot.kind === 'rows';
+  }
+  return false;
+}
+
+/**
  * Where a span of minutes sits in a grid's time area, as percentages of its height, for the
  * wash a press there shows and the draft a drag draws. Clipped to the area, so an event from
  * 06:45 in a band starting at 07:00 shows from the band's top.
@@ -497,28 +550,50 @@ export function spanPct(
   };
 }
 
+/** Narrower than this, a column's part in view is a sliver left by scrolling, in pixels. */
+const SLIVER = 1;
+
 /**
  * The day whose column is nearest a point, among a grid's day elements of one kind, and the
  * element: the one whose column holds it, else the nearest by its edges, so a drag past the
  * first or last column, or into a gutter, keeps to the closest day.
  *
+ * Where days scroll sideways, only the part of a column in view counts: one scrolled out of
+ * view, or under the pinned hour axis, is no day to drop on (`daysInView`).
+ *
  * @param elements - One kind of day element: every time area, or every day header
  * @param x - The pointer's viewport x
+ * @param inView - The viewport span the days are seen in; every column counts whole without it
  * @returns The element and its day, or undefined when there is none
  */
 export function nearestDayAt(
   elements: Iterable<Element>,
   x: number,
+  inView?: { readonly left: number; readonly right: number },
 ):
   { element: Element; timestamp: number; band?: { startMin: number; endMin: number } } | undefined {
-  let best: { element: Element; distance: number; slot: DaySlot } | undefined;
+  type Best = { element: Element; distance: number; slot: DaySlot };
+  let best: Best | undefined;
+  // A column scrolled all but out of view keeps a sliver at the edge, from a fractional scroll or
+  // the browser's rounding of a layout to fractions of a pixel: it counts only where nothing else
+  // is in view, or it would take every drop on the axis beside it.
+  let sliver: Best | undefined;
   for (const element of elements) {
     const slot = daySlotOn(element);
     if (!slot || (slot.kind !== 'day' && slot.kind !== 'time')) continue;
-    const rect = element.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    const rect = inView
+      ? { left: Math.max(box.left, inView.left), right: Math.min(box.right, inView.right) }
+      : box;
+    if (rect.right <= rect.left) continue;
     const distance = x < rect.left ? rect.left - x : x >= rect.right ? x - rect.right + 1 : 0;
-    if (!best || distance < best.distance) best = { element, distance, slot };
+    if (inView && rect.right - rect.left < SLIVER) {
+      if (!sliver || distance < sliver.distance) sliver = { element, distance, slot };
+    } else if (!best || distance < best.distance) {
+      best = { element, distance, slot };
+    }
   }
+  best ??= sliver;
   if (!best) return undefined;
   const { element, slot } = best;
   if (slot.kind === 'time') {
@@ -529,6 +604,39 @@ export function nearestDayAt(
     };
   }
   return slot.kind === 'day' ? { element, timestamp: slot.timestamp } : undefined;
+}
+
+/**
+ * The viewport span a grid's days are seen in: the events area, less the hour axis where it
+ * stands over the days. A crammed grid scrolls its days sideways under an axis pinned at the
+ * area's start (backlog item 663), so a column can sit out of view or behind the axis; a grid
+ * whose days fit sets the axis in a track of its own, beside the days, and loses nothing here.
+ *
+ * @param area - The events area, which scrolls the days
+ * @param axis - The hour axis, if the grid draws one
+ * @returns The span, or undefined without an area or before it is laid out
+ */
+export function daysInView(
+  area: Element | null,
+  axis: Element | null,
+): { left: number; right: number } | undefined {
+  // Its scrollport: inside its borders, and short of a vertical scrollbar that takes room. Those
+  // are measured unscaled, and the box in the viewport, where a full-size card opening is scaled.
+  if (!area || !(area.clientWidth > 0)) return undefined;
+  const box = area.getBoundingClientRect();
+  const width = (area as HTMLElement).offsetWidth;
+  const scale = width > 0 ? box.width / width : 1;
+  // Never past the box, which a fraction of a pixel in the arithmetic would reach.
+  let left = Math.max(box.left, box.left + area.clientLeft * scale);
+  let right = Math.min(box.right, left + area.clientWidth * scale);
+  const hours = axis?.getBoundingClientRect();
+  if (hours && hours.right > hours.left) {
+    // Pinned at the area's start: its left edge in a left-to-right card, its right in a
+    // right-to-left one.
+    if (hours.left + hours.right < left + right) left = Math.max(left, hours.right);
+    else right = Math.min(right, hours.left);
+  }
+  return { left, right };
 }
 
 /**

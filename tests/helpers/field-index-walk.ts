@@ -22,6 +22,7 @@ import {
   fakeHass,
   formsOf,
   layoutOf,
+  offeredOn,
   openPanels,
 } from './editor-host';
 import { shardOf } from './file-shards';
@@ -48,6 +49,7 @@ import { walkSchema } from '../../src/rendering/editor/panels';
 import { appearanceOf, leavesKeptOut } from '../../src/rendering/editor/plan';
 import * as Routing from '../../src/rendering/editor/routing';
 import { buildToolbarButtonSchema } from '../../src/rendering/editor/schemas/card';
+import { todoOnly } from '../../src/rendering/editor/todos';
 import { universeIndex } from '../../src/rendering/editor/universe';
 import {
   type EditorWorkspace,
@@ -176,7 +178,8 @@ export function walkShard(url: string): void {
       await host.updateComplete;
 
       await editLayout(host, workspace);
-      expect(layoutOf(host)).toBe(workspace);
+      // A card with lists alone has no layout to choose (`offeredOn`).
+      if (!todoOnly(config)) expect(layoutOf(host)).toBe(workspace);
       // A closed panel mounts no form, so every panel is opened before the forms are read.
       await openPanels(host);
     };
@@ -295,7 +298,9 @@ export function walkShard(url: string): void {
         // All the builders build, but a kept setting the card does not hold (`leavesKeptOut`).
         const card = new Map(
           [...inScope(buildFieldIndex(ctx).fields, buildFieldIndex(sharedCtx).fields)].filter(
-            ([id]) => !leavesKeptOut(id, config as unknown as Record<string, unknown>, workspace),
+            ([id]) =>
+              !leavesKeptOut(id, config as unknown as Record<string, unknown>, workspace) &&
+              offeredOn(config, id),
           ),
         );
         // A calendar's page is built for the card's layouts and the one being edited.
@@ -375,14 +380,20 @@ export function walkShard(url: string): void {
         // once; the index's resolvers run for every combination either side reads.
         for (const { form, node, path, field, reads } of fresh) {
           if (resolved.has(reads)) continue;
+          const setting = (form as unknown as Element).closest?.('.setting') ?? null;
+          const drawn = form.computeLabel(node, form.data, { path });
+          // An entity picker under a head row draws no label of its own, Home Assistant's being a
+          // line above the field: the head names it, so the head is what it is labeled by.
+          const headed =
+            drawn === '' && 'selector' in node && 'entity' in node.selector
+              ? setting?.querySelector('.setting-label')?.textContent?.trim()
+              : undefined;
           const answer = {
-            label: form.computeLabel(node, form.data, { path }),
+            label: headed ?? drawn,
             // A setting under a head row keeps its helper behind ⓘ, its form drawing none.
             helper:
               form.computeHelper(node, { path }) ??
-              ((form as unknown as Element).closest?.('.setting') ?? null)
-                ?.querySelector(':scope > .setting-help')
-                ?.textContent?.trim(),
+              setting?.querySelector(':scope > .setting-help')?.textContent?.trim(),
           };
           resolved.set(reads, answer);
           // The control: a field's form binds the label path it had in its panel, which `ha-form`

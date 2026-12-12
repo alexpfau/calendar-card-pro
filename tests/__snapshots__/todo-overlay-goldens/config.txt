@@ -1,0 +1,502 @@
+## plain
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## toolbar on
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "toolbar": {
+    "show": true,
+    "overlay": false,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ]
+  },
+  "days_to_show": 7
+}
+## todo_lists: []
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todo_lists": [],
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## todo_lists: null
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todo_lists": null,
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## a calendar in todo_lists
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todo_lists": [
+    "calendar.family"
+  ],
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## a list without an entity
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todo_lists": [
+    {
+      "name": "x"
+    }
+  ],
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## todos: with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todos": {
+    "sidebar": "open",
+    "allow_edit": false
+  },
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## toolbar.todos with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "toolbar": {
+    "show": true,
+    "todos": false,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  },
+  "view": "grid",
+  "days_to_show": 7
+}
+## overlay.todo_lists alone
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  },
+  "todo_lists": [
+    "todo.chores"
+  ]
+}
+## overlay.todos alone
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  },
+  "todos": {
+    "allow_delete": true
+  }
+}
+## overlay.toolbar.todos alone
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "todos": true,
+    "overlay": false
+  }
+}
+## view: todos with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## overlay.view: todos with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "todos",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## a switcher naming todos with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "toolbar": {
+    "show": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "navigation": true,
+    "view_switcher": true,
+    "overlay": false
+  },
+  "view": "grid",
+  "days_to_show": 7
+}
+## an overlay switcher naming todos with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "grid",
+      "todos"
+    ],
+    "overlay": false
+  }
+}
+## every to-do option with no list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "todos",
+  "todos": {
+    "sidebar": "open",
+    "sidebar_mode": "today",
+    "allow_edit": false,
+    "allow_delete": true
+  },
+  "toolbar": {
+    "show": true,
+    "todos": false,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "navigation": true,
+    "view_switcher": true,
+    "overlay": false
+  },
+  "days_to_show": 7
+}
+## a card with a list
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "todo_lists": [
+    "todo.chores"
+  ],
+  "view": "grid",
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "list",
+      "column",
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}
+## a card with a list and an overlay block
+opens in: grid
+{
+  "day_tap_action": {
+    "action": "add-event"
+  },
+  "entities": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "title": "Family",
+  "view": "todos",
+  "todo_lists": [
+    "todo.other"
+  ],
+  "todos": {
+    "allow_delete": true
+  },
+  "days_to_show": 7,
+  "toolbar": {
+    "show": true,
+    "navigation": true,
+    "view_switcher": true,
+    "view_switcher_layouts": [
+      "grid",
+      "month"
+    ],
+    "overlay": false
+  }
+}

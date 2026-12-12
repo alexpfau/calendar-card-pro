@@ -1,0 +1,2007 @@
+/**
+ * The sidebar (spec §6): the glance beside the calendar. A mode control, Today then Lists, as the
+ * To-dos view starts with Today top left; a block per list or per section, each with a header
+ * that routes into the To-dos view; rows filling the room the sidebar has (`fill.ts`); and a foot
+ * that opens the To-dos view. It docks at the inline start; the card decides where it fits and
+ * whether it shows, and draws its region before this file arrives.
+ *
+ * It never moves under a finger (spec §6.6): while a viewer works in it, every block keeps its
+ * rows by key, a row that leaves its list leaves a placeholder in its slot, and anything new waits;
+ * 5 s after the last press, keyboard focus or popover, the room is shared out again, once. The one
+ * exception is a block's peek (backlog item 611): the card behind it is inert, so nothing in the
+ * sidebar is under a finger, and a row that leaves the peek leaves its slot with it
+ * (`leaveUnderPeek`).
+ *
+ * In Lists mode its rows drag as the To-dos view's do (backlog item 551, `row-drag.ts`): an undated
+ * open row reorders among the undated rows its list's block draws, which its block shows at once,
+ * and a row Move takes drops onto another list's block, where it shows at once as well, its own
+ * block closing up (backlog item 606). Today mode's sections follow due dates and hold no list to
+ * drop on, so nothing drags there.
+ *
+ * Its rows are never measured to plan them: the scroller and a hidden probe of each kind of header
+ * and row are, by a `ResizeObserver`, read together in one frame and committed once.
+ */
+
+import type { TemplateResult } from 'lit';
+
+import { type PressResult, deepActive, inClosedDialog, modality } from './checkoff';
+import { SIDEBAR_GROWTH, densityOf, densityStyle } from './density';
+import { TOUCH_SLOP } from './drag';
+import { NO_DUE } from './due';
+import {
+  type Fit,
+  NO_FIT,
+  fillFloors,
+  fillWithMore,
+  fit as fitRoom,
+  room,
+  showLoneRows,
+  todayFloors,
+} from './fill';
+import { ICON_CHEVRON, ICON_PLUS } from './icons';
+import type { TodoHost, TodoSurfaceHandle } from './kit';
+import type { ListModel, Model, RowModel } from './model';
+import { createRowMotion, leaving } from './motion';
+import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
+import { addSession, checkoffPress, itemSession } from './popover';
+import { inFlight, rowTemplate, whenEnded } from './row';
+import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
+import type { Session } from './session';
+import {
+  type BlockStatus,
+  type SidebarBlock,
+  type SidebarMode,
+  listBlocks,
+  offersToday,
+  shownLists,
+  todayBlocks,
+  todayCount,
+} from './sidebar-model';
+import { countText, fill, relativeDay, shortDue } from './text';
+import { WRITES_FROM, atLeast, parseVersion } from './version';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/** How long the sidebar stays held after the last press, keyboard focus or popover (spec §6.6). */
+export const HOLD_IDLE_MS = 5_000;
+/** How long after its send a check-off made here still holds the sidebar (spec §6.6). */
+export const HOLD_SENT_MS = 15_000;
+/** The title room below which every row of Lists mode takes two lines (spec §6.4). */
+export const TWO_LINE_BELOW = 110;
+/** How far past that line the title room must come back before rows take one line again. */
+const TWO_LINE_HYSTERESIS = 8;
+/** The gap between a one-line row's title and its due word. */
+const DUE_GAP = 8;
+/** The sidebar width below which another year's date is written numerically (spec §6.4). */
+export const COMPACT_BELOW = 280;
+/** How recently a row must have moved for a press on it to be ignored (R3-02). */
+const MOVED_GUARD_MS = 500;
+
+/** What the sidebar measures, from its probes and its scroller. */
+interface Readings {
+  /** The scroller's content height. */
+  readonly height: number;
+  /** A block's header, with the block's own padding and border. */
+  readonly header: number;
+  /** A one-line row, a two-line row and a status row. */
+  readonly row: number;
+  readonly row2: number;
+  readonly status: number;
+  /** A "+N more" line under a block cut short. */
+  readonly more: number;
+  /** A one-line row's room for its title with no due word beside it. */
+  readonly room: number;
+  /** The widest due word Lists mode would draw. */
+  readonly due: number;
+  /** The widest overdue word with its day, "Overdue, Wed 2", beside which no title is guaranteed room. */
+  readonly dueLong: number;
+  /** The sidebar's own width. */
+  readonly width: number;
+}
+
+/**
+ * What each card's sidebar last measured, and whether its rows took two lines: a sidebar made
+ * again for the card starts from them. It is made again on the way back from the To-dos view, and
+ * after a reset or a reconnect; starting unmeasured, it drew its blocks unseen for a frame beside
+ * a calendar already whole, its pictures and names gone and back (backlog item 547). Kept by the
+ * card's host, which outlives the session a disconnect releases; a reading that has gone stale is
+ * corrected by the observer's first report.
+ */
+const lastReadings = new WeakMap<TodoHost, { readings: Readings; twoLine: boolean }>();
+
+/**
+ * An element's size read from the layout at once, as the sidebar's observer would report it: the
+ * scroller's content box, which its rows share out and which, without padding or a border, is its
+ * client box, a scrollbar left out as the observer leaves it out; any other element's border box.
+ * Rounded to whole pixels for the scroller, or scaled with a transformed card: the observer's
+ * first report, in the same frame, corrects either.
+ *
+ * @param element - The sidebar, its scroller or a probe
+ * @returns Its inline and block size
+ */
+function boxOf(element: Element): { inline: number; block: number } {
+  if (element.classList.contains('todo-sb-scroll')) {
+    return { inline: element.clientWidth, block: element.clientHeight };
+  }
+  const rect = element.getBoundingClientRect();
+  return { inline: rect.width, block: rect.height };
+}
+
+/**
+ * Whether two fits draw alike.
+ *
+ * @param a - One fit
+ * @param b - The other
+ * @returns `true` where every growth is the same
+ */
+const sameFit = (a: Fit, b: Fit): boolean =>
+  a.row === b.row && a.head === b.head && a.gap === b.gap && a.foot === b.foot && a.tail === b.tail;
+
+/** A block as last planned: its rows by key, kept while the sidebar is held. */
+interface PlannedBlock {
+  readonly key: string;
+  readonly slots: readonly string[];
+  /** Every row it held when planned, drawn or not: the rows that may take a slot under a peek. */
+  readonly holds: readonly string[];
+  readonly status?: BlockStatus;
+  readonly list?: ListModel;
+  readonly tomorrow?: boolean;
+  /** Whether it draws a "+N more" line, held with the plan so the line never comes or goes. */
+  readonly more: boolean;
+}
+
+/** The plan the sidebar last drew. */
+interface Plan {
+  readonly mode: SidebarMode;
+  /** The shown lists, which a change of the filter's releases the hold for. */
+  readonly shown: string;
+  readonly blocks: readonly PlannedBlock[];
+  /** Drawn before anything was measured, at each list's minimum; never held. */
+  readonly provisional: boolean;
+  /** Whether its rows are one line each, and how tall they are: held with the plan. */
+  readonly one: boolean;
+  readonly rowPx?: number;
+  /** What its rows, headers and gaps grow by: held with it (605). */
+  readonly fit: Fit;
+  /** The reading it was made from, so a fit that changed with the to-dos eases and one a new
+      measurement changed does not. */
+  readonly measuredBy?: Readings;
+}
+
+/** The sidebar's handle, with what the card's Reset and the overlay read. */
+export interface SidebarSurface extends TodoSurfaceHandle {
+  /** Temporarily shows a picked result in its list, even if it is completed or beyond the fit. */
+  reveal(row: RowModel): void;
+  /** Restores the list's usual rows when the search highlight ends or is canceled. */
+  clearReveal(): void;
+  /** The mode it draws. */
+  mode(): SidebarMode;
+  /** Whether that mode is other than the one the author's `sidebar_mode` would draw now. */
+  differs(): boolean;
+}
+
+/**
+ * Makes the sidebar for a host.
+ *
+ * @param session - The host's session
+ * @param handoff - Opens the To-dos view on a destination, focus to its pane's title (spec §8.7),
+ *   or to the part of it named by the section the handoff started from
+ * @returns The sidebar
+ */
+export function createSidebar(
+  session: Session,
+  handoff: (destination: string, anchor?: string) => void,
+): SidebarSurface {
+  const { host, kit } = session;
+  const { distance, ratio, edge } = kit.swipe;
+  const { html, nothing, repeat, styleMap } = kit.lit;
+  const { sectionWord, countsOf, todayMeta } = peekWords(session);
+  let revealKey: string | undefined;
+  let modeArrival: ReturnType<typeof kit.switchSide>;
+  let modeMotion: Animation | undefined;
+  // A viewer's mode, else none, which follows the author's: the card holds it, so it outlives this
+  // sidebar and follows a new configuration (spec §6.3, §8.6).
+  const chosen = (): SidebarMode | undefined => session.sidebarMode();
+  let readings: Readings | undefined = lastReadings.get(host)?.readings;
+  let twoLine = lastReadings.get(host)?.twoLine ?? false;
+  /**
+   * Whether this sidebar has taken a reading of its own. Until then a plan drawn from the card's
+   * last reading is provisional, so the first reading always replaces it, held or not: opened with
+   * the keyboard on a heading, the focus holds it at once, and the dashboard may have changed size
+   * while it was closed.
+   */
+  let measuredHere = false;
+  /** Whether the observer has reported since this sidebar was made. */
+  let reported = false;
+  let plan: Plan | undefined;
+  /** Whether the last plan's fit changed with the to-dos rather than with a measurement. */
+  let easeFit = false;
+  /** How many plans have been made fresh: a landing puts back only what it changed in its own. */
+  let generation = 0;
+  /**
+   * What a drop's move changed in the held plan, by the moved row's key, and the plan it changed
+   * (backlog item 606): the block it left and the block it joined, each with how many slots it drew
+   * before the drop. Its end undoes this drop alone, by the lists' order as it is then, since
+   * another drop may have changed the same blocks since.
+   */
+  const landingsHeld = new Map<
+    string,
+    {
+      readonly plan: number;
+      source?: { readonly key: string; readonly size: number };
+      target?: { readonly key: string; readonly size: number };
+    }
+  >();
+  let pointerDown: { id: number; type: string } | undefined;
+  let swipe: { x: number; y: number; side: -1 | 1; from: HTMLElement; to: HTMLElement } | undefined;
+  /**
+   * Popovers of the sidebar's open now, each holding it: a to-do's details, an add, a block's peek,
+   * and a to-do's details opened from that peek, above it.
+   */
+  let popovers = 0;
+  /** Whether a block's peek is open, under which a row that leaves leaves its slot at once. */
+  let peeking = false;
+  let idleUntil = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  /** Check-offs pressed here that hold the sidebar, by row key, with when they were first seen sent. */
+  const pressed = new Map<string, number | undefined>();
+  /**
+   * Rows checked in the sidebar itself, which keep their slots until the hold releases (spec
+   * §6.7); one checked in a peek leaves its slot as it leaves the peek (`leaveUnderPeek`).
+   */
+  const checkedHere = new Set<string>();
+  /**
+   * Rows checked off in the peek open now. One whose check-off is still on its way as the peek
+   * closes becomes the sidebar's own then, keeping its slot as one checked here does.
+   */
+  const checkedInPeek = new Set<string>();
+  /** The heights rows had when they left their slots, which their placeholders keep (spec §6.6). */
+  const goneHeights = new Map<string, number>();
+  const sentTimers = new Set<ReturnType<typeof setTimeout>>();
+  const positions = new Map<string, string>();
+  const movedAt = new Map<string, number>();
+  /** The sizes the observer last reported, by what each element measures. */
+  const sizes = new Map<Element, { inline: number; block: number }>();
+  let observer: ResizeObserver | undefined;
+  const observed = new Set<Element>();
+  /** Cancels the reading asked for in the next frame, by the API that asked for it. */
+  let cancelFrame: (() => void) | undefined;
+  let focusMemo: { key: string; block: string; order: string[] } | undefined;
+  /** The block whose "+N more" has focus, which hands it to the block's route if it goes. */
+  let moreFocus: string | undefined;
+  /**
+   * The block whose "+N more" a peek opened from, and the count it last showed: the line stays that
+   * button while the peek is open and the sidebar held after it, though nothing is left hidden, so
+   * the peek keeps its anchor and focus can come back to it (`moreLine`).
+   */
+  let peekLine: { key: string; count: number } | undefined;
+  let dues: string[] = [];
+  /** The overdue words with their days, measured apart from the due words that decide the rows' lines. */
+  let duesLong: string[] = [];
+  let disposed = false;
+  const stopModality = session.trackModality();
+  const strings = () => session.strings();
+  const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
+  /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
+  const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  const motion = createRowMotion(() => host.inert());
+
+  // Lists mode's rows drag (backlog item 551): each list's block is somewhere to drop a row.
+  const rowDrag = createRowDrag(session, {
+    root,
+    scroller: '.todo-sb-scroll',
+    targets: '.todo-sb-block[data-block-key^="list:"]',
+    openDetails: (row, anchor, moveTo) =>
+      openPopover(
+        itemSession(session, row.listId, row.key, () => host.requestUpdate(), moveTo),
+        anchor,
+      ),
+    moved: (lifted) => {
+      if (lifted) clearSwipe();
+      touch(true);
+    },
+    reordered: (listId) => {
+      resorts.add(listId);
+      host.requestUpdate();
+    },
+    landing: (landing) => {
+      if (disposed) return;
+      if (landing.ended) settleLanding(landing);
+      else land(landing);
+      host.requestUpdate();
+    },
+  });
+
+  /** What a mode draws: Lists where Today is not offered (spec §6.5). */
+  const drawnAs = (wanted: SidebarMode, model: Model): SidebarMode =>
+    wanted === 'today' && offersToday(model) ? 'today' : 'lists';
+
+  /** The mode drawn: the author's while the card is edited, else the viewer's, else the author's. */
+  const modeOf = (model: Model): SidebarMode =>
+    drawnAs(
+      host.inert() ? host.setup().sidebarMode : (chosen() ?? host.setup().sidebarMode),
+      model,
+    );
+
+  //---------------------------------------------------------------------------
+  // THE HOLD (spec §6.6)
+  //---------------------------------------------------------------------------
+
+  let keepSlotsUntil = 0;
+  let deferredCount = false;
+  let savedAdd: { anchor: Element; block: string } | undefined;
+  let countFrame: number | undefined;
+
+  /** Let the click following a release establish its own hold before retrying the fit. */
+  function retryCount(): void {
+    if (disposed || !deferredCount || countFrame !== undefined) return;
+    countFrame = requestAnimationFrame(() => {
+      countFrame = undefined;
+      if (deferredCount) host.requestUpdate();
+    });
+  }
+
+  /** The two windows can end separately when a plain interaction follows a protected one. */
+  function scheduleIdle(): void {
+    clearTimeout(idle);
+    const next = keepSlotsUntil || idleUntil;
+    if (!next) return;
+    idle = setTimeout(() => {
+      idle = undefined;
+      const now = Date.now();
+      if (keepSlotsUntil <= now) keepSlotsUntil = 0;
+      if (idleUntil <= now) {
+        idleUntil = 0;
+        savedAdd = undefined;
+      }
+      scheduleIdle();
+      host.requestUpdate();
+    }, next - Date.now());
+  }
+
+  /** Starts the quiet window, optionally protecting the slots of an interaction. */
+  function touch(preserveSlots = false): void {
+    if (disposed) return;
+    idleUntil = Date.now() + HOLD_IDLE_MS;
+    if (preserveSlots) keepSlotsUntil = idleUntil;
+    scheduleIdle();
+  }
+
+  /** Lets go at once: a mode switched, the filter changed what it shows. */
+  const release = () => {
+    plan = undefined;
+    idleUntil = 0;
+    keepSlotsUntil = 0;
+    clearTimeout(idle);
+    idle = undefined;
+    deferredCount = false;
+    savedAdd = undefined;
+    pressed.clear();
+    checkedHere.clear();
+    checkedInPeek.clear();
+    goneHeights.clear();
+  };
+
+  /**
+   * The lists a reorder made here went out for or settled in, whose blocks the next draw sorts
+   * again (`resort`). Not at once: a reorder settles while the store is still taking the snapshot
+   * that confirms it, before the session's model shows it.
+   */
+  const resorts = new Set<string>();
+
+  /** Whether focus that arrived by keyboard is inside the sidebar; a tap's focus is not. */
+  const keyboardInside = () => {
+    const surface = root();
+    const active = deepActive();
+    return modality.keyboard && !!surface && !!active && surface.contains(active);
+  };
+
+  /**
+   * Whether a check-off made here still holds the sidebar: held, or sent and not yet confirmed, at
+   * most 15 s after its send. One that has settled starts the 5 s of quiet.
+   *
+   * @param model - The model
+   * @returns Whether one does
+   */
+  const pending = (model: Model) => {
+    const now = Date.now();
+    for (const [key, sentAt] of pressed) {
+      const row = findRow(model, key);
+      if (row && inFlight(row)) {
+        if (row.intent!.state === 'held') continue;
+        if (sentAt === undefined) {
+          pressed.set(key, now);
+          const timer = setTimeout(() => {
+            sentTimers.delete(timer);
+            host.requestUpdate();
+          }, HOLD_SENT_MS);
+          sentTimers.add(timer);
+          continue;
+        }
+        if (now - sentAt < HOLD_SENT_MS) continue;
+      }
+      pressed.delete(key);
+      touch(true);
+    }
+    return pressed.size > 0;
+  };
+
+  /**
+   * Whether the sidebar is held now: a press, keyboard focus or a popover of its own, a check-off
+   * on its way, or a quiet window that still applies to this change.
+   *
+   * @param model - The model
+   * @param countChanged - Whether a block gained or lost rows
+   * @param addGrew - Whether the destination of a saved Add gained a row
+   * @returns Whether it is
+   */
+  const held = (model: Model, countChanged: boolean, addGrew: boolean) => {
+    if (pending(model) || pointerDown !== undefined || popovers > 0 || rowDrag.busy()) return true;
+    // The Add form returns focus to its button, which keeps its place in the block. Do not let
+    // that focus or the quiet window keep a newly saved item out of both the block and its peek.
+    if (keyboardInside() && !(addGrew && deepActive() === savedAdd?.anchor)) return true;
+    const now = Date.now();
+    if (!countChanged) return now < idleUntil;
+    if (now >= keepSlotsUntil) return false;
+    return (
+      !addGrew || !!plan?.blocks.some((block) => block.slots.some((key) => checkedHere.has(key)))
+    );
+  };
+
+  /**
+   * A reorder made here went out or settled: its list's block draws its undated rows in the order
+   * the list now has, the reorder on its way applied, though the sidebar is held, since the viewer
+   * moved them. Every other slot keeps its place, a placeholder or a checked row included, and
+   * nothing new comes in.
+   *
+   * @param held - The plan held
+   * @param model - The model the draw uses
+   * @param listId - The list
+   * @returns The plan, its list's block sorted again
+   */
+  const resort = (held: Plan, model: Model, listId: string): Plan => {
+    const list = model.lists.find((each) => each.id === listId);
+    if (!list) return held;
+    const place = new Map(rowDrag.ownOrder(list).map((uid, index) => [uid, index]));
+    const at = (key: string) => place.get(findRow(model, key)?.item.uid ?? '') ?? Infinity;
+    return {
+      ...held,
+      blocks: held.blocks.map((block) => {
+        if (block.key !== `list:${listId}`) return block;
+        const runAt: number[] = [];
+        const run: string[] = [];
+        block.slots.forEach((key, index) => {
+          const row = findRow(model, key);
+          if (row && inRun(row, listId)) {
+            runAt.push(index);
+            run.push(key);
+          }
+        });
+        run.sort((a, b) => at(a) - at(b));
+        const slots = [...block.slots];
+        runAt.forEach((index, n) => (slots[index] = run[n]));
+        return { ...block, slots };
+      }),
+    };
+  };
+
+  /**
+   * Each list's rows in the order Lists mode draws them, as they are now, a drop on its way
+   * included (`row-drag.ts` › `project`).
+   *
+   * @returns The rows' keys, by block
+   */
+  const listOrders = (): ReadonlyMap<string, string[]> => {
+    const model = rowDrag.project(session.model());
+    const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(host.hiddenLists())));
+    return new Map(fresh.map((block) => [block.key, block.rows.map((row) => row.key)]));
+  };
+
+  /**
+   * Slots a row among a block's slots where its list draws it: before the first slot drawn after
+   * it, else last.
+   *
+   * @param slots - The block's slots
+   * @param order - Its list's rows in the order drawn
+   * @param key - The row
+   * @returns The slots, the row among them
+   */
+  const slotIn = (slots: readonly string[], order: readonly string[], key: string): string[] => {
+    const at = order.indexOf(key);
+    const before = slots.findIndex((each) => order.indexOf(each) > at);
+    const next = [...slots];
+    next.splice(before < 0 ? next.length : before, 0, key);
+    return next;
+  };
+
+  /**
+   * Takes a block's slots down to a count, the rows its list draws last going first; a slot whose
+   * row left keeps its place.
+   *
+   * @param slots - The slots, changed in place
+   * @param order - The list's rows in the order drawn
+   * @param size - The count
+   */
+  const trimTo = (slots: string[], order: readonly string[], size: number) => {
+    while (slots.length > size) {
+      const at = slots.reduce(
+        (last, key, index) =>
+          order.indexOf(key) > (last < 0 ? -1 : order.indexOf(slots[last])) ? index : last,
+        -1,
+      );
+      if (at < 0) return;
+      slots.splice(at, 1);
+    }
+  };
+
+  /**
+   * Brings a block's slots up to a count, each time with the first of its list's rows it holds no
+   * slot for, where its list draws it.
+   *
+   * @param slots - The slots
+   * @param order - The list's rows in the order drawn
+   * @param size - The count
+   * @returns The slots
+   */
+  const fillTo = (slots: string[], order: readonly string[], size: number): string[] => {
+    let next = slots;
+    while (next.length < size) {
+      const key = order.find((each) => !next.includes(each));
+      if (key === undefined) break;
+      next = slotIn(next, order, key);
+    }
+    return next;
+  };
+
+  /**
+   * A drop here started moving a row to another list (backlog item 606): though the sidebar is
+   * held, since the viewer moved it, the row leaves its block at once, the next of its list's rows
+   * taking its place where the block is cut short, and it joins the block of the list it was
+   * dropped on where that list will draw it, that block's last row going under its "+N more" to
+   * make room. Every other slot keeps its place.
+   *
+   * @param landing - The landing
+   */
+  const land = (landing: Landing) => {
+    if (!plan || plan.mode !== 'lists') return;
+    const orders = listOrders();
+    const saved: NonNullable<ReturnType<typeof landingsHeld.get>> = { plan: generation };
+    plan = {
+      ...plan,
+      blocks: plan.blocks.map((block) => {
+        const order = orders.get(block.key) ?? [];
+        if (block.key === `list:${landing.row.listId}` && block.slots.includes(landing.row.key)) {
+          const slots = block.slots.filter((key) => key !== landing.row.key);
+          const next = block.more && order.find((key) => !slots.includes(key));
+          if (next) slots.push(next);
+          saved.source = { key: block.key, size: block.slots.length };
+          return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
+        }
+        if (block.key === `list:${landing.target}` && order.includes(landing.key)) {
+          const slots = slotIn(block.slots, order, landing.key);
+          // Past the last row a block cut short draws, it is under the block's "+N more".
+          if (block.more && slots[slots.length - 1] === landing.key) return block;
+          if (block.more) slots.pop();
+          saved.target = { key: block.key, size: block.slots.length };
+          return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
+        }
+        return block;
+      }),
+    };
+    landingsHeld.set(landing.row.key, saved);
+  };
+
+  /**
+   * A drop's move ended (backlog item 606): the held plan draws what each list holds, undoing what
+   * that drop changed and nothing another drop did since. The copy takes its stand-in's slot where
+   * the move confirmed one, else the stand-in leaves; and where the move left the original, it
+   * comes back where its list draws it. A block cut short then draws as many slots as it did before
+   * the drop, the first of its list's rows it holds no slot for coming up from under "+N more", or
+   * the last of those it does going back under it, whichever drop brought them.
+   *
+   * @param landing - The landing, ended
+   */
+  const settleLanding = (landing: Landing) => {
+    const saved = landingsHeld.get(landing.row.key);
+    landingsHeld.delete(landing.row.key);
+    if (!plan || !saved || saved.plan !== generation) return;
+    const model = session.model();
+    const original = findRow(model, landing.row.key);
+    const copy = landing.ended?.copy;
+    const landed = copy && findRow(model, copy) ? copy : undefined;
+    const orders = listOrders();
+    plan = {
+      ...plan,
+      blocks: plan.blocks.map((block) => {
+        const order = orders.get(block.key) ?? [];
+        if (
+          block.key === saved.source?.key &&
+          original &&
+          !original.done &&
+          !block.slots.includes(landing.row.key)
+        ) {
+          const slots = slotIn(block.slots, order, landing.row.key);
+          if (block.more) trimTo(slots, order, saved.source.size);
+          return { ...block, slots, status: block.status === 'allDone' ? undefined : block.status };
+        }
+        if (block.key !== saved.target?.key || !block.slots.includes(landing.key)) return block;
+        // A copy the block already draws, as one the move took up that this drop did not expect,
+        // is not drawn twice.
+        if (landed && !block.slots.includes(landed)) {
+          return {
+            ...block,
+            slots: block.slots.map((key) => (key === landing.key ? landed : key)),
+          };
+        }
+        let slots = block.slots.filter((key) => key !== landing.key);
+        if (block.more) slots = fillTo(slots, order, saved.target.size);
+        return { ...block, slots, status: slots.length || block.more ? block.status : 'allDone' };
+      }),
+    };
+  };
+
+  /**
+   * A block's peek is open (backlog item 611). The card behind it is inert, so nothing in the
+   * sidebar is under a finger, and a row that leaves the peek leaves its slot at the same time
+   * rather than once the hold lets go (`leftPeek`). The first of its block's rows as they are now
+   * that the block held when planned and draws no slot for takes the slot; nothing new comes in,
+   * and a row checked off in the sidebar itself keeps its slot (spec §6.7). What this takes out
+   * stays out until the plan is made again.
+   *
+   * @param held - The plan held
+   * @param model - The model the draw uses
+   * @param fresh - The blocks as they are now
+   * @returns The plan, every row that left out of its slot
+   */
+  const leaveUnderPeek = (held: Plan, model: Model, fresh: readonly SidebarBlock[]): Plan => {
+    // A slot a drop here moved a row into names its stand-in, which draws the copy once the copy
+    // has landed (backlog item 606).
+    const drawnAs = (key: string) => rowDrag.landed(key, model);
+    const leaves = (key: string) => {
+      const row = findRow(model, drawnAs(key));
+      return leftPeek(row) && !(row && checkedHere.has(row.key));
+    };
+    let changed = false;
+    const blocks = held.blocks.map((block) => {
+      if (!block.slots.some(leaves)) return block;
+      changed = true;
+      const slots = block.slots.filter((key) => !leaves(key));
+      // Read from the slots as they are, so a row a drop moved into them, or brought up from
+      // under "+N more", is never drawn twice.
+      const drawn = new Set([...slots, ...slots.map(drawnAs)]);
+      const holds = new Set(block.holds);
+      const now = fresh.find((each) => each.key === block.key);
+      for (const row of now?.rows ?? []) {
+        if (slots.length >= block.slots.length) break;
+        if (holds.has(row.key) && !drawn.has(row.key) && !leaves(row.key)) slots.push(row.key);
+      }
+      // Emptied, it says so as a block planned empty does, and as a drop's (`land`): All done, or
+      // Nothing due today.
+      const empty = now?.status ?? (block.key === 'today' ? 'nothingToday' : 'allDone');
+      return { ...block, slots, status: slots.length || block.more ? block.status : empty };
+    });
+    return changed ? { ...held, blocks } : held;
+  };
+
+  //---------------------------------------------------------------------------
+  // THE PLAN (spec §6.6)
+  //---------------------------------------------------------------------------
+
+  /**
+   * How many item rows each block draws: at each block's floor until the sidebar is measured,
+   * then the fill (backlog item 559). Lists mode's lists each keep their minimum and the longer
+   * ones share the rest. Today mode keeps every row due today, never cut for height, and a floor
+   * of Overdue and Coming Up (`fill.ts` › `todayFloors`, backlog item 595), which share the rest;
+   * only where those floors do not fit does the sidebar scroll. Every block cut short says
+   * "+N more". A block a "+1 more" would cut by one row draws that row in its place where it fits,
+   * never taking a row from a block at its floor (backlog item 625).
+   *
+   * @param blocks - The blocks
+   * @param mode - The mode
+   * @returns Each block's rows
+   */
+  const share = (blocks: readonly SidebarBlock[], mode: SidebarMode): number[] => {
+    const minimum = session.todos().sidebar_min_rows;
+    const counts = blocks.map((block) => block.rows.length);
+    const floors =
+      mode === 'today'
+        ? todayFloors(
+            blocks.map((block) => block.key),
+            counts,
+            minimum,
+          )
+        : counts.map((count) => Math.min(minimum, count));
+    if (!readings) return floors;
+    const measured = readings;
+    const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
+    const statuses = blocks.filter((block) => block.status).length;
+    const fit = (taken: number): number[] => {
+      const space = room(
+        measured.height - taken,
+        blocks.map(() => measured.header),
+        statuses,
+        rowPx,
+        measured.status,
+      );
+      return [...fillFloors(counts, floors, space.rows, space.over).rows];
+    };
+    // Every block cut short draws "+N more" under its rows, which the room has to hold too.
+    const rows = fillWithMore(counts, fit, measured.more);
+    const drawn = rows.reduce((sum, count) => sum + count, 0);
+    const cut = rows.filter((count, block) => count < counts[block]).length;
+    const spare =
+      measured.height -
+      blocks.length * measured.header -
+      statuses * measured.status -
+      drawn * rowPx -
+      cut * measured.more;
+    return showLoneRows(counts, rows, spare, rowPx, measured.more, floors);
+  };
+
+  /**
+   * The room the fill left, shared out to the rows, headers and gaps it drew (backlog item 605,
+   * `fill.ts` › `fill`), from the same readings the fill counted with: each block's header, its
+   * rows, its status row and its "+N more" line. A row height the author set keeps its rows as
+   * they are; the rest still grows.
+   *
+   * @param blocks - The blocks drawn
+   * @param counts - The rows each draws
+   * @param one - Whether its rows are one line each
+   * @returns The fit
+   */
+  const fitOf = (blocks: readonly SidebarBlock[], counts: readonly number[], one: boolean): Fit => {
+    if (!readings || !measuredHere || blocks.length === 0) return NO_FIT;
+    const todos = session.todos();
+    const growth = SIDEBAR_GROWTH[densityOf(todos)];
+    const rowPx = one ? readings.row : readings.row2;
+    const rows = counts.reduce((sum, count) => sum + count, 0);
+    const used =
+      blocks.length * readings.header +
+      rows * rowPx +
+      blocks.filter((block) => block.status).length * readings.status +
+      counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
+    return fitRoom(readings.height, used, blocks.length, rows, {
+      row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
+      head: growth.head,
+      gap: growth.gap,
+      foot: growth.foot,
+    });
+  };
+
+  /** A mode's blocks as they are now, each with every row it holds, before any plan. */
+  const freshBlocks = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) =>
+    mode === 'today'
+      ? todayBlocks(lists, model.now)
+      : // A reorder made here and still on its way draws as it will be (`row-drag.ts`).
+        listBlocks(lists).map((block) => {
+          if (!block.list) return block;
+          const row =
+            revealKey && block.list.rows.find((item) => item.key === revealKey && item.done);
+          const rows = rowDrag.drawnOrder(block.list, [...block.rows]);
+          return row
+            ? {
+                ...block,
+                rows: [...rows, row],
+                status: block.status === 'allDone' ? undefined : block.status,
+              }
+            : { ...block, rows };
+        });
+
+  /**
+   * The blocks to draw, and the rows of each: a fresh plan, or the held one with each row's
+   * values as they are now and a placeholder where one left.
+   *
+   * @param model - The model
+   * @param mode - The mode
+   * @param lists - The shown lists
+   * @returns The blocks
+   */
+  const blocksToDraw = (model: Model, mode: SidebarMode, lists: readonly ListModel[]) => {
+    const fresh = freshBlocks(model, mode, lists);
+    // A row checked here that is gone, or open again with no check-off of its own still live
+    // (taken back, or reopened elsewhere), is no longer one the sidebar checked: completed later,
+    // it leaves under a peek as any other row does (backlog item 611). One reopened here, its
+    // reopen held, refused or taken back, is still the sidebar's, and keeps drawing in its slot.
+    for (const key of checkedHere) {
+      const row = findRow(model, key);
+      if (!row || (!row.done && !row.intent)) checkedHere.delete(key);
+    }
+    const shown = lists.map((list) => list.id).join('\n');
+    if (plan && (plan.mode !== mode || plan.shown !== shown)) release();
+    const previous = plan;
+    const countChanged =
+      !!previous &&
+      (fresh.length !== previous.blocks.length ||
+        fresh.some(
+          (block, at) =>
+            block.key !== previous.blocks[at].key ||
+            block.rows.length !== previous.blocks[at].holds.length,
+        ));
+    const addGrew =
+      !!savedAdd &&
+      fresh.some(
+        (block, at) =>
+          block.key === savedAdd?.block &&
+          block.rows.length > (previous?.blocks[at]?.holds.length ?? 0),
+      );
+    if (!plan || plan.provisional || !held(model, countChanged, addGrew)) {
+      deferredCount = false;
+      if (addGrew) savedAdd = undefined;
+      const counts = share(fresh, mode);
+      const one = mode === 'lists' && !twoLine;
+      const next = fitOf(fresh, counts, one);
+      easeFit =
+        !!plan && !plan.provisional && plan.measuredBy === readings && !sameFit(plan.fit, next);
+      goneHeights.clear();
+      landingsHeld.clear();
+      generation += 1;
+      if (!popovers) peekLine = undefined;
+      plan = {
+        mode,
+        shown,
+        provisional: !readings || !measuredHere,
+        one,
+        rowPx: readings && (one ? readings.row : readings.row2),
+        fit: next,
+        measuredBy: readings,
+        blocks: fresh.map((block, at) => {
+          const slots = block.rows.slice(0, counts[at]).map((row) => row.key);
+          if (
+            revealKey &&
+            !slots.includes(revealKey) &&
+            block.rows.some((row) => row.key === revealKey)
+          ) {
+            if (slots.length) slots.pop();
+            slots.push(revealKey);
+          }
+          return {
+            key: block.key,
+            slots,
+            holds: block.rows.map((row) => row.key),
+            status: block.status,
+            list: block.list,
+            tomorrow: block.tomorrow,
+            more: slots.length < block.rows.length,
+          };
+        }),
+      };
+    } else {
+      deferredCount = countChanged;
+      for (const listId of resorts) plan = resort(plan, model, listId);
+      if (peeking) plan = leaveUnderPeek(plan, model, fresh);
+    }
+    resorts.clear();
+    return plan.blocks.map((planned) => {
+      const now = fresh.find((block) => block.key === planned.key);
+      // A row checked here keeps its slot; one completed elsewhere leaves it, as a deleted one
+      // does (spec §6.6). A row with a check-off still live draws, held, on its way, or ended
+      // without a confirmation, so it says how it ended, as a peek's row does (`leftPeek`). A
+      // stand-in's slot draws the copy once its list shows it (backlog item 606).
+      const slots = planned.slots.map((key) => {
+        const row = findRow(model, rowDrag.landed(key, model));
+        return row && (!row.done || row.key === revealKey || checkedHere.has(row.key) || row.intent)
+          ? row
+          : key;
+      });
+      const drawn = new Set(slots.map((slot) => (typeof slot === 'string' ? slot : slot.key)));
+      return {
+        key: planned.key,
+        // Counts change at once (spec §3.6); the rows wait.
+        count: now?.count ?? 0,
+        total: now?.rows.length ?? 0,
+        list: now?.list ?? planned.list,
+        status: planned.status,
+        tomorrow: now ? now.tomorrow : planned.tomorrow,
+        more: planned.more,
+        // What its "+N more" counts: the block's rows now that no slot draws, so a row checked
+        // here, one that left or one rescheduled into another section never reads as hidden.
+        hidden: now ? now.rows.filter((row) => !drawn.has(row.key)).length : 0,
+        slots,
+      };
+    });
+  };
+
+  //---------------------------------------------------------------------------
+  // PRESSES
+  //---------------------------------------------------------------------------
+
+  /**
+   * A press on a row's checkbox: the deferred check-off of §13.1, the row keeping its slot.
+   *
+   * @param ev - The click
+   * @param row - The row
+   * @param inSidebar - Whether it was pressed in the sidebar itself, where it keeps its slot, or in
+   *   a peek, where it leaves its slot as it leaves the peek (`leaveUnderPeek`)
+   */
+  const press = (ev: MouseEvent, row: RowModel, inSidebar = true) => {
+    const box = ev.currentTarget as HTMLInputElement;
+    const intent = row.intent;
+    const moved =
+      Date.now() - (movedAt.get(row.key) ?? -Infinity) < MOVED_GUARD_MS || motion.moving(box, ev);
+    if (
+      host.inert() ||
+      moved ||
+      !row.item.uid ||
+      intent?.state === 'sending' ||
+      intent?.state === 'acknowledged'
+    ) {
+      ev.preventDefault();
+      return;
+    }
+    const result: PressResult =
+      session.consumer.checkoffs?.press(checkoffPress(session, row, box)) ?? 'ignored';
+    if (result === 'held') {
+      pressed.set(row.key, undefined);
+      // Pressed in a peek, it is the peek's check-off from now on, whatever the sidebar did before,
+      // and the other way round.
+      if (inSidebar) {
+        checkedHere.add(row.key);
+        checkedInPeek.delete(row.key);
+      } else {
+        checkedInPeek.add(row.key);
+        checkedHere.delete(row.key);
+      }
+    }
+    if (result !== 'held' && result !== 'canceled') box.checked = row.done;
+    touch(true);
+    host.requestUpdate();
+  };
+
+  /**
+   * Opens a popover of the sidebar's, which holds it while open.
+   *
+   * @param inner - The session
+   * @param anchor - What opened it
+   */
+  const openPopover = (inner: TodoPopoverSession, anchor: Element) => {
+    if (host.inert()) {
+      inner.dispose();
+      return;
+    }
+    popovers += 1;
+    let ended = false;
+    const endHold = () => {
+      if (ended) return;
+      ended = true;
+      popovers -= 1;
+      touch();
+      host.requestUpdate();
+    };
+    host.openPopover(whenEnded(inner, endHold), anchor);
+    return endHold;
+  };
+
+  /** A saved Add releases its own hold before the closing animation. */
+  const openAdd = (listId: string, anchor: Element) => {
+    savedAdd = undefined;
+    const inner = addSession(session, { listId, due: NO_DUE, seeded: false }, (add) => {
+      savedAdd = { anchor, block: `list:${add.listId}` };
+      endHold?.();
+    });
+    const endHold = openPopover(inner, anchor);
+  };
+
+  /**
+   * Opens a block's peek beside its "+N more" (backlog item 559; `peek.ts`), every to-do the block
+   * held as it opened. It holds the sidebar while it is open, and a row that leaves the peek leaves
+   * its sidebar slot with it (`leaveUnderPeek`, backlog item 611); a check-off made in it that is
+   * still on its way as it closes becomes the sidebar's own. Its "+N more" stays drawn, though
+   * nothing is left hidden (`moreLine`).
+   *
+   * @param key - The block's key
+   * @param anchor - Its "+N more"
+   * @param count - What it says is hidden
+   */
+  const openPeek = (key: string, anchor: HTMLElement, count: number) => {
+    if (host.inert()) return;
+    const model = session.model();
+    const block = freshBlocks(
+      model,
+      modeOf(model),
+      shownLists(model, new Set(host.hiddenLists())),
+    ).find((each) => each.key === key);
+    if (!block) return;
+    const peek = createPeek(session, {
+      key,
+      keys: block.rows.map((row) => row.key),
+      list: block.list,
+      tomorrow: block.tomorrow,
+      press: (ev, row) => press(ev, row, false),
+      moving: (opener, ev) => motion.moving(opener, ev),
+      openDetails: (inner, opener) => openPopover(inner, opener),
+      ...(host.setup().reachable && { route }),
+      closed: () => {
+        popovers -= 1;
+        peeking = false;
+        // Closed within its cancel window, which closing does not end (spec §13.1), a check-off
+        // made in it goes on, and the viewer may be working in the sidebar again by the time it
+        // lands: its row is the sidebar's from now, keeping its slot, checked, until the hold lets
+        // go (spec §6.6, §6.7). One already saved has left with the peek.
+        const now = session.model();
+        for (const each of checkedInPeek) {
+          const row = findRow(now, each);
+          if (row && inFlight(row)) checkedHere.add(each);
+        }
+        checkedInPeek.clear();
+        touch(true);
+        host.requestUpdate();
+      },
+    });
+    popovers += 1;
+    peeking = true;
+    peekLine = { key, count };
+    host.openPeek(peek, anchor);
+  };
+
+  /**
+   * Switches the mode, remembered on the device; the sidebar is shared out again at once.
+   *
+   * @param next - The mode
+   * @param button - The visible switcher button, absent on a search reveal
+   */
+  const chooseMode = (next: SidebarMode, button?: HTMLElement) => {
+    if (!button) {
+      modeArrival = undefined;
+      modeMotion?.cancel();
+    }
+    if (host.inert() || next === (chosen() ?? host.setup().sidebarMode)) return;
+    if (button) {
+      modeArrival = kit.switchSide(
+        button.parentElement?.querySelector('[aria-pressed="true"]') ?? null,
+        button,
+      );
+    }
+    if (next !== 'lists') revealKey = undefined;
+    host.store({ sidebarMode: next });
+    // Row changes within a mode never play on top of a switch between modes.
+    motion.skip();
+    release();
+    host.requestUpdate();
+  };
+
+  function clearSwipe(): void {
+    if (!swipe) return;
+    swipe = undefined;
+    document.removeEventListener('pointerdown', secondContact, true);
+    document.removeEventListener('pointermove', trackSwipe, true);
+  }
+
+  function secondContact(ev: PointerEvent): void {
+    if (ev.pointerId !== pointerDown?.id && ev.pointerType === 'touch') clearSwipe();
+  }
+
+  function trackSwipe(ev: PointerEvent): void {
+    if (!swipe || ev.pointerId !== pointerDown?.id) return;
+    const x = ev.clientX - swipe.x;
+    const y = ev.clientY - swipe.y;
+    // A scroll or a move toward the already selected tab cannot turn into a swipe mid-gesture.
+    if (Math.hypot(x, y) > TOUCH_SLOP && -swipe.side * x < ratio * Math.abs(y)) {
+      clearSwipe();
+    }
+  }
+
+  function stopPointer(ev?: PointerEvent): void {
+    if (pointerDown === undefined || (ev && ev.pointerId !== pointerDown.id)) return;
+    const gesture = swipe;
+    clearSwipe();
+    pointerDown = undefined;
+    document.removeEventListener('pointerup', stopPointer, true);
+    document.removeEventListener('pointercancel', stopPointer, true);
+    const canceled = ev?.type === 'pointercancel';
+    touch(canceled);
+    // Native scrolling cancels pointer tracking before the gesture has finished.
+    if (!canceled) retryCount();
+    if (ev?.type === 'pointerup' && gesture && !host.inert() && !rowDrag.busy()) {
+      const { x, y, side, from, to } = gesture;
+      const across = -side * (ev.clientX - x);
+      if (
+        from.getAttribute('aria-pressed') === 'true' &&
+        root()?.contains(to) &&
+        across >= distance &&
+        across >= ratio * Math.abs(ev.clientY - y)
+      ) {
+        rowDrag.swallowClick();
+        chooseMode(to.dataset.mode === 'today' ? 'today' : 'lists', to);
+      }
+    }
+  }
+
+  function startPointer(ev: PointerEvent): void {
+    ev.stopPropagation();
+    rowDrag.clearNotice();
+    if (pointerDown) {
+      // A new primary press of the same kind recovers a release lost outside this document.
+      if (!ev.isPrimary || ev.button !== 0 || ev.pointerType !== pointerDown.type) return;
+      stopPointer();
+    }
+    pointerDown = { id: ev.pointerId, type: ev.pointerType };
+    document.addEventListener('pointerup', stopPointer, true);
+    document.addEventListener('pointercancel', stopPointer, true);
+
+    if (
+      (ev.pointerType !== 'touch' && ev.pointerType !== 'pen') ||
+      !ev.isPrimary ||
+      ev.button !== 0 ||
+      host.inert() ||
+      rowDrag.busy() ||
+      ev.clientX < edge ||
+      ev.clientX > window.innerWidth - edge
+    ) {
+      return;
+    }
+    const surface = root();
+    const from = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]');
+    const to = surface?.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="false"]');
+    if (!from || !to) return;
+    const side = kit.switchSide(from, to);
+    if (!side) return;
+    swipe = { x: ev.clientX, y: ev.clientY, side, from, to };
+    document.addEventListener('pointerdown', secondContact, true);
+    document.addEventListener('pointermove', trackSwipe, true);
+  }
+
+  /**
+   * The ink class a Today-mode section's word and chevron share: Overdue's own, Today's a
+   * heading ink of the primary color (`.todo-list-heading` with no list color), Coming Up none.
+   *
+   * @param key - The section
+   * @returns The class, with its leading space, or none
+   */
+  const sectionInk = (key: string) =>
+    key === 'overdue' ? ' todo-sb-section-overdue' : key === 'today' ? ' todo-list-heading' : '';
+
+  /**
+   * A route into the To-dos view (spec §8.7).
+   *
+   * @param destination - Where it opens
+   * @param anchor - The section it started from, where the destination holds several
+   */
+  const route = (destination: string, anchor?: string) => {
+    if (!host.inert()) handoff(destination, anchor);
+  };
+
+  //---------------------------------------------------------------------------
+  // RENDERING
+  //---------------------------------------------------------------------------
+
+  const svg = (path: string, cls = 'todo-icon') =>
+    html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d=${path}></path>
+    </svg>`;
+
+  /** A route's chevron: in a header the ink of the title it follows, at the foot the secondary. */
+  const chevron = (ink = '') => svg(ICON_CHEVRON, `todo-icon todo-chevron${ink && ` ${ink}`}`);
+
+  /**
+   * The line under a block cut short (spec §6.4): how many more it holds, in the calendar's quiet
+   * "+N more", which opens the block's peek beside it as a day's opens its Day Panel (backlog item
+   * 559). While the sidebar is held a block keeps its line, empty if nothing is left hidden, so
+   * nothing under it moves; the line a peek opened from stays its button, saying the count it last
+   * said, until the sidebar lets go after the peek, so the peek keeps its anchor and focus comes
+   * back to it.
+   *
+   * @param more - The rows it holds and does not draw
+   * @param title - Its list's name or its section's word, which names the line
+   * @param key - Its block's key
+   * @returns The line
+   */
+  const moreLine = (more: number, title: string, key: string) => {
+    const anchor = peekLine?.key === key ? peekLine : undefined;
+    if (anchor && more > 0) anchor.count = more;
+    const count = more > 0 ? more : (anchor?.count ?? 0);
+    if (count <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
+    const text = session.inDirection(fill(session.t().moreEvents, { count }));
+    return html`<button
+      type="button"
+      class="todo-sb-more"
+      aria-haspopup="dialog"
+      aria-label=${session.inDirection(`${title}: ${text}`)}
+      @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement, count)}
+    >
+      ${text}
+    </button>`;
+  };
+
+  /** A list's tag after its name: Unavailable, Read only, or Add only (R1-10). */
+  const listTag = (list: ListModel) => {
+    const s = strings();
+    if (!list.available) return s.unavailable;
+    if (!list.writable) return '';
+    if (!list.can.check && list.can.add) return s.addOnly;
+    if (!list.can.check && !list.can.add) return s.readOnly;
+    return '';
+  };
+
+  /**
+   * A block's status row (spec §6.8): a spinner while loading, else one line.
+   *
+   * @param status - Why it draws one
+   * @param list - Its list, in Lists mode
+   * @returns The row
+   */
+  const statusRow = (status: BlockStatus, list?: ListModel): TemplateResult => {
+    const s = strings();
+    if (status === 'loading') {
+      return html`<div class="todo-sb-status" role="status">
+        <span class="todo-spinner" aria-hidden="true"></span>
+        <span class="todo-visually-hidden">${session.ha('ui.common.loading', 'Loading')}</span>
+      </div>`;
+    }
+    const text =
+      status === 'allDone'
+        ? s.allDone
+        : status === 'nothingToday'
+          ? s.nothingToday
+          : status === 'needsVersion'
+            ? fill(s.needsVersion, { version: '2023.12' })
+            : status === 'notSetUp'
+              ? s.notSetUp
+              : status === 'failed'
+                ? `${session.t().loadFailed} ${list?.name ?? ''}`
+                : s.unavailable;
+    return html`<div class="todo-sb-status">${text}</div>`;
+  };
+
+  /**
+   * A header's counts in words, read with its heading and never seen, where the header is no
+   * route whose label says them (backlog item 627).
+   *
+   * @param said - Each count in words
+   * @returns The words
+   */
+  const spoken = (said: readonly string[]) =>
+    html`<span class="todo-visually-hidden">${session.inDirection(`, ${said.join(', ')}`)}</span>`;
+
+  /**
+   * A list block's header (spec §6.4): its route into the list, then its +.
+   *
+   * @param list - The list
+   * @param drawn - Rows it draws
+   * @param total - Rows it holds
+   * @param reachable - Whether the To-dos view is reachable, which makes the header a route
+   * @returns The header
+   */
+  const listHeader = (
+    list: ListModel,
+    drawn: number,
+    total: number,
+    reachable: boolean,
+  ): TemplateResult => {
+    const s = strings();
+    const language = host.language();
+    const tag = listTag(list);
+    const hiding = drawn < total;
+    const count = list.available ? list.openCount : 0;
+    const ring = `--calendar-card-todo-ring:${list.color}`;
+    const name = [
+      list.name,
+      countText(s.todoCount, language, count),
+      list.overdueCount ? countText(s.overdueCount, language, list.overdueCount) : '',
+      hiding ? countText(s.shownCount, language, drawn) : '',
+      tag,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    // What the counts say, for a header that is no route and so has no label to say them.
+    const said = [
+      countText(s.todoCount, language, count),
+      list.overdueCount ? countText(s.overdueCount, language, list.overdueCount) : '',
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
+    const inside = html`${session.mark(list)}<span
+        class="todo-list-name todo-list-heading"
+        style=${ring}
+        dir="auto"
+        >${list.name}</span
+      >${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}`;
+    return html`<div class="todo-sb-head">
+      <h3 class="todo-sb-heading">
+        ${
+          reachable
+            ? html`<button
+                type="button"
+                class="todo-route"
+                style=${ring}
+                aria-label=${session.inDirection(name)}
+                @click=${() => route(`list:${list.id}`)}
+              >
+                ${inside}${chevron('todo-list-heading')}
+              </button>`
+            : html`<span class="todo-route todo-sb-plain">${inside}</span>`
+        }${countsOf(list.overdueCount, count)}${reachable ? nothing : spoken(said)}
+      </h3>
+      ${
+        list.can.add
+          ? html`<button
+              type="button"
+              class="todo-add-to"
+              aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
+              @click=${(ev: Event) => openAdd(list.id, ev.currentTarget as Element)}
+            >
+              ${svg(ICON_PLUS)}
+            </button>`
+          : nothing
+      }
+    </div>`;
+  };
+
+  /**
+   * A Today-mode section's heading (spec §6.5): Overdue and Today route to Today, Coming Up, or
+   * Tomorrow, to Scheduled.
+   *
+   * @param key - The section
+   * @param count - Its open to-dos
+   * @param drawn - Rows it draws
+   * @param tomorrow - Whether every to-do in Coming Up is due tomorrow
+   * @param reachable - Whether the To-dos view is reachable, which makes the heading a route
+   * @returns The heading
+   */
+  const sectionHeader = (
+    key: string,
+    count: number,
+    drawn: number,
+    tomorrow: boolean,
+    reachable: boolean,
+  ): TemplateResult => {
+    const s = strings();
+    const language = host.language();
+    const word = sectionWord(key, tomorrow);
+    const hiding = drawn < count;
+    const name = [
+      word,
+      countText(s.todoCount, language, count),
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const said = [
+      countText(s.todoCount, language, count),
+      hiding ? countText(s.shownCount, language, drawn) : '',
+    ].filter(Boolean);
+    const inside = html`<span class=${`todo-list-name todo-sb-section-${key}${sectionInk(key)}`}
+      >${word}</span
+    >`;
+    return html`<div class="todo-sb-head">
+      <h3 class="todo-sb-heading">
+        ${
+          reachable
+            ? html`<button
+                type="button"
+                class="todo-route"
+                aria-label=${session.inDirection(name)}
+                @click=${() => route(sectionRoute(key), key)}
+              >
+                ${inside}${chevron(sectionInk(key).trim())}
+              </button>`
+            : html`<span class="todo-route todo-sb-plain">${inside}</span>`
+        }${countsOf(0, count)}${reachable ? nothing : spoken(said)}
+      </h3>
+    </div>`;
+  };
+
+  /**
+   * A Lists-mode row's due word, beside its title or under it (spec §6.4).
+   *
+   * @param row - The row
+   * @param withDate - Whether an overdue one says its day too
+   * @returns The word
+   */
+  const listDue = (row: RowModel, withDate: boolean): TemplateResult | string => {
+    const word = dueWord(row, withDate);
+    if (!word) return '';
+    return html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
+      >${word}</bdi
+    >`;
+  };
+
+  const dueWord = (row: RowModel, withDate = false) =>
+    shortDue(
+      row.item.due,
+      row.due,
+      session.clock(),
+      strings(),
+      !!readings && readings.width < COMPACT_BELOW,
+      withDate,
+    );
+
+  /**
+   * A placeholder's height: the height its row was drawn at, read once as it leaves, else the
+   * plan's row height (spec §6.6), so nothing below it moves.
+   *
+   * @param key - The row that left
+   * @param rowPx - The plan's row height
+   * @returns Its style
+   */
+  const placeholderHeight = (key: string, rowPx: number | undefined): string => {
+    let px = goneHeights.get(key);
+    if (px === undefined) {
+      const row = root()?.querySelector(`.todo-rows > [data-key="${CSS.escape(key)}"]`);
+      const drawn = row?.getBoundingClientRect().height;
+      px = drawn || rowPx;
+      if (px) goneHeights.set(key, px);
+    }
+    return px ? `block-size:${px}px` : '';
+  };
+
+  /**
+   * A block's rows, keyed by item, each remembered where it was drawn, a placeholder in a slot
+   * whose item left.
+   *
+   * @param model - The model
+   * @param blockKey - Its block
+   * @param slots - Its rows, or the keys of those that left
+   * @param meta - A row's line
+   * @param rowPx - A row's measured height, which a placeholder keeps
+   * @param labeled - Whether each row names its list, as Today mode's do
+   * @param list - The block's list in Lists mode, whose undated rows drag among themselves
+   * @returns The rows
+   */
+  const renderRows = (
+    model: Model,
+    blockKey: string,
+    slots: ReadonlyArray<RowModel | string>,
+    meta: (row: RowModel) => TemplateResult | string,
+    rowPx: number | undefined,
+    labeled = false,
+    list?: ListModel,
+  ): TemplateResult => {
+    const now = Date.now();
+    // Its undated rows, two or more of them, reorder (backlog item 551).
+    const run = list
+      ? slots.filter((slot) => typeof slot !== 'string' && inRun(slot, list.id)).length
+      : 0;
+    slots.forEach((slot, index) => {
+      if (typeof slot === 'string') return;
+      const place = `${blockKey}\n${index}`;
+      const was = positions.get(slot.key);
+      if (was !== undefined && was !== place) movedAt.set(slot.key, now);
+      positions.set(slot.key, place);
+    });
+    return html`<div class="todo-rows" data-group=${list ? `list:${list.id}` : nothing}>
+      ${repeat(
+        slots,
+        // A copy a drop here moved keeps the row its stand-in drew (backlog item 606).
+        (slot) => (typeof slot === 'string' ? `gone\n${slot}` : rowDrag.drawKey(slot.key)),
+        (slot) =>
+          typeof slot === 'string'
+            ? html`<div
+                class="todo-row todo-sb-placeholder"
+                data-slot=${slot}
+                aria-hidden="true"
+                style=${placeholderHeight(slot, rowPx)}
+              ></div>`
+            : rowTemplate(
+                session,
+                model.lists.find((list) => list.id === slot.listId)!,
+                slot,
+                meta(slot),
+                {
+                  label: labeled
+                    ? session.label(model.lists.find((list) => list.id === slot.listId)!)
+                    : undefined,
+                  labelInMeta: true,
+                  press: (ev) => press(ev, slot),
+                  open: (anchor, ev) => {
+                    if (motion.moving(anchor, ev)) return;
+                    openPopover(
+                      itemSession(session, slot.listId, slot.key, () => host.requestUpdate()),
+                      anchor,
+                    );
+                  },
+                  prefix: 'todo-sb',
+                  keys:
+                    list && run > 1 && rowDrag.reorderable(list, slot)
+                      ? 'Alt+ArrowUp Alt+ArrowDown'
+                      : undefined,
+                },
+              ),
+      )}
+    </div>`;
+  };
+
+  /**
+   * The hidden probes the sidebar is measured by: a header, in a block whole with the gap under it
+   * (a block's chrome), each kind of row, and every due word Lists mode would draw, laid out as the
+   * real ones are and never planned. The count measures a header whose secondary text is taller
+   * than its title. A one-line row is
+   * measured with a due word beside its title, which a large time size makes the taller, and its
+   * title's room on a row of its own, with none. Each is built of the
+   * elements the real one is, buttons included: a button is drawn border-box, so a span in its
+   * place would add its padding to its least height.
+   *
+   * @returns The probes
+   */
+  const probes = (model: Model) => {
+    // A list with a label draws it in its header and, in Today's two-line rows, before each title,
+    // so those probes carry one where any list has one: a picture may stand taller than its text.
+    const labeled = model.lists.find((list) => session.label(list) !== nothing);
+    const head = labeled ? session.mark(labeled) : nothing;
+    const lead = labeled ? session.label(labeled) : nothing;
+    return html`<div class="todo-sb-probes" aria-hidden="true" inert>
+      <div class="todo-sb-measure" data-measure="head">
+        <section class="todo-sb-block">
+          <div class="todo-sb-head">
+            <h3 class="todo-sb-heading">
+              <button type="button" class="todo-route">${head}M</button>${countsOf(0, 1)}
+            </h3>
+          </div>
+        </section>
+      </div>
+      <div class="todo-sb-block">
+        <div class="todo-row todo-sb-one" data-measure="row">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
+            <span class="todo-text"
+              ><span class="todo-title">M</span><span class="todo-meta">M</span></span
+            >
+          </button>
+        </div>
+        <div class="todo-row todo-sb-one">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
+            <span class="todo-text"><span class="todo-title" data-measure="room">M</span></span>
+          </button>
+        </div>
+        <div class="todo-row todo-sb-two" data-measure="row2">
+          <span class="todo-check"></span
+          ><button type="button" class="todo-body">
+            <span class="todo-text"
+              ><span class="todo-title">${lead}M</span><span class="todo-meta">M</span></span
+            >
+          </button>
+        </div>
+        <div class="todo-sb-status" data-measure="status">M</div>
+        <button type="button" class="todo-sb-more" data-measure="more">M</button>
+      </div>
+      ${repeat(
+        dues,
+        (word) => word,
+        (word) => html`<span class="todo-meta todo-sb-due" data-measure="due">${word}</span>`,
+      )}
+      ${repeat(
+        duesLong,
+        (word) => word,
+        (word) =>
+          html`<span class="todo-meta todo-sb-due-long" data-measure="due-long">${word}</span>`,
+      )}
+    </div>`;
+  };
+
+  /** Reads what the observer reported, together, and commits a changed reading once. */
+  const commit = () => {
+    cancelFrame = undefined;
+    if (disposed) return;
+    const surface = root();
+    if (!surface) return;
+    const size = (selector: string, side: 'inline' | 'block') => {
+      const element = surface.querySelector(selector);
+      return element ? sizes.get(element)?.[side] : undefined;
+    };
+    const values = [
+      size('.todo-sb-scroll', 'block'),
+      size('[data-measure="head"]', 'block'),
+      size('[data-measure="row"]', 'block'),
+      size('[data-measure="row2"]', 'block'),
+      size('[data-measure="status"]', 'block'),
+      size('[data-measure="more"]', 'block'),
+      size('[data-measure="room"]', 'inline'),
+      sizes.get(surface)?.inline,
+    ];
+    if (values.some((value) => value === undefined || !(value > 0))) return;
+    const [height, header, row, row2, status, more, roomPx, width] = values as number[];
+    const due = Math.max(
+      0,
+      ...[...surface.querySelectorAll('.todo-sb-due')].map(
+        (element) => sizes.get(element)?.inline ?? 0,
+      ),
+    );
+    const dueLong = Math.max(
+      0,
+      ...[...surface.querySelectorAll('.todo-sb-due-long')].map(
+        (element) => sizes.get(element)?.inline ?? 0,
+      ),
+    );
+    const next: Readings = {
+      height,
+      header,
+      row,
+      row2,
+      status,
+      more,
+      room: roomPx,
+      due,
+      dueLong,
+      width,
+    };
+    // This sidebar's first reading is drawn even where it is the one it was made with, so the plan
+    // stops being provisional and a hold keeps it from here on.
+    const first = !measuredHere;
+    measuredHere = true;
+    if (
+      !first &&
+      readings &&
+      (Object.keys(next) as Array<keyof Readings>).every((key) => next[key] === readings![key])
+    ) {
+      return;
+    }
+    readings = next;
+    const titleRoom = next.room - next.due - DUE_GAP;
+    twoLine = twoLine
+      ? titleRoom < TWO_LINE_BELOW + TWO_LINE_HYSTERESIS
+      : titleRoom < TWO_LINE_BELOW;
+    lastReadings.set(host, { readings, twoLine });
+    // A new measurement shares the room out afresh, which is drawn at once.
+    motion.skip();
+    host.requestUpdate();
+  };
+
+  /** Asks for one reading in the next frame. */
+  const schedule = () => {
+    if (cancelFrame || disposed) return;
+    // A frame and a timer are numbered apart, so each is canceled only by its own API: the
+    // other's would cancel whatever else holds that number, another card's clock included.
+    if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(commit);
+      cancelFrame = () => cancelAnimationFrame(id);
+    } else {
+      const id = setTimeout(commit, 0);
+      cancelFrame = () => clearTimeout(id);
+    }
+  };
+
+  return {
+    mode: () => modeOf(session.model()),
+    reveal(row) {
+      revealKey = row.key;
+      chooseMode('lists');
+      // A pick arrives at its row, which is ringed and focused: nothing under it fades in.
+      release();
+      host.requestUpdate();
+    },
+    clearReveal() {
+      if (revealKey === undefined) return;
+      revealKey = undefined;
+      plan = undefined;
+      host.requestUpdate();
+    },
+
+    differs: () => {
+      const model = session.model();
+      return modeOf(model) !== drawnAs(host.setup().sidebarMode, model);
+    },
+
+    render(): TemplateResult {
+      motion.before(scroller());
+      rowDrag.beforeRender();
+      const s = strings();
+      // A row a drop here is moving draws in its new list from the drop (backlog item 606).
+      const model = rowDrag.project(session.model());
+      const language = host.language();
+      const lists = shownLists(model, new Set(host.hiddenLists()));
+      const today = offersToday(model);
+      const mode = modeOf(model);
+      const reachable = host.setup().reachable;
+      const blocks = lists.length ? blocksToDraw(model, mode, lists) : [];
+      if (!lists.length) plan = undefined;
+      // The line mode and row height the plan was made with, held with it (spec §6.6).
+      const one = plan ? plan.one : mode === 'lists' && !twoLine;
+      const rowPx = plan ? plan.rowPx : readings && (one ? readings.row : readings.row2);
+      // What the room left gives each part, held with the plan (605).
+      const give = plan?.fit ?? NO_FIT;
+      const todos = session.todos();
+      const px = (value: number) => (value ? `${value}px` : undefined);
+      // Every due word Lists mode could draw, measured apart from the rows (spec §6.4).
+      dues =
+        mode === 'lists'
+          ? [
+              ...new Set(
+                lists.flatMap((list) =>
+                  list.rows.filter((row) => !row.done).map((row) => dueWord(row)),
+                ),
+              ),
+            ].filter(Boolean)
+          : [];
+      duesLong =
+        mode === 'lists'
+          ? [
+              ...new Set(
+                lists.flatMap((list) =>
+                  list.rows
+                    .filter((row) => !row.done && row.due.overdue)
+                    .map((row) => dueWord(row, true)),
+                ),
+              ),
+            ].filter(Boolean)
+          : [];
+      // An overdue to-do says its day too in Default, under its title in two lines, and beside it
+      // where the title keeps its room with the longer word; Compact, and a sidebar not yet read,
+      // keep "Overdue" alone.
+      const datesShown =
+        densityOf(todos) !== 'compact' &&
+        !!readings &&
+        (!one || readings.room - readings.dueLong - DUE_GAP >= TWO_LINE_BELOW);
+      const version = parseVersion(host.hass()?.config?.version);
+      const old = version !== null && !atLeast(version, WRITES_FROM);
+      const n = todayCount(lists);
+      return html`<div
+        class=${`todo-surface todo-sb ${one ? 'one-line' : 'two-line'}${densityOf(todos) === 'compact' ? ' density-compact' : ''}${easeFit ? ' todo-sb-ease' : ''}${readings ? '' : ' unmeasured'}${today && !host.inert() ? ' swipe-modes' : ''}`}
+        style=${styleMap({
+          '--todo-sb-row': px(rowPx ?? 0),
+          '--todo-sb-give-row': px(give.row),
+          '--todo-sb-give-head': px(give.head),
+          '--todo-sb-give-gap': px(give.gap),
+          '--todo-sb-give-foot': px(give.foot),
+          '--todo-sb-fit-tail': px(give.tail),
+          ...densityStyle(todos, host.config()),
+        })}
+        ?inert=${host.inert()}
+        @pointerdown=${startPointer}
+        @click=${(ev: Event) => ev.stopPropagation()}
+        @keydown=${(ev: KeyboardEvent) => {
+          touch();
+          rowDrag.keydown(ev);
+        }}
+        @keyup=${rowDrag.keyup}
+        @focusout=${(ev: FocusEvent) => {
+          touch();
+          rowDrag.focusout(ev);
+          if (ev.target === savedAdd?.anchor) savedAdd = undefined;
+          retryCount();
+        }}
+        @focusin=${(ev: FocusEvent) => {
+          const target = ev.target as HTMLElement;
+          moreFocus = target.classList.contains('todo-sb-more')
+            ? target.closest<HTMLElement>('[data-block-key]')?.dataset.blockKey
+            : undefined;
+          const row = target.closest<HTMLElement>('[data-key]');
+          const block = target.closest<HTMLElement>('[data-block-key]');
+          focusMemo =
+            row && block
+              ? {
+                  key: row.dataset.key!,
+                  block: block.dataset.blockKey!,
+                  order: [...block.querySelectorAll<HTMLElement>('.todo-rows > [data-key]')].map(
+                    (each) => each.dataset.key!,
+                  ),
+                }
+              : undefined;
+          touch();
+        }}
+      >
+        <span hidden id="todo-sb-edit"
+          >${session.ha('ui.components.todo.item.edit', 'Edit item')}</span
+        >
+        ${
+          today
+            ? html`<div class="todo-sb-mode" role="group" aria-label=${s.sidebarShows}>
+                <button
+                  type="button"
+                  class="todo-sb-segment"
+                  data-mode="today"
+                  aria-pressed=${mode === 'today' ? 'true' : 'false'}
+                  @click=${(ev: MouseEvent) => chooseMode('today', ev.currentTarget as HTMLElement)}
+                >
+                  ${relativeDay(language, 0)}${n ? html` <span class="todo-count">${n}</span>` : nothing}
+                </button>
+                <button
+                  type="button"
+                  class="todo-sb-segment"
+                  data-mode="lists"
+                  aria-pressed=${mode === 'lists' ? 'true' : 'false'}
+                  @click=${(ev: MouseEvent) => chooseMode('lists', ev.currentTarget as HTMLElement)}
+                >
+                  ${s.lists}
+                </button>
+              </div>`
+            : html`<h2 class="todo-sb-title">${s.lists}</h2>`
+        }
+        <div class="todo-sb-scroll">
+          ${probes(model)}
+          ${
+            lists.length
+              ? repeat(
+                  blocks,
+                  (block) => block.key,
+                  (block) => {
+                    const rows = block.slots;
+                    return html`<section class="todo-sb-block" data-block-key=${block.key}>
+                      ${
+                        mode === 'lists'
+                          ? listHeader(block.list!, rows.length, block.total, reachable)
+                          : sectionHeader(
+                              block.key,
+                              block.count,
+                              rows.length,
+                              !!block.tomorrow,
+                              reachable,
+                            )
+                      }
+                      ${block.status ? statusRow(block.status, block.list) : nothing}
+                      ${
+                        rows.length
+                          ? renderRows(
+                              model,
+                              block.key,
+                              rows,
+                              (row) =>
+                                mode === 'lists'
+                                  ? listDue(row, datesShown)
+                                  : todayMeta(model, row, block.key, !!block.tomorrow),
+                              rowPx,
+                              mode !== 'lists',
+                              mode === 'lists' ? block.list : undefined,
+                            )
+                          : nothing
+                      }
+                      ${
+                        block.more
+                          ? moreLine(
+                              block.hidden,
+                              mode === 'lists'
+                                ? block.list!.name
+                                : sectionWord(block.key, !!block.tomorrow),
+                              block.key,
+                            )
+                          : nothing
+                      }
+                    </section>`;
+                  },
+                )
+              : html`<div class="todo-sb-hidden">
+                  <p>${s.listsHidden}</p>
+                  <button type="button" class="todo-button" @click=${() => host.showLists()}>
+                    ${s.showLists}
+                  </button>
+                </div>`
+          }
+        </div>
+        ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
+        ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
+      </div>`;
+    },
+
+    updated(): void {
+      rowDrag.updated();
+      const surface = root();
+      motion.after(scroller());
+      if (!surface) return;
+      if (modeArrival !== undefined) {
+        const side = modeArrival;
+        modeArrival = undefined;
+        const scroll = scroller();
+        modeMotion?.cancel();
+        modeMotion = scroll && !host.inert() ? kit.arriveFrom(scroll, side) : undefined;
+      }
+      // What the observer watches: the sidebar, its scroller and every probe.
+      const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
+      if (!observer && typeof ResizeObserver === 'function') {
+        observer = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const box = entry.borderBoxSize?.[0];
+            sizes.set(entry.target, {
+              inline: entry.target.classList.contains('todo-sb-scroll')
+                ? entry.contentRect.width
+                : (box?.inlineSize ?? entry.contentRect.width),
+              block: entry.target.classList.contains('todo-sb-scroll')
+                ? entry.contentRect.height
+                : (box?.blockSize ?? entry.contentRect.height),
+            });
+          }
+          // Committed as reported, after layout and before this frame is painted, until the
+          // sidebar is measured and once more for the observer's first report, so it shows its
+          // rows in the frame that first lays it out and a reading taken at once (`boxOf`) is
+          // corrected in that frame where the observer reads the layout otherwise; later ones
+          // wait for the next frame, together.
+          if (measuredHere && reported) {
+            schedule();
+          } else {
+            reported = true;
+            cancelFrame?.();
+            cancelFrame = undefined;
+            commit();
+          }
+        });
+      }
+      for (const element of observed) {
+        if (!element.isConnected) {
+          observer?.unobserve(element);
+          observed.delete(element);
+          if (
+            sizes.delete(element) &&
+            measuredHere &&
+            element.matches('.todo-sb-due, .todo-sb-due-long')
+          ) {
+            schedule();
+          }
+        }
+      }
+      for (const element of watched) {
+        if (observed.has(element)) continue;
+        observed.add(element);
+        observer?.observe(element);
+      }
+      // The first reading taken at once where the sidebar is laid out already, before this frame
+      // is painted, so it shows its rows in its first frame rather than one frame unseen and the
+      // next whole (backlog item 690). The observer's own first report follows and corrects it
+      // where the layout reads otherwise, a scaled card's among them; a sidebar Home Assistant
+      // has not laid out yet reads nothing here, and its first report is committed at once.
+      if (!measuredHere) {
+        for (const element of watched) if (!sizes.has(element)) sizes.set(element, boxOf(element));
+        cancelFrame?.();
+        cancelFrame = undefined;
+        commit();
+      }
+      // A "+N more" that had focus and is a route no more hands it to its block's route, else
+      // its heading, as a row's leaving does.
+      if (moreFocus) {
+        const block = surface.querySelector<HTMLElement>(
+          `[data-block-key="${CSS.escape(moreFocus)}"]`,
+        );
+        const more = [...(block?.querySelectorAll(':scope > button.todo-sb-more') ?? [])];
+        if (!more.some((each) => !leaving(each))) {
+          const active = deepActive();
+          if (!active || active === document.body || active === session.focusTarget()) {
+            const target =
+              block?.querySelector<HTMLElement>('h3 button') ??
+              block?.querySelector<HTMLElement>('h3') ??
+              surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+              session.focusTarget();
+            if (target.tagName === 'H3') target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+          }
+          moreFocus = undefined;
+        }
+      }
+      // Focus after a row leaves (spec §13.3): the next row's details in its block, the
+      // previous one's, the block's route, the pressed mode, then the card's. A row that left
+      // under its details, moved or deleted, is handed on once they close.
+      const memo = focusMemo;
+      if (memo && !popovers && !surface.querySelector(`[data-key="${CSS.escape(memo.key)}"]`)) {
+        const active = deepActive();
+        if (
+          !active ||
+          active === document.body ||
+          active === session.focusTarget() ||
+          inClosedDialog(active)
+        ) {
+          const at = memo.order.indexOf(memo.key);
+          const block = surface.querySelector<HTMLElement>(
+            `[data-block-key="${CSS.escape(memo.block)}"]`,
+          );
+          const button = (key: string | undefined) =>
+            key && block
+              ? block.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] .todo-body`)
+              : null;
+          const target =
+            button(memo.order.slice(at + 1).find((key) => button(key))) ??
+            button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
+            block?.querySelector<HTMLElement>('h3 button') ??
+            block?.querySelector<HTMLElement>('h3') ??
+            surface.querySelector<HTMLElement>('.todo-sb-segment[aria-pressed="true"]') ??
+            host.root()?.querySelector<HTMLElement>('.todos-button') ??
+            session.focusTarget();
+          if (target.tagName === 'H3') target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
+        focusMemo = undefined;
+      }
+    },
+
+    dispose(): void {
+      disposed = true;
+      motion.dispose();
+      modeMotion?.cancel();
+      clearTimeout(idle);
+      if (countFrame !== undefined) cancelAnimationFrame(countFrame);
+      for (const timer of sentTimers) clearTimeout(timer);
+      sentTimers.clear();
+      cancelFrame?.();
+      cancelFrame = undefined;
+      observer?.disconnect();
+      observer = undefined;
+      observed.clear();
+      stopPointer();
+      stopModality();
+      rowDrag.dispose();
+    },
+  };
+}

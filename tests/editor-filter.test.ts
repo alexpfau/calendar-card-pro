@@ -190,13 +190,12 @@ describe('editor filter: headings and pages a query names', () => {
     const layout = PANELS.find((panel) => panel.id === 'layout')!;
     const built = layout.build({ view: 'column', config, language: 'en' });
 
-    // Narrow Cards: When Too Narrow, the block's own fields built under it, and Below That, found
-    // while it waits for Custom.
+    // Narrow Cards: When Too Narrow, and the block's own fields built under it.
     const whole = panelHits(config, 'layout', 'Narrow Cards').sort();
     const density = built.find((node) => 'schema' in node && node.name === 'column');
     const inside = fieldNames((density as { schema: ReadonlyArray<HaFormSchema> }).schema);
 
-    expect(whole).toEqual([...inside, 'narrow_fit', 'min_days_fallback'].sort());
+    expect(whole).toEqual([...inside, 'narrow_fit'].sort());
   });
 
   it('lists only the field a key names', () => {

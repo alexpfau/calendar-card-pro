@@ -19,6 +19,9 @@ import { buildConfig } from './fixtures';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import { cardStyles } from '../src/rendering/styles';
+import { forgetCardLanguage } from '../src/translations/card-language-files';
+import { setLanguageImporter } from '../src/translations/language-file';
+import { TRANSLATIONS } from '../src/translations/localize';
 import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
@@ -256,6 +259,31 @@ function swipe(
   }
   pointer(target, options.lift ?? 'pointerup', to[0], to[1], options);
 }
+
+function touchMove(target: Element, x: number, y: number, cancelable = true): boolean {
+  const ev = new Event('touchmove', { bubbles: true, composed: true, cancelable });
+  target.dispatchEvent(Object.assign(ev, { touches: [{ clientX: x, clientY: y }] }));
+  return ev.defaultPrevented;
+}
+
+/**
+ * The events area, which scrolls crammed days sideways (`ha-card.days-scroll`, backlog item 663),
+ * given a scroll range of `width` px. Only its widths are set: its overflow is the sheet's.
+ */
+function daysScroller(card: CardUnderTest, width = 100): HTMLElement {
+  expect(haCard(card).classList.contains('days-scroll')).toBe(true);
+  const area = content(card);
+  expect(getComputedStyle(area).overflowX).toBe('auto');
+  Object.defineProperties(area, {
+    clientWidth: { value: 300 },
+    scrollWidth: { value: 300 + width },
+  });
+  return area;
+}
+
+/** A crammed grid, pressed where a finger lands: inside the area that scrolls it. */
+const gridIn = (card: CardUnderTest): HTMLElement =>
+  root(card).querySelector<HTMLElement>('.grid-container')!;
 
 /** A swipe to the left across the middle of the days: forward, reading left to right. */
 const LEFT: [[number, number], [number, number]] = [
@@ -731,7 +759,7 @@ describe('where a swipe pages nothing at all', () => {
     }
   });
 
-  it('leaves a crammed grid its sideways scroll, and swipes a crammed column view', async () => {
+  it('leaves crammed Grid and Columns their sideways scroll, and swipes either with room', async () => {
     // Seven days that will not go below seven: at 300px every one is narrower than
     // min_day_width, so cramp holds them all and the grid scrolls sideways.
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
@@ -739,6 +767,13 @@ describe('where a swipe pages nothing at all', () => {
     await measure(grid, 300);
     expect(grid.effectiveView).toBe('grid');
     expect(haCard(grid).classList.contains('swipe-paging')).toBe(false);
+    // The events area scrolls them (backlog item 663), here resting between its edges, where a
+    // swipe only scrolls.
+    Object.defineProperties(content(grid), {
+      clientWidth: { value: 300 },
+      scrollWidth: { value: 700 },
+    });
+    content(grid).scrollLeft = 100;
     expect(armsFor(grid)).toBe(false);
     swipe(content(grid), ...LEFT);
     await settle(grid);
@@ -751,10 +786,25 @@ describe('where a swipe pages nothing at all', () => {
     await settle(grid);
     expect(range(grid)).toBe(NEXT);
 
+    // Crammed Columns scroll their days sideways in the events area too (backlog item 663).
     document.body.innerHTML = '';
     const column = await mount({ view: 'column', column: crammed });
     await measure(column, 300);
     expect(column.effectiveView).toBe('column');
+    expect(haCard(column).classList.contains('days-scroll')).toBe(true);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(140px, 1fr))');
+    expect(haCard(column).classList.contains('swipe-paging')).toBe(false);
+    swipe(content(column), ...LEFT);
+    await settle(column);
+    expect(range(column)).toBe(HOME);
+
+    await measure(column, 1200);
+    expect(haCard(column).classList.contains('days-scroll')).toBe(false);
+    expect(
+      column.shadowRoot!.querySelector<HTMLElement>('.column-grid')!.style.gridTemplateColumns,
+    ).toBe('repeat(7, minmax(0, 1fr))');
     expect(haCard(column).classList.contains('swipe-paging')).toBe(true);
     swipe(content(column), ...LEFT);
     await settle(column);
@@ -771,6 +821,223 @@ describe('where a swipe pages nothing at all', () => {
     swipe(content(card), ...LEFT);
     await settle(card);
     expect(range(card)).not.toBe(HOME);
+  });
+
+  it('only takes a fresh outward touch from the edge of a horizontally scrolling grid', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 300);
+    const area = daysScroller(card);
+    const grid = gridIn(card);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+
+    area.scrollLeft = 60;
+    pointer(grid, 'pointerdown', 600, 300);
+    area.scrollLeft = 100;
+    expect(touchMove(grid, 565, 300)).toBe(false);
+    pointer(grid, 'pointermove', 480, 300);
+    pointer(grid, 'pointerup', 480, 300);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    for (const [firstX, firstY, cancelable, scrollLeft] of [
+      [640, 300, true, 100],
+      [598, 325, true, 100],
+      [565, 300, false, 100],
+      [565, 300, true, 108],
+    ] as const) {
+      area.scrollLeft = scrollLeft;
+      pointer(grid, 'pointerdown', 600, 300);
+      expect(touchMove(grid, firstX, firstY, cancelable)).toBe(false);
+      area.scrollLeft = 100;
+      expect(touchMove(grid, 550, 300)).toBe(false);
+      pointer(grid, 'pointermove', 480, 300);
+      pointer(grid, 'pointerup', 480, 300);
+    }
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    // Chromium can settle a fraction outside the integer range at a fractional device scale.
+    area.scrollLeft = 100.048;
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 565, 302)).toBe(true);
+    expect(touchMove(grid, 560, 355)).toBe(false);
+    expect(touchMove(grid, 520, 306)).toBe(false);
+    pointer(grid, 'pointermove', 480, 309);
+    pointer(grid, 'pointerup', 480, 309);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 565, 302)).toBe(true);
+    pointer(grid, 'pointermove', 480, 309);
+    pointer(grid, 'pointerup', 480, 309);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+  });
+
+  it('starts and stops scrolling crammed days sideways without the date navigation', async () => {
+    // Three days that never shed one, so the width moves only whether they are crammed, and no
+    // swipe changes with it, nor a toolbar's plan: the scroll has to draw on its own (backlog
+    // item 663).
+    for (const view of ['grid', 'column'] as const) {
+      document.body.innerHTML = '';
+      const block = {
+        min_days_fallback: 'cramp',
+        min_days_to_show: 3,
+        min_day_width: 100,
+      } as const;
+      const card = await mount({
+        view,
+        days_to_show: 3,
+        toolbar: { ...NAVIGATION_ONLY, show: false, navigation: false },
+        ...(view === 'grid' ? { time_grid: block } : { column: block }),
+      });
+      const track = () =>
+        root(card).querySelector<HTMLElement>(view === 'grid' ? '.grid-container' : '.column-grid')!
+          .style.gridTemplateColumns;
+      // What scrolls sideways takes a tab stop, which WebKit does not give a scroller itself.
+      const stop = () => content(card).getAttribute('tabindex');
+      await measure(card, 500);
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(false);
+      expect(track(), view).not.toContain('100px');
+      expect(stop(), view).toBeNull();
+      await measure(card, 260);
+      expect(track(), view).toContain('minmax(100px, 1fr)');
+      expect(stop(), view).toBe('0');
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
+      await measure(card, 500);
+      expect(haCard(card).classList.contains('days-scroll'), view).toBe(false);
+      expect(track(), view).not.toContain('100px');
+      expect(stop(), view).toBeNull();
+    }
+  });
+
+  it.each([false, true])(
+    'pages crammed days from the events area (reduced motion: %s)',
+    async (reduced) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduced && query.includes('prefers-reduced-motion: reduce'),
+      }));
+      // Columns and Grid scroll their crammed days in the events area (backlog item 663), so a fresh
+      // swipe pages only from its edge. The sheet alone makes it the owner: only its widths are set
+      // here, and the grid inside scrolls nothing of its own.
+      for (const [view, block] of [
+        ['column', 'column'],
+        ['grid', 'time_grid'],
+      ] as const) {
+        document.body.innerHTML = '';
+        const card = await mount({
+          view,
+          [block]: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+        });
+        await measure(card, 300);
+        expect(haCard(card).classList.contains('days-scroll'), view).toBe(true);
+        const area = content(card);
+        expect(getComputedStyle(area).overflowX, view).toBe('auto');
+        const inner = root(card).querySelector<HTMLElement>(
+          view === 'grid' ? '.grid-container' : '.column-grid',
+        )!;
+        expect(getComputedStyle(inner).overflowX, view).not.toBe('auto');
+        Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 400 } });
+
+        area.scrollLeft = 60;
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(false);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(HOME);
+
+        area.scrollLeft = 100;
+        expect(area.scrollLeft, view).toBe(100);
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(true);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(NEXT);
+        expect(area.scrollLeft, view).toBe(0);
+
+        pointer(inner, 'pointerdown', 600, 300);
+        expect(touchMove(inner, 565, 302), view).toBe(false);
+        pointer(inner, 'pointermove', 480, 309);
+        pointer(inner, 'pointerup', 480, 309);
+        await settle(card);
+        expect(range(card), view).toBe(NEXT);
+      }
+    },
+  );
+
+  it('takes a fresh swipe from either side of a crammed grid that fits without overflow', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 380);
+    daysScroller(card, 0);
+    const grid = gridIn(card);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+
+    pointer(grid, 'pointerdown', 600, 300);
+    expect(touchMove(grid, 598, 324)).toBe(false);
+    pointer(grid, 'pointermove', 598, 390);
+    pointer(grid, 'pointerup', 598, 390);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    for (const [start, first, end, page] of [
+      [600, 565, 480, NEXT],
+      [480, 515, 600, HOME],
+    ] as const) {
+      pointer(grid, 'pointerdown', start, 300);
+      expect(touchMove(grid, first, 302)).toBe(true);
+      pointer(grid, 'pointermove', end, 309);
+      pointer(grid, 'pointerup', end, 309);
+      await settle(card);
+      expect(range(card)).toBe(page);
+    }
+  });
+
+  it('checks the owner in the physical direction, including a one-pixel RTL range', async () => {
+    const card = await mount({
+      view: 'grid',
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+    });
+    await measure(card, 300);
+    haCard(card).style.direction = 'rtl';
+    const area = daysScroller(card, 1);
+    area.style.direction = 'rtl';
+    const grid = gridIn(card);
+
+    // Reading right to left, a swipe to the right pages forward from the area's left edge, -1.
+    const right = () => {
+      pointer(grid, 'pointerdown', 480, 300);
+      const claimed = touchMove(grid, 513, 300);
+      pointer(grid, 'pointermove', 600, 310);
+      pointer(grid, 'pointerup', 600, 310);
+      return claimed;
+    };
+    area.scrollLeft = 0;
+    expect(right()).toBe(false);
+    expect(touchMove(grid, 600, 310)).toBe(false);
+    area.scrollLeft = -1;
+    expect(area.scrollLeft).toBe(-1);
+
+    pointer(grid, 'pointerdown', 480, 300);
+    expect(touchMove(grid, 513, 300)).toBe(true);
+    pointer(grid, 'pointerdown', 529, 300, { id: 2, primary: false });
+    pointer(grid, 'pointermove', 600, 310);
+    pointer(grid, 'pointerup', 600, 310);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+
+    expect(right()).toBe(true);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(area.scrollLeft).toBe(0);
   });
 
   it('swipes a grid that falls back to the list, and every view with the arrows', async () => {
@@ -794,28 +1061,32 @@ describe('where a swipe pages nothing at all', () => {
 describe('what a card that swipes declares to the browser', () => {
   const CSS = cardStyles.cssText.replace(/\/\*[\s\S]*?\*\//g, '');
 
-  it('hands it vertical panning and pinch zoom where a swipe starts, only with the class', () => {
-    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) =>
-      body.includes('touch-action'),
-    );
-    expect(rules).toHaveLength(1);
-
-    const [, prelude, body] = rules[0];
+  it('hands it vertical panning and pinch zoom on the paging card and the switcher only', () => {
+    const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => body.includes('touch-action'))
+      .map(([, prelude, body]) => ({
+        selectors: prelude.split(',').map((selector) => selector.replace(/\s+/g, ' ').trim()),
+        declarations: body
+          .split(';')
+          .map((declaration) => declaration.replace(/\s+/g, ' ').trim())
+          .filter(Boolean),
+      }));
+    // The fallback first: a browser that does not know pinch-zoom drops the second whole.
+    const declarations = ['touch-action: pan-y', 'touch-action: pan-y pinch-zoom'];
     // The card, which the header and its controls take, since a swipe starts anywhere on it but
     // a control; and again the body and everything in it, because a scroll container hands its
     // own axis back over a restriction it inherits.
-    expect(prelude.split(',').map((selector) => selector.replace(/\s+/g, ' ').trim())).toEqual([
-      'ha-card.swipe-paging',
-      'ha-card.swipe-paging .content-container',
-      'ha-card.swipe-paging .content-container *',
+    expect(rules).toEqual([
+      {
+        selectors: [
+          'ha-card.swipe-paging',
+          'ha-card.swipe-paging .content-container',
+          'ha-card.swipe-paging .content-container *',
+        ],
+        declarations,
+      },
+      { selectors: ['.view-switcher', '.view-switcher-pill'], declarations },
     ]);
-    // The fallback first: a browser that does not know pinch-zoom drops the second whole.
-    expect(
-      body
-        .split(';')
-        .map((declaration) => declaration.replace(/\s+/g, ' ').trim())
-        .filter(Boolean),
-    ).toEqual(['touch-action: pan-y', 'touch-action: pan-y pinch-zoom']);
   });
 });
 
@@ -943,7 +1214,10 @@ describe('the motion of a swipe', () => {
     expect(asked).toHaveLength(2);
     expect(asked[1].element).toBe(content(card));
     expect(asked[1].keyframes).toEqual([
-      { transform: `translateX(${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`, opacity: 0 },
+      {
+        transform: `translateX(${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
+        opacity: Constants.UI.ARRIVAL_OPACITY,
+      },
       { transform: 'translateX(0)', opacity: 1 },
     ]);
     expect(asked[1].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
@@ -958,7 +1232,7 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(asked[asked.length - 1].keyframes[0]).toEqual({
       transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
-      opacity: 0,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
     });
   });
 
@@ -976,10 +1250,79 @@ describe('the motion of a swipe', () => {
     expect(springBack.keyframes[1]).toEqual({ transform: 'translateX(0)' });
     expect(arrival.keyframes[0]).toEqual({
       transform: `translateX(-${Constants.UI.SWIPE_ARRIVAL_OFFSET}px)`,
-      opacity: 0,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
     });
     expect(springBack.cancel).toHaveBeenCalled();
     expect(arrival.cancel).not.toHaveBeenCalled();
+  });
+
+  /** A switcher and Reset beside the arrows. */
+  const SWITCHER: Partial<Types.Config> = {
+    toolbar: { ...NAVIGATION_ONLY, view_switcher: true, reset: true },
+    column: { min_days_to_show: 7 },
+  };
+  /** Picks a layout from the switcher, or from its menu where the card is too narrow for it. */
+  const pick = async (card: CardUnderTest, view: string) => {
+    root(card)
+      .querySelector<HTMLButtonElement>(
+        `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+      )!
+      .click();
+    await settle(card);
+  };
+
+  it('uses the page-turn arrival on a layout pick and fades in place after Reset', async () => {
+    const card = await mount(SWITCHER);
+    await measure(card, 1400);
+    await pick(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    expect(asked).toHaveLength(1);
+    expect(asked[0].element).toBe(content(card));
+    expect(asked[0].keyframes).toEqual([
+      { transform: 'translateX(20px)', opacity: 0.25 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ]);
+    expect(asked[0].options).toEqual({ duration: 220, easing: 'ease-out' });
+
+    // The layout already drawn changes nothing, and fades nothing.
+    await pick(card, 'month');
+    expect(asked).toHaveLength(1);
+
+    // Reset brings List back, and fades it in the same way.
+    root(card).querySelector<HTMLButtonElement>('.reset-button')!.click();
+    await settle(card);
+    expect(card.effectiveView).toBe('list');
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes).toEqual([{ opacity: 0.25 }, { opacity: 1 }]);
+  });
+
+  it('fades nothing for a Reset that only hides a calendar again', async () => {
+    const card = await mount({
+      entities: ['calendar.anna', 'calendar.ben'],
+      toolbar: { ...NAVIGATION_ONLY, legend: 'chips', reset: true },
+    });
+    await measure(card, 1400);
+    root(card)
+      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="calendar.ben"]')!
+      .click();
+    await settle(card);
+    expect(root(card).querySelector('.reset-button')).not.toBeNull();
+    root(card).querySelector<HTMLButtonElement>('.reset-button')!.click();
+    await settle(card);
+    expect(asked).toEqual([]);
+  });
+
+  it('fades nothing for a pick the width still draws as List, nor where less motion is asked', async () => {
+    const card = await mount(SWITCHER);
+    await measure(card, 400);
+    await pick(card, 'column');
+    expect(card.effectiveView).toBe('list');
+    expect(asked).toEqual([]);
+
+    reduceMotion(true);
+    await pick(card, 'month');
+    expect(card.effectiveView).toBe('month');
+    expect(asked).toEqual([]);
   });
 
   it("ends the waiting days' dim under its motion, which would show once the arrival ends", async () => {
@@ -1046,13 +1389,85 @@ describe('the motion of a swipe', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('slides nothing in for a page the arrows turned to', async () => {
+  it('slides a page the arrows or home turned to in from the way it went, less far than a swipe', async () => {
+    // Backlog item 556: the arrows page as a swipe does, from the inline end going forward and
+    // the inline start going back, readable from the first frame.
+    const card = await mount();
+    const arrow = (which: 0 | 1 | 2) =>
+      root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();
+    const from = (dx: number) => ({
+      transform: `translateX(${dx}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+
+    arrow(2);
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].element).toBe(content(card));
+    expect(asked[0].keyframes).toEqual([
+      from(Constants.UI.STEP_ARRIVAL_OFFSET),
+      { transform: 'translateX(0)', opacity: 1 },
+    ]);
+    expect(asked[0].options.duration).toBe(Constants.TIMING.SWIPE_ARRIVAL);
+
+    // Home, going back in time, comes from the inline start.
+    arrow(1);
+    await settle(card);
+    expect(range(card)).toBe(HOME);
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes[0]).toEqual(from(-Constants.UI.STEP_ARRIVAL_OFFSET));
+    expect(Constants.UI.STEP_ARRIVAL_OFFSET).toBeLessThan(Constants.UI.SWIPE_ARRIVAL_OFFSET);
+
+    // Home with the card already home turns no page, and slides none in.
+    arrow(1);
+    await settle(card);
+    await vi.advanceTimersByTimeAsync(Constants.TIMING.HOME_CONFIRMATION);
+    await settle(card);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('slides nothing in for a page the arrows turned to where less motion is asked for', async () => {
+    reduceMotion(true);
     const card = await mount();
     root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(asked).toEqual([]);
   });
+
+  it('slides a page the arrows turned to in from the other side reading right to left', async () => {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return element.localName === 'ha-card'
+        ? ({ ...style, direction: 'rtl' } as CSSStyleDeclaration)
+        : style;
+    });
+    const card = await mount();
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked[0].keyframes[0]).toEqual({
+      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+  });
+
+  it('slides a page the arrows turned to in on a grid without CSS swipe paging', async () => {
+    const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
+    const card = await mount({ view: 'grid', time_grid: crammed });
+    await measure(card, 300);
+    expect(haCard(card).classList.contains('swipe-paging')).toBe(false);
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[2].click();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].keyframes[0]).toEqual({
+      transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
+  }, 30_000);
 
   it('lets a page asked for since take the arrival with it', async () => {
     const card = await mount();
@@ -1071,8 +1486,12 @@ describe('the motion of a swipe', () => {
     await settle(card);
     expect(range(card)).toBe(NEXT);
     expect(internals(card)._pageShown).not.toBeNull();
-    // The swipe's spring-back, and nothing for the pages the arrows asked for.
-    expect(asked).toHaveLength(1);
+    // The swipe's spring-back, then one arrival, the last arrow's: back, from the inline start.
+    expect(asked).toHaveLength(2);
+    expect(asked[1].keyframes[0]).toEqual({
+      transform: `translateX(-${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
+      opacity: Constants.UI.ARRIVAL_OPACITY,
+    });
   });
 
   it('moves nothing under reduced motion, and still pages', async () => {
@@ -1089,5 +1508,348 @@ describe('the motion of a swipe', () => {
     expect(range(card)).toBe(NEXT);
     expect(asked).toEqual([]);
     expect(content(card).hasAttribute('style')).toBe(false);
+  });
+});
+
+describe('a crammed page turned any way (backlog item 725)', () => {
+  /** Columns and Grid, each crammed below `min_day_width` so their days scroll sideways. */
+  const CRAMMED = [
+    ['column', 'column'],
+    ['grid', 'time_grid'],
+  ] as const;
+  const cramp = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
+
+  /** Has the card read right to left, as a browser answers for its own element alone. */
+  function readRightToLeft(): void {
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = realStyle(element, pseudo);
+      return element.localName === 'ha-card'
+        ? ({ ...style, direction: 'rtl' } as CSSStyleDeclaration)
+        : style;
+    });
+  }
+
+  /** A crammed card, measured, with its events area given room to scroll. */
+  async function crammed(
+    view: 'column' | 'grid',
+    rtl: boolean,
+    overrides: Partial<Types.Config> = {},
+  ): Promise<CardUnderTest> {
+    if (rtl) readRightToLeft();
+    const block = view === 'grid' ? 'time_grid' : 'column';
+    const card = await mount({ view, [block]: cramp, ...overrides });
+    await measure(card, 300);
+    daysScroller(card, 700);
+    return card;
+  }
+
+  /** Scrolls the area along by `by` px toward its inline end, as a finger would. */
+  function scrollAlong(card: CardUnderTest, by: number, rtl: boolean): HTMLElement {
+    const area = content(card);
+    // Right to left, scrollLeft runs from 0 down.
+    area.scrollLeft = rtl ? -by : by;
+    expect(area.scrollLeft).toBe(rtl ? -by : by);
+    return area;
+  }
+
+  async function press(card: CardUnderTest, which: 0 | 1 | 2): Promise<void> {
+    root(card).querySelectorAll<HTMLButtonElement>('.date-navigation-segment')[which].click();
+    await settle(card);
+  }
+
+  for (const rtl of [false, true]) {
+    const reading = rtl ? 'right to left' : 'left to right';
+
+    it.each(CRAMMED)(`starts %s at its first day after either arrow, ${reading}`, async (view) => {
+      const card = await crammed(view, rtl);
+
+      scrollAlong(card, 90, rtl);
+      await press(card, 2);
+      expect(range(card)).toBe(NEXT);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 250, rtl);
+      await press(card, 0);
+      expect(range(card)).toBe(HOME);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it(`starts a crammed grid at its first day after the date picker and Home, ${reading}`, async () => {
+      const card = await crammed('grid', rtl);
+
+      scrollAlong(card, 700, rtl);
+      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+      input.value = '2026-07-09';
+      input.dispatchEvent(new Event('change'));
+      await settle(card);
+      expect(range(card)).toBe(`Jul 6${TO}12`);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 400, rtl);
+      await press(card, 1);
+      expect(range(card)).toBe(HOME);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it(`starts a switch between two crammed layouts at the first day, ${reading}`, async () => {
+      const card = await crammed('grid', rtl, {
+        column: cramp,
+        toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
+      } as Partial<Types.Config>);
+      const pick = async (view: string) => {
+        root(card)
+          .querySelector<HTMLElement>(
+            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+          )!
+          .click();
+        await settle(card);
+      };
+
+      scrollAlong(card, 700, rtl);
+      await pick('column');
+      expect(card.effectiveView).toBe('column');
+      expect(haCard(card).classList.contains('days-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 300, rtl);
+      await pick('grid');
+      expect(card.effectiveView).toBe('grid');
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it(`starts a switch to a list whose lanes scroll at its first lane, ${reading}`, async () => {
+      const card = await crammed('grid', rtl, {
+        entities: ['calendar.anna', 'calendar.ben'],
+        lanes: true,
+        toolbar: { ...NAVIGATION_ONLY, view_switcher: true },
+      } as Partial<Types.Config>);
+      const pick = async (view: string) => {
+        root(card)
+          .querySelector<HTMLElement>(
+            `.view-switcher-segment[data-view="${view}"], .layout-menu-row[data-view="${view}"]`,
+          )!
+          .click();
+        await settle(card);
+      };
+
+      scrollAlong(card, 150, rtl);
+      await pick('list');
+      expect(card.effectiveView).toBe('list');
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(0);
+
+      // A page turned in the list starts at its first lane too (backlog item 728).
+      scrollAlong(card, 120, rtl);
+      await press(card, 2);
+      expect(range(card)).not.toBe(HOME);
+      expect(content(card).scrollLeft).toBe(0);
+
+      // And back to the crammed grid, which starts at its first day as before.
+      scrollAlong(card, 90, rtl);
+      await pick('grid');
+      expect(card.effectiveView).toBe('grid');
+      expect(content(card).scrollLeft).toBe(0);
+    });
+  }
+
+  it('starts a held card put back after its update ran at its first day once it draws', async () => {
+    // German's file held, then refused: the card waits under its first-paint hold, then draws.
+    const german = TRANSLATIONS.de;
+    forgetCardLanguage('de');
+    delete TRANSLATIONS.de;
+    let refuse!: () => void;
+    setLanguageImporter(
+      () => new Promise((_resolve, reject) => (refuse = () => reject(new Error('offline')))),
+    );
+    try {
+      const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+      card.setConfig(buildConfig({ ...BASE, view: 'grid', time_grid: cramp, language: 'de' }));
+      card.hass = hass();
+      const turn = () => new Promise((resolve) => setImmediate(resolve));
+      document.body.appendChild(card);
+      await turn();
+      card.remove();
+      await card.updateComplete;
+      document.body.appendChild(card);
+      await turn();
+      expect(root(card).querySelector('ha-card')).toBeNull();
+
+      refuse();
+      await settle(card);
+      const observers = RecordingResizeObserver.instances.filter(({ observed }) =>
+        observed.includes(card),
+      );
+      const observer = observers[observers.length - 1];
+      observer.callback([{ contentRect: { width: 300 } }]);
+      vi.advanceTimersByTime(Constants.TIMING.WIDTH_SETTLE_DELAY);
+      await settle(card);
+      daysScroller(card, 700);
+      const first = range(card);
+      expect(content(card).scrollLeft).toBe(0);
+
+      scrollAlong(card, 90, false);
+      await press(card, 2);
+      expect(range(card)).not.toBe(first);
+      expect(content(card).scrollLeft).toBe(0);
+    } finally {
+      setLanguageImporter(undefined);
+      forgetCardLanguage('de');
+      TRANSLATIONS.de = german;
+    }
+  });
+
+  it('starts the page at its first day under reduced motion too', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion: reduce'),
+    }));
+    const card = await crammed('grid', false);
+
+    scrollAlong(card, 90, false);
+    await press(card, 2);
+    expect(range(card)).toBe(NEXT);
+    expect(content(card).scrollLeft).toBe(0);
+  });
+
+  it('starts the page once its days are drawn, not while the last page waits for them', async () => {
+    const card = await crammed('grid', false);
+    const release = holdAnswers();
+
+    scrollAlong(card, 90, false);
+    await press(card, 2);
+    expect(internals(card)._pageShown).toBeNull();
+    expect(content(card).scrollLeft).toBe(90);
+
+    release();
+    await settle(card);
+    expect(range(card)).toBe(NEXT);
+    expect(internals(card)._pageShown).not.toBeNull();
+    expect(content(card).scrollLeft).toBe(0);
+  });
+
+  it.each(CRAMMED)("keeps the user's own scroll in %s while the page stays", async (view) => {
+    const card = await crammed(view, false);
+
+    // The arrows' page first, so what is kept is the scroll made after it.
+    await press(card, 2);
+    scrollAlong(card, 120, false);
+
+    card.requestUpdate();
+    await settle(card);
+    card.hass = hass();
+    await settle(card);
+    await measure(card, 300);
+    // Pressing the date the page already shows asks for no page at all.
+    const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+    input.value = '2026-06-24';
+    input.dispatchEvent(new Event('change'));
+    await settle(card);
+
+    expect(range(card)).toBe(NEXT);
+    expect(content(card).scrollLeft).toBe(120);
+  });
+
+  describe('a list whose lanes scroll, paged any way (backlog item 728)', () => {
+    /** A list of two lanes too wide for the card, which scroll sideways in the events area. */
+    async function laned(rtl: boolean): Promise<CardUnderTest> {
+      if (rtl) readRightToLeft();
+      const card = await mount({
+        view: 'list',
+        entities: ['calendar.anna', 'calendar.ben'],
+        lanes: true,
+      } as Partial<Types.Config>);
+      await measure(card, 300);
+      expect(card.effectiveView).toBe('list');
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      const area = content(card);
+      expect(getComputedStyle(area).overflowX).toBe('auto');
+      Object.defineProperties(area, {
+        clientWidth: { value: 300 },
+        scrollWidth: { value: 400 },
+      });
+      return card;
+    }
+
+    for (const rtl of [false, true]) {
+      const reading = rtl ? 'right to left' : 'left to right';
+
+      it(`starts at the first lane after either arrow, ${reading}`, async () => {
+        const card = await laned(rtl);
+
+        scrollAlong(card, 100, rtl);
+        await press(card, 2);
+        expect(range(card)).toBe(NEXT);
+        expect(content(card).scrollLeft).toBe(0);
+
+        scrollAlong(card, 60, rtl);
+        await press(card, 0);
+        expect(range(card)).toBe(HOME);
+        expect(content(card).scrollLeft).toBe(0);
+      });
+
+      it(`starts at the first lane after the date picker and Home, ${reading}`, async () => {
+        const card = await laned(rtl);
+
+        scrollAlong(card, 100, rtl);
+        const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+        input.value = '2026-07-09';
+        input.dispatchEvent(new Event('change'));
+        await settle(card);
+        expect(range(card)).toBe(`Jul 6${TO}12`);
+        expect(content(card).scrollLeft).toBe(0);
+
+        scrollAlong(card, 80, rtl);
+        await press(card, 1);
+        expect(range(card)).toBe(HOME);
+        expect(content(card).scrollLeft).toBe(0);
+      });
+    }
+
+    it('starts at the first lane after a swipe past the last lane turns the page', async () => {
+      const card = await laned(false);
+      const matrix = root(card).querySelector<HTMLElement>('.lane-matrix')!;
+      expect(matrix).not.toBeNull();
+
+      // At the end of the lanes, a fresh swipe on toward it turns the page.
+      scrollAlong(card, 100, false);
+      pointer(matrix, 'pointerdown', 600, 300);
+      expect(touchMove(matrix, 565, 302)).toBe(true);
+      pointer(matrix, 'pointermove', 480, 309);
+      pointer(matrix, 'pointerup', 480, 309);
+      await settle(card);
+      expect(range(card)).toBe(NEXT);
+      expect(content(card).scrollLeft).toBe(0);
+    });
+
+    it("keeps the user's own lane scroll while the page stays", async () => {
+      const card = await laned(false);
+
+      await press(card, 2);
+      scrollAlong(card, 70, false);
+
+      card.requestUpdate();
+      await settle(card);
+      card.hass = hass();
+      await settle(card);
+      // A new width that still scrolls the lanes redraws them, and keeps the scroll too.
+      const updated = vi.spyOn(
+        Object.getPrototypeOf(card) as { updated(changed: Map<PropertyKey, unknown>): void },
+        'updated',
+      );
+      await measure(card, 320);
+      expect(updated).toHaveBeenCalled();
+      updated.mockRestore();
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(70);
+      // Pressing the date the page already shows asks for no page at all.
+      const input = root(card).querySelector<HTMLInputElement>('.toolbar-date-input')!;
+      input.value = '2026-06-24';
+      input.dispatchEvent(new Event('change'));
+      await settle(card);
+
+      expect(range(card)).toBe(NEXT);
+      expect(haCard(card).classList.contains('lanes-scroll')).toBe(true);
+      expect(content(card).scrollLeft).toBe(70);
+    });
   });
 });

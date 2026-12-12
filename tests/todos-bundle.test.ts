@@ -1,0 +1,403 @@
+/**
+ * `todos.js`, the card's third bundle, and how the card reaches it (spec §20.1): the URL beside
+ * the card, one load per URL and kit version, the refusal of a mismatched module, the module's
+ * own `install` and `attachStyles`, its strings, the build keeping it, and that a card without
+ * lists never asks for it.
+ */
+
+import { resolve } from 'node:path';
+
+import { css, html, nothing, svg } from 'lit';
+import { Directive, directive } from 'lit/directive.js';
+import { classMap } from 'lit/directives/class-map.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
+import { describe, expect, it, vi } from 'vitest';
+
+import { distFiles } from '../rollup.config.mjs';
+import { kitShape } from './helpers/kit-shape';
+import { UI, VERSION } from '../src/config/constants';
+import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
+import * as TodoModule from '../src/todos/index';
+import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
+import { todoStrings } from '../src/todos/strings';
+import { intlLocales } from '../src/translations/intl-locales';
+import { arriveFrom, switchSide } from '../src/utils/switch-motion';
+import * as Loader from '../src/utils/todos-loader';
+
+// The card's own import of the loader is this mock, which runs the real one unless a test says
+// otherwise, so a test can count what the card asks for.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
+  return { ...original, loadTodos: vi.fn(original.loadTodos) };
+});
+
+vi.mock('../src/utils/logger', () => ({
+  warn: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  debug: vi.fn(),
+  deprecation: vi.fn(),
+  setLogLevel: vi.fn(),
+  initializeLogger: vi.fn(),
+  printVersionInfo: vi.fn(),
+}));
+
+const kit = (): TodoKit => ({
+  lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
+  Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  arriveFrom,
+  switchSide,
+  swipe: {
+    distance: UI.SWIPE_MIN_DISTANCE,
+    ratio: UI.SWIPE_MIN_SLOPE_RATIO,
+    edge: UI.SWIPE_EDGE_GUARD,
+  },
+  languageMark: () => '',
+  translations: () => ({}) as never,
+  todoLanguage: () => undefined,
+  keyFingerprint: () => '',
+  linkText: () => [],
+  intlLocales,
+  formatTime: () => '',
+  supportsColorMix: () => true,
+  entityColors: () => new Map(),
+  label: () => nothing,
+  search: { fold: (text) => ({ text }), monthHeading: () => '' },
+});
+
+/** A module as `todos.js` exports one, with its install counted. */
+function fakeModule(overrides: Partial<Module> = {}): Module {
+  return {
+    VERSION: VERSION.CURRENT,
+    KIT_VERSION,
+    install: vi.fn(() => ({}) as ReturnType<Module['install']>),
+    ...overrides,
+  };
+}
+
+let url = 0;
+/** A URL no other test has loaded, since loads are kept for the page. */
+const fresh = () => `https://example.test/hacsfiles/ccp/todos-dev.js?v=${(url += 1)}`;
+
+const REPO = resolve(__dirname, '..');
+
+/**
+ * The kit's contract, by kit version: every declaration `src/todos/kit.ts` holds or reaches
+ * through a type of this repository's own, as the type checker reads it (`helpers/kit-shape.ts`).
+ * A change to it is a new kit version, so that a card and a `todos.js` built on either side of it
+ * refuse each other rather than one calling what the other lacks (backlog item 675): raise
+ * `KIT_VERSION` and add its entry here.
+ *
+ * An entry holds the readings of its contract, each the hash a reader of it produced, and a
+ * reading is only ever appended: a written one never changes, so that a contract that changed
+ * under a version cannot be hidden by rewriting its entry (backlog item 677). A new reading is
+ * for a new reader, not a new contract: the TypeScript the repository builds with, or a change to
+ * how `helpers/kit-shape.ts` reads. `node scripts/kit-shape.mjs <base>` reads the contract of an
+ * earlier commit with the reader in this tree, so that the two can be compared and the new
+ * reading recorded as one of the same contract. A reading no reader produces any more stays as
+ * the record of what it was.
+ */
+const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
+  32: ['6264cb4f2989ec10'],
+  // The printer's text, declaration trees, and the trees with resolved references and inference.
+  // The kit was the same at v7.0.0-beta.1 under all three readers.
+  33: ['7cc1514290b720f8', 'a8dc05c10cbdf44b', '0360c7ebf625b90c'],
+  // Today's Overdue disclosure strings (backlog item 595).
+  34: ['e06395333ea0e694'],
+  // The to-do strings arrive in the card's language file, handed over unread (backlog item 686).
+  35: ['56201a0f69b83556'],
+  // A card's add-row drafts are kept by a token the overlay's frame shares (RV1 finding 60).
+  36: ['5ca89c7d3c9003ee'],
+  // The to-do Details renderer places the shell's exit after its focus heading.
+  37: ['684a1f5918d364e0'],
+  // Contents arrive as one block, without an outgoing copy (backlog item 704).
+  38: ['b78b4a6e80e12820'],
+  // The host hands over the home's weekend, which the date menu's This Weekend reads (RV2 11).
+  39: ['2ff6e9daf0706dbe'],
+  // To-dos destinations can arrive along the vertical axis (backlog item 712).
+  40: ['fa05f15753d62e73'],
+  // The sidebar uses the calendar pager's touch thresholds (backlog item 710).
+  41: ['8c08a4c953c88b83'],
+  // Scheduled's and Completed's section strings (backlog item 720).
+  42: ['1c3b6b47312260fd'],
+  // Grid opens a search pick's Day Panel from what holds the to-do on its day.
+  43: ['83765d62a357657b'],
+  // The Day Panel owns the live region for check-offs made in it.
+  44: ['41cf76b541122b96'],
+};
+
+describe('the kit version', () => {
+  it('is raised with every change to the kit’s contract, each version’s shape its own', () => {
+    const shape = kitShape(REPO);
+    expect(
+      KIT_SHAPES[KIT_VERSION],
+      `The kit's contract reads ${shape} under KIT_VERSION ${KIT_VERSION}. If it changed, raise ` +
+        'KIT_VERSION and add its entry to KIT_SHAPES. If it did not, and only how it is read ' +
+        'did (TypeScript, or helpers/kit-shape.ts), read the commit before with `node ' +
+        'scripts/kit-shape.mjs <base>`: where that reads the same, append this reading to the ' +
+        'version’s entry. Never change a reading already written.',
+    ).toContain(shape);
+    const shapes = Object.values(KIT_SHAPES).flat();
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+});
+
+describe('the URL of todos.js', () => {
+  it('sits beside the card and carries its query, so it is fetched afresh with the card', () => {
+    expect(
+      Loader.todosModuleUrl('https://ha.test/hacsfiles/ccp/calendar-card-pro-dev.js?hacstag=42'),
+    ).toBe('https://ha.test/hacsfiles/ccp/todos-dev.js?hacstag=42');
+    expect(Loader.todosModuleUrl('https://ha.test/local/ccp/calendar-card-pro-dev.js')).toBe(
+      'https://ha.test/local/ccp/todos-dev.js',
+    );
+  });
+});
+
+describe('loading todos.js', () => {
+  it('loads and installs once per URL, however many cards ask', async () => {
+    const module = fakeModule();
+    const load = vi.fn(async () => module);
+    const where = fresh();
+    const [first, second] = await Promise.all([
+      Loader.loadTodos(where, load, kit),
+      Loader.loadTodos(where, load, kit),
+    ]);
+    expect(first).toBe(second);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(module.install).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads a dev and a production file apart', async () => {
+    const load = vi.fn(async () => fakeModule());
+    await Loader.loadTodos(fresh(), load, kit);
+    await Loader.loadTodos(fresh().replace('todos-dev.js', 'todos.js'), load, kit);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['another card version', { VERSION: '0.0.1' }],
+    ['another kit version', { KIT_VERSION: KIT_VERSION + 1 }],
+  ])('refuses a module of %s, and installs nothing', async (_name, overrides) => {
+    const module = fakeModule(overrides);
+    await expect(Loader.loadTodos(fresh(), async () => module, kit)).rejects.toThrow(/refused/);
+    expect(module.install).not.toHaveBeenCalled();
+  });
+
+  it('tries again after a load that failed', async () => {
+    const where = fresh();
+    const load = vi
+      .fn<(href: string) => Promise<Module>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(fakeModule());
+    await expect(Loader.loadTodos(where, load, kit)).rejects.toThrow('offline');
+    await Promise.resolve();
+    await expect(Loader.loadTodos(where, load, kit)).resolves.toBeDefined();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries again under a URL of its own, the card’s query kept, as WebKit refuses a failed one (backlog item 646)', async () => {
+    const where = fresh();
+    const load = vi
+      .fn<(href: string) => Promise<Module>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(fakeModule());
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(Loader.loadTodos(where, load, kit)).rejects.toThrow('offline');
+      await Promise.resolve();
+    }
+    await expect(Loader.loadTodos(where, load, kit)).resolves.toBeDefined();
+    expect(load.mock.calls.map(([href]) => href)).toEqual([
+      where,
+      `${where}&todos_retry=1`,
+      `${where}&todos_retry=2`,
+    ]);
+    // Loaded, every card asking for it is given the same runtime, fetching nothing more.
+    await Loader.loadTodos(where, load, kit);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the module', () => {
+  it('carries the card’s version and kit version, and installs once', () => {
+    expect(TodoModule.VERSION).toBe(VERSION.CURRENT);
+    expect(TodoModule.KIT_VERSION).toBe(KIT_VERSION);
+    expect(TodoModule.install(kit())).toBe(TodoModule.install(kit()));
+  });
+
+  it('adds its stylesheet to a root once, after the sheets it holds, replacing none', () => {
+    const runtime = TodoModule.install(kit());
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const own = new CSSStyleSheet();
+    root.adoptedStyleSheets = [own];
+    runtime.attachStyles(root);
+    runtime.attachStyles(root);
+    expect(root.adoptedStyleSheets).toEqual([own, runtime.styles.styleSheet]);
+  });
+
+  it('takes its stylesheet off a root again, and only its own', () => {
+    const runtime = TodoModule.install(kit());
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    const own = new CSSStyleSheet();
+    root.adoptedStyleSheets = [own];
+    runtime.attachStyles(root);
+    runtime.detachStyles(root);
+    runtime.detachStyles(root);
+    expect(root.adoptedStyleSheets).toEqual([own]);
+    runtime.attachStyles(root);
+    expect(root.adoptedStyleSheets).toEqual([own, runtime.styles.styleSheet]);
+    const styleSheet = vi.spyOn(runtime.styles, 'styleSheet', 'get').mockReturnValue(undefined);
+    const bare = document.createElement('div').attachShadow({ mode: 'open' });
+    runtime.attachStyles(bare);
+    runtime.detachStyles(bare);
+    expect(bare.querySelectorAll('style')).toHaveLength(0);
+    styleSheet.mockRestore();
+  });
+
+  it('falls back to one style element where constructable sheets are missing, as on iOS 15', () => {
+    const runtime = TodoModule.install(kit());
+    const styleSheet = vi.spyOn(runtime.styles, 'styleSheet', 'get').mockReturnValue(undefined);
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    runtime.attachStyles(root);
+    runtime.attachStyles(root);
+    expect([...root.querySelectorAll('style')].map((style) => style.textContent)).toEqual([
+      runtime.styles.cssText,
+    ]);
+    styleSheet.mockRestore();
+  });
+
+  it('answers its strings in a card language, else English, as the card does', () => {
+    expect(todoStrings('en').unavailable).toBe('Unavailable');
+    expect(todoStrings('zh-TW')).toBe(todoStrings('zh-tw'));
+    expect(todoStrings('de-AT')).toBe(todoStrings('en'));
+    expect(todoStrings('xx')).toBe(todoStrings('en'));
+  });
+});
+
+describe('the build', () => {
+  it('keeps todos.js through a watch rebuild of the card alone', () => {
+    expect(distFiles()).toContain('todos-dev.js');
+  });
+});
+
+describe('the card asking for todos.js', () => {
+  interface Card extends HTMLElement {
+    setConfig(config: Record<string, unknown>): void;
+  }
+
+  async function configure(config: Record<string, unknown>) {
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    load.mockClear();
+    load.mockImplementation(() => new Promise(() => {}));
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({ type: 'custom:calendar-card-pro', entities: ['calendar.anna'], ...config });
+    const calls = [...load.mock.calls];
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+    return calls;
+  }
+
+  it('never asks without a valid list', async () => {
+    for (const config of [
+      {},
+      { todo_lists: [] },
+      { todo_lists: ['calendar.family'] },
+      { todos: { sidebar: 'open' } },
+      { overlay: { todo_lists: ['todo.chores'] } },
+      { view: 'todos' },
+    ]) {
+      expect(await configure(config)).toEqual([]);
+    }
+  });
+
+  it('asks once per configuration with a list, from beside its own module', async () => {
+    const calls = await configure({ todo_lists: ['todo.chores'] });
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toMatch(/\/src\/todos-dev\.js$/);
+  });
+
+  it('hands the layouts the leaves of the runtime it loads', async () => {
+    const leaves = { grid: () => html`<i>to-dos</i>` };
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    load.mockImplementation(() =>
+      Promise.resolve({ leaves, attachStyles() {}, strings: () => ({}) } as never),
+    );
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(todoLeavesOf([{ todos: ['x'] }])).toBe(leaves);
+    setTodoLeaves(undefined);
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+  });
+
+  it('adopts nothing from a load that lands once the lists are gone', async () => {
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    let land: (runtime: never) => void = () => {};
+    load.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    const runtime = { leaves: undefined, attachStyles: vi.fn(), strings: () => ({}) };
+    const card = document.createElement('calendar-card-pro-dev') as Card;
+    const config = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
+    card.setConfig({ ...config, todo_lists: ['todo.chores'] });
+    document.body.appendChild(card);
+    card.setConfig(config);
+    land(runtime as never);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(card.shadowRoot).not.toBeNull();
+    expect(runtime.attachStyles).not.toHaveBeenCalled();
+    card.remove();
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+  });
+
+  it('draws nothing for a load that lands while the card is detached, and draws once back', async () => {
+    await import('../src/calendar-card-pro');
+    const load = vi.mocked(Loader.loadTodos);
+    let land: (runtime: never) => void = () => {};
+    load.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+    const runtime = { leaves: undefined, attachStyles: vi.fn(), strings: () => ({}) };
+    const card = document.createElement('calendar-card-pro-dev') as Card & {
+      updateComplete: Promise<unknown>;
+      isUpdatePending: boolean;
+    };
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+    });
+    document.body.appendChild(card);
+    await card.updateComplete;
+    card.remove();
+    land(runtime as never);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(runtime.attachStyles).not.toHaveBeenCalled();
+    expect(card.isUpdatePending).toBe(false);
+    document.body.appendChild(card);
+    expect(runtime.attachStyles).toHaveBeenCalledWith(card.shadowRoot);
+    expect(card.isUpdatePending).toBe(true);
+    card.remove();
+    load.mockReset();
+    load.mockImplementation(
+      (await vi.importActual<typeof Loader>('../src/utils/todos-loader')).loadTodos,
+    );
+  });
+});

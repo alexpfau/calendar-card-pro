@@ -221,6 +221,26 @@ export const GLOSSARY_TERMS = [
     rejected: {},
   },
   {
+    name: 'notes',
+    // Home Assistant names this field Description in its own to-do dialog; the card says Notes for
+    // a to-do everywhere, as the to-do apps people use do, and keeps Description for an event's.
+    sense: "a to-do's notes, the field Home Assistant stores as its description",
+    decided: {
+      de: 'Notizen',
+      et: 'Märkmed',
+      it: 'Note',
+      ja: 'メモ',
+      ko: '메모',
+      lt: 'Pastabos',
+      lv: 'Piezīmes',
+      nb: 'Notater',
+      pl: 'Notatki',
+      sk: 'Poznámky',
+      sv: 'Anteckningar',
+    },
+    rejected: {},
+  },
+  {
     name: 'label',
     sense: 'the small text tag drawn beside an event',
     decided: {
@@ -1338,5 +1358,44 @@ export const GLOSSARY_TERMS = [
     rejected: {
       lv: ['Atjaunošan', 'Atjaunot'],
     },
+  },
+  {
+    // Decided with the to-do translations (backlog item 22): the To-dos view and page, named by the
+    // card's own word for to-dos in each language, the switcher's `viewTodos`.
+    name: 'to-dos',
+    sense: 'the To-dos view and the editor page of the same name; a to-do is one item of a list',
+    decided: {
+      de: 'Aufgaben',
+      et: 'Ülesanded',
+      it: 'Attività',
+      ja: 'ToDo',
+      ko: '할 일',
+      lt: 'Užduotys',
+      lv: 'Uzdevumi',
+      nb: 'Gjøremål',
+      pl: 'Zadania',
+      sk: 'Úlohy',
+      sv: 'Att göra',
+    },
+    rejected: {},
+  },
+  {
+    // Decided with the to-do translations: Home Assistant's own word for one of its to-do lists.
+    name: 'to-do list',
+    sense: 'one of Home Assistant’s to-do lists, which the card shows beside its calendars',
+    decided: {
+      de: 'To-do-Liste',
+      et: 'Ülesannete loend',
+      it: 'Lista di attività',
+      ja: 'ToDoリスト',
+      ko: '할 일 목록',
+      lt: 'Užduočių sąrašas',
+      lv: 'Darāmo lietu saraksts',
+      nb: 'Gjøremålsliste',
+      pl: 'Lista zadań',
+      sk: 'Zoznam úloh',
+      sv: 'Att-göra-lista',
+    },
+    rejected: {},
   },
 ];

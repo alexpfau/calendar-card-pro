@@ -8,12 +8,16 @@ import { readdirSync, readFileSync, rmSync } from 'fs';
 import { join, resolve as resolvePath, sep } from 'path';
 import ts from 'typescript';
 import {
+  BUILT_IN_CARD_LANGUAGES,
   BUILT_IN_EDITOR_LANGUAGES,
   collapseTemplateWhitespace,
   compactDayjsLocales,
   compactEditorStrings,
   EDITOR_TRANSLATION_GLOB,
+  emitCardLanguages,
   emitEditorLanguages,
+  preTextViolations,
+  sourceWhiteSpacePreRules,
 } from './scripts/compact-payloads.mjs';
 
 // Use the existing NODE_ENV variable for both purposes
@@ -26,20 +30,32 @@ const isProd = process.env.NODE_ENV === 'prod';
 const suffix = isProd ? '' : '-dev';
 const cardFile = `calendar-card-pro${suffix}.js`;
 const editorFile = `editor${suffix}.js`;
+// The third bundle, loaded only by a card with a to-do list (`src/todos/index.ts`).
+const todosFile = `todos${suffix}.js`;
 // Each editor language ships as a file of its own beside the editor, `editor-de.js` and so on
 // (`emitEditorLanguages`), and the editor builds their URLs from this prefix.
 const languagePrefix = `editor${suffix}-`;
+// Each card language but English ships as a file of its own beside the card,
+// `calendar-card-pro-de.js` and so on, holding the card's and the to-do strings
+// (`emitCardLanguages`); the card builds their URLs from this prefix.
+const cardLanguagePrefix = `calendar-card-pro${suffix}-`;
 
 /**
- * The language files this build emits, read from the translations on disk when asked.
+ * The language files this build emits, the editor's and the card's, read from the translations
+ * on disk when asked.
  *
  * @returns File names
  */
 function languageFiles() {
-  return readdirSync('src/rendering/editor/translations')
-    .filter((file) => file.endsWith('.json'))
-    .filter((file) => !BUILT_IN_EDITOR_LANGUAGES.includes(file.slice(0, -5)))
-    .map((file) => `${languagePrefix}${file.slice(0, -5).toLowerCase()}.js`);
+  const files = (dir, builtIn, prefix) =>
+    readdirSync(dir)
+      .filter((file) => file.endsWith('.json'))
+      .filter((file) => !builtIn.includes(file.slice(0, -5)))
+      .map((file) => `${prefix}${file.slice(0, -5).toLowerCase()}.js`);
+  return [
+    ...files('src/rendering/editor/translations', BUILT_IN_EDITOR_LANGUAGES, languagePrefix),
+    ...files('src/translations/languages', BUILT_IN_CARD_LANGUAGES, cardLanguagePrefix),
+  ];
 }
 
 // Get version from package.json reliably
@@ -171,26 +187,103 @@ export function stripComments(css) {
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n');
 }
 
+/** The editor's sources, whose `html` templates the editor build collapses. */
+const EDITOR_TEMPLATES = /[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/;
+/** The to-do file's sources, whose `html` templates the to-do build collapses. */
+const TODO_TEMPLATES = /[\\/]src[\\/]todos[\\/].*\.ts$/;
+
 /**
- * Collapses the indentation inside the editor's `html` and `css` templates, the way
- * `stripCssComments` strips the stylesheets: a template's static text is a string literal, so no
- * minifier touches it, and the editor's templates are indented to their nesting depth. In
- * markup, each run of whitespace that spans a line break becomes one space, which a browser
- * renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace or a
- * semicolon (see `collapseTemplateWhitespace`).
+ * Collapses the indentation inside the `html` and `css` templates of the editor's or the to-do
+ * file's sources, the way `stripCssComments` strips the stylesheets: a template's static text is a
+ * string literal, so no minifier touches it, and these templates are indented to their nesting
+ * depth. In markup, each run of whitespace that spans a line break becomes one space, which a
+ * browser renders exactly as it renders the run; in a stylesheet it goes entirely beside a brace
+ * or a semicolon (see `collapseTemplateWhitespace`).
  *
- * Editor only. The card's templates are left as written, because there whitespace beside a
- * text node is part of the list view's snapshots (AGENTS.md). Safe only while no editor
- * template renders text under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces`.
+ * Not the card's: whitespace beside a text node there is part of the list view's snapshots
+ * (AGENTS.md), so `collapseCssWhitespace` collapses its `css` templates and only the inside of
+ * its `html` templates' tags.
+ *
+ * Under `white-space: pre`, `pre-wrap`, `pre-line` or `break-spaces` a browser draws such a run as
+ * written, so the collapse would change what is drawn there. Each file is therefore checked first
+ * (`preTextViolations`), and the build fails on a line break in a template's static text inside an
+ * element a stylesheet in `src/` draws that way (`sourceWhiteSpacePreRules`), or a `<textarea>` or
+ * `<pre>`. The rules are read again at every build start; a watch rebuild re-checks every file of
+ * the scope when they changed.
+ *
+ * @param sources - The files to collapse
+ * @returns The plugin
  */
-const collapseEditorTemplateWhitespace = {
-  name: 'collapse-editor-template-whitespace',
-  transform(code, id) {
-    if (!/[\\/]src[\\/]rendering[\\/]editor[\\/].*\.ts$/.test(id)) return null;
-    const out = collapseTemplateWhitespace(code, id);
-    return out === null ? null : { code: out, map: null };
-  },
-};
+function collapseHtmlWhitespace(sources) {
+  let rules;
+  let key;
+  let changed = true;
+  return {
+    name: 'collapse-template-whitespace',
+    buildStart() {
+      rules = sourceWhiteSpacePreRules();
+      const next = JSON.stringify([[...rules.classes].sort(), [...rules.elements].sort()]);
+      changed = next !== key;
+      key = next;
+    },
+    shouldTransformCachedModule({ id }) {
+      return changed && sources.test(id) ? true : null;
+    },
+    transform(code, id) {
+      if (!sources.test(id)) return null;
+      const found = preTextViolations(code, id, rules);
+      if (found.length) {
+        throw new Error(
+          found
+            .map(
+              ({ line, column, inside }) =>
+                `${id}:${line}:${column}: a line break in a template's static text inside ` +
+                `${inside}, which is drawn under a white-space that keeps it. The build collapses ` +
+                'it to one space, which would change what is drawn: keep that text on one line, ' +
+                'or outside the element.',
+            )
+            .join('\n'),
+        );
+      }
+      const out = collapseTemplateWhitespace(code, id);
+      return out === null ? null : { code: out, map: null };
+    },
+  };
+}
+
+/**
+ * Collapses the indentation inside every other `css` template in `src/`, the card's stylesheets
+ * above all, which `collapseHtmlWhitespace` does not reach in this build, and inside the tags of
+ * every other `html` template. Their contents are string literals too, so once `stripCssComments`
+ * has taken the comments out, the indentation of what is left shipped as written: about 28 KB raw
+ * on the card's stylesheets, 2 KB gzip -9, and about 9 KB raw, 1.3 KB gzip -9, between the
+ * attributes of its tags.
+ *
+ * A stylesheet's own whitespace is not rendered: a run spanning a line break goes beside a brace
+ * or a semicolon and becomes one space anywhere else, where it may be a combinator or separate two
+ * values; a one-line run goes beside a brace or a semicolon too, and any run after a comma, except
+ * where its whitespace can still be read (`cssEdits`); and quoted strings (`content`, `grid-template-areas`) are kept as written. So a rule
+ * that renders text under `white-space: pre` is unaffected; only the text an `html` template draws
+ * is. That text is left as written, because whitespace beside a text node is part of the list
+ * view's snapshots (AGENTS.md); only a run inside a tag, between its attributes and outside
+ * quotes, becomes one space, and such a run never reaches the DOM.
+ *
+ * Invisible to `stylesheet.test.ts` and the DOM suites, which read source; the collapse itself is
+ * tested in `compact-payloads.test.ts`, and on the built card in `card-template-whitespace.test.ts`.
+ *
+ * @param htmlSources - The files this build's `collapseHtmlWhitespace` collapses whole, if any
+ * @returns The plugin
+ */
+function collapseCssWhitespace(htmlSources) {
+  return {
+    name: 'collapse-css-whitespace',
+    transform(code, id) {
+      if (!/[\\/]src[\\/].*\.ts$/.test(id) || htmlSources?.test(id)) return null;
+      const out = collapseTemplateWhitespace(code, id, { html: 'tags' });
+      return out === null ? null : { code: out, map: null };
+    },
+  };
+}
 
 /**
  * Fails when a source file holds one of `names` as a whole string literal, the form in which a
@@ -210,12 +303,25 @@ function refuseQuoted(path, names) {
 }
 
 /**
+ * The editor element's `private` members declared with `@state()`. Lit reads each by the name
+ * its decorator passes as a string, which `keyEditorStates` marks for terser so the string is
+ * renamed with the member.
+ *
+ * @param root - The sources to read
+ * @returns The names
+ */
+export function editorStateMembers(root = 'src') {
+  const element = readFileSync(join(root, 'rendering/editor/element.ts'), 'utf8');
+  return [...new Set([...element.matchAll(/@state\(\) private (_\w+)/g)].map((m) => m[1]))];
+}
+
+/**
  * The editor element's own members that terser may rename: every `private` or `protected`
- * member of `element.ts` declared without a decorator. Terser leaves property names alone by
- * default, so each of these reached the bundle in full, hundreds of times. Renaming is
- * consistent across the bundle, and nothing outside it reads them: Home Assistant uses the
- * element's public members only. A decorated member is left out, because its decorator names
- * it in a string Lit reads.
+ * member of `element.ts` declared without a decorator, and every `private` one declared with
+ * `@state()` (`editorStateMembers`). Terser leaves property names alone by default, so each of
+ * these reached the bundle in full, hundreds of times. Renaming is consistent across the bundle,
+ * and nothing outside it reads them: Home Assistant uses the element's public members only. Any
+ * other decorated member is left out, because its decorator names it in a string Lit reads.
  *
  * A name written in quotes anywhere in `src/` would be read by its string and break once
  * renamed, so the build refuses to start rather than ship that.
@@ -224,6 +330,7 @@ function refuseQuoted(path, names) {
  */
 function editorPrivateMembers() {
   const element = readFileSync('src/rendering/editor/element.ts', 'utf8');
+  const states = new Set(editorStateMembers());
   const decorated = new Set(
     [...element.matchAll(/@\w+\([^)]*\)\s*(?:(?:private|protected|public|accessor) )*(_\w+)/g)].map(
       (match) => match[1],
@@ -235,9 +342,11 @@ function editorPrivateMembers() {
         ...element.matchAll(
           /^ {2}(?:private|protected) (?:readonly )?(?:async )?(?:get |set )?(_\w+)/gm,
         ),
-      ].map((match) => match[1]),
+      ]
+        .map((match) => match[1])
+        .concat([...states]),
     ),
-  ].filter((name) => !decorated.has(name));
+  ].filter((name) => !decorated.has(name) || states.has(name));
   const renamed = new Set(names);
   (function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -250,25 +359,228 @@ function editorPrivateMembers() {
 }
 
 /**
+ * Marks the name each `@state()` decorator of the editor element passes to Lit as a property
+ * key, `/*@__KEY__*\/"_x"`, so terser renames the string with the member and Lit defines the
+ * reactive property under the name the element reads. Runs before terser. Each name must appear
+ * quoted exactly once in the chunk, as the decorator's argument, or the build fails rather than
+ * rename a member Lit or anything else still reads by its old name.
+ *
+ * @returns The plugin
+ */
+function keyEditorStates() {
+  return {
+    name: 'key-editor-states',
+    renderChunk(code) {
+      let out = code;
+      for (const name of editorStateMembers()) {
+        const quoted = out.split(`"${name}"`).length - 1;
+        const site = new RegExp(`(\\.prototype,\\s*)"${name}"`, 'g');
+        const sites = [...out.matchAll(site)].length;
+        if (quoted !== 1 || sites !== 1) {
+          this.error(
+            `${name} is quoted ${quoted} times in the editor chunk, ${sites} of them as a decorator's argument; exactly one, the decorator's, can be renamed`,
+          );
+        }
+        out = out.replace(site, `$1/*@__KEY__*/"${name}"`);
+      }
+      return { code: out, map: null };
+    },
+  };
+}
+
+/** Where the editor's sources live, which the card's renaming leaves to the editor's own. */
+const EDITOR_SOURCES = `${sep}rendering${sep}editor${sep}`;
+
+/**
+ * Every `.ts` file under a directory.
+ *
+ * @param dir - Directory to walk
+ * @returns File paths
+ */
+function typeScriptFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return typeScriptFiles(path);
+    return entry.name.endsWith('.ts') ? [path] : [];
+  });
+}
+
+/**
+ * @param node - A declaration
+ * @returns Whether it is declared `private` or `protected`
+ */
+function isHidden(node) {
+  return (ts.getModifiers(node) ?? []).some(
+    (m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword,
+  );
+}
+
+/**
+ * The card's own members terser may rename, by rule rather than by list: undecorated `private`
+ * and `protected` members outside the editor whose names start with `_`. The separate to-do
+ * build also considers plain names declared under `src/todos/`.
+ *
+ * Renaming is consistent across the bundle, so a member is safe wherever the card only ever
+ * reaches it as `this._x`. A name is therefore kept, in every class, wherever `src/` uses it in a
+ * way a rename cannot follow: declared public or with a decorator (Lit reads a decorated member
+ * by its name), declared in an interface or a type (such a shape crosses into Home Assistant, a
+ * cache or the editor), written as an object literal's key or a destructuring key, or read off
+ * anything but `this` or `super`. Plain names in the to-do build are also kept if they occur
+ * as string values, where names like `ambiguous` can have a separate meaning. Only classes
+ * without a base class contribute plain names, leaving inherited lifecycle methods alone.
+ *
+ * Home Assistant and card-mod reach the card through its public members, its DOM and its custom
+ * properties, never through a private member.
+ *
+ * A renamed name the source could still reach by its string breaks once renamed, so the build
+ * refuses to start rather than ship that: a string literal naming one (`changed.has('_x')`,
+ * `'_x' in el`, `el['_x']`), outside a type, where it is erased (`CalendarCardPro['_move']`); or a
+ * Lit property binding to one in a template (`.${'_x'}=`).
+ *
+ * @param root - The sources to read
+ * @param todos - Whether to include plain names from to-do classes
+ * @returns The names renamed, sorted, and the names declared that way but kept
+ */
+export function cardPrivateMembers(root = 'src', todos = false) {
+  const files = typeScriptFiles(root).map((path) => ({
+    path,
+    ast: ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true),
+  }));
+  const declared = new Set();
+  // Terser reserves these browser properties even when the regex asks to rename them.
+  const kept = new Set(todos ? ['finish', 'send', 'wake'] : []);
+  const keep = (name) => (todos || name.startsWith('_')) && kept.add(name);
+
+  for (const { path, ast } of files) {
+    const canDeclare = !path.includes(EDITOR_SOURCES);
+    const todoSource = todos && path.startsWith(`${join(root, 'todos')}${sep}`);
+    const candidate = (name, owner) =>
+      canDeclare &&
+      (name.startsWith('_') ||
+        (todoSource &&
+          !owner.heritageClauses?.some((h) => h.token === ts.SyntaxKind.ExtendsKeyword)));
+    (function visit(node) {
+      const named = node.name && ts.isIdentifier(node.name) ? node.name.text : undefined;
+      if (
+        named &&
+        ts.isClassLike(node.parent) &&
+        (ts.isPropertyDeclaration(node) ||
+          ts.isMethodDeclaration(node) ||
+          ts.isGetAccessorDeclaration(node) ||
+          ts.isSetAccessorDeclaration(node))
+      ) {
+        if (!isHidden(node) || (ts.getDecorators(node)?.length ?? 0) > 0) keep(named);
+        else if (candidate(named, node.parent)) declared.add(named);
+        else if (todos) keep(named);
+      } else if (named && ts.isParameter(node) && ts.isConstructorDeclaration(node.parent)) {
+        if (ts.getModifiers(node)?.length) {
+          if (!isHidden(node)) keep(named);
+          else if (candidate(named, node.parent.parent)) declared.add(named);
+          else if (todos) keep(named);
+        }
+      } else if (
+        named &&
+        (ts.isPropertySignature(node) ||
+          ts.isMethodSignature(node) ||
+          ts.isPropertyAssignment(node) ||
+          ts.isShorthandPropertyAssignment(node) ||
+          ((ts.isMethodDeclaration(node) ||
+            ts.isGetAccessorDeclaration(node) ||
+            ts.isSetAccessorDeclaration(node)) &&
+            ts.isObjectLiteralExpression(node.parent)))
+      ) {
+        keep(named);
+      } else if (
+        todos &&
+        ts.isStringLiteralLike(node) &&
+        !node.text.startsWith('_') &&
+        !ts.isLiteralTypeNode(node.parent)
+      ) {
+        keep(node.text);
+      } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        const key = node.propertyName ?? node.name;
+        if (ts.isIdentifier(key)) keep(key.text);
+      } else if (
+        ts.isPropertyAccessExpression(node) &&
+        node.expression.kind !== ts.SyntaxKind.ThisKeyword &&
+        node.expression.kind !== ts.SyntaxKind.SuperKeyword
+      ) {
+        keep(node.name.text);
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+
+  const names = [...declared].filter((name) => !kept.has(name)).sort();
+  const renamed = new Set(names);
+  for (const { path, ast } of files) {
+    (function visit(node) {
+      if (
+        ts.isStringLiteralLike(node) &&
+        renamed.has(node.text) &&
+        !ts.isLiteralTypeNode(node.parent)
+      ) {
+        throw new Error(`${path} quotes ${node.text}, which the card build renames`);
+      }
+      if (ts.isTemplateLiteralToken(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+        for (const [, name] of node.text.matchAll(/\s\.([\w$]+)\s*=/g)) {
+          if (renamed.has(name)) {
+            throw new Error(`${path} binds .${name} in a template, which the card build renames`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    })(ast);
+  }
+  return { names, kept: [...kept].filter((name) => declared.has(name)).sort() };
+}
+
+/**
+ * The card's renamed members as a pattern terser matches a property name against.
+ *
+ * @returns A pattern matching exactly `cardPrivateMembers().names`
+ */
+function cardMemberPattern(todos) {
+  const { names } = cardPrivateMembers('src', todos);
+  return new RegExp(`^(?:${names.map((name) => name.replace(/\$/g, '\\$')).join('|')})$`);
+}
+
+/**
  * Rechecks the renamed members on every build, `--watch` rebuilds included. Terser is built once
  * with the list read when the build started, so a member decorated, added or quoted since then
  * would be renamed by a stale list; the build stops and asks for a restart instead.
  *
  * @param renamed - The pattern terser was built with
+ * @param current - Reads the pattern again
+ * @param whose - Whose members, for the message
  * @returns The plugin
  */
-function keepRenamedMembers(renamed) {
+function keepRenamedMembers(renamed, current, whose) {
   return {
     name: 'keep-renamed-members',
     buildStart() {
-      if (editorPrivateMembers().source !== renamed.source) {
+      if (current().source !== renamed.source) {
         this.error(
-          'The private members of element.ts changed since this build started; restart it so terser renames the current set',
+          `The private members of ${whose} changed since this build started; restart it so terser renames the current set`,
         );
       }
     },
   };
 }
+
+/**
+ * Refuses, at the start of every dev build, a source the production build could not rename
+ * safely (`cardPrivateMembers`). A dev build renames nothing, so a member read by its string works
+ * there and breaks only in production. Check both name sets: the to-do build can keep a name
+ * that the eager card renames.
+ */
+const refuseCardMemberReads = {
+  name: 'refuse-card-member-reads',
+  buildStart() {
+    cardPrivateMembers();
+    cardPrivateMembers('src', true);
+  },
+};
 
 /**
  * The plugin chain, built fresh for each output.
@@ -278,16 +590,30 @@ function keepRenamedMembers(renamed) {
  * results that depend on which build ran first.
  *
  * @param options - Disable compaction only for the emitted equivalence test's control; `editor`
- *   adds the editor's own template whitespace collapse, terser options and member renaming
+ *   adds the editor's own `html` template whitespace collapse, terser options and member renaming,
+ *   and `todos` the to-do file's `html` template whitespace collapse. The card renames its own
+ *   members in a production build only (`cardPrivateMembers`): a dev build keeps them readable,
+ *   for debugging in Home Assistant and for the tools that read them there
  * @returns The plugins, in order
  */
-export function createBuildPlugins({ compactPayloads = true, editor = false } = {}) {
-  const renamed = editor ? editorPrivateMembers() : undefined;
+export function createBuildPlugins({ compactPayloads = true, editor = false, todos = false } = {}) {
+  const currentMembers = editor ? editorPrivateMembers : () => cardMemberPattern(todos);
+  const renamed = editor || isProd ? currentMembers() : undefined;
+  const htmlSources = editor ? EDITOR_TEMPLATES : todos ? TODO_TEMPLATES : undefined;
   return [
-    ...(editor ? [keepRenamedMembers(renamed)] : []),
+    ...(renamed
+      ? [
+          keepRenamedMembers(
+            renamed,
+            currentMembers,
+            editor ? 'element.ts' : todos ? 'the to-do classes' : "the card's classes",
+          ),
+        ]
+      : [refuseCardMemberReads]),
     ...(compactPayloads ? [compactDayjsLocales(), compactEditorStrings()] : []),
     stripCssComments,
-    ...(editor ? [collapseEditorTemplateWhitespace] : []),
+    collapseCssWhitespace(htmlSources),
+    ...(htmlSources ? [collapseHtmlWhitespace(htmlSources)] : []),
     replace({
       preventAssignment: true,
       delimiters: ['', ''],
@@ -309,6 +635,9 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
       // The editor's language files, by the same mechanism: `translations/files.ts` names the
       // dev prefix, and a mismatch is an editor that silently stays in English.
       './editor-dev-': `./${languagePrefix}`,
+      // And `todos.js`, which `src/utils/todos-loader.ts` names the same way, with the same risk:
+      // a card with lists whose to-do file 404s, and nothing else.
+      './todos-dev.js': `./${todosFile}`,
     }),
     json({ exclude: compactPayloads ? EDITOR_TRANSLATION_GLOB : undefined }),
     esbuild({
@@ -343,6 +672,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
       mainFields: ['browser', 'module', 'main'],
     }),
     commonjs(),
+    ...(editor ? [keyEditorStates()] : []),
     terser({
       // Ensure production optimizations
       compress: {
@@ -361,7 +691,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
         // The card keeps the options above exactly.
         ...(editor ? { reduce_funcs: false, inline: 1, hoist_funs: true } : {}),
       },
-      ...(editor ? { mangle: { properties: { regex: renamed } } } : {}),
+      ...(renamed ? { mangle: { properties: { regex: renamed } } } : {}),
       format: {
         // Remove comments in production
         comments: false,
@@ -390,7 +720,7 @@ export function createBuildPlugins({ compactPayloads = true, editor = false } = 
 const cleanDist = {
   name: 'clean-dist',
   buildStart() {
-    const keep = new Set([cardFile, editorFile, ...languageFiles()]);
+    const keep = new Set(distFiles());
 
     let existing;
     try {
@@ -402,6 +732,40 @@ const cleanDist = {
     for (const entry of existing) {
       if (entry.isFile() && keep.has(entry.name)) continue;
       rmSync(join('dist', entry.name), { recursive: true, force: true });
+    }
+  },
+};
+
+/**
+ * Every file this build writes into `dist/`, which `cleanDist` keeps: the card, the editor, each
+ * editor and card language and `todos.js`. A file left out would be deleted by every card-only rebuild of
+ * a watch, since the watcher rebuilds only the configuration whose inputs moved.
+ *
+ * @returns File names
+ */
+export function distFiles() {
+  return [cardFile, editorFile, ...languageFiles(), todosFile];
+}
+
+/**
+ * Refuses a `todos.js` that imports anything of the card at run time. It is handed the card's Lit
+ * and helpers as a kit (`src/todos/kit.ts`), so a second Lit, a formatter or the calendar's
+ * modules in its graph would be a second copy of code the card already runs, or one drawing with
+ * another Lit; only its own modules and its string files may be in it. Type imports leave no trace
+ * in the graph, so they are free.
+ */
+const todosGraph = {
+  name: 'todos-graph',
+  buildEnd() {
+    const allowed = [resolvePath('src/todos') + sep, resolvePath('src/translations/todos') + sep];
+    const strays = [...this.getModuleIds()].filter(
+      (id) => !id.startsWith('\0') && !allowed.some((root) => id.startsWith(root)),
+    );
+    if (strays.length > 0) {
+      this.error(
+        `todos.js imports outside src/todos/ at run time: ${strays.join(', ')}. ` +
+          'Hand it through the kit (src/todos/kit.ts) instead.',
+      );
     }
   },
 };
@@ -478,7 +842,11 @@ export default [
     input: 'src/calendar-card-pro.ts',
     output: output(cardFile),
     onwarn: failOnCycle,
-    plugins: [cleanDist, ...createBuildPlugins()],
+    plugins: [
+      cleanDist,
+      ...createBuildPlugins(),
+      emitCardLanguages({ version, prefix: cardLanguagePrefix }),
+    ],
   },
   {
     input: 'src/rendering/editor/index.ts',
@@ -488,5 +856,13 @@ export default [
       ...createBuildPlugins({ editor: true }),
       emitEditorLanguages({ version, prefix: languagePrefix }),
     ],
+  },
+  // A third build, for the same reason as the second: the card names it by a URL it computes at
+  // runtime (`src/utils/todos-loader.ts`), so no emitted file imports another.
+  {
+    input: 'src/todos/index.ts',
+    output: output(todosFile),
+    onwarn: failOnCycle,
+    plugins: [...createBuildPlugins({ todos: true }), todosGraph],
   },
 ];

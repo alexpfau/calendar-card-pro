@@ -1,0 +1,244 @@
+/**
+ * One to-do row as every to-do surface draws it (spec §6.7, §16): the ring in a 44 px check cell,
+ * then the details button over the rest; a read-only item is one button over the row, its ring
+ * thin. The To-dos view and the sidebar draw the same row, so a row reads and is pressed alike
+ * wherever it is; each passes its own presses and an id prefix of its own.
+ */
+
+import type { TemplateResult } from 'lit';
+
+import { ICON_INFO } from './icons';
+import type { ListModel, RowModel } from './model';
+import { checkoffText } from './popover';
+import type { Session } from './session';
+import { dueText } from './text';
+import type { TodoPopoverSession } from '../interaction/popover-model';
+
+/** What a row does when pressed, and where its ids start. */
+export interface RowOptions {
+  /** A press on its checkbox. */
+  readonly press: (ev: MouseEvent) => void;
+  /**
+   * A press on its details, beside the control pressed, with the click: its `detail` is 0 where
+   * the keyboard or assistive technology pressed the focused control, not a pointer.
+   */
+  readonly open: (anchor: Element, ev: MouseEvent) => void;
+  /**
+   * Its ids' prefix, so two surfaces of one card never share an id; the details button is also
+   * described by the element `<prefix>-edit` holds ("Edit item").
+   */
+  readonly prefix: string;
+  /**
+   * The list's label before the title, where rows of several lists or a list among events meet
+   * (`Session.label`); absent where one list's rows sit under its own header.
+   */
+  readonly label?: unknown;
+  /**
+   * Whether the label leads the line under the title, beside the list's name that line starts with,
+   * rather than the title (backlog item 559): in the To-dos view's and the sidebar's lists of
+   * several lists, so every title there starts on the titles' column. Among events it leads the
+   * title, as a calendar's label leads an event's.
+   */
+  readonly labelInMeta?: boolean;
+  /**
+   * Whether the row draws an (i) at its end that opens its details as its body does (backlog item
+   * 502): for a pointer that hovers, while the row is hovered or holds focus, and never in the Tab
+   * order, since the body is the same control there. The To-dos view's rows draw it.
+   */
+  readonly info?: boolean;
+  /**
+   * The keys that move the row among its list's rows (backlog item 460), named on its details
+   * button as `aria-keyshortcuts`; absent where it keeps its place.
+   */
+  readonly keys?: string;
+  /**
+   * Whether its notes show under its title, before the line under it (backlog item 720): up to
+   * eight lines, the eighth ending "…" where they run on. Read as part of its description.
+   */
+  readonly notes?: boolean;
+}
+
+/**
+ * A row.
+ *
+ * @param session - The host's session
+ * @param list - Its list
+ * @param row - The row
+ * @param meta - The line under its title, or beside it in a one-line row
+ * @param options - Its presses and ids
+ * @returns The row
+ */
+export function rowTemplate(
+  session: Session,
+  list: ListModel,
+  row: RowModel,
+  meta: TemplateResult | string,
+  options: RowOptions,
+): TemplateResult {
+  const { html, nothing } = session.kit.lit;
+  const s = session.strings();
+  const item = row.item;
+  const overdue = row.due.overdue && !row.done;
+  const intent = row.intent;
+  const busy =
+    !!row.moving || (!!item.uid && !intent && !!session.consumer.ops?.busy(row.listId, item.uid));
+  // A to-do a drop is moving here checks and opens nothing until it has landed (backlog item 606).
+  const press = row.moving ? (ev: MouseEvent) => ev.preventDefault() : options.press;
+  const open = row.moving ? () => undefined : options.open;
+  const status = checkoffText(intent, s);
+  const id = `${options.prefix}-${encodeId(row.key)}`;
+  const statusId = status ? `${id}-status` : undefined;
+  // Its due and list (spec §16), so two of one title from two lists are told apart; hidden, as the
+  // row shows them, and read only as the description the controls point at.
+  const due = item.due.kind === 'none' ? '' : dueText(item.due, row.due, session.clock(), s);
+  const about = html`<span hidden id=${`${id}-about`}
+    >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
+  >`;
+  const notes = options.notes ? (item.description?.trim() ?? '') : '';
+  const notesId = notes ? `${id}-notes` : undefined;
+  const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
+  const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
+  const classes = [
+    'todo-row',
+    row.done ? 'todo-completed' : '',
+    overdue ? 'todo-overdue' : '',
+    busy ? 'todo-busy' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  // The label joins the title's one binding rather than taking one of its own, so a row without one
+  // keeps the markup it always had.
+  const label = options.label ?? nothing;
+  const info = options.info
+    ? html`<button
+        type="button"
+        class="todo-info"
+        tabindex="-1"
+        aria-label=${s.moreOptions}
+        aria-describedby=${described}
+        title=${s.moreOptions}
+        @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
+      >
+        <svg class="todo-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d=${ICON_INFO}></path>
+        </svg>
+      </button>`
+    : nothing;
+  // The (i) joins the description's one binding, so a row without it keeps the markup it had.
+  const tail = info === nothing ? about : html`${info}${about}`;
+  const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
+  const line = meta
+    ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`
+    : nothing;
+  // The notes join the line's one binding rather than taking one of their own, so a row without
+  // them keeps the markup it always had.
+  const body = html`<span class="todo-title" dir="auto"
+      >${label === nothing || inMeta ? item.summary : html`${label}${item.summary}`}</span
+    >
+    ${notes ? html`<span class="todo-notes" id=${notesId!} dir="auto">${notes}</span>${line}` : line}
+    ${status ? html`<span class="todo-line-status" id=${statusId!}>${status}</span>` : nothing}`;
+  // The ring color is the row's, so every ring in it takes it: the check's, and the one a Columns
+  // row too narrow for its check draws before its title, which once drew in the primary color.
+  if (!row.checkable) {
+    const state = item.noStatus ? s.noStatus : row.done ? s.completed : s.open;
+    return html`<div
+      class=${`${classes} todo-read-only`}
+      data-key=${row.key}
+      aria-busy=${busy ? 'true' : nothing}
+      style="--calendar-card-todo-ring:${list.ring}"
+    >
+      <button
+        type="button"
+        class="todo-body todo-body-whole"
+        aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
+        aria-describedby=${described}
+        aria-keyshortcuts=${options.keys ?? nothing}
+        @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
+      >
+        <span class="todo-check"
+          ><span class=${row.done ? 'todo-ring thin done' : 'todo-ring thin'}></span></span
+        ><span class="todo-text">${body}</span>
+      </button>
+      ${tail}
+    </div>`;
+  }
+  return html`<div
+    class=${classes}
+    data-key=${row.key}
+    aria-busy=${busy ? 'true' : nothing}
+    style="--calendar-card-todo-ring:${list.ring}"
+  >
+    <label class="todo-check"
+      ><input
+        type="checkbox"
+        class="todo-ring"
+        .checked=${row.done}
+        aria-label=${name}
+        aria-describedby=${described}
+        aria-disabled=${row.moving || intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+        @click=${press}
+    /></label>
+    <button
+      type="button"
+      class="todo-body"
+      aria-label=${name}
+      aria-describedby=${`${options.prefix}-edit ${described}`}
+      aria-keyshortcuts=${options.keys ?? nothing}
+      @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}
+    >
+      <span class="todo-text">${body}</span>
+    </button>
+    ${tail}
+  </div>`;
+}
+
+/**
+ * A key made safe for an id, one id per key: every character but a letter, a digit or `-` is
+ * written as `_`, its code point in hex and `_`, `_` included, so no two keys share an id.
+ *
+ * @param key - The key
+ * @returns The id's part
+ */
+export function encodeId(key: string): string {
+  return key.replace(/[^a-zA-Z0-9-]/gu, (ch) => `_${ch.codePointAt(0)!.toString(16)}_`);
+}
+
+/**
+ * Whether a row's check-off is still on its way: held, sending or acknowledged.
+ *
+ * @param row - The row
+ * @returns Whether it is
+ */
+export function inFlight(row: RowModel): boolean {
+  const state = row.intent?.state;
+  return state === 'held' || state === 'sending' || state === 'acknowledged';
+}
+
+/**
+ * A popover session that tells the surface that opened it when it ends, so whatever waits for
+ * the popover to close waits no longer.
+ *
+ * @param inner - The session
+ * @param onEnd - Told once it is disposed
+ * @returns The same session
+ */
+export function whenEnded(inner: TodoPopoverSession, onEnd: () => void): TodoPopoverSession {
+  return {
+    attach: inner.attach,
+    render: inner.render,
+    get label() {
+      return inner.label;
+    },
+    get color() {
+      return inner.color;
+    },
+    get busy() {
+      return inner.busy;
+    },
+    carry: inner.carry,
+    dispose: () => {
+      inner.dispose();
+      onEnd();
+    },
+  };
+}

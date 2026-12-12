@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type * as Types from '../src/config/types';
+import * as Dates from '../src/utils/dates';
 import * as GridUtils from '../src/utils/grid';
 import { type MonthWeekLayout, isMonthBar, layoutMonthWeek } from '../src/utils/month-layout';
 
@@ -62,9 +63,7 @@ function row(
       const start = segment.start.dateTime
         ? new Date(segment.start.dateTime)
         : new Date(`${segment.start.date}T00:00:00`);
-      const column = STARTS.findIndex(
-        (day) => day.getTime() === GridUtils.startOfDay(start).getTime(),
-      );
+      const column = STARTS.findIndex((day) => day.getTime() === Dates.startOfDay(start).getTime());
       days[column].push(banners.has(event) ? { ...segment, _gridBanner: true } : segment);
     }
   }

@@ -24,12 +24,21 @@
  */
 
 import * as Buttons from './buttons';
+import * as Chips from './chips';
 import * as Colors from './colors';
 import * as Entities from './entities';
-import { type FieldId, type IndexedField, buttonFieldIndex, entityFieldIndex } from './field-index';
-import { type GateData, needsText } from './gates';
+import {
+  type FieldId,
+  type IndexedField,
+  buildFieldIndex,
+  buttonFieldIndex,
+  entityFieldIndex,
+  schemaCtx,
+  todoListFieldIndex,
+} from './field-index';
+import { CALENDAR_GATE, type GateData, HAS_CALENDAR, needsText } from './gates';
 import * as EditorLocalize from './localize';
-import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './pages';
+import { CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK, TODO_LIST_GROUPS, TODO_LIST_PAGE } from './pages';
 import {
   type Appearance,
   ENTRY_GROUPS,
@@ -37,7 +46,9 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  TODO_PAGES,
   isBorrowed,
+  isUnscopedPage,
   keepsNoLayoutCopy,
 } from './pages';
 import type { SchemaCtx } from './panels';
@@ -45,7 +56,9 @@ import * as Plan from './plan';
 import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
-import { type Describe, wordValue } from './summary';
+import { type Describe, SUMMARY_SEPARATOR, wordValue } from './summary';
+import * as TodoList from './todo-list';
+import { todoOnly, todoSetupOf, todosApply, todosMixed } from './todos';
 import { universeIndex } from './universe';
 import { WORD_LIST_FIELDS, fromPattern } from './word-lists';
 import { type EditorWorkspace, storedPath } from './workspace';
@@ -69,17 +82,24 @@ export type SearchTarget =
   | { readonly kind: 'field'; readonly id: FieldId; readonly page?: PageId }
   | { readonly kind: 'entry-field'; readonly id: FieldId; readonly key: number }
   | { readonly kind: 'button-field'; readonly id: FieldId; readonly key: number }
+  /** A field of one to-do list, by the list's key. */
+  | { readonly kind: 'todo-list-field'; readonly id: FieldId; readonly key: number }
   | { readonly kind: 'page'; readonly page: PageId }
   | { readonly kind: 'ha-tab'; readonly tab: HaTab }
   /** Split This Calendar, at the top of an entry's Which Events. */
   | { readonly kind: 'split'; readonly key: number }
   /** A block of the overview's own: the calendar list, where calendars are also reordered. */
-  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' };
+  | { readonly kind: 'overview'; readonly block: 'calendars' | 'starting_layout' }
+  /** A to-do list's page, by its key (spec §18.8). */
+  | { readonly kind: 'todo-list'; readonly key: number };
 
 /** A result that opens a field. */
 export type FieldTarget = Extract<
   SearchTarget,
-  { kind: 'field' } | { kind: 'entry-field' } | { kind: 'button-field' }
+  | { kind: 'field' }
+  | { kind: 'entry-field' }
+  | { kind: 'button-field' }
+  | { kind: 'todo-list-field' }
 >;
 
 /** Where a field stands here, which its row's tag and what choosing it does follow. */
@@ -170,6 +190,12 @@ export interface SearchCtx extends SchemaCtx {
    */
   readonly entryWorkspace?: EditorWorkspace;
   readonly buttons: ReadonlyArray<SearchOwner>;
+  /** Each to-do list the card draws, with its key and its place in `todo_lists`. */
+  readonly lists?: ReadonlyArray<{
+    readonly entry: unknown;
+    readonly key: number;
+    readonly index: number;
+  }>;
   /** The editor's strings, by literal key. */
   readonly t: (key: string) => string;
   readonly describe?: Describe;
@@ -333,16 +359,7 @@ function fieldTexts(
       EditorLocalize.computeLabel('en-gb', node, labelPath),
       language === 'en-gb' ? 'label' : 'alias',
     ],
-    [
-      EditorLocalize.computeHelper(
-        language,
-        ctx.view,
-        node,
-        labelPath,
-        ctx.workspace !== undefined,
-      ),
-      'helper',
-    ],
+    [EditorLocalize.computeHelper(language, ctx.view, node, labelPath), 'helper'],
     [EditorLocalize.computeAliases(language, node, labelPath), 'alias'],
   );
   // Month's marks find what they mark, as they read under it: "day panel", "wide month".
@@ -401,6 +418,20 @@ function folded(texts: Texts): SearchEntry['text'] {
  * @returns The words, or `undefined` to show none
  */
 function valueWords(field: IndexedField, value: unknown, ctx: SearchCtx): string | undefined {
+  if (Chips.isSwitcherLayoutsField(field.id)) {
+    const { config } = ctx.plan;
+    const setup = todoSetupOf(config, ctx.plan.raw);
+    if (setup.kind === 'mixed') {
+      const state =
+        field.id === Chips.FULL_SIZE_LAYOUTS_FIELD
+          ? Chips.fullSizeSwitcher(config, setup)
+          : Chips.cardSwitcher(config, setup);
+      return Chips.entryChips(state)
+        .filter((chip) => chip.pressed)
+        .map((chip) => ctx.t(`view.option.${chip.entry}.label`))
+        .join(SUMMARY_SEPARATOR);
+    }
+  }
   // A word list reads as its terms, as its control shows them, while its pattern reads as terms.
   if (WORD_LIST_FIELDS.has(field.id) && typeof value === 'string' && value !== '') {
     const terms = fromPattern(value);
@@ -543,6 +574,33 @@ function sharedData(ctx: SearchCtx): Readonly<Record<string, unknown>> {
     sharedForms.set(ctx, data);
   }
   return data;
+}
+
+/**
+ * A search context in Layout Defaults' scope, for the settings a page no layout owns draws from
+ * there: Card Height on Card & Header, on a card of lists alone.
+ *
+ * @param ctx - The search's own context
+ * @param page - The page the settings are drawn on
+ * @returns The context, its fields, form data and plan Layout Defaults'
+ */
+function sharedScope(ctx: SearchCtx, page: PageId): SearchCtx {
+  const scope = schemaCtx(ctx.plan.config as Types.Config, 'shared', ctx.language);
+  const present = buildFieldIndex(scope);
+  return {
+    ...ctx,
+    ...scope,
+    present: present.fields,
+    // Read off the card's own configuration, not the one projected for the search's layout.
+    data: Routing.workspaceFormData(ctx.plan.config as Types.Config, 'shared', ctx.plan.pending),
+    plan: {
+      ...ctx.plan,
+      workspace: 'shared',
+      present,
+      universe: universeIndex('en', 'shared'),
+      page,
+    },
+  };
 }
 
 /** A card field placed by the registry, where it is placed. */
@@ -812,7 +870,7 @@ export const HA_TAB_KEYS = ['search.ha_tab.layout', 'search.ha_tab.visibility'] 
  */
 function haTabRows(ctx: SearchCtx): SearchEntry[] {
   const { t, language } = ctx;
-  const { lookup } = EditorLocalize;
+  const lookup = EditorLocalize.lookup;
   const tabs: ReadonlyArray<readonly [HaTab, string, string, Texts]> = [
     [
       'layout',
@@ -988,7 +1046,8 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 
 /**
  * The overview's Starting Layout: found by its label, its words from before it had that name, and
- * its layouts, with the layout the card opens in as its value.
+ * its layouts, with the layout the card opens in as its value. On a card with lists alone it
+ * waits on a calendar, as the overview's withheld block says, and a pick opens the Calendars block.
  *
  * @param ctx - The index's context
  * @returns Its row
@@ -996,15 +1055,30 @@ function calendarsRow(ctx: SearchCtx): SearchEntry {
 function startingLayoutRow(ctx: SearchCtx): SearchEntry {
   const key = STARTING_LAYOUT_BLOCK.titleKey;
   const label = ctx.t(key);
-  const views = ViewConfig.VIEWS;
-  const shown = views.find((view) => view === ctx.config.view) ?? 'list';
+  // To-dos is one of the starts on a card with to-do lists and a calendar, read with its YAML
+  // (spec §18.1); a card without lists reads `view: todos` as List, as it always did.
+  const todos = todosMixed(ctx.config);
+  const views: ReadonlyArray<Types.SwitcherEntry> = todos
+    ? [...ViewConfig.VIEWS, 'todos']
+    : ViewConfig.VIEWS;
+  // Else the layout the overview checks, `view: todos` read as the card reads it.
+  const shown =
+    todos && todoSetupOf(ctx.plan.config as Types.Config, ctx.plan.raw).startsOnTodos
+      ? 'todos'
+      : Routing.startingView(ctx.config);
+  const waits = todoOnly(ctx.config);
+  const data: GateData = { card: ctx.data };
   return {
     target: { kind: 'overview', block: 'starting_layout' },
     label,
     yamlPath: 'view',
     crumbs: [ctx.t('search.overview')],
     value: ctx.t(`view.option.${shown}.label`),
-    status: { kind: 'live' },
+    status: waits ? { kind: 'gated', by: HAS_CALENDAR.field } : { kind: 'live' },
+    ...(waits && {
+      tag: Plan.needsTag(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)),
+      needs: needsText(CALENDAR_GATE, data, ctx.language, labelNamer(ctx)) ?? '',
+    }),
     tier: 0,
     essential: true,
     text: folded([
@@ -1057,20 +1131,35 @@ function buttonRows(
 export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
   const rows: SearchEntry[] = [];
   const seen = new Set<FieldId>();
-  const take = (place: Placed): void => {
+  const take = (place: Placed, within: SearchCtx = ctx): void => {
     if (seen.has(place.id)) return;
     seen.add(place.id);
-    if (absorbingSpec(place.id, ctx)?.value === place.id) return;
-    const row = cardRow(place, ctx);
+    if (absorbingSpec(place.id, within)?.value === place.id) return;
+    const row = cardRow(place, within);
     if (row) rows.push(row);
   };
+  let shared: SearchCtx | undefined;
   rows.push(calendarsRow(ctx), startingLayoutRow(ctx));
+  const lists = todosApply(ctx.config);
+  const listsAlone = todoOnly(ctx.config);
   for (const page of PAGES) {
+    // The To-dos page and its settings are a card with lists' alone (spec §21).
+    if (TODO_PAGES.has(page.id) && !lists) continue;
+    // A card with lists alone has no layout, so no layout's topic, whose values it never reads
+    // (spec §18.1, backlog item 608); Card Height is found on Card & Header, as below.
+    if (listsAlone && !isUnscopedPage(page.id)) continue;
     rows.push(pageRow(page, ctx));
     for (const heading of page.headings) {
-      // A copy or a reference is found once, where its home is.
+      // A copy or a reference is found once, where its home is. But on a card of lists alone,
+      // Card Height is found where that card draws it, on Card & Header in Layout Defaults'
+      // scope, which comes before its home on Size & Spacing: a layout's page, which that card
+      // does not reach and whose value it does not read.
       for (const [id, appearance] of heading.fields) {
         if (!isBorrowed(appearance)) take({ id, appearance, page, heading });
+        else if (appearance === 'copy' && Plan.atTodoOnlyCopy(id, ctx.plan.config)) {
+          const home = Plan.appearanceOf(id) ?? 'add';
+          take({ id, appearance: home, page, heading }, (shared ??= sharedScope(ctx, page.id)));
+        }
       }
       if (!heading.extras?.includes('own-buttons')) continue;
       for (const button of ctx.buttons) {
@@ -1085,7 +1174,105 @@ export function buildSearchIndex(ctx: SearchCtx): ReadonlyArray<SearchEntry> {
     }
   }
   for (const owner of ctx.entries) rows.push(...entryRows(owner, ctx), splitRow(owner, ctx));
+  // A list's page, found by its name, on a card with lists alone (spec §18.8, §21).
+  if (lists) {
+    for (const owner of ctx.lists ?? [])
+      rows.push(listPageRow(owner, ctx), ...listFieldRows(owner, ctx));
+  }
   rows.push(...haTabRows(ctx));
+  return rows;
+}
+
+/**
+ * A to-do list's page: found by the list's name and id, and by the words a list's page is called
+ * by ("shopping list, groceries"), under To-do Lists.
+ *
+ * @param owner - The list's entry and its key
+ * @param owner.entry - The entry as written
+ * @param owner.key - Its key
+ * @param ctx - The index's context
+ * @returns Its row
+ */
+function listPageRow(
+  owner: { readonly entry: unknown; readonly key: number },
+  ctx: SearchCtx,
+): SearchEntry {
+  const name = TodoList.listName(owner.entry, ctx.hass);
+  const lookup = EditorLocalize.lookup;
+  const key = TODO_LIST_PAGE.titleKey;
+  return {
+    target: { kind: 'todo-list', key: owner.key },
+    label: name,
+    yamlPath: 'todo_lists',
+    crumbs: [ctx.t('todo_lists.title')],
+    status: { kind: 'info' },
+    tier: 1,
+    essential: true,
+    text: folded([
+      [name, 'label'],
+      [String(TodoList.entityOf(owner.entry) ?? ''), 'key'],
+      [ctx.t(key), 'heading'],
+      [lookup('en', key), 'heading'],
+      [lookup(ctx.language, `${key}.aliases`), 'alias'],
+      [lookup('en', `${key}.aliases`), 'alias'],
+    ]),
+  };
+}
+
+/**
+ * Rows for each setting of one to-do list, in its page's order: what its page draws, and what the
+ * card withholds from it (`Plan.todoListGate`), found by its own text and the list's name. A
+ * withheld one is gated, or stored but not in use, and opens where what it waits on is.
+ *
+ * @param owner - The list's entry, its key and its place in `todo_lists`
+ * @param owner.entry - The entry as written
+ * @param owner.key - Its key
+ * @param owner.index - Its place in `todo_lists`
+ * @param ctx - The index's context
+ * @returns Its rows
+ */
+function listFieldRows(
+  owner: { readonly entry: unknown; readonly key: number; readonly index: number },
+  ctx: SearchCtx,
+): SearchEntry[] {
+  const config = ctx.plan.config as Types.Config;
+  const name = TodoList.listName(owner.entry, ctx.hass);
+  const data = TodoList.listFormData(owner.entry, config);
+  const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
+  const gateData: GateData = { card: ctx.data };
+  const rows: SearchEntry[] = [];
+  for (const heading of TODO_LIST_GROUPS) {
+    for (const [id, appearance] of heading.fields) {
+      const field = present.get(id);
+      if (field === undefined) continue;
+      const withheld = Plan.todoListGate(id, config);
+      const stored = withheld !== undefined && Plan.listStoresWithheld(id, owner.entry);
+      const status: ResultStatus =
+        withheld === undefined
+          ? { kind: 'live' }
+          : { kind: stored ? 'inactive' : 'gated', by: withheld.unmet.field };
+      rows.push({
+        target: { kind: 'todo-list-field', id, key: owner.key },
+        label: EditorLocalize.computeLabel(ctx.language, field.node, field.labelPath),
+        yamlPath: `todo_lists[${owner.index}].${keyOf(field.node.name, field.configKeys)}`,
+        crumbs: [ctx.t('todo_lists.title'), name],
+        value: valueWords(field, Routing.atPath(data, field.dataPath, field.node.name), ctx),
+        ...(withheld !== undefined && {
+          tag: stored
+            ? interpolate(ctx.t('search.not_in_use'), {
+                needs: needsText(withheld.gate, gateData, ctx.language, labelNamer(ctx)) ?? '',
+              })
+            : Plan.needsTag(withheld.gate, gateData, ctx.language, labelNamer(ctx)),
+          needs: needsText(withheld.gate, gateData, ctx.language, labelNamer(ctx)) ?? '',
+        }),
+        status,
+        tier: 1,
+        essential: Plan.keepsControl(appearance),
+        stored,
+        text: folded([...fieldTexts(field, ctx, 'entry'), [name, 'heading']]),
+      });
+    }
+  }
   return rows;
 }
 

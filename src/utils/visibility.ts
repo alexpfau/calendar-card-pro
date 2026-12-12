@@ -1396,16 +1396,31 @@ export function unjudgedConditions(conditions: ReadonlyArray<unknown>): string[]
 /** An entry under `entities`, as far as its visibility goes. */
 type Entry = string | { entity: string; visibility?: ReadonlyArray<unknown> };
 
+/** A to-do list under `todo_lists`, as far as its visibility goes (backlog item 671). */
+export interface ListEntry {
+  readonly entity: string;
+  /** Its own conditions, which replace its calendar's where it has any. */
+  readonly visibility?: ReadonlyArray<unknown>;
+  /** The calendar it follows (`link_calendar`), whose conditions it takes where it has none. */
+  readonly link_calendar?: string;
+}
+
 /** What the entries' conditions decide at one moment. */
 export interface EntryVerdicts {
   /** Keys (`entryKey`) of the entries hidden now. */
   readonly hidden: ReadonlySet<string>;
   /** Calendars every entry of which is hidden now: as though they were not on the card. */
   readonly calendars: ReadonlySet<string>;
+  /** Lists hidden now, by their own conditions or their calendar's: as though not on the card. */
+  readonly lists: ReadonlySet<string>;
 }
 
 /** Nothing hidden: no conditions, or a card being edited, which shows every entry. */
-export const NO_VERDICTS: EntryVerdicts = { hidden: new Set(), calendars: new Set() };
+export const NO_VERDICTS: EntryVerdicts = {
+  hidden: new Set(),
+  calendars: new Set(),
+  lists: new Set(),
+};
 
 /**
  * Names an entry by its calendar and what its conditions say, never by the object holding them.
@@ -1424,15 +1439,19 @@ export function entryKey(entityId: string, conditions: ReadonlyArray<unknown>): 
 }
 
 /**
- * Judges every entry of a card at one moment.
+ * Judges every entry of a card at one moment, and its to-do lists: a list with conditions of its
+ * own by those, a condition naming no entity reading the list; one without, by the calendar it
+ * follows, hidden where every entry of that calendar is (backlog item 671).
  *
  * @param entities - The card's normalized entries
  * @param context - What the conditions are judged against, without an entity
- * @returns The entries hidden, and the calendars all of whose entries are
+ * @param lists - The card's lists
+ * @returns The entries hidden, the calendars all of whose entries are, and the lists hidden
  */
 export function judgeEntries(
   entities: ReadonlyArray<Entry>,
   context: Omit<VisibilityContext, 'entityId'>,
+  lists: ReadonlyArray<ListEntry> = [],
 ): EntryVerdicts {
   const hidden = new Set<string>();
   const shownCalendars = new Set<string>();
@@ -1453,7 +1472,16 @@ export function judgeEntries(
   }
   for (const id of shownCalendars) calendars.delete(id);
 
-  return hidden.size === 0 ? NO_VERDICTS : { hidden, calendars };
+  const gone = new Set<string>();
+  for (const list of lists) {
+    const own = list.visibility;
+    const hides = own
+      ? !visibilityPasses(own, { ...context, entityId: list.entity })
+      : list.link_calendar !== undefined && calendars.has(list.link_calendar);
+    if (hides) gone.add(list.entity);
+  }
+
+  return hidden.size === 0 && gone.size === 0 ? NO_VERDICTS : { hidden, calendars, lists: gone };
 }
 
 /**
@@ -1466,7 +1494,9 @@ export function judgeEntries(
  */
 export function sameVerdicts(a: EntryVerdicts, b: EntryVerdicts): boolean {
   if (a === b) return true;
-  return sameSet(a.hidden, b.hidden) && sameSet(a.calendars, b.calendars);
+  return (
+    sameSet(a.hidden, b.hidden) && sameSet(a.calendars, b.calendars) && sameSet(a.lists, b.lists)
+  );
 }
 
 function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {

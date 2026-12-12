@@ -24,6 +24,7 @@ const SNAPSHOT_FIELDS: Readonly<Record<keyof Snapshot, string>> = {
   migration: '_migration',
   entryKeys: '_entryKeys',
   buttonKeys: '_buttonKeys',
+  todoListKeys: '_todoListKeys',
 };
 
 /** Every other field, by why Undo leaves it. */
@@ -43,6 +44,11 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_entryNotice',
     '_openStrip',
     '_adding',
+    // Add To-do List, while open.
+    '_addingList',
+    // What `todo_lists` held while this session saw the card without a list, which the last list's
+    // removal puts back: the session's memory, which a configuration Undo restores refreshes.
+    '_listsBefore',
     '_calendarQuery',
     // The keyboard grab, and the click a Space or a drag also makes, which nothing writes.
     '_grab',
@@ -99,9 +105,12 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Calendar Filter's form last named this session, for its chip pressed on again, the card's
     // and the full-size card's: what pressing on writes, not what is stored.
     '_legendForms',
+    // Each list's Belongs To choice with nothing written for it yet, which its page forgets when
+    // left: what its page draws, not what is stored, so Undo leaves it and reads the YAML first.
+    '_laneModes',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
-  counters: ['_nextEntryKey', '_nextButtonKey', '_reads'],
+  counters: ['_nextEntryKey', '_nextButtonKey', '_nextTodoListKey', '_reads'],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
     '_emittedConditions',
@@ -110,6 +119,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_drawnLanguage',
     '_awaitedLanguage',
     '_kept',
+    '_keptOwnerKeys',
     '_drawn',
     '_drawnConditions',
     '_warmKey',
@@ -132,8 +142,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_bareUpdatePending',
     '_registryWanted',
     '_resultStatus',
-    // The card picker's calendar, read from Home Assistant as the configuration arrived.
-    '_pickerCalendar',
     // The editor's own width, which draws its narrow layout, and the observer reading it.
     '_narrow',
     '_widthObserver',
@@ -148,6 +156,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_heldModes',
     '_formDataFor',
     '_mintEntryKey',
+    '_mintButtonKey',
+    '_mintTodoListKey',
     '_localizeValue',
     '_back',
     '_returnBack',
@@ -172,6 +182,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_registryChanged',
     '_cancelAdd',
     '_addCalendarChosen',
+    '_cancelAddList',
+    '_addTodoListChosen',
     '_shareUpgraded',
   ],
 };

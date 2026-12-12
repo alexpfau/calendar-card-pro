@@ -8,7 +8,7 @@ import * as Types from '../../../config/types';
 import * as ViewConfig from '../../../config/view';
 import { intlLocales } from '../../../translations/intl-locales';
 import * as Helpers from '../../../utils/helpers';
-import { VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
+import { TODOS_PICTOGRAM, VIEW_PICTOGRAM_VIEWBOX, pictogramMarkup } from '../../view-pictograms';
 import type { HaFormSchema, SelectOption } from '../ha-form';
 import { humanize, lookup } from '../localize';
 import type { FitSummaryRow, PanelExtra, SchemaCtx, WidthTableRow } from '../panels';
@@ -24,9 +24,9 @@ import { viewForWorkspace } from '../workspace';
  * @param view - The view to draw
  * @returns Standalone SVG markup
  */
-function viewArtwork(view: Types.EffectiveView): string {
+function viewArtwork(view: Types.SwitcherEntry): string {
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_PICTOGRAM_VIEWBOX}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view === 'todos' ? TODOS_PICTOGRAM.viewBox : VIEW_PICTOGRAM_VIEWBOX}">` +
     `<g fill="#8b8b8b">${pictogramMarkup(view)}</g></svg>`
   );
 }
@@ -39,10 +39,14 @@ function svgDataUri(svg: string): string {
  * Builds the options for the view selector.
  *
  * @param language - Effective language code
- * @returns One boxed option per implemented view
+ * @param todos - Whether the card has to-do lists and a calendar, so it can start on To-dos
+ * @returns One boxed option per implemented view, and To-dos last where the card offers it
  */
-function viewOptions(language: string): SelectOption[] {
-  return ViewConfig.VIEWS.map((view) => ({
+function viewOptions(language: string, todos: boolean): SelectOption[] {
+  const entries: ReadonlyArray<Types.SwitcherEntry> = todos
+    ? [...ViewConfig.VIEWS, 'todos']
+    : ViewConfig.VIEWS;
+  return entries.map((view) => ({
     value: view,
     label: lookup(language, `view.option.${view}.label`) ?? humanize(view),
     description: lookup(language, `view.option.${view}.description`),
@@ -51,23 +55,28 @@ function viewOptions(language: string): SelectOption[] {
 }
 
 /**
- * Builds the card's displayed-view selector, rendered above the editor panels.
+ * Builds the card's displayed-view selector, rendered above the editor panels. On a card with
+ * to-do lists and a calendar it offers To-dos after the layouts, a sibling of them rather than a
+ * layout: its row opens the To-dos page (spec §18.1).
  *
  * @param language - Editor language
+ * @param todos - Whether the card has to-do lists and a calendar
  * @returns The existing illustrated view selector
  */
-export function buildDisplayViewSchema(language: string): HaFormSchema[] {
-  return [{ name: 'view', selector: { select: { mode: 'box', options: viewOptions(language) } } }];
+export function buildDisplayViewSchema(language: string, todos = false): HaFormSchema[] {
+  return [
+    { name: 'view', selector: { select: { mode: 'box', options: viewOptions(language, todos) } } },
+  ];
 }
 
-/** When Too Narrow's choices, in the order they read: the default first, Custom last. */
-export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp', 'custom'] as const;
+/** When Too Narrow's choices, in the order they read: the default first. */
+export const NARROW_FIT_CHOICES = ['fewer', 'list', 'cramp'] as const;
 
 /**
  * How a side-by-side layout fits a narrow card: When Too Narrow, one choice over the two options
  * below it (`Synthetic.SYNTHETIC_FIELDS.narrow_fit`), and Minimum Day Width, how narrow a day may
- * get. Down To, the fewest days, is built while the choice sheds days or is Custom; Below That,
- * what happens past them, only while it is Custom. The choice is a top-level field, since the
+ * get. Down To, the fewest days, is built while the choice sheds days or scrolls them sideways.
+ * The choice is a top-level field, since the
  * editor routes a synthetic field from there into the block of the layout being edited; the rest
  * are stored in that block.
  *
@@ -100,26 +109,18 @@ function densityFields(
       selector: { number: { min: 1, step: 1, mode: 'box', unit_of_measurement: 'px' } },
     },
   ];
-  // Down To stops a day short of the day count: shedding to every day sheds none, which is what
-  // Show a List and Keep the Days, Narrower write, so reaching it would switch the choice under
-  // the field being edited. A one-day layout has nothing to shed.
+  // Under Show Fewer Days, Down To stops a day short of the day count: shedding to every day
+  // sheds none, which is what Show a List writes, so reaching it would switch the choice under the
+  // field being edited. Scrolling sideways keeps its choice at any floor, every day included. A
+  // one-day layout has nothing to shed.
   const days = Math.floor(daysToShow);
-  if ((fit === 'fewer' || fit === 'custom') && days > 1) {
+  if ((fit === 'fewer' || fit === 'cramp') && days > 1) {
     block.push({
       name: 'min_days_to_show',
-      selector: { number: { min: 1, max: days - 1, step: 1 } },
+      selector: { number: { min: 1, max: fit === 'cramp' ? days : days - 1, step: 1 } },
     });
   }
-  if (fit === 'custom') {
-    block.push(
-      select(language, 'min_days_fallback', ['list', 'cramp'], `${blockKey}.min_days_fallback`),
-    );
-  }
-  // A one-day layout has nothing to shed to, so no Custom, unless it already reads so.
-  const choices = NARROW_FIT_CHOICES.filter(
-    (choice) => choice !== 'custom' || daysToShow > 1 || fit === 'custom',
-  );
-  return [select(language, 'narrow_fit', choices), blockScope(blockKey, block)];
+  return [select(language, 'narrow_fit', [...NARROW_FIT_CHOICES]), blockScope(blockKey, block)];
 }
 
 /**

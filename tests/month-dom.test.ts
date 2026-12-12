@@ -112,10 +112,10 @@ const BASE = {
   time_24h: true,
 };
 
-async function mount(config: Record<string, unknown> = {}): Promise<CardUnderTest> {
+async function mount(config: Record<string, unknown> = {}, home = hass()): Promise<CardUnderTest> {
   const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
   card.setConfig({ ...BASE, ...config });
-  card.hass = hass();
+  card.hass = home;
   document.body.appendChild(card);
   await card.updateEvents(true);
   await card.updateComplete;
@@ -330,6 +330,29 @@ describe('the month grid', () => {
     expect(text(first.querySelector('.month-date-month'))).toBe('. Dez.');
   });
 
+  it.each([
+    { language: 'en', dashboard: 'he', dir: 'ltr' },
+    { language: 'he', dashboard: 'en', dir: 'rtl' },
+    { language: 'en', dashboard: 'en', dir: null },
+  ])(
+    'keeps a $language first-of-month date in reading order on a $dashboard dashboard',
+    async ({ language, dashboard, dir }) => {
+      const card = await mount(
+        { language },
+        {
+          ...hass(),
+          language: dashboard,
+          translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
+        },
+      );
+      const first = dateOf(cell(card, 5, 1));
+      expect(first.querySelector('.month-date-month')).not.toBeNull();
+      expect(first.getAttribute('dir')).toBe(dir);
+      expect(first.style.justifyContent).toBe(dir ? 'flex-start' : '');
+      expect(dateOf(cell(card, 5, 2)).getAttribute('dir')).toBeNull();
+    },
+  );
+
   it('dims the days of the months either side of the one the header names', async () => {
     const card = await mount();
     const other = [...month(card).querySelectorAll<HTMLElement>('.month-day.other-month')].map(
@@ -407,6 +430,18 @@ describe('events in the cells', () => {
     expect(pill.classList.contains('continues-after')).toBe(false);
   });
 
+  it('leads a bar’s title with its calendar’s label, as a line’s (backlog item 486)', async () => {
+    const card = await mount({ entities: [{ entity: 'calendar.anna', label: '🧳' }] });
+    const pill = [...month(card).querySelectorAll<HTMLElement>('.month-bar')].find((bar) =>
+      text(bar).endsWith('Holiday'),
+    )!;
+    const title = pill.querySelector('.grid-banner-title')!;
+    expect(title.firstElementChild?.className).toBe('grid-banner-label');
+    expect(text(title)).toBe('🧳 Holiday');
+    const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
+    expect(text(line.querySelector('.month-line-label'))).toBe('🧳');
+  });
+
   it('draws a timed event as a line: accent bar, title and start time', async () => {
     const card = await mount();
     const [line] = linesIn(month(card).querySelectorAll('.month-week')[2], '4');
@@ -415,6 +450,42 @@ describe('events in the cells', () => {
     expect(text(line.querySelector('.month-line-time'))).toBe('14:00');
     expect(line.style.gridRow).toBe('2');
     expect(line.classList.contains('past-event')).toBe(true);
+  });
+
+  it('marks a past line on a tinted day, and one whose time takes the card’s own color (RV3 20)', async () => {
+    const lateShow = (card: CardUnderTest) =>
+      [
+        ...month(card)
+          .querySelectorAll('.month-week')[2]
+          .querySelectorAll<HTMLElement>('.month-line'),
+      ]
+        .filter((line) => text(line.querySelector('.month-line-title')) === 'Late show')
+        .map((line) => [line.style.gridColumn, line.classList.contains('on-tint')]);
+    // Friday's line is on a plain day, Saturday's on the weekend's default tint.
+    const card = await mount();
+    expect(lateShow(card)).toEqual([
+      ['5', false],
+      ['6', true],
+    ]);
+    // A line still to come is not marked, so the class means only what it changes.
+    expect(month(card).querySelectorAll('.month-line.on-tint:not(.past-event)')).toHaveLength(0);
+    expect(month(card).querySelectorAll('.month-line.own-time-color')).toHaveLength(0);
+    // No weekend tint, no mark.
+    card.remove();
+    const plain = await mount({ month: { weekend_background_color: 'transparent' } });
+    expect(lateShow(plain)).toEqual([
+      ['5', false],
+      ['6', false],
+    ]);
+    plain.remove();
+    // A time in the card's own color fades as its title does: marked on each past line alone.
+    const colored = await mount({ time_color: '#ff0000' });
+    const marked = [...month(colored).querySelectorAll('.month-line.own-time-color')];
+    expect(marked.length).toBeGreaterThan(0);
+    expect(marked.every((line) => line.classList.contains('past-event'))).toBe(true);
+    expect(
+      month(colored).querySelectorAll('.month-line.past-event:not(.own-time-color)'),
+    ).toHaveLength(0);
   });
 
   it('gives an overnight event a line on each day, the later one reading until its end', async () => {

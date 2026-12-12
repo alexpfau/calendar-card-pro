@@ -30,8 +30,10 @@
  */
 
 import { mdiChevronDown } from '@mdi/js';
-import { TemplateResult, html, nothing } from 'lit';
+import { TemplateResult, html, nothing, render } from 'lit';
+import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
@@ -41,18 +43,21 @@ import * as Presentation from './presentation';
 import * as PrivateLock from './private-lock';
 import { generateCustomPropertiesObject } from './styles';
 import * as TextScale from './text-scale';
+import { type TodoNarrowMark, todoLeaves } from './todo-seam';
 import { stopCardGesture } from './toolbar';
 import { DEFAULT_CONFIG, asksForToolbar } from '../config/config';
 import * as Constants from '../config/constants';
+import { DAY_AXIS_EVENT_SIZE, dayRowsClasses, eventSizeLength } from '../config/day-line';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, intlSpeaks, utcCalendarDay } from '../translations/intl-locales';
+import { languageDirection } from '../translations/language-codes';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
+import * as Dates from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
-import * as Grid from '../utils/grid';
 import * as Helpers from '../utils/helpers';
 import * as MonthDay from '../utils/month-day';
 import * as MonthLayout from '../utils/month-layout';
@@ -114,11 +119,19 @@ export function monthLinesOf(
   config: Types.Config,
   scaleLines?: MonthScaleLines,
 ): (event: Types.CalendarEventData) => number {
-  return (event) => {
-    const scale = TextScale.textScaleOf(event, config);
-    if (scale <= 1) return 1;
-    return scaleLines?.get(scale) ?? Math.ceil(scale - 0.01);
-  };
+  const linesAt = monthLinesAt(scaleLines);
+  return (event) => linesAt(TextScale.textScaleOf(event, config));
+}
+
+/**
+ * How many lines a month's line set at a scale takes, as {@link monthLinesOf} counts an event's: a
+ * list's to-dos, at their linked calendar's scale, take what its events take (backlog item 680).
+ *
+ * @param scaleLines - The lines each scale takes, as measured
+ * @returns Each scale's lines
+ */
+export function monthLinesAt(scaleLines?: MonthScaleLines): (scale: number) => number {
+  return (scale) => (scale <= 1 ? 1 : (scaleLines?.get(scale) ?? Math.ceil(scale - 0.01)));
 }
 
 /** What a narrow month draws besides its weeks. */
@@ -127,6 +140,8 @@ export interface MonthNarrow {
   readonly selected: Date;
   /** Each of the page's days' events, as the day model lists them (`monthDayLists`). */
   readonly dayLists: ReadonlyArray<ReadonlyArray<Types.CalendarEventData>>;
+  /** Each day's to-dos, as `dayLists` holds its events; on a card with lists alone. */
+  readonly dayTodos?: ReadonlyArray<unknown>;
   /** Forecasts for the list's rows, as a list row shows them. */
   readonly weatherForecasts?: Types.WeatherForecasts;
   /** The list's header as a button that adds on its day, while a tap on a day adds. */
@@ -145,6 +160,21 @@ export interface MonthNarrow {
   readonly scroll?: MonthListScroll;
   /** Opens the day's panel from the list's "+N more", given the day and the button. */
   readonly more?: (day: Date, button: HTMLElement) => void;
+  /**
+   * How the list's rows stand on the to-do axis, as the Day Panel's do (`MonthDayRows`): while the
+   * card's lists put to-dos on its days; none otherwise.
+   */
+  readonly todoRows?: MonthDayRows;
+}
+
+/**
+ * How a Month day's rows stand while the card's lists put to-dos on its days (backlog item 553):
+ * on the to-do axis, and with the day line's stems where `line` says it is drawn
+ * (`DayLine.dayRowsClasses`).
+ */
+export interface MonthDayRows {
+  /** Whether the day line is drawn, as List would draw it. */
+  readonly line: boolean;
 }
 
 /** What a narrow month's list that scrolls is handed (`MonthNarrow.scroll`). */
@@ -162,6 +192,81 @@ export interface MonthListScroll {
 
 /** The class a narrow month's list's rows' box carries while it scrolls them. */
 export const MONTH_LIST_SCROLLS_CLASS = 'scrolls';
+
+/**
+ * The classes a Day List's rows take on the to-do axis, and its staged copy's, which the fit
+ * measures: the to-do axis's, and the line's stem form, tinted as Month's events are, where it is
+ * drawn (`DayLine.dayRowsClasses`). Each leads with a space, so it follows the list's own class.
+ *
+ * @param config - Card configuration, resolved for month
+ * @param todoRows - How the rows stand, on the to-do axis
+ * @returns The classes, or an empty string
+ */
+function dayListClasses(config: Types.Config, todoRows: MonthDayRows | undefined): string {
+  if (!todoRows) return '';
+  return ` ${dayRowsClasses(true, todoRows.line, Number(config.event_background_opacity) > 0)}`;
+}
+
+/**
+ * A Day List's style, and its staged copy's: its rows' own properties (`oneLineListStyle`), and on
+ * the to-do axis the event font size as a length, which the axis is scaled by
+ * (`DayLine.eventSizeLength`).
+ *
+ * @param config - Card configuration, resolved for month
+ * @param todoRows - How the rows stand, on the to-do axis
+ * @returns The style
+ */
+function dayListStyle(
+  config: Types.Config,
+  todoRows: MonthDayRows | undefined,
+): Readonly<Record<string, string>> {
+  const style = oneLineListStyle(config);
+  return todoRows
+    ? { ...style, [DAY_AXIS_EVENT_SIZE]: eventSizeLength(config.event_font_size) }
+    : style;
+}
+
+/**
+ * The rows' box of each Day List `besideHeader` has drawn into: Lit's `render` keeps its part on
+ * the node it draws before, so every later draw has to name the same one.
+ */
+const besideAnchors = new WeakMap<Element, Element>();
+
+/**
+ * Draws what a card with lists puts beside a Day List's header, today's overdue entry, after the
+ * header and before the rows' box: in a part Lit's `render` keeps there, not one of the list's
+ * template. A part there would be a node in every card's list, lists or none, and drawing the
+ * header inside a box around it while there was an entry replaced the header each time the entry
+ * came or went, a focused add button with it (backlog item 507). Until there is something to
+ * draw, it adds nothing to the list.
+ *
+ * The rows' box is found as the first element child that is not the header: on a first render it
+ * is the list's only one, its bound class not yet written and the header and the pill below the
+ * rows not drawn yet; on a later one the header comes first and the rows' box next, as nothing is
+ * drawn beside the header until this draws it.
+ */
+const besideHeader = directive(
+  class extends Directive {
+    render(_value: unknown): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [value]: [unknown]): typeof nothing {
+      const list = part.element as HTMLElement;
+      let rows = besideAnchors.get(list);
+      if (!rows) {
+        if (value === nothing) return nothing;
+        rows = [...list.children].find(
+          (child) => !child.classList.contains('month-day-list-header'),
+        );
+        if (!rows) return nothing;
+        besideAnchors.set(list, rows);
+      }
+      render(value, list, { host: part.options?.host, renderBefore: rows });
+      return nothing;
+    }
+  },
+);
 
 /**
  * The class of the hidden copy of the selected day's list the card fits the list from
@@ -199,6 +304,7 @@ interface MonthWeek {
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns The rows, first first
  */
 export function monthWeeks(
@@ -207,24 +313,41 @@ export function monthWeeks(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  linesAt: (scale: number) => number = monthLinesAt(),
 ): MonthWeek[] {
   const byDate = new Map(
     days.map((day) => [FormatUtils.getLocalDateKey(new Date(day.timestamp)), day]),
   );
   return Array.from({ length: rows }, (_, row) => {
     const starts = Array.from({ length: 7 }, (_, column) =>
-      Paging.addDays(rowsStart, row * 7 + column),
+      Dates.addDays(rowsStart, row * 7 + column),
     );
     const grouped = starts.map((start) => byDate.get(FormatUtils.getLocalDateKey(start)));
+    const events = grouped.map((day) => day?.events ?? []);
+    const layout = MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf);
+    // A day whose to-dos have no line left and nothing yet to count them keeps its last line for
+    // "+N more", which counts them with the event it took that line from. Keeping a line only
+    // frees others' or gives them a "+N more" too, so one round settles every day.
+    const lines = Math.max(0, capacity);
+    const keep = new Set(
+      grouped.flatMap((day, column) =>
+        todoLeaves(day?.todos)?.monthKeeps(day!.todos, {
+          column,
+          capacity: lines,
+          layout,
+          linesAt,
+        })
+          ? [column]
+          : [],
+      ),
+    );
     return {
       starts,
       days: grouped,
-      layout: MonthLayout.layoutMonthWeek(
-        grouped.map((day) => day?.events ?? []),
-        starts,
-        capacity,
-        linesOf,
-      ),
+      layout:
+        keep.size > 0
+          ? MonthLayout.layoutMonthWeek(events, starts, capacity, linesOf, keep)
+          : layout,
     };
   });
 }
@@ -239,6 +362,7 @@ export function monthWeeks(
  * @param capacity - Lines that fit under a date
  * @param linesOf - How many lines each event takes (`monthLinesOf`)
  * @param rows - The rows drawn (`ViewConfig.monthWeekRows`)
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns True where a rung event is drawn
  */
 export function monthDrawsRing(
@@ -247,8 +371,9 @@ export function monthDrawsRing(
   capacity: number,
   linesOf?: (event: Types.CalendarEventData) => number,
   rows: number = ViewConfig.MONTH_ROWS,
+  linesAt?: (scale: number) => number,
 ): boolean {
-  return monthWeeks(days, rowsStart, capacity, linesOf, rows).some((week) =>
+  return monthWeeks(days, rowsStart, capacity, linesOf, rows, linesAt).some((week) =>
     week.layout.placements.some(
       (placement) => placement.visible && placement.item.event._searchRing === true,
     ),
@@ -262,9 +387,9 @@ export function monthDrawsRing(
 // Every date format here reads its day in UTC, from `utcCalendarDay`, so a format made before the
 // device's zone changed names the same day after it.
 const firstOfMonthFormats = intlCache<string, Intl.DateTimeFormat | null>();
-const dayNameFormats = intlCache<string, Intl.DateTimeFormat>();
 const fullDateFormats = intlCache<string, Intl.DateTimeFormat>();
 const shorterTitleFormats = intlCache<string, ReadonlyArray<Intl.DateTimeFormat>>();
+const backTitleFormats = intlCache<string, Intl.DateTimeFormat>();
 const pluralRules = intlCache<string, Intl.PluralRules | null>();
 const weekdayFormats = intlCache<string, Intl.DateTimeFormat | null>();
 
@@ -340,27 +465,6 @@ function firstOfMonthParts(
     else parts.push({ day, text: part.value });
   }
   return parts.filter((part) => part.text !== '');
-}
-
-/**
- * A day named in full, for what "+N more" is spoken as: "Wednesday, November 18".
- *
- * @param date - The day
- * @param language - Card language
- * @returns Its name
- */
-function dayName(date: Date, language: string): string {
-  let format = dayNameFormats.get(language);
-  if (!format) {
-    format = new Intl.DateTimeFormat(intlLocales(language), {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      timeZone: 'UTC',
-    });
-    dayNameFormats.set(language, format);
-  }
-  return format.format(utcCalendarDay(date));
 }
 
 /**
@@ -456,6 +560,28 @@ export function monthDayTitle(date: Date, language: string): string {
 }
 
 /**
+ * A day as the Day Panel's back button names it, from a page turned over its day (backlog item
+ * 602): its weekday, month and number, short, "Wed, Dec 2".
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @returns The title
+ */
+export function monthDayBackTitle(date: Date, language: string): string {
+  let format = backTitleFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocales(language), {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    backTitleFormats.set(language, format);
+  }
+  return format.format(utcCalendarDay(date));
+}
+
+/**
  * The shorter forms of a day's list title, longest first: the weekday shortened, then the month,
  * then the year left out, which the month above names, then the weekday as well, and last the
  * day's number alone. Every form keeps the number, and all but the last its month, so a day of a
@@ -535,7 +661,8 @@ function isOtherMonth(date: Date, headerMonth: Date | null): boolean {
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param cell - Its events counted, whether it is the tab stop, and the ids of what it owns
- * @param hass - Home Assistant, whose country or language decides the weekend
+ * @param isWeekendDay - Whether it is a weekend day, which the week asks once (`renderWeek`)
+ * @param hass - Home Assistant instance
  * @param dayLabelId - The date's id, given while the day's events are tap targets
  * @returns The cell and the date
  */
@@ -545,18 +672,23 @@ function renderDay(
   headerMonth: Date | null,
   config: Types.Config,
   language: string,
-  cell: { count: number; focused: boolean; owns: readonly string[] },
+  cell: { count: number; focused: boolean; owns: readonly string[]; todos?: string },
+  isWeekendDay: boolean,
   hass?: Types.Hass | null,
   dayLabelId?: string,
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
-  const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
   const todayTile = isToday && Leaves.isTileIndicator(config);
   const own = Leaves.ownDateColors(config, isWeekendDay, isToday, todayTile);
   const { weight, opacity } = Leaves.dateEmphasis(config, isToday, isPast);
   const otherMonth = isOtherMonth(date, headerMonth);
   const translations = Localize.getTranslations(language);
-  const mark = TextDirection.languageMark(language, hass);
+  const showsMonth = date.getDate() === 1 && config.show_month;
+  const dashboardDirection = TextDirection.dashboardDirection(hass);
+  const direction = languageDirection(language);
+  // When the text runs the other way, the date's flex-start is the dashboard's inline end.
+  const dateDir =
+    showsMonth && dashboardDirection && direction !== dashboardDirection ? direction : undefined;
   const gridColumn = String(column + 1);
 
   // The date is a flex row, so the whitespace between its parts draws nothing; a literal space
@@ -572,18 +704,17 @@ function renderDay(
     style=${ink(own.day ?? Leaves.inlineCardValue(config.day_color))}
     >${date.getDate()}</span
   >`;
-  const parts =
-    date.getDate() === 1 && config.show_month
-      ? firstOfMonthParts(date, language, translations).map((part) =>
-          part.day
-            ? number
-            : html`<span
-                class="month-date-month"
-                style=${ink(own.month ?? Leaves.inlineCardValue(config.month_color))}
-                >${TextDirection.inLanguageDirection(part.text, mark)}</span
-              >`,
-        )
-      : [number];
+  const parts = showsMonth
+    ? firstOfMonthParts(date, language, translations).map((part) =>
+        part.day
+          ? number
+          : html`<span
+              class="month-date-month"
+              style=${ink(own.month ?? Leaves.inlineCardValue(config.month_color))}
+              >${part.text}</span
+            >`,
+      )
+    : [number];
 
   return html`
     <div
@@ -598,7 +729,7 @@ function renderDay(
       style=${styleMap({ gridColumn })}
       role="gridcell"
       tabindex=${cell.focused ? '0' : '-1'}
-      aria-label=${monthCellName(date, cell.count, language)}
+      aria-label=${monthCellName(date, cell.count, language) + (cell.todos ?? '')}
       aria-haspopup="dialog"
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
@@ -607,8 +738,9 @@ function renderDay(
     ></div>
     <div
       class="month-date"
+      dir=${dateDir ?? nothing}
       id=${dayLabelId ?? nothing}
-      style=${styleMap({ gridColumn })}
+      style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
       ${parts}
@@ -673,7 +805,7 @@ function lineTime(
     );
   if (!placement.continuesBefore) return reading(new Date(event.start.dateTime));
   const end = new Date(event.end.dateTime);
-  return end.getTime() === Grid.startOfDay(end).getTime()
+  return end.getTime() === Dates.startOfDay(end).getTime()
     ? null
     : Localize.getTranslations(language).untilTime.replace('{time}', () => reading(end));
 }
@@ -695,6 +827,7 @@ function lineTime(
  * @param hass - Home Assistant instance
  * @param eventsTappable - Whether the line is a tap target of its own
  * @param dayLabelId - The id of its day's date, which describes a tappable line
+ * @param onTint - Whether its day is tinted, today's or the weekend's (`tintedDays`)
  * @returns The line
  */
 function renderLine(
@@ -707,28 +840,14 @@ function renderLine(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  onTint = false,
 ): TemplateResult {
   const { event, placement } = item;
   const presentation = Presentation.buildEventPresentation(event, config, language, hass);
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const parts = presentation.contentParts;
   const time = parts.shouldShowTime ? lineTime(item, config, language, hass) : null;
-  // A merged duplicate's line draws every contributing calendar's label, as a row does
-  // (`Leaves.renderEventTitle`), and so does a label written as a list; `mergedLabels` is set
-  // only where there are two to draw.
-  const merged = parts.mergedLabels
-    ?.map((entry) => Leaves.renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
-    .filter((drawn) => drawn !== nothing);
-  const label = merged
-    ? merged.length > 0
-      ? merged
-      : nothing
-    : Leaves.renderLabel(
-        parts.entityLabel,
-        event._matchedConfig?.label_icon_color,
-        event._matchedConfig?.label_type,
-        parts.entityLabelAlt,
-      );
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
   // A calendar's own title color, as a row's title takes it (`Leaves.renderEventTitle`); the
   // card's reaches the title through its custom property.
   const ownColor = event._matchedConfig?.color;
@@ -746,6 +865,10 @@ function renderLine(
         event: true,
         'month-line': true,
         'past-event': presentation.isPastEvent,
+        // Only where they change something, a past line's time: on a tinted day, and in a color
+        // the card sets.
+        'on-tint': onTint && presentation.isPastEvent,
+        'own-time-color': presentation.isPastEvent && ownTimeColor(config),
         'event-now': presentation.isNow,
         'event-interactive': tap !== undefined,
         'search-ring': event._searchRing === true,
@@ -799,6 +922,7 @@ function renderLine(
  * @param language - Card language
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param more - Opens the day's panel, if the card opens one
+ * @param parts - What its count holds, where it counts to-dos too: ", 2 events, 6 to-dos"
  * @returns The button
  */
 function renderMore(
@@ -809,6 +933,7 @@ function renderMore(
   language: string,
   hass?: Types.Hass | null,
   more?: MonthOptions['more'],
+  parts = '',
 ): TemplateResult {
   const text = TextDirection.inLanguageDirection(
     Localize.getTranslations(language).moreEvents.replace('{count}', () => String(count)),
@@ -820,7 +945,7 @@ function renderMore(
     id=${monthItemId(date, 'more')}
     tabindex="-1"
     style=${styleMap({ gridColumn: String(column + 1), gridRow: String(capacity + 1) })}
-    aria-label=${`${text}, ${dayName(date, language)}`}
+    aria-label=${`${text}${parts}, ${Leaves.dayName(date, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -850,6 +975,7 @@ function renderMore(
  * @param eventsTappable - Whether events are tap targets of their own
  * @param focusKey - The date of the month's tab stop, `YYYY-MM-DD`
  * @param more - Opens a day's panel from its "+N more"
+ * @param linesAt - How many lines a to-do set at a scale takes (`monthLinesAt`)
  * @returns The row
  */
 function renderWeek(
@@ -863,20 +989,46 @@ function renderWeek(
   eventsTappable = false,
   focusKey = '',
   more?: MonthOptions['more'],
+  linesAt: (scale: number) => number = monthLinesAt(),
 ): TemplateResult {
   const lines = Math.max(0, capacity);
   const dayLabelIds = week.starts.map((start) =>
     eventsTappable ? Activation.dayLabelId(start.getTime()) : undefined,
   );
   const bars = barConfig(config);
+  // Each day's weekend asked once, for its cell and for the tint its past lines' times sit on.
+  const weekend = week.starts.map((start) => FormatUtils.isWeekendDate(start, hass));
+  const tinted = tintedDays(week.starts, weekend, config);
   const weekNumber = monthWeekNumber(week.starts[0], index, config);
   const visible = week.layout.placements.filter((placement) => placement.visible);
+  // A day's to-dos, on the tracks its events leave free (spec §4.5); the events laid out first.
+  const todos = week.starts.map((date, column) => {
+    const day = week.days[column]?.todos;
+    return todoLeaves(day)?.month(day, {
+      column,
+      date,
+      capacity: lines,
+      layout: week.layout,
+      scaled: TextScale.scalerFor(config),
+      linesAt,
+      weekNumber,
+      monthText:
+        date.getDate() === 1 && config.show_month
+          ? firstOfMonthParts(date, language, Localize.getTranslations(language))
+              .filter((part) => !part.day)
+              .map((part) => part.text)
+              .join('')
+          : '',
+      more,
+    });
+  });
   // What each day's cell owns: the bars and lines starting on it, then its "+N more".
   const owns = week.starts.map((start, column) => [
     ...visible
       .filter(({ item }) => item.placement.columnIndex === column)
       .map(({ line }) => monthItemId(start, line)),
     ...(week.layout.days[column].more ? [monthItemId(start, 'more')] : []),
+    ...(todos[column]?.owns ?? []),
   ]);
 
   return html`
@@ -887,8 +1039,8 @@ function renderWeek(
         gridTemplateRows: `auto${lines > 0 ? ` repeat(${lines}, auto)` : ''} minmax(0, 1fr)`,
       })}
     >
-      ${week.starts.map((start, column) =>
-        renderDay(
+      ${week.starts.map((start, column) => {
+        const day = renderDay(
           start,
           column,
           headerMonth,
@@ -898,11 +1050,14 @@ function renderWeek(
             count: (week.days[column]?.events ?? []).filter((event) => !event._isEmptyDay).length,
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
             owns: owns[column],
+            todos: todos[column]?.name,
           },
+          weekend[column],
           hass,
           dayLabelIds[column],
-        ),
-      )}
+        );
+        return day;
+      })}
       ${
         weekNumber === null
           ? nothing
@@ -932,13 +1087,34 @@ function renderWeek(
               hass,
               eventsTappable,
               dayLabelIds[item.placement.columnIndex],
+              tinted[item.placement.columnIndex],
             );
       })}
-      ${week.layout.days.map((day, column) =>
-        day.more
-          ? renderMore(column, week.starts[column], day.hidden.length, lines, language, hass, more)
-          : nothing,
-      )}
+      ${[
+        ...week.layout.days.map((day, column) => {
+          // Where an event is hidden, its "+N more" counts the to-dos the day could not draw too.
+          const onMore = todos[column]?.onMore ?? 0;
+          const todo = week.days[column]?.todos;
+          return day.more
+            ? renderMore(
+                column,
+                week.starts[column],
+                day.hidden.length + onMore,
+                lines,
+                language,
+                hass,
+                more,
+                todoLeaves(todo)?.more(todo, day.hidden.length, onMore),
+              )
+            : nothing;
+        }),
+        // A week's to-do lines, one place per day after the disclosures, each placed on its own
+        // track: never in a day cell's place, so the cell is never drawn anew as its to-dos come
+        // and go, which would take focus and the Day Panel's anchor with it.
+        ...(todos.some(Boolean)
+          ? week.starts.map((_, column) => todos[column]?.items ?? nothing)
+          : []),
+      ]}
     </div>
   `;
 }
@@ -1061,6 +1237,46 @@ function cellStyle(config: Types.Config): Readonly<Record<string, string>> {
 }
 
 /**
+ * Which of a week's days a tint shades, today's or the weekend's, each only where it paints, as
+ * the stylesheet shades them (`tintProperties`). A past line's time on one fades less, so it holds
+ * its contrast over the tint (".month-line-time").
+ *
+ * @param starts - The week's days
+ * @param weekend - Whether each is a weekend day, by column
+ * @param config - Card configuration, resolved for month
+ * @returns Whether each day is tinted, by column
+ */
+export function tintedDays(
+  starts: readonly Date[],
+  weekend: readonly boolean[],
+  config: Types.Config,
+): boolean[] {
+  const weekendTint = ColorMix.paintsSomething(
+    ViewConfig.resolveMonthOption(config, 'weekend_background_color'),
+  );
+  const todayTint = ColorMix.paintsSomething(
+    ViewConfig.resolveMonthOption(config, 'today_background_color'),
+  );
+  return starts.map(
+    (start, column) =>
+      (todayTint && Leaves.classifyDay(start.getTime()).isToday) ||
+      (weekendTint && weekend[column] === true),
+  );
+}
+
+/**
+ * Whether the card sets the times' own color, so a past line's time fades as its title does
+ * rather than less (".month-line-time"). Marked on the line, so the rule reads the fade on the
+ * time itself, where a rule on a line or its time can set it.
+ *
+ * @param config - Card configuration, resolved for month
+ * @returns Whether the times take a color of the card's
+ */
+export function ownTimeColor(config: Types.Config): boolean {
+  return config.time_color !== DEFAULT_CONFIG.time_color;
+}
+
+/**
  * The weekend's and today's tints as the month's custom properties, which a day's cell reads in
  * either form. Each is written only where it paints, so the stylesheet's transparent fallback is
  * the off state, as Grid's are, and the shipped mix takes its floor where the browser has no
@@ -1176,6 +1392,7 @@ export function renderMonthGroupedEvents(
     capacity,
     monthLinesOf(config, options.scaleLines),
     page.rows,
+    monthLinesAt(options.scaleLines),
   );
   const cells = cellConfig(config);
 
@@ -1203,6 +1420,7 @@ export function renderMonthGroupedEvents(
           eventsTappable,
           focusKey,
           options.more,
+          monthLinesAt(options.scaleLines),
         ),
       )}
       <div
@@ -1265,29 +1483,33 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
 
 /**
  * A narrow day's capsule: one equal segment per event, in its calendar's color, in the day's
- * order. A single event is a dot. The capsule grows a segment's width per event up to six; from
- * the seventh it keeps that width and its segments narrow, which the stylesheet does, so nothing
- * here depends on layout. Past `MONTH_NARROW_MARKS` a segment would be narrower than a pixel, so
- * the later events draw none. A day without events keeps an empty capsule, so every day is as tall
- * as one with events. Hidden from assistive technology, as the capsule is: the day's cell is named
- * with its full count (`monthCellName`).
+ * order, and on a card with lists, one per to-do too, in its list's color, in its Day List's
+ * order (`TodoLeaves.narrow`). A single event is a dot. The capsule grows a segment's width per
+ * event up to six; from the seventh it keeps that width and its segments narrow, which the
+ * stylesheet does, so nothing here depends on layout. Past `MONTH_NARROW_MARKS` a segment would be
+ * narrower than a pixel, so the later events and to-dos draw none. A day without either keeps an
+ * empty capsule, so every day is as tall as one with events. Hidden from assistive technology, as the
+ * capsule is: the day's cell is named with its full count (`monthCellName`).
  *
  * @param events - The day's events, as the day model lists them
  * @param config - Card configuration, resolved for month
+ * @param marks - The day's events and to-dos in order, where it holds to-dos
  * @returns The capsule
  */
 function renderMarks(
   events: ReadonlyArray<Types.CalendarEventData>,
   config: Types.Config,
+  marks?: ReadonlyArray<TodoNarrowMark>,
 ): TemplateResult {
-  const shown = events.slice(0, Constants.UI.MONTH_NARROW_MARKS);
+  const colors = marks
+    ? marks
+        .slice(0, Constants.UI.MONTH_NARROW_MARKS)
+        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config)))
+    : events.slice(0, Constants.UI.MONTH_NARROW_MARKS).map((event) => markColor(event, config));
   return html`<span class="month-narrow-marks" aria-hidden="true"
-    >${shown.map(
-      (event) =>
-        html`<span
-          class="month-narrow-mark"
-          style=${styleMap({ backgroundColor: markColor(event, config) })}
-        ></span>`,
+    >${colors.map(
+      (color) =>
+        html`<span class="month-narrow-mark" style=${styleMap({ backgroundColor: color })}></span>`,
     )}</span
   >`;
 }
@@ -1321,6 +1543,7 @@ const NARROW_FIRST_MONTH_CAP = '0.75em';
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param hass - Home Assistant, whose country or language decides the weekend
+ * @param todo - The day's to-dos: its capsule's segments, and its name's to-dos
  * @returns The day
  */
 function renderNarrowDay(
@@ -1332,6 +1555,7 @@ function renderNarrowDay(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
+  todo?: { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> },
 ): TemplateResult {
   const { isToday, isTomorrow, isPast } = Leaves.classifyDay(date.getTime());
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
@@ -1343,14 +1567,16 @@ function renderNarrowDay(
   // whether or not it is selected; the fill redefines the ink. Any other selected day's mark
   // sets its own. Off the tile, today is drawn as any other day, in today_day_color where one is
   // named: Month marks today with the tile or not at all. A weekend's number steps back to the
-  // secondary text, as a phone's month does, unless the card names a weekend color for it. Any
-  // other number takes the card's day color from the stylesheet (`Leaves.inlineCardValue`).
+  // secondary text, as a phone's month does, unless the card names a weekend color for it; in
+  // another month it steps back by that month's fade alone, as a weekday's does, so it is dimmed
+  // once. Any other number takes the card's day color from the stylesheet
+  // (`Leaves.inlineCardValue`).
   const ink = todayTile
     ? own.day
     : selected
       ? undefined
       : (isToday && config.today_day_color) ||
-        (isWeekendDay
+        (isWeekendDay && (config.weekend_day_color || !otherMonth)
           ? config.weekend_day_color || 'var(--secondary-text-color)'
           : Leaves.inlineCardValue(config.day_color));
   // Under `month → start: week` no day is dimmed and the heading names one month, so nothing else
@@ -1397,7 +1623,7 @@ function renderNarrowDay(
     })}
     role="gridcell"
     tabindex=${focused ? '0' : '-1'}
-    aria-label=${monthCellName(date, events.length, language)}
+    aria-label=${monthCellName(date, events.length, language) + (todo?.name ?? '')}
     aria-selected=${selected ? 'true' : 'false'}
     aria-current=${isToday ? 'date' : nothing}
     .calendarCardMonthPick=${date.getTime()}
@@ -1410,7 +1636,7 @@ function renderNarrowDay(
         >${number}</span
       ></span
     >
-    ${renderMarks(events, config)}
+    ${renderMarks(events, config, todo?.marks)}
   </div>`;
 }
 
@@ -1440,12 +1666,13 @@ function renderNarrowMonth(
   const page = monthPage(rowsStart, config, language);
   const weekNumbers = config.show_week_numbers !== null;
   const selectedKey = FormatUtils.getLocalDateKey(narrow.selected);
-  const today = Paging.startOfDay(new Date());
+  const today = Dates.startOfDay(new Date());
   const weeks = Array.from({ length: page.rows }, (_, row) =>
-    Array.from({ length: 7 }, (_, column) => Paging.addDays(rowsStart, row * 7 + column)),
+    Array.from({ length: 7 }, (_, column) => Dates.addDays(rowsStart, row * 7 + column)),
   );
   const selectedIndex = FormatUtils.getCalendarDayDiff(rowsStart, narrow.selected);
   const selectedEvents = narrow.dayLists[selectedIndex] ?? [];
+  const selectedTodos = narrow.dayTodos?.[selectedIndex];
 
   return html`
     <div
@@ -1462,7 +1689,7 @@ function renderNarrowMonth(
       ${renderWeekdays(weeks[0], config, language, hass, weekNumbers)}
       ${weeks.map((starts, row) => {
         const number = weekNumbers ? monthWeekNumber(starts[0], row, config) : null;
-        const current = starts[0] <= today && today < Paging.addDays(starts[0], 7);
+        const current = starts[0] <= today && today < Dates.addDays(starts[0], 7);
         return html`<div class="month-week" role="row">
           ${
             weekNumbers
@@ -1474,18 +1701,21 @@ function renderNarrowMonth(
                 </div>`
               : nothing
           }
-          ${starts.map((start, column) =>
-            renderNarrowDay(
+          ${starts.map((start, column) => {
+            const todos = narrow.dayTodos?.[row * 7 + column];
+            const events = narrow.dayLists[row * 7 + column] ?? [];
+            return renderNarrowDay(
               start,
               page.dimAgainst,
               FormatUtils.getLocalDateKey(start) === selectedKey,
               FormatUtils.getLocalDateKey(start) === focusKey,
-              narrow.dayLists[row * 7 + column] ?? [],
+              events,
               config,
               language,
               hass,
-            ),
-          )}
+              todoLeaves(todos)?.narrow(todos, events),
+            );
+          })}
         </div>`;
       })}
     </div>
@@ -1501,10 +1731,21 @@ function renderNarrowMonth(
       narrow.shown,
       narrow.more,
       narrow.scroll,
+      selectedTodos,
+      narrow.todoRows,
     )}
     ${
-      selectedEvents.length > 0 && !narrow.scroll
-        ? renderListStaging(selectedEvents, config, language, hass, narrow.weatherForecasts)
+      (selectedEvents.length > 0 || todoLeaves(selectedTodos)?.count(selectedTodos)) &&
+      !narrow.scroll
+        ? renderListStaging(
+            selectedEvents,
+            config,
+            language,
+            hass,
+            narrow.weatherForecasts,
+            selectedTodos,
+            narrow.todoRows,
+          )
         : nothing
     }
   `;
@@ -1612,6 +1853,10 @@ function renderDayRow(
  * @param weatherForecasts - Forecasts for the rows' weather, as a list row shows them
  * @param dayLabelId - The id of what names the day, which describes each row as a tap target
  * @param oneLine - Whether each part of a row keeps to a line, as under a narrow month's weeks
+ * @param todos - The day's to-dos, where it holds any: the Day Panel's every one, a Day List's
+ *   after its events by time; today's overdue entry is either's header's
+ * @param todoRows - How many to-do rows a fitted Day List draws, the rest its "+N more"'s
+ * @param staged - Whether these are a Day List's staged rows, events first then to-dos
  * @returns The rows, or nothing
  */
 export function renderMonthDayRows(
@@ -1623,25 +1868,56 @@ export function renderMonthDayRows(
   weatherForecasts?: Types.WeatherForecasts,
   dayLabelId?: string,
   oneLine = false,
+  todos?: unknown,
+  todoRows?: number,
+  staged = false,
 ): TemplateResult | typeof nothing {
-  if (events.length === 0) return nothing;
+  // The Day List's and the Day Panel's rows, the day's to-dos among them through the leaves.
+  const leaves = todoLeaves(todos);
+  if (events.length === 0 && !leaves) return nothing;
   const rows = MonthDay.monthRowsConfig(config, oneLine);
   const gap = ViewConfig.hasEventGap(rows);
+  const eventRow = (index: number, at = index, count = events.length) => {
+    const row = renderDayRow(
+      events[index],
+      at,
+      count,
+      rows,
+      language,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+    );
+    return gap && at > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
+  };
   return html`<table class=${gap ? 'month-day-table with-event-gap' : 'month-day-table'}>
-    ${events.map((event, index) => {
-      const row = renderDayRow(
-        event,
-        index,
-        events.length,
-        rows,
-        language,
-        weatherForecasts,
-        hass,
-        eventsTappable,
-        dayLabelId,
-      );
-      return gap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
-    })}
+    ${
+      leaves
+        ? leaves.rows('day-rows', todos, {
+            events,
+            scaled: TextScale.scalerFor(rows),
+            event: eventRow,
+            gap,
+            todos: todoRows,
+            staged,
+            panel: !oneLine,
+            time: {
+              show: rows.show_time !== false,
+              beside: Helpers.resolveTimePosition(rows.time_position) === 'title',
+              twoDigitHours: Boolean(rows.time_two_digit_hours),
+            },
+          })
+        : // On a card with lists, keyed as the leaves key them, so a row is kept as the day's
+          // to-dos come and go; a card without lists keeps its rows by their place, as it did.
+          config.todo_lists?.length
+          ? repeat(
+              events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => eventRow(index),
+            )
+          : events.map((_event, index) => eventRow(index))
+    }
   </table>`;
 }
 
@@ -1695,6 +1971,7 @@ function listMoreText(count: number, language: string, hass?: Types.Hass | null)
  * @param language - Card language
  * @param hass - Home Assistant, which says which way the dashboard runs
  * @param more - Opens the day's panel, if the card opens one
+ * @param parts - What its count holds, where it counts to-dos too: ", 2 events, 6 to-dos"
  * @returns The button
  */
 function renderListMore(
@@ -1703,12 +1980,13 @@ function renderListMore(
   language: string,
   hass?: Types.Hass | null,
   more?: MonthNarrow['more'],
+  parts = '',
 ): TemplateResult {
   const text = listMoreText(count, language, hass);
   return html`<button
     class="month-day-list-more"
     type="button"
-    aria-label=${`${text}, ${dayName(day, language)}`}
+    aria-label=${`${text}${parts}, ${Leaves.dayName(day, language)}`}
     @pointerdown=${stopCardGesture}
     @click=${(ev: MouseEvent) => {
       stopCardGesture(ev);
@@ -1774,6 +2052,8 @@ function renderListBelow(
  * @param language - Card language
  * @param hass - Home Assistant instance
  * @param weatherForecasts - Forecasts for the rows' weather, as the list shows them
+ * @param todos - The day's to-dos, where it holds any, staged after its events
+ * @param todoRows - How the list's rows stand, on the to-do axis, which the copy's take too
  * @returns The staged copy
  */
 function renderListStaging(
@@ -1782,6 +2062,8 @@ function renderListStaging(
   language: string,
   hass: Types.Hass | null | undefined,
   weatherForecasts: Types.WeatherForecasts | undefined,
+  todos?: unknown,
+  todoRows?: MonthDayRows,
 ): TemplateResult {
   const table = renderMonthDayRows(
     events.map((event) => (event._searchRing ? { ...event, _searchRing: undefined } : event)),
@@ -1792,15 +2074,18 @@ function renderListStaging(
     weatherForecasts,
     undefined,
     true,
+    todos,
+    undefined,
+    true,
   );
   return html`<div
-    class=${MONTH_LIST_PROBE_CLASS}
-    style=${styleMap(oneLineListStyle(config))}
+    class=${todoRows ? `${MONTH_LIST_PROBE_CLASS}${dayListClasses(config, todoRows)}` : MONTH_LIST_PROBE_CLASS}
+    style=${styleMap(dayListStyle(config, todoRows))}
     aria-hidden="true"
     inert
   >
     ${table}<button class="month-day-list-more" type="button">
-      ${listMoreText(events.length, language, hass)}
+      ${listMoreText(events.length + (todoLeaves(todos)?.count(todos) ?? 0), language, hass)}
     </button>
   </div>`;
 }
@@ -1834,9 +2119,10 @@ function renderDayTitleFit(
 /**
  * The selected day's list, under a narrow month's weeks: the day named on one line, in full
  * where that fits and in a shorter form where it does not, then its rows, or the card's "no
- * events" where it has none. Its own space is the day's: a press there, on its name or under its
- * rows, runs `day_tap_action`, and where that runs something its name is a button that runs it on
- * the day, as List's dates are.
+ * events" where it has none. Its own space is the day's: a press on its name, or on the list of a
+ * day with nothing to list, runs `day_tap_action`, and where that runs something its name is a
+ * button that runs it on the day, as List's dates are. Among its rows, there, a press is a row's
+ * or nothing, between them and under them alike.
  *
  * The rows sit in a box that takes the room the card leaves the list (`.month-day-list-rows`), on
  * every day alike, so a tap from day to day never moves the card. The card fits the day's rows to
@@ -1865,6 +2151,9 @@ function renderDayTitleFit(
  * @param shown - How many rows fit its room, as the card measured them, or undefined until it has
  * @param more - Opens the day's panel from "+N more"
  * @param scroll - Where it lists every row and scrolls them, what it is handed for that
+ * @param todos - The day's to-dos, where it holds any: listed after its events by one fit, the
+ *   overdue entry beside its title (`besideHeader`)
+ * @param todoRows - How its rows stand, on the to-do axis (`MonthNarrow.todoRows`)
  * @returns The list
  */
 export function renderMonthDayList(
@@ -1879,6 +2168,8 @@ export function renderMonthDayList(
   shown?: number,
   more?: MonthNarrow['more'],
   scroll?: MonthListScroll,
+  todos?: unknown,
+  todoRows?: MonthDayRows,
 ): TemplateResult {
   const timestamp = day.getTime();
   const labelId = eventsTappable || dayAdd ? Activation.dayLabelId(timestamp) : undefined;
@@ -1890,19 +2181,24 @@ export function renderMonthDayList(
       >${renderDayTitleFit(titles, mark)}</span
     ></span
   >`;
-  const listed = scroll ? events.length : Math.min(Math.max(shown ?? 0, 0), events.length);
+  // Every row the day lists, its to-dos after its events: one fit runs over them all, so the day
+  // has one "+N more", and a to-do never takes an event's place (spec §4.6).
+  const leaves = todoLeaves(todos);
+  const total = events.length + (leaves?.count(todos) ?? 0);
+  const listed = scroll ? total : Math.min(Math.max(shown ?? 0, 0), total);
+  const listedEvents = Math.min(listed, events.length);
   // A box that scrolls rows the keyboard cannot reach takes focus itself, named for its day.
-  const focusable = scroll !== undefined && !eventsTappable && events.length > 0;
+  const focusable = scroll !== undefined && !eventsTappable && total > 0;
   const below =
-    scroll && scroll.below > 0 && events.length > 0
-      ? renderListBelow(Math.min(scroll.below, events.length), language, hass, scroll.page)
+    scroll && scroll.below > 0 && total > 0
+      ? renderListBelow(Math.min(scroll.below, total), language, hass, scroll.page)
       : nothing;
   const rows =
-    events.length > 0
+    total > 0
       ? html`${
           listed > 0
             ? renderMonthDayRows(
-                events.slice(0, listed),
+                events.slice(0, listedEvents),
                 config,
                 language,
                 hass,
@@ -1910,11 +2206,24 @@ export function renderMonthDayList(
                 weatherForecasts,
                 labelId,
                 true,
+                todos,
+                listed - listedEvents,
               )
             : nothing
         }${
-          listed < events.length
-            ? renderListMore(day, events.length - listed, language, hass, more)
+          listed < total
+            ? renderListMore(
+                day,
+                total - listed,
+                language,
+                hass,
+                more,
+                leaves?.more(
+                  todos,
+                  events.length - listedEvents,
+                  total - listed - (events.length - listedEvents),
+                ),
+              )
             : nothing
         }`
       : html`<div class="month-day-list-empty">
@@ -1933,12 +2242,21 @@ export function renderMonthDayList(
         ${name}
       </div>`
     : html`<div class="month-day-list-header">${name}</div>`;
+  // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
+  const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
+  const rowsClasses = dayListClasses(config, todoRows);
+  // Among a day's rows a press is a row's or nothing: the gaps between them, and the room under
+  // them, where a finger that just missed a row lands, never run the day's tap, nor the card's in
+  // its place (backlog item 603, `Activation.ROWS`). The day's name runs it, and so does the list
+  // of a day with nothing to list.
+  const rowsSlot = total > 0 ? Activation.ROWS : undefined;
 
   if (scroll) {
     return html`<div
-      class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}"
-      style=${styleMap(oneLineListStyle(config))}
+      class="month-day-list ${MONTH_LIST_SCROLLS_CLASS}${rowsClasses}"
+      style=${styleMap(dayListStyle(config, todoRows))}
       .calendarCardDaySlot=${Activation.daySlot(timestamp)}
+      ${beside}
     >
       ${header}
       <div
@@ -1948,6 +2266,7 @@ export function renderMonthDayList(
         role=${focusable ? 'group' : nothing}
         aria-label=${focusable ? titles[0] : nothing}
         @scroll=${scroll.scrolled}
+        .calendarCardDaySlot=${rowsSlot}
       >
         ${rows}
       </div>
@@ -1956,12 +2275,13 @@ export function renderMonthDayList(
   }
 
   return html`<div
-    class="month-day-list"
-    style=${styleMap(oneLineListStyle(config))}
+    class=${rowsClasses ? `month-day-list${rowsClasses}` : 'month-day-list'}
+    style=${styleMap(dayListStyle(config, todoRows))}
     .calendarCardDaySlot=${Activation.daySlot(timestamp)}
+    ${beside}
   >
     ${header}
-    <div class="month-day-list-rows" lang=${language}>${rows}</div>
+    <div class="month-day-list-rows" lang=${language} .calendarCardDaySlot=${rowsSlot}>${rows}</div>
   </div>`;
 }
 

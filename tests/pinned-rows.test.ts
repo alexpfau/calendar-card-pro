@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
 import type * as Types from '../src/config/types';
-import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
+import {
+  PINNED_HEAD_HEIGHT_PROPERTY,
+  PINNED_WEEK_ROW_HEIGHT_PROPERTY,
+} from '../src/utils/head-pin';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -32,6 +35,8 @@ interface Card extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   readonly updateComplete: Promise<boolean>;
+  _handleWidthMeasured(widthPx: number): void;
+  requestUpdate(): void;
 }
 
 class RecordingResizeObserver {
@@ -203,18 +208,30 @@ describe('the grid head and band pinned over the hours (D54)', () => {
     expect(margin(card)).toBe('76px');
   });
 
-  it('never pins a crammed grid, whose own sideways scrolling is the nearest', async () => {
+  it('keeps pinning a grid whose days come to scroll sideways', async () => {
     const card = await mount({
       card_max_height: '260px',
-      time_grid: { min_days_fallback: 'cramp' },
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 3 },
     });
-    expect($(card, '.grid-head').parentElement!.style.overflowX).toBe('auto');
-    expect(
-      RecordingResizeObserver.instances.some((observer) =>
-        observer.observed.includes($(card, '.grid-head')),
-      ),
-    ).toBe(false);
-    expect(pinned($(card, '.grid-head'))).toBeNull();
+    const head = $(card, '.grid-head');
+    const band = $(card, '.grid-allday-row');
+    const observer = pinObserver(card, head);
+    // Too narrow for three days at min_day_width, so they scroll sideways (backlog item 663), in
+    // the events area, which stays the one scroll container the rows can stick to.
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+    expect(head.parentElement!.style.overflowX).toBe('');
+    expect(observer.disconnected).toBe(false);
+    heights([
+      [head, 75],
+      [band, 99],
+    ]);
+    area(card, 162, 460);
+    observer.fire();
+    expect(pinned(head)).toBe('');
+    expect(pinned(band)).toBe('');
+    expect(margin(card)).toBe('99px');
   });
 
   it('lets go of the area, and its margin, once the grid is gone', async () => {
@@ -255,6 +272,41 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
     observer.fire();
     expect(pinned(grid)).toBeNull();
     expect(margin(card)).toBe('');
+  });
+
+  it("pins a column view's whole band with lanes, the week numbers' row and the corner included", async () => {
+    // Backlog item 729: with lanes the band under the dates stays with them, as List's row naming
+    // the lanes does, so what decides whether it fits is the band's height, and the headers stay
+    // under the week numbers by that row's height, the grid's first track.
+    const card = await mount(
+      { view: 'column', card_height: '300px', lanes: true, show_week_numbers: 'iso' },
+      '.column-day-header',
+    );
+    const grid = $(card, '.column-grid.with-lanes');
+    const band = $(card, '.column-grid.with-lanes > .lane-band');
+    const observer = pinObserver(card, grid);
+    const headers = card.shadowRoot!.querySelectorAll('.day-column > .column-day-header');
+    heights([[band, 91], ...Array.from(headers, (header) => [header, 56] as [Element, number])]);
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      element === grid
+        ? ({ gridTemplateRows: '24.5px 56px 120px' } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+    const week = () => areaOf(card).style.getPropertyValue(PINNED_WEEK_ROW_HEIGHT_PROPERTY);
+
+    area(card, 162, 320);
+    observer.fire();
+    expect(pinned(grid)).toBe('');
+    expect(margin(card)).toBe('91px');
+    expect(week()).toBe('24.5px');
+
+    // The band takes more than two thirds of the area, though the headers alone would not.
+    area(card, 120, 320);
+    observer.fire();
+    expect(pinned(grid)).toBeNull();
+    expect(margin(card)).toBe('');
+    expect(week()).toBe('');
   });
 
   it("pins a wide month's weekday names while its weeks scroll", async () => {
@@ -298,5 +350,48 @@ describe('the rows pinned in the other layouts (backlog item 402)', () => {
         (observer) => observer.observed.includes(areaOf(list)) && !observer.disconnected,
       ),
     ).toBe(false);
+  });
+
+  it('keeps what scrolls into view clear of the strip pinned at the area’s start', async () => {
+    // Crammed, the days scroll under the hour axis (backlog item 663): the area's scroll padding
+    // is the axis's width, so scrolling a day's "+N more" or a focused control into view stops
+    // beside the axis rather than under it, in either direction, the padding being logical.
+    const card = await mount({
+      time_grid: { min_days_fallback: 'cramp', min_days_to_show: 3, axis_width: '128px' },
+    });
+    const padding = () => areaOf(card).style.getPropertyValue('scroll-padding-inline-start');
+    const widthOf = (selector: string, width: number) =>
+      Object.defineProperty($(card, selector), 'offsetWidth', { configurable: true, value: width });
+    expect(padding()).toBe('');
+
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    expect($(card, '.grid-container').classList.contains('axis-pinned')).toBe(true);
+    widthOf('.grid-container > .grid-axis', 128);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(padding()).toBe('128px');
+
+    // With room for its days nothing is pinned, and nothing pads.
+    card._handleWidthMeasured(1200);
+    await card.updateComplete;
+    expect(padding()).toBe('');
+
+    // Columns' lane names, pinned the same way.
+    card.setConfig({
+      entities: [ANNA, { entity: 'calendar.ben', lane: 'Ben' }],
+      days_to_show: 3,
+      view: 'column',
+      lanes: true,
+      column: { min_days_fallback: 'cramp', min_days_to_show: 3 },
+    });
+    await card.updateComplete;
+    card._handleWidthMeasured(200);
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+    widthOf('.column-grid.with-lanes > .lane-header', 72);
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(padding()).toBe('72px');
   });
 });

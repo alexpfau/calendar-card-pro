@@ -5,8 +5,8 @@ title: Rendering & Views
 # Rendering & Views
 
 This page is for contributors changing how events look, how one of the four layouts arranges them,
-or how grid view measures and fits its blocks. The rule that matters most is on the overview: the
-views share one pipeline and differ only in arrangement
+how grid view measures and fits its blocks, or where a card's to-dos are drawn among them. The rule
+that matters most is on the overview: the views share one pipeline and differ only in arrangement
 ([Four Views, One Agenda](/architecture#four-views-one-agenda)). For the map of the whole card,
 start at the [architecture overview](/architecture).
 
@@ -106,6 +106,20 @@ reading the snapshot diff and committing it, never `vitest -u`.
   `dayLabelId`), so identical events on different days are announced apart.
 - **Grid names.** `grid-accessibility.ts` names timed events independently of visual clipping and
   hides the visual subtree from the accessibility tree.
+- **Pictures** (backlog item 698). Every `<img>` the card and its editor draw comes from
+  `picture.ts` › `renderPicture`: labels, lane heads, to-do list labels, the all-day pill, a
+  picture today indicator, an event's map tiles, and the editor's rows and layout pictures. Each
+  one carries `decoding="sync"`. Left to choose, WebKit may decode a still picture over 500 KB
+  decoded (a 512 × 512 person picture is 1 MB) asynchronously and paint nothing in its place
+  meanwhile. One route there is a new `<img>` first painted into a compositing layer's first
+  paint, which a fade or slide can create. In Safari, a lane's face painted blank that way for 40
+  to 85 ms on each layout switch while its ring and name painted at once. The attribute makes the
+  browser decode as it paints; Chromium decodes while rastering and is unchanged by it.
+  `tests/picture-surfaces.test.ts` scans the TypeScript syntax tree for image tags in strings
+  and templates, image creation calls regardless of tag casing, and `Image` constructors,
+  including `window.Image`, `globalThis.Image`, and `self.Image`, outside that template.
+  A clone of a drawn picture keeps the attribute. Page and destination changes animate only the
+  live incoming block, headings and pictures included.
 
 ::: warning Grid Structure Observers
 The card's mutation observers take any element added to or removed from the card for a change in
@@ -130,9 +144,14 @@ layout engine.
   List view draws them as a grid of a date column and a column per lane, its days subgrids across
   it (`renderLaneMatrix`), fitted to the width side by side, scrolling, or not at all
   (`ViewConfig.resolveListLaneMode`, held against the mode drawn last and reading the date column
-  as the card measured it, `_measureListDateColumn`); column view as a lane track
+  as the card measured it, `_measureListDateColumn`). The List header draws one divider across
+  the lane names and the horizontally pinned date corner; the corner supplies the background
+  but does not draw its own divider. Column view draws a lane track
   and a subgrid row per lane in each day column, the track reserved by the fit
-  (`dayColumnViewOverheadPx`). A browser without subgrid draws neither with lanes
+  (`dayColumnViewOverheadPx`). Where its events area scrolls, its whole band stays at the top, as
+  List's row of names does: the band, its week numbers and its corners stick, and the day headers
+  stick under the week numbers by that row's height, which the card measures from the grid's first
+  track and writes on the area (`_applyHeadPin`, `PINNED_WEEK_ROW_HEIGHT_PROPERTY`). A browser without subgrid draws neither with lanes
   (`Lanes.lanesOn`).
 - **`grid-cascade-threshold.ts` and `grid-overflow-strip.ts`** turn post-render measurements into
   the two inputs it needs: the cascade threshold in minutes, and the `+N` strip's width as a share
@@ -157,3 +176,282 @@ a whole-timeline `linear()` curve per moving span with one shared `CSSAnimation.
 there is no per-frame JavaScript. A changed trajectory is admitted at a surviving member's native
 iteration boundary, read from the engine's progress, since rounded clocks disagree at exact
 rollovers. Reduced motion, disabled scrolling and disconnecting retire the effects.
+
+## ☑️ To-dos on Calendar Days
+
+A card with calendars and lists draws its lists' dated to-dos on the calendar's days, in every
+layout, without moving an event. `todos.js` composes them into the drawn days after grouping and
+draws them through leaves the layouts call; a day without to-dos, and every day before `todos.js`
+arrives, takes the renderer's own path, untouched.
+
+- **Which to-dos.** `todos/project.ts` › `projectTodos` takes a to-do whose list shows on calendar
+  days (`show_in_calendar`), is available and is not hidden by the filter, with a dated due, and
+  that is open, or completed while `todos.show_completed` is on, or held in its cancel window. It
+  stands on its due's local calendar day.
+- **Composing.** `composeTodoDays` (`composeDays`) adds a `todos` member to each day holding
+  to-dos, and a day of to-dos alone inside the page drawn; while a compact List is collapsed, no
+  later than the last day grouping drew. It never removes, reorders or changes an event day, and
+  drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
+  Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
+  (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
+  through `Session.laneOf`, `link_calendar`'s included. A collapsed compact List then spends its
+  budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
+  one place composing draws fewer events than grouping kept, never more, since grouping spent the
+  same budget on events alone.
+- **The merge.** `mergeDay` keeps the events in their sequence and places each to-do by time: a
+  date-only to-do with the day's all-day events and after them, a timed one at its minute and after
+  any event of the same minute. `event_order: latest_first` reverses the time order and not the
+  ties, so an event still comes first on one.
+- **The seam.** The layouts reach the leaves through `rendering/todo-seam.ts` (`TodoLeaves`): each
+  renderer asks `todoLeaves` or `todoLeavesOf` at a binding it already has and hands over its own
+  event rows, which the leaves place among the to-dos and never draw themselves.
+- **List & Columns.** Every to-do of a day is drawn, as every event is, and no "+N more": their days
+  grow to hold them (backlog item 524), and a folded compact List's budget is the only limit
+  (`budgetDays`). In lanes, a list's to-dos go in its lane (`todos/config.ts` › `listLane`,
+  `splitByLane`); a list in no drawn lane is drawn and counted nowhere, and the day's own row under
+  the lanes holds only the events of calendars in no lane. A to-do row
+  takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
+  by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
+  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. The Day
+  Panel's and the Day List's rows (`renderMonthDayRows`, the leaves' `day-rows`) are the same rows in
+  `.month-day-table`, their time options those rows' own (`TodoRows.time`), the time beside the
+  title.
+- **The day line.** `config/day-line.ts` decides it per card and layout from the configuration as
+  written (`drawsDayLine`), only on a card with lists. What it brings where the top level writes
+  nothing, List's date on top and a tinted card's 4px `event_gap`, is laid over the merged
+  configuration before any layout resolves (`rootDefaults`), so a layout's block wins as over any
+  top-level value and the editor shows and strips the same values (`Value.toStoredConfig`). A
+  layout drawing it marks its configuration (`withDayLine`), the today indicator then measured
+  within the date where its position is unwritten (`_dayLine.anchorToday`, a `.day-anchor` box).
+  The card marks `ha-card` with `.day-line`, and the Day Panel's rows and the narrow month's Day
+  List, its staged copy too, where List would draw it, whichever layout opened the panel
+  (`_monthDayLine`, `DayPanelSource.dayLine`, `MonthNarrow.todoRows`). The to-do
+  stylesheet draws the line as segments in pseudo-elements: an event's `::before` spans only the gap
+  above it, since its bar is the line on its own height, and a to-do row's `::before` and `::after`
+  reach from the gap to its ring and from its ring to the row's end (`.todo-item-last` ends it),
+  meeting it, and stepping back 5px from a ring with keyboard focus. No measuring: the ring is the
+  segments' CSS anchor (`--todo-day-ring`), so the line meets it alike above and below whatever the
+  font's metrics, `--day-line-ring-gap` its gap, and where anchors are not read the ring's em box
+  stands in; every other length is the bar's inset and width. The leaves hand each event row where it starts
+  or ends a run of events (`EventRun`), which a tinted event rounds there. Where the layout tints
+  its events the card adds `.day-stems` and `.events-tinted` beside `.day-line`, and on a Month
+  day's rows always `.day-stems`, with `.events-tinted` where Month tints
+  (`DayLine.dayRowsClasses`, `DayPanelSource.tinted` for the panel's rows). Under `.day-stems`
+  the line keeps out of the events and their gaps: a to-do's `::before`
+  draws only after another to-do, and its `::after` is a stem from its ring, meeting it, that ends
+  in its own row, the bar's inset above the row's end, so it never reads `event_gap`. Without a
+  time line, a text ending within half an em of its ring (`--todo-day-text`), one line, pushes
+  that end past the ring and leaves it bare. A to-do row whose time line ends it moves the card's
+  ink shift, 0.13em of the room above its title, under the time line (`--todo-ink-shift`), as an
+  event row does, at most half its padding. List and Columns dates are headings while the line is
+  drawn (`dayLineDate`, `renderSharedDayHeader`). While the lists put anything on the calendar's
+  days (`TodoRuntime.projects`), a Month day's rows put every ring and bar on one axis of their
+  own, half a ring in from the rows' start edge, and every title 13px past it, line or no line,
+  on every day alike (`_todoAxis`, `.day-axis`, `--todo-day-axis`). The boxes on the axis are in
+  the rows' own font, where `event_font_size` as written is no length (a percentage there is of a
+  width, a keyword nothing), so the card writes it on the rows converted to one
+  (`DayLine.eventSizeLength`, `--todo-day-event-size`), and the stems, in the event font, take
+  half their own em; `tests/font-size-fold.test.ts` holds the to-do stylesheet to reading font
+  sizes only as font sizes, through any property that carries one. Lists that put nothing there
+  leave the rows as a card without lists draws them (`todo-projection-goldens.test.ts`). The card
+  adds the class rather than the stylesheet reading the panel's rows, since the panel's element is
+  every card's and keeps the to-do stylesheet once a card with lists has attached it, which a card
+  whose days take to-dos does for every panel it opens (`DayPanelSource.axis`). The Day Panel's
+  styles are Month's whichever layout opened it.
+  An overdue row's time line leads with the overdue mark in place of the clock (`meta`); today's
+  count is the pill on a List or Columns date, drawn in the Day Panel's head before its close
+  button (`DayPanelSource.head`) and beside the Day List's header (`TodoLeaves.beside`).
+- **Month.** A wide day's to-dos never enter the event layout. They take the tracks its events
+  leave free (`planMonthDay`, `freeTracks`), the overdue entry first on today, and what they cannot
+  hold joins the day's own "+N more", else a "+N more" on the last free track, else the mark on its
+  date row. A narrow day's to-dos are segments of its capsule in their lists' colors, in the Day
+  List's order (`TodoLeaves.narrow`), and the Day List fits events first, then to-dos, under one
+  "+N more", with today's overdue entry beside its header (`TodoLeaves.beside`). The Day Panel lists every to-do of its day (`todosOn`).
+- **Grid.** `grid-plan.ts` places, pure, and `grid.ts` measures. Date-only to-dos are pills in the
+  all-day band, in rows no banner holds in their column, opening rows up to `allday_band_max_rows`
+  as one more all-day event would (`planGridBand`). A pill keeps a banner's height, shorter than a
+  marker's 24 px target, so the band never grows for to-dos; a mouse click on its ring checks it
+  off, and a tap opens its details. Timed ones are one-line markers at their due
+  minute, placed by the card as an event block starting then would be (`TodoGridInput.place`,
+  `placeAtMinute` in `rendering/grid.ts`): the same rule-aware clearance, under a block ending at
+  its minute as a touching block's, and its top composed as `.grid-event` composes a block's
+  (`grid-block.ts`), written on a wrapper in the event blocks' font so a length in `em` resolves
+  as theirs does. So a marker's top edge is an event's at the same minute and its inline edges its
+  lane's events'. Each is drawn only where its box, read off an unseen probe placed the same way,
+  `HIT_EXTRA` above and below included, meets no event box the browser drew (`placeMarkers`).
+  Markers whose hit areas meet collapse into one that opens the Day Panel. Whatever is not drawn, once the plane is measured, is
+  counted in the day's "+N more" in the band (`planGridBand`), which the card draws counting the
+  banners it has no row for too (`layoutBand` in `rendering/grid.ts`), on the day's lowest free row
+  or on its last, which the card keeps for it as Month keeps a day's last line, a banner there
+  counted on each day it spans. A day that needs its last row while a banner holds it asks the card
+  to keep it (`TodoGridParts.reserve`), and the band is laid out again. Today's overdue entry, where
+  the band has no row for it, sits after today's date, whose line keeps room for it at its end so
+  the weather truncates rather than run under it; only where the number and the month alone leave
+  none does it take a second line.
+- **Grid's refits.** Every to-do part is drawn after one of the grid's own, in a layer of its own,
+  and the grid refits its events for its to-dos only when what it draws of them moved
+  (`TodoRuntime.gridMoved`): an item added, removed or moved, or the day headers' second line. A
+  check-off or a pending state is a class and refits nothing.
+- **The overdue entry.** Today carries one entry while a shown list holds an overdue to-do,
+  counted whether or not its list shows on calendar days (`overdueCount`). List and Columns draw it
+  on the date, as "⊙ N" whose name keeps its words. `TodoLeaves.dated` hands back the entry alone,
+  `nothing` on any other day, and the card draws it in a part that already follows the date: List's
+  after its today indicator, Columns' after the header's rule (`renderSharedDayHeader`'s `after`).
+  So its coming and going replaces nothing of the date, a focused add button included, and a card
+  without lists, or whose lists put nothing on a day, draws what it drew. Month, Grid and the Day
+  Panel draw it in the day. The Day List draws it after its header, as a sibling rather than around
+  it, for the same reason (backlog item 507): `TodoLeaves.beside` hands it back, and the card draws
+  it before the rows' box through a directive on the list (`besideHeader` in `rendering/month.ts`),
+  which adds no part, and so no node, to a list it has drawn nothing beside. While it shows, the
+  list lays the header and the entry out as a grid, and since no box holds the two to wrap them,
+  `todos.js` measures the entry as it draws, in its language and the card's fonts, and marks it
+  `data-under` where it and the name at its least do not share the line (`placeBeside`): as it is
+  drawn, before the browser paints it, and on the next frame after a resize, never from the
+  ResizeObserver's own callback. Wherever it is drawn, it is a button that opens Overdue's peek
+  (`todos/peek.ts`, backlog item 602): the Day Panel a sidebar block's "+N more" opens, at the
+  entry, its rows the sidebar's Overdue section's. In an open Day Panel's head it turns that
+  panel's body to the peek instead (`DayPanelHandle.open`), a back button drawn above the head
+  through a directive on the panel (`beforeHead`), which adds no node until a page is turned;
+  Escape and Home Assistant's Back turn the page back before they close the panel; Back has taken
+  the panel's history entry by then, and Home Assistant puts none back for a dialog that stays
+  open, so the panel puts it back itself (`closeDialog`), or the next Back would leave the
+  dashboard with the panel still open. While the peek is open, the entry keeps its place at its
+  last count (`entryHolds` in `calendar.ts`), so the peek keeps its anchor through the last
+  check-off, as the sidebar keeps a block's "+N more" line. Its line keeps its place while a
+  check-off can still be taken back (`CalendarDay.entryPlace`), so no press moves a line under the
+  pointer.
+
+## 🗂️ The Sidebar & the To-dos View
+
+`todos.js` draws both into regions the card lays out before it arrives (`Render.TodoStructure`):
+the sidebar in a dock at the card's inline start, the To-dos view in the events area's place, as
+the card's whole body.
+
+- **Docking.** The sidebar docks on a card with calendars from `DOCK_MIN_WIDTH`, and only where the
+  layout the card asks for keeps its form at the calendar column's width (`todo-config.ts` ›
+  `dockFits`, `calendarWidth`), entering `DOCK_HYSTERESIS` pixels past that line. For Columns and
+  Grid that is their own fit at that width, the one the card then draws (`_layoutKeeps`, `_fitAt`):
+  the day count may drop, but not into List or `cramp`. Every width rule of the layouts then
+  applies to the calendar column unchanged. Whether it shows is the device's
+  choice where ◧ is drawn, else `todos.sidebar`, whose `auto` keeps a Month card under 1,000 px
+  closed, and keeps Columns or Grid closed where a fresh fit of the calendar column draws fewer than
+  `AUTO_DOCK_MIN_DAYS` days, or fewer than a shorter range's, or crams them (`sidebarOpens`,
+  `_layoutRoomy`); the dock's own hysteresis holds that line (backlog item 663).
+- **Blocks.** `sidebar-model.ts` builds a block per shown list in Lists mode, each list's open
+  to-dos overdue first, then by due date, then undated in the list's own order, or Overdue, Today and Coming Up through a week ahead in Today mode, with
+  a status row where a block has nothing to draw.
+- **Fill.** No fixed cap: `sidebar.ts` measures the scroller and a hidden probe of each kind of
+  header and row with a `ResizeObserver`, never the rows it plans, and `fill.ts` shares the room.
+  Both modes share it max-min fairly, each list or Today section keeping at least
+  `todos.sidebar_min_rows` (`fillLists`); where the minimums do not fit, it scrolls. Each cut
+  block reserves the measured overflow line (`fillWithMore`) in both densities and pointer
+  modes: at least 28 px, or more if the label needs it. Only the label and its padding respond
+  to a press. A block cut short by one item shows it instead where the available space allows
+  (`showLoneRows`).
+  Below `TWO_LINE_BELOW` pixels of title room, every row takes two lines.
+- **Fit.** The probes measure each part at its density's least size (`todos.sidebar_density`,
+  `density.ts`), so the fill counts as many rows as fit at the least, and `fill.ts` › `fit` shares
+  what is left out to the rows, headers and gaps it drew, in whole pixels
+  written as custom properties (`--todo-sb-give-*`). Only drawn blocks and rows read them, never a
+  probe, and the scroller's height does not depend on its content, so a fit can never change the
+  reading it was made from. Every part takes the same share of its density's growth budget,
+  rounded down to whole pixels. The rounding remainder stays below the last block, so a part
+  never loses growth as the same rows gain room. The last block's bottom margin keeps the pixels
+  formerly added to headers and feet, preserving the scroll extent on fractional measurements.
+  The panel (`.todo-sb::before`) still reaches the foot.
+  The fit is held with the plan, and eases (`todo-sb-ease`) only when the lists changed under the
+  same reading. Item count changes reuse the existing reading and can replace the plan without
+  waiting out a tap's quiet window. A successful sidebar Add releases its own hold before the
+  form's closing animation.
+  A sidebar made again for the card, on the way back from the To-dos view, after a reset or a
+  reconnect, starts from the card's last reading and draws its plan in its first frame. A card's
+  first sidebar takes its reading before its first frame is painted: at once where it is laid out,
+  else as the observer first reports it, which comes after layout and before the paint and
+  corrects a reading taken at once where the layout reads otherwise, as on a scaled card; later
+  readings wait for the next frame, together. When the viewer presses ◧, `playLeft` in
+  `todos/slide.ts` fades the sidebar in as it slides open and out as it slides closed.
+- **Docked.** The sidebar's heading starts at the top of the dock, level with the calendar
+  column's, and its blocks the density's room under it, in every layout, so the scroller keeps all
+  the room the heading leaves. The lanes' band beside it takes the blocks' corners, which the card
+  writes on the dock (`--todo-dock-radius`, `_syncDockRadius`); its top is not the first block's.
+- **Held still.** During a press, keyboard focus, an open popover, a drag, or a check-off in flight,
+  blocks keep their rows by key, and a row that leaves keeps a placeholder of its height. A plain
+  release lets a pending count change refit as soon as the sidebar is free. A check-off, drag, peek,
+  or pointer cancellation (such as a touch scroll) protects slots for `HOLD_IDLE_MS`; plain
+  interactions do not extend that protection. A saved Add can refit through that window unless a
+  checked-off row is still kept in its slot. Reorders and moves still draw at once: a reorder sorts
+  its block's run (`resort`), and a row dropped onto another list (`row-drag.ts` › `project`) leaves its block
+  without a placeholder, the next hidden row taking its slot, and stands in the other list's block
+  where that list will draw it until its move ends, when each block draws what its list holds
+  (`land`, `settleLanding`). The end undoes only what its own drop changed, since another drop may
+  have changed the same blocks since: a block cut short goes back to the number of slots it drew
+  before the drop, by its list's order then, and a move that takes up a copy an earlier one left
+  (`move.ts` › `reuse`) draws that copy as the move rather than a stand-in beside it.
+- **The To-dos view** (`view.ts`) draws a rail of Today, Scheduled, All and Completed above My
+  Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
+  or with the rail closed, one pane whose title opens the same choices through the card's menu
+  controller. Destinations and lists mount `PAGE_ROWS` rows at a time. Each list card on the All
+  board holds at least `BOARD_FLOOR` and a **+N more**, or every row where one more would show them
+  all; on a card whose height is its own (`TodoHost.fillsHeight`, which the card also writes as the
+  view's flex basis `1 1 0`) the cards
+  fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly
+  where every floor fits, each row counted at its probe's height, and every list takes one grid row
+  wherever its card keeps `ONE_ROW_MIN`. The plan is held as the sidebar's is, and `FOLD_IDLE_MS`
+  after the last press it is made again. Today is drawn in sections (`today.ts`): Overdue for
+  earlier days, Any Time, then the periods split at 12:00 and 17:00 on the wall clock, a time
+  earlier today kept in its period. Each section but Overdue ends with a section add row
+  (`add-row.ts` › `section`), which starts a period's to-do at `presetAt` on the list the card's
+  section rows last chose (`remembered`), and the view draws Today again at each full hour
+  (`watchHours`). A container query on `.todo-today` lays the sections out as one column or a
+  column per period. A card with calendars holds its height across a switch
+  between the bodies (`_todoHold`). The rail and the pane scroll on their own and hand a scroll that reaches
+  either end on to the page, as the card's events do, but in the overlay, whose page stays put. The
+  selected tile or list is raised as the sidebar's shown mode and the view switcher's selected view
+  are, so the accent's wash under the pointer is never taken for it.
+- **One row.** The sidebar, the To-dos view and the List and Columns days draw one row (`row.ts`):
+  the ring in a check cell, 40 px in the sidebar and the To-dos view and 26 px in the days, then a
+  details button over the rest; a read-only item is one button. In the sidebar and the To-dos view
+  the row washes under the pointer and takes the keyboard's ring as a List view event does, in the
+  values the card's stylesheet names once (`styles.ts` › `EVENT_WASH_HOVER`, handed on by
+  `todo-styles.ts`). The Day Panel draws its rows in a root of its own, which `todo-styles.ts`
+  never reaches, so `todos.js` gives `.day-panel-rows` the same two washes, held to them by value
+  in `tests/todo-seams.test.ts`. A list's ring takes its own color, or the next of an automatic palette of
+  theme colors kept clear of the card's calendars (`colors.ts` › `listColors`).
+- **Motion** (backlog item 459). In the sidebar's scroller and the To-dos view's pane, a block that
+  left (a row, or the section, fold or line that went with it) is put back where it sat as an
+  inert copy, out of every query the surfaces make, then fades and closes its room; a block that
+  arrived opens its room and fades in (`motion.ts` › `createRowMotion`). Both change the room the
+  rows take, so what follows them moves by layout. Rows are noted by structure before each draw and
+  nothing is measured unless something left or arrived. A surface skips a draw that changes its
+  pane, mode or measurements, and a pointer's press on a row that moves is ignored until it stops,
+  where the keyboard's, a click whose `detail` is 0, lands on the focused control. `◧` reaches
+  `todos.js` through `TodoRuntime.slideLeft`, called before the change: the
+  sidebar or the rail slides with what stands beside it, each part of the heading row by its own
+  offset so the date navigation stays put (`slide.ts`). None of it plays
+  where the system asks for less motion, and a card without lists never calls it. A list's add row
+  is a grid, which the rows' motion leaves to the grid, so it glides its own room open and closed
+  as its form opens and closes, laid out as it ends and clipped meanwhile (`add-row.ts` ›
+  `updated`); where it stood is read only on a draw that opens or closes it. A layout, sidebar
+  mode or To-dos destination change uses the card's page arrival (`utils/switch-motion.ts`),
+  passed to `todos.js` through the kit. One animation moves the arriving block; no outgoing
+  copy is retained. The To-dos rail and title menu use their controls' rendered positions:
+  different rows slide vertically, and tiles in one row slide horizontally. A change with no
+  comparable controls fades in place.
+- **Motion on calendar days** (backlog item 556). The same row motion runs over the `.todo-cell`
+  blocks of List, Columns and a narrow month's Day List (`calendar.ts` › `playDays`). A day's rows
+  draw in the card's update, so they are noted at the end of each one (`TodoCalendar.updated`)
+  and played at the next, only where the layout, days, filter, lanes, Day List day and lists'
+  loading have held for `MOUNT_QUIET_MS`, so a list's first to-dos never play however late they
+  come; a narrow month fits its Day List in a second pass, which that quiet start absorbs. A table
+  row cannot be drawn shorter than its content, so `motion.ts` closes and opens a `tr` through its
+  cells and what they hold; while copies stand in a table, the day's date cell (`.date-column`),
+  which spans its rows, is shown once, in the first copy holding one, spanning every row after it
+  (`fitSpans`), and Lit's own is put back as the last copy goes (`restoreSpans`). A row of the
+  same title in place of one that left moves nothing, as elsewhere, but two titles cannot overlap
+  to cross-fade, so one closes and the other opens. An event-gap row leaves with its row. Focus
+  that left with a row is handed down its chain before the rows play, since the copy put back
+  holds the control that had it; where the chain ends on a List day's date or add button, which a
+  copy of the day's first row hides, the rows draw at once (`RowMotion.settle`). The inert copy a
+  narrow month measures its Day List by never moves, so its fit reads the rows as drawn. The Day
+  Panel draws in an update of its own, and a wide month's lines and Grid hold no rows, so all three
+  change at once.

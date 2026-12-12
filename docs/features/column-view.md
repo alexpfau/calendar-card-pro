@@ -21,14 +21,20 @@ row under **Layouts** chooses the layout the card opens with. Select the **Colum
 edit column view's own values, including its column-only options, without changing the card.
 
 Column view is responsive by design. On a card too narrow for every configured day, one with the
-toolbar's date navigation draws fewer columns, down to two, keeping today, and pages to the rest;
+toolbar's date navigation draws fewer columns, down to one, keeping today, and pages to the rest;
 a card without it keeps every day as columns or falls back to the list layout. See
 [Showing Fewer Columns on Narrow Cards](#showing-fewer-columns-on-narrow-cards).
+
+On a card with [to-do lists](/features/todos#on-calendar-days), each column holds the day's dated
+to-dos among its events. Beside a docked [sidebar](/features/todos#the-sidebar), the columns fit
+the room left beside it as they fit a narrower card, so they may show fewer days; where they would
+fall back to the list layout or cram their days, the sidebar stays out, and its Automatic setting
+opens it only where three days, or all of a shorter range, stay beside it.
 
 ## 📱 Showing Fewer Columns on Narrow Cards
 
 A card too narrow for all its days drops columns one at a time, down to `min_days_to_show`, so a
-week stays side by side on a tablet and still reads as columns on a phone. Unset, that is two on a
+week stays side by side on a tablet and still reads as columns on a phone. Unset, that is one on a
 card with the toolbar's [date navigation](/features/header-toolbar#paging-through-dates), whose
 arrows and swipe page to the days dropped, and every day on a card without it, which therefore
 keeps its days or turns into a list.
@@ -54,12 +60,13 @@ narrows, and only falls back to the list layout once even three columns will not
 days shown to keep every day: the card then draws all of them as columns, or as a list where they
 do not fit.
 
-::: warning Changed in v6
-Before v6, a card without `min_days_to_show` kept every day as columns, or turned into a list.
-Now a card with the toolbar's date navigation drops columns down to two first; a card without it
-behaves as before. To keep the old behavior with date navigation, set `column.min_days_to_show`
-to your `days_to_show`. See
-[What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-on-an-existing-card).
+::: warning Changed in v7
+v6 dropped columns down to two, then drew a list, so a card with
+[lanes](#a-row-per-calendar) turned into a list on a phone. v7 drops them down to one, so that
+card shows today with a row per calendar. To keep v6's two, set `column.min_days_to_show: 2`; to
+keep every day or draw a list, as before v6, set it to your `days_to_show`. A card without date
+navigation behaves as before. See
+[Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
 :::
 
 The columns that stay always include today. They start at today and run forward, reaching
@@ -106,7 +113,7 @@ The list shows List's own `days_to_show`, not the column layout's; see
 
 `min_days_fallback` decides what happens at the very bottom. The default, `list`, gives up
 the column layout — the behavior described above. Set it to `cramp` and the card holds at
-`min_days_to_show` columns instead, letting them narrow past `min_day_width`:
+`min_days_to_show` columns instead, each still `min_day_width` wide, and the days scroll sideways:
 
 ```yaml
 column:
@@ -114,10 +121,22 @@ column:
   min_days_fallback: cramp
 ```
 
-Use `cramp` when the column layout matters more to you than legibility at extreme widths —
-on a phone-width card, for example, where two cramped columns still beat a long list. It can
-produce a card too cramped to read; that is the trade. With `cramp` and no `min_days_to_show`,
-the card keeps every day and narrows them all.
+Use `cramp` when the column layout matters more to you than seeing every day at once — on a
+phone-width card, for example, where a week of readable columns to scroll through beats a long
+list. With `cramp` and no `min_days_to_show`, the card keeps every day and scrolls through them.
+
+- With [lanes](#a-row-per-calendar), each row's name stays at the start while the days scroll.
+- The day headers stay at the top while the events scroll up, as they do on any column card.
+- On a touch screen a sideways swipe scrolls the days, and a fresh swipe past a settled scroll edge
+  [turns the page](/features/header-toolbar#paging-through-dates). The arrows still page.
+- Every new page opens at its first day, and so does a switch to another layout that scrolls its
+  days.
+
+::: warning Changed in v7
+`cramp` used to narrow the days to fit the card, down to a few pixels each, until their dates
+overlapped. Each day now keeps `min_day_width`, and the days scroll sideways instead. See
+[Columns Stay Columns on a Phone](/guide/upgrading#columns-stay-columns-on-a-phone).
+:::
 
 ### Setting It in the Visual Editor
 
@@ -128,13 +147,13 @@ choice:
   number of days shown, which **Down To** sets.
 - **Show a list** writes `min_days_to_show` at the number of days shown, so the card keeps every
   day as columns or turns into a list.
-- **Keep the days, narrower** writes `min_days_fallback: cramp`.
-- **Custom** writes `min_days_fallback: cramp` with a `min_days_to_show` below the number of days
-  shown, which **Below That** and **Down To** set: the card drops columns down to that number,
-  then keeps those narrower.
+- **Keep the days, scroll sideways** writes `min_days_fallback: cramp`. **Down To**, every day
+  unless you lower it, sets `min_days_to_show`: the card drops columns down to that number, then
+  scrolls those sideways. A **Down To** you lowered under **Show fewer days, then a list** stays
+  when you switch.
 
 **Minimum Day Width**, beside it, is `min_day_width`. Opening the editor rewrites nothing: any
-combination of the two options reads as one of the four choices. Under the headings,
+combination of the two options reads as one of the three choices. Under the headings,
 **At Common Card Widths** shows what each layout the card can show draws on a phone, in a
 Sections column and on wider cards, and **This card renders** gives the width each number of
 columns needs; see [Narrow Cards](/features/editor#narrow-cards).
@@ -219,7 +238,7 @@ Which events and forecasts the card loads:
 
 Its actions, its toolbar and how it opens full size:
 
-`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `toolbar` · `overlay`
+`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `minute_step` · `toolbar` · `overlay`
 
 Its title, its colors and how it writes dates and times:
 
@@ -342,8 +361,9 @@ With [`time_position: title`](/features/event-content#time-beside-the-title) the
 
 ::: details When the Countdown Wraps
 
-- In a column too narrow to hold it, the whole phrase wraps as ordinary running text and
-  continues under the time. The middot stays at the end of a line and never starts one.
+- A countdown that fits a line moves under the time as one phrase rather than breaking
+  midway through it. Only a phrase wider than the column wraps between its words.
+  The middot stays at the end of the preceding line and never starts one.
 - The countdown's words are not hyphenated: a word that does not fit at the end of a line moves
   whole to the next one, and only a word wider than the column itself is split.
 - Beside an [all-day pill](/features/event-content#where-the-pill-goes) on the time row, a

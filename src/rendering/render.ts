@@ -8,11 +8,12 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
-import { gridDrawsEvent } from './grid';
+import { gridDrawsEvent, gridDrawsMore } from './grid';
 import * as LaneRender from './lanes';
 import * as Leaves from './leaves';
 import * as Presentation from './presentation';
 import * as TextScale from './text-scale';
+import { type EventRun, todoLeaves } from './todo-seam';
 import * as Toolbar from './toolbar';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -53,6 +54,23 @@ export function drawsEvent(
 ): boolean {
   if (view === 'grid') return gridDrawsEvent(days, config);
   return days.some((day) => day.events.some((event) => !event._isEmptyDay));
+}
+
+/**
+ * Whether a view draws a "+N more" of its own outside Month, whose day cells are controls anyway:
+ * Grid's, in its all-day band, where a day has more banners than rows.
+ *
+ * @param view - The view that renders the days
+ * @param days - The days it renders, after any width-driven reduction
+ * @param config - Card configuration, resolved for that view
+ * @returns True when at least one is drawn
+ */
+export function drawsMore(
+  view: Types.EffectiveView,
+  days: Types.EventsByDay[],
+  config: Types.Config,
+): boolean {
+  return view === 'grid' && gridDrawsMore(days, config);
 }
 
 /**
@@ -124,6 +142,70 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
  * Tab order, which runs the card's tap from the keyboard and from assistive technology. It
  * takes no pointer input, so a tap on the card still lands where it always did.
  */
+/**
+ * What a card with to-do lists draws beside or in place of the calendar (spec §6.1): the docked
+ * sidebar's region, the To-dos view while it shows, and a title row of its own where no toolbar
+ * draws one, holding + and the minimal switcher.
+ */
+export interface TodoStructure {
+  sidebar?: TemplateResult;
+  /**
+   * The To-dos view, handed the toolbar's heading row to draw over its pane, as the dock draws it
+   * over the calendar (spec §7.2); undefined where the toolbar draws no heading row.
+   */
+  view?: (heading?: TemplateResult) => TemplateResult;
+  titleRow?: (title: TemplateResult) => TemplateResult;
+  /**
+   * The To-dos view's type, the card's own sizes rather than the layout's, as the sidebar's
+   * region carries them too.
+   */
+  surfaceType?: Readonly<Record<string, string>>;
+  /**
+   * What the to-do surfaces last said, read out by the card's status region: a text node of its
+   * own each time, so the same words said twice are committed, and read out, twice.
+   */
+  status?: string | Text;
+  /**
+   * What `ha-card` takes for the To-dos view's height (spec §7.9): a height held across the swap,
+   * a to-do-only card's floor and caps.
+   */
+  style?: Record<string, string>;
+  /** Its classes for the same: the cold start's height, the to-do-only floor. */
+  className?: string;
+}
+
+/**
+ * The card's corner while no refresh button is drawn: how a refresh someone asked for ended, or
+ * the spinner while the card loads. Both templates draw it.
+ *
+ * Kept at the indentation it had inside the card's template, since the whitespace around the
+ * spinner is drawn, and a card without lists must draw it as it always did.
+ *
+ * @param phase - The refresh's phase
+ * @param isLoading - Whether the card loads
+ * @returns The corner, or nothing
+ */
+// prettier-ignore
+function renderCorner(
+  phase: Toolbar.RefreshPhase,
+  isLoading: boolean,
+): TemplateResult | typeof nothing {
+  if (phase === 'done' || phase === 'failed') return renderRefreshOutcome(phase);
+  if (!isLoading && phase !== 'turning') return nothing;
+  return html`
+                  <div
+                    class=${phase === 'turning'
+                      ? 'loading-indicator'
+                      : 'loading-indicator unasked'}
+                    role="status"
+                    aria-live="polite"
+                    title="Loading"
+                  >
+                    <div class="spinner" aria-hidden="true"></div>
+                  </div>
+                `;
+}
+
 export interface TapControl {
   /** Its accessible name: the action's own word where it has one, else the card's name. */
   label: string;
@@ -157,6 +239,9 @@ export interface TapControl {
  * @param weatherStale Whether the forecast drawn is out of date (`weather-stale`), which dims it
  * @param lanesScroll Whether a list's lanes scroll sideways (`lanes-scroll`), which the events
  * area then does under its pinned dates
+ * @param todo The card's to-do surfaces, where it has lists
+ * @param daysScroll Whether Columns or Grid holds its days at `min_day_width` under `cramp` and
+ * the events area scrolls them sideways (`days-scroll`)
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -203,6 +288,8 @@ export function renderMainCardStructure(
   tapControl?: TapControl,
   weatherStale: boolean = false,
   lanesScroll: boolean = false,
+  todo?: TodoStructure,
+  daysScroll: boolean = false,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -247,6 +334,9 @@ export function renderMainCardStructure(
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
   const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
+  // Columns scrolling their days sideways scroll here, so the area takes a tab stop for a keyboard
+  // user, as a grid's own scroller does; WebKit gives a scroller none of its own (backlog item 663).
+  const scrollStop = daysScroll || lanesScroll ? '0' : nothing;
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
   // so a card that does not swipe keeps the browser's touch behavior untouched.
@@ -257,14 +347,73 @@ export function renderMainCardStructure(
     swipePaging ? 'swipe-paging' : '',
     weatherStale ? 'weather-stale' : '',
     lanesScroll ? 'lanes-scroll' : '',
+    daysScroll ? 'days-scroll' : '',
   ]
     .filter((cls) => cls !== '')
     .join(' ');
+
+  if (todo) {
+    // A card with to-do lists draws through a template of its own, so a card without keeps this
+    // one, node for node (spec §6.1). Docked, the toolbar's heading row moves into the calendar
+    // column beside the sidebar; the To-dos view takes the calendar's place while it shows, and
+    // the heading row moves into its pane, beside the rail, alike. The action row keeps its one
+    // place in the header in every body, so a press on a control there keeps its element and
+    // focus across a switch.
+    const rows = Toolbar.toolbarRows(toolbar, titleBlock);
+    const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
+    const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
+    const calendar = html`<div class=${contentClass} tabindex=${scrollStop}>${content}</div>`;
+    const viewType = styleMap(todo.surfaceType ?? {});
+    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
+    return html`<ha-card
+      class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
+      style=${styleMap({ ...customStyles, ...todo.style })}
+      tabindex=${hasTapAction && tapButton === nothing ? '0' : '-1'}
+      role=${isCardButton ? 'button' : nothing}
+      aria-busy=${isLoading ? 'true' : 'false'}
+      @keydown=${handlers.keyDown}
+      @keyup=${handlers.keyUp}
+      @click=${handlers.click}
+      @pointerdown=${handlers.pointerDown}
+      @pointermove=${handlers.pointerMove}
+      @pointerup=${handlers.pointerUp}
+      @pointercancel=${handlers.pointerCancel}
+      @pointerleave=${handlers.pointerLeave}
+      @lostpointercapture=${handlers.lostPointerCapture}
+      @touchmove=${handlers.touchMove ?? nothing}
+      @touchend=${handlers.touchEnd ?? nothing}
+      @selectstart=${handlers.nativeDrag ?? nothing}
+      @dragstart=${handlers.nativeDrag ?? nothing}
+    >
+      ${lead}${toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)}
+      <div class=${headerClass}>${header}${heading}</div>
+      ${
+        todo.view
+          ? html`<div class="todo-view" style=${viewType}>${todo.view(rows?.[1])}</div>`
+          : todo.sidebar
+            ? html`<div class="todo-dock">
+                ${todo.sidebar}
+                <div class="todo-calendar">${rows?.[1] ?? nothing}${calendar}</div>
+              </div>`
+            : calendar
+      }
+      ${notice}<span class="todo-status" role="status">${todo.status ?? ''}</span>
+    </ha-card>`;
+  }
 
   // The header's binding stands on a line of its own, as it did before there was a toolbar, so a
   // card without one keeps the same whitespace on either side of its title, byte for byte.
   // Prettier treats the space at a block element's edges as insignificant and pulls the binding
   // onto the div's line, so this template is kept as written; match its style by hand.
+  //
+  // The title is always rendered with the same structure, even if empty. A templated title holds
+  // the h1 open from first paint, so the header does not gain 16px of margin the moment its value
+  // arrives. That is a claim about the *pending* window only: once a value is in hand the header
+  // behaves exactly as it would for a static title of the same text, so a template resolving to an
+  // empty string collapses back to the zero-height placeholder rather than leaving an empty heading
+  // taking up space forever. The content container is always present.
+  //
+  // Neither note is an HTML comment, which every card would carry in its DOM.
   // prettier-ignore
   return html`
     <ha-card
@@ -292,40 +441,14 @@ export function renderMainCardStructure(
         // The refresh button turns while the card loads and shows how a refresh someone asked
         // for ended, so the corner says nothing beside it. Without the button the corner does
         // both (`refreshPhase`).
-        toolbar.refresh
-          ? nothing
-          : refreshPhase === 'done' || refreshPhase === 'failed'
-            ? renderRefreshOutcome(refreshPhase)
-            : isLoading || refreshPhase === 'turning'
-              ? html`
-                  <div
-                    class=${refreshPhase === 'turning'
-                      ? 'loading-indicator'
-                      : 'loading-indicator unasked'}
-                    role="status"
-                    aria-live="polite"
-                    title="Loading"
-                  >
-                    <div class="spinner" aria-hidden="true"></div>
-                  </div>
-                `
-              : nothing
+        toolbar.refresh ? nothing : renderCorner(refreshPhase, isLoading)
       }
 
-      <!-- Title is always rendered with the same structure, even if empty.
-           A templated title holds the h1 open from first paint, so the header
-           does not gain 16px of margin the moment its value arrives. That is a
-           claim about the *pending* window only: once a value is in hand the
-           header behaves exactly as it would for a static title of the same
-           text, so a template resolving to an empty string collapses back to
-           the zero-height placeholder rather than leaving an empty heading
-           taking up space forever. -->
       <div class=${headerClass}>
         ${toolbarBlock ?? titleBlock}
       </div>
 
-      <!-- Content container is always present -->
-      <div class=${contentClass}>${content}</div>
+      <div class=${contentClass} tabindex=${scrollStop}>${content}</div>
       ${notice}
     </ha-card>
   `;
@@ -731,6 +854,30 @@ export function renderDay(
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(day.events, config, language);
+  const leaves = todoLeaves(day.todos);
+  // An event's row at its place among the day's rows, which a day of events alone numbers as
+  // its events; a day holding to-dos too has the leaves place its events among them.
+  const eventRow = (index: number, at = index, rows?: number, run?: EventRun) => {
+    const row = renderEvent(
+      day.events[index],
+      day,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      dayAdd,
+      repeatedCountdowns.has(index),
+      undefined,
+      rows,
+      run,
+    );
+
+    return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
+  };
 
   return html`
     ${daySeparator}
@@ -746,30 +893,180 @@ export function renderDay(
       })}
       .calendarCardDaySlot=${Activation.daySlot(day.timestamp)}
     >
-      ${repeat(
-        day.events,
-        (event, index) => `${event._entityId}-${event.summary}-${index}`,
-        (event, index) => {
-          const row = renderEvent(
-            event,
-            day,
-            index,
-            config,
-            language,
-            isToday,
-            weatherForecasts,
-            hass,
-            eventsTappable,
-            dayLabelId,
-            dayAdd,
-            repeatedCountdowns.has(index),
-          );
-
-          return eventGap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
-        },
-      )}
+      ${
+        leaves
+          ? leaves.rows('list', day.todos, {
+              events: day.events,
+              scaled: TextScale.scalerFor(config),
+              event: eventRow,
+              date: (rows) =>
+                renderListDateCell(
+                  day,
+                  config,
+                  language,
+                  isToday,
+                  rows,
+                  weatherForecasts,
+                  hass,
+                  dayAdd,
+                  dayLabelId,
+                ),
+              gap: eventGap,
+            })
+          : repeat(
+              day.events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => eventRow(index),
+            )
+      }
     </table>
   `;
+}
+
+/** What a list day's date cell draws: the id it carries, its date, and what follows the date. */
+interface ListDate {
+  readonly id: string | typeof nothing;
+  readonly date: TemplateResult;
+  readonly after: unknown;
+}
+
+/**
+ * A list day's date, as its date cell or a laned day's date column draws it: the day's date,
+ * inside its add button while there is one, then its today indicator, and on today, where the day
+ * holds it, the overdue entry after that (`TodoLeaves.dated`, backlog item 493).
+ *
+ * The day's events are described by its date's id, so the entry is kept out of what carries it:
+ * on a day drawing the entry, the id moves from the cell to a box around the date alone, as it
+ * moves into the add button where there is one. On every other day, and on a card without lists,
+ * each part is the value it always was, so the cell draws what it drew.
+ *
+ * @param day - The day
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param isToday - Whether the day is today
+ * @param weatherForecasts - Fetched forecasts, if any
+ * @param hass - Home Assistant instance
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell's id, its date and what follows the date
+ */
+function listDate(
+  day: Types.EventsByDay,
+  config: Types.Config,
+  language: string,
+  isToday: boolean,
+  weatherForecasts?: Types.WeatherForecasts,
+  hass?: Types.Hass | null,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): ListDate {
+  const indicator = Leaves.renderTodayIndicator(config, isToday);
+  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  const date = renderDayAddButton(
+    renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
+    day.timestamp,
+    dayAdd,
+    dayLabelId,
+  );
+  if (config._dayLine) {
+    return dayLineDate(config._dayLine, date, indicator, entry, dayAdd, dayLabelId);
+  }
+  const after = entry === nothing ? indicator : html`${indicator}${entry}`;
+  const apart = entry !== nothing && !dayAdd && dayLabelId !== undefined;
+  return {
+    id: dayAdd || apart ? nothing : (dayLabelId ?? nothing),
+    date: apart ? html`<div class="date-label" id=${dayLabelId}>${date}</div>` : date,
+    after,
+  };
+}
+
+/**
+ * A list day's date on a card drawing the day line (backlog item 493): a heading naming the day's
+ * group, which the line draws as one, and where the today indicator's position is unwritten, a
+ * box holding the heading and the indicator, which the to-do stylesheet measures the indicator's
+ * vertical position within, so it sits by the date rather than the cell's middle. The id moves
+ * from the cell onto the heading, so a row is described by the date alone; where the day is a
+ * button, the button carries it, as it does on any card, and names the heading.
+ *
+ * @param line - What the line brings (`Types.Config._dayLine`)
+ * @param date - The day's date, inside its add button where there is one
+ * @param indicator - The today indicator, or nothing
+ * @param entry - Today's overdue entry (`TodoLeaves.dated`), or nothing
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell's id, its date and what follows the date
+ */
+function dayLineDate(
+  line: NonNullable<Types.Config['_dayLine']>,
+  date: TemplateResult,
+  indicator: TemplateResult | typeof nothing,
+  entry: unknown,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): ListDate {
+  const heading = html`<div
+    class="day-heading"
+    role="heading"
+    aria-level="2"
+    id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+    aria-labelledby=${dayAdd ? (dayLabelId ?? nothing) : nothing}
+  >
+    ${date}
+  </div>`;
+  const anchored = line.anchorToday && indicator !== nothing;
+  const shown = anchored ? nothing : indicator;
+  return {
+    id: nothing,
+    date: anchored ? html`<div class="day-anchor">${heading}${indicator}</div>` : heading,
+    after: entry === nothing ? shown : html`${shown}${entry}`,
+  };
+}
+
+/**
+ * A list day's date cell, where its first row is a to-do's (spec §4.2): the cell `renderEvent`
+ * draws in the first event row, spanning every row of the day, its to-dos' included. The markup
+ * is `renderEvent`'s own, whitespace and all, so a day reads the same whichever row comes first;
+ * `tests/todo-projection.test.ts` holds the two to the same DOM.
+ *
+ * @param day - The day
+ * @param config - Card configuration
+ * @param language - Language code for translations
+ * @param isToday - Whether the day is today
+ * @param rows - The day's rows, to-dos included
+ * @param weatherForecasts - Fetched forecasts, if any
+ * @param hass - Home Assistant instance
+ * @param dayAdd - How to draw the day's add button, or undefined for none
+ * @param dayLabelId - The id the date carries
+ * @returns The cell
+ */
+function renderListDateCell(
+  day: Types.EventsByDay,
+  config: Types.Config,
+  language: string,
+  isToday: boolean,
+  rows: number,
+  weatherForecasts?: Types.WeatherForecasts,
+  hass?: Types.Hass | null,
+  dayAdd?: Activation.DayAddButtons,
+  dayLabelId?: string,
+): TemplateResult {
+  const dayDate = new Date(day.timestamp);
+  const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
+  const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
+  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
+  // The same text as `renderEvent`'s date cell, which its whitespace is part of.
+  // prettier-ignore
+  return html`
+            <td
+              class="date-column ${isWeekendDay ? 'weekend' : ''}"
+              rowspan="${rowSpan}"
+              style="position: relative;"
+              id=${date.id}
+            >
+              ${date.date}
+              ${date.after}
+            </td>
+          `;
 }
 
 /**
@@ -883,11 +1180,36 @@ function renderListLaneCell(
   hass?: Types.Hass | null,
   eventsTappable = false,
   dayLabelId?: string,
+  keys: ReadonlyArray<string> = [],
 ): TemplateResult {
   const laneDay: Types.EventsByDay = { ...day, events: [...events] };
   const eventGap = ViewConfig.hasEventGap(config);
   const repeatedCountdowns = Presentation.repeatedCountdowns(laneDay.events, config, language);
   const lane = LaneRender.laneOfEvent(head, laneIndex);
+  // The to-dos of the lists drawn in this lane, among its events (spec §5).
+  const leaves = todoLeaves(day.todos);
+  const todos = leaves?.inLane(day.todos, head.key, keys) ? leaves : undefined;
+  const held = events.length > 0 || todos !== undefined;
+  const row = (index: number, at = index, rows?: number, run?: EventRun) => {
+    const drawn = renderEvent(
+      laneDay.events[index],
+      laneDay,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      undefined,
+      repeatedCountdowns.has(index),
+      lane,
+      rows,
+      run,
+    );
+    return eventGap && at > 0 ? html`${Leaves.renderEventGapRow()}${drawn}` : drawn;
+  };
 
   // Placed outright, in the day's row and the lane's column, so a notice laid across the lanes
   // over it cannot move it out of its place. Holding events, it is a group named by its lane's
@@ -896,37 +1218,32 @@ function renderListLaneCell(
   return html`<div
     class="lane-cell"
     data-lane=${head.key}
-    role=${events.length > 0 ? 'group' : nothing}
-    aria-labelledby=${events.length > 0 ? lane.id : nothing}
+    role=${held ? 'group' : nothing}
+    aria-labelledby=${held ? lane.id : nothing}
     style=${styleMap({ gridArea: `1 / ${laneIndex + 2}` })}
     .calendarCardDaySlot=${Activation.daySlot(day.timestamp, head.key)}
   >
     ${
-      events.length === 0
+      !held
         ? nothing
         : html`<table class=${eventGap ? 'day-table with-event-gap' : 'day-table'}>
-            ${repeat(
-              laneDay.events,
-              (event, index) => `${event._entityId}-${event.summary}-${index}`,
-              (event, index) => {
-                const row = renderEvent(
-                  event,
-                  laneDay,
-                  index,
-                  config,
-                  language,
-                  isToday,
-                  weatherForecasts,
-                  hass,
-                  eventsTappable,
-                  dayLabelId,
-                  undefined,
-                  repeatedCountdowns.has(index),
-                  lane,
-                );
-                return eventGap && index > 0 ? html`${Leaves.renderEventGapRow()}${row}` : row;
-              },
-            )}
+            ${
+              todos
+                ? todos.rows('list', day.todos, {
+                    events,
+                    scaled: TextScale.scalerFor(config),
+                    event: row,
+                    gap: eventGap,
+                    lane: head.key,
+                    lanes: keys,
+                    laneLabel: lane.label,
+                  })
+                : repeat(
+                    laneDay.events,
+                    (event, index) => `${event._entityId}-${event.summary}-${index}`,
+                    (_event, index) => row(index),
+                  )
+            }
           </table>`
     }
   </div>`;
@@ -963,26 +1280,38 @@ function renderListLaneAcross(
 ): TemplateResult | typeof nothing {
   if (events.length === 0) return nothing;
   const acrossDay: Types.EventsByDay = { ...day, events: [...events] };
+  const row = (index: number, at = index, rows?: number, run?: EventRun) =>
+    renderEvent(
+      acrossDay.events[index],
+      acrossDay,
+      at,
+      config,
+      language,
+      isToday,
+      weatherForecasts,
+      hass,
+      eventsTappable,
+      dayLabelId,
+      undefined,
+      false,
+      { id: '' },
+      rows,
+      run,
+    );
 
   return html`<div class=${over ? 'lane-cell lane-across lane-over' : 'lane-cell lane-across'}>
     <table class="day-table">
-      ${acrossDay.events.map((event, index) =>
-        renderEvent(
-          event,
-          acrossDay,
-          index,
-          config,
-          language,
-          isToday,
-          weatherForecasts,
-          hass,
-          eventsTappable,
-          dayLabelId,
-          undefined,
-          false,
-          { id: '' },
-        ),
-      )}
+      ${
+        // On a card with lists, keyed as the leaves key them, so a row is kept as the day's to-dos
+        // come and go; a card without lists keeps its rows by their place, as it did.
+        config.todo_lists?.length
+          ? repeat(
+              acrossDay.events,
+              (event, index) => `${event._entityId}-${event.summary}-${index}`,
+              (_event, index) => row(index),
+            )
+          : acrossDay.events.map((_event, index) => row(index))
+      }
     </table>
   </div>`;
 }
@@ -1022,9 +1351,14 @@ function renderLaneDay(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
+  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const over = lanes.every((events) => events.length === 0);
+  const keys = heads.map((head) => head.key);
 
+  // The date's parts keep the lines their bindings always had: joined onto one, as Prettier would
+  // have them now each is short, the text between them changes on a card without lists.
+  // prettier-ignore
   return html`
     ${renderDaySeparator(config, prevDay, boundaryInfo, true)}
     <div
@@ -1040,15 +1374,10 @@ function renderLaneDay(
     >
       <div
         class=${isWeekendDay ? 'date-column weekend' : 'date-column'}
-        id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+        id=${date.id}
       >
-        ${renderDayAddButton(
-          renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
-          day.timestamp,
-          dayAdd,
-          dayLabelId,
-        )}
-        ${Leaves.renderTodayIndicator(config, isToday)}
+        ${date.date}
+        ${date.after}
       </div>
       ${heads.map((head, index) =>
         renderListLaneCell(
@@ -1063,6 +1392,7 @@ function renderLaneDay(
           hass,
           eventsTappable,
           dayLabelId,
+          keys,
         ),
       )}
       ${renderListLaneAcross(
@@ -1094,12 +1424,26 @@ function renderLaneDay(
  * @param config - Card configuration
  * @returns The matrix
  */
+/** Whether a length is written so that arithmetic on it stays valid: not blank, no `var()`. */
+const safeLength = (value: unknown): boolean =>
+  String(value).trim() !== '' && !/var\(/i.test(String(value));
+
 function renderLaneMatrix(
   body: TemplateResult,
   lanes: ListLanes,
   config: Types.Config,
 ): TemplateResult {
-  const narrowest = lanes.scrolls ? `${config.min_lane_width}px` : '0';
+  // Where to-dos stand on the days, the track takes the room the to-do stylesheet sets as it is,
+  // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
+  // property has no length the room's arithmetic can rely on, and would drop the tracks with it, so
+  // the fit's pixels stand there.
+  const narrowest = !lanes.scrolls
+    ? '0'
+    : config._todoDays &&
+        safeLength(config.event_font_size) &&
+        safeLength(config.lane_separator_width)
+      ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
+      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
 
   return html`<div
     class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}
@@ -1368,6 +1712,8 @@ function renderDayAddButton(
  * @param lane - Where the row is drawn in a lane's column (`lanes`), that lane: the row then
  *   draws no date of its own, its button is described by the day's date and the lane's name, and
  *   it leaves out the label the lane's header already shows
+ * @param rows - The day's rows, its to-dos' included where it holds any
+ * @param run - Where it starts or ends a run of events inside a day holding to-dos
  * @returns TemplateResult for the event
  */
 function renderEvent(
@@ -1384,6 +1730,8 @@ function renderEvent(
   dayAdd?: Activation.DayAddButtons,
   countdownRepeated = false,
   lane?: LaneRender.LaneOfEvent,
+  rows = day.events.length,
+  run?: EventRun,
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = lane
@@ -1398,22 +1746,29 @@ function renderEvent(
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
 
   const isFirst = index === 0;
-  const isLast = index === day.events.length - 1;
+  const isLast = index === rows - 1;
   const isMiddle = !isFirst && !isLast;
   // The day's date cell spans the gap rows between its events as well as the events.
-  const rowSpan = ViewConfig.hasEventGap(config) ? day.events.length * 2 - 1 : day.events.length;
+  const rowSpan = ViewConfig.hasEventGap(config) ? rows * 2 - 1 : rows;
 
   const eventClasses = {
     event: true,
     'event-first': isFirst,
     'event-middle': isMiddle,
     'event-last': isLast,
+    'event-run-start': run?.start === true,
+    'event-run-end': run?.end === true,
     'past-event': presentation.isPastEvent,
     'event-tappable': tap !== undefined,
     'event-now': presentation.isNow,
     'search-ring': event._searchRing === true,
     [TextScale.TEXT_SCALED_CLASS]: presentation.textScaled,
   };
+
+  const date =
+    index === 0 && drawsDate
+      ? listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId)
+      : undefined;
 
   // Prettier 3.9 would put each multi-line `${…}` below on lines of its own, which breaks
   // the source-shape guard on the `: ''` idiom here ("preserves no-output idioms at
@@ -1427,15 +1782,10 @@ function renderEvent(
               class="date-column ${isWeekendDay ? 'weekend' : ''}"
               rowspan="${rowSpan}"
               style="position: relative;"
-              id=${dayAdd ? nothing : (dayLabelId ?? nothing)}
+              id=${date!.id}
             >
-              ${renderDayAddButton(
-                renderDateColumn(dayDate, config, language, isToday, weatherForecasts, hass),
-                day.timestamp,
-                dayAdd,
-                dayLabelId,
-              )}
-              ${Leaves.renderTodayIndicator(config, isToday)}
+              ${date!.date}
+              ${date!.after}
             </td>
           `
         : ''}

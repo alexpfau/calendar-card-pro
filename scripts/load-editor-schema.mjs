@@ -21,8 +21,8 @@ export async function loadEditorModule(root) {
       contents: `
         export { PANELS, walkSchema } from './src/rendering/editor/panels.js';
         export { panelSubforms, chassisSubforms, CHASSIS_STRINGS, REFERENCED_STRINGS } from './src/rendering/editor/subforms.js';
-        export { PAGES, OVERVIEW_FIELDS, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './src/rendering/editor/pages.js';
-        export { GATES, ENTRY_GATES, corpus, whenKeyOf } from './src/rendering/editor/gates.js';
+        export { PAGES, OVERVIEW_FIELDS, ENTRY_GROUPS, TODO_LIST_GROUPS, TODO_LIST_PAGE, FAMILIES, CALENDARS_BLOCK, STARTING_LAYOUT_BLOCK } from './src/rendering/editor/pages.js';
+        export { GATES, ENTRY_GATES, KIND_GATES, corpus, freshTodoConfig, whenKeyOf } from './src/rendering/editor/gates.js';
         export { schemaCtx } from './src/rendering/editor/field-index.js';
         export { HA_TAB_KEYS } from './src/rendering/editor/search.js';
         export { EDITOR_STRINGS } from './src/rendering/editor/strings.js';
@@ -39,7 +39,7 @@ export async function loadEditorModule(root) {
         export { humanize, lookup, qualifiedKey } from './src/rendering/editor/localize.js';
         export { SYNTHETIC_FIELDS } from './src/rendering/editor/synthetic.js';
         export { DEFAULT_CONFIG } from './src/config/config.js';
-        export { VIEWS, VIEW_SCOPE, ENTITY_VIEW_SCOPE, DEFAULT_OVERRIDES_BY_VIEW } from './src/config/view.js';
+        export { VIEWS, VIEW_SCOPE, ENTITY_VIEW_SCOPE } from './src/config/view.js';
         export { CARD_LANGUAGES } from './src/translations/language-codes.js';
       `,
       resolveDir: root,

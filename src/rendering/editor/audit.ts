@@ -1,7 +1,7 @@
 /**
  * Stored Settings: every line the YAML stores, grouped by where it
- * lives (the whole card, All Layouts, each layout, each calendar, the card opened full size, then
- * the lines kept as written),
+ * lives (the whole card, All Layouts, each layout, each calendar, each to-do list, the card opened
+ * full size, then the lines kept as written),
  * each with the field that writes it where the editor has one. DOM-free, so the tests read the
  * groups the page draws.
  *
@@ -20,17 +20,21 @@ import {
   entrySchemaAcross,
   parseFieldId,
   schemaCtx,
+  todoListFieldIndex,
 } from './field-index';
 import { FULL_SIZE_KEY, FULL_SIZE_PATHS } from './full-size';
 import type { Gate, Prereq } from './gates';
 import type { SelectOption, SelectorSchema } from './ha-form';
 import type { PageId } from './pages';
-import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy } from './plan';
+import { type PlanCtx, appearanceOf, fieldState, hasLayoutCopy, todoListGate } from './plan';
 import { destination, startingView } from './routing';
 import { isSet as holdsValue, isSyntheticKey } from './synthetic';
+import { labelShape, listFormData, listRows } from './todo-list';
+import { isTodoField, todosApply } from './todos';
 import { universeIndex } from './universe';
 import { type EditorWorkspace, WORKSPACES, storedPath } from './workspace';
 import * as Config from '../../config/config';
+import { ignoredInOverlay } from '../../config/overlay';
 import type * as Types from '../../config/types';
 import { VIEWS, viewBlockFor } from '../../config/view';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
@@ -53,7 +57,12 @@ export interface AuditLine {
    * words it: by the card's field for its option, "in Grid" for a layout's. Read-only here, as it was
    * among the lines kept as written; Full-Size Settings removes it.
    */
-  readonly alsoForFullSize?: { readonly field?: FieldId; readonly view?: Types.EffectiveView };
+  readonly alsoForFullSize?: {
+    readonly field?: FieldId;
+    readonly view?: Types.EffectiveView;
+    /** Why the card opened full size never reads it, as Full-Size Settings tags it. */
+    readonly unused?: 'size' | 'todos';
+  };
 }
 
 /** One group of the page. */
@@ -61,12 +70,15 @@ export interface AuditGroup {
   /**
    * `whole`: the card's top-level lines with one value for every layout; `card`: those every
    * layout uses unless it has its own (All Layouts); then a layout's block, a calendar entry's
-   * lines, the `overlay:` block's (`full_size`), and the lines kept as written.
+   * lines, a to-do list's, the `overlay:` block's (`full_size`), and the lines kept as written.
    */
-  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'full_size' | 'kept';
-  /** Where its lines are written: All Layouts for the card's, a calendar's and the kept lines. */
+  readonly kind: 'whole' | 'card' | 'layout' | 'entry' | 'todo_list' | 'full_size' | 'kept';
+  /**
+   * Where its lines are written: All Layouts for the card's, a list's, the full-size card's and the
+   * kept lines, the layout a calendar's page opens in for a calendar's.
+   */
   readonly workspace: EditorWorkspace;
-  /** A calendar entry's key, for its group. */
+  /** A calendar entry's key, or a to-do list's, for its group. */
   readonly key?: number;
   readonly lines: ReadonlyArray<AuditLine>;
 }
@@ -78,7 +90,16 @@ export interface AuditCtx {
   /** The configuration as the editor holds it, merged with root defaults. */
   readonly config: Readonly<Types.Config>;
   readonly entryKeys: ReadonlyArray<number>;
+  /** A key per entry of `todo_lists`, as the editor holds them; each entry's place where omitted. */
+  readonly listKeys?: ReadonlyArray<number>;
   readonly pending?: Readonly<Record<string, string>>;
+  /**
+   * Whether the to-do settings own their lines (`todos.ts` › `TODO_FIELDS`): on a card with lists
+   * where omitted. Never under `overlay:`, whose to-do settings the card opened full size never
+   * reads, since it takes them from the card (spec §8.6). Elsewhere a to-do line is kept as
+   * written, as on a card without lists it always was (spec §21).
+   */
+  readonly todos?: boolean;
 }
 
 /** Root lines the page does not list: the card's type and version, and its calendar list. */
@@ -133,6 +154,25 @@ function ownersIn(workspace: EditorWorkspace | 'calendar'): Map<string, FieldId[
   }
   owners.set(workspace, map);
   return map;
+}
+
+let listOwnerMap: Map<string, FieldId[]> | undefined;
+
+/**
+ * The fields that write each member of a to-do list's entry, from every field a list's page can
+ * draw, whatever its label's shape.
+ *
+ * @returns Field ids by member
+ */
+function listOwners(): Map<string, FieldId[]> {
+  if (listOwnerMap) return listOwnerMap;
+  listOwnerMap = new Map();
+  for (const field of todoListFieldIndex('en').fields.values()) {
+    for (const key of field.configKeys) {
+      listOwnerMap.set(key, [...(listOwnerMap.get(key) ?? []), field.id]);
+    }
+  }
+  return listOwnerMap;
 }
 
 /**
@@ -264,19 +304,24 @@ function listed(value: unknown): boolean {
 /**
  * Every line the YAML stores, by group: the card's top level, split into the lines with one value
  * for every layout and those a layout can have its own of, then each layout's block, each calendar
- * entry storing more than its id, the card opened full size, then what the editor keeps as written.
- * A group with no line is left out.
+ * entry storing more than its id, each to-do list's entry storing more than its id, the card
+ * opened full size, then what the editor keeps as written. A group with no line is left out.
  *
  * `overlay:` is a group of its own, as Full Size is a block of its own on the overview: its page's
  * own settings with the fields that write them, then every other line as Full-Size Settings lists
- * it (`fullSizeLines`). Walked as the card's top level, its Layout and Days To Show read as the
- * whole card's, beside Starting Layout, and every other line as one the editor does not own.
+ * it (`fullSizeLines`), with the same Not in Use tags. Walked as the card's top level, its Layout
+ * and Days To Show read as the whole card's, beside Starting Layout, and every other line as one
+ * the editor does not own.
  *
  * @param ctx - Audit context
  * @returns The groups, in page order
  */
 export function auditGroups(ctx: AuditCtx): AuditGroup[] {
   const raw = ctx.raw;
+  const todos = ctx.todos ?? todosApply(ctx.config);
+  // A list of lists is walked a list at a time, below, as `entities` is: anything else that
+  // `todo_lists` holds is kept as written, as on a card without lists.
+  const lists = todos && Array.isArray(raw.todo_lists) ? (raw.todo_lists as unknown[]) : undefined;
   const blocks = new Map<string, Types.EffectiveView>(
     VIEWS.flatMap((view) => {
       const block = viewBlockFor(view)?.blockKey;
@@ -303,18 +348,23 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
           (SKIPPED.has(key) ||
             blocks.has(key) ||
             key in Config.DEPRECATED_CONFIG_MAP ||
+            (key === 'todo_lists' && lists !== undefined) ||
             (key === FULL_SIZE_KEY && fullSize !== undefined)))
       ) {
         continue;
       }
-      const ids = map.get(text);
-      if (ids) {
+      const owned = map.get(text);
+      const ids = todos ? owned : owned?.filter((id) => !isTodoField(id));
+      if (ids?.length) {
         lines.push(ownedLine(path, text, value, ids, (pctx ??= planCtx(ctx, workspace))));
       } else if (OWNED[text]) {
         lines.push({ path, text, value, page: OWNED[text] });
       } else if (
         isConfigBlock(value) &&
-        [...map.keys()].some((each) => each.startsWith(`${text}.`))
+        [...map].some(
+          ([each, owners]) =>
+            each.startsWith(`${text}.`) && (todos || owners.some((id) => !isTodoField(id))),
+        )
       ) {
         lines.push(...walk(value, path, workspace, unowned));
       } else {
@@ -366,8 +416,44 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
     });
     groups.push({ kind: 'entry', workspace: onPage, key: ctx.entryKeys[at], lines });
   });
+
+  // Each list's own entry, as its page edits it: its first entry, which the card reads. A list's
+  // id alone stores nothing of its own; a list named again and an entry naming no list, which no
+  // page edits, are kept as written.
+  if (lists !== undefined) {
+    const keys = ctx.listKeys ?? lists.map((_, at) => at);
+    const first = new Set(listRows({ todo_lists: lists, keys }).map((row) => row.index));
+    const members = listOwners();
+    let shared: PlanCtx | undefined;
+    lists.forEach((entry: unknown, at) => {
+      if (!first.has(at)) {
+        kept.push({ path: ['todo_lists', String(at)], text: `todo_lists[${at}]`, value: entry });
+        return;
+      }
+      if (!isConfigBlock(entry)) return;
+      shared ??= planCtx(ctx, 'shared');
+      const pctx: PlanCtx = {
+        ...shared,
+        present: todoListFieldIndex('en', labelShape(listFormData(entry, ctx.config))),
+      };
+      const lines = Object.entries(entry).flatMap(([key, value]): AuditLine[] => {
+        if (key === 'entity' || !listed(value)) return [];
+        const path = ['todo_lists', String(at), key];
+        const text = `todo_lists[${at}].${key}`;
+        const ids = members.get(key);
+        if (!ids) return [{ path, text, value }];
+        const line = ownedLine(path, text, value, ids, pctx);
+        // As the list's page judges it: a setting the card ignores is stored, not in use.
+        const withheld =
+          line.field === undefined ? undefined : todoListGate(line.field, ctx.config);
+        return [withheld === undefined ? line : { ...line, inactive: withheld }];
+      });
+      groups.push({ kind: 'todo_list', workspace: 'shared', key: keys[at], lines });
+    });
+  }
   if (fullSize !== undefined) {
-    // The page's own settings, each with its field; the rest come from `fullSizeLines`.
+    // The page's own settings, each with its field; the rest as Full-Size Settings lists them,
+    // which leaves out exactly those it draws itself (`fullSizeLines`).
     const own = walk(fullSize, [FULL_SIZE_KEY], 'shared', []);
     const ownTexts = new Set(own.map((line) => line.text));
     const also = fullSizeLines(fullSize, ctx.config)
@@ -376,7 +462,7 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
         path: line.path,
         text: line.text,
         value: line.value,
-        alsoForFullSize: { field: line.field, view: line.view },
+        alsoForFullSize: { field: line.field, view: line.view, unused: line.unused },
       }));
     groups.push({ kind: 'full_size', workspace: 'shared', lines: [...own, ...also] });
   }
@@ -388,18 +474,32 @@ export function auditGroups(ctx: AuditCtx): AuditGroup[] {
 export interface FullSizeLine extends AuditLine {
   /** The layout whose block holds it, for a line under `overlay.time_grid` and the like. */
   readonly view?: Types.EffectiveView;
+  /**
+   * Why the card opened full size does not read it (`config/overlay.ts` › `ignoredInOverlay`): its
+   * size, or its to-dos, which come from the card it opens from.
+   */
+  readonly unused?: 'size' | 'todos';
 }
 
 /** The Full Size page's own settings, by their path inside `overlay:`, which it draws itself. */
 const FULL_SIZE_OWN: ReadonlySet<string> = new Set(FULL_SIZE_PATHS.map((path) => path.join('.')));
 
 /**
+ * The same on a card without lists, whose page draws no Sidebar Button: a `toolbar.todos` line is
+ * listed as written there, as it always was (`tests/todo-zero-impact.test.ts`).
+ */
+const FULL_SIZE_OWN_WITHOUT_LISTS: ReadonlySet<string> = new Set(
+  [...FULL_SIZE_OWN].filter((text) => text !== 'toolbar.todos'),
+);
+
+/**
  * Every line `overlay:` holds but the Full Size page's own settings: the block walked as Stored
  * Settings walks the card, since it holds the card's options, each with the field that writes it,
  * a layout block's lines with their layout, and what no field writes as written. A line the walk
  * leaves to another page of the card's (a calendar list, a removed option) is listed as written
- * too, since nothing else shows it for the card opened full size. Paths are the card's own,
- * `overlay` first.
+ * too, since nothing else shows it for the card opened full size. A line the card opened full
+ * size never reads says why (`FullSizeLine.unused`), a to-do one only on a card with lists. Paths
+ * are the card's own, `overlay` first.
  *
  * @param block - The `overlay:` block as stored
  * @param config - The card's configuration as the editor holds it
@@ -408,7 +508,7 @@ const FULL_SIZE_OWN: ReadonlySet<string> = new Set(FULL_SIZE_PATHS.map((path) =>
 export const fullSizeLines = memoizeLast(
   (block: unknown, config: Readonly<Types.Config>): ReadonlyArray<FullSizeLine> => {
     if (!isConfigBlock(block)) return [];
-    const groups = auditGroups({ raw: block, config, entryKeys: [] });
+    const groups = auditGroups({ raw: block, config, entryKeys: [], todos: false });
     const lines: FullSizeLine[] = groups.flatMap((group) =>
       group.kind === 'entry'
         ? []
@@ -425,13 +525,21 @@ export const fullSizeLines = memoizeLast(
         lines.push({ path: [key], text: key, value });
       }
     }
+    const lists = todosApply(config);
+    const own = lists ? FULL_SIZE_OWN : FULL_SIZE_OWN_WITHOUT_LISTS;
     return lines
-      .filter((line) => !FULL_SIZE_OWN.has(line.text))
-      .map((line) => ({
-        ...line,
-        path: ['overlay', ...line.path],
-        text: `overlay.${line.text}`,
-      }));
+      .filter((line) => !own.has(line.text))
+      .map((line) => {
+        const ignored = ignoredInOverlay(line.path);
+        // A to-do line on a card without lists is listed as written, as it always was.
+        const unused = ignored === 'todos' && !lists ? undefined : ignored;
+        return {
+          ...line,
+          path: ['overlay', ...line.path],
+          text: `overlay.${line.text}`,
+          ...(unused !== undefined && { unused }),
+        };
+      });
   },
 );
 

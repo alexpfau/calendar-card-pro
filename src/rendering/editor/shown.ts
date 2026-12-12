@@ -254,15 +254,3 @@ export function resetText(
         name: interpolate(t('reset.named_to'), { label, value: worded }),
       };
 }
-
-/**
- * A helper's first sentence, which an Add row's item shows under its label.
- *
- * @param helper - The helper
- * @returns Its first sentence
- */
-export function firstSentence(helper: string | undefined): string | undefined {
-  if (helper === undefined) return undefined;
-  const end = helper.search(/[.!?](\s|$)/);
-  return end < 0 ? helper : helper.slice(0, end + 1);
-}

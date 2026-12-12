@@ -6,8 +6,7 @@
  * restore the connection, and counts unsubscribes. Pinned here: one subscription per question
  * however often it is asked; answers reported only when they change; an error read as `error`;
  * a refused command read as no answer, said once and asked again when the connection is back;
- * and unsubscribing only once a push since the connection last came back shows it is safe, as
- * `utils/live-calendars.ts` does for the same websocket library.
+ * and a new subscription per socket, whose own result can replace the last answer.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,18 +24,23 @@ interface Subscription {
 function fakeConnection() {
   const subscriptions: Subscription[] = [];
   const ready: Array<() => void> = [];
-  let refusal: string | undefined;
+  let refusal: unknown;
+  let hold = false;
+  const pending: Array<() => void> = [];
   const connection = {
     connected: true,
     subscribeEvents: vi.fn(),
     subscribeMessage: vi.fn(
-      (push: (payload: unknown) => void, message: Subscription['message']) => {
+      (push: (payload: unknown) => void, message: Subscription['message'], _options?: unknown) => {
         const subscription: Subscription = { message, push, unsubscribed: 0 };
         subscriptions.push(subscription);
-        if (refusal) return Promise.reject({ code: refusal, message: 'refused' });
-        return Promise.resolve(() => {
+        if (refusal) return Promise.reject(refusal);
+        const unsubscribe = () => {
           subscription.unsubscribed += 1;
-        });
+        };
+        if (hold)
+          return new Promise<() => void>((resolve) => pending.push(() => resolve(unsubscribe)));
+        return Promise.resolve(unsubscribe);
       },
     ),
     addEventListener: vi.fn((type: string, listener: () => void) => {
@@ -48,7 +52,16 @@ function fakeConnection() {
     subscriptions,
     hass: { states: {}, connection } as unknown as Types.Hass,
     refuse: (code: string | undefined) => {
-      refusal = code;
+      refusal = code === undefined ? undefined : { code, message: 'refused' };
+    },
+    loseConnection: () => {
+      refusal = 3;
+    },
+    hold: () => {
+      hold = true;
+    },
+    accept: () => {
+      pending.shift()?.();
     },
     /** The connection drops and comes back, as Home Assistant restarting does. */
     reconnect: () => {
@@ -163,15 +176,73 @@ describe('an older Home Assistant', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0][0])).toContain(code);
 
-      // Upgraded meanwhile: the card is asked to sync, and asks both.
+      // Upgraded meanwhile: both questions are sent again without a new sync.
       fake.refuse(undefined);
       fake.reconnect();
-      expect(changed).toHaveBeenCalledTimes(1);
-      watch.sync(fake.hass, wanted(['t', TEMPLATE], ['s', SUN]));
       await settle();
       expect(fake.subscriptions).toHaveLength(3);
     },
   );
+});
+
+describe('reconnecting', () => {
+  it('keeps the previous answer through ready and a successful resubscribe', async () => {
+    const fake = fakeConnection();
+    const changed = vi.fn();
+    const watch = new CoreConditions(changed);
+    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
+    fake.subscriptions[0].push({ result: true });
+    await settle();
+    changed.mockClear();
+
+    fake.reconnect();
+    expect(watch.answer('t', fake.hass)).toBe(true);
+    expect(fake.connection.subscribeMessage.mock.lastCall?.[2]).toEqual({ resubscribe: false });
+    await settle();
+    expect(fake.subscriptions).toHaveLength(2);
+    fake.subscriptions[1].push({ result: true });
+    expect(changed).not.toHaveBeenCalled();
+
+    fake.subscriptions[0].push({ result: false });
+    expect(watch.answer('t', fake.hass)).toBe(true);
+    fake.subscriptions[1].push({ result: false });
+    expect(watch.answer('t', fake.hass)).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['unauthorized', undefined],
+    ['invalid_format', 'error'],
+  ] as const)('withdraws a previously true answer only after %s', async (code, answer) => {
+    const fake = fakeConnection();
+    const changed = vi.fn();
+    const watch = new CoreConditions(changed);
+    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
+    fake.subscriptions[0].push({ result: true });
+    await settle();
+    changed.mockClear();
+    fake.refuse(code);
+    fake.reconnect();
+    expect(watch.answer('t', fake.hass)).toBe(true);
+    await settle();
+    expect(watch.answer('t', fake.hass)).toBe(answer);
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not withdraw an answer for another connection loss during resubscribe', async () => {
+    const fake = fakeConnection();
+    const changed = vi.fn();
+    const watch = new CoreConditions(changed);
+    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
+    fake.subscriptions[0].push({ result: true });
+    await settle();
+    changed.mockClear();
+    fake.loseConnection();
+    fake.reconnect();
+    await settle();
+    expect(watch.answer('t', fake.hass)).toBe(true);
+    expect(changed).not.toHaveBeenCalled();
+  });
 });
 
 describe('unsubscribing', () => {
@@ -189,24 +260,24 @@ describe('unsubscribing', () => {
     expect(watch.answer('t', fake.hass)).toBeUndefined();
   });
 
-  it('waits for the first push before unsubscribing, and forgets its answer at once', async () => {
+  it('unsubscribes a removed question when its pending subscription is accepted, even without a push', async () => {
     const fake = fakeConnection();
     const changed = vi.fn();
     const watch = new CoreConditions(changed);
 
+    fake.hold();
     watch.sync(fake.hass, wanted(['t', TEMPLATE]));
-    await settle();
     watch.sync(fake.hass, wanted());
     await settle();
     expect(fake.subscriptions[0].unsubscribed).toBe(0);
 
-    fake.subscriptions[0].push({ result: true });
+    fake.accept();
     await settle();
     expect(fake.subscriptions[0].unsubscribed).toBe(1);
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('waits for a push after the connection came back, never sending one into the gap', async () => {
+  it('never sends an old unsubscribe on a new socket', async () => {
     const fake = fakeConnection();
     const watch = new CoreConditions(() => undefined);
 
@@ -226,33 +297,10 @@ describe('unsubscribing', () => {
     await settle();
     expect(fake.subscriptions[0].unsubscribed).toBe(0);
 
-    // Resubscribed: core pushes, and the push carries the unsubscribe.
     fake.subscriptions[0].push({ result: true });
     await settle();
-    expect(fake.subscriptions[0].unsubscribed).toBe(1);
-  });
-
-  it('unsubscribes at a push in a task of its own, and again at every push', async () => {
-    // After a reconnect the library may still be taking the subscription's new id while the push
-    // is handled, and it subscribes again an unsubscribe the connection dropped.
-    const fake = fakeConnection();
-    const watch = new CoreConditions(() => undefined);
-    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
-    await settle();
-    fake.connection.connected = false;
-    watch.sync(fake.hass, wanted());
-    fake.connection.connected = true;
-    fake.reconnect();
-
-    fake.subscriptions[0].push({ result: true });
-    for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(fake.subscriptions[0].unsubscribed).toBe(0);
-    await settle();
-    expect(fake.subscriptions[0].unsubscribed).toBe(1);
-
-    fake.subscriptions[0].push({ result: true });
-    await settle();
-    expect(fake.subscriptions[0].unsubscribed).toBe(2);
+    expect(fake.subscriptions).toHaveLength(1);
   });
 
   it('closes everything on stop, and reports nothing after', async () => {
@@ -288,8 +336,7 @@ describe('the connection', () => {
 
     fake.connection.connected = true;
     fake.reconnect();
-    expect(changed).toHaveBeenCalledTimes(1);
-    watch.sync(fake.hass, wanted(['t', TEMPLATE]));
+    expect(changed).not.toHaveBeenCalled();
     expect(fake.subscriptions).toHaveLength(1);
   });
 

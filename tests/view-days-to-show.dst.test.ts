@@ -3,13 +3,13 @@
  *
  * Since v5 the card loads the longest `days_to_show` among the views it can show, so a
  * seven-day view can be handed fourteen days of events. `groupEventsByDay` bounds every
- * occurrence by the view's own window end, a local midnight built with `setDate`. These
+ * occurrence by the view's own window end, the next day's first local instant. These
  * cases put that midnight on each side of every transition of 2026 in the zone the project
  * runs under, and check that the last minute of the view's final day is kept while its next
  * local midnight, and everything after, is not.
  *
- * No zone is uniquely required: every zone is checked against its own transitions, found by
- * scanning rather than named, so any zone with DST exercises the bound the same way.
+ * Any zone with DST exercises both offsets. The Azores also exercise a window starting
+ * on a day that has no midnight.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -184,4 +184,33 @@ describe('a view drawing fewer days than the card loads', () => {
     expect(cases.length).toBe(14);
     expect(failures).toEqual([]);
   });
+
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Atlantic/Azores')(
+    'trims a day with no midnight at the next day boundary, in both fetch and grouping',
+    async () => {
+      const config = buildConfig({
+        entities: ['calendar.anna'],
+        start_date: '2026-03-29',
+        days_to_show: 1,
+        show_past_events: true,
+      });
+      const last = timed(
+        'Last minute',
+        new Date('2026-03-29T23:59Z'),
+        new Date('2026-03-30T00:00Z'),
+      );
+      const next = timed('Next day', new Date('2026-03-30T00:00Z'), new Date('2026-03-30T01:00Z'));
+      const hass = {
+        states: {},
+        locale: { language: 'en' },
+        callApi: async () => [last, next],
+      } as unknown as Types.Hass;
+      const fetched = await EventUtils.fetchEventData(hass, config, 'days-no-midnight', 'network');
+      expect(fetched.events.map((event) => event.summary)).toEqual(['Last minute']);
+      expect(drawn(EventUtils.groupEventsByDay([last, next], config, true, 'en', 'list'))).toEqual([
+        ['Last minute', '2026-03-29'],
+      ]);
+      expect(drawn(EventUtils.groupEventsByDay([next], config, true, 'en', 'list'))).toEqual([]);
+    },
+  );
 });

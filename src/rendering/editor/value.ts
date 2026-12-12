@@ -7,10 +7,13 @@
 import { FULL_SIZE_KEY, FULL_SIZE_TOOLBAR_KEYS, fullSizeToolbarConfig } from './full-size';
 import { LEGEND_OFF, normalizeRootValue } from './normalize';
 import { applySyntheticChange, isSet, isSyntheticKey } from './synthetic';
+import { todosApply } from './todos';
 import * as Config from '../../config/config';
+import * as DayLine from '../../config/day-line';
 import { OVERLAY_DEFAULTS, overlayView } from '../../config/overlay';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
+import { TODO_DEFAULTS, resolveTodos } from '../../todos/config';
 import * as Helpers from '../../utils/helpers';
 
 /**
@@ -156,18 +159,21 @@ export function changedKeys(
  * What stripping one layout's own block needs to know about that layout.
  */
 interface StrippedBlock {
+  /**
+   * The layout. Which options its block may override, which of those it gives a default of its
+   * own, and what it inherits without a line all come from the view registry, so this cannot
+   * disagree with the card (`ViewConfig.inheritedViewValue`).
+   */
+  readonly view: Types.EffectiveView;
   /** The block's configuration key. */
   readonly blockKey: 'column' | 'time_grid' | 'month';
   /** Options only this layout reads, with their defaults. */
   readonly defaults: Readonly<Record<string, unknown>>;
   /** Resolves one of those options as the card does before using it. */
   normalize(key: string, value: unknown): unknown;
-  /** Top-level options the block may override. */
-  readonly overrideKeys: ReadonlyArray<string>;
-  /** Overridable options whose default in this layout differs from the card's. */
-  readonly defaultOverrides: Readonly<Record<string, unknown>>;
   /**
-   * Whether a value set for one of `defaultOverrides` is kept even where it equals what the
+   * Whether a value set for an option the layout gives a default of its own
+   * (`ViewConfig.hasDivergentDefault`) is kept even where it equals what the
    * layout would use without it. Grid's are: the editor once wrote them when switching a card to
    * Grid, so that the layout's own look shows in its own workspace as set there, and the stored
    * blocks that came of it are left alone (see `reconcileTimeGridValues`).
@@ -212,7 +218,7 @@ function stripBlockDefaults(
     return undefined;
   }
 
-  const overrideKeys = new Set<string>(layout.overrideKeys);
+  const overrideKeys = new Set<string>(ViewConfig.viewBlockFor(layout.view)!.overrideKeys);
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
@@ -248,11 +254,11 @@ function stripBlockDefaults(
     }
 
     if (overrideKeys.has(key)) {
-      if (layout.keepsDivergentOverrides && Helpers.hasOwn(layout.defaultOverrides, key)) {
+      if (layout.keepsDivergentOverrides && ViewConfig.hasDivergentDefault(key, layout.view)) {
         result[key] = value;
         continue;
       }
-      const inherited = layout.defaultOverrides[key] ?? config[key as keyof Types.Config];
+      const inherited = ViewConfig.inheritedViewValue(config, key, layout.view);
       const resolved = normalizeRootValue(key, value);
       const kept = held && (readsAsWritten(value, resolved) || readsInPixels(value, resolved));
       if (!kept && deepEqual(normalizeRootValue(key, inherited), resolved)) continue;
@@ -267,14 +273,13 @@ function stripBlockDefaults(
 }
 
 const COLUMN_BLOCK: StrippedBlock = {
+  view: 'column',
   blockKey: 'column',
   defaults: ViewConfig.COLUMN_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeColumnValue(key as keyof typeof ViewConfig.COLUMN_DEFAULTS, value),
-  overrideKeys: ViewConfig.COLUMN_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.COLUMN_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: false,
-  // Decided by asking the resolver: the floor's default is dynamic (two, or every day under
+  // Decided by asking the resolver: the floor's default is dynamic (one, or every day under
   // cramp, never more than `days_to_show`), and it parses, floors and clamps, so a line is
   // redundant only where removing it resolves the same.
   special: (config, key, value, held) => {
@@ -285,22 +290,20 @@ const COLUMN_BLOCK: StrippedBlock = {
 };
 
 const TIME_GRID_BLOCK: StrippedBlock = {
+  view: 'grid',
   blockKey: 'time_grid',
   defaults: ViewConfig.TIME_GRID_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeTimeGridValue(key as keyof typeof ViewConfig.TIME_GRID_DEFAULTS, value),
-  overrideKeys: ViewConfig.TIME_GRID_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.TIME_GRID_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: true,
 };
 
 const MONTH_BLOCK: StrippedBlock = {
+  view: 'month',
   blockKey: 'month',
   defaults: ViewConfig.MONTH_DEFAULTS,
   normalize: (key, value) =>
     ViewConfig.normalizeMonthValue(key as keyof typeof ViewConfig.MONTH_DEFAULTS, value),
-  overrideKeys: ViewConfig.MONTH_OVERRIDE_KEYS,
-  defaultOverrides: ViewConfig.MONTH_DEFAULT_OVERRIDES,
   keepsDivergentOverrides: false,
 };
 
@@ -563,6 +566,39 @@ function retainAuthoredSharedValues(
 }
 
 /**
+ * On a card with lists, the options the day line brings a value for where unwritten
+ * (`DayLine.LINE_DEFAULT_KEYS`): a written one is kept even at the shipped default, which then
+ * says something, and the value the line brings is left unwritten, as the editor shows it
+ * (`DayLine.rootDefaults`).
+ *
+ * @param stored - Minimized configuration prepared for writing
+ * @param draft - The configuration being written
+ * @param authoredRootKeys - Root keys the YAML holds or an edit wrote
+ * @param authored - Raw configuration whose root presence records authorship
+ */
+function retainDayLineValues(
+  stored: Record<string, unknown>,
+  draft: Readonly<Record<string, unknown>>,
+  authoredRootKeys: ReadonlySet<string>,
+  authored?: Readonly<Record<string, unknown>>,
+): void {
+  // What the line brought before this edit, which the editor showed: judged from the edit's own
+  // values, a tint turned off would leave the gap it brought written.
+  const before = authored ?? {};
+  const brought: Readonly<Record<string, unknown>> = DayLine.rootDefaults(before, {
+    ...Config.DEFAULT_CONFIG,
+    ...before,
+  } as Types.Config);
+  for (const key of DayLine.LINE_DEFAULT_KEYS) {
+    const value = draft[key];
+    const own =
+      authoredRootKeys.has(key) || (authored !== undefined && Helpers.hasOwn(authored, key));
+    if (own && value !== undefined && value !== null) stored[key] = value;
+    else if (Helpers.hasOwn(brought, key) && deepEqual(value, brought[key])) delete stored[key];
+  }
+}
+
+/**
  * Moves authored legacy root values into the `list:` block and stamps the v5 format.
  *
  * The authored shape is separate from the minimized stored shape so a root value equal to
@@ -658,6 +694,7 @@ export function toStoredConfig(
   authored?: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const draft = { ...(config as unknown as Record<string, unknown>) };
+  delete draft[Config.PICKER_CALENDAR_KEY];
   if (Config.toValidPercentage(draft.past_event_opacity) === undefined) {
     delete draft.past_event_opacity;
   }
@@ -688,6 +725,11 @@ export function toStoredConfig(
   const overlay = stripOverlayDefaults(config, authored?.overlay);
   delete draft.overlay;
 
+  // A card with lists minimizes its `todos:` against the to-do defaults, which live outside
+  // `DEFAULT_CONFIG`; on any other card the block stays as written (spec §18.5, §21).
+  const lists = todosApply(config);
+  const todos = lists ? stripTodosDefaults(draft.todos, authored?.todos) : undefined;
+
   const minimized = Helpers.filterDefaultValues(
     draft,
     Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
@@ -695,10 +737,13 @@ export function toStoredConfig(
   // Rebuilt in the draft's order, so a kept line lands where it always would have.
   const stored: Record<string, unknown> = {};
   for (const key of Object.keys(draft)) {
-    if (Helpers.hasOwn(minimized, key)) stored[key] = minimized[key];
+    if (lists && key === 'todos') {
+      if (todos !== undefined) stored.todos = todos;
+    } else if (Helpers.hasOwn(minimized, key)) stored[key] = minimized[key];
     else if (unchangedFromAuthored(authored, key, draft[key])) stored[key] = draft[key];
   }
   retainAuthoredSharedValues(stored, draft, authoredRootKeys);
+  if (lists) retainDayLineValues(stored, draft, authoredRootKeys, authored);
 
   for (const [key, value] of atomic) {
     if (
@@ -930,7 +975,38 @@ export function columnFormBlock(config: Readonly<Types.Config>): Record<string, 
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config),
     ...(config.column ?? {}),
+    ...shownFloor(config, config.column, 'column'),
   };
+}
+
+/**
+ * Down To as the card reads it, where the stored floor is a number the card clamps, quoted or
+ * not: above the day count, below one or fractional. Down To's selector stops at the day count, so a stored
+ * `5` on three days would show past its own end, where the card holds three. Only what the form
+ * shows: the YAML keeps the line until the field is edited (backlog item 663).
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param block - The layout's block as stored
+ * @param view - Columns or Grid
+ * @returns The floor to show over the stored one, or nothing to change
+ */
+function shownFloor(
+  config: Readonly<Types.Config>,
+  block: unknown,
+  view: 'column' | 'grid',
+): { min_days_to_show?: number } {
+  if (!Helpers.isConfigBlock(block)) return {};
+  const stored = (block as Record<string, unknown>).min_days_to_show;
+  // A quoted number is read as the card reads it; any other text is left as written.
+  const parsed =
+    typeof stored === 'number'
+      ? stored
+      : typeof stored === 'string' && stored.trim() !== ''
+        ? Number(stored)
+        : NaN;
+  if (!Number.isFinite(parsed)) return {};
+  const resolved = ViewConfig.resolveMinDaysToShow(config as Types.Config, view);
+  return parsed === resolved ? {} : { min_days_to_show: resolved };
 }
 
 /**
@@ -955,6 +1031,7 @@ export function timeGridFormBlock(config: Readonly<Types.Config>): Record<string
     ),
     min_days_to_show: ViewConfig.resolveMinDaysToShow(config, 'grid'),
     ...(config.time_grid ?? {}),
+    ...shownFloor(config, config.time_grid, 'grid'),
   };
 }
 
@@ -1035,8 +1112,8 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
   const resolvedName = (key: string): string =>
     key.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
 
-  return Object.fromEntries(
-    Object.keys(Config.DEFAULT_CONFIG.toolbar ?? {}).map((key) => {
+  return Object.fromEntries([
+    ...Object.keys(Config.DEFAULT_CONFIG.toolbar ?? {}).map((key) => {
       // The list as written, not as resolved: an entry the card cannot draw yet, such as one
       // with no icon, must survive the next edit rather than vanish from the form.
       if (key === 'buttons') {
@@ -1054,7 +1131,10 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
       const value = toolbar[resolvedName(key)];
       return [key, key === 'legend' && value === false ? LEGEND_OFF : value];
     }),
-  );
+    // The sidebar button, on a card with lists alone: its default lives outside
+    // `DEFAULT_CONFIG` (`todos/config.ts` › `TODO_DEFAULTS`), so the walk above never meets it.
+    ...(todosApply(config) ? [['todos', toolbar.todos] as const] : []),
+  ]);
 }
 
 /**
@@ -1062,6 +1142,11 @@ export function toolbarFormBlock(config: Readonly<Types.Config>): Record<string,
  *
  * The counterpart to {@link toolbarFormBlock}. A control switched off is kept while the
  * toolbar itself is off: `show: false` hides the bar and keeps the choices made for it.
+ *
+ * On a card with lists the sidebar button's `todos` is minimized against its default in
+ * `TODO_DEFAULTS`, and a written `view_switcher_layouts` without `todos` is never minimized away,
+ * even where it equals the four layouts or is empty: there it says the switcher offers no To-dos,
+ * where leaving it out would offer it (spec §8.1, §18.5).
  *
  * @param config - Merged configuration, defaults already applied
  * @param authored - The `toolbar:` block as the YAML holds it; an entry it holds unchanged
@@ -1078,15 +1163,73 @@ export function stripToolbarDefaults(
     return undefined;
   }
 
-  const defaults = (Config.DEFAULT_CONFIG.toolbar ?? {}) as Record<string, unknown>;
+  const lists = todosApply(config);
+  const defaults: Record<string, unknown> = {
+    ...(Config.DEFAULT_CONFIG.toolbar as Record<string, unknown>),
+    ...(lists ? TODO_DEFAULTS.toolbar : {}),
+  };
+  const written =
+    lists && Helpers.isConfigBlock(authored) && Array.isArray(authored.view_switcher_layouts);
   const result: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
     if (value === undefined) continue;
-    if (deepEqual(defaults[key], value) && !unchangedFromAuthored(authored, key, value)) continue;
+    const saysNoTodos =
+      written &&
+      key === 'view_switcher_layouts' &&
+      Array.isArray(value) &&
+      !value.includes('todos');
+    if (
+      !saysNoTodos &&
+      deepEqual(defaults[key], value) &&
+      !unchangedFromAuthored(authored, key, value)
+    ) {
+      continue;
+    }
     result[key] = value;
   }
 
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * The `todos:` block as the To-dos page's form shows it, on a card with lists: every member at the
+ * value the card reads (`todos/config.ts` › `resolveTodos`), so a member the YAML leaves out shows
+ * its default, and one of the wrong kind the default the card reads it as.
+ *
+ * @param config - Merged configuration
+ * @returns The block, every member filled in
+ */
+export function todosFormBlock(config: Readonly<Types.Config>): Record<string, unknown> {
+  return { ...resolveTodos(config.todos) };
+}
+
+/**
+ * Strips the `todos:` block of a card with lists member by member, against `TODO_DEFAULTS.todos`
+ * and the block as the YAML holds it, as {@link stripToolbarDefaults} strips `toolbar:`: a member
+ * the YAML holds unchanged is kept even where it equals its default, so `todos: { allow_edit:
+ * true }` survives a change of the sidebar. A member the card does not know, and a value that is
+ * no block, stay as written.
+ *
+ * @param block - `todos` as it is about to be stored
+ * @param authored - `todos` as the YAML holds it
+ * @returns The minimal block, or `undefined` when nothing in it is doing anything
+ */
+export function stripTodosDefaults(block: unknown, authored?: unknown): unknown {
+  if (!Helpers.isConfigBlock(block)) return block;
+  const defaults: Readonly<Record<string, unknown>> = TODO_DEFAULTS.todos;
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(block)) {
+    if (value === undefined) continue;
+    if (
+      Helpers.hasOwn(defaults, key) &&
+      deepEqual(defaults[key], value) &&
+      !unchangedFromAuthored(authored, key, value)
+    ) {
+      continue;
+    }
+    result[key] = value;
+  }
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
@@ -1117,8 +1260,16 @@ const OVERLAY_DEFAULTED: ReadonlyArray<readonly [string, ...string[]]> = [['days
  * @returns The settings, by key
  */
 function fullSizeToolbarForm(config: Readonly<Types.Config>): Record<string, unknown> {
-  const form = toolbarFormBlock(fullSizeToolbarConfig(config.toolbar, config.overlay));
-  return Object.fromEntries(FULL_SIZE_TOOLBAR_KEYS.map((key) => [key, form[key]]));
+  const target = fullSizeToolbarConfig(config.toolbar, config.overlay);
+  const form = toolbarFormBlock(target);
+  // The Sidebar Button, on a card with lists: the target holds no lists, so its form has none.
+  const lists = todosApply(config);
+  return Object.fromEntries(
+    FULL_SIZE_TOOLBAR_KEYS.filter((key) => key !== 'todos' || lists).map((key) => [
+      key,
+      key === 'todos' ? Config.resolveToolbar(target).todos : form[key],
+    ]),
+  );
 }
 
 /**

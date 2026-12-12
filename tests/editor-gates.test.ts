@@ -55,6 +55,12 @@ import { computeLabel } from '../src/rendering/editor/localize';
 import { ENTRY_GROUPS, PAGES } from '../src/rendering/editor/pages';
 import * as Routing from '../src/rendering/editor/routing';
 import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
+import {
+  CALENDAR_TOOLBAR_FIELDS,
+  SIDEBAR_BUTTON,
+  TODO_FIELDS,
+  isTodoField,
+} from '../src/rendering/editor/todos';
 import { universeIndex } from '../src/rendering/editor/universe';
 import { deepEqual } from '../src/rendering/editor/value';
 import { type EditorWorkspace, WORKSPACES, storedPath } from '../src/rendering/editor/workspace';
@@ -105,7 +111,6 @@ const COLUMN_ONLY = [
   'day_header:column.day_header_separator_color',
   'layout:column.min_day_width',
   'layout:column.min_days_to_show',
-  'layout:column.min_days_fallback',
 ];
 
 /** Offered only in Grid. */
@@ -115,7 +120,6 @@ const GRID_ONLY = [
   'day_header:time_grid.day_header_separator_color',
   'layout:time_grid.min_day_width',
   'layout:time_grid.min_days_to_show',
-  'layout:time_grid.min_days_fallback',
   'separators:day_spacing',
   'separators:time_grid.hour_line_width',
   'separators:time_grid.hour_line_color',
@@ -175,7 +179,7 @@ const MONTH_ONLY = [
 
 /**
  * Offered everywhere but Grid and Month. Month's day list puts every time beside its title, so
- * the time's placement is List's and Columns' alone.
+ * the time's placement is List's and Columns' alone, as is the day line through a day's rows.
  */
 const NOT_IN_GRID_OR_MONTH = [
   'content:split_multiday_events',
@@ -184,6 +188,8 @@ const NOT_IN_GRID_OR_MONTH = [
   'layout:day_spacing',
   'calendar:split_multiday_events',
   'events:time_position',
+  // The day line, through a List or Columns day's items, on a card with lists.
+  'events:day_line_mode',
 ];
 
 /** Offered everywhere but Grid: what Month's day list draws as List's rows. */
@@ -419,7 +425,7 @@ const LEGAL: Readonly<Record<string, ReadonlyArray<unknown>>> = {
   max_height: ['none', '300px'],
   card_height: ['auto', '300px'],
   card_max_height: ['none', '300px'],
-  // When Too Narrow's two options, each preset's combination and Custom's among them.
+  // When Too Narrow's two options, each preset's combination and Down To's below the days among them.
   min_days_fallback: [undefined, 'list', 'cramp'],
   min_days_to_show: [undefined, 1, 2, 3, 7],
   language: [undefined, 'de'],
@@ -1001,14 +1007,23 @@ describe('the universe', () => {
     // Layouts the three that more than one layout reads. Then a calendar gained Hidden by
     // Default, in every workspace. Then every workspace but Month gained Show Time Left, and a
     // calendar its five countdown settings, but for Grid, which draws no countdown on an all-day
-    // event, and Month, which draws none at all. Then List, Columns and All Layouts gained Lane
-    // Rule Width and Lane Rule Color, the line between two lanes.
+    // event, and Month, which draws none at all. Then every workspace gained the seven settings
+    // only a card with to-do lists builds (`todos.ts` › `TODO_FIELDS`): the toolbar's Sidebar
+    // Button and the To-dos page's six, from the corpus's cards with lists. Then All Layouts, List
+    // and Columns gained the Day Line, which a card with lists and a calendar builds. Then every
+    // workspace gained the To-dos page's Offered On (backlog item 464). Then every workspace gained
+    // the full-size card's Sidebar Button (backlog item 608). Then every workspace gained the To-dos
+    // page's Text & Spacing, its eight (backlog item 605). Then List, Columns and All Layouts
+    // gained Lane Rule Width and Lane Rule Color, the line between two lanes. Then every workspace
+    // gained Minute Steps (issue #1123). Then Columns and Grid lost Below That, which When Too
+    // Narrow's choice now writes alone (backlog item 663). Then every workspace gained the To-dos
+    // page's Show Notes (backlog item 720).
     expect(sizes).toEqual({
-      shared: { card: 155, calendar: 38 },
-      list: { card: 186, calendar: 39 },
-      column: { card: 178, calendar: 38 },
-      grid: { card: 176, calendar: 37 },
-      month: { card: 120, calendar: 31 },
+      shared: { card: 175, calendar: 38 },
+      list: { card: 206, calendar: 39 },
+      column: { card: 197, calendar: 38 },
+      grid: { card: 194, calendar: 37 },
+      month: { card: 139, calendar: 31 },
     });
   });
 
@@ -1401,12 +1416,7 @@ describe('the gate table', () => {
       fewer_days: {
         kind: 'mode-value',
         fields: ['layout:column.min_days_to_show', 'layout:time_grid.min_days_to_show'],
-        requires: [p('layout:narrow_fit', 'fewer', ['fewer', 'custom'])],
-      },
-      custom_fit: {
-        kind: 'mode-value',
-        fields: ['layout:column.min_days_fallback', 'layout:time_grid.min_days_fallback'],
-        requires: [p('layout:narrow_fit', 'custom', ['custom'])],
+        requires: [p('layout:narrow_fit', 'fewer', ['fewer', 'cramp'])],
       },
       min_lane_width: {
         kind: 'gate',
@@ -1686,10 +1696,50 @@ describe('the universe against the gate table', () => {
     const gated = new Set(ALL_GATES.flatMap(([, gate]) => gate.fields));
     const beyond = beyondFresh();
     console.info(`Beyond a fresh card: ${beyond.length} ids absent from one.`);
-    expect(beyond.filter(({ id }) => !gated.has(id)).map(({ at, id }) => `${at}: ${id}`)).toEqual(
-      [],
-    );
+    // A to-do field is absent from every card without lists, which no control of a fresh card
+    // opens: the kind of card does, which the next test holds to the builders.
+    expect(
+      beyond
+        .filter(({ id }) => !gated.has(id) && !isTodoField(id))
+        .map(({ at, id }) => `${at}: ${id}`),
+    ).toEqual([]);
     expect(beyond.length).toBeGreaterThan(0);
+  });
+
+  it('builds each to-do field exactly on the cards with lists its kind names', () => {
+    // The corpus's cards with lists, fresh and with the toolbar shown, in every scope: a mixed card
+    // builds every to-do field; one with lists alone the lock and the Sidebar Button, and none of
+    // the toolbar's controls that act on calendars; the Sidebar Button only with the toolbar shown.
+    const states = STATES.filter((state) => state.todos !== undefined);
+    expect(states).toHaveLength(WORKSPACES.length * 6);
+    const failures: string[] = [];
+    for (const state of states) {
+      const present = presentFields(state.config, state.workspace);
+      const shown = state.gate === 'toolbar';
+      const mixed = state.todos === 'mixed';
+      for (const [id, kind] of Object.entries(TODO_FIELDS)) {
+        const expected =
+          (kind === 'apply' || mixed) &&
+          (id !== SIDEBAR_BUTTON || shown) &&
+          EXPECTED.get(state.workspace)!.has(id);
+        if (present.has(id) !== expected) {
+          failures.push(`${state.workspace} ${state.todos} ${state.gate ?? 'fresh'}: ${id}`);
+        }
+      }
+      for (const id of CALENDAR_TOOLBAR_FIELDS) {
+        if (shown && present.has(id) !== mixed) {
+          failures.push(`${state.workspace} ${state.todos} toolbar: ${id}`);
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+    // And no fresh card without lists builds any of them.
+    for (const workspace of WORKSPACES) {
+      for (const display of VIEWS) {
+        const fresh = presentFields(freshConfig(display), workspace);
+        expect(Object.keys(TODO_FIELDS).filter((id) => fresh.has(id))).toEqual([]);
+      }
+    }
   });
 
   it('explains every field a single change on a fresh card withholds', () => {

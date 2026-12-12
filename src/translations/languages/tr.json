@@ -11,6 +11,7 @@
   "viewColumns": "Sütunlar",
   "viewGrid": "Izgara",
   "viewMonth": "Ay",
+  "viewTodos": "Yapılacaklar",
   "layout": "Düzen",
   "layoutCurrent": "Düzen: {view}",
   "openFullSize": "Tam boyutta aç",

@@ -51,7 +51,8 @@ today, and `start_date: 2027-01-15` opens January 2027.
 - **The toolbar's heading names one month:** the one with the most days on screen. Its tooltip
   gives the exact dates the six weeks span.
 - **Days of the months around it** are dimmed and keep their events, and the 1st of each month
-  carries its month's name, such as "1 Dec".
+  carries its month's name, such as "1 Dec". The order follows the card's language, even when
+  the dashboard reads in the opposite direction.
 - **Today** sits on the [date tile](/features/layout-appearance#the-date-tile), filled with
   `today_indicator_color`, a deeper shade of it where the color is too light, and its number in
   white, so it stands out among the events,
@@ -137,12 +138,15 @@ across them, as Grid's all-day band draws it.
   has one, and every calendar's label on an event
   [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged. An event that runs past midnight but less than a day has a line on each day it
   touches, the later one reading "until 01:30".
-- **A bar** is an all-day or multi-day event, in its calendar's color. One all-day day is a short
-  bar of its own; a longer event spans its days and starts again, with its title, at the start
-  of each row it continues on. Its title is set in the lines' weight, a step lighter than Grid's
-  banners and the titles of other layouts, as every title in the month's days is.
+- **A bar** is an all-day or multi-day event, in its calendar's color, with its calendar's label
+  before its title, as a line has. One all-day day is a short bar of its own; a longer event
+  spans its days and starts again, with its title, at the start of each row it continues on. Its
+  title is set in the lines' weight, a step lighter than Grid's banners and the titles of other
+  layouts, as every title in the month's days is.
 - **Bars come first**, then each day's lines by their start time, so a bar keeps one line across
   its week.
+- **[To-dos](/features/todos#on-calendar-days) take the lines a day's events leave free**, never
+  an event's, and what does not fit joins the day's **+N more**.
 
 Bars are filled, as Grid's banners are, so they start from two values of their own:
 
@@ -269,10 +273,13 @@ month:
 Where a day has more events than its week holds, its last line reads "+2 more", and a press
 opens the day in the Day Panel: every event that day, drawn as in [the Day List](#the-day-list) of a
 narrow month, with their times, locations and the other details the card shows. A press on an
-event there closes the panel and does what a press on it in the month would, and a hold runs
-`event_hold_action`, else the card's `hold_action`. With
-`day_tap_action: add-event`, a press on the day's name at the top of the panel adds an event on
-that day, as the selected day's name does over a narrow month's list.
+event there does what a press on it in the month would, and a hold runs `event_hold_action`, else
+the card's `hold_action`. The panel stays: an event's details open above it, beside the event, and
+Escape or Back closes them and returns to the day, so you can go through its events one by one.
+Only an action that takes you elsewhere, a page, a link, the card full size or Back, closes the
+panel first. With `day_tap_action: add-event`, a press on the day's name at the top of the panel
+adds an event on that day, its form opening above the panel, as the selected day's name does over
+a narrow month's list.
 
 ::: details Limits the Day List Ignores
 The list shows the whole day whatever the list layout's own limits say: `skip_first_events`,
@@ -305,20 +312,26 @@ flicker between the two. In the visual editor, **Minimum Day Width** sits under 
 Month** on Month's Size & Spacing, where **This card renders** gives both widths for the card as it is
 set up; see [Narrow Cards](/features/editor#narrow-cards).
 
+Beside the [to-do sidebar](/features/todos#the-sidebar), the width that counts is the calendar's
+beside it: a card from 720 to 865 pixels wide, or to 888 with week numbers, draws the narrow form
+while the sidebar is open, and the wide form once it closes.
+
 - **Choosing a day:** a tap selects it. The month opens with its `start_date` selected, or today
   for Tomorrow, Start of Week or no `start_date`. Paging to another month selects today where the
   heading's month holds it, and otherwise the 1st, and the home and
   [reset](/features/header-toolbar#resetting-the-card) buttons go back to the day the month
   opens with.
-- **The selected day's mark:** its number sits on a mark in your theme's text color, and today's
-  on the filled date tile. Without the tile, a selected today takes the same mark as any other
-  day.
+- **The selected day's mark:** its number sits on a mark in your theme's text color. Today,
+  selected, fills its date tile instead. The mark has the tile's corners, so the two read as one
+  shape. Without the tile, a selected today takes the same mark as any other day.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
   event on the selected day, and with `day_tap_action: add-event`, so does a press on the day's
-  name over its list. A tap on a day only selects it.
+  name over its list. A press between or under the list's rows runs nothing, so a tap that just
+  misses a row never opens a new event. A tap on a day only selects it.
 - **At midnight**, a selected today moves on to the new day.
-- **A very busy day:** the capsule draws its first 36 events, one pixel each, and no more. The
-  day's list and a screen reader still give every event and the full count.
+- **A very busy day:** the capsule draws its first 36 segments, one pixel each, and no more; on a
+  card with [to-do lists](/features/todos#on-calendar-days), its to-dos count among them, in the
+  day's order. The day's list and a screen reader still give every event and the full count.
 
 ### The Day List
 
@@ -452,7 +465,8 @@ In the visual editor they are **Weekend Shading** and **Today Shading** on Month
   the two.
 - **Which days are the weekend** follows the
   [country set in Home Assistant](/features/filtering#showing-a-calendar-on-weekdays-only), or
-  its language where no country is set, as in [Grid](/features/grid-view#shading-the-weekend).
+  its language where no country is set, as in [Grid](/features/grid-view#shading-the-weekend). A
+  to-do's [**This Weekend**](/features/todos#adding-from-a-list) picks from the same days.
 - **Grid shades apart**: its own two options live in `time_grid:`, so each layout keeps its own
   colors.
 
@@ -487,13 +501,15 @@ In the visual editor the two cell sizes are **Event Font Size in Wide Month** an
 in Wide Month** on Month's Event Appearance, beside the sizes the Day List and the Day Panel take.
 
 - **The day's list and the panel** keep `event_font_size` and `time_font_size`, so their rows read
-  as a list's; set those inside `month:` to change them for Month alone.
+  as a list's; set those inside `month:` to change them for Month alone. The panel takes these and
+  every other size from Month whichever layout opens it, Grid's **+N more** included.
 - **A taller size fits fewer lines** in a week, and the rest go under "+N more"; text never
   shrinks to fit. The lines' spacing and color stripe are drawn for the 12px titles, so a line
   set larger stays as compact as its text allows.
 - **`text_scale`** on a calendar multiplies the cell sizes in its days: at `1.5` its lines are
   `18px` where the others are `12px`. Each of its lines gets the room it needs, and what no longer
-  fits goes behind "+N more".
+  fits goes behind "+N more". A to-do list [linked to the calendar](/features/todos#linking-a-list-to-a-calendar)
+  draws its to-do lines at the same scale, with the same room.
 
 ## 🧰 Month in the View Switcher
 
@@ -542,7 +558,8 @@ inside `month:`; see
 
 - **Finished events** fade by
   [`past_event_opacity`](/features/event-content#past-events-display), `60` by default: a line's
-  title, label and time, and a row of the day's list, while the color stripe stays.
+  title and label, its time a little less, and a row of the day's list, while the color stripe
+  stays.
 - **An event under way** writes its time on its line in
   [`now_color`](/features/event-content#the-now-indicator) while `show_now_indicator` is on, and
   the day's list marks it as a list row does.
@@ -584,29 +601,30 @@ day's list and the panel alike. Set any of the five inside `month:` to change it
 These options have no effect while the card draws a month, and the visual editor leaves them out
 of Month's pages. Stored values are kept for the layouts they apply to.
 
-| Options                                                                                                                                                                | In Month View                                                                                               |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `height`, `max_height`                                                                                                                                                 | Month sizes its whole card with `card_height`; see [How Tall the Month Is](#how-tall-the-month-is)          |
-| `days_to_show`                                                                                                                                                         | A month shows six weeks, or `month → weeks` with [the coming weeks](#the-coming-weeks)                      |
-| `show_empty_days`, `show_empty_today`, `empty_day_text`, `empty_day_color`                                                                                             | Every day of the weeks is drawn, events or not, so there is no empty day to hide or fill                    |
-| `split_multiday_events`                                                                                                                                                | A long event is one [bar](#bars-lines) across its days, and the day's list shows it on every day it covers  |
-| `show_multiday_allday_time`                                                                                                                                            | The day's list and the panel split every multi-day event, and a bar's length follows `show_duration`        |
-| `compact_events_to_show`, `compact_days_to_show`, `compact_events_complete_days`, `compact_card_height`, `compact_card_max_height`, `event_order`, `skip_first_events` | List-only: they shape a list card, and the [Day List](#the-day-list) always shows the whole day in order    |
-| `date_vertical_alignment`, `today_indicator_position`                                                                                                                  | List-only: they describe the list layout's date cell                                                        |
-| `day_spacing`                                                                                                                                                          | Events sit on the week's lines, and hairlines divide the days                                               |
-| `day_separator_width`, `day_separator_color`, `week_separator_width`, `week_separator_color`, `month_separator_width`, `month_separator_color`                         | The month rules its days and weeks with hairlines of its own                                                |
-| `month_separator_label`, `month_separator_label_color`, `month_separator_label_font_size`                                                                              | List-only: they name a month on the list layout's month separator, which month view does not draw           |
-| `today_date_scale`, `past_date_scale`                                                                                                                                  | Every day's date is set at one size, today's and past days' included                                        |
-| `today_indicator_size`, `today_weekday_color`                                                                                                                          | Today is marked by its tile, and the weekday names stand once over their columns                            |
-| `week_number_background_color`                                                                                                                                         | [Week numbers](#week-numbers) are plain text                                                                |
-| `time_position`                                                                                                                                                        | [A day's list](#the-day-list) always puts each time beside its title                                        |
-| `time_icon_size`                                                                                                                                                       | No clock is drawn beside a time                                                                             |
-| `show_description`, `show_description_allday`, `description_font_size`, `description_color`, `description_icon_size`, `description_max_lines`                          | A day's list and the panel leave descriptions to the [event details](/features/actions#event-details)       |
-| `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                                              | A row shows no countdown and no time left, a calendar's own setting included: the day's name heads the list |
-| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                                 | A row shows no progress bar and no "Day 2 of 3"                                                             |
-| `allday_badge`, `allday_badge_style`, `allday_badge_color`                                                                                                             | An all-day event says "All day" in its time and comes first, so it carries no badge                         |
-| `title_max_lines`, `time_max_lines`, `location_max_lines`, `event_icon_vertical_alignment`                                                                             | Each part keeps to one line in [the day's list](#the-day-list) and runs in full in the panel                |
-| `lanes`, `min_lane_width`, `lanes_fallback`, `lane_separator_width`, `lane_separator_color`, and a calendar's `lane`                                                   | A day is a few lines tall, with no room to divide among [lanes](/features/lanes)                            |
+| Options                                                                                                                                                                | In Month View                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `height`, `max_height`                                                                                                                                                 | Month sizes its whole card with `card_height`; see [How Tall the Month Is](#how-tall-the-month-is)                                                                                             |
+| `days_to_show`                                                                                                                                                         | A month shows six weeks, or `month → weeks` with [the coming weeks](#the-coming-weeks)                                                                                                         |
+| `show_empty_days`, `show_empty_today`, `empty_day_text`, `empty_day_color`                                                                                             | Every day of the weeks is drawn, events or not, so there is no empty day to hide or fill                                                                                                       |
+| `split_multiday_events`                                                                                                                                                | A long event is one [bar](#bars-lines) across its days, and the day's list shows it on every day it covers                                                                                     |
+| `show_multiday_allday_time`                                                                                                                                            | The day's list and the panel split every multi-day event, and a bar's length follows `show_duration`                                                                                           |
+| `compact_events_to_show`, `compact_days_to_show`, `compact_events_complete_days`, `compact_card_height`, `compact_card_max_height`, `event_order`, `skip_first_events` | List-only: they shape a list card, and the [Day List](#the-day-list) always shows the whole day in order                                                                                       |
+| `date_vertical_alignment`, `today_indicator_position`                                                                                                                  | List-only: they describe the list layout's date cell                                                                                                                                           |
+| `day_spacing`                                                                                                                                                          | Events sit on the week's lines, and hairlines divide the days                                                                                                                                  |
+| `day_separator_width`, `day_separator_color`, `week_separator_width`, `week_separator_color`, `month_separator_width`, `month_separator_color`                         | The month rules its days and weeks with hairlines of its own                                                                                                                                   |
+| `month_separator_label`, `month_separator_label_color`, `month_separator_label_font_size`                                                                              | List-only: they name a month on the list layout's month separator, which month view does not draw                                                                                              |
+| `today_date_scale`, `past_date_scale`                                                                                                                                  | Every day's date is set at one size, today's and past days' included                                                                                                                           |
+| `today_indicator_size`, `today_weekday_color`                                                                                                                          | Today is marked by its tile, and the weekday names stand once over their columns                                                                                                               |
+| `week_number_background_color`                                                                                                                                         | [Week numbers](#week-numbers) are plain text                                                                                                                                                   |
+| `time_position`                                                                                                                                                        | [A day's list](#the-day-list) always puts each time beside its title                                                                                                                           |
+| `time_icon_size`                                                                                                                                                       | No clock is drawn beside a time                                                                                                                                                                |
+| `show_description`, `show_description_allday`, `description_font_size`, `description_color`, `description_icon_size`, `description_max_lines`                          | A day's list and the panel leave descriptions to the [event details](/features/actions#event-details)                                                                                          |
+| `show_countdown`, `show_countdown_allday`, `countdown_max_days`, `countdown_exact_days`, `show_time_left`                                                              | A row shows no countdown and no time left, a calendar's own setting included: the day's name heads the list                                                                                    |
+| `show_progress_bar`, `progress_bar_color`, `progress_bar_height`, `progress_bar_width`                                                                                 | A row shows no progress bar and no "Day 2 of 3"                                                                                                                                                |
+| `allday_badge`, `allday_badge_style`, `allday_badge_color`                                                                                                             | An all-day event says "All day" in its time and comes first, so it carries no badge                                                                                                            |
+| `title_max_lines`, `time_max_lines`, `location_max_lines`, `event_icon_vertical_alignment`                                                                             | Each part keeps to one line in [the day's list](#the-day-list) and runs in full in the panel                                                                                                   |
+| `lanes`, `min_lane_width`, `lanes_fallback`, `lane_separator_width`, `lane_separator_color`, and a calendar's `lane`                                                   | A day is a few lines tall, with no room to divide among [lanes](/features/lanes)                                                                                                               |
+| `day_line`                                                                                                                                                             | A day's lines are a cell's or a day list's, with no run of rows for the [day line](/features/todos#the-day-line) to join; List and Columns draw it, and the day's panel draws it as List would |
 
 To edit any of these, open a layout they apply to under **Layouts**, which leaves the card's
 layout as it is; see [Options for the Selected View](/features/editor#options-for-the-selected-view).

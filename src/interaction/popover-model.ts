@@ -13,6 +13,7 @@ import * as Writes from './calendar-writes';
 import * as Times from './event-times';
 import * as RRule from './rrule';
 import { intlLocales } from '../translations/intl-locales';
+import { addDaysKeepingTime, getLocalDateKey } from '../utils/dates';
 import { endsAtNextMidnight } from '../utils/format';
 
 //-----------------------------------------------------------------------------
@@ -57,16 +58,103 @@ export interface PopoverAnchor {
    * event under it, on a day or an empty slot, has none, and the popover opens at its point.
    */
   rect?: PopoverBox;
+  /**
+   * Where the pressed row's words lie, as far as they can be seen (`detailsBox`), which the popover
+   * opens beside, on either side, where no side of `rect` has room for it.
+   */
+  words?: PopoverBox;
   /** Open below the box rather than beside it, as for a toolbar button. */
   below?: boolean;
   /** What pressed it: `mouse`, `touch` or `pen`, or nothing for the keyboard. */
   pointerType?: string;
 }
 
+/**
+ * A to-do's session in the popover, from `todos.js` (spec §10, §11): it draws the panel's content
+ * and keeps its own state; the popover places it, frames it and closes it.
+ */
+export interface TodoPopoverSession {
+  /** The popover's root, where its styles go, and how to draw it again. */
+  attach?(root: ShadowRoot, update: () => void): void;
+  /**
+   * The panel's content.
+   *
+   * @param close - Closes the popover, as Cancel does
+   * @param detailsExit - The shell's exit button, drawn directly after the Details heading
+   */
+  render(
+    close: () => void,
+    detailsExit?: import('lit').TemplateResult,
+  ): import('lit').TemplateResult;
+  /** Ends the session: on close, on detach, or when another takes its place. */
+  dispose(): void;
+  /** The dialog's accessible name, "To-do: Water the plants". */
+  readonly label?: string;
+  /** Its list's color, which the panel's accents take. */
+  readonly color?: string;
+  /** Whether a write is under way, which leaves Escape and Back to close it all the same. */
+  readonly busy?: boolean;
+  /**
+   * What an add form shares with the event form across the Event | To-do switch: the title, the
+   * notes and the date (spec §10.2). Only the add form has it.
+   */
+  readonly carry?: {
+    read(): AddCarry;
+    write(carry: AddCarry): void;
+  };
+}
+
+/** The fields the Event | To-do switch carries from one mode to the other (spec §10.2). */
+export interface AddCarry {
+  readonly title: string;
+  readonly notes: string;
+  /** The day, `YYYY-MM-DD`: the event's start day, or the to-do's due day while it has one. */
+  readonly date?: string;
+}
+
+/** The add form's two modes (spec §10.1). */
+export type AddMode = 'event' | 'todo';
+
+/**
+ * The add form shared between an event and a to-do (spec §10.1), from `todos.js`: the to-do half,
+ * kept for the whole showing, the mode it opens in and the Event | To-do switch over both halves.
+ */
+export interface SharedAdd {
+  readonly mode: AddMode;
+  readonly todo: TodoPopoverSession;
+  /**
+   * The switch, where the card can add both kinds; absent, the to-do form stands alone.
+   *
+   * @param mode - The mode shown
+   * @param choose - Shows a mode
+   * @param busy - Whether an add is under way, which holds the mode
+   */
+  renderSwitch?(
+    mode: AddMode,
+    choose: (mode: AddMode) => void,
+    busy: boolean,
+  ): import('lit').TemplateResult;
+  /** An Add in a mode succeeded, which remembers the mode where the form opened in the stored one. */
+  added(mode: AddMode): void;
+}
+
 /** What the card hands the popover, through Home Assistant's `show-dialog`. */
 export interface PopoverParams {
   /** An existing event, or a new one. */
   mode: 'event' | 'new';
+  /**
+   * A to-do's session, from `todos.js`, which the popover draws in place of an event's and
+   * disposes when it closes (spec §11).
+   */
+  todo?: TodoPopoverSession;
+  /** This to-do's Details returns to the Day Panel rather than to the card. */
+  todoAboveDay?: boolean;
+  /**
+   * A new event's form shared with a to-do's, for a card that can add both (spec §10.1): the
+   * popover draws the switch and the half it shows in one dialog, and disposes the to-do half
+   * when it closes.
+   */
+  shared?: SharedAdd;
   /** The event's calendar, or for a new event the one preselected. */
   calendarId: string;
   /** The event as stored, for an existing one. */
@@ -117,6 +205,8 @@ export interface PopoverParams {
   language: string;
   /** Whether times read on a 24-hour clock, as the card's rows read them. */
   hour24: boolean;
+  /** How many minutes a step of the time fields moves (`minute_step`); unset, its default. */
+  minuteStep?: number;
   /** Whether the popover is drawn dark. */
   dark: boolean;
   anchor?: PopoverAnchor;
@@ -125,6 +215,8 @@ export interface PopoverParams {
    * for a move both. Returns nothing: the card refetches without the popover waiting on it.
    */
   updated: (...calendarIds: string[]) => undefined;
+  /** Refreshes a calendar whose Add may have succeeded without a reply. */
+  unconfirmed?: (calendarId: string) => undefined;
   /**
    * Called whenever the popover's draft changes, for a card that draws the new event being
    * added while the popover is open (a grid's "New event" block). Returns nothing.
@@ -132,6 +224,15 @@ export interface PopoverParams {
   changed?: (draft: Draft) => undefined;
   /** Called once the popover has closed, however it closed. Returns nothing. */
   closed?: () => undefined;
+  /**
+   * Called as the popover opens, where it opens above a Day Panel that takes it along as it closes
+   * (backlog item 604).
+   *
+   * @param close - Closes the popover as Back does, throwing away what changed; a write under way
+   *   finishes first
+   * @returns What the popover calls once it has closed
+   */
+  attach?: (close: () => void) => () => void;
 }
 
 /** The repeat rule as the popover edits it. */
@@ -388,7 +489,7 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
     minute: '2-digit',
     hour12: !hour24,
   });
-  const sameDay = Times.dateValue(times.start) === Times.dateValue(times.end);
+  const sameDay = getLocalDateKey(times.start) === getLocalDateKey(times.end);
 
   if (times.allDay) {
     return sameDay
@@ -398,9 +499,9 @@ export function spanText(times: Times.EventTimes, language: string, hour24: bool
   // An end at the midnight after the start is the end of the day before, as a reader counts
   // days; one at 0:00:30, or at a 0:00 the clocks repeat, is not.
   const lastDay = endsAtNextMidnight(times.start, times.end)
-    ? Times.addDays(times.end, -1)
+    ? addDaysKeepingTime(times.end, -1)
     : times.end;
-  if (Times.dateValue(times.start) === Times.dateValue(lastDay)) {
+  if (getLocalDateKey(times.start) === getLocalDateKey(lastDay)) {
     return `${day.format(times.start)}  ${time.format(times.start)} – ${time.format(times.end)}`;
   }
   return `${day.format(times.start)} ${time.format(times.start)} – ${day.format(times.end)} ${time.format(times.end)}`;

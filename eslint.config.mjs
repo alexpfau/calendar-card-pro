@@ -133,12 +133,12 @@ export default [
     },
   },
   {
-    // These six files mix parents and siblings, so no single alphabetical order accepts
+    // These eight files mix parents and siblings, so no single alphabetical order accepts
     // them. Group order and blank lines between groups are still checked; the order within
     // the relative group, and among the externals, is not.
     files: [
       'src/rendering/editor/schemas/{card,separators}.ts',
-      'tests/{accent-bar,editor-language-files,event-gap,view-scope-inert}.test.ts',
+      'tests/{accent-bar,editor-audit,editor-language-files,event-gap,todos-bundle,view-scope-inert}.test.ts',
     ],
     rules: {
       'import-x/order': [

@@ -47,61 +47,61 @@ export function supportsTitleMotion(): boolean {
 
 /** Coordinates admission and one-time native clock alignment, never frame-by-frame movement. */
 export class TitleMotionController {
-  private readonly targets = new Map<HTMLElement, TitleTarget>();
-  private readonly active = new Map<HTMLElement, ActiveTitle>();
-  private readonly cohort = new TitleMotionCohort<HTMLElement>();
-  private readonly intersections: IntersectionObserver;
-  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
-  private hostVisible = false;
-  private hostHasBox = true;
-  private frame: number | null = null;
-  private generation = 0;
-  private nameIndex = 0;
-  private leader: HTMLElement | undefined;
-  private stopLeader: (() => void) | undefined;
-  private disposed = false;
-  private fallback = false;
+  private readonly _targets = new Map<HTMLElement, TitleTarget>();
+  private readonly _activeTitles = new Map<HTMLElement, ActiveTitle>();
+  private readonly _cohort = new TitleMotionCohort<HTMLElement>();
+  private readonly _intersections: IntersectionObserver;
+  private readonly _motion = matchMedia('(prefers-reduced-motion: reduce)');
+  private _hostVisible = false;
+  private _hostHasBox = true;
+  private _frame: number | null = null;
+  private _generation = 0;
+  private _nameIndex = 0;
+  private _leader: HTMLElement | undefined;
+  private _stopLeader: (() => void) | undefined;
+  private _disposed = false;
+  private _fallback = false;
 
   /** Whether measurements should use the enhanced moving-box geometry. */
   get enhanced(): boolean {
-    return !this.fallback;
+    return !this._fallback;
   }
 
   constructor(
-    private readonly host: HTMLElement,
-    private readonly remeasure: () => void,
+    private readonly _host: HTMLElement,
+    private readonly _remeasure: () => void,
   ) {
-    this.intersections = new IntersectionObserver((entries) => {
+    this._intersections = new IntersectionObserver((entries) => {
       // Process the host first regardless of callback order: all-false title entries
       // when the whole card leaves the screen mean freeze, not an empty cohort.
-      const hostEntry = entries.find((entry) => entry.target === host);
+      const hostEntry = entries.find((entry) => entry.target === _host);
       if (hostEntry) {
-        this.hostHasBox =
+        this._hostHasBox =
           hostEntry.boundingClientRect.width > 0 && hostEntry.boundingClientRect.height > 0;
-        this.hostVisible = this.visible(hostEntry);
+        this._hostVisible = this._visible(hostEntry);
       }
       for (const entry of entries) {
-        const target = this.targets.get(entry.target as HTMLElement);
-        if (target) target.visible = this.visible(entry);
+        const target = this._targets.get(entry.target as HTMLElement);
+        if (target) target.visible = this._visible(entry);
       }
       this.refresh();
     });
-    this.intersections.observe(host);
-    this.motion.addEventListener('change', this.motionChanged);
-    host.ownerDocument.addEventListener('visibilitychange', this.visibilityChanged);
+    this._intersections.observe(_host);
+    this._motion.addEventListener('change', this._motionChanged);
+    _host.ownerDocument.addEventListener('visibilitychange', this._visibilityChanged);
   }
 
-  private visible(entry: IntersectionObserverEntry): boolean {
+  private _visible(entry: IntersectionObserverEntry): boolean {
     return (
       entry.isIntersecting && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0
     );
   }
 
-  private get paused(): boolean {
-    if (!this.hostVisible || this.host.ownerDocument.hidden) return true;
+  private get _paused(): boolean {
+    if (!this._hostVisible || this._host.ownerDocument.hidden) return true;
     // A header can reenter before any title does. Keep the frozen scene until a
     // viewport is visible rather than clearing it on that intermediate IO callback.
-    for (const target of this.targets.values()) {
+    for (const target of this._targets.values()) {
       if (target.visible) return false;
     }
     return true;
@@ -110,17 +110,17 @@ export class TitleMotionController {
   /** Rebinds only new viewports; ordinary renders preserve intersections and native effects. */
   sync(titles: Iterable<HTMLElement>): void {
     const current = new Set(titles);
-    for (const title of this.targets.keys()) {
+    for (const title of this._targets.keys()) {
       if (current.has(title)) continue;
-      this.intersections.unobserve(title);
-      this.targets.delete(title);
-      this.clearTitle(title);
+      this._intersections.unobserve(title);
+      this._targets.delete(title);
+      this._clearTitle(title);
     }
     for (const title of current) {
-      if (this.targets.has(title)) continue;
-      this.targets.set(title, { visible: false });
-      if (!this.fallback) title.setAttribute(MODE, 'pending');
-      this.intersections.observe(title);
+      if (this._targets.has(title)) continue;
+      this._targets.set(title, { visible: false });
+      if (!this._fallback) title.setAttribute(MODE, 'pending');
+      this._intersections.observe(title);
     }
     this.refresh();
   }
@@ -128,7 +128,7 @@ export class TitleMotionController {
   /** Merges partial Grid recovery measurements into the complete observed scene. */
   measure(measurements: ReadonlyArray<TitleScrollMeasurement>): void {
     for (const measurement of measurements) {
-      const target = this.targets.get(measurement.title);
+      const target = this._targets.get(measurement.title);
       if (target) target.measurement = measurement;
     }
     this.refresh();
@@ -136,20 +136,20 @@ export class TitleMotionController {
 
   /** Reconciles visibility, static Grid modes, and canceled effects in bounded O(N) work. */
   refresh(): void {
-    if (this.disposed) return;
-    this.host.classList.toggle(PAUSED, this.paused);
-    if (this.fallback) return;
-    if (this.motion.matches || !this.hostHasBox) {
-      this.reset();
+    if (this._disposed) return;
+    this._host.classList.toggle(PAUSED, this._paused);
+    if (this._fallback) return;
+    if (this._motion.matches || !this._hostHasBox) {
+      this._reset();
       return;
     }
-    if (this.paused) {
-      this.cancelFrame();
+    if (this._paused) {
+      this._cancelFrame();
       return;
     }
 
     const desired = new Map<HTMLElement, TitleMotionInput>();
-    for (const [title, { visible, measurement }] of this.targets) {
+    for (const [title, { visible, measurement }] of this._targets) {
       const mode = title.closest<HTMLElement>('.grid-event')?.dataset.gridTitleFit;
       if (
         visible &&
@@ -166,64 +166,64 @@ export class TitleMotionController {
       }
     }
 
-    const retired = [...this.active]
+    const retired = [...this._activeTitles]
       .filter(([, { animation }]) => animation.playState === 'idle')
       .map(([content]) => content);
     for (const content of retired) {
-      this.cohort.retire(content);
-      this.withdraw(content);
+      this._cohort.retire(content);
+      this._withdraw(content);
     }
-    for (const content of this.cohort.update(desired)) this.withdraw(content);
-    this.bindLeader();
-    if (this.cohort.empty) {
-      this.reset();
-    } else if (this.cohort.members.size === 0) {
-      this.scheduleCommit();
+    for (const content of this._cohort.update(desired)) this._withdraw(content);
+    this._bindLeader();
+    if (this._cohort.empty) {
+      this._reset();
+    } else if (this._cohort.members.size === 0) {
+      this._scheduleCommit();
     }
   }
 
-  private withdraw(content: HTMLElement): void {
-    const active = this.active.get(content);
-    if (active && this.targets.has(active.title)) active.title.setAttribute(MODE, 'pending');
-    this.clearTiming(content);
-    this.active.delete(content);
+  private _withdraw(content: HTMLElement): void {
+    const active = this._activeTitles.get(content);
+    if (active && this._targets.has(active.title)) active.title.setAttribute(MODE, 'pending');
+    this._clearTiming(content);
+    this._activeTitles.delete(content);
   }
 
-  private bindLeader(): void {
-    const leader = this.cohort.members.keys().next().value;
-    if (leader === this.leader) return;
-    this.stopLeader?.();
-    this.stopLeader = undefined;
-    this.leader = leader;
+  private _bindLeader(): void {
+    const leader = this._cohort.members.keys().next().value;
+    if (leader === this._leader) return;
+    this._stopLeader?.();
+    this._stopLeader = undefined;
+    this._leader = leader;
     if (!leader) return;
-    const generation = this.generation;
-    const name = NAMES[this.nameIndex];
+    const generation = this._generation;
+    const name = NAMES[this._nameIndex];
     const onIteration = (event: AnimationEvent): void => {
       if (
-        generation === this.generation &&
+        generation === this._generation &&
         event.target === leader &&
         event.animationName === name &&
-        this.cohort.pending &&
-        !this.paused
+        this._cohort.pending &&
+        !this._paused
       ) {
-        this.scheduleCommit();
+        this._scheduleCommit();
       }
     };
     leader.addEventListener('animationiteration', onIteration);
-    this.stopLeader = () => leader.removeEventListener('animationiteration', onIteration);
+    this._stopLeader = () => leader.removeEventListener('animationiteration', onIteration);
   }
 
-  private scheduleCommit(): void {
-    if (this.frame !== null) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = null;
-      if (this.disposed || this.fallback || this.paused || this.motion.matches) return;
+  private _scheduleCommit(): void {
+    if (this._frame !== null) return;
+    this._frame = requestAnimationFrame(() => {
+      this._frame = null;
+      if (this._disposed || this._fallback || this._paused || this._motion.matches) return;
       this.refresh();
       // refresh may schedule the initial commit again; this callback already owns it.
-      this.cancelFrame();
-      if (!this.cohort.pending || this.cohort.empty) return;
-      if (this.leader) {
-        const timing = this.active.get(this.leader)?.animation.effect?.getComputedTiming();
+      this._cancelFrame();
+      if (!this._cohort.pending || this._cohort.empty) return;
+      if (this._leader) {
+        const timing = this._activeTitles.get(this._leader)?.animation.effect?.getComputedTiming();
         if (
           typeof timing?.progress !== 'number' ||
           !Number.isFinite(timing.progress) ||
@@ -231,7 +231,7 @@ export class TitleMotionController {
           !Number.isFinite(timing.duration) ||
           timing.duration <= 0
         ) {
-          this.useFallback('Native title animation phase is unavailable.');
+          this._useFallback('Native title animation phase is unavailable.');
           return;
         }
         // Native duration/progress share the engine's precision. Modulo of a rounded
@@ -241,121 +241,121 @@ export class TitleMotionController {
         // next native boundary rather than polling or advancing an independent clock.
         if (phaseMs > TITLE_SCROLL.START_PAUSE_S * 1000) return;
       }
-      this.commit();
+      this._commit();
     });
   }
 
-  private commit(): void {
-    this.stopLeader?.();
-    this.stopLeader = undefined;
-    this.leader = undefined;
-    this.generation += 1;
-    this.nameIndex = 1 - this.nameIndex;
-    this.cohort.commit();
-    const period = this.cohort.period;
+  private _commit(): void {
+    this._stopLeader?.();
+    this._stopLeader = undefined;
+    this._leader = undefined;
+    this._generation += 1;
+    this._nameIndex = 1 - this._nameIndex;
+    this._cohort.commit();
+    const period = this._cohort.period;
     const targets = new Map<HTMLElement, HTMLElement>();
-    for (const [title, target] of this.targets) {
+    for (const [title, target] of this._targets) {
       if (target.measurement) targets.set(target.measurement.content, title);
     }
-    for (const [content, input] of this.cohort.members) {
+    for (const [content, input] of this._cohort.members) {
       const title = targets.get(content)!;
       // The viewport's inline color is a Lit-owned string attribute. Keep timing on the
       // inner span so changing that color cannot erase a surviving animation's period.
       content.style.setProperty(PERIOD, `${period}s`);
       content.style.setProperty(CURVE, titleMotionCurve(input.distance, period));
-      title.setAttribute(MODE, this.nameIndex === 0 ? 'a' : 'b');
+      title.setAttribute(MODE, this._nameIndex === 0 ? 'a' : 'b');
     }
     // Read all effects after the batch of style writes, then align once. Equal durations
     // alone do not align late-created CSSAnimation clocks.
-    const effects = [...this.cohort.members.keys()].map((content) => ({
+    const effects = [...this._cohort.members.keys()].map((content) => ({
       content,
       animation: content
         .getAnimations()
         .find(
           (animation): animation is CSSAnimation =>
-            animation instanceof CSSAnimation && animation.animationName === NAMES[this.nameIndex],
+            animation instanceof CSSAnimation && animation.animationName === NAMES[this._nameIndex],
         ),
     }));
-    const epoch = this.host.ownerDocument.timeline.currentTime;
+    const epoch = this._host.ownerDocument.timeline.currentTime;
     if (typeof epoch !== 'number' || effects.some(({ animation }) => !animation)) {
-      this.useFallback('Native title animation effects or document clock are unavailable.');
+      this._useFallback('Native title animation effects or document clock are unavailable.');
       return;
     }
     try {
       for (const { animation } of effects) animation!.startTime = epoch;
     } catch (error) {
-      this.useFallback('Native title animation clocks could not be aligned.', error);
+      this._useFallback('Native title animation clocks could not be aligned.', error);
       return;
     }
-    this.active.clear();
+    this._activeTitles.clear();
     for (const { content, animation } of effects) {
-      this.active.set(content, { title: targets.get(content)!, animation: animation! });
+      this._activeTitles.set(content, { title: targets.get(content)!, animation: animation! });
     }
-    this.bindLeader();
+    this._bindLeader();
     Logger.debug('Title motion cohort committed; native startTime aligned once per member', {
-      generation: this.generation,
+      generation: this._generation,
       members: effects.length,
       periodSeconds: period,
       startTime: epoch,
     });
   }
 
-  private useFallback(message: string, error?: unknown): void {
+  private _useFallback(message: string, error?: unknown): void {
     Logger.warn(`${message} Keeping independent legacy title scrolling.`, error);
-    this.reset();
-    this.fallback = true;
-    for (const title of this.targets.keys()) this.clearTitle(title);
+    this._reset();
+    this._fallback = true;
+    for (const title of this._targets.keys()) this._clearTitle(title);
   }
 
-  private readonly motionChanged = (): void => {
-    if (!this.fallback) this.reset();
+  private readonly _motionChanged = (): void => {
+    if (!this._fallback) this._reset();
     this.refresh();
-    if (!this.motion.matches) this.remeasure();
+    if (!this._motion.matches) this._remeasure();
   };
 
-  private readonly visibilityChanged = (): void => {
+  private readonly _visibilityChanged = (): void => {
     this.refresh();
   };
 
-  private cancelFrame(): void {
-    if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null;
+  private _cancelFrame(): void {
+    if (this._frame !== null) cancelAnimationFrame(this._frame);
+    this._frame = null;
   }
 
-  private reset(): void {
-    this.cancelFrame();
-    this.stopLeader?.();
-    this.stopLeader = undefined;
-    this.leader = undefined;
-    this.generation += 1;
-    for (const content of this.active.keys()) this.clearTiming(content);
-    this.active.clear();
-    this.cohort.clear();
-    for (const title of this.targets.keys()) {
+  private _reset(): void {
+    this._cancelFrame();
+    this._stopLeader?.();
+    this._stopLeader = undefined;
+    this._leader = undefined;
+    this._generation += 1;
+    for (const content of this._activeTitles.keys()) this._clearTiming(content);
+    this._activeTitles.clear();
+    this._cohort.clear();
+    for (const title of this._targets.keys()) {
       title.setAttribute(MODE, 'pending');
-      this.clearTiming(title.querySelector<HTMLElement>('.event-title-scroll'));
+      this._clearTiming(title.querySelector<HTMLElement>('.event-title-scroll'));
     }
   }
 
-  private clearTiming(content: HTMLElement | null): void {
+  private _clearTiming(content: HTMLElement | null): void {
     content?.style.removeProperty(PERIOD);
     content?.style.removeProperty(CURVE);
   }
 
-  private clearTitle(title: HTMLElement): void {
+  private _clearTitle(title: HTMLElement): void {
     title.removeAttribute(MODE);
-    this.clearTiming(title.querySelector<HTMLElement>('.event-title-scroll'));
+    this._clearTiming(title.querySelector<HTMLElement>('.event-title-scroll'));
   }
 
   /** Removes observers, media listeners, effects, and pending work owned by this card. */
   dispose(): void {
-    this.disposed = true;
-    this.reset();
-    this.intersections.disconnect();
-    this.motion.removeEventListener('change', this.motionChanged);
-    this.host.ownerDocument.removeEventListener('visibilitychange', this.visibilityChanged);
-    for (const title of this.targets.keys()) this.clearTitle(title);
-    this.targets.clear();
-    this.host.classList.remove(PAUSED);
+    this._disposed = true;
+    this._reset();
+    this._intersections.disconnect();
+    this._motion.removeEventListener('change', this._motionChanged);
+    this._host.ownerDocument.removeEventListener('visibilitychange', this._visibilityChanged);
+    for (const title of this._targets.keys()) this._clearTitle(title);
+    this._targets.clear();
+    this._host.classList.remove(PAUSED);
   }
 }

@@ -14,6 +14,7 @@ import type * as LaneRender from '../src/rendering/lanes';
 import * as Month from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import { generateCustomPropertiesObject } from '../src/rendering/styles';
+import { listColors } from '../src/todos/colors';
 import * as ColorMix from '../src/utils/color-mix';
 import * as EventUtils from '../src/utils/events';
 import * as MonthDay from '../src/utils/month-day';
@@ -108,11 +109,14 @@ function looseMixes(): string[] {
 /**
  * The mixes in script that need no floor from the table, each for its own reason: the probe is
  * a question rather than a color, an event's tint gives its own floor (`translucentVar` in
- * `helpers.ts`), and the two washes are not written at all where color-mix() is unknown.
+ * `helpers.ts`), a to-do list's ring is written unmixed where color-mix() is unknown
+ * (`ringColor` in `todos/colors.ts`, held below), and the two washes are not written at all
+ * there.
  */
 const RESOLVED_ELSEWHERE = new Set([
   'color-mix(in srgb, red, blue)',
   'color-mix(in srgb, ${color} ${opacity}%, transparent)',
+  'color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
   'color-mix(in srgb, currentColor 6%, transparent)',
   'color-mix(in srgb, currentColor 10%, transparent)',
 ]);
@@ -474,6 +478,7 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'rendering/styles.ts: color-mix(in srgb, currentColor 10%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, currentColor 6%, transparent)',
       'rendering/styles.ts: color-mix(in srgb, var(--primary-text-color) 60%, transparent)',
+      'todos/colors.ts: color-mix(in srgb, ${source} ${share}%, var(--primary-text-color))',
       'utils/color-mix.ts: color-mix(in srgb, red, blue)',
       'utils/color-mix.ts: color-mix(in srgb, var(--divider-color) 50%, transparent)',
       'utils/color-mix.ts: color-mix(in srgb, var(--divider-color) 75%, transparent)',
@@ -484,6 +489,18 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       'utils/color-mix.ts: color-mix(in srgb, var(--primary-text-color) 60%, transparent)',
       'utils/helpers.ts: color-mix(in srgb, ${color} ${opacity}%, transparent)',
     ]);
+  });
+
+  it('writes a to-do list’s ring unmixed where color-mix() is unknown', () => {
+    // Every palette entry, and colors a list writes that its rings would mix (backlog item 513).
+    const lists = [...Array.from({ length: 8 }, () => undefined), '#ff9800', 'var(--cyan-color)'];
+    expect(listColors(lists, []).filter(hasMix).length).toBeGreaterThan(0);
+    expect(listColors(lists, [], false).filter(hasMix)).toEqual([]);
+    expect(listColors(lists, [], false)).toEqual(
+      listColors(lists, []).map((color) =>
+        color.replace(/^color-mix\(in srgb, (var\([^)]+\)|#[0-9a-f]+) .*$/, '$1'),
+      ),
+    );
   });
 
   it('finds no mix( in script that is not a whole color-mix(', () => {
@@ -531,11 +548,10 @@ describe('color-mix() the card writes from script, where Safari before 16.2 has 
       .sort();
     expect(readers).toEqual([
       'rendering/column.ts: day_header_separator_color',
-      'rendering/column.ts: month_separator_color',
+      'rendering/day-separators.ts: month_separator_color',
       'rendering/grid.ts: allday_band_line_color',
       'rendering/grid.ts: day_header_separator_color',
       'rendering/grid.ts: hour_line_color',
-      'rendering/grid.ts: month_separator_color',
       'rendering/grid.ts: today_background_color',
       'rendering/grid.ts: weekend_background_color',
       'rendering/lanes.ts: lane_separator_color',

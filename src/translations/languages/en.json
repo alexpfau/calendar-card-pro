@@ -11,6 +11,7 @@
   "viewColumns": "Columns",
   "viewGrid": "Grid",
   "viewMonth": "Month",
+  "viewTodos": "To-dos",
   "layout": "Layout",
   "layoutCurrent": "Layout: {view}",
   "openFullSize": "Open full size",

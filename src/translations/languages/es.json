@@ -11,6 +11,7 @@
   "viewColumns": "Columnas",
   "viewGrid": "Rejilla",
   "viewMonth": "Mes",
+  "viewTodos": "Tareas",
   "layout": "Diseño",
   "layoutCurrent": "Diseño: {view}",
   "openFullSize": "Abrir a tamaño completo",

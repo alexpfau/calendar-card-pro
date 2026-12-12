@@ -3,6 +3,7 @@
  */
 
 // Type-only, so this module keeps zero runtime dependencies.
+import type { MinuteStep } from './minute-step';
 import type { LabelType } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
@@ -74,6 +75,29 @@ export interface Config {
   min_lane_width: number;
   /** What list view does once its lanes no longer fit at `min_lane_width`. */
   lanes_fallback: LanesFallback;
+  /**
+   * The day line (`config/day-line.ts`): a neutral line through each List and Columns day's items
+   * on a card with to-do lists. `auto` draws it where a list shows on calendar days, `true` on any
+   * card with lists, `false` nowhere. A card without lists never draws it.
+   */
+  day_line: DayLine;
+  /**
+   * Set by the card on the configuration a List or Columns page is drawn with while it draws the
+   * day line, never written (`DayLine.withDayLine`): `anchorToday` while the today indicator's
+   * vertical position is measured within the date rather than the whole date cell.
+   */
+  readonly _dayLine?: { readonly anchorToday: boolean };
+  /**
+   * Set by the card while its lists put to-dos on its days, never written (backlog item 619):
+   * whether List and Columns draw the day line there, which decides how far a to-do's ring reaches
+   * past an event's accent bar, and so how much later every lane starts
+   * (`ViewConfig.laneStartRoomPx`). `scale` is the largest a to-do's ring is drawn at there, its
+   * linked calendar's `text_scale` (`calendarDayScale`).
+   */
+  readonly _todoDays?: {
+    readonly dayLine: Readonly<Record<'list' | 'column', boolean>>;
+    readonly scale: number;
+  };
   event_type: EventType;
   language?: string;
 
@@ -295,6 +319,12 @@ export interface Config {
   allow_event_edit: boolean;
   /** Whether the event-detail dialog may offer Delete. Narrows only, like `allow_event_edit`. */
   allow_event_delete: boolean;
+  /**
+   * How many minutes a step of the time fields in the card's forms moves, for adding and changing
+   * events and to-dos (`config/minute-step.ts`). Any minute can still be typed, and a time off the
+   * step is kept as it is.
+   */
+  minute_step: MinuteStep;
 
   // Header toolbar
   toolbar?: ToolbarConfig;
@@ -304,6 +334,15 @@ export interface Config {
    * default, and any other option of the card may be set here for it (`config/overlay.ts`).
    */
   overlay?: OverlayConfig;
+
+  /**
+   * Home Assistant to-do lists shown beside the calendars, in order: an entity id, or an entry
+   * naming one. As written; every reader takes the lists from `TodoSetup`
+   * (`config/todo-config.ts`) or, in full, from `todos/config.ts`, never from here.
+   */
+  todo_lists?: Array<string | TodoListEntry> | null;
+  /** Card-wide to-do options; does nothing on a card without a to-do list. */
+  todos?: TodosConfig | null;
 
   // Cache and refresh settings
   refresh_interval: number;
@@ -324,6 +363,12 @@ export interface Config {
 
 /** Views the card can render. */
 export type EffectiveView = 'list' | 'column' | 'grid' | 'month';
+
+/**
+ * What the view switcher offers on a card with to-do lists: the layouts, and the To-dos view as a
+ * sibling of them, never a fifth layout, so nothing keyed by `EffectiveView` can see it.
+ */
+export type SwitcherEntry = EffectiveView | 'todos';
 
 /**
  * The `overlay:` block: any option of the card, for the card the `overlay` action opens, which
@@ -373,9 +418,9 @@ export type EventOrder = 'earliest_first' | 'latest_first';
  * that is, so reading the start date would answer about a day the card is not drawing.
  *
  * Which days are the weekend follows the country set in Home Assistant, or its language
- * when no country is set. {@link isWeekendDate} in `utils/format.ts` is the single
- * definition, shared with the weekend day-header colors and grid's weekend shading so
- * they cannot disagree.
+ * when no country is set. `isWeekendDate` in `utils/week.ts` is the single definition,
+ * shared with the weekend day-header colors, grid's weekend shading and the to-do date
+ * menu's This Weekend so they cannot disagree.
  *
  * 🚨 There is deliberately no `all` member, unlike `EventType`. This option is
  * per-calendar only, so it has no card-level value to override and an explicit `all` would
@@ -426,6 +471,9 @@ export type ColumnMinDaysFallback = 'list' | 'cramp';
  */
 export type LanesFallback = 'scroll' | 'list';
 
+/** Whether a card with to-do lists draws the day line: `auto` where a list shows on days. */
+export type DayLine = 'auto' | boolean;
+
 /**
  * Per-view configuration overrides applied when the card renders in column view.
  *
@@ -467,6 +515,10 @@ export interface SharedViewOverrides {
   // A fixed place in every day for each lane: a column in list view, a row in column view, a
   // slice of the hours in grid view. Month view ignores it.
   lanes?: boolean;
+
+  // The day line through a List or Columns day's items, on a card with to-do lists. Grid and
+  // Month ignore it.
+  day_line?: DayLine;
 
   // Layout and spacing
   vertical_line_width?: string;
@@ -817,8 +869,8 @@ export interface TimeGridOverrides extends SharedViewOverrides {
  * days itself and lists one day at a time, so it has no space or rule between days, weeks or
  * months; it sets its dates at one scale on every day, with today's indicator only as the tile,
  * and its week numbers as plain text; its day list puts each row's time beside its title; it
- * draws no clock beside a time; and a day a few lines tall has no room to divide among lanes.
- * With them, the ones it keeps at their shipped values ({@link MonthPinnedKeys}).
+ * draws no clock beside a time; a day a few lines tall has no room to divide among lanes; and it
+ * draws no day line through a day's items. With them, the ones it keeps at their shipped values ({@link MonthPinnedKeys}).
  */
 export type MonthIgnoredSharedKeys =
   | 'height'
@@ -846,6 +898,7 @@ export type MonthIgnoredSharedKeys =
   | 'time_position'
   | 'time_icon_size'
   | 'lanes'
+  | 'day_line'
   | MonthPinnedKeys;
 
 /**
@@ -1297,6 +1350,169 @@ export interface ToolbarConfig {
    * they fold into its menu from the last, before add does.
    */
   buttons?: ToolbarButtonConfig[];
+  /**
+   * The sidebar button, first in the action row, on a card with a to-do list: drawn only where
+   * the sidebar fits beside a calendar layout or the To-dos view's rail can show.
+   */
+  todos?: boolean;
+}
+
+/** One `todo_lists` entry as written: the object form beside the bare entity id. */
+export interface TodoListEntry {
+  entity?: unknown;
+  name?: unknown;
+  color?: unknown;
+  show_in_calendar?: unknown;
+  lane?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
+  link_calendar?: unknown;
+  visibility?: unknown;
+}
+
+/**
+ * What a list takes from the calendar its `link_calendar` names, read off that calendar's first
+ * entry on the card (`todos/config.ts` › `resolveLinks`), so the full-size overlay's card, which
+ * takes its lists from its opener, takes them with what they took there.
+ */
+export interface LinkedCalendar {
+  /** The calendar's entity id. */
+  readonly entity: string;
+  readonly label?: string | string[];
+  readonly label_type?: LabelType;
+  readonly label_icon_color?: string;
+  /**
+   * The accent its events draw in: its own `accent_color` as written, `home-assistant` included, or
+   * `home-assistant` where it has none and the card's is that; absent otherwise.
+   */
+  readonly accent_color?: string;
+  /**
+   * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
+   * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
+   */
+  readonly text_scale?: number;
+}
+
+/** One to-do list, normalized (`todos/config.ts` › `normalizeTodoLists`). */
+export interface TodoListConfig {
+  /** A `todo.*` entity id. */
+  entity: string;
+  /** How the card names the list; Home Assistant's friendly name where absent. */
+  name?: string;
+  /** The list's ring and heading color; an automatic palette color where absent. */
+  color?: string;
+  /** Whether the list's dated to-dos appear on calendar days. */
+  show_in_calendar: boolean;
+  /**
+   * The lane its to-dos are drawn in where a layout draws lanes: a lane's own name, as a calendar's
+   * `lane` writes it, or a calendar's entity id, meaning the lane that calendar draws in. Absent,
+   * or naming no lane, its to-dos take the day's row under the lanes.
+   */
+  lane?: string;
+  /**
+   * What is drawn in the list's dot's place and before its to-dos' titles, read as a calendar's
+   * `label` is (`Helpers.getLabelType`): text or an emoji, an icon, a picture's address, a person's
+   * entity id, or `home-assistant` for the icon Home Assistant holds for the list. A list draws
+   * each of its parts in order. Absent, the list keeps its dot.
+   */
+  label?: string | string[];
+  /** Forces how `label` is read, every part alike, as a calendar's `label_type` does. */
+  label_type?: LabelType;
+  /** The color of an icon label, as a calendar's `label_icon_color`. */
+  label_icon_color?: string;
+  /**
+   * A calendar on the card whose label and color the list takes where it sets none, and whose lane
+   * it is drawn in where `lane` is unset.
+   */
+  link_calendar?: string;
+  /**
+   * Home Assistant's visibility conditions for the list, as a calendar entry's `visibility` takes
+   * them (`utils/visibility.ts`), a condition naming no entity reading the list. The list shows only
+   * while every one holds, and is hidden otherwise as though it were not on the card. Unset, it
+   * follows the calendar `link_calendar` names, hidden where every entry of that calendar is; its
+   * own conditions, where it has any, replace that calendar's. Not applied while the card is edited
+   * (backlog item 671).
+   */
+  visibility?: VisibilityCondition[];
+}
+
+/** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */
+export interface ResolvedTodoList extends TodoListConfig {
+  /** Absent where the list links no calendar the card shows. */
+  readonly linked?: LinkedCalendar;
+}
+
+/** How the sidebar starts where it fits. */
+export type TodoSidebarPolicy = 'auto' | 'open' | 'closed';
+
+/** The mode the sidebar starts in. */
+export type TodoSidebarMode = 'lists' | 'today';
+
+/**
+ * Where the To-dos view is offered: on the card, and full size with it, or only once the card
+ * opens full size, so the card itself offers no To-dos.
+ */
+export type TodoViewPlace = 'card' | 'full_size';
+
+/**
+ * How dense the sidebar and the To-dos view's list rail are (backlog item 605): `default`, or
+ * `compact`, smaller text on tighter rows. Either opens its spacing up where there is room.
+ */
+export type TodoSidebarDensity = 'default' | 'compact';
+
+/** The `todos:` members that style the sidebar and the rail, each unset unless the YAML sets it. */
+export type TodoSidebarStyleKey =
+  | 'sidebar_list_name_font_size'
+  | 'sidebar_list_name_color'
+  | 'sidebar_todo_font_size'
+  | 'sidebar_todo_color'
+  | 'sidebar_secondary_font_size'
+  | 'sidebar_secondary_color'
+  | 'sidebar_row_height';
+
+/** The `todos:` block resolved: every member set but the styles, which stay unset unless written. */
+export type ResolvedTodosConfig = Readonly<
+  Required<Omit<TodosConfig, TodoSidebarStyleKey>> & Pick<TodosConfig, TodoSidebarStyleKey>
+>;
+
+/** The `todos:` block. */
+export interface TodosConfig {
+  /** Whether completed to-dos stay on their day, dimmed. */
+  show_completed?: boolean;
+  /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
+  show_notes?: boolean;
+  /** How the sidebar starts where it fits, the same with or without a toolbar. */
+  sidebar?: TodoSidebarPolicy;
+  /** The mode the sidebar starts in. */
+  sidebar_mode?: TodoSidebarMode;
+  /**
+   * The fewest rows each list, or each of Today mode's sections, keeps in the sidebar before it
+   * scrolls, 1 to 10.
+   */
+  sidebar_min_rows?: number;
+  /** How dense the sidebar and the To-dos view's list rail are. */
+  sidebar_density?: TodoSidebarDensity;
+  /** A list's name in the sidebar and the rail, and Today mode's section headings: any length. */
+  sidebar_list_name_font_size?: string;
+  /** A list's name in the sidebar and the rail, in place of each list's own color. */
+  sidebar_list_name_color?: string;
+  /** A to-do's title in the sidebar, and its ring: any length. */
+  sidebar_todo_font_size?: string;
+  /** An open to-do's title in the sidebar. */
+  sidebar_todo_color?: string;
+  /** The sidebar's due words, Today's list line, counts and "+N more", and the rail's counts. */
+  sidebar_secondary_font_size?: string;
+  /** The same text's color; overdue words and counts keep the overdue ink. */
+  sidebar_secondary_color?: string;
+  /** A one-line row's height in the sidebar, which then stays as set: any length, 24px at least. */
+  sidebar_row_height?: string;
+  /** Whether a to-do can be renamed, dated, noted or moved. Narrows only. */
+  allow_edit?: boolean;
+  /** Whether a to-do can be deleted, a list cleared, or a to-do moved. Narrows only. */
+  allow_delete?: boolean;
+  /** Where the To-dos view is offered, on a card with a calendar. */
+  view_in?: TodoViewPlace;
 }
 
 /** One button the configuration adds to the toolbar. */
@@ -1612,6 +1828,10 @@ export interface EventFetchResult {
   lastSuccess: Record<string, number>;
   /** When this payload was retrieved from Home Assistant, in epoch milliseconds. */
   fetchedAt: number;
+  /** The write generation observed by this network request; absent for stored snapshots. */
+  writeGeneration?: number;
+  /** Calendars that answered this network request, including those that answered empty. */
+  answeredCalendars?: string[];
   /**
    * When the longest-unrefreshed calendar among `events` last loaded successfully. Equal to
    * `fetchedAt` unless the events include a failing calendar's kept ones.
@@ -1619,8 +1839,7 @@ export interface EventFetchResult {
   loadedAt: number;
   /**
    * When the card should next ask Home Assistant for this payload, in epoch
-   * milliseconds: one refresh interval after `fetchedAt`, or the retry deadline while a
-   * calendar is failing.
+   * milliseconds: the earliest of the calendars' own refresh or retry deadlines.
    */
   nextAttemptAt: number;
   /**
@@ -1649,6 +1868,11 @@ export interface EventsByDay {
   events: CalendarEventData[];
   weekNumber?: number | null;
   monthNumber?: number;
+  /**
+   * The day's to-dos, as `todos.js` composes them onto a card with lists (spec §4.1); opaque to
+   * everything but its leaves (`rendering/todo-seam.ts`). Absent on every other day.
+   */
+  todos?: unknown;
 }
 
 /**
@@ -1726,7 +1950,17 @@ export interface Hass {
    */
   entities?: Record<
     string,
-    { entity_id: string; device_id?: string | null; area_id?: string | null; labels?: string[] }
+    {
+      entity_id: string;
+      device_id?: string | null;
+      area_id?: string | null;
+      labels?: string[];
+      /**
+       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
+       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
+       */
+      platform?: string;
+    }
   >;
   devices?: Record<
     string,
@@ -1765,6 +1999,11 @@ export interface Hass {
     country?: string | null;
     /** Home Assistant's time zone, as an IANA name; pushed calendar events are written in it. */
     time_zone?: string;
+    /**
+     * Home Assistant's version, such as `2026.6.1`. Read by a card with a to-do list alone, which
+     * reads lists from 2023.12 and writes to them from 2024.1 (`todos.js`).
+     */
+    version?: string;
     /** Where the home is, which decides which of two towns of one name the popover maps. */
     latitude?: number;
     longitude?: number;
@@ -1774,6 +2013,7 @@ export interface Hass {
     subscribeMessage: <T = WeatherForecastMessage>(
       callback: (message: T) => void,
       options: SubscribeMessageOptions,
+      subscription?: { resubscribe?: boolean },
     ) => Promise<() => void>;
     /** One-shot WebSocket request; not every custom-card `hass` also has `callWS`. */
     sendMessagePromise?: <T = unknown>(message: WebSocketMessage) => Promise<T>;
@@ -1781,6 +2021,8 @@ export interface Hass {
     connected?: boolean;
     /** `ready` fires each time the connection comes back, once it has subscribed again. */
     addEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
+    /** Takes a listener `addEventListener` added off again. */
+    removeEventListener?: (type: 'ready' | 'disconnected', listener: () => void) => void;
   };
   /** Sends a one-shot WebSocket command; optional so callers can degrade gracefully. */
   callWS?: <T = unknown>(message: WebSocketMessage) => Promise<T>;
@@ -2022,6 +2264,11 @@ export interface Translations {
   viewColumns: string;
   viewGrid: string;
   viewMonth: string;
+  /**
+   * The To-dos view's name: the switcher's entry beside the layouts and its pictogram's name, on a
+   * card with to-do lists (spec §19.1).
+   */
+  viewTodos: string;
   /**
    * The view switcher's name, which its group carries for assistive technology, and the name of
    * the menu it opens where a narrow card collapses it into one button: "Layout".

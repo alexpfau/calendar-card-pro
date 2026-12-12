@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW } from './fixtures';
+import { declarations as cssDeclarations } from './helpers/css-declarations';
 import type { PopoverRequest } from './popover-spy';
 import { stripComments } from '../rollup.config.mjs';
 import type * as Types from '../src/config/types';
+import * as Activation from '../src/rendering/activation';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
 import '../src/calendar-card-pro';
@@ -257,12 +259,17 @@ describe('a list drawing lanes', () => {
     expect(tracks()).toBe('max-content repeat(2, minmax(0, 1fr))');
     expect(haCard().classList.contains('lanes-scroll')).toBe(false);
     expect(haCard().classList.contains('swipe-paging')).toBe(true);
+    expect($(card, '.content-container')!.hasAttribute('tabindex')).toBe(false);
 
     await resize(card, 260);
     expect(tracks()).toBe('max-content repeat(2, minmax(112px, 1fr))');
     expect($(card, '.lane-matrix')!.classList.contains('lane-matrix-scrolls')).toBe(true);
     expect(haCard().classList.contains('lanes-scroll')).toBe(true);
     expect(haCard().classList.contains('swipe-paging')).toBe(false);
+    expect($(card, '.content-container')!.getAttribute('tabindex')).toBe('0');
+
+    await resize(card, 1200);
+    expect($(card, '.content-container')!.hasAttribute('tabindex')).toBe(false);
   });
 
   it('tells a scrolling matrix where its dates end and how wide the area is, for the notice', async () => {
@@ -576,7 +583,68 @@ describe('a list drawing lanes, its weeks numbered', () => {
   });
 });
 
+it('defines one divider spanning the laned List header above its sticky corner', () => {
+  const sheet = cssDeclarations(cardStyles.cssText);
+  const line = sheet.filter(
+    (decl) =>
+      decl.selectors.some((selector) => /\.lane-heads.*::(before|after)$/.test(selector)) &&
+      decl.property === 'border-block-end',
+  );
+  expect(line.map(({ selectors, value }) => [selectors, value])).toEqual([
+    [['.lane-matrix > .lane-heads::after'], '1px solid var(--calendar-card-lane-head-rule)'],
+  ]);
+
+  const value = (selector: string, property: string) =>
+    sheet.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+  const header = '.lane-matrix > .lane-heads';
+  const divider = line[0].selectors[0];
+  expect(value(header, 'isolation')).toBe('isolate');
+  expect(value(divider, 'position')).toBe('absolute');
+  expect(value(divider, 'inset-inline')).toBe(value(`${header}::before`, 'inset-inline'));
+  expect(Number(value(divider, 'z-index'))).toBeGreaterThan(
+    Number(value('.lane-matrix-scrolls > .lane-heads > .lane-corner', 'z-index')),
+  );
+});
+
 describe('columns drawing lanes', () => {
+  it('takes a press on the names and their corner while the days scroll under them', async () => {
+    // Crammed, the days scroll sideways under the lane names and the corner over the band
+    // (backlog item 663). A press there reaches no day it covers, not even for the card's own
+    // `add-event`, which walks past events; the same point on the grid reaches the day under it.
+    const { card } = await mount(
+      { view: 'column', column: { min_days_fallback: 'cramp', min_days_to_show: 2 } },
+      200,
+    );
+    expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(true);
+    const grid = $(card, '.column-grid.with-lanes')!;
+    const corners = $$(card, '.column-grid > .lane-corner');
+    expect(corners).toHaveLength(2);
+    const [today] = $$(card, '.column-grid > .day-column');
+    vi.spyOn(today, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: 200,
+      top: 0,
+      bottom: 400,
+      width: 200,
+      height: 400,
+    } as DOMRect);
+    const at = { x: 30, y: 100 };
+    // Walked past events too, as the card's own `add-event` reads a press.
+    for (const throughEvents of [false, true]) {
+      const hit = (element: Element) =>
+        Activation.findDayHit(Activation.composedPathOf(element), null, at, throughEvents);
+      expect(hit(grid)?.element).toBe(today);
+      for (const element of [$(card, '.column-grid > .lane-header')!, ...corners]) {
+        expect(hit(element), `${element.className} ${throughEvents}`).toBeUndefined();
+      }
+    }
+
+    // With room for its days nothing scrolls, and no corner is drawn.
+    await resize(card, 1200);
+    expect($(card, 'ha-card')!.classList.contains('days-scroll')).toBe(false);
+    expect($$(card, '.column-grid > .lane-corner')).toHaveLength(0);
+  });
+
   it('draws a row per lane across the days, a track at their start naming each', async () => {
     const { card } = await mount({ view: 'column' });
     const grid = $(card, '.column-grid.with-lanes')!;
@@ -631,6 +699,41 @@ describe('columns drawing lanes', () => {
     expect([rule.style.gridColumn, rule.style.gridRow]).toEqual(['3', '3 / -1']);
     const week = $(card, '.column-week-number, .week-number')!.closest<HTMLElement>('[style]')!;
     expect(week.style.gridColumn).toBe('2');
+  });
+
+  it('draws the rule under a day’s header in the header’s row, not a lane’s', async () => {
+    // Backlog item 514: each lane's cell is placed in its row, so the rule, left to
+    // auto-placement, found no row free past the header's and was drawn in the last lane's. The
+    // header and its rule are placed in the day's first row, the rule at its end. Placement is the
+    // stylesheet's, which happy-dom does not lay out; Chromium and WebKit draw the rule where a
+    // single stack of events draws it, to the pixel.
+    const { card } = await mount({ view: 'column', column: { day_header_separator_width: '2px' } });
+    const rules: CSSStyleRule[] = [];
+    const walk = (list: CSSRuleList) => {
+      for (const each of [...list]) {
+        if ('selectorText' in each) rules.push(each as CSSStyleRule);
+        if ('cssRules' in each) walk((each as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of card.shadowRoot!.adoptedStyleSheets) walk(sheet.cssRules);
+    /** The last value a property takes on an element from the rules that match it. */
+    const placed = (element: Element, property: string) =>
+      rules
+        .filter((each) => element.matches(each.selectorText))
+        .map((each) => each.style.getPropertyValue(property).replace(/\s/g, ''))
+        .filter(Boolean)
+        .pop();
+    const days = $$(card, '.column-grid.with-lanes > .day-column');
+    expect(days).toHaveLength(2);
+    for (const day of days) {
+      const own = [...day.children].filter((child) => !child.classList.contains('column-lanes'));
+      expect(own.map((child) => child.className)).toEqual([
+        'column-day-header',
+        'column-header-separator',
+      ]);
+      expect(own.map((child) => placed(child, 'grid-area'))).toEqual(['1/1', '1/1']);
+      expect(placed(own[1], 'align-self')).toBe('end');
+    }
   });
 
   it('starts an event pressed in a lane’s empty part in that lane’s calendar', async () => {

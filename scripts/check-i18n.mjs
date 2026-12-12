@@ -16,15 +16,18 @@ import { createRequire } from 'node:module';
 import { join, dirname, basename, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { BUILT_IN_CARD_LANGUAGES } from './compact-payloads.mjs';
 import { CASELESS_LANGUAGES, GLOSSARY_TERMS, NOUN_CAPS_LANGUAGES } from './editor-glossary.mjs';
 import { deriveEnGb } from './en-gb.mjs';
 import { loadEditorModule } from './load-editor-schema.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LANG_DIR = join(ROOT, 'src/translations/languages');
+const TODO_DIR = join(ROOT, 'src/translations/todos');
+const TODO_REGISTRY_TS = join(ROOT, 'src/translations/todos/registry.ts');
 const EDITOR_T9N_DIR = join(ROOT, 'src/rendering/editor/translations');
 const EDITOR_T9N_INDEX_TS = join(ROOT, 'src/rendering/editor/translations/index.ts');
-const LOCALIZE_TS = join(ROOT, 'src/translations/localize.ts');
+const REGISTRY_TS = join(ROOT, 'src/translations/registry.ts');
 const DAYJS_TS = join(ROOT, 'src/translations/dayjs.ts');
 const PANELS_TS = join(ROOT, 'src/rendering/editor/panels.ts');
 const PAGES_TS = join(ROOT, 'src/rendering/editor/pages.ts');
@@ -93,26 +96,26 @@ function readLanguageFiles() {
   return out;
 }
 
-/** `import xTranslations from './languages/<file>.json'` plus the TRANSLATIONS map body. */
+/** `import xTranslations from './languages/<file>.json'` plus the CARD_LANGUAGE_STRINGS map body. */
 function readLocalizeWiring() {
-  const src = read(LOCALIZE_TS);
+  const src = read(REGISTRY_TS);
 
   const imports = new Map(); // identifier -> filename
   for (const m of src.matchAll(/import\s+(\w+)\s+from\s+'\.\/languages\/([^']+\.json)'/g)) {
     imports.set(m[1], m[2]);
   }
-  assertFound([...imports.keys()], 'language JSON imports', LOCALIZE_TS);
+  assertFound([...imports.keys()], 'language JSON imports', REGISTRY_TS);
 
   const block = src.match(
-    /export const TRANSLATIONS[^=]*=\s*\{([\s\S]*?)\n\}(?:\s+satisfies\s[^;]*)?;/,
+    /export const CARD_LANGUAGE_STRINGS[^=]*=\s*\{([\s\S]*?)\n\}(?:\s+satisfies\s[^;]*)?;/,
   );
-  assertFound(block, 'the TRANSLATIONS map', LOCALIZE_TS);
+  assertFound(block, 'the CARD_LANGUAGE_STRINGS map', REGISTRY_TS);
 
   const entries = new Map(); // map key (as written) -> identifier
   for (const m of block[1].matchAll(/^\s*'?([A-Za-z][A-Za-z-]*)'?\s*:\s*(\w+)\s*,/gm)) {
     entries.set(m[1], m[2]);
   }
-  assertFound([...entries.keys()], 'entries in the TRANSLATIONS map', LOCALIZE_TS);
+  assertFound([...entries.keys()], 'entries in the CARD_LANGUAGE_STRINGS map', REGISTRY_TS);
 
   return { imports, entries };
 }
@@ -184,7 +187,6 @@ export async function readEditorSchemaKeys() {
     EDITOR_STRINGS,
     VIEW_SCOPE,
     ENTITY_VIEW_SCOPE,
-    DEFAULT_OVERRIDES_BY_VIEW,
   } = editor;
 
   assertFound(PANELS, 'any registered editor panels', PANELS_TS);
@@ -249,8 +251,13 @@ export async function readEditorSchemaKeys() {
     for (const prefix of panel.strings ?? []) roots.add(prefix);
   }
 
-  // The chassis declares schema and text outside the panels.
-  for (const subform of chassisSubforms()) collect(subform.schema, subform.path, true, false);
+  // The chassis declares schema and text outside the panels: as a card without lists draws it,
+  // and as a card with lists does, whose lists' pages it declares too (`subforms.ts`).
+  for (const config of [undefined, editor.freshTodoConfig('mixed')]) {
+    for (const subform of chassisSubforms('en', config)) {
+      collect(subform.schema, subform.path, true, false);
+    }
+  }
   for (const prefix of CHASSIS_STRINGS) roots.add(prefix);
 
   // The page registry names strings of its own, and a string is used by being named there.
@@ -267,8 +274,10 @@ export async function readEditorSchemaKeys() {
   for (const page of editor.PAGES) aliasKeys.add(page.titleKey);
   for (const key of editor.HA_TAB_KEYS) aliasKeys.add(key);
   // And the Starting Layout block's on its field's own key (`search.ts` › `startingLayoutRow`),
-  // although that field is the chassis's.
+  // although that field is the chassis's, and a to-do list's page's on its own (`search.ts` ›
+  // `listPageRow`).
   aliasKeys.add(editor.STARTING_LAYOUT_BLOCK.titleKey);
+  aliasKeys.add(editor.TODO_LIST_PAGE.titleKey);
 
   for (const ctx of probeContexts(editor, 'en')) {
     for (const panel of PANELS) {
@@ -297,7 +306,6 @@ export async function readEditorSchemaKeys() {
     // its string. Keep pairs so both declarations remain covered, even while the
     // per-calendar table has no exceptions to the card-level scopes.
     viewScopeEntries: [...Object.entries(VIEW_SCOPE), ...Object.entries(ENTITY_VIEW_SCOPE)],
-    defaultOverridesByView: DEFAULT_OVERRIDES_BY_VIEW,
   };
 }
 
@@ -419,8 +427,12 @@ async function readEditorOptionKeys() {
   );
 
   try {
-    for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE)) {
-      collect(subform.schema, subform.path);
+    // The chassis as a card without lists draws it, and as a card with to-do lists and a calendar
+    // does, whose Layouts block offers To-dos as well (`subforms.ts` › `chassisSchemas`).
+    for (const config of [undefined, editor.freshTodoConfig('mixed')]) {
+      for (const subform of chassisSubforms(OPTION_KEY_ECHO_LANGUAGE, config)) {
+        collect(subform.schema, subform.path);
+      }
     }
 
     for (const ctx of probeContexts(editor, OPTION_KEY_ECHO_LANGUAGE)) {
@@ -590,9 +602,11 @@ const REGISTRY_PREFIXES = ['page.', 'heading.', 'family.', 'gate.needs.', 'gate.
  * @returns Titles and other named keys, each with where it is named, and helper bases
  */
 function readRegistryKeys(editor) {
-  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES } = editor;
+  const { PAGES, ENTRY_GROUPS, FAMILIES, CALENDARS_BLOCK, GATES, ENTRY_GATES, KIND_GATES } = editor;
+  const { TODO_LIST_GROUPS } = editor;
   assertFound(PAGES, 'any pages in the page registry', PAGES_TS);
   assertFound(ENTRY_GROUPS, 'any calendar entry groups in the page registry', PAGES_TS);
+  assertFound(TODO_LIST_GROUPS, 'any to-do list groups in the page registry', PAGES_TS);
   assertFound(CALENDARS_BLOCK, 'the Calendars block in the page registry', PAGES_TS);
 
   const titles = new Map();
@@ -634,11 +648,17 @@ function readRegistryKeys(editor) {
     page.headings.forEach((def, index) => heading(def, `page ${page.id}, heading ${index}`));
   }
   ENTRY_GROUPS.forEach((def, index) => heading(def, `calendar entry group ${index}`));
+  TODO_LIST_GROUPS.forEach((def, index) => heading(def, `to-do list group ${index}`));
   for (const [id, family] of Object.entries(FAMILIES)) {
     name(titles, family.titleKey, `family ${id}`);
     helper(family.helperKey, `family ${id}, its helper`);
   }
-  for (const [id, gate] of [...Object.entries(GATES), ...Object.entries(ENTRY_GATES)]) {
+  // The kind of card opens a gate of its own too, a card with to-do lists and no calendar.
+  for (const [id, gate] of [
+    ...Object.entries(GATES),
+    ...Object.entries(ENTRY_GATES),
+    ...Object.entries(KIND_GATES),
+  ]) {
     name(named, gate.needsKey, `gate ${id}`);
     name(named, gate.whenKey, `gate ${id}`);
     for (const prereq of [...gate.requires, ...(gate.anyOf ?? []).flat()]) {
@@ -658,6 +678,138 @@ function readRegistryKeys(editor) {
 // ---------------------------------------------------------------------------
 // Checks
 // ---------------------------------------------------------------------------
+
+/**
+ * The to-do strings (`src/translations/todos/`, spec §19.5), which only `todos.js` carries: the
+ * same files as the card's languages, regional casing included, each imported and registered by
+ * `src/translations/todos/registry.ts`; each holding exactly the keys of `en.json`, of the same shape, with the
+ * same placeholders; and no to-do key on the eager path in `languages/*.json`, `viewTodos` alone
+ * excepted, which the switcher draws before `todos.js` arrives.
+ *
+ * A plural set is an object keyed by CLDR category: `other` always, as the fallback, and every
+ * other category the language reaches for counts 0 to 999 under `Intl.PluralRules`, and none it
+ * never reaches.
+ *
+ * @param {Map<string, {file: string, data: Record<string, unknown>}>} languages - The card's
+ * @param {{dir?: string, wiring?: string, fail?: Function}} where - Where to read and report, for a
+ *   test
+ * @returns {number} The to-do keys checked
+ */
+export function checkTodoStrings(
+  languages,
+  { dir = TODO_DIR, wiring = read(TODO_REGISTRY_TS), fail = error } = {},
+) {
+  const files = readdirSync(dir)
+    .filter((file) => file.endsWith('.json'))
+    .sort();
+  const cardFiles = [...languages.values()].map(({ file }) => file).sort();
+  for (const file of cardFiles.filter((name) => !files.includes(name))) {
+    fail(`translations/todos/${file}`, 'is missing: every card language needs its to-do strings');
+  }
+  for (const file of files.filter((name) => !cardFiles.includes(name))) {
+    fail(`translations/todos/${file}`, 'names no card language in translations/languages/');
+  }
+  for (const file of files) {
+    const imported = new RegExp(`import (\\w+) from '\\./${file.replace('.', '\\.')}';`).exec(
+      wiring,
+    );
+    const code = basename(file, '.json').toLowerCase();
+    if (!imported) {
+      fail('src/translations/todos/registry.ts', `never imports translations/todos/${file}`);
+    } else if (!new RegExp(`(?:'${code}'|^\\s*${code}): ${imported[1]},`, 'm').test(wiring)) {
+      fail(
+        'src/translations/todos/registry.ts',
+        `imports ${file} but registers it under no '${code}' key`,
+      );
+    }
+  }
+  const parse = (file) => {
+    try {
+      return JSON.parse(read(join(dir, file)));
+    } catch (err) {
+      fail(`translations/todos/${file}`, `is not valid JSON: ${err.message}`);
+      return undefined;
+    }
+  };
+  const english = files.includes('en.json') ? parse('en.json') : undefined;
+  if (!english) {
+    fail(
+      'translations/todos/en.json',
+      'is missing — it is the reference every file is checked against',
+    );
+    return 0;
+  }
+  const placeholders = (text) =>
+    [...String(text).matchAll(/\{(\w+)\}/g)]
+      .map((m) => m[1])
+      .sort()
+      .join(',');
+  const reached = (code) => {
+    let rules;
+    try {
+      rules = new Intl.PluralRules(code);
+    } catch {
+      rules = new Intl.PluralRules('en');
+    }
+    return new Set(Array.from({ length: 1000 }, (_, count) => rules.select(count)));
+  };
+  for (const file of files) {
+    const data = file === 'en.json' ? english : parse(file);
+    if (!data) continue;
+    const where = `translations/todos/${file}`;
+    const code = basename(file, '.json');
+    for (const key of Object.keys(english)) {
+      if (!(key in data)) {
+        fail(where, `is missing \`${key}\``);
+        continue;
+      }
+      const [expected, actual] = [english[key], data[key]];
+      if (typeof expected === 'string') {
+        if (typeof actual !== 'string' || actual.trim() === '') {
+          fail(where, `\`${key}\` must be text`);
+        } else if (placeholders(actual) !== placeholders(expected)) {
+          fail(
+            where,
+            `\`${key}\` has placeholders {${placeholders(actual)}}, not {${placeholders(expected)}}`,
+          );
+        }
+        continue;
+      }
+      if (typeof actual !== 'object' || actual === null || Array.isArray(actual)) {
+        fail(where, `\`${key}\` must be a plural set`);
+        continue;
+      }
+      const needed = reached(code);
+      needed.add('other');
+      for (const category of needed) {
+        if (typeof actual[category] !== 'string')
+          fail(where, `\`${key}\` needs its \`${category}\` form`);
+      }
+      for (const category of Object.keys(actual)) {
+        if (!needed.has(category))
+          fail(where, `\`${key}\` has a \`${category}\` form ${code} never reaches`);
+        else if (placeholders(actual[category]) !== placeholders(expected.other)) {
+          fail(where, `\`${key}.${category}\` has placeholders unlike English's`);
+        }
+      }
+    }
+    for (const key of Object.keys(data)) {
+      if (!(key in english)) fail(where, `has \`${key}\`, which en.json does not`);
+    }
+  }
+  for (const { file, data } of languages.values()) {
+    for (const key of Object.keys(english)) {
+      if (key in data) {
+        fail(
+          `languages/${file}`,
+          `holds the to-do key \`${key}\`, which belongs in translations/todos/: every card ` +
+            'loads languages/ on every dashboard, and only a card with lists needs it',
+        );
+      }
+    }
+  }
+  return Object.keys(english).length;
+}
 
 /**
  * Every language file must carry every top-level key in en.json, with matching value shapes.
@@ -733,7 +885,8 @@ function checkLanguageParity(languages) {
 /**
  * No language file may carry an `editor` section.
  *
- * `localize.ts` is eager; editor strings belong in the editor chunk.
+ * A card language file is fetched by every dashboard in that language; editor strings belong in
+ * the editor's own language files.
  *
  * @param languages - Language files on disk, keyed by lowercased code
  */
@@ -750,13 +903,46 @@ function checkNoEditorSectionsOnEagerPath(languages) {
   }
 }
 
+/**
+ * The card holds English and ships no file for British English (`BUILT_IN_CARD_LANGUAGES`), so
+ * the two must be the same, in the card's strings and in the to-do strings alike: a British
+ * string here would be built into no file, and never shown.
+ *
+ * @returns {number} The built-in languages checked
+ */
+export function checkBuiltInCardLanguages({ fail = error } = {}) {
+  const english = (dir) => read(join(dir, 'en.json'));
+  let checked = 0;
+  for (const code of BUILT_IN_CARD_LANGUAGES.filter((each) => each !== 'en')) {
+    for (const [dir, where] of [
+      [LANG_DIR, 'languages'],
+      [TODO_DIR, 'todos'],
+    ]) {
+      checked += 1;
+      if (
+        JSON.stringify(JSON.parse(read(join(dir, `${code}.json`)))) !==
+        JSON.stringify(JSON.parse(english(dir)))
+      ) {
+        fail(
+          `translations/${where}/${code}.json`,
+          `differs from en.json, but the card holds English for '${code.toLowerCase()}' and ` +
+            'ships no file for it, so the difference is never shown. Make it a language of its ' +
+            'own by taking it out of BUILT_IN_CARD_LANGUAGES in scripts/compact-payloads.mjs ' +
+            'and src/translations/card-language-files.ts, or match it to en.json',
+        );
+      }
+    }
+  }
+  return checked;
+}
+
 /** Every language file must be imported and registered under a lowercase key, and vice versa. */
 function checkLocalizeWiring(languages, { imports, entries }) {
   const importedFiles = new Set([...imports.values()].map((f) => f.toLowerCase()));
 
   for (const [code, { file }] of languages) {
     if (!importedFiles.has(file.toLowerCase())) {
-      error('localize.ts', `${file} exists but is never imported — the language is unreachable`);
+      error('registry.ts', `${file} exists but is never imported — the language is unreachable`);
       continue;
     }
     if (!entries.has(code)) {
@@ -765,14 +951,14 @@ function checkLocalizeWiring(languages, { imports, entries }) {
         // getEffectiveLanguage/getTranslations lowercase the requested code before lookup,
         // so a non-lowercase map key can never match.
         error(
-          'localize.ts',
-          `TRANSLATIONS key '${wrongCase}' must be lowercase ('${code}') — lookups lowercase ` +
+          'registry.ts',
+          `CARD_LANGUAGE_STRINGS key '${wrongCase}' must be lowercase ('${code}') — lookups lowercase ` +
             `the requested language, so this entry can never be found`,
         );
       } else {
         error(
-          'localize.ts',
-          `${file} is imported but has no TRANSLATIONS entry — the language is unreachable`,
+          'registry.ts',
+          `${file} is imported but has no CARD_LANGUAGE_STRINGS entry — the language is unreachable`,
         );
       }
     }
@@ -781,23 +967,23 @@ function checkLocalizeWiring(languages, { imports, entries }) {
   for (const [key, identifier] of entries) {
     if (key !== key.toLowerCase()) {
       error(
-        'localize.ts',
-        `TRANSLATIONS key '${key}' must be lowercase — lookups lowercase the requested language`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS key '${key}' must be lowercase — lookups lowercase the requested language`,
       );
     }
     const file = imports.get(identifier);
     if (!file) {
       error(
-        'localize.ts',
-        `TRANSLATIONS entry '${key}' refers to '${identifier}', which is not imported`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS entry '${key}' refers to '${identifier}', which is not imported`,
       );
       continue;
     }
     const expected = basename(file, '.json').toLowerCase();
     if (key.toLowerCase() !== expected) {
       error(
-        'localize.ts',
-        `TRANSLATIONS key '${key}' is wired to ${file} — expected key '${expected}'`,
+        'registry.ts',
+        `CARD_LANGUAGE_STRINGS key '${key}' is wired to ${file} — expected key '${expected}'`,
       );
     }
   }
@@ -807,8 +993,8 @@ function checkLocalizeWiring(languages, { imports, entries }) {
  * `CARD_LANGUAGES` must name exactly the language files, both ways.
  *
  * It is what `getEffectiveLanguage` resolves against, for the card and for the editor, which
- * imports it to stay clear of the tables in `localize.ts`. `tsc` already holds the TRANSLATIONS
- * keys to it; this closes the chain to the files, so a language added without its code is
+ * imports it to stay clear of the card's tables. `tsc` already holds the CARD_LANGUAGE_STRINGS
+ * keys in `registry.ts` to it; this closes the chain to the files, so a language added without its code is
  * reported here, by name, rather than only as a type error.
  *
  * @param languages - Language files on disk, keyed by lowercased code
@@ -933,17 +1119,8 @@ function checkDayjsWiring(entries, { imports, supported, specialCased, dayjsName
  * that label nothing. Helper text remains optional.
  */
 async function checkEditorStrings() {
-  const {
-    labels,
-    titles,
-    helpers,
-    aliasKeys,
-    roots,
-    registry,
-    strings,
-    viewScopeEntries,
-    defaultOverridesByView,
-  } = await readEditorSchemaKeys();
+  const { labels, titles, helpers, aliasKeys, roots, registry, strings, viewScopeEntries } =
+    await readEditorSchemaKeys();
   const { LABELED_ACTIONS, cardActionLabelKey } = await loadEditor();
 
   assertFound([...labels.keys()], 'any labeled fields in the editor panels', PANELS_TS);
@@ -1016,26 +1193,6 @@ async function checkEditorStrings() {
         `\`${key}\` is scoped to ${[...views].join(', ')} but has no applicability note — ` +
           `the editor would say nothing about which layout it applies to`,
       );
-    }
-  }
-
-  // An option a view has already decided for the user needs saying so beside the
-  // shared control, or the control appears to be lying about what the card renders.
-  for (const [view, defaults] of Object.entries(defaultOverridesByView)) {
-    const general = `view_default.${view}`;
-    roots.add(general);
-
-    for (const key of Object.keys(defaults)) {
-      const note = `view_default.${view}.${key}`;
-      roots.add(note);
-
-      if (!(general in strings) && !(note in strings)) {
-        error(
-          'strings.ts',
-          `\`${key}\` defaults differently in ${view} view but has no note — the shared ` +
-            `control would describe something the card is not doing`,
-        );
-      }
     }
   }
 
@@ -1260,7 +1417,7 @@ async function checkEditorTranslations(languages) {
       error(
         where,
         `no card translations exist for '${code}' — add src/translations/languages/` +
-          `${file} and wire it into localize.ts`,
+          `${file} and wire it into registry.ts`,
       );
     }
 
@@ -1451,6 +1608,7 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   // `Name` is the ordinary German word for it, spelled as in English.
   'de:entity.name',
   'de:toolbar.buttons.name',
+  'de:todo_list.name',
 
   // Quick Setup's review row naming the layout: `Layout` is the word German, Italian, Swedish and
   // Norwegian use for it elsewhere in the editor ("Alle Layouts", "Tutti i layout", "Alla
@@ -1464,6 +1622,18 @@ const IDENTICAL_TO_ENGLISH_OK = new Set([
   'it:overlay.view',
   'sv:overlay.view',
   'nb:overlay.view',
+]);
+
+/**
+ * Keys whose English is a term's word in another sense, so the term's decided form would name
+ * the wrong setting. Keyed `lang:key`.
+ */
+const GLOSSARY_OTHER_SENSE_OK = new Set([
+  // The sidebar's Compact density (backlog item 605) is a size, not Compact Mode, List's short
+  // form: the bare adjective, so the two settings stay apart. Japanese decided the bare word.
+  ...['de', 'et', 'it', 'ko', 'lt', 'lv', 'nb', 'pl', 'sk', 'sv'].map(
+    (code) => `${code}:todos.sidebar_density.option.compact.label`,
+  ),
 ]);
 
 /**
@@ -1490,6 +1660,12 @@ const GLOSSARY_QUALIFIED_OK = new Set([
   // Korean qualifies them as choosing a calendar for the same reason.
   'ko:calendars.pick',
   'ko:entry.calendar',
+  // The to-do list picker says it picks one, as the calendar picker does.
+  'de:todo_lists.pick',
+  'ko:todo_lists.pick',
+
+  // The sidebar's Show stands alone as a label, so German capitalizes the decided verb.
+  'de:todos.sidebar_mode',
 
   // A toolbar button's icon, qualified as the button's own for the same collision.
   'et:toolbar.buttons.icon',
@@ -1821,6 +1997,7 @@ function checkGlossaryAdherence(where, code, data, strings, glossary) {
     for (const key of Object.keys(strings)) {
       if (strings[key].trim().toLowerCase() !== term.name) continue;
       if (GLOSSARY_QUALIFIED_OK.has(`${code}:${key}`)) continue;
+      if (GLOSSARY_OTHER_SENSE_OK.has(`${code}:${key}`)) continue;
       const value = data[key];
       if (typeof value === 'string' && value !== decided) {
         warn(
@@ -2441,6 +2618,8 @@ async function main() {
   const dayjsWiring = readDayjsWiring();
 
   checkLanguageParity(languages);
+  checkTodoStrings(languages);
+  checkBuiltInCardLanguages();
   checkLocalizeWiring(languages, localize);
   await checkCardLanguageList(languages);
   checkNoEditorSectionsOnEagerPath(languages);
