@@ -270,6 +270,15 @@ describe('now_color', () => {
       expect(gridColor({ time_grid: { now_color: '#34d399' } })).toBe('#34d399');
     });
 
+    it("reads a cleared time_grid color as the card's, as the editor leaves one", () => {
+      for (const blank of ['', '  ', null]) {
+        expect(
+          gridColor({ now_color: 'rgb(1, 2, 3)', time_grid: { now_color: blank as never } }),
+        ).toBe('rgb(1, 2, 3)');
+        expect(gridColor({ time_grid: { now_color: blank as never } })).toBe('#d93025');
+      }
+    });
+
     it('is not written where the now line is off', () => {
       const grid = renderView('grid', { time_grid: { show_now_line: false } });
       expect(

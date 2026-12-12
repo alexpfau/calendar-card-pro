@@ -158,6 +158,17 @@ describe('the axis it needs', () => {
     ).toBeNull();
   });
 
+  it('draws no pill in a pixel axis when the label size only layout can resolve', () => {
+    const pill = (time_font_size: string) =>
+      renderGrid({ time_font_size, time_grid: { axis_width: '200px' } }).querySelector(
+        '.grid-now-pill',
+      );
+    expect(pill('12px')).not.toBeNull();
+    expect(pill('1.5rem')).toBeNull();
+    // A content-sized axis is measured by the browser, so any size draws the pill.
+    expect(renderGrid({ time_font_size: '1.5rem' }).querySelector('.grid-now-pill')).not.toBeNull();
+  });
+
   it('keeps the lines without axis labels, where there is no axis to hold the pill', () => {
     const container = renderGrid({ time_grid: { show_axis_labels: false } });
     expect(container.querySelector('.grid-axis')).toBeNull();
@@ -190,6 +201,7 @@ describe('the hour label under the pill', () => {
     expect(compact).toContain(
       'max(var(--calendar-card-grid-label-off),-1*var(--calendar-card-grid-label-off))',
     );
-    expect(compact).toContain('*1000),100%)');
+    // A step, not a slide: scaled far enough that a label at the cutoff never stops partway.
+    expect(compact).toContain('*100000),100%)');
   });
 });

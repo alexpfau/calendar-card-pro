@@ -10452,7 +10452,10 @@ export const cardStyles = css`
      pill's, both as placed, clamps included, so it holds at any hour height, under a fixed
      height that compresses the hours and at any label cadence; the two meet once that distance
      is under the pill's half height and a label's ink. In the label's own em: the pill is
-     1.125 x 1.26 = 1.4175 of them tall. max(d, -d) is the distance's size, which needs no abs(). */
+     1.125 x 1.26 = 1.4175 of them tall. max(d, -d) is the distance's size, which needs no abs().
+     The overlap is scaled by a hundred thousand, so the move is a step: a label overlapping by a
+     thousandth of a pixel already goes the whole axis. Scaled by a thousand, one a few hundredths
+     of a pixel inside the cutoff moved by only some of the axis, and stood beside the wrong hour. */
   .grid-axis-pill .grid-axis-label {
     --calendar-card-grid-label-at: clamp(
       0px,
@@ -10474,7 +10477,7 @@ export const cardStyles = css`
                     -1 * var(--calendar-card-grid-label-off)
                   )
               ) *
-              1000
+              100000
           ),
           100%
         )

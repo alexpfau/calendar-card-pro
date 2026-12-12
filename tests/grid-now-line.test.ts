@@ -244,6 +244,26 @@ describe('the repaint lands on the minute', () => {
     tick.mockRestore();
   });
 
+  it('fires no tick once the card is disconnected, and one a minute again once it returns', async () => {
+    // The timer count alone cannot show this: disconnecting clears other timers too.
+    vi.setSystemTime(new Date(2026, 5, 17, 10, 0, 30));
+    const element = await mounted({ view: 'grid' });
+    const tick = vi.spyOn(element, '_tickNowLine');
+
+    element.remove();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(tick).not.toHaveBeenCalled();
+
+    document.body.appendChild(element);
+    element.requestUpdate();
+    await element.updateComplete;
+    expect(element._nowLineTimerId).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    tick.mockRestore();
+  });
+
   it('arms one timer again after each tick, never a second', async () => {
     const element = await mounted({ view: 'grid' });
     const armed = vi.getTimerCount();
