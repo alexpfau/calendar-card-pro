@@ -1537,6 +1537,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'toolbar.legend.option.off.label': 'Off',
   'toolbar.legend.option.menu.label': 'Menu',
   'toolbar.legend.option.chips.label': 'Chips',
+  // One chip, or one menu row, for the calendars sharing a configured name or lane.
+  'toolbar.legend_group_by': 'Group Calendars in Filter',
+  'toolbar.legend_group_by.aliases': 'merge chips, combine calendars',
+  'toolbar.legend_group_by.helper':
+    'Calendars sharing a name or lane get one chip that hides them all. Others keep their own.',
+  'toolbar.legend_group_by.option.none.label': 'Off',
+  'toolbar.legend_group_by.option.name.label': 'By Name',
+  'toolbar.legend_group_by.option.lane.label': 'By Lane',
   // What the card opens full size with; Layout's options are the layouts' names (`view.option.*`).
   'overlay.view': 'Layout',
   'overlay.view.helper': 'The others are a press away on its toolbar.',

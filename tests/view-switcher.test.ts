@@ -1292,6 +1292,7 @@ describe('the resolved toolbar the card reads', () => {
       search: false,
       overlay: false,
       legend: false,
+      legendGroupBy: 'none',
       size: 'normal',
       buttons: [],
     });
@@ -1308,6 +1309,7 @@ describe('the resolved toolbar the card reads', () => {
       search: true,
       overlay: false,
       legend: 'menu',
+      legendGroupBy: 'none',
       size: 'normal',
       buttons: [],
     });

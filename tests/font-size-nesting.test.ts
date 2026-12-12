@@ -952,8 +952,14 @@ function headerToolbar(view: (typeof VIEWS)[number], config: Types.Config): Tool
     legend: options.legend
       ? {
           calendars: [
-            { id: 'calendar.anna', name: 'Anna', color: 'red', shown: true },
-            { id: 'calendar.ben', name: 'Ben', color: 'blue', shown: false },
+            {
+              id: 'calendar.anna',
+              ids: ['calendar.anna'],
+              name: 'Anna',
+              color: 'red',
+              shown: true,
+            },
+            { id: 'calendar.ben', ids: ['calendar.ben'], name: 'Ben', color: 'blue', shown: false },
           ],
           name: 'My calendars',
           folded: options.legend === 'menu',

@@ -247,6 +247,7 @@ export const DEFAULT_CONFIG: Types.Config = {
     search: true,
     overlay: false,
     legend: 'menu',
+    legend_group_by: 'none',
     size: 'normal',
     buttons: [],
   },
@@ -520,6 +521,8 @@ export interface ResolvedToolbar {
   overlay: boolean;
   /** How the calendar filter is offered, or false for none. */
   legend: false | Types.ToolbarLegendMode;
+  /** What the calendar filter folds into one chip or row (`toolbar.legend_group_by`). */
+  legendGroupBy: Types.ToolbarLegendGroupBy;
   /** How large the month's row draws the date navigation and the calendar chips. */
   size: Types.ToolbarSize;
   /** The buttons the configuration adds, in the order written; entries it cannot draw left out. */
@@ -531,6 +534,13 @@ export const TOOLBAR_LEGEND_VALUES: ReadonlyArray<false | Types.ToolbarLegendMod
   false,
   'menu',
   'chips',
+];
+
+/** Every value `toolbar.legend_group_by` accepts. */
+export const TOOLBAR_LEGEND_GROUP_BY_VALUES: ReadonlyArray<Types.ToolbarLegendGroupBy> = [
+  'none',
+  'name',
+  'lane',
 ];
 
 /** Every value `toolbar.size` accepts. */
@@ -558,7 +568,7 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
   const read = (
     key: Exclude<
       keyof Types.ToolbarConfig,
-      'legend' | 'size' | 'buttons' | 'view_switcher_layouts'
+      'legend' | 'legend_group_by' | 'size' | 'buttons' | 'view_switcher_layouts'
     >,
   ): boolean =>
     typeof block[key] === 'boolean' ? (block[key] as boolean) : (defaults[key] as boolean);
@@ -569,6 +579,11 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
   const legend = TOOLBAR_LEGEND_VALUES.includes(block.legend as false | Types.ToolbarLegendMode)
     ? (block.legend as false | Types.ToolbarLegendMode)
     : defaults.legend;
+  const legendGroupBy = TOOLBAR_LEGEND_GROUP_BY_VALUES.includes(
+    block.legend_group_by as Types.ToolbarLegendGroupBy,
+  )
+    ? (block.legend_group_by as Types.ToolbarLegendGroupBy)
+    : defaults.legend_group_by;
   const size = TOOLBAR_SIZE_VALUES.includes(block.size as Types.ToolbarSize)
     ? (block.size as Types.ToolbarSize)
     : defaults.size;
@@ -584,6 +599,7 @@ export function resolveToolbar(config: Readonly<Pick<Types.Config, 'toolbar'>>):
     search: read('search'),
     overlay: read('overlay'),
     legend,
+    legendGroupBy,
     size,
     buttons: Array.isArray(block.buttons) ? block.buttons.filter(isToolbarButton) : [],
   };

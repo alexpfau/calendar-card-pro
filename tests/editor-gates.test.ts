@@ -1004,11 +1004,11 @@ describe('the universe', () => {
     // event, and Month, which draws none at all. Then List, Columns and All Layouts gained Lane
     // Rule Width and Lane Rule Color, the line between two lanes.
     expect(sizes).toEqual({
-      shared: { card: 155, calendar: 38 },
-      list: { card: 186, calendar: 39 },
-      column: { card: 178, calendar: 38 },
-      grid: { card: 176, calendar: 37 },
-      month: { card: 120, calendar: 31 },
+      shared: { card: 156, calendar: 38 },
+      list: { card: 187, calendar: 39 },
+      column: { card: 179, calendar: 38 },
+      grid: { card: 177, calendar: 37 },
+      month: { card: 121, calendar: 31 },
     });
   });
 
@@ -1292,6 +1292,14 @@ describe('the gate table', () => {
           'card:toolbar.size',
         ],
         requires: [p('card:toolbar.show', true, ON)],
+      },
+      legend_group_by: {
+        kind: 'gate',
+        fields: ['card:toolbar.legend_group_by'],
+        requires: [
+          p('card:toolbar.show', true, ON, 'gate.needs.calendar_filter'),
+          p('card:toolbar.legend', 'menu', ['menu', 'chips'], 'gate.needs.calendar_filter'),
+        ],
       },
       switcher_layouts: {
         kind: 'gate',

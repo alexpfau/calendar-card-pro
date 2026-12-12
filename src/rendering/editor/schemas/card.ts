@@ -88,6 +88,17 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
             ...(toolbar.viewSwitcher
               ? [multiSelect(ctx.language, 'view_switcher_layouts', VIEWS, 'view')]
               : []),
+            // What the filter groups into one chip matters only while there is a filter.
+            ...(toolbar.legend !== false
+              ? [
+                  select(
+                    ctx.language,
+                    'legend_group_by',
+                    Config.TOOLBAR_LEGEND_GROUP_BY_VALUES,
+                    'toolbar.legend_group_by',
+                  ),
+                ]
+              : []),
             select(ctx.language, 'size', Config.TOOLBAR_SIZE_VALUES, 'toolbar.size'),
           ]
         : []),

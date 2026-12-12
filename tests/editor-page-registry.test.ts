@@ -231,6 +231,7 @@ const APPROVED_MAP: ReadonlyArray<
       'card:toolbar.navigation T',
       // View Switcher's qualifier line: its layouts, as checkboxes under the chips.
       'card:toolbar.view_switcher_layouts Q',
+      'card:toolbar.legend_group_by A',
       'card:toolbar.size A',
     ],
   ],
@@ -726,20 +727,20 @@ const HEADINGS: ReadonlyArray<HeadingDef> = [
 describe('the page registry places every built field exactly once', () => {
   it('walks the whole corpus', () => {
     // The denominators, beside the verdicts below. A short walk shows here first: the approved
-    // map places 271 ids, Month's own nine, Layouts in Switcher, the three of the month's name
+    // map places 272 ids, Month's own nine, Layouts in Switcher, the three of the month's name
     // on List's month separator, a calendar's two start hours, When Too Narrow, the events area's
     // own height pair, Full-Size Settings' three settings and its toolbar chip, List's forecast
     // on a line of its own and its two compact heights, a calendar's Image Size, the full-size
     // card's nine toolbar settings, Calendar Lanes, Minimum Lane Width, List's When Lanes Don't
     // Fit, the line between two lanes, a calendar's Lane and its Hidden by Default, Show Time Left and a calendar's five
-    // countdown settings among them, and every one of them is built under some workspace and state.
+    // countdown settings, and Group Calendars in Filter among them, and every one of them is built under some workspace and state.
     console.info(
       `Page registry: ${BUILT.size} ids built over ${STATES.length} corpus states in ` +
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(271);
-    expect(PLACED).toHaveLength(271);
+    expect(BUILT.size).toBe(272);
+    expect(PLACED).toHaveLength(272);
   });
 
   it('has no field built but unplaced', () => {
@@ -1138,6 +1139,7 @@ describe('the registry heads what the builders used to', () => {
       'card:toolbar.overlay',
       'card:toolbar.navigation',
       'card:toolbar.view_switcher_layouts',
+      'card:toolbar.legend_group_by',
       'card:toolbar.size',
     ]);
   });

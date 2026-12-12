@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_CONFIG,
+  TOOLBAR_LEGEND_GROUP_BY_VALUES,
   TOOLBAR_LEGEND_VALUES,
   TOOLBAR_SIZE_VALUES,
   resolveToolbar,
@@ -42,6 +43,7 @@ const DEFAULTS = {
   search: true,
   overlay: false,
   legend: 'menu',
+  legendGroupBy: 'none',
   size: 'normal',
   buttons: [],
 };
@@ -59,6 +61,7 @@ describe('the toolbar configuration', () => {
       search: true,
       overlay: false,
       legend: 'menu',
+      legend_group_by: 'none',
       size: 'normal',
       buttons: [],
     });
@@ -67,6 +70,16 @@ describe('the toolbar configuration', () => {
 
   it('offers the filter as a menu, as chips, or not at all', () => {
     expect(TOOLBAR_LEGEND_VALUES).toEqual([false, 'menu', 'chips']);
+  });
+
+  it('groups the filter by nothing, by name or by lane', () => {
+    expect(TOOLBAR_LEGEND_GROUP_BY_VALUES).toEqual(['none', 'name', 'lane']);
+    expect(resolveToolbar({ toolbar: { show: true, legend_group_by: 'lane' } }).legendGroupBy).toBe(
+      'lane',
+    );
+    expect(resolveToolbar({ toolbar: { show: true, legend_group_by: 'name' } }).legendGroupBy).toBe(
+      'name',
+    );
   });
 
   it('draws the controls beside the month at their usual size, or as large as the buttons above', () => {
@@ -143,6 +156,7 @@ describe('the toolbar configuration', () => {
         search: 1,
         overlay: 'yes',
         legend: 1,
+        legend_group_by: 'Lane',
         size: true,
       },
     };
@@ -297,13 +311,15 @@ describe('the toolbar block the editor shows', () => {
         key,
         key === 'legend'
           ? 'chips'
-          : key === 'size'
-            ? 'large'
-            : key === 'buttons'
-              ? [{ icon: 'mdi:arrow-left' }]
-              : key === 'view_switcher_layouts'
-                ? ['list', 'month']
-                : !value,
+          : key === 'legend_group_by'
+            ? 'lane'
+            : key === 'size'
+              ? 'large'
+              : key === 'buttons'
+                ? [{ icon: 'mdi:arrow-left' }]
+                : key === 'view_switcher_layouts'
+                  ? ['list', 'month']
+                  : !value,
       ]),
     );
     const block = toolbarFormBlock({ ...DEFAULT_CONFIG, toolbar: changed } as Types.Config);
@@ -314,6 +330,7 @@ describe('the toolbar block the editor shows', () => {
         'add_event',
         'buttons',
         'legend',
+        'legend_group_by',
         'navigation',
         'refresh',
         'overlay',

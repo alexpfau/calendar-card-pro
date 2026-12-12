@@ -444,6 +444,63 @@ presses it.
 
 :::
 
+## 🧺 One Chip for Several Calendars
+
+`legend_group_by` folds several calendars into one chip of the calendar filter, or one row of its
+menu, for a person whose events are spread over more than one calendar, such as their own, a
+school timetable and a sports schedule. One press then hides or shows all of them.
+
+```yaml
+type: custom:calendar-card-pro
+title: Family
+entities:
+  - entity: calendar.anna
+    name: Anna
+    lane: anna
+    accent_color: '#e53935'
+  - entity: calendar.anna_school
+    name: Anna
+    lane: anna
+    accent_color: '#e53935'
+  - entity: calendar.ben
+    accent_color: '#1e88e5'
+toolbar:
+  show: true
+  legend: chips
+  legend_group_by: lane
+```
+
+| Option            | Type   | Default | Description                                                                                                                                                                              |
+| ----------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `legend_group_by` | string | `none`  | Set inside `toolbar`. `name` gives one chip to the calendars sharing a configured `name`, `lane` to those sharing a configured `lane`, and `none` gives every calendar a chip of its own |
+
+Here the filter has two chips, Anna and Ben, and a press on Anna's hides both of her calendars.
+
+- **A group is drawn where its first calendar is,** named and colored as that calendar is.
+- **Its chip counts as shown while any of its calendars is.** A press then hides every one of
+  them, and the next press shows every one again. **Show all**, **Hide all** and the
+  [reset button](#resetting-the-card) treat the group as they treat any calendar.
+- **Only what you configured groups.** A calendar without a
+  [`name`](/features/core-settings#naming-a-calendar-in-the-card) of its own, or without a
+  `lane`, keeps a chip of its own, even where Home Assistant gives two calendars the same name.
+- **In the visual editor** it is **Group Calendars in Filter** under Card & Header › Toolbar,
+  offered while the toolbar shows a filter.
+
+::: details More About Groups
+
+- A calendar with [`show_in_legend: false`](#leaving-a-calendar-out-of-the-filter) stays out of
+  the filter and out of every group, so a group's chip cannot hide it. Remove it from those
+  calendars to have the group's chip hide them too.
+- Each device still remembers every calendar on its own, so turning grouping on or off keeps what
+  it hides. A calendar that [starts hidden](#starting-a-calendar-hidden) in a group whose other
+  calendars start shown leaves the chip shown, and the first press hides them all.
+- Under `lane`, a calendar listed twice takes the lane of its first entry that sets one.
+- A group's calendars its
+  [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions) hide for now
+  are hidden and shown with the rest, so the group is whole again when they show.
+
+:::
+
 ## ↩️ Resetting the Card
 
 The reset button undoes, in one press, every choice made on this device. It is for a card

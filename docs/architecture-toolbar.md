@@ -150,6 +150,10 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   only from a chip or row it drew, or from the menu's Show all and Hide all, which act on that same
   list (`_setAllCalendars`). A calendar with no chip therefore can never be hidden, whatever a
   device remembers, and a legend left with no calendar is no legend (`_wantsLegend`).
+- **A chip can stand for a group.** `legend_group_by` folds the listed calendars by their
+  configured `name` or `lane` (`legendGroups`), one chip each. The set still holds entity ids, so
+  storage, syncing and reset need nothing of their own; `_toggleCalendar` takes the press on a
+  group's first id and hides or shows every member, those the visibility conditions hide included.
 - **Nothing stored is the configured start.** A device that has chosen nothing hides the
   calendars `startHiddenCalendarIds` names (`hidden_by_default`), so the stored entry tells no
   `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the

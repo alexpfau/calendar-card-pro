@@ -609,12 +609,17 @@ describe('Edit Here', () => {
   });
 
   // One option, two controls: found, Calendar Filter is drawn as its page draws it, the chip and
-  // under it, while pressed, its form. The full-size card's is found beside it, drawn the same.
+  // under it, while pressed, its form. The full-size card's is found beside it, drawn the same,
+  // and Group Calendars in Filter after both, since its label names the filter too.
   it('draws Calendar Filter as its chip and, while pressed, the line with its form', async () => {
     const editor = await mount({ ...LIST, toolbar: { show: true, legend: 'chips' } });
     await searchFor(editor, 'calendar filter');
     await toggle(editor);
-    expect(controls(editor)).toEqual(['card:toolbar.legend', 'actions:overlay.toolbar.legend']);
+    expect(controls(editor)).toEqual([
+      'card:toolbar.legend',
+      'actions:overlay.toolbar.legend',
+      'card:toolbar.legend_group_by',
+    ]);
     const form = (value: string) =>
       $(
         editor,

@@ -299,6 +299,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['card:toolbar.navigation', CONTROL],
           // View Switcher's qualifier line, drawn under the chips while it is pressed.
           ['card:toolbar.view_switcher_layouts', { qualifies: 'card:toolbar.view_switcher' }],
+          // Qualifies the filter, so it follows the controls; size, the row's look, stays last.
+          ['card:toolbar.legend_group_by', A],
           ['card:toolbar.size', A],
         ],
       },

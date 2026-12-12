@@ -11598,8 +11598,16 @@ class CalendarCardPro extends LitElement {
     const hidden = this._activeHiddenCalendars;
     const registryColors = EntityColors.entityColors();
     const translations = Localize.getTranslations(this.effectiveLanguage);
-    const calendars = ids.map((id) => ({
+    // One chip per group `legend_group_by` folds together, named and colored as its first
+    // calendar, and shown while any calendar in it is.
+    const groups = Legend.legendGroups(
+      ids,
+      this.config.entities,
+      Config.resolveToolbar(this.config).legendGroupBy,
+    );
+    const calendars = groups.map(([id, ...rest]) => ({
       id,
+      ids: [id, ...rest],
       name: this._calendarName(id),
       color: EventUtils.getEntityAccentColorWithOpacity(
         id,
@@ -11608,7 +11616,7 @@ class CalendarCardPro extends LitElement {
         undefined,
         registryColors,
       ),
-      shown: !hidden.has(id),
+      shown: [id, ...rest].some((member) => !hidden.has(member)),
     }));
 
     return {
@@ -11641,7 +11649,7 @@ class CalendarCardPro extends LitElement {
       String(this.config.title_font_size ?? ''),
       // The chips and the arrows beside them are larger under `large`.
       Config.resolveToolbar(this.config).size,
-      ...calendars.map((calendar) => `${calendar.id}\u0001${calendar.name}`),
+      ...calendars.map((calendar) => `${calendar.ids.join('\u0002')}\u0001${calendar.name}`),
     ].join('\u0000');
   }
 
@@ -11673,20 +11681,30 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Hides a calendar's events on this device, or shows them again, and remembers it there.
+   * Hides a chip's calendars on this device, or shows them again, and remembers it there.
+   *
+   * A chip `legend_group_by` folds several calendars into hides every one of them while any is
+   * shown, and shows every one while all are hidden. The group is read from every calendar the
+   * legend lists, those its visibility conditions hide now included, so a group never comes
+   * back split once they show it again.
    *
    * Nothing is fetched: hidden calendars stay loaded, so this only redraws.
    *
-   * @param id - The calendar's entity id
+   * @param id - The entity id of the chip's first calendar
    */
   private _toggleCalendar(id: string): void {
+    const group = Legend.legendGroups(
+      Legend.legendCalendarIds(this.config.entities),
+      this.config.entities,
+      Config.resolveToolbar(this.config).legendGroupBy,
+    ).find((members) => members.includes(id)) ?? [id];
+    const hide = group.some((member) => !this._hiddenCalendars.has(member));
     const next = new Set(this._hiddenCalendars);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
+    for (const member of group) {
+      if (hide) next.add(member);
+      else next.delete(member);
     }
-    this._hideCalendars(next, `${next.has(id) ? 'Hid' : 'Showed'} ${id}`);
+    this._hideCalendars(next, `${hide ? 'Hid' : 'Showed'} ${group.join(', ')}`);
   }
 
   /**

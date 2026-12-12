@@ -1237,6 +1237,13 @@ export type ToolbarLegendMode = 'menu' | 'chips';
 export type ToolbarSize = 'normal' | 'large';
 
 /**
+ * What the calendar filter groups calendars by: `none`, a chip or a row per calendar; `name`, one
+ * for every calendar sharing a configured `name`; `lane`, one for every calendar sharing a
+ * configured `lane`. A calendar without that value keeps one of its own.
+ */
+export type ToolbarLegendGroupBy = 'none' | 'name' | 'lane';
+
+/**
  * The header toolbar, as written in the configuration: one switch for the bar, and one per
  * control in it.
  *
@@ -1285,6 +1292,13 @@ export interface ToolbarConfig {
    * heading row, or exactly the `menu` layout where they do not all fit; `false`, none.
    */
   legend?: false | ToolbarLegendMode;
+  /**
+   * What the calendar filter folds into one chip or one menu row: `none`, every calendar its
+   * own; `name`, the calendars sharing a configured `name`; `lane`, the calendars sharing a
+   * configured `lane`. A group hides and shows every calendar in it together, and is named and
+   * colored as its first calendar. A calendar without that value keeps a chip of its own.
+   */
+  legend_group_by?: ToolbarLegendGroupBy;
   /**
    * How large the month's row draws the date navigation and the calendar chips: `normal`, or
    * `large`, 32px, spaced and with icons as the action row's buttons are. The action row is the

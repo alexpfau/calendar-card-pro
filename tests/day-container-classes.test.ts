@@ -718,8 +718,20 @@ describe('theming.md card-mod selectors', () => {
             addEvent: { label: 'Add event', onActivate: noop },
             legend: {
               calendars: [
-                { id: 'calendar.anna', name: 'Anna', color: 'red', shown: true },
-                { id: 'calendar.ben', name: 'Ben', color: 'blue', shown: false },
+                {
+                  id: 'calendar.anna',
+                  ids: ['calendar.anna'],
+                  name: 'Anna',
+                  color: 'red',
+                  shown: true,
+                },
+                {
+                  id: 'calendar.ben',
+                  ids: ['calendar.ben'],
+                  name: 'Ben',
+                  color: 'blue',
+                  shown: false,
+                },
               ],
               name: 'My calendars',
               folded: !labeled,

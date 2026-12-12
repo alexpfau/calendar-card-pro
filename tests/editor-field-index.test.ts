@@ -134,8 +134,9 @@ describe('field ids', () => {
     // Chip Size. Then Grid's Calendar Lanes and Minimum Lane Width, and a calendar's Lane. Then
     // List's When Lanes Don't Fit. Then a calendar's Hidden by Default. Then Show Time Left, and a
     // calendar's five countdown settings: Countdowns, what they do, and Time Left. Then the line
-    // between two lanes: Lane Rule Width and Lane Rule Color.
-    expect(EVERY_FIELD.size).toBe(271);
+    // between two lanes: Lane Rule Width and Lane Rule Color. Then the toolbar's Group Calendars
+    // in Filter.
+    expect(EVERY_FIELD.size).toBe(272);
   });
 
   it('do not depend on the editor language', () => {

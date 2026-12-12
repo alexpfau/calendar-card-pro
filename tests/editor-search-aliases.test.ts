@@ -43,6 +43,11 @@ interface Family {
 
 /** Every alias string, by key, with the setting it must find. */
 const FAMILIES: Readonly<Record<string, Family>> = {
+  'toolbar.legend_group_by.aliases': {
+    field: 'legend_group_by',
+    scope: 'card',
+    queries: ['merge chips', 'combine calendars'],
+  },
   'toolbar.size.aliases': {
     field: 'size',
     scope: 'card',

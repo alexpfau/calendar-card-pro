@@ -432,6 +432,7 @@ describe('editor filter: section headings', () => {
       'overlay',
       'navigation',
       'view_switcher_layouts',
+      'legend_group_by',
       'size',
       'title',
     ]);

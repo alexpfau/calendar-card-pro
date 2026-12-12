@@ -2302,3 +2302,142 @@ describe("the menu's Show all and Hide all", () => {
     });
   });
 });
+
+//-----------------------------------------------------------------------------
+// GROUPS
+//-----------------------------------------------------------------------------
+
+describe('calendars the legend groups into one chip', () => {
+  const ALL = ['Recycling', 'Dentist', 'Football', 'Team lunch', 'Team lunch'];
+
+  /** Anna and Ben share a lane, Family keeps its own. */
+  const BY_LANE: Partial<Types.Config> = {
+    entities: [
+      { entity: ANNA, accent_color: '#e53935', name: 'Kids', lane: 'kids' },
+      { entity: BEN, accent_color: '#1e88e5', name: 'Ben', lane: ' kids ' },
+      FAMILY,
+    ],
+    toolbar: { ...LEGEND_ONLY, legend_group_by: 'lane' },
+  };
+
+  it('draws one chip per group, named and colored as its first calendar, where it first is', async () => {
+    const card = await mount(BY_LANE);
+
+    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, FAMILY]);
+    expect(describeChips(card)).toEqual([
+      { name: 'Kids', pressed: 'true', hidden: false, color: '#e53935' },
+      { name: FAMILY, pressed: 'true', hidden: false, color: expect.any(String) },
+    ]);
+  });
+
+  it('hides every calendar in the group on a press, and shows every one on the next', async () => {
+    const card = await mount(BY_LANE);
+    const requests = callApi.mock.calls.length;
+
+    await press(card, ANNA);
+    expect(titles(card)).toEqual(['Recycling']);
+    expect(describeChips(card).map(({ pressed }) => pressed)).toEqual(['false', 'true']);
+
+    await press(card, ANNA);
+    expect(titles(card)).toEqual(ALL);
+    expect(callApi.mock.calls.length).toBe(requests);
+  });
+
+  it('remembers each calendar of the group as hidden, by its own id', async () => {
+    const config = configFor(BY_LANE);
+    const card = await mount({}, { config });
+    await press(card, ANNA);
+
+    expect(readHiddenCalendars(configFingerprint(config))?.sort()).toEqual([ANNA, BEN].sort());
+  });
+
+  it('counts as shown while any calendar in it is, and hides them all from there', async () => {
+    const card = await mount({
+      ...BY_LANE,
+      entities: [
+        { entity: ANNA, accent_color: '#e53935', name: 'Kids', lane: 'kids' },
+        { entity: BEN, accent_color: '#1e88e5', lane: 'kids', hidden_by_default: true },
+        FAMILY,
+      ],
+    });
+    expect(titles(card)).toEqual(['Recycling', 'Dentist', 'Team lunch']);
+    expect(describeChips(card)[0].pressed).toBe('true');
+
+    await press(card, ANNA);
+    expect(titles(card)).toEqual(['Recycling']);
+
+    await press(card, ANNA);
+    expect(titles(card)).toEqual(ALL);
+  });
+
+  it('groups by the configured name, and never by the name Home Assistant holds', async () => {
+    const card = await mount(
+      {
+        entities: [{ entity: ANNA, name: 'Kids' }, { entity: BEN, name: 'Kids' }, FAMILY],
+        toolbar: { ...LEGEND_ONLY, legend_group_by: 'name' },
+        // Ben and Family share a name in Home Assistant alone, so they keep a chip each.
+      },
+      { hass: hass({ [ANNA]: 'Anna', [BEN]: 'Home', [FAMILY]: 'Home' }) },
+    );
+
+    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, FAMILY]);
+
+    const other = await mount(
+      { entities: [ANNA, BEN, FAMILY], toolbar: { ...LEGEND_ONLY, legend_group_by: 'name' } },
+      { hass: hass({ [ANNA]: 'Anna', [BEN]: 'Home', [FAMILY]: 'Home' }) },
+    );
+    expect(chips(other).map((button) => button.dataset.calendar)).toEqual([ANNA, BEN, FAMILY]);
+  });
+
+  it('keeps a chip per calendar under none, the default, whatever they share', async () => {
+    const card = await mount({ ...BY_LANE, toolbar: LEGEND_ONLY });
+
+    expect(chips(card).map((button) => button.dataset.calendar)).toEqual([ANNA, BEN, FAMILY]);
+  });
+
+  it('leaves a calendar left out of the legend out of its group too', async () => {
+    const card = await mount({
+      ...BY_LANE,
+      entities: [
+        { entity: ANNA, lane: 'kids' },
+        { entity: BEN, lane: 'kids', show_in_legend: false },
+        FAMILY,
+      ],
+    });
+
+    await press(card, ANNA);
+    expect(titles(card)).toEqual(['Recycling', 'Football', 'Team lunch']);
+  });
+
+  it('is one row in the menu, which Show all and Hide all treat as one', async () => {
+    const card = await mount({ ...BY_LANE, toolbar: { ...BY_LANE.toolbar, legend: 'menu' } });
+    legendButton(card)!.click();
+    await settle(card);
+
+    const rows = () =>
+      Array.from(root(card).querySelectorAll<HTMLElement>('.legend-menu-row')).map((row) => [
+        row.dataset.calendar,
+        row.textContent!.trim(),
+        row.querySelector('input')!.checked,
+      ]);
+    expect(rows()).toEqual([
+      [ANNA, 'Kids', true],
+      [FAMILY, FAMILY, true],
+    ]);
+
+    root(card)
+      .querySelector<HTMLInputElement>(`.legend-menu-row[data-calendar="${ANNA}"] input`)!
+      .click();
+    await settle(card);
+    expect(titles(card)).toEqual(['Recycling']);
+
+    root(card).querySelector<HTMLButtonElement>('[data-action="show-all"]')!.click();
+    await settle(card);
+    expect(titles(card)).toEqual(ALL);
+    expect(rows().map(([, , checked]) => checked)).toEqual([true, true]);
+
+    root(card).querySelector<HTMLButtonElement>('[data-action="hide-all"]')!.click();
+    await settle(card);
+    expect(rows().map(([, , checked]) => checked)).toEqual([false, false]);
+  });
+});

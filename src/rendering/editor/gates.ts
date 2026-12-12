@@ -376,6 +376,19 @@ export const GATES: Readonly<Record<string, Gate>> = {
     requires: [on('card:toolbar.show')],
     kind: 'gate',
   },
+  // What the filter groups into one chip, only while the toolbar draws a filter.
+  legend_group_by: {
+    fields: ['card:toolbar.legend_group_by'],
+    requires: [
+      phrased(on('card:toolbar.show'), 'gate.needs.calendar_filter', 'gate.when.calendar_filter'),
+      phrased(
+        noneOf('card:toolbar.legend', 'menu', LEGEND_OFF),
+        'gate.needs.calendar_filter',
+        'gate.when.calendar_filter',
+      ),
+    ],
+    kind: 'gate',
+  },
   // Which layouts the switcher offers, only while the toolbar draws one.
   switcher_layouts: {
     fields: ['card:toolbar.view_switcher_layouts'],

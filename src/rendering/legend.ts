@@ -19,6 +19,8 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Menu from './menu';
 import { configuredHiddenByDefault, configuredShowInLegend } from '../config/config';
+import type { ToolbarLegendGroupBy } from '../config/types';
+import { configuredCalendarName } from '../utils/calendar-names';
 
 export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
@@ -26,15 +28,20 @@ export { placeMenu, type MenuPlacement, type Rect } from './menu';
 // TYPES
 //-----------------------------------------------------------------------------
 
-/** One calendar the legend lists. */
+/**
+ * One chip or menu row the legend draws: a calendar, or a group of calendars that
+ * `toolbar.legend_group_by` folds into one (`legendGroups`).
+ */
 export interface LegendCalendar {
-  /** The calendar's entity id. */
+  /** The entity id of its first calendar, which names the chip to the card. */
   id: string;
-  /** Its name, as Home Assistant holds it. */
+  /** Every calendar it hides and shows, `id` first; `[id]` for a calendar of its own. */
+  ids: ReadonlyArray<string>;
+  /** Its first calendar's name, as the card names it. */
   name: string;
-  /** Its accent color, which tints its chip. */
+  /** Its first calendar's accent color, which tints its chip. */
   color: string;
-  /** False while the legend hides it. */
+  /** False while the legend hides every calendar in it. */
   shown: boolean;
 }
 
@@ -327,6 +334,65 @@ export function startHiddenCalendarIds(
   return legendCalendarIds(entities).filter(
     (id) => configuredHiddenByDefault(entities, id) === true,
   );
+}
+
+/**
+ * What `toolbar.legend_group_by` groups a calendar by: its configured `name`, or the `lane` the
+ * first of its entries to set one names. Undefined where the configuration gives it no such
+ * value, or under `none`, and such a calendar keeps a chip of its own. Home Assistant's name and
+ * the lane a calendar takes by its entity id never group, so nothing is grouped by accident.
+ *
+ * @param entities - The card's normalized entities
+ * @param entityId - The calendar
+ * @param groupBy - `toolbar.legend_group_by`, resolved
+ * @returns The group's key, or undefined for none
+ */
+export function legendGroupKey(
+  entities: ReadonlyArray<unknown> | undefined,
+  entityId: string,
+  groupBy: ToolbarLegendGroupBy,
+): string | undefined {
+  if (groupBy === 'name') return configuredCalendarName(entities, entityId);
+  if (groupBy !== 'lane' || !Array.isArray(entities)) return undefined;
+
+  for (const entry of entities) {
+    if (entry === null || typeof entry !== 'object') continue;
+    const { entity, lane } = entry as { entity?: unknown; lane?: unknown };
+    if (entity !== entityId) continue;
+    if (typeof lane === 'string' && lane.trim() !== '') return lane.trim();
+  }
+  return undefined;
+}
+
+/**
+ * The calendars a legend lists, folded into the chips it draws: one per calendar under `none`,
+ * else one per group of calendars sharing a key (`legendGroupKey`), each at the place of its
+ * first calendar and holding its calendars in the legend's order.
+ *
+ * @param ids - The calendars the legend lists, in its order
+ * @param entities - The card's normalized entities
+ * @param groupBy - `toolbar.legend_group_by`, resolved
+ * @returns The groups, each with at least one entity id
+ */
+export function legendGroups(
+  ids: ReadonlyArray<string>,
+  entities: ReadonlyArray<unknown> | undefined,
+  groupBy: ToolbarLegendGroupBy,
+): string[][] {
+  const groups: string[][] = [];
+  const byKey = new Map<string, string[]>();
+  for (const id of ids) {
+    const key = legendGroupKey(entities, id, groupBy);
+    const group = key === undefined ? undefined : byKey.get(key);
+    if (group) {
+      group.push(id);
+      continue;
+    }
+    const created = [id];
+    groups.push(created);
+    if (key !== undefined) byKey.set(key, created);
+  }
+  return groups;
 }
 
 /**

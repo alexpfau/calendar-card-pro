@@ -85,6 +85,9 @@ describe('the gate lines’ clauses', () => {
       'today_when_empty content:show_empty_days': 'gate.when.empty_days_off',
       'duplicates content:filter_duplicates_mode': 'gate.when.duplicates',
       'toolbar card:toolbar.show': 'gate.when.on',
+      // Group Calendars in Filter waits on a calendar filter in the toolbar.
+      'legend_group_by card:toolbar.show': 'gate.when.calendar_filter',
+      'legend_group_by card:toolbar.legend': 'gate.when.calendar_filter',
       // Layouts in Switcher waits on the bar, then on its View Switcher chip.
       'switcher_layouts card:toolbar.show': 'gate.when.on',
       'switcher_layouts card:toolbar.view_switcher': 'gate.when.pressed',
