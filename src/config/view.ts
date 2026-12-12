@@ -2061,6 +2061,8 @@ export function inheritsInView(key: string, value: unknown): boolean {
     return toFontWeightCss(value) === undefined;
   }
   if (key === 'countdown_max_days') return toValidNumber(value, 0) === undefined;
+  // A cleared color, as the editor leaves one, is the card's color rather than none.
+  if (key === 'now_color') return typeof value !== 'string' || value.trim() === '';
   return false;
 }
 
@@ -2174,7 +2176,7 @@ export const COLUMN_DEFAULT_OVERRIDES: {
  *
  * `min_lane_width` is 40px against List's 112px. A list's lane holds a full row of text beside its
  * neighbors, a grid's a positioned block a tap opens, whose lane its picture and color already
- * say; at 40px four lanes keep a week of seven days on a 1,207px card.
+ * say; at 40px four lanes keep a week of seven days on a 1,225px card.
  *
  * 🚨 `split_multiday_events` is deliberately **not** here. Grid ignores it entirely, via
  * `VIEW_SCOPE`, rather than defaulting it off — a default in this table is overridable
@@ -2200,9 +2202,36 @@ export const TIME_GRID_DEFAULT_OVERRIDES: {
   show_location: false,
   show_past_events: true,
   // A day's slice of the hours carries positioned blocks rather than a full text list, so it can
-  // be far narrower than a list's lane: four lanes keep seven days on a 1,207px card.
+  // be far narrower than a list's lane: four lanes keep seven days on a 1,225px card.
   min_lane_width: 40,
 };
+
+/**
+ * Grid's now indicator color where nothing sets one: red, as a clock's second hand is. The darkest
+ * red that still reads as one, because the pill writes the time on it in white, 4.8:1 at 13.5px
+ * bold, and the pill and today's line stand 3.6:1 off a dark card and 4.8:1 off a white one.
+ */
+export const GRID_NOW_COLOR = '#d93025';
+
+/**
+ * The color Grid draws its now indicator in: `time_grid → now_color`, else a `now_color` the card
+ * sets at the top level, else {@link GRID_NOW_COLOR}.
+ *
+ * Not a divergent default ({@link TIME_GRID_DEFAULT_OVERRIDES}), which would take precedence over
+ * the top level: a card that set `now_color` before Grid drew red keeps its color there. Only a
+ * card left at the shipped emerald turns red, and List and Columns keep the emerald. A top-level
+ * value written as the shipped emerald cannot be told from none and turns red too; written in
+ * `time_grid:` it stays.
+ *
+ * @param config - Configuration as Grid resolves it, its `time_grid:` block applied
+ * @returns A CSS color
+ */
+export function resolveGridNowColor(config: Types.Config): string {
+  const block = blockValues(config, 'grid') as Record<string, unknown> | undefined;
+  const own = block?.now_color;
+  if (!inheritsInView('now_color', own)) return String(own);
+  return config.now_color !== DEFAULT_CONFIG.now_color ? config.now_color : GRID_NOW_COLOR;
+}
 
 /**
  * Options whose shipped default differs in month view.
@@ -3434,6 +3463,17 @@ const GRID_MAX_CONTENT_AXIS_PX = 48;
 const GRID_MAX_CONTENT_AXIS_MINUTES_PX = 72;
 
 /**
+ * The same reservation for an axis holding the now pill, which `show_now_line` lays into its
+ * sizer whether or not today is shown, so the axis keeps one width as the days page.
+ *
+ * The pill is wider than any hourly label: `22:58` in bold at an eighth over the label size, with
+ * its own padding. Measured at the shipped font: 58.7px in Chromium and 64.5px in WebKit, the same
+ * in both time formats, since a 12-hour pill leaves out its day period. 66 covers the wider. Below
+ * the hour the labels are wider still, and {@link GRID_MAX_CONTENT_AXIS_MINUTES_PX} stands.
+ */
+const GRID_MAX_CONTENT_AXIS_NOW_PX = 66;
+
+/**
  * Width band, in pixels, by which the column-to-list threshold is lowered once
  * column view is already showing.
  *
@@ -3610,13 +3650,54 @@ function dayColumnViewOverheadPx(
  */
 function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): number {
   const cadence = Number(resolveTimeGridOption(config, 'axis_label_minutes'));
-  const base = cadence % 60 === 0 ? GRID_MAX_CONTENT_AXIS_PX : GRID_MAX_CONTENT_AXIS_MINUTES_PX;
+  const labels = cadence % 60 === 0 ? GRID_MAX_CONTENT_AXIS_PX : GRID_MAX_CONTENT_AXIS_MINUTES_PX;
+  const base = resolveTimeGridOption(config, 'show_now_line')
+    ? Math.max(labels, GRID_MAX_CONTENT_AXIS_NOW_PX)
+    : labels;
+
+  return scaleAxisPx(config, view, base);
+}
+
+/**
+ * Scale an axis reservation measured at the shipped label size to the configured one: its text
+ * scales, its padding does not.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - Effective view, so a `time_grid:` block override is honored
+ * @param base - The reservation at {@link GRID_AXIS_BASE_FONT_PX}
+ * @returns Pixels
+ */
+function scaleAxisPx(config: Types.Config, view: Types.EffectiveView, base: number): number {
   const fontPx = parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
     GRID_AXIS_BASE_FONT_PX,
   );
 
   return (base - GRID_AXIS_PADDING_PX) * (fontPx / GRID_AXIS_BASE_FONT_PX) + GRID_AXIS_PADDING_PX;
+}
+
+/** A font size the reservation reads exactly: a pixel length. */
+const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * Whether Grid's axis has room for the now pill. A content-sized axis always does, since the pill
+ * sizes it; a pixel `axis_width` does when it is at least what a content-sized one reserves for
+ * the pill, at a pixel `time_font_size`. A narrower axis, or a font size only layout can resolve,
+ * would risk a clipped time, so it draws no pill and keeps its hour labels, and the faint line and
+ * today's line still mark the time.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns True when the pill is drawn
+ */
+export function axisHoldsNowPill(config: Types.Config): boolean {
+  const match = AXIS_WIDTH_PX.exec(String(resolveTimeGridOption(config, 'axis_width')).trim());
+  if (match === null) return true;
+  // A size only layout can resolve, such as `1.5rem`, cannot be measured against a pixel axis
+  // here, so the pill is left out rather than drawn clipped.
+  const font = String(resolveViewOption(config, 'time_font_size', 'grid'));
+  if (!PIXEL_FONT.test(font.trim())) return false;
+
+  return Number.parseFloat(match[1]) >= scaleAxisPx(config, 'grid', GRID_MAX_CONTENT_AXIS_NOW_PX);
 }
 
 // Resolved through `resolveViewOption` rather than by hand, so this cannot disagree with

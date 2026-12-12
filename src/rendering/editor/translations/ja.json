@@ -803,7 +803,7 @@
   "entity.year_field.helper": "カスタムパターンで年を検索する対象。組み込みのYEAR=マーカーは常に説明を読み取ります。",
   "entity.year_pattern.aliases": "誕生日, 生まれ年",
   "time_grid.min_day_width": "1日の最小幅",
-  "time_grid.min_day_width.helper": "デフォルトの100pxでは、幅383pxに3日分が収まります。",
+  "time_grid.min_day_width.helper": "デフォルトの100pxでは、幅401pxに3日分が収まります。",
   "time_grid.min_days_to_show": "最少日数",
   "time_grid.min_days_to_show.helper": "横に並べる最少の日数です。未設定時は1。",
   "time_grid.start_time": "表示開始時刻",

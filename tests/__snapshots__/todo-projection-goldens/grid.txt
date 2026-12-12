@@ -4,7 +4,7 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="grid-container" style="grid-template-columns:max-content repeat(7, minmax(0, 1fr));column-gap:1px;--calendar-card-grid-body-height:calc(48px * 15);--calendar-card-column-header-gap:8px;--calendar-card-grid-band-top-width:1px;--calendar-card-grid-band-bottom-width:2px;--calendar-card-grid-rule-width:1px;--calendar-card-grid-rule-color:color-mix(in srgb, var(--divider-color) 75%, transparent);--calendar-card-grid-slot-color:transparent;--calendar-card-grid-slot-pct:6.666666666666667%;--calendar-card-grid-hour-pct:6.666666666666667%;--calendar-card-grid-slot-offset:0%;--calendar-card-grid-hour-offset:0%;--calendar-card-grid-weekend:color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
+  <div class="grid-container" style="grid-template-columns:max-content repeat(7, minmax(0, 1fr));column-gap:1px;--calendar-card-grid-gap:1px;--calendar-card-grid-now-color:#d93025;--calendar-card-grid-body-height:calc(48px * 15);--calendar-card-column-header-gap:8px;--calendar-card-grid-band-top-width:1px;--calendar-card-grid-band-bottom-width:2px;--calendar-card-grid-rule-width:1px;--calendar-card-grid-rule-color:color-mix(in srgb, var(--divider-color) 75%, transparent);--calendar-card-grid-slot-color:transparent;--calendar-card-grid-slot-pct:6.666666666666667%;--calendar-card-grid-hour-pct:6.666666666666667%;--calendar-card-grid-slot-offset:0%;--calendar-card-grid-hour-offset:0%;--calendar-card-grid-weekend:color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
     #text "\n      "
     #comment "?lit$#$"
     #comment ""
@@ -446,7 +446,7 @@
     #text "\n      "
     #comment "?lit$#$"
     #text "\n    "
-    <div class="grid-axis" style="grid-column:1;grid-row:4;">
+    <div class="grid-axis grid-axis-pill" style="grid-column:1;grid-row:4;--calendar-card-grid-now-top:20%;">
       #text "\n      "
       <div class="grid-axis-sizer" aria-hidden="true">
         #text "\n        "
@@ -531,6 +531,11 @@
           #comment "?lit$#$"
           #text "22"
         #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="grid-now-pill-sample">
+          #comment "?lit$#$"
+          #text "22:58"
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
@@ -646,6 +651,13 @@
         #text "22"
         #text "\n          "
       #comment ""
+      #text "\n      "
+      #comment "?lit$#$"
+      <div class="grid-now-pill" aria-hidden="true">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "10:00"
+        #text "\n            "
       #text "\n    "
     #text "\n  "
     #text " "
@@ -658,6 +670,9 @@
     #text "\n    "
     <div class="grid-boundary grid-boundary-body-end" aria-hidden="true" style="grid-column:2 / -1;grid-row:4;align-self:end;--calendar-card-grid-rule-paint:color-mix(in srgb, var(--divider-color) 75%, transparent);">
     #text "\n  "
+    #text "\n      "
+    #comment "?lit$#$"
+    <div class="grid-now-rail" aria-hidden="true" style="--calendar-card-grid-now-top:20%;">
     #text "\n      "
     #comment "?lit$#$"
     #comment ""
@@ -1706,7 +1721,7 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="grid-container" style="--calendar-card-column-header-gap: 8px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-rule-width: 1px; --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); column-gap: 1px; grid-template-columns: max-content repeat(7, minmax(0, 1fr))">
+  <div class="grid-container" style="--calendar-card-column-header-gap: 8px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-grid-gap: 1px; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-now-color: #d93025; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-rule-width: 1px; --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent); column-gap: 1px; grid-template-columns: max-content repeat(7, minmax(0, 1fr))">
     #text "\n      "
     #comment "?lit$#$"
     #comment ""
@@ -2148,7 +2163,7 @@
     #text "\n      "
     #comment "?lit$#$"
     #text "\n    "
-    <div class="grid-axis" style="grid-column: 1; grid-row: 4">
+    <div class="grid-axis grid-axis-pill" style="--calendar-card-grid-now-top: 20%; grid-column: 1; grid-row: 4">
       #text "\n      "
       <div class="grid-axis-sizer" aria-hidden="true">
         #text "\n        "
@@ -2233,6 +2248,11 @@
           #comment "?lit$#$"
           #text "22"
         #comment ""
+        #text "\n        "
+        #comment "?lit$#$"
+        <span class="grid-now-pill-sample">
+          #comment "?lit$#$"
+          #text "22:58"
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
@@ -2348,6 +2368,13 @@
         #text "22"
         #text "\n          "
       #comment ""
+      #text "\n      "
+      #comment "?lit$#$"
+      <div class="grid-now-pill" aria-hidden="true">
+        #text "\n              "
+        #comment "?lit$#$"
+        #text "10:00"
+        #text "\n            "
       #text "\n    "
     #text "\n  "
     #text " "
@@ -2360,6 +2387,9 @@
     #text "\n    "
     <div class="grid-boundary grid-boundary-body-end" aria-hidden="true" style="--calendar-card-grid-rule-paint: color-mix(in srgb, var(--divider-color) 75%, transparent); align-self: end; grid-column: 2 / -1; grid-row: 4">
     #text "\n  "
+    #text "\n      "
+    #comment "?lit$#$"
+    <div class="grid-now-rail" aria-hidden="true" style="--calendar-card-grid-now-top: 20%">
     #text "\n      "
     #comment "?lit$#$"
     #comment ""

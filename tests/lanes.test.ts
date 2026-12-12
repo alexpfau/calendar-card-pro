@@ -346,22 +346,22 @@ describe('fitting a grid that draws lanes', () => {
   const people = [ANNA, BEN, 'calendar.clara', 'calendar.david'];
 
   it('needs each lane’s width in every day, and nothing more without lanes', () => {
-    // Three plain days at the default spacing, as the grid docs give it: 383px.
+    // Three plain days at the default spacing, as the grid docs give it: 401px.
     const plain = buildConfig({ view: 'grid', days_to_show: 7, entities: people });
-    expect(ViewConfig.computeColumnThresholdPxFor(plain, 3, 'grid')).toBe(383);
-    // Four lanes of 40px make a day 160px, wider than its own 100px: seven days at 1,207px.
+    expect(ViewConfig.computeColumnThresholdPxFor(plain, 3, 'grid')).toBe(401);
+    // Four lanes of 40px make a day 160px, wider than its own 100px: seven days at 1,225px.
     const lanes = buildConfig({ view: 'grid', days_to_show: 7, entities: people, lanes: true });
     expect(ViewConfig.laneFit(lanes, 'grid')).toEqual({ count: 4, width: 40 });
-    expect(ViewConfig.computeColumnThresholdPxFor(lanes, 7, 'grid')).toBe(1207);
+    expect(ViewConfig.computeColumnThresholdPxFor(lanes, 7, 'grid')).toBe(1225);
     // A card opening on it pays half the hysteresis band on top, 16px, as every fit does.
-    expect(ViewConfig.resolveColumnFit('grid', lanes, 1223, null)).toEqual({
+    expect(ViewConfig.resolveColumnFit('grid', lanes, 1241, null)).toEqual({
       view: 'grid',
       columns: 7,
     });
-    expect(ViewConfig.resolveColumnFit('grid', lanes, 1222, null).columns).toBe(6);
+    expect(ViewConfig.resolveColumnFit('grid', lanes, 1240, null).columns).toBe(6);
     // One already drawing seven keeps them down to the threshold less the half band.
     const seven = { view: 'grid' as const, columns: 7 };
-    expect(ViewConfig.resolveColumnFit('grid', lanes, 1191, seven).columns).toBe(7);
+    expect(ViewConfig.resolveColumnFit('grid', lanes, 1209, seven).columns).toBe(7);
   });
 
   it('reads the grid’s own `lanes` and `min_lane_width` over the card’s', () => {
@@ -380,7 +380,7 @@ describe('fitting a grid that draws lanes', () => {
     expect(ViewConfig.laneFit(off, 'grid')).toBeNull();
     // Two lanes of 40px are narrower than the day itself: the day's own width decides.
     const two = buildConfig({ view: 'grid', entities: [ANNA, BEN], lanes: true });
-    expect(ViewConfig.computeColumnThresholdPxFor(two, 3, 'grid')).toBe(383);
+    expect(ViewConfig.computeColumnThresholdPxFor(two, 3, 'grid')).toBe(401);
   });
 
   it('counts the lanes of the entries it is handed, so a hidden one takes no room', () => {

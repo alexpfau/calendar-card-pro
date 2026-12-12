@@ -3246,8 +3246,9 @@ export const cardStyles = css`
    * ink's, because an event whose text already takes its calendar's accent writes that
    * source inline, and would otherwise turn its "now" the calendar's color.
    *
-   * now_color chooses another color, and the grid's now line follows it. The reads keep
-   * the default as a fallback for a card that sets no custom properties at all. */
+   * now_color chooses another color, and the grid's now indicator follows a color the card sets
+   * (resolveGridNowColor); left at the default, Grid draws it red. The reads keep the default
+   * as a fallback for a card that sets no custom properties at all. */
   .event-now {
     --calendar-card-now-ink: color-mix(
       in srgb,
@@ -10250,30 +10251,56 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  /* Inside today's column only, so it says where today has got to rather than drawing
-     a line across days it makes no claim about.
+  /* ===== The now indicator =====
 
-     Beneath the blocks, like the hour rules, which is what this element is for: the line
-     where no block is, in the gaps between them and across the column's empty hours. No
-     z-index is what puts it there, not an oversight. It sits before .grid-day-plane in the
-     day body, and positioned boxes without one paint in document order, so every block
-     paints after it. That leaves it above the weekend tint and the hour rules, which are
-     not positioned, and below the vertical day rules at z-index 1, which only meet it at
-     the column's edges.
+     Four parts, all in one color, which the renderer writes as --calendar-card-grid-now-color
+     (resolveGridNowColor): time_grid's now_color, else the card's own, else red. List and Columns
+     keep the emerald, through --calendar-card-now-color.
+
+       .grid-now-pill   on the hour axis, the current time in white on the color, hiding the
+                        hour labels it covers (.grid-axis-pill .grid-axis-label, below)
+       .grid-now-rail   a faint line at the same height across every day of the window, and
+       .grid-axis-pill  its piece from the pill to the days, so the pill and today's line
+                        read as one line running through the week
+       .grid-now-line   today's own line, solid, from its dot to the column's end
+       .grid-now-dot    centered on today's leading day rule
+
+     Drawn only while the window holds today and the time is inside the band; elsewhere none of
+     it is. Every part is centered on the time: 2px lines one pixel up, the dot and pill half
+     their height up. */
+
+  /* Beneath the blocks, like the hour rules: no z-index, and before .grid-day-plane in the day
+     body, so every block paints after it. Above the weekend tint and the hour rules, which are
+     not positioned, and below the vertical day rules at z-index 1, which it meets at the
+     column's leading edge under the dot. It starts at the dot's center, half the gutter before
+     the column, and runs past the column's end across the gutter to the next day's rule, which
+     its cap then covers: the solid line is one stroke from the dot to the next day. The last day
+     has no rule after it, and the renderer sets --calendar-card-grid-now-end to 0px there, so it
+     ends at its own edge with no cap.
 
      Within the width of the event under way, that block draws the line itself, over its own
-     fill and under its own text: see .grid-event-now below. Beneath the blocks alone, a tint
-     dimmed the line and a raised block's backdrop hid it outright, so the very event under
-     way stood between the reader and the line.
-
-     Its color is now_color, the same property a running event's time reads in list and
-     column view, so the card has one color for "now" in every view. */
+     fill and under its own text: see .grid-event-now below. */
   .grid-now-line {
     position: absolute;
-    inset-inline: 0;
+    inset-inline: calc(-0.5 * var(--calendar-card-grid-gap, 0px))
+      calc(-1 * var(--calendar-card-grid-now-end, var(--calendar-card-grid-gap, 0px)));
     height: 2px;
-    background: var(--calendar-card-now-color, #34d399);
+    margin-top: -1px;
+    background: var(--calendar-card-grid-now-color, #d93025);
     pointer-events: none;
+  }
+
+  /* The cap over the next day's rule, which paints above the line at z-index 1. A pseudo-element
+     with a z-index of its own joins the day body's stacking context without making the line one,
+     so the line itself stays beneath the blocks. */
+  .grid-now-line::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--calendar-card-grid-now-end, var(--calendar-card-grid-gap, 0px));
+    background: inherit;
+    z-index: 2;
   }
 
   /* The now line again, inside the block that is under way, painted as that block's own
@@ -10304,43 +10331,187 @@ export const cardStyles = css`
      What this leaves: the hover and pressed washes are inset shadows, which paint over a
      background image, so they tint the line inside the block they wash. A translucent
      now_color reads stronger inside the block, where the copy lands on the original seen
-     through the fill. Forced colors and printing without backgrounds drop the copy, as they
-     drop the line itself. And .grid-now-line styles only the part between blocks, so the
-     line is restyled through now_color, not through that class. */
+     through the fill. Printing without backgrounds drops the copy, as it drops the line itself;
+     forced colors draw the line over the blocks instead (below). And .grid-now-line styles only the part between blocks, so the
+     line is restyled through its color, not through that class. The copy is centered on the
+     time, as the line is, hence the pixel up, and laid on a band of the card's own color a
+     pixel wider each side, so a red line still stands off a dark event's fill. */
   @supports (background-position: 0 calc(1cqh - clamp(0px, 1cqh, 100cqh))) {
     .grid-day-plane-now .grid-event-now {
-      background-image: linear-gradient(
-        var(--calendar-card-now-color, #34d399),
-        var(--calendar-card-now-color, #34d399)
+      --calendar-card-grid-now-in-block: calc(
+        var(--calendar-card-grid-now-y) - clamp(
+            0px,
+            calc(
+              var(--calendar-card-grid-block-top-cqh) + var(--calendar-card-grid-block-gap-above)
+            ),
+            calc(100cqh - min(var(--calendar-card-grid-block-floor), 100cqh))
+          )
       );
-      background-repeat: no-repeat;
-      background-size: 100% 2px;
-      background-position: 0
-        calc(
-          var(--calendar-card-grid-now-y) - clamp(
-              0px,
-              calc(
-                var(--calendar-card-grid-block-top-cqh) + var(--calendar-card-grid-block-gap-above)
-              ),
-              calc(100cqh - min(var(--calendar-card-grid-block-floor), 100cqh))
-            )
+      background-image:
+        linear-gradient(
+          var(--calendar-card-grid-now-color, #d93025),
+          var(--calendar-card-grid-now-color, #d93025)
+        ),
+        linear-gradient(
+          var(--calendar-card-background-color, var(--card-background-color)),
+          var(--calendar-card-background-color, var(--card-background-color))
         );
+      background-repeat: no-repeat;
+      background-size:
+        100% 2px,
+        100% 4px;
+      background-position:
+        0 calc(var(--calendar-card-grid-now-in-block) - 1px),
+        0 calc(var(--calendar-card-grid-now-in-block) - 2px);
     }
   }
 
-  /* The dot that marks which column the line belongs to. Its own element, after the plane
-     and at z-index 2, so it stays above the blocks and the day rules while the line itself
-     goes under them. The negative top margin centers it on the 2px line. */
+  /* The dot that marks which column the line belongs to, centered on the day's leading rule:
+     the gutter's middle, half the gutter before the column. Its own element, after the plane and
+     at z-index 2, so it stays above the blocks and the day rules while the line itself goes
+     under them. */
   .grid-now-dot {
     position: absolute;
-    inset-inline-start: -3px;
-    width: 8px;
-    height: 8px;
-    margin-top: -3px;
+    inset-inline-start: calc(-0.5 * var(--calendar-card-grid-gap, 0px) - 4.5px);
+    width: 9px;
+    height: 9px;
+    margin-top: -4.5px;
     border-radius: 50%;
-    background: var(--calendar-card-now-color, #34d399);
+    background: var(--calendar-card-grid-now-color, #d93025);
+    /* A hairline of the card's own color around it, so the dot stands off the day rule it sits
+       on and off an event's fill. */
+    box-shadow: 0 0 0 1px var(--calendar-card-background-color, var(--card-background-color));
     pointer-events: none;
     z-index: 2;
+  }
+
+  /* The faint line across every day, one element over all of them, the gutter before the first
+     included so it meets the axis's piece. Beneath the blocks and the day rules as today's line
+     is, so an event's fill covers it: it marks the hour, not the events. A tenth of the color,
+     the same on past and future days. */
+  .grid-now-rail {
+    grid-column: 2 / -1;
+    grid-row: 4;
+    position: relative;
+    margin-inline-start: calc(-1 * var(--calendar-card-grid-gap, 0px));
+    pointer-events: none;
+  }
+
+  .grid-now-rail::before,
+  .grid-axis-pill::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: var(--calendar-card-grid-now-top);
+    height: 2px;
+    margin-top: -1px;
+    background: var(--calendar-card-grid-now-color, #d93025);
+    opacity: 0.1;
+    pointer-events: none;
+  }
+
+  /* The axis's piece runs from the pill's trailing edge to the axis's, and nothing of it shows
+     before the pill: the pill is where the line begins. */
+  .grid-axis-pill::before {
+    inset-inline-start: auto;
+    width: ${GRID_AXIS_PADDING_END_PX - 1.5}px;
+  }
+
+  /* The time, an eighth larger than the hour labels and bold, in white on the color, as tall as a
+     label's line and a half, and fully rounded. Its trailing edge sits just past the labels', and
+     the axis is wide enough for it whatever the time (.grid-now-pill-sample). Kept inside the axis
+     at the band's ends, where it would otherwise be clipped. Tabular digits, so the pill holds one
+     width as the minutes change. */
+  .grid-now-pill,
+  .grid-axis-sizer .grid-now-pill-sample {
+    font-size: calc(var(--calendar-card-font-size-time) * 1.125);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.26em;
+    padding-inline: 0.45em;
+    white-space: nowrap;
+  }
+
+  .grid-axis-sizer .grid-now-pill-sample {
+    height: 0;
+  }
+
+  .grid-now-pill {
+    position: absolute;
+    inset-inline-end: ${GRID_AXIS_PADDING_END_PX - 1.5}px;
+    top: clamp(0px, calc(var(--calendar-card-grid-now-top) - 0.63em), calc(100% - 1.26em));
+    border-radius: 0.63em;
+    background: var(--calendar-card-grid-now-color, #d93025);
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* An hour label the pill covers is not drawn, as a label under a badge would be: it moves a
+     whole axis down, where the axis clips it. Measured in pixels from the label's center to the
+     pill's, both as placed, clamps included, so it holds at any hour height, under a fixed
+     height that compresses the hours and at any label cadence; the two meet once that distance
+     is under the pill's half height and a label's ink. In the label's own em: the pill is
+     1.125 x 1.26 = 1.4175 of them tall. max(d, -d) is the distance's size, which needs no abs().
+     The overlap is scaled by a hundred thousand, so the move is a step: a label overlapping by a
+     thousandth of a pixel already goes the whole axis. Scaled by a thousand, one a few hundredths
+     of a pixel inside the cutoff moved by only some of the axis, and stood beside the wrong hour. */
+  .grid-axis-pill .grid-axis-label {
+    --calendar-card-grid-label-at: clamp(
+      0px,
+      calc(var(--calendar-card-grid-axis-label-top) - 0.5em),
+      calc(100% - 1em)
+    );
+    --calendar-card-grid-label-off: calc(
+      var(--calendar-card-grid-label-at) +
+        0.5em - clamp(0.71em, var(--calendar-card-grid-now-top), calc(100% - 0.71em))
+    );
+    top: calc(
+      var(--calendar-card-grid-label-at) +
+        clamp(
+          0px,
+          calc(
+            (
+                1.11em - max(
+                    var(--calendar-card-grid-label-off),
+                    -1 * var(--calendar-card-grid-label-off)
+                  )
+              ) *
+              100000
+          ),
+          100%
+        )
+    );
+  }
+
+  /* Forced colors drop backgrounds, and every part is one. The pill and today's line and dot take
+     system colors instead: the pill as a highlight, the line and dot in the text color. The line
+     goes over the blocks there, since the copy a block under way draws of it is a gradient, which
+     forced colors drop, and an event's tile would otherwise hide it. The faint line is decoration,
+     and is left out. */
+  @media (forced-colors: active) {
+    .grid-now-pill,
+    .grid-now-line,
+    .grid-now-line::after,
+    .grid-now-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      box-shadow: none;
+    }
+
+    .grid-now-pill {
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .grid-now-line {
+      z-index: 2;
+    }
+
+    .grid-now-rail,
+    .grid-axis-pill::before {
+      display: none;
+    }
   }
 
   /* ===== MONTH VIEW STYLES ===== */

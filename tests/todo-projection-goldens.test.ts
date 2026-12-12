@@ -14,6 +14,11 @@
  * is a stop, not something to update. Never run `vitest -u` on this file, and never delete a
  * record to make it pass.
  *
+ * Grid's now indicator (backlog item 798) changes every grid record: the grid container's two new
+ * properties, the axis's class and the time's place on it, the pill and the sizer's pill-wide
+ * reading inside the axis, and the faint line before the day bodies. `grid-narrow` is measured at
+ * 420px rather than 400px, so it keeps the three days the wider axis would otherwise shed.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
@@ -271,7 +276,8 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: 'grid-narrow',
     config: { view: 'grid', days_to_show: 7 },
-    width: 400,
+    // Three days, as before the now pill widened the axis by 18px (backlog item 798).
+    width: 420,
     events: GRID_EVENTS,
   },
   {

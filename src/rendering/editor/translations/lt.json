@@ -796,7 +796,7 @@
   "entity.year_field.helper": "Kur ieško pasirinktinis šablonas. Integruotas žymeklis YEAR= visada skaito aprašymą.",
   "entity.year_pattern.aliases": "gimtadienis, gimimo metai",
   "time_grid.min_day_width": "Mažiausias dienos plotis",
-  "time_grid.min_day_width.helper": "Numatytasis 100px plotis leidžia 383px pločio kortelėje sutalpinti tris dienas.",
+  "time_grid.min_day_width.helper": "Numatytasis 100px plotis leidžia 401px pločio kortelėje sutalpinti tris dienas.",
   "time_grid.min_days_to_show": "Ne mažiau kaip",
   "time_grid.min_days_to_show.helper": "Mažiausias dienų skaičius greta; nenustačius – 1.",
   "time_grid.start_time": "Pirma valanda",

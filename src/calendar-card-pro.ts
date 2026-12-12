@@ -5628,11 +5628,20 @@ class CalendarCardPro extends LitElement {
       return;
     }
 
-    // Repaint once a minute, using the precise wall-clock position at each render.
-    // The interval need not align with a wall-clock minute to keep that cadence.
-    this._nowLineTimerId = window.setInterval(() => {
-      this._tickNowLine();
-    }, Constants.TIMING.NOW_LINE_INTERVAL);
+    // Repaint as each minute begins. The pill on the axis reads the time, so a repaint at some
+    // point in the minute would show the last minute for up to a minute more, where a line a
+    // pixel short of its place showed nothing anyone could read. Armed again from the clock each
+    // time rather than repeated, so a tab the browser throttled catches up at once rather than
+    // drifting, and skips the minutes it slept through.
+    const minute = Constants.TIMING.NOW_LINE_INTERVAL;
+    this._nowLineTimerId = window.setTimeout(
+      () => {
+        this._nowLineTimerId = null;
+        this._tickNowLine();
+        this._syncNowLineTimer();
+      },
+      minute - (Date.now() % minute),
+    );
 
     // Keep the key across stops so a hidden or disconnected card can detect that midnight
     // passed before the timer was reacquired. The midnight timer runs in a hidden tab, and
@@ -5651,7 +5660,7 @@ class CalendarCardPro extends LitElement {
 
   private _stopNowLineTimer(): void {
     if (this._nowLineTimerId !== null) {
-      clearInterval(this._nowLineTimerId);
+      clearTimeout(this._nowLineTimerId);
       this._nowLineTimerId = null;
     }
   }

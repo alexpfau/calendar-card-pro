@@ -228,23 +228,65 @@ describe('in grid view', () => {
 });
 
 describe('now_color', () => {
-  it('is the one color for "now", and the grid line reads it as well', () => {
+  it('is the one color for "now" in List and Columns, and Grid paints its own', () => {
     const config = buildConfig({ view: 'grid', now_color: 'rgb(1, 2, 3)' });
     expect(Styles.generateCustomPropertiesObject(config)['--calendar-card-now-color']).toBe(
       'rgb(1, 2, 3)',
     );
 
-    // The line and its dot paint that property, with the default now color as the fallback,
-    // and the grid writes no now color of its own over it.
-    for (const selector of ['.grid-now-line', '.grid-now-dot']) {
+    // Every part of Grid's indicator paints the color the grid writes on its container, with
+    // Grid's red as the fallback.
+    for (const selector of ['.grid-now-line', '.grid-now-dot', '.grid-now-pill']) {
       const body = Styles.cardStyles.cssText.match(
         new RegExp(`\\n\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`),
       )?.[1];
-      expect(body, selector).toContain('background: var(--calendar-card-now-color, #34d399);');
+      expect(body, selector).toContain('background: var(--calendar-card-grid-now-color, #d93025);');
     }
-    const grid = renderView('grid', { now_color: 'rgb(1, 2, 3)' });
-    expect(grid.querySelector('.grid-now-line')).not.toBeNull();
-    expect(grid.innerHTML).not.toContain('now-color');
+  });
+
+  describe("Grid's now color", () => {
+    const gridColor = (config: Partial<Types.Config>) => {
+      const grid = renderView('grid', config);
+      expect(grid.querySelector('.grid-now-line')).not.toBeNull();
+      return (grid.querySelector('.grid-container') as HTMLElement).style.getPropertyValue(
+        '--calendar-card-grid-now-color',
+      );
+    };
+
+    it("is red where the card sets no now_color, while List and Columns keep the card's", () => {
+      expect(ViewConfig.GRID_NOW_COLOR).toBe('#d93025');
+      expect(gridColor({})).toBe('#d93025');
+      expect(ViewConfig.resolveEffectiveConfig(buildConfig({}), 'list').now_color).toBe('#34d399');
+    });
+
+    it('is a now_color the card sets at the top level', () => {
+      expect(gridColor({ now_color: 'rgb(1, 2, 3)' })).toBe('rgb(1, 2, 3)');
+    });
+
+    it("is time_grid's now_color over the card's, the shipped emerald included", () => {
+      expect(
+        gridColor({ now_color: 'rgb(1, 2, 3)', time_grid: { now_color: 'rgb(4, 5, 6)' } }),
+      ).toBe('rgb(4, 5, 6)');
+      expect(gridColor({ time_grid: { now_color: '#34d399' } })).toBe('#34d399');
+    });
+
+    it("reads a cleared time_grid color as the card's, as the editor leaves one", () => {
+      for (const blank of ['', '  ', null]) {
+        expect(
+          gridColor({ now_color: 'rgb(1, 2, 3)', time_grid: { now_color: blank as never } }),
+        ).toBe('rgb(1, 2, 3)');
+        expect(gridColor({ time_grid: { now_color: blank as never } })).toBe('#d93025');
+      }
+    });
+
+    it('is not written where the now line is off', () => {
+      const grid = renderView('grid', { time_grid: { show_now_line: false } });
+      expect(
+        (grid.querySelector('.grid-container') as HTMLElement).style.getPropertyValue(
+          '--calendar-card-grid-now-color',
+        ),
+      ).toBe('');
+    });
   });
 
   it('can be set for grid view alone, in the time_grid block', () => {

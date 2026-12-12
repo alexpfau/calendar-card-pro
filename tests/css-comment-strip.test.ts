@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(318_000);
+    expect(saved).toBeLessThan(321_000);
+    // The notes on Grid's now indicator, its pill, faint line, today's line and dot and what forced
+    // colors draw of each, move it to 321,000 (backlog item 798). The reading went to 320,464,
+    // taken with stripComments after the last comment was written.
     // The note on a filter menu's row washing in its calendar's color moves it to 318,000 (backlog
     // item 756). The reading went to 317,103, taken with stripComments after the last comment was
     // written.

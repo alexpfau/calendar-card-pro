@@ -794,7 +794,7 @@
   "entity.year_field.helper": "Dove cerca il modello personalizzato. Il marcatore integrato YEAR= legge sempre la descrizione.",
   "entity.year_pattern.aliases": "compleanno, anno di nascita",
   "time_grid.min_day_width": "Larghezza minima giorno",
-  "time_grid.min_day_width.helper": "Con il valore predefinito, 100px, una scheda larga 383px mostra tre giorni.",
+  "time_grid.min_day_width.helper": "Con il valore predefinito, 100px, una scheda larga 401px mostra tre giorni.",
   "time_grid.min_days_to_show": "Almeno",
   "time_grid.min_days_to_show.helper": "Il numero minimo di giorni affiancati; 1 se non impostato.",
   "time_grid.start_time": "Prima ora",

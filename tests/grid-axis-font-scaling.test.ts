@@ -39,6 +39,10 @@ import { cardStyles } from '../src/rendering/styles';
  * value rather than a direction, since "it grew" is satisfied by both scalings.
  */
 
+/**
+ * The labels' reservation alone. The now pill, which `show_now_line` lays into the axis, is wider
+ * than any hourly label and scales the same way; it has a case of its own at the end.
+ */
 const build = (
   overrides: Partial<Types.TimeGridOverrides> = {},
   cardWide: Partial<Types.Config> = {},
@@ -46,7 +50,7 @@ const build = (
   const config = buildConfig();
   config.days_to_show = 7;
   Object.assign(config, cardWide);
-  config.time_grid = { ...overrides };
+  config.time_grid = { show_now_line: false, ...overrides };
   return config;
 };
 
@@ -127,6 +131,17 @@ describe('grid axis reservation scales with time_font_size', () => {
       resolveColumnFit('grid', build({}, { time_font_size }), 400, null).columns;
 
     expect(fitAt('20px')).toBeLessThan(fitAt('12px'));
+  });
+
+  it("scales the now pill's reservation the same way, which outweighs the hourly labels", () => {
+    // 66 at 12px, so 401 against the labels' 383; at 20px (66 - 12)·20/12 + 12 = 102, so 437,
+    // and below the hour the minute labels' 72 still win: 407 at 12px.
+    const pill = (overrides: Partial<Types.TimeGridOverrides>, time_font_size = '12px') =>
+      threshold(build({ show_now_line: true, ...overrides }, { time_font_size }));
+
+    expect(pill({})).toBe(401);
+    expect(pill({}, '20px')).toBe(437);
+    expect(pill({ axis_label_minutes: 30 })).toBe(407);
   });
 
   it('reads its padding from the stylesheet it is compensating for', () => {
