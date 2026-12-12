@@ -64,6 +64,8 @@
  * loads reads, once per connection, on every card (`withoutLiveSupport`).
  * Aligning visible Wide Month labels at the row's start changes only the card's stylesheet
  * fingerprint; these fixtures have no visible labels on Month bars.
+ * A filter menu's row washing in its calendar's or its list's color (backlog item 756) changes only
+ * the card's fingerprint; the search panel's results washing in theirs is in a sheet no record reads.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

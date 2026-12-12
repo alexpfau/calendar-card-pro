@@ -183,6 +183,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.legend-chip:active { background }',
       '.legend-chip:hover { background }',
       '.legend-menu-action { --calendar-card-accent-ink }',
+      '.legend-menu-row { --calendar-card-wash-hover }',
+      '.legend-menu-row { --calendar-card-wash-pressed }',
       '.loading-indicator .spinner { border }',
       '.month-bar-start-label.own-color { --calendar-card-title-ink }',
       '.month-container { --calendar-card-month-header-rule }',

@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(317_000);
+    expect(saved).toBeLessThan(318_000);
+    // The note on a filter menu's row washing in its calendar's color moves it to 318,000 (backlog
+    // item 756). The reading went to 317,103, taken with stripComments after the last comment was
+    // written.
     // The notes on washing everything in its own color move it to 317,000 (backlog item 732): the
     // washes' color and shares, their fade, what forced colors draw in their place, and the focus
     // ring's token. The reading went to 315,761, taken with stripComments after the last comment

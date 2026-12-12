@@ -40,6 +40,9 @@ todo_lists:
   lighter on a dark one. While you point at or press a circle, it and its row light up in the
   list's own color, and there it keeps at least 2:1: holding 3:1 would take a tint too faint to
   show the list's color. A color you set stays as written on the list's dot, name and lane.
+- A list's dot has a thin rim of its color mixed toward the text color, so a white dot shows on a
+  light theme and a black or navy one on a dark theme. A list in white, black or a gray is named in
+  a shade closer to the text color, so its name stays readable on a card of its own lightness.
 - A list can carry a [label](#showing-whose-list-it-is), such as a person's picture, in place of
   its dot, or [take its calendar's](#linking-a-list-to-a-calendar).
 - A to-do's time is written as the card writes an event's, wherever it shows: in the clock
@@ -655,6 +658,9 @@ view: todos
   title.
 - The four tiles fill the rail's width, two per row. The rows are equally tall, and opening the
   card full size does not change the tiles' line height.
+- The tile or list you are on is shaded in its own color, a tile in its icon's (Today blue,
+  Scheduled red, All blue-gray, Completed gray) and a list in the list's, with its name in bold. A
+  tile or list under the pointer takes a fainter shade of the same color.
 - Where the toolbar draws no view switcher, the card draws a small one of its own: the layout and
   **To-dos**, at the end of the title's line without a toolbar, or in the switcher's place with one.
 - On a narrow card the layouts fold into one button beside **To-dos**, and whichever of the two is

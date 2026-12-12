@@ -88,10 +88,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         var(--primary-color) 16%,
         var(--calendar-card-toolbar-fill, transparent)
       );
-      /* Where the view is, its tile or list chosen in the rail and the title menu: the primary
-         color at twice the wash a row takes under the pointer, over nothing, so a list's name in
-         its ink keeps 4.5:1 on it in a dark theme, where a gray under it lowered that. */
-      --todo-current: color-mix(in srgb, var(--primary-color) 16%, transparent);
       /* A chosen date or time on the add row's button, on the selected fill. */
       --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
       /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
@@ -166,7 +162,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-editor-shade: rgba(127, 127, 127, 0.12);
         --todo-cancel-ink: var(--secondary-text-color);
         --todo-selected: rgba(127, 127, 127, 0.16);
-        --todo-current: rgba(127, 127, 127, 0.16);
         --todo-chosen-ink: var(--primary-text-color);
       }
     }
@@ -232,6 +227,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
             calc(a * 2.2) calc(b * 2.2)
         );
       }
+      /* A list whose color has almost no hue, white or black or a gray, is named in less of it, so
+         its name still reads where the card is as light or as dark as the list (backlog item 756):
+         the color goes into the mix at an opacity that falls with its chroma, which the mix weighs
+         as a smaller share (27% for no hue at all), and the result is made opaque again. Any
+         color with a hue keeps its 45%. A white list's name on a light card was 4.46:1, a black
+         list's on a dark one 2.64:1. */
       .todo-list-heading,
       .todo-edit-done,
       .todo-clear,
@@ -240,10 +241,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
           from
             color-mix(
               in oklab,
-              var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--primary-color)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                45%,
               var(--primary-text-color)
             )
-            l calc(a * 2.2) calc(b * 2.2)
+            l calc(a * 2.2) calc(b * 2.2) / 1
         );
       }
     }
@@ -884,6 +889,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       block-size: 10px;
       border-radius: 50%;
       background: var(--calendar-card-todo-ring);
+    }
+
+    /* A dot keeps a rim of its own color mixed halfway to the text color, so a list as light or as
+       dark as what it stands on, White or Yellow on a light card, Navy or Black on a dark one, still
+       shows its dot (backlog item 756); on any other color the rim is a deeper shade of it. */
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-dot {
+        box-shadow: inset 0 0 0 1px
+          color-mix(in oklab, var(--calendar-card-todo-ring) 50%, var(--primary-text-color));
+      }
     }
 
     /* A list's label (todos-loader.ts, todoListLabel): before a to-do's title, as a calendar's
@@ -1748,6 +1763,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font: inherit;
       font-weight: 500;
       cursor: pointer;
+    }
+
+    /* Overdue's own "Show N more overdue" and "Show less" in the overdue ink, as the section's heading
+       above it, so its words and its wash say the same color (backlog item 756). */
+    .todo-overdue-toggle {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
     /* ===== All: the board (spec 7.5, backlog item 545) ===== */
@@ -2783,67 +2804,204 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       text-decoration-skip-ink: none;
     }
 
-    /* Where the view is in the rail and the title menu, its tile or its list: the primary color's
-       tint and a thin line in the chosen ink, so it reads on the rail's panel and on the menu's
-       surface alike, and the pointer's wash is never taken for it (backlog items 544, 559). */
-    .todo-tile.selected,
-    .todo-rail-row.selected {
-      background: var(--todo-current);
-      color: var(--primary-text-color);
-      box-shadow: inset 0 0 0 1px var(--todo-chosen-ink);
+    /* Where the view is, in the rail and the title menu: its tile or its list in an opaque tint of
+       its own color, its name and count in a bold ink of that color, and no line around it
+       (backlog item 756), the way today's tile marks today: a tile takes its icon's color (Today
+       the primary, Scheduled red, All blue-gray), a list its own. The color is first mixed with
+       the text color, as a hover's is, and the tint is laid over a 5% step of the text color, so
+       a list as light or as dark as the rail (White on a light card, Black or Navy on a dark one)
+       still steps off it. Completed is gray, so its tile steps further into the text color than a
+       resting tile, and its icon turns over. The pointer's wash never lands on it
+       (:not(.selected) below), and the overdue count keeps an amber ink that holds 4.5:1 on it.
+       Without color-mix() a gray stands in, and the bold name carries the rest. */
+    .todo-tile {
+      --todo-sel-color: var(--todo-disc, var(--primary-color));
     }
 
-    /* A list chosen in the To-dos view's rail takes its own color for the tint and the line, as its
-       hover and press already do, so the pointer, the press and the selection read as one color
-       instead of falling back to the card's accent on selecting (backlog item 754). The same three
-       tiers as the tokens above, mixed from the ring the row passes on; a list with no color falls
-       back to the primary, and where color-mix() is unknown the floors above stand. The list's
-       weight in the line is kept to a third so that a black or a white list still leaves it 3:1
-       against the rail. Measured against the rail in Chromium and WebKit, light and dark: the line
-       holds 5.9:1 or better on an amber list and a navy one, and 3.8:1 or better on a black one
-       and a white one. */
+    .todo-rail-row {
+      --todo-sel-color: var(--calendar-card-todo-ring, var(--primary-color));
+    }
+
+    .todo-tile.selected,
+    .todo-rail-row.selected {
+      --todo-sel-bg: rgba(127, 127, 127, 0.22);
+      --todo-sel-ink: var(--primary-text-color);
+      background: var(--todo-sel-bg);
+      color: var(--todo-sel-ink);
+    }
+
     @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-tile.selected,
       .todo-rail-row.selected {
-        --todo-current: color-mix(
+        --todo-sel-ground: color-mix(in srgb, var(--todo-sel-color) 64%, var(--primary-text-color));
+        --todo-sel-base: color-mix(
           in srgb,
-          var(--calendar-card-todo-ring, var(--primary-color)) 16%,
-          transparent
+          var(--primary-text-color) 5%,
+          var(--calendar-card-background-color, var(--card-background-color))
         );
-        --todo-chosen-ink: color-mix(
+        --todo-sel-bg: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--todo-sel-base));
+        --todo-sel-ink: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--primary-text-color));
+        --todo-sel-overdue: var(--todo-sel-ink);
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
           in srgb,
-          var(--calendar-card-todo-ring, var(--primary-color)) 25%,
-          var(--primary-text-color)
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
         );
+        --todo-sel-ink: var(--primary-text-color);
       }
     }
+
     @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-tile.selected,
       .todo-rail-row.selected {
-        --todo-chosen-ink: color-mix(
+        --todo-sel-bg: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base));
+        --todo-sel-ink: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color));
+        --todo-sel-overdue: var(--todo-sel-ink);
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
           in oklab,
-          var(--calendar-card-todo-ring, var(--primary-color)) 35%,
-          var(--primary-text-color)
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
         );
       }
     }
+
+    /* The chroma the mixes spend, put back as today's tile puts it back; All's blue-gray, which has
+       little to begin with, a little more. */
     @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
       (width: round(1px, 1px)) {
+      .todo-tile.selected,
       .todo-rail-row.selected {
-        --todo-chosen-ink: oklab(
+        --todo-sel-bg: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base)) l calc(a * 2)
+            calc(b * 2)
+        );
+        --todo-sel-ink: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        /* The overdue count in the warning color's hue at the ink's own lightness, which holds
+           4.5:1 on the tint, pushed a little further from the tint: the ink without its hue mixed
+           half and half in Oklab with the warning color held at a lightness of 0.5, both opaque,
+           then solved back for the ink's lightness and moved 0.05 away from the middle, the side
+           the ink already stands on, as a hue at one lightness can read a little darker or
+           lighter than a gray. Its hue is the warning color's, at nine tenths of half its chroma.
+           Mixed toward the text color instead, a light list's tint left it at 4.07:1 in a dark
+           theme. Where relative colors are unknown the count takes the ink itself (above). */
+        --todo-sel-overdue: oklab(
           from
             color-mix(
               in oklab,
-              var(--calendar-card-todo-ring, var(--primary-color)) 35%,
-              var(--primary-text-color)
+              oklab(from var(--todo-sel-ink) l 0 0 / 1),
+              oklab(from var(--warning-color, #ffa600) 0.5 a b / 1)
             )
-            l calc(a * 2.2) calc(b * 2.2)
+            calc((l * 2 - 0.5) + 0.05 * clamp(-1, (l * 2 - 1) * 1000, 1)) calc(a * 0.9)
+            calc(b * 0.9) / 1
+        );
+      }
+
+      .todo-tile.selected[data-at='all'] {
+        --todo-sel-bg: oklab(
+          from color-mix(in oklab, var(--todo-sel-ground) 35%, var(--todo-sel-base)) l calc(a * 2.3)
+            calc(b * 2.3)
+        );
+      }
+
+      .todo-tile.selected[data-at='completed'] {
+        --todo-sel-bg: color-mix(
+          in oklab,
+          var(--primary-text-color) 24%,
+          var(--calendar-card-background-color, var(--card-background-color))
         );
       }
     }
 
-    /* The keyboard's ring stands inside the selection's line rather than on it. */
+    .todo-tile.selected .todo-tile-name,
+    .todo-tile.selected .todo-tile-count {
+      color: var(--todo-sel-ink);
+      font-weight: 700;
+    }
+
+    /* A name and counts colored by the card's sidebar_list_name_color and
+       sidebar_secondary_color keep them when chosen, as they do at rest. */
+    .todo-rail-row.selected > .todo-list-name.todo-list-heading,
+    .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-sel-ink));
+      font-weight: 700;
+    }
+
+    .todo-rail-row.selected .todo-count,
+    .todo-rail-row.selected .todo-count-sep,
+    .todo-rail .todo-rail-row.selected .todo-count,
+    .todo-rail .todo-rail-row.selected .todo-count-sep {
+      color: var(--todo-sb-meta-color, var(--todo-sel-ink));
+      font-weight: 600;
+    }
+
+    /* The keyboard's ring on a chosen tile or list is two rings, black and white, one inside the
+       other: whatever the tint, and whatever shows through it where the card's background is
+       transparent, one of the two holds 4.5:1 or more on it, and the two hold 21:1 on each other.
+       The card's ring color, mixed from its accent, fell to 2.85:1 on a chosen Black list in a
+       light theme; the ink, on a theme whose text only just clears its card, to 2.72:1. Where the
+       tint's luminance can be read, the inner ring is the one that holds on it, the choice rounded
+       to black or white outright: right at the cutoff the clamp alone leaves a fraction, and two
+       grays. */
     .todo-tile.selected:focus-visible,
     .todo-rail-row.selected:focus-visible {
+      --todo-sel-ring: #000;
+      outline-color: var(--todo-sel-ring);
       outline-offset: -4px;
+      box-shadow: inset 0 0 0 2px #fff;
+    }
+
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected:focus-visible,
+      .todo-rail-row.selected:focus-visible {
+        --todo-sel-ring: color(
+          from var(--todo-sel-bg) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1))
+            round(clamp(0, (0.179 - y) * 100000, 1), 1)
+            calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1
+        );
+        box-shadow: inset 0 0 0 2px
+          color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1);
+      }
+    }
+
+    .todo-rail-row.selected .todo-badge,
+    .todo-rail .todo-rail-row.selected .todo-badge {
+      color: var(--calendar-card-todo-overdue, var(--todo-sel-overdue, var(--primary-text-color)));
+      font-weight: 600;
+    }
+
+    /* Completed's gray icon turns over, as a narrow Month's chosen day does, so a gray tile chosen
+       among gray tiles still says so. Today's overdue dot is ringed in the tile's own fill. */
+    .todo-tile.selected[data-at='completed'] .todo-tile-disc {
+      background: var(--primary-text-color);
+      color: var(--primary-background-color, #fff);
+    }
+
+    /* Black or white, whichever the text color is not, as Add's text is worked out from the
+       primary: the card's own background may be transparent, which would leave no icon. */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-tile.selected[data-at='completed'] .todo-tile-disc {
+        color: color(
+          from var(--primary-text-color) xyz-d65
+            calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1))
+            round(clamp(0, (0.179 - y) * 100000, 1), 1)
+            calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1
+        );
+      }
+    }
+
+    .todo-tile.selected .todo-tile-dot {
+      box-shadow: 0 0 0 2px var(--todo-sel-bg);
     }
 
     .todo-sb-segment:focus-visible {
@@ -4798,7 +4956,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    /* Its press washes it in the corners a day's "+N more" takes. */
+    /* Its hover and press wash it in the corners a day's "+N more" takes. */
     .todo-mark-overdue[role='button'] {
       border-radius: 4px;
       cursor: pointer;
@@ -5233,20 +5391,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* What is drawn in the overdue color answers in it (backlog item 756): the overdue entry on a
        date, a wide Month's "N overdue" line, Grid's overdue pill and mark, the date-row mark, the
-       sidebar's Overdue heading, and the add row's date while it is past. Each set the accent's
-       wash before, which over the entry's amber tint read as a muddy green. The overdue color is
-       the theme's to-do overdue color where it sets one, else its warning color, the source the
-       overdue ink is mixed from; the washes are the card's formula, so it answers as a list's
-       to-do does. A date's step over its picker is the same wash. Declared after the list's
-       color, which a wide Month's entry line and Grid's pill would otherwise take, at the same
-       specificity. */
+       sidebar's Overdue heading, the To-dos view's Overdue "Show N more" and "Show less", and the
+       add row's date while it is past. Each set the accent's wash before, which over the entry's
+       amber tint read as a muddy green. The overdue color is the theme's to-do overdue color where
+       it sets one, else its warning color, the source the overdue ink is mixed from; the washes
+       are the card's formula, so it answers as a list's to-do does. A date's step over its picker
+       is the same wash. Declared after the list's color, which a wide Month's entry line and
+       Grid's pill would otherwise take, at the same specificity. */
     .todo-entry,
     .todo-entry-line,
     .todo-grid-entry,
     .todo-grid-overdue,
     .todo-mark-overdue,
     .todo-picker.todo-overdue,
-    .todo-sb-head button.todo-route-overdue {
+    .todo-sb-head button.todo-route-overdue,
+    .todo-overdue-toggle {
       --calendar-card-state-color: var(--calendar-card-todo-overdue, var(--warning-color, #ffa600));
       --calendar-card-wash-hover: color-mix(
         in srgb,
@@ -5273,9 +5432,38 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-grid-overdue,
       .todo-mark-overdue,
       .todo-picker.todo-overdue,
-      .todo-sb-head button.todo-route-overdue {
+      .todo-sb-head button.todo-route-overdue,
+      .todo-overdue-toggle {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* A smart tile answers the pointer in its icon's color, as a list's row answers in its list's
+       (backlog item 756): Today the primary, Scheduled red, All blue-gray, Completed gray. The
+       toolbar's fills, the same shares stepped over the same gray, mixed from that color rather
+       than the card's accent, so a tile under the pointer is never taken for a chosen one in
+       another tile's color. */
+    .todo-tile {
+      --calendar-card-state-color: var(--todo-disc, var(--ha-ripple-hover-color));
+      --calendar-card-toolbar-fill-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-hover-share, 9%),
+        var(--calendar-card-toolbar-fill)
+      );
+      --calendar-card-toolbar-fill-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))
+          var(--calendar-card-wash-pressed-share, 18%),
+        var(--calendar-card-toolbar-fill)
+      );
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-tile {
+        --calendar-card-toolbar-fill-hover: rgba(128, 128, 128, 0.22);
+        --calendar-card-toolbar-fill-pressed: rgba(128, 128, 128, 0.29);
       }
     }
 
@@ -5316,7 +5504,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-pill:not([data-ring-hover]):hover,
       button.todo-grid-marker:not([data-ring-hover]):hover,
       button.todo-entry:hover,
-      button.todo-grid-overdue:hover {
+      button.todo-grid-overdue:hover,
+      .todo-mark-overdue[role='button']:hover {
         box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
       }
     }
@@ -5374,7 +5563,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A wide month's overdue mark answers a press as its entry does: the card takes the native
-       highlight away, which was all it drew. */
+       highlight away, which was all it drew. It answers a hover the same way (backlog item 756). */
     .todo-line[role='button']:not([data-ring-hover]):active,
     button.todo-grid-pill:not([data-ring-hover]):active,
     button.todo-grid-marker:not([data-ring-hover]):active,
@@ -5540,9 +5729,62 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row {
         outline: 1px solid CanvasText;
       }
+      /* A list's dot, whose fill the system's colors drop, in the system's text color. */
+      .todo-dot {
+        forced-color-adjust: none;
+        background: CanvasText;
+        box-shadow: none;
+      }
+      /* Where the view is: filled in the system's selection colors, as the system draws a chosen
+         item, with everything in it in the selection's text color (backlog item 756). Its tokens
+         are set here as specifically as the rules above set them, Completed's included, so every
+         rule that reads them reads the system's colors. */
       .todo-tile.selected,
+      .todo-tile.selected[data-at],
       .todo-rail-row.selected {
+        forced-color-adjust: none;
+        --todo-sel-bg: Highlight;
+        --todo-sel-ink: HighlightText;
+        --todo-sel-overdue: HighlightText;
+        background: Highlight;
+        color: HighlightText;
         outline: 2px solid Highlight;
+      }
+      .todo-tile.selected *,
+      .todo-rail-row.selected * {
+        color: HighlightText;
+      }
+      .todo-rail-row.selected .todo-badge,
+      .todo-rail .todo-rail-row.selected .todo-badge,
+      .todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading,
+      .todo-rail .todo-rail-row.selected .todo-count,
+      .todo-rail .todo-rail-row.selected .todo-count-sep {
+        color: HighlightText;
+      }
+      /* A list's icon label is colored inline (label_icon_color), which only an important rule
+         outranks; on the system's selection fill it must be the selection's text color. */
+      .todo-rail-row.selected .label-icon {
+        color: HighlightText !important;
+      }
+      .todo-tile.selected .todo-tile-disc,
+      .todo-tile.selected[data-at] .todo-tile-disc {
+        background: HighlightText;
+        color: Highlight;
+      }
+      .todo-tile.selected .todo-tile-disc * {
+        color: Highlight;
+      }
+      .todo-tile.selected .todo-tile-dot {
+        box-shadow: 0 0 0 1px HighlightText;
+      }
+      .todo-rail-row.selected .todo-dot {
+        background: HighlightText;
+      }
+      .todo-tile.selected:focus-visible,
+      .todo-rail-row.selected:focus-visible {
+        outline: 2px solid HighlightText;
+        outline-offset: -4px;
+        box-shadow: none;
       }
       /* The sidebar's shown mode keeps its underline, in the system's text color. */
       .todo-sb-segment[aria-pressed='true'] {
