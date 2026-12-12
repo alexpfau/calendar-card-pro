@@ -542,7 +542,9 @@ export function cardPrivateMembers(root = 'src', todos = false) {
  */
 function cardMemberPattern(todos) {
   const { names } = cardPrivateMembers('src', todos);
-  return new RegExp(`^(?:${names.map((name) => name.replace(/\$/g, '\\$')).join('|')})$`);
+  return new RegExp(
+    `^(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`,
+  );
 }
 
 /**
