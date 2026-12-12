@@ -2709,7 +2709,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
         '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
       ),
     ).toEqual([
-      '--todo-sel-ring: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1)',
+      '--todo-sel-ring: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) round(clamp(0, (0.179 - y) * 100000, 1), 1) calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1)',
       'box-shadow: inset 0 0 0 2px color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1)',
     ]);
     expect(
@@ -2718,7 +2718,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
         '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
       ),
     ).toEqual([
-      'color: color(from var(--primary-text-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1)',
+      'color: color(from var(--primary-text-color) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) round(clamp(0, (0.179 - y) * 100000, 1), 1) calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1)',
     ]);
     // The overdue count keeps an amber ink, the theme's overdue color first.
     expect(of('.todo-rail-row.selected .todo-badge')).toEqual([
