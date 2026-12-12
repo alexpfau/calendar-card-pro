@@ -1353,6 +1353,14 @@ vPLACEHOLDER` / `CURRENT: 'vPLACEHOLDER'` replacements.
    whose frames or steps the release changes is recaptured in a PR into `dev` before the release
    PR opens, and the PR body says which were recaptured and which are still current.
 
+   Then the landing surfaces, every release, whatever the diff touched: the README hero and its
+   docs `og` crop, the _Every Layout, One Card_ gallery with its switcher WebP and tour poster,
+   the README's _Features_ and _Requirements_, and the docs home. A stale still is recaptured, a
+   headline feature the gallery does not show gets a tile, and stale text is rewritten, in a PR
+   into `dev` before the release PR opens. Nothing else owns them: a feature PR leaves the README
+   alone, and step 2 rewrites only What's New, which is how v7.0.0 first shipped with a v6
+   landing page.
+
 4. Open a PR from `dev` into `main` and merge it. `main`'s ruleset requires an approving
    review that you cannot give yourself, so this needs `gh pr merge <n> --merge --admin`.
 
