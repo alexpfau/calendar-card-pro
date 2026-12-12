@@ -3380,7 +3380,7 @@ describe('Clear, at the end of a Completed heading', () => {
     }
   });
 
-  it('inks the confirming button as an error, past the button’s own color, and gives the count room', () => {
+  it('paints the confirming button as a red pill, past the button’s own color, and gives the count room', () => {
     const sheet = declarations(todoStyles(css).cssText);
     const at = (selector: string, property: string) =>
       sheet
@@ -3389,8 +3389,10 @@ describe('Clear, at the end of a Completed heading', () => {
             each.at.length === 0 && each.selectors.includes(selector) && each.property === property,
         )
         .map((each) => each.value);
-    // Two classes, so it outranks .todo-button's color: inherit wherever the sheet puts either.
-    expect(at('.todo-button.todo-danger', 'color')).toEqual(['var(--todo-error-ink)']);
+    // A solid red pill with white text (backlog item 758), on two classes, so it outranks
+    // .todo-button's color: inherit wherever the sheet puts either.
+    expect(at('.todo-button.todo-danger', 'color')).toEqual(['#fff']);
+    expect(at('.todo-button.todo-danger', 'background')).toEqual(['#c62828']);
     // The pill is inset 4px: 8px before the chevron, 12px after the count.
     expect(at('.todo-fold', 'padding-inline').pop()).toBe('12px 16px');
     expect(at('.todo-fold::before', 'inset-inline').pop()).toBe('4px');

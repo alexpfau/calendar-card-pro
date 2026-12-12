@@ -66,6 +66,8 @@
  * fingerprint; these fixtures have no visible labels on Month bars.
  * A filter menu's row washing in its calendar's or its list's color (backlog item 756) changes only
  * the card's fingerprint; the search panel's results washing in theirs is in a sheet no record reads.
+ * The solid red pill on the event popover's Delete question (backlog item 758) changes only the
+ * event popover's fingerprint, in `event-popover-open`.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

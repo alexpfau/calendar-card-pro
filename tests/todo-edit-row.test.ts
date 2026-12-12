@@ -577,6 +577,106 @@ describe('the inline editor’s look (backlog item 755)', () => {
   });
 });
 
+describe('an open row answers in its list’s color (backlog item 758)', () => {
+  const all = () => declarations(todoStyles(css).cssText);
+  const RING = 'var(--calendar-card-todo-ring, var(--primary-color))';
+  const find = (selector: string, property: string, at?: (rules: readonly string[]) => boolean) =>
+    all().filter(
+      (decl) =>
+        decl.selectors.includes(selector) &&
+        decl.property === property &&
+        (at ? at(decl.at) : true),
+    );
+  const supports = (needle: string) => (rules: readonly string[]) =>
+    rules.some((rule) => rule.includes(needle));
+  const FREE = '.todo-edit-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue)';
+  const SET = '.todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue)';
+
+  it('sets its ⓘ’s wash from the list color, in the group a closed row is in', () => {
+    const state = all().find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.property === '--calendar-card-state-color' &&
+        decl.selectors.includes('.todo-row'),
+    );
+    expect(state?.selectors).toContain('.todo-edit-row');
+    expect(state?.value).toBe('var(--calendar-card-todo-ring, var(--ha-ripple-hover-color))');
+    const plain = all().find(
+      (decl) =>
+        decl.at.some((rule) => rule.startsWith('@supports not')) &&
+        decl.property === '--calendar-card-wash-hover' &&
+        decl.selectors.includes('.todo-row'),
+    );
+    expect(plain?.selectors).toContain('.todo-edit-row');
+  });
+
+  it('steps its date and time buttons over the toolbar fill by that wash', () => {
+    for (const [property, wash] of [
+      ['--calendar-card-toolbar-step-hover', 'var(--calendar-card-wash-hover)'],
+      ['--calendar-card-toolbar-step-pressed', 'var(--calendar-card-wash-pressed)'],
+    ]) {
+      const own = find('.todo-edit-row .todo-picker', property);
+      expect(
+        own.map((decl) => decl.value),
+        property,
+      ).toEqual([wash]);
+      // Before the overdue group's own step at the same specificity, so a past date keeps its color.
+      const overdue = find('.todo-picker.todo-overdue', property);
+      expect(overdue.length, property).toBe(1);
+      expect(own[0].index, property).toBeLessThan(overdue[0].index);
+    }
+  });
+
+  it('tints a button with nothing chosen at 14% and a chosen one at 16%, never an error or a past date', () => {
+    const tight = (value: string) => value.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    const mix = (share: number) =>
+      `color-mix(in srgb, ${RING} ${share}%, var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12)))`;
+    const free = find(FREE, 'background-color', supports('color-mix(in srgb'));
+    expect(free.map((decl) => tight(decl.value))).toEqual([mix(14)]);
+    const set = find(SET, '--todo-selected', supports('color-mix(in srgb'));
+    expect(set.map((decl) => tight(decl.value))).toEqual([mix(16)]);
+  });
+
+  it('inks a chosen button from the color’s hue, and rings an open menu in the color', () => {
+    const ink = find(SET, '--todo-chosen-ink');
+    expect(ink.length).toBe(2);
+    for (const decl of ink) expect(decl.value).toContain(RING);
+    const ring = find(
+      '.todo-edit-row .todo-picker[aria-expanded="true"]'.replace(/"/g, "'"),
+      'box-shadow',
+    );
+    expect(ring.map((decl) => decl.value)).toEqual([`inset 0 0 0 1.5px ${RING}`]);
+  });
+});
+
+describe('Remove completed in a red pill (backlog item 758)', () => {
+  const all = () => declarations(todoStyles(css).cssText);
+  const rule = (selector: string, property: string) =>
+    all()
+      .filter((decl) => decl.selectors.includes(selector) && decl.property === property)
+      .map((decl) => decl.value);
+
+  it('is white on #c62828, 5.62:1, whatever the theme’s error color is', () => {
+    expect(rule('.todo-button.todo-danger', 'background')).toEqual(['#c62828']);
+    expect(rule('.todo-button.todo-danger', 'color')).toEqual(['#fff']);
+    // Darker under the pointer and a press: a lighter step would fall under 4.5:1 with white.
+    expect(rule('.todo-button.todo-danger:not([disabled]):hover', 'background')).toEqual([
+      '#b22424',
+    ]);
+    expect(rule('.todo-button.todo-danger:not([disabled]):active', 'background')).toEqual([
+      '#9e2020',
+    ]);
+    const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const lum = (hex: string) =>
+      [1, 3, 5]
+        .map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    for (const background of ['#c62828', '#b22424', '#9e2020']) {
+      expect(1.05 / (lum(background) + 0.05), background).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe('Cancel in words (backlog item 757)', () => {
   // Worked out from the stylesheet's own mixes, over Home Assistant's default themes: Cancel's ink
   // on the open row's shade and on the Clear question's tint, each over the card.

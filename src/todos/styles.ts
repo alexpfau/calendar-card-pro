@@ -2437,10 +2437,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline: 4px;
     }
 
-    /* The confirming button, in the error ink: two classes, so .todo-button's color: inherit,
-       later in the sheet, does not take it back. */
+    /* The confirming button is a solid red pill with white text, as the popovers' Delete: the
+       theme's error color reaches only 4.3:1 with white, so the red is fixed, #c62828 at 5.62:1
+       (backlog item 758). Two classes, so .todo-button's color: inherit, later in the sheet, does
+       not take it back. */
     .todo-button.todo-danger {
-      color: var(--todo-error-ink);
+      background: #c62828;
+      color: #fff;
     }
 
     /* The question's Cancel is the add row's, its words alone (backlog item 757), with no fill
@@ -5340,13 +5343,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* A to-do answers in its list's color, as an event does in its calendar's (OWN-COLOR WASHES in
        the card's stylesheet, backlog item 732): a row, a Month line, a Grid pill or marker and a
-       list's row in the rail, and a list heading's title and + (backlog item 754), set the color and the
-       washes from it, at the card's shares. Where no
+       list's row in the rail, an open edit row (so its ⓘ and its pills answer as a closed row's
+       does, backlog item 758), and a list heading's title and + (backlog item 754), set the
+       color and the washes from it, at the card's shares. Where no
        list's color is set (a List date's entry of several lists), the card's accent. Outside the
        card, where neither is set, every rule falls back to what it read before. A narrow card's
        title menu names the list its pane shows, in the list's ink, and passes on its color the
        same way; on Today, Scheduled, All or Completed it passes none, so the accent (item 756). */
     .todo-row,
+    .todo-edit-row,
     .todo-line,
     .todo-grid-pill,
     .todo-grid-marker,
@@ -5375,6 +5380,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports not (color: color-mix(in srgb, red, blue)) {
       .todo-row,
+      .todo-edit-row,
       .todo-line,
       .todo-grid-pill,
       .todo-grid-marker,
@@ -5386,6 +5392,70 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-title-menu {
         --calendar-card-wash-hover: rgba(128, 128, 128, 0.08);
         --calendar-card-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* An open edit row's date and time buttons answer in the row's list color (backlog item 758),
+       as its ⓘ and a closed row do. Their step over the toolbar fill is the row's wash, and a
+       button with nothing chosen is the fill with a seventh of the color over it, a chosen one
+       the selected fill at the same share and its text the color's hue at the chosen ink's
+       strength, which holds 4.5:1 on that tint in light and dark for every list color tried. An
+       open menu's ring is the list's color too. Declared before the overdue group, so a past
+       date keeps its own color, and the error and overdue buttons are left out of the tint. Where
+       the browser cannot mix a color the buttons keep the toolbar's own fills. */
+    .todo-edit-row .todo-picker {
+      --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
+      --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-edit-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue) {
+        background-color: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 14%,
+          var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12))
+        );
+      }
+
+      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-selected: color-mix(
+          in srgb,
+          var(--calendar-card-todo-ring, var(--primary-color)) 16%,
+          var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12))
+        );
+      }
+
+      .todo-edit-row .todo-picker[aria-expanded='true'] {
+        box-shadow: inset 0 0 0 1.5px var(--calendar-card-todo-ring, var(--primary-color));
+      }
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-chosen-ink: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--primary-color)) 30%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+        --todo-chosen-ink: oklab(
+          from
+            color-mix(
+              in oklab,
+              oklch(
+                  from var(--calendar-card-todo-ring, var(--primary-color)) l c h /
+                    calc(alpha * clamp(0.45, c * 20, 1))
+                )
+                30%,
+              var(--primary-text-color)
+            )
+            l calc(a * 2.2) calc(b * 2.2) / 1
+        );
       }
     }
 
@@ -5538,28 +5608,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background-color: var(--todo-row-wash-pressed);
     }
 
-    /* The confirming button is in the error ink, and answers in it, as a control in a color of its
-       own does: the same steps over its gray, in its ink rather than the accent. */
+    /* The confirming button answers the pointer and a press with black laid over its red, so the
+       white words keep their contrast, which only grows: 6.6:1 under the pointer, 7.8:1 pressed. */
     @media (hover: hover) {
       .todo-button.todo-danger:not([disabled]):hover {
-        background: color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill));
+        background: #b22424;
       }
     }
 
     .todo-button.todo-danger:not([disabled]):active {
-      background: color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill));
-    }
-
-    @supports not (color: color-mix(in srgb, red, blue)) {
-      @media (hover: hover) {
-        .todo-button.todo-danger:not([disabled]):hover {
-          background: var(--calendar-card-toolbar-fill-hover);
-        }
-      }
-
-      .todo-button.todo-danger:not([disabled]):active {
-        background: var(--calendar-card-toolbar-fill-pressed);
-      }
+      background: #9e2020;
     }
 
     /* A wide month's overdue mark answers a press as its entry does: the card takes the native
