@@ -577,6 +577,84 @@ describe('the inline editor’s look (backlog item 755)', () => {
   });
 });
 
+describe('Cancel in words (backlog item 757)', () => {
+  // Worked out from the stylesheet's own mixes, over Home Assistant's default themes: Cancel's ink
+  // on the open row's shade and on the Clear question's tint, each over the card.
+  const all = () => declarations(todoStyles(css).cssText);
+  const base = (property: string) =>
+    all().find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-surface') &&
+        decl.property === property,
+    )?.value;
+  const hex = (value: string) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = (rgb: number[]) =>
+    rgb.reduce((sum, c, i) => sum + lin(c / 255) * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: number[], b: number[]) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const mix = (a: number[], share: number, b: number[]) =>
+    a.map((c, i) => c * share + b[i] * (1 - share));
+  const THEMES = {
+    light: { secondary: '#727272', text: '#212121', card: '#ffffff' },
+    dark: { secondary: '#9b9b9b', text: '#e1e1e1', card: '#1c1c1c' },
+  };
+
+  it('draws the add row’s Cancel and the Clear question’s Cancel in one ink, words alone', () => {
+    const color = (selector: string) =>
+      all().filter((decl) => decl.selectors.includes(selector) && decl.property === 'color');
+    expect(color('.todo-add-cancel').map((decl) => decl.value)).toEqual(['var(--todo-cancel-ink)']);
+    const confirm = all().filter((decl) =>
+      decl.selectors.includes('.todo-button.todo-confirm-cancel'),
+    );
+    expect(confirm.map((decl) => `${decl.property}: ${decl.value}`)).toEqual([
+      'background: transparent',
+      'margin-inline-start: -12px',
+      'color: var(--todo-cancel-ink)',
+    ]);
+    // No fill under the pointer or a press, which a filled button's state rules would give it, so
+    // its dimmer words keep their contrast; the add row's Cancel has none to begin with.
+    const states = all().filter(
+      (decl) =>
+        decl.property.startsWith('background') &&
+        decl.selectors.some((selector) =>
+          /todo-(?:confirm|add)-cancel.*:(?:hover|active)/.test(selector),
+        ),
+    );
+    expect(states.map((decl) => decl.value)).toEqual(['transparent']);
+    expect(states[0].selectors).toEqual([
+      '.todo-button.todo-confirm-cancel',
+      '.todo-button.todo-confirm-cancel:not([disabled]):hover',
+      '.todo-button.todo-confirm-cancel:not([disabled]):active',
+    ]);
+  });
+
+  it('reads at 4.5:1 on the shade and the tint, where the secondary ink alone read 4.3:1', () => {
+    const ink =
+      /^color-mix\(\s*in srgb, var\(--secondary-text-color\) (\d+)%, var\(--primary-text-color\)\s*\)$/.exec(
+        base('--todo-cancel-ink') ?? '',
+      );
+    const shade = /^color-mix\(\s*in srgb, var\(--primary-text-color\) (\d+)%, transparent\s*\)$/;
+    const editor = shade.exec(base('--todo-editor-shade') ?? '');
+    const tint = shade.exec(base('--todo-tint') ?? '');
+    expect([ink, editor, tint].every(Boolean)).toBe(true);
+    for (const theme of Object.values(THEMES)) {
+      const [secondary, text, card] = [theme.secondary, theme.text, theme.card].map(hex);
+      const cancel = mix(secondary, Number(ink![1]) / 100, text);
+      for (const ground of [editor, tint].map((found) =>
+        mix(text, Number(found![1]) / 100, card),
+      )) {
+        expect(ratio(cancel, ground)).toBeGreaterThanOrEqual(4.5);
+        // Still a step back from the text, so it reads as the quieter choice.
+        expect(ratio(cancel, ground)).toBeLessThan(ratio(text, ground));
+      }
+    }
+  });
+});
+
 describe('Done, on a touch screen’s open row', () => {
   it('is Clear’s word, drawn by Clear’s own rules: font, size, weight, ink and pill', () => {
     const all = declarations(todoStyles(css).cssText);
