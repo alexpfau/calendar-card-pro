@@ -2694,17 +2694,23 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
       'color: var(--todo-sb-meta-color, var(--todo-sel-ink))',
       'font-weight: 600',
     ]);
+    // The keyboard's ring is black and white, one inside the other, so one of the two holds on
+    // any tint and whatever shows through it; where the tint's luminance can be read, the inner
+    // one is the one that holds.
     expect(of('.todo-rail-row.selected:focus-visible')).toEqual([
-      'outline-color: var(--todo-sel-ink)',
+      '--todo-sel-ring: #000',
+      'outline-color: var(--todo-sel-ring)',
+      'outline-offset: -4px',
+      'box-shadow: inset 0 0 0 2px #fff',
     ]);
-    // Where the tint's luminance can be read, the ring is black or white, whichever holds on it.
     expect(
       of(
         '.todo-rail-row.selected:focus-visible',
         '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
       ),
     ).toEqual([
-      'outline-color: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1)',
+      '--todo-sel-ring: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1)) clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1)',
+      'box-shadow: inset 0 0 0 2px color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1)',
     ]);
     expect(
       of(
@@ -2772,6 +2778,7 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     expect(forced('.todo-rail-row.selected:focus-visible')).toEqual([
       'outline: 2px solid HighlightText',
       'outline-offset: -4px',
+      'box-shadow: none',
     ]);
   });
 

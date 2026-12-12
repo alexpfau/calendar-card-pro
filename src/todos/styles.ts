@@ -2920,24 +2920,30 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-weight: 600;
     }
 
-    /* The keyboard's ring on a chosen tile or list is in its ink, which holds 4.5:1 on its tint, so
-       the ring keeps 3:1 there whatever the list's color; the card's ring color, mixed from its
-       accent, fell to 2.85:1 on a chosen Black list in a light theme. */
+    /* The keyboard's ring on a chosen tile or list is two rings, black and white, one inside the
+       other: whatever the tint, and whatever shows through it where the card's background is
+       transparent, one of the two holds 4.5:1 or more on it, and the two hold 21:1 on each other.
+       The card's ring color, mixed from its accent, fell to 2.85:1 on a chosen Black list in a
+       light theme; the ink, on a theme whose text only just clears its card, to 2.72:1. Where the
+       tint's luminance can be read, the inner ring is the one that holds on it. */
     .todo-tile.selected:focus-visible,
     .todo-rail-row.selected:focus-visible {
-      outline-color: var(--todo-sel-ink);
+      --todo-sel-ring: #000;
+      outline-color: var(--todo-sel-ring);
+      outline-offset: -4px;
+      box-shadow: inset 0 0 0 2px #fff;
     }
 
-    /* Where the tint's luminance can be read, the ring is black or white, whichever holds more on
-       it, which is 4.5:1 or more on any tint, whatever the theme's text color. */
     @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
       (width: round(1px, 1px)) {
       .todo-tile.selected:focus-visible,
       .todo-rail-row.selected:focus-visible {
-        outline-color: color(
+        --todo-sel-ring: color(
           from var(--todo-sel-bg) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
             clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1)) / 1
         );
+        box-shadow: inset 0 0 0 2px
+          color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1);
       }
     }
 
@@ -5750,6 +5756,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-rail-row.selected:focus-visible {
         outline: 2px solid HighlightText;
         outline-offset: -4px;
+        box-shadow: none;
       }
       /* The sidebar's shown mode keeps its underline, in the system's text color. */
       .todo-sb-segment[aria-pressed='true'] {
