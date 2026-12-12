@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { computeColumnThresholdPx } from './helpers/view-oracle';
+import { withoutComments } from './helpers/without-comments';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
@@ -217,7 +218,7 @@ describe('layout trial in the paired editor preview', () => {
     preview.editMode = true;
     preview.setLayoutPreviewSwitching(true);
     const markup = (card: CardUnderTest) =>
-      card.shadowRoot!.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><');
+      withoutComments(card.shadowRoot!).innerHTML.replace(/>\s+</g, '><');
     for (const card of [dashboard, preview]) {
       await card.updateEvents();
       await measure(card, width);

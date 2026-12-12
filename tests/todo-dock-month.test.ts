@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
+import { withoutComments } from './helpers/without-comments';
 import { settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
@@ -247,7 +248,7 @@ describe('Month beside the sidebar (backlog item 607)', () => {
       const sidebar = root.querySelector('.todo-sidebar > .todo-surface');
       sidebar?.removeAttribute('inert');
       sidebar?.classList.remove('swipe-modes');
-      return root.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/>\s+</g, '><');
+      return withoutComments(root).innerHTML.replace(/>\s+</g, '><');
     };
     for (const [view, docked] of [
       ['column', false],
