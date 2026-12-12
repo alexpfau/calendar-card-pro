@@ -7,6 +7,13 @@
  * `calendar-writes.ts` for why.
  */
 
+import {
+  addDaysKeepingTime,
+  getCalendarDayDiff,
+  getLocalDateKey,
+  startOfDay,
+} from '../utils/dates';
+
 //-----------------------------------------------------------------------------
 // TYPES
 //-----------------------------------------------------------------------------
@@ -35,6 +42,25 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 //-----------------------------------------------------------------------------
 
 /**
+ * A local time built from its parts, so a time a clock change skips lands on the first one that
+ * exists. `new Date(year, …)` reads a year from 0 to 99 as one in the 1900s, and a date field
+ * passes through such years while one is typed, 0002, 0020 and 0202 on the way to 2027: read as
+ * 1902, the field was given 1902 back under the cursor and the year typed was lost.
+ *
+ * @param year - The full year
+ * @param month - The month, from 0
+ * @param day - The day of the month
+ * @param hours - The hour
+ * @param minutes - The minute
+ * @returns The local time
+ */
+function localTime(year: number, month: number, day: number, hours = 0, minutes = 0): Date {
+  const at = new Date(year, month, day, hours, minutes);
+  if (year < 100) at.setFullYear(year);
+  return at;
+}
+
+/**
  * Local midnight of a `YYYY-MM-DD` date. Never `new Date('YYYY-MM-DD')`, which reads it as UTC
  * and lands on the previous day west of Greenwich.
  *
@@ -44,22 +70,8 @@ const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 export function parseDate(value: string): Date | undefined {
   const match = DATE_ONLY.exec(value);
   if (!match) return undefined;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const date = localTime(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/**
- * The same local date shifted by whole days, as calendar days rather than 24-hour spans, so a
- * day with a clock change counts once.
- *
- * @param date - A date
- * @param days - Days to add, negative to go back
- * @returns The shifted copy
- */
-export function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
 }
 
 /**
@@ -75,7 +87,7 @@ export function timesFromEntry(dtstart: string, dtend: string): EventTimes | und
     const start = parseDate(dtstart);
     const after = parseDate(dtend);
     if (!start) return undefined;
-    const last = after ? addDays(after, -1) : start;
+    const last = after ? addDaysKeepingTime(after, -1) : start;
     return { allDay, start, end: last < start ? start : last };
   }
 
@@ -91,17 +103,6 @@ export function timesFromEntry(dtstart: string, dtend: string): EventTimes | und
 //-----------------------------------------------------------------------------
 
 /**
- * `YYYY-MM-DD` for a date's local calendar day.
- *
- * @param date - A date
- * @returns The local date, as a date input and Home Assistant both take it
- */
-export function dateValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/**
  * `HH:mm` for a date's local time of day, as a time input takes it.
  *
  * @param date - A date
@@ -113,6 +114,18 @@ export function timeValue(date: Date): string {
 }
 
 /**
+ * `YYYY-MM-DD` for a date's local day, as a date input takes it: the year in four digits, since a
+ * field given `202-12-01` while 0202 is typed on the way to 2027 rejects it and empties.
+ *
+ * @param date - A date
+ * @returns The local day
+ */
+export function dateValue(date: Date): string {
+  const pad = (value: number, size = 2) => String(value).padStart(size, '0');
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
  * The span as Home Assistant's write commands take it: two dates for an all-day event, the
  * end the day after the last day, or two UTC date-times, to the second.
  *
@@ -121,7 +134,10 @@ export function timeValue(date: Date): string {
  */
 export function writeTimes(times: EventTimes): { dtstart: string; dtend: string } {
   if (times.allDay) {
-    return { dtstart: dateValue(times.start), dtend: dateValue(addDays(times.end, 1)) };
+    return {
+      dtstart: getLocalDateKey(times.start),
+      dtend: getLocalDateKey(addDaysKeepingTime(times.end, 1)),
+    };
   }
   const utc = (date: Date) => `${date.toISOString().slice(0, 19)}Z`;
   return { dtstart: utc(times.start), dtend: utc(times.end) };
@@ -130,22 +146,6 @@ export function writeTimes(times: EventTimes): { dtstart: string; dtend: string 
 //-----------------------------------------------------------------------------
 // EDITING
 //-----------------------------------------------------------------------------
-
-/**
- * How many local calendar days lie between two dates, counted by their days alone, so a change
- * of offset between them does not count.
- *
- * @param from - The earlier date
- * @param to - The later date
- * @returns The days from one to the other, negative when `to` is earlier
- */
-export function dayDifference(from: Date, to: Date): number {
-  return Math.round(
-    (Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) -
-      Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) /
-      86400000,
-  );
-}
 
 /**
  * A date with its local calendar day replaced, keeping its time of day.
@@ -157,7 +157,7 @@ export function dayDifference(from: Date, to: Date): number {
 export function withDate(date: Date, value: string): Date | undefined {
   const day = parseDate(value);
   if (!day) return undefined;
-  return new Date(
+  return localTime(
     day.getFullYear(),
     day.getMonth(),
     day.getDate(),
@@ -181,7 +181,7 @@ export function withTime(date: Date, value: string): Date | undefined {
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
   if (hours > 23 || minutes > 59) return undefined;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
+  return localTime(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes);
 }
 
 /**
@@ -190,17 +190,34 @@ export function withTime(date: Date, value: string): Date | undefined {
  *
  * @param times - The span
  * @param start - The new start
+ * @param edit - A date edit keeps the wall-clock span; a time edit keeps the elapsed span
  * @returns The moved span
  */
-export function moveStart(times: EventTimes, start: Date): EventTimes {
+export function moveStart(times: EventTimes, start: Date, edit?: 'date'): EventTimes {
   if (times.allDay) {
-    return { allDay: true, start, end: addDays(start, dayDifference(times.start, times.end)) };
+    return {
+      allDay: true,
+      start,
+      end: addDaysKeepingTime(start, getCalendarDayDiff(times.start, times.end)),
+    };
   }
-  return {
-    allDay: false,
-    start,
-    end: new Date(start.getTime() + (times.end.getTime() - times.start.getTime())),
-  };
+  const elapsed = times.end.getTime() - times.start.getTime();
+  let end = new Date(start.getTime() + elapsed);
+  if (edit === 'date' && elapsed !== 0 && getCalendarDayDiff(times.start, start) !== 0) {
+    const wallDuration =
+      elapsed + (times.start.getTimezoneOffset() - times.end.getTimezoneOffset()) * 60_000;
+    const wallEnd = new Date(start);
+    wallEnd.setHours(
+      start.getHours(),
+      start.getMinutes(),
+      start.getSeconds(),
+      start.getMilliseconds() + wallDuration,
+    );
+    // A skipped hour can reverse the bounds, and a repeated hour can give a valid original
+    // span a nonpositive wall duration. Keep elapsed time when the wall span cannot be moved.
+    if (elapsed < 0 || wallEnd > start) end = wallEnd;
+  }
+  return { allDay: false, start, end };
 }
 
 /**
@@ -218,15 +235,9 @@ export function moveStart(times: EventTimes, start: Date): EventTimes {
 export function setAllDay(times: EventTimes, allDay: boolean, hour: number): EventTimes {
   if (allDay === times.allDay) return times;
   if (allDay) {
-    const startDay = new Date(
-      times.start.getFullYear(),
-      times.start.getMonth(),
-      times.start.getDate(),
-    );
-    const endAtMidnight =
-      times.end.getHours() === 0 && times.end.getMinutes() === 0 && times.end > times.start;
-    const endSource = endAtMidnight ? new Date(times.end.getTime() - 1) : times.end;
-    const endDay = new Date(endSource.getFullYear(), endSource.getMonth(), endSource.getDate());
+    const startDay = startOfDay(times.start);
+    const endAtDayStart = times.end > times.start && +times.end === +startOfDay(times.end);
+    const endDay = startOfDay(endAtDayStart ? new Date(times.end.getTime() - 1) : times.end);
     return { allDay: true, start: startDay, end: endDay < startDay ? startDay : endDay };
   }
   const start = new Date(
@@ -235,7 +246,7 @@ export function setAllDay(times: EventTimes, allDay: boolean, hour: number): Eve
     times.start.getDate(),
     hour,
   );
-  if (dateValue(times.end) > dateValue(times.start)) {
+  if (getLocalDateKey(times.end) > getLocalDateKey(times.start)) {
     const end = new Date(
       times.end.getFullYear(),
       times.end.getMonth(),
@@ -260,10 +271,10 @@ export function setAllDay(times: EventTimes, allDay: boolean, hour: number): Eve
  */
 export function restoreTimes(times: EventTimes, before: EventTimes): EventTimes {
   const was = setAllDay(before, true, 0);
-  const moved = dayDifference(was.start, times.start);
-  const stretched = dayDifference(was.end, times.end) - moved;
-  const start = addDays(before.start, moved);
-  const end = addDays(before.end, moved + stretched);
+  const moved = getCalendarDayDiff(was.start, times.start);
+  const endMoved = getCalendarDayDiff(was.end, times.end);
+  const start = moved === 0 ? before.start : addDaysKeepingTime(before.start, moved);
+  const end = endMoved === 0 ? before.end : addDaysKeepingTime(before.end, endMoved);
   return {
     allDay: false,
     start,

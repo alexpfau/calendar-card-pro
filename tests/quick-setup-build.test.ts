@@ -6,13 +6,16 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { CURRENT_CONFIG_VERSION } from '../src/config/config';
+import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
 import {
   type QuickSetupAnswers,
   answersForStory,
   buildQuickSetupConfig,
+  carryTodoChoices,
   initialAnswers,
+  isFreshCard,
   opensFullSize,
+  startedWith,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
@@ -38,6 +41,29 @@ const OPENING: Record<string, unknown> = {
 const ONE_WEATHER = { 'weather.home': {}, 'calendar.anna': {} };
 
 describe('buildQuickSetupConfig', () => {
+  it('uses the story’s colors when a user chooses calendars that the picker suggested', () => {
+    const opening = pickerStarter(['calendar.anna', 'calendar.ben']);
+    const answers = initialAnswers(opening, 'family_hub', {});
+    expect(answers.calendars).toEqual([]);
+    expect(
+      buildQuickSetupConfig(opening, { ...answers, calendars: ['calendar.anna'] }).entities,
+    ).toEqual([{ entity: 'calendar.anna', accent_color: '#ff6c92' }]);
+  });
+
+  it.each([
+    ['todo_lists', ['todo.chores']],
+    ['todos', { sidebar: 'open' }],
+  ])('keeps the picker calendars after %s is added in YAML', (key, value) => {
+    const opening = { ...pickerStarter(['calendar.anna', 'calendar.ben']), [key]: value };
+    const answers = initialAnswers(opening, 'simple_agenda', {});
+    expect(isFreshCard(opening)).toBe(false);
+    expect(startedWith(opening)).toEqual([]);
+    expect(answers.calendars).toEqual(['calendar.anna', 'calendar.ben']);
+    const built = buildQuickSetupConfig(opening, answers);
+    expect(built.entities).toEqual(opening.entities);
+    expect(built[key]).toEqual(value);
+  });
+
   it('builds the Family Hub on this card’s calendars, keeping what the card does not own', () => {
     const answers = initialAnswers(OPENING, 'family_hub', ONE_WEATHER);
 
@@ -395,5 +421,143 @@ describe('answersForStory', () => {
       eventDetails: false,
       dayAdds: false,
     });
+  });
+});
+
+/**
+ * A story replaces the card's look, its toolbar among it, and keeps the card's to-do lists and
+ * the choices made for them (spec §18.7): `todo_lists` and `todos` as written, the sidebar
+ * button's `toolbar.todos`, and whether the switcher offers To-dos.
+ */
+describe('buildQuickSetupConfig on a card with to-do lists', () => {
+  const LISTS = {
+    todo_lists: ['todo.chores', { entity: 'todo.groceries', show_in_calendar: false }],
+    todos: { sidebar: 'open', sidebar_mode: 'today' },
+  };
+  const build = (opening: Record<string, unknown>) =>
+    buildQuickSetupConfig(opening, initialAnswers(opening, 'family_hub', ONE_WEATHER));
+  const toolbarOf = (config: Record<string, unknown>) =>
+    config.toolbar as Record<string, unknown> | undefined;
+
+  it('keeps the lists and the todos: block, a partial one included, as written', () => {
+    const built = build({ ...OPENING, ...LISTS });
+    expect(built.todo_lists).toEqual(LISTS.todo_lists);
+    expect(built.todos).toEqual(LISTS.todos);
+  });
+
+  it('keeps the sidebar button as written, whatever toolbar the story brings', () => {
+    const built = build({ ...OPENING, ...LISTS, toolbar: { show: false, todos: false } });
+    expect(toolbarOf(built)?.todos).toBe(false);
+  });
+
+  // No story writes a switcher list yet, so the rule is driven directly with one that does.
+  it.each([
+    ['the card offered To-dos', {}, ['month', 'list', 'todos']],
+    [
+      'the card started on To-dos',
+      { view: 'todos', toolbar: { view_switcher_layouts: ['grid'] } },
+      ['month', 'list', 'todos'],
+    ],
+    [
+      'the card had left To-dos out',
+      { toolbar: { view_switcher_layouts: ['grid'] } },
+      ['month', 'list'],
+    ],
+  ])('keeps a story’s own switcher list where %s', (_name, card, layouts) => {
+    const desired: Record<string, unknown> = {
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+    };
+    carryTodoChoices({ ...OPENING, ...LISTS, ...card }, desired);
+    expect(toolbarOf(desired)?.view_switcher_layouts).toEqual(layouts);
+  });
+
+  it('writes the story’s layouts without To-dos where the card had left it out', () => {
+    const opening = {
+      ...OPENING,
+      ...LISTS,
+      toolbar: { show: true, view_switcher_layouts: ['month', 'list'] },
+    };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story.id, ONE_WEATHER));
+      const layouts = toolbarOf(built)?.view_switcher_layouts as unknown[];
+      expect(Array.isArray(layouts), story.id).toBe(true);
+      expect(layouts, story.id).not.toContain('todos');
+    }
+  });
+
+  it('keeps To-dos out of the full-size switcher where the card’s overlay: block had left it out', () => {
+    const opening = {
+      ...OPENING,
+      ...LISTS,
+      overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+    };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(opening, initialAnswers(opening, story.id, ONE_WEATHER));
+      const overlay = built.overlay as { toolbar?: Record<string, unknown> } | undefined;
+      const layouts = overlay?.toolbar?.view_switcher_layouts as unknown[];
+      expect(Array.isArray(layouts), story.id).toBe(true);
+      expect(layouts, story.id).not.toContain('todos');
+      // The rest of the story's full-size toolbar stays as the story writes it.
+      const storyToolbar = (story.shell().overlay as { toolbar?: object } | undefined)?.toolbar;
+      expect(overlay?.toolbar, story.id).toEqual({
+        ...storyToolbar,
+        view_switcher_layouts: ['list', 'column', 'grid', 'month'],
+      });
+    }
+  });
+
+  // No story writes a full-size switcher list yet, so that branch is driven directly too.
+  it('takes To-dos out of a story’s own full-size layouts where the overlay: block had left it out', () => {
+    const desired: Record<string, unknown> = {
+      overlay: {
+        view: 'month',
+        toolbar: { search: true, view_switcher_layouts: ['month', 'todos'] },
+      },
+    };
+    carryTodoChoices(
+      { ...OPENING, ...LISTS, overlay: { toolbar: { view_switcher_layouts: ['grid'] } } },
+      desired,
+    );
+    expect(desired.overlay).toEqual({
+      view: 'month',
+      toolbar: { search: true, view_switcher_layouts: ['month'] },
+    });
+  });
+
+  it('writes no full-size layouts where the overlay: block offered To-dos or wrote none', () => {
+    for (const overlay of [{ toolbar: { view_switcher_layouts: ['grid', 'todos'] } }, {}]) {
+      const opening = { ...OPENING, ...LISTS, overlay };
+      for (const story of STORIES) {
+        const built = buildQuickSetupConfig(
+          opening,
+          initialAnswers(opening, story.id, ONE_WEATHER),
+        );
+        const toolbar = (built.overlay as { toolbar?: Record<string, unknown> } | undefined)
+          ?.toolbar;
+        expect(toolbar?.view_switcher_layouts, story.id).toBeUndefined();
+      }
+    }
+  });
+
+  it('writes no layouts for a card that keeps To-dos for full size (backlog item 464)', () => {
+    const kept = { ...OPENING, ...LISTS, todos: { view_in: 'full_size' } };
+    for (const story of STORIES) {
+      const built = buildQuickSetupConfig(kept, initialAnswers(kept, story.id, ONE_WEATHER));
+      expect(toolbarOf(built)?.view_switcher_layouts, story.id).toBeUndefined();
+      expect(built.todos, story.id).toEqual({ view_in: 'full_size' });
+    }
+  });
+
+  it('lets a story’s view replace view: todos', () => {
+    const built = build({ ...OPENING, ...LISTS, view: 'todos' });
+    expect(built.view).toBe('grid');
+  });
+
+  it('changes nothing for a card without lists, whatever to-do keys it holds', () => {
+    const without = { ...OPENING, todo_lists: [], todos: { sidebar: 'open' } };
+    const built = build({ ...without, toolbar: { show: true, todos: true } });
+    expect(toolbarOf(built)).toEqual({ show: true, legend: 'chips', reset: true });
+    expect(built.todo_lists).toEqual([]);
+    expect(built.todos).toEqual({ sidebar: 'open' });
   });
 });

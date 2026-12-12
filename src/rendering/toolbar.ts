@@ -33,6 +33,7 @@ import {
   mdiChevronLeft,
   mdiChevronRight,
   mdiClose,
+  mdiDockLeft,
   mdiDotsVertical,
   mdiFullscreen,
   mdiHome,
@@ -44,14 +45,18 @@ import {
   mdiUndoVariant,
 } from '@mdi/js';
 import { TemplateResult, html, nothing, svg } from 'lit';
+import { Directive, type ElementPart, directive } from 'lit/directive.js';
+import { repeat } from 'lit/directives/repeat.js';
 
-import { CalendarLegend, renderLegendButton, renderLegendChips } from './legend';
+import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChips } from './legend';
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
-import { VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
+import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
 import * as Types from '../config/types';
 import { UNLOCALIZED_ADD_EVENT_NAME } from '../interaction/add-event';
+import { startSwitcherSwipe } from '../interaction/switcher-swipe';
 import type { MonthHeadingText } from '../utils/paging';
+import { type SwitchSide, switchSide } from '../utils/switch-motion';
 import * as TextDirection from '../utils/text-direction';
 import type { StartControl, StartPlan } from '../utils/toolbar-fold';
 
@@ -178,9 +183,43 @@ export interface ResetButton {
   onActivate: () => void;
 }
 
+/**
+ * An empty, inert slot of a control's width, where one body keeps a control's room without drawing
+ * it: + where its body has nothing to add to. The plan is the calendar body's, so the start group
+ * keeps its width and the switcher stays where it is on a switch (spec §7.10).
+ * `renderStartGroup` decides where it goes.
+ */
+const SLOT = html`<span class="todos-slot" aria-hidden="true" inert></span>`;
+
+/**
+ * The + the row draws: the calendar's, or in the To-dos body the to-do one, where a list can take
+ * a to-do.
+ *
+ * @param toolbar - The controls the card wants
+ * @returns The button, or undefined for none
+ */
+function addButtonOf(toolbar: Omit<HeaderToolbar, 'labeled'>): AddEventButton | undefined {
+  return toolbar.body === 'todos' ? toolbar.todoAdd : toolbar.addEvent;
+}
+
+/** The to-do sidebar's button, `◧`, first in the action row on a card with to-do lists. */
+export interface TodosButton {
+  /** Pressed while the sidebar, or the To-dos view's rail, shows. */
+  pressed: boolean;
+  /** "To-do lists", and ", 2 overdue" while the dot shows. */
+  name: string;
+  /** The id of the region it shows and hides. */
+  controls: string;
+  /** While the sidebar is closed and a shown list holds an overdue to-do. */
+  overdue?: boolean;
+  /** True while the card is being edited: drawn, and pressing it does nothing. */
+  inert: boolean;
+  onActivate: () => void;
+}
+
 /** One view the switcher offers. */
 export interface ViewOption {
-  view: Types.EffectiveView;
+  view: Types.SwitcherEntry;
   /** The view's name in the card's language. */
   label: string;
 }
@@ -189,8 +228,19 @@ export interface ViewOption {
 export interface ViewSwitcher {
   /** Every view, in the switcher's order. */
   views: ReadonlyArray<ViewOption>;
-  /** The view marked as current: the one asked for, which a narrow card may draw as a list. */
-  selected: Types.EffectiveView;
+  /**
+   * The entry marked as current: the layout drawn, which is List where a narrow card draws the
+   * list in place of the layout asked for and the switcher offers List, or To-dos while that view
+   * shows.
+   */
+  selected: Types.SwitcherEntry;
+  /** Position in the swipe order when the marked layout is a stand-in for the requested one. */
+  swipeFrom?: Types.EffectiveView;
+  /**
+   * The layout under the To-dos view, which the collapsed switcher's pill always shows and names;
+   * `selected` where it is a layout.
+   */
+  layout?: Types.EffectiveView;
   /** The switcher's name in the card's language, "Layout", for its group and its menu. */
   name: string;
   /** The collapsed switcher's name and tooltip, the selected view's included: "Layout: Month". */
@@ -203,7 +253,22 @@ export interface ViewSwitcher {
   collapsed?: boolean;
   /** True while the card is being edited: everything is drawn, and the menu opens nothing. */
   inert: boolean;
-  onSelect: (view: Types.EffectiveView) => void;
+  /** The collapsed pill's pressed state, where To-dos sits beside it; absent otherwise. */
+  pillPressed?: 'true' | 'false';
+  /**
+   * The minimal switcher: the layout underneath and To-dos, on a card with lists whose toolbar
+   * draws no switcher of its own. Its layout segment returns to the calendar and changes no
+   * layout, so it has no menu and never collapses.
+   */
+  fixed?: boolean;
+  onSelect: (view: Types.SwitcherEntry, side?: SwitchSide) => void;
+  /**
+   * The split pill's press while To-dos shows, which returns to the calendar and picks nothing:
+   * the pill shows the layout drawn, the list where it stands in for a held pick, so a press on
+   * it is no choice of the list (backlog item 663). It carries the pill's side for the motion, as
+   * `onSelect` does; `onSelect` with the pill's layout where absent.
+   */
+  onReturn?: (side?: SwitchSide) => void;
 }
 
 /** What the card hands the wrapper for the month heading, drawn whenever the toolbar is. */
@@ -294,6 +359,39 @@ export interface HeaderToolbar {
   legend?: CalendarLegend;
   /** The view switcher, in the middle of the action row. */
   viewSwitcher?: ViewSwitcher;
+  /** `◧`, the to-do sidebar's button, first in the action row. */
+  todos?: TodosButton;
+  /**
+   * Room kept where `◧` is not drawn but will be, so a switch between the calendar and the To-dos
+   * view moves nothing (`utils/toolbar-fold.ts` › `ActionRow.spacerPx`).
+   */
+  todosSlot?: boolean;
+  /**
+   * The To-dos view's body (spec §7.10): the calendar body's controls and fold plan, unchanged, the
+   * filter included, which hides lists there too (backlog item 670) and is always its button there
+   * (backlog item 708); the heading row holding the title, `◧` toggling the rail, + adding a to-do,
+   * and search finding the to-dos (backlog item 530).
+   */
+  body?: 'todos';
+  /** `◧` for the To-dos view's rail, where the rail can show; its slot stays empty otherwise. */
+  railButton?: TodosButton;
+  /** + in the To-dos view, where a list can take a to-do; its slot stays empty otherwise. */
+  todoAdd?: AddEventButton;
+  /**
+   * +'s room, where the calendar body has no calendar to write to but the To-dos view's lists can
+   * take a to-do: kept empty in the calendar, filled by `todoAdd` in the To-dos view, so one fold
+   * plan serves both.
+   */
+  addSlot?: boolean;
+  /**
+   * The filter button's room, where the calendar body draws the filter as chips alone but the
+   * To-dos view, which never draws them, draws its button (backlog item 708): kept empty in the
+   * calendar and holding the button in the To-dos view, at the start group's end in both
+   * (`renderStartGroup`), so one fold plan serves both and a switch moves nothing.
+   */
+  filterSlot?: boolean;
+  /** Whether the card has a title, without which the To-dos body draws no heading row. */
+  titled?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
   reset?: ResetButton;
   /** The refresh button, at the end of the action row, before search. */
@@ -569,17 +667,19 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 }
 
 /**
- * The start group's controls in the order the action row draws them: the filter's button where
- * the filter is folded, add, then the configuration's own buttons in the order written. The
- * planner folds from the end of this list, and never its first control.
+ * The start group's controls in the order the action row draws them: `◧` on a card with to-do
+ * lists, the filter's button where the filter is folded or its room (`filterSlot`), add, then the
+ * configuration's own buttons in the order written, in both bodies (backlog item 670). The planner
+ * folds from the end of this list, and never its pinned controls.
  *
  * @param toolbar - The controls the card wants
  * @returns The start group's controls
  */
 export function startControls(toolbar: Omit<HeaderToolbar, 'labeled'>): StartControl[] {
   return [
-    ...(foldedLegend(toolbar) ? [{ kind: 'filter' as const }] : []),
-    ...(toolbar.addEvent ? [{ kind: 'add' as const }] : []),
+    ...(toolbar.todos ? [{ kind: 'todos' as const }] : []),
+    ...(foldedLegend(toolbar) || toolbar.filterSlot ? [{ kind: 'filter' as const }] : []),
+    ...(toolbar.addEvent || toolbar.addSlot ? [{ kind: 'add' as const }] : []),
     ...(toolbar.customButtons ?? []).map((_button, index) => ({ kind: 'button' as const, index })),
   ];
 }
@@ -595,18 +695,39 @@ function renderStartControl(
   toolbar: HeaderToolbar,
   control: StartControl,
 ): TemplateResult | typeof nothing {
+  const todosBody = toolbar.body === 'todos';
   switch (control.kind) {
+    case 'todos':
+      if (todosBody) return toolbar.railButton ? renderTodosButton(toolbar.railButton) : SLOT;
+      return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
-      return legend ? renderLegendButton(legend) : nothing;
+      if (legend) return renderLegendButton(legend);
+      return toolbar.filterSlot ? SLOT : nothing;
     }
-    case 'add':
-      return toolbar.addEvent ? renderAddEventButton(toolbar.addEvent) : nothing;
+    case 'add': {
+      const add = addButtonOf(toolbar);
+      if (add) return renderAddEventButton(add);
+      return (todosBody && toolbar.addEvent) || toolbar.addSlot ? SLOT : nothing;
+    }
     case 'button': {
       const button = toolbar.customButtons?.[control.index];
       return button ? renderCustomButton(button) : nothing;
     }
   }
+}
+
+/**
+ * The folded controls the start group's menu draws a row for, in its order: those of the plan's
+ * that the toolbar holds, as a body that offers no add leaves add out.
+ *
+ * @param toolbar - The controls the card draws
+ * @returns The controls, none where nothing folds
+ */
+export function menuControls(toolbar: HeaderToolbar): StartControl[] {
+  return (toolbar.startFold?.plan.overflow ?? []).filter(
+    (control) => menuRowFor(toolbar, control) !== undefined,
+  );
 }
 
 /**
@@ -629,7 +750,8 @@ function menuRowFor(
       onActivate: (button: HTMLElement, pressed: ButtonPress | undefined) => void;
     }
   | undefined {
-  if (control.kind === 'add' && toolbar.addEvent) {
+  const add = addButtonOf(toolbar);
+  if (control.kind === 'add' && add) {
     return {
       icon: html`<svg
         class="toolbar-button-icon custom-menu-icon"
@@ -639,8 +761,8 @@ function menuRowFor(
       >
         <path d=${mdiPlus}></path>
       </svg>`,
-      label: toolbar.addEvent.label ?? UNLOCALIZED_ADD_EVENT_NAME,
-      onActivate: toolbar.addEvent.onActivate,
+      label: add.label ?? UNLOCALIZED_ADD_EVENT_NAME,
+      onActivate: add.onActivate,
     };
   }
   const button = control.kind === 'button' ? toolbar.customButtons?.[control.index] : undefined;
@@ -686,7 +808,7 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
       const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
       const opener = dialog?.previousElementSibling;
       if (!dialog || !(opener instanceof HTMLElement)) return;
-      Menu.closeMenu(dialog, 'picked');
+      Menu.closeMenu(dialog, 'picked', ev.detail > 0);
       onActivate(opener, pressOf(ev));
     };
 
@@ -731,18 +853,92 @@ function renderStartMenu(toolbar: HeaderToolbar, fold: StartFold): TemplateResul
  * Render the start group's controls: every one, or, where the row cannot hold them all, the ones
  * the plan draws and the menu button holding the rest.
  *
+ * The room a body keeps for + without drawing it, where that body has nothing to add to, goes at
+ * the group's end, after the menu button: there it reads as the space before the switcher, where in
+ * its place it would be a gap between two buttons (backlog item 549). The group keeps its width, so
+ * the switcher stays where it is. `◧`'s room keeps its place, the first, so the filter after it
+ * does not move on a switch; the configuration's own buttons, and the menu button, close up by one
+ * place where a room went.
+ *
+ * Each control is drawn by its key rather than its place, so a control that comes or goes before
+ * another, as `◧` does once the card is wide enough to dock its sidebar, leaves the others'
+ * elements in place, and focus on them with it (backlog item 675). A control that turns into its
+ * room keeps its place, empty, and the room is added at the end, so that the two never trade
+ * places: a keyed list moves a lone button of the configuration's own to make the swap, and a
+ * moved element loses focus (backlog item 678).
+ *
  * @param toolbar - The controls the card wants
  * @returns The controls
  */
-function renderStartGroup(toolbar: HeaderToolbar): Array<TemplateResult | typeof nothing> {
+function renderStartGroup(toolbar: HeaderToolbar): unknown {
   const fold = toolbar.startFold;
-  if (!fold || fold.plan.overflow.length === 0) {
-    return startControls(toolbar).map((control) => renderStartControl(toolbar, control));
+  // The room kept for `◧` comes first, as `◧` would; nothing in a row without it. The To-dos body
+  // draws its rail's `◧` there, where the rail can show.
+  // The room and `◧` are never drawn together, so they share a key.
+  const slot: Keyed[] = toolbar.todosSlot
+    ? [
+        [
+          'todos',
+          toolbar.body === 'todos' && toolbar.railButton
+            ? renderTodosButton(toolbar.railButton)
+            : html`<span class="todos-slot" aria-hidden="true"></span>`,
+        ],
+      ]
+    : [];
+  const folded = fold !== undefined && fold.plan.overflow.length > 0;
+  const drawn: Keyed[] = [];
+  const rooms: Keyed[] = [];
+  for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
+    const rendered = renderStartControl(toolbar, control);
+    const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
+    if (
+      (rendered === SLOT && control.kind !== 'todos') ||
+      (control.kind === 'filter' && toolbar.filterSlot)
+    ) {
+      // The control keeps its place, empty, beside its room's at the end. The filter's room
+      // holds its button in the To-dos view (backlog item 708), so a switch moves nothing.
+      drawn.push([key, nothing]);
+      rooms.push([`room:${key}`, rendered]);
+    } else drawn.push([key, rendered]);
   }
-  return [
-    ...fold.plan.visible.map((control) => renderStartControl(toolbar, control)),
-    renderStartMenu(toolbar, fold),
-  ];
+  const menu: Keyed[] = folded ? [['menu', renderStartMenu(toolbar, fold)]] : [];
+  return repeat(
+    [...slot, ...drawn, ...menu, ...rooms],
+    ([key]) => key,
+    ([, rendered]) => rendered,
+  );
+}
+
+/** A start control drawn, by the key that keeps its element across renders. */
+type Keyed = [string, TemplateResult | typeof nothing];
+
+/**
+ * Render `◧`, the to-do sidebar's button: the toolbar's round command with a docked-sidebar
+ * glyph, mirrored on a right-to-left dashboard, pressed while the sidebar shows, with the
+ * filter's dot while a shown list holds an overdue to-do and the sidebar is closed.
+ *
+ * @param button - Button description from the card
+ * @returns The button
+ */
+function renderTodosButton(button: TodosButton): TemplateResult {
+  const onClick = (ev: Event) => {
+    ev.stopPropagation();
+    if (!button.inert) button.onActivate();
+  };
+  return html`<button
+    type="button"
+    class=${`toolbar-button todos-button${button.pressed ? ' pressed' : ''}${button.overdue ? ' overdue' : ''}`}
+    aria-label=${button.name}
+    title=${button.name}
+    aria-expanded=${button.pressed ? 'true' : 'false'}
+    aria-controls=${button.controls}
+    @pointerdown=${stopCardGesture}
+    @click=${onClick}
+  >
+    <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d=${mdiDockLeft}></path>
+    </svg>
+  </button>`;
 }
 
 /**
@@ -946,7 +1142,18 @@ function renderCloseButton(button: CloseButton): TemplateResult {
  * @param view - The view to draw
  * @returns The icon
  */
-function renderViewPictogram(view: Types.EffectiveView): TemplateResult {
+function renderViewPictogram(view: Types.SwitcherEntry): TemplateResult {
+  if (view === 'todos') {
+    return html`<svg
+      class="view-switcher-icon"
+      viewBox=${TODOS_PICTOGRAM.viewBox}
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d=${TODOS_PICTOGRAM.path}></path>
+    </svg>`;
+  }
   return html`<svg
     class="view-switcher-icon"
     viewBox=${VIEW_PICTOGRAM_VIEWBOX}
@@ -967,8 +1174,9 @@ function renderViewPictogram(view: Types.EffectiveView): TemplateResult {
  *
  * Native buttons in a group, each a toggle with `aria-pressed`, so every segment is its own
  * tab stop and Enter and Space work without any key handling of ours. Every view stays
- * pressable at any width: one the card is too narrow for is drawn as a list while it stays
- * marked, so the bar keeps its shape as a tablet turns and never strands a view.
+ * pressable at any width, so the bar keeps its shape as a tablet turns and never strands a view;
+ * the one raised is the one drawn, List where the list stands in for a layout the card is too
+ * narrow for.
  *
  * Each view is its word, which says what a pictogram cannot, wherever the card is wide enough for
  * all three; narrower, each is its pictogram, named by its word for assistive technology and as
@@ -980,12 +1188,13 @@ function renderViewPictogram(view: Types.EffectiveView): TemplateResult {
  */
 function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateResult {
   if (switcher.collapsed) return renderCollapsedSwitcher(switcher);
-  // The gray track around the segments is the switcher's too, so a near miss on it does nothing.
+  // A tap on the track between segments still presses nothing.
   return html`<div
     class="view-switcher"
     role="group"
     aria-label=${switcher.name}
-    @pointerdown=${stopCardGesture}
+    data-minimal=${switcher.fixed ? '' : nothing}
+    @pointerdown=${(ev: PointerEvent) => swipeView(ev, switcher)}
     @click=${stopCardGesture}
   >
     ${switcher.views.map((option) => {
@@ -994,12 +1203,14 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
         'view-switcher-segment',
         pressed ? 'selected' : '',
         labeled ? '' : 'icon-only',
+        // The hairline before To-dos, which sets it apart from the layouts at no width.
+        option.view === 'todos' ? 'todos-entry' : '',
       ]
         .filter((cls) => cls !== '')
         .join(' ');
       const onClick = (ev: Event) => {
         ev.stopPropagation();
-        switcher.onSelect(option.view);
+        switcher.onSelect(option.view, switcherSide(ev.currentTarget));
       };
 
       return html`<button
@@ -1009,7 +1220,6 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
         aria-pressed=${pressed ? 'true' : 'false'}
         aria-label=${labeled ? nothing : option.label}
         title=${labeled ? nothing : option.label}
-        @pointerdown=${stopCardGesture}
         @click=${onClick}
       >
         ${
@@ -1020,6 +1230,43 @@ function renderViewSwitcher(switcher: ViewSwitcher, labeled: boolean): TemplateR
       </button>`;
     })}
   </div>`;
+}
+
+/** Swipe through the offered order, even when the track has folded into a menu button. */
+function swipeView(ev: PointerEvent, switcher: ViewSwitcher, split = false): void {
+  ev.stopPropagation();
+  if (switcher.inert || !(ev.currentTarget instanceof HTMLElement)) return;
+  const surface = ev.currentTarget;
+  const selected = switcher.selected;
+  const at = switcher.views.findIndex(({ view }) => view === (switcher.swipeFrom ?? selected));
+  if (at < 0) return;
+  startSwitcherSwipe(ev, surface, (side) => {
+    const current =
+      surface.dataset.view ??
+      surface.querySelector<HTMLElement>(
+        ':is(.view-switcher-segment, .view-switcher-pill)[aria-pressed="true"]',
+      )?.dataset.view;
+    if (current !== selected) return;
+    const offset = getComputedStyle(surface).direction === 'rtl' ? -side : side;
+    const next = switcher.views[at + offset]?.view;
+    if (!next) return;
+    if (split && selected === 'todos' && next === switcher.layout && switcher.onReturn)
+      switcher.onReturn(side);
+    else switcher.onSelect(next, side);
+  });
+}
+
+/** Whether this press heads toward the left or right segment, never for a menu row. */
+function switcherSide(target: EventTarget | null): SwitchSide | undefined {
+  if (!(target instanceof HTMLElement)) return undefined;
+  const group = target.closest('.view-switcher');
+  const current = group?.querySelector(
+    ':is(.view-switcher-segment, .view-switcher-pill)[aria-pressed="true"]',
+  );
+  return switchSide(
+    current?.closest('.view-switcher > *') ?? null,
+    target.closest('.view-switcher > *'),
+  );
 }
 
 /**
@@ -1080,22 +1327,34 @@ function moveInLayoutMenu(ev: KeyboardEvent): void {
  * re-render while the menu is open does not reset it.
  *
  * @param switcher - Switcher description from the card
+ * @param returns - True where a press returns to the selected layout instead of opening the
+ *   menu: the split pill while To-dos shows, which then names no popup (`popupWhile`), and whose
+ *   caret the split hides
  * @returns The button and its menu
  */
-function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
+function renderCollapsedSwitcher(switcher: ViewSwitcher, returns = false): TemplateResult {
+  const todos = switcher.views.find((option) => option.view === 'todos');
+  if (todos) return renderSplitSwitcher(switcher, todos);
   const onClick = (ev: MouseEvent) => {
     ev.stopPropagation();
+    if (returns) {
+      if (switcher.inert) return;
+      const side = switcherSide(ev.currentTarget);
+      if (switcher.onReturn) switcher.onReturn(side);
+      else switcher.onSelect(switcher.selected, side);
+      return;
+    }
     const dialog = (ev.currentTarget as HTMLElement).nextElementSibling;
     if (dialog instanceof HTMLDialogElement) {
       Menu.pressMenuButton(ev, dialog, switcher.inert, LAYOUT_MENU);
     }
   };
-  const pick = (view: Types.EffectiveView) => (ev: MouseEvent) => {
+  const pick = (view: Types.SwitcherEntry) => (ev: MouseEvent) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     const opener = dialog?.previousElementSibling;
     if (!dialog) return;
-    Menu.closeMenu(dialog, 'picked');
+    Menu.closeMenu(dialog, 'picked', ev.detail > 0);
     if (ev.detail === 0 && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     switcher.onSelect(view);
   };
@@ -1107,12 +1366,22 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
       data-view=${switcher.selected}
       aria-haspopup="dialog"
       aria-expanded="false"
+      aria-pressed=${switcher.pillPressed ?? nothing}
       aria-label=${switcher.currentName}
       title=${switcher.currentName}
-      @pointerdown=${stopCardGesture}
+      @pointerdown=${
+        switcher.pillPressed === undefined ? (ev: PointerEvent) => swipeView(ev, switcher) : nothing
+      }
       @click=${onClick}
+      ${popupWhile(!returns)}
     >
-      ${renderViewPictogram(switcher.selected)}
+      ${
+        // The raised split pill's stand-ins share its pictogram's binding, so a card without lists
+        // draws the pill exactly as before.
+        switcher.pillPressed === 'true'
+          ? html`${renderViewPictogram(switcher.selected)}${SURFACE_PROBES}`
+          : renderViewPictogram(switcher.selected)
+      }
       <svg class="view-switcher-caret" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d=${mdiMenuDown}></path>
       </svg>
@@ -1160,6 +1429,80 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
 }
 
 /**
+ * Names the collapsed pill's menu while a press opens it, and drops the name while a press returns
+ * to the layout instead (`renderCollapsedSwitcher`'s `returns`). The template writes both
+ * attributes, so the pill of a card without lists keeps them where they always were; this only
+ * takes them away and puts them back, `aria-expanded` as the closed menu has it.
+ */
+const popupWhile = directive(
+  class extends Directive {
+    render(_opens: boolean): typeof nothing {
+      return nothing;
+    }
+
+    update(part: ElementPart, [opens]: [boolean]): typeof nothing {
+      const pill = part.element;
+      if (!opens) {
+        pill.removeAttribute('aria-haspopup');
+        pill.removeAttribute('aria-expanded');
+      } else if (!pill.hasAttribute('aria-haspopup')) {
+        pill.setAttribute('aria-haspopup', 'dialog');
+        pill.setAttribute('aria-expanded', 'false');
+      }
+      return nothing;
+    }
+  },
+);
+
+/**
+ * Render the collapsed switcher of a card that offers To-dos: the layout pill, which always shows
+ * and names the layout underneath, and the To-dos segment beside it on one track, so a phone card
+ * keeps To-dos one tap away (`UI.TOOLBAR_SWITCHER_SPLIT_WIDTH`). The pair is one group named
+ * "Layout"; the pill is pressed while a layout shows, the segment while To-dos does. While To-dos
+ * shows, a press on the pill returns to the layout, so the calendar and To-dos are one tap apart
+ * both ways; on the calendar it opens the menu, which lists the layouts alone.
+ *
+ * @param switcher - Switcher description from the card
+ * @param todos - The To-dos entry
+ * @returns The pair
+ */
+function renderSplitSwitcher(switcher: ViewSwitcher, todos: ViewOption): TemplateResult {
+  const showing = switcher.selected === 'todos';
+  const layout = switcher.layout ?? (switcher.selected as Types.EffectiveView);
+  const onClick = (ev: Event) => {
+    ev.stopPropagation();
+    switcher.onSelect('todos', switcherSide(ev.currentTarget));
+  };
+  return html`<div
+    class=${showing ? 'view-switcher split returns' : 'view-switcher split'}
+    role="group"
+    aria-label=${switcher.name}
+    @pointerdown=${(ev: PointerEvent) => swipeView(ev, switcher, true)}
+    @click=${stopCardGesture}
+  >
+    ${renderCollapsedSwitcher(
+      {
+        ...switcher,
+        views: switcher.views.filter((option) => option !== todos),
+        selected: layout,
+        pillPressed: showing ? 'false' : 'true',
+      },
+      showing,
+    )}<button
+      type="button"
+      class=${`view-switcher-segment icon-only todos-entry${showing ? ' selected' : ''}`}
+      data-view="todos"
+      aria-pressed=${showing ? 'true' : 'false'}
+      aria-label=${todos.label}
+      title=${todos.label}
+      @click=${onClick}
+    >
+      ${renderViewPictogram('todos')}${showing ? SURFACE_PROBES : nothing}
+    </button>
+  </div>`;
+}
+
+/**
  * The custom property the selected segment's opaque color is handed to the stylesheet in, which
  * paints the segment's background color in it, under any image its own
  * `--calendar-card-toolbar-selected` draws.
@@ -1167,9 +1510,9 @@ function renderCollapsedSwitcher(switcher: ViewSwitcher): TemplateResult {
 const SELECTED_SURFACE = '--calendar-card-toolbar-selected-surface';
 
 /**
- * Two hidden stand-ins inside the selected segment, which the stylesheet gives that segment's
- * own colors and the theme's page color, so `paintSelectedView` can read both as the browser
- * resolves them. They are drawn with the segment rather than added when read: the card's
+ * Two hidden stand-ins inside the selected segment, or the split's raised layout pill, which the
+ * stylesheet gives that segment's own colors and the theme's page color, so `paintSelectedView`
+ * can read both as the browser resolves them. They are drawn with the segment rather than added when read: the card's
  * mutation observers take an element added or removed anywhere in the card for a change of the
  * grid's structure, and refit every block for it.
  */
@@ -1178,7 +1521,8 @@ const SURFACE_PROBES = html`<span class="view-switcher-probe" aria-hidden="true"
 
 /**
  * Paints the view switcher's selected segment opaque where the card background it is drawn in
- * is see-through, and takes that paint off every other segment.
+ * is see-through, and takes that paint off every other segment. The split's layout pill counts as
+ * a segment here, raised while a layout shows, as it is drawn.
  *
  * The segment is raised out of its track in the card's own background. A theme made for a
  * wallpaper makes that see-through, so the segment let the track and the wallpaper show through
@@ -1201,8 +1545,10 @@ const SURFACE_PROBES = html`<span class="view-switcher-probe" aria-hidden="true"
  * @param root - The card's shadow root
  */
 export function paintSelectedView(root: ParentNode): void {
-  for (const segment of root.querySelectorAll<HTMLElement>('.view-switcher-segment')) {
-    const [own, page] = segment.classList.contains('selected')
+  for (const segment of root.querySelectorAll<HTMLElement>(
+    '.view-switcher-segment, .view-switcher.split .view-switcher-pill',
+  )) {
+    const [own, page] = segment.matches('.selected, .view-switcher-pill[aria-pressed="true"]')
       ? segment.querySelectorAll<HTMLElement>(':scope > .view-switcher-probe')
       : [];
     setSurfaceColor(
@@ -1381,8 +1727,16 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
     const button = ev.currentTarget as HTMLElement;
     const input = inputBeside(button);
     if (!input) return;
-    // Only a pointer's click: a key press arrives without a pointerdown of its own.
-    if (pickersClosedByPress.delete(input) && ev.detail > 0) return;
+    // Only a pointer's click: a key press arrives without a pointerdown of its own. The press
+    // that closed the picker took focus from the input, and WebKit, which does not focus a button
+    // a press lands on, left it on the card or nowhere: it goes to the button, without a ring, as
+    // a menu's does when a press closes it (menu.ts, finishClose).
+    if (pickersClosedByPress.delete(input) && ev.detail > 0) {
+      if ((button.getRootNode() as Document | ShadowRoot).activeElement !== button) {
+        button.focus({ preventScroll: true, focusVisible: false });
+      }
+      return;
+    }
     if (nav.inert) return;
     const returnFocus =
       (button.getRootNode() as Document | ShadowRoot).activeElement === button ? button : null;
@@ -1434,23 +1788,27 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
- * The legend, when it is folded into a button in the action row.
+ * The legend, when its button is drawn in the action row: folded, beside chips that hold a
+ * person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
+ * `legend` says (backlog item 708).
  *
  * @param toolbar - The controls the card wants
- * @returns The legend, or undefined when it is drawn as chips or not at all
+ * @returns The legend, or undefined when it draws no button or is not drawn at all
  */
 function foldedLegend(toolbar: HeaderToolbar): CalendarLegend | undefined {
-  return toolbar.legend?.folded ? toolbar.legend : undefined;
+  if (!toolbar.legend) return undefined;
+  return toolbar.body === 'todos' || drawsFilterButton(toolbar.legend) ? toolbar.legend : undefined;
 }
 
 /**
- * Whether the toolbar draws the legend's chips, in the middle of the heading row.
+ * Whether the toolbar draws the legend's chips, in the middle of the heading row: never in the
+ * To-dos body, where they crowded the view's title (backlog item 708).
  *
  * @param toolbar - The controls the card wants
- * @returns True when the legend is on and not folded
+ * @returns True when the legend is on and not folded, in the calendar body
  */
 export function drawsLegendChips(toolbar: HeaderToolbar): boolean {
-  return toolbar.legend !== undefined && !toolbar.legend.folded;
+  return toolbar.legend !== undefined && !toolbar.legend.folded && toolbar.body !== 'todos';
 }
 
 /**
@@ -1550,6 +1908,11 @@ function renderActionRow(
  * @returns The row
  */
 function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): TemplateResult {
+  // The To-dos body's heading row holds the title alone: the filter is its button there (backlog
+  // item 708), and the month and the dates act on the calendar (spec §7.10). The title
+  // stays the small label it is over the month, over the To-dos view's own heading, so a switch
+  // restyles nothing.
+  const todos = toolbar.body === 'todos';
   const chips = drawsLegendChips(toolbar) ? toolbar.legend : undefined;
   const heading = toolbar.heading;
   const className = [
@@ -1557,7 +1920,8 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     'toolbar-heading',
     chips ? 'chips-shown' : '',
     // Only the overlay's Close, alone, draws the row without a month (`closeInActionRow`).
-    heading ? '' : 'no-month',
+    heading || todos ? '' : 'no-month',
+    todos ? 'todos-body' : '',
     heading?.short ? 'short-month' : '',
     toolbar.large ? 'large-controls' : '',
   ]
@@ -1588,6 +1952,7 @@ export function drawsToolbar(toolbar: HeaderToolbar): boolean {
     toolbar.addEvent ||
     toolbar.customButtons?.length ||
     toolbar.viewSwitcher ||
+    toolbar.todos ||
     toolbar.navigation ||
     toolbar.reset ||
     toolbar.refresh ||
@@ -1596,6 +1961,50 @@ export function drawsToolbar(toolbar: HeaderToolbar): boolean {
     toolbar.legend ||
     toolbar.close,
   );
+}
+
+/**
+ * The toolbar's two rows apart, for a card whose heading row moves into the calendar column
+ * beside the docked to-do sidebar; undefined where no toolbar is drawn.
+ *
+ * @param toolbar - The controls the card wants
+ * @param title - The header's title block
+ * @returns The action row and the heading row
+ */
+export function toolbarRows(
+  toolbar: HeaderToolbar,
+  title: TemplateResult,
+): [TemplateResult | typeof nothing, TemplateResult] | undefined {
+  if (!drawsToolbar(toolbar)) return undefined;
+  return [
+    renderActionRow(toolbar, toolbar.labeled === true),
+    drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : html``,
+  ];
+}
+
+/**
+ * Render the title row of a card with lists drawn without a toolbar: the title at its start, and
+ * at its end + while the To-dos view shows (its room kept otherwise), the minimal switcher and, in
+ * an overlay, Close.
+ *
+ * @param title - The title block
+ * @param add - +, null to keep its room, undefined for none
+ * @param switcher - The minimal switcher, or none
+ * @param close - The overlay's Close, or none
+ * @returns The row
+ */
+export function renderTitleRow(
+  title: TemplateResult,
+  add: AddEventButton | null | undefined,
+  switcher: ViewSwitcher | undefined,
+  close?: CloseButton,
+): TemplateResult {
+  return html`<div class="todo-title-row">
+    ${title}
+    <div class="todo-title-end card-toolbar">
+      ${add ? renderAddEventButton(add) : add === null ? SLOT : nothing}${switcher ? renderViewSwitcher(switcher, false) : nothing}${close ? renderCloseButton(close) : nothing}
+    </div>
+  </div>`;
 }
 
 /**
@@ -1619,5 +2028,16 @@ export function renderHeaderToolbar(
   if (!drawsToolbar(toolbar)) return undefined;
 
   const labeled = toolbar.labeled === true;
-  return html`${renderActionRow(toolbar, labeled)}${renderHeadingRow(toolbar, title)}`;
+  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : nothing}`;
+}
+
+/**
+ * Whether the heading row is drawn: always, but in the To-dos body of a card without a title,
+ * where it would hold nothing (spec §7.10).
+ *
+ * @param toolbar - The controls the card wants
+ * @returns True to draw it
+ */
+function drawsHeadingRow(toolbar: HeaderToolbar): boolean {
+  return toolbar.body !== 'todos' || toolbar.titled === true;
 }

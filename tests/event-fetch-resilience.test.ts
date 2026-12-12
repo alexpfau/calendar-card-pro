@@ -276,6 +276,7 @@ describe('requests in flight', () => {
   it('lets a reload start its own request, and only the newest one write the cache', async () => {
     const { hass, calls } = manualHass();
     const config = buildConfig({ entities: ['calendar.anna'], days_to_show: 3 });
+    const set = vi.spyOn(Map.prototype, 'set');
 
     const older = EventUtils.fetchEventData(hass, config, 'reload', 'network');
     await vi.advanceTimersByTimeAsync(0);
@@ -286,8 +287,22 @@ describe('requests in flight', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(calls).toHaveLength(2);
+    // Identify the sequence registry by the cache identity, not the in-flight window signature.
+    const sequenceWrites = set.mock.calls.flatMap(([key, value], i) =>
+      typeof key === 'string' &&
+      key.startsWith('persistent|cache_data_reload_') &&
+      typeof value === 'number'
+        ? [{ key, registry: set.mock.contexts[i] as ReadonlyMap<string, number> }]
+        : [],
+    );
+    set.mockRestore();
+    expect(sequenceWrites).toHaveLength(2);
+    const { key, registry } = sequenceWrites[1];
+    expect(registry.has(key)).toBe(true);
 
     calls[1].resolve([event('After the write')]);
+    await reload;
+    expect(registry.has(key)).toBe(false);
     calls[0].resolve([event('Before the write')]);
     const [olderResult, reloadResult, joinerResult] = await Promise.all([older, reload, joiner]);
 
@@ -304,7 +319,7 @@ describe('requests in flight', () => {
     });
   });
 
-  it('keeps the reload joinable when the request it replaced settles first', async () => {
+  it('keeps the reload joinable and able to cache when the request it replaced settles first', async () => {
     const { hass, calls } = manualHass();
     const config = buildConfig({ entities: ['calendar.anna'], days_to_show: 3 });
 
@@ -316,6 +331,7 @@ describe('requests in flight', () => {
     // The replaced request settling must not unregister the reload.
     calls[0].resolve([event('Before the write')]);
     await older;
+    expect(EventUtils.readEventSnapshot(hass, config, 'reload-order')).toBeNull();
     const joiner = EventUtils.fetchEventData(hass, config, 'reload-order', 'network');
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toHaveLength(2);
@@ -323,6 +339,9 @@ describe('requests in flight', () => {
     calls[1].resolve([event('After the write')]);
     expect(summaries((await joiner).events)).toEqual(['After the write']);
     await reload;
+    expect(
+      summaries(EventUtils.readEventSnapshot(hass, config, 'reload-order')?.events ?? []),
+    ).toEqual(['After the write']);
   });
 
   it('does not join a request for yesterday after midnight', async () => {
@@ -344,6 +363,31 @@ describe('requests in flight', () => {
 });
 
 describe('the cache snapshot', () => {
+  it('sweeps orphaned event cache keys once, keeping drawable data and other namespaces', async () => {
+    const { hass } = tableHass({});
+    const entry = { events: [], timestamp: Date.now() };
+    const orphan = {
+      cache_data_expired_v1: JSON.stringify({ ...entry, timestamp: Date.now() - 24 * 60 * 60_000 }),
+      cache_data_bad_json_v1: '{',
+      cache_data_bad_shape_v2: JSON.stringify({ ...entry, events: 'invalid' }),
+      cache_data_stale_v2: JSON.stringify({ ...entry, timestamp: Date.now() - 12 * 60 * 60_000 }),
+      cache_data_fresh_v1: JSON.stringify(entry),
+      cache_todos_expired: '{',
+    };
+    for (const [key, value] of Object.entries(orphan)) localStorage.setItem(key, value);
+
+    expect(EventUtils.readEventSnapshot(hass, TWO, 'current')).toBeNull();
+    expect(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))).toEqual([
+      'cache_data_stale_v2',
+      'cache_data_fresh_v1',
+      'cache_todos_expired',
+    ]);
+
+    localStorage.setItem('cache_data_written_since_v1', '{');
+    await EventUtils.fetchEventData(hass, TWO, 'current', 'network');
+    expect(localStorage.getItem('cache_data_written_since_v1')).toBe('{');
+  });
+
   it('serves data past its lifetime as due, and nothing older than 24 hours', async () => {
     const config = buildConfig({ entities: ['calendar.anna'], days_to_show: 3 });
     const ok = tableHass({ 'calendar.anna': [event('Anna')] });

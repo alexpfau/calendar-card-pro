@@ -45,6 +45,7 @@ import * as MonthRender from '../src/rendering/month';
 import * as Render from '../src/rendering/render';
 import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
 import * as Toolbar from '../src/rendering/toolbar';
+import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as Lanes from '../src/utils/lanes';
 import * as MonthDay from '../src/utils/month-day';
@@ -635,6 +636,8 @@ const VARIANTS: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['no time', { show_time: false }],
+  // One all-day band row, which the 18th's two all-day events give to Grid's "+N more".
+  ['one band row', { time_grid: { allday_band_max_rows: 1 } }],
   // One calendar drawn larger: its events write their scaled sizes on themselves, and a wide
   // month draws a pair of probes in those sizes to count the lines such an event takes.
   [
@@ -884,16 +887,16 @@ function monthForms(days: Types.EventsByDay[], rowsStart: Date, effective: Types
   return html`${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null)}
   ${Render.renderMonthGroupedEvents(days, rowsStart, effective, 'en', 4, null, false, {
     narrow: {
-      selected: Paging.addDays(rowsStart, busiest),
+      selected: Dates.addDays(rowsStart, busiest),
       dayLists,
       weatherForecasts: WEATHER,
       // Fewer fitted than the busiest day holds, so its list ends in "+N more".
       shown: 1,
     },
   })}
-  ${MonthRender.renderMonthDayList(Paging.addDays(rowsStart, 41), [], effective, 'en', null)}
+  ${MonthRender.renderMonthDayList(Dates.addDays(rowsStart, 41), [], effective, 'en', null)}
   ${MonthRender.renderMonthDayList(
-    Paging.addDays(rowsStart, busiest),
+    Dates.addDays(rowsStart, busiest),
     dayLists[busiest],
     effective,
     'en',
@@ -1240,6 +1243,8 @@ describe('every piece of text is sized by its own option', () => {
       // A lane's header over List's lanes and at the start of Columns' rows: its label, its
       // initial where it has none, and its name, all in the weekday names' size.
       'calendar-label in lane-label': ['weekday_font_size'],
+      // A calendar's label leading a Grid banner's or a Month bar's title, in the title's size.
+      'calendar-label in grid-banner-label': ['event_font_size', 'month.cell_event_font_size'],
       'lane-initial in lane-label': ['weekday_font_size'],
       'lane-name in lane-header': ['weekday_font_size'],
       'calendar-label in summary': ['event_font_size'],
@@ -1276,6 +1281,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-banner-title in event': ['event_font_size', 'month.cell_event_font_size'],
       'grid-banner-title in grid-banner-content': ['event_font_size', 'month.cell_event_font_size'],
       'grid-event-overflow-label in event': ['time_font_size'],
+      // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
+      'grid-more in grid-allday-band': ['event_font_size'],
       // The legend's chips and the rows of the menu it folds into: controls, at Home
       // Assistant's control size like the rest of the toolbar. The menu sets its own size, so
       // nothing it sits inside can change it.

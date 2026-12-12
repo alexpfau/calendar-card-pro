@@ -14,6 +14,7 @@ import {
   COLUMN_ONLY_KEYS,
   COLUMN_OVERRIDE_KEYS,
   FETCH_TIME_KEYS,
+  OVERRIDE_BLOCK_BY_VIEW,
   TIME_GRID_DEFAULTS,
   TIME_GRID_DEFAULT_OVERRIDES,
   TIME_GRID_ONLY_KEYS,
@@ -212,10 +213,9 @@ describe('resolveEffectiveConfig', () => {
   /**
    * The parity contract.
    *
-   * Two resolvers now answer the same question, and the bulk one is reached by far
-   * the more traveled path. Asserting them equal over every declared key means a key
-   * added to `COLUMN_OVERRIDE_KEYS` is covered the moment it is declared, and neither
-   * resolver can be changed in isolation without this failing.
+   * The per-key form reads the bulk one, so the two cannot disagree by construction; this
+   * pins it from outside, over every declared key, so that a per-key shortcut reintroduced
+   * for any one key fails here rather than wherever its caller happened to look.
    */
   it('agrees with resolveViewOption on every declared override key', () => {
     expect(COLUMN_OVERRIDE_KEYS.length).toBeGreaterThan(30);
@@ -863,11 +863,11 @@ describe('column view config surface', () => {
     }
   });
 
-  it('defaults min_days_to_show to two on a card that pages, else to days_to_show', () => {
+  it('defaults min_days_to_show to one on a card that pages, else to days_to_show', () => {
     // The other half of the exemption above. Without this the dynamic default would
     // be unasserted, and the loop's `continue` would be a hole rather than a
     // redirection.
-    expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 7 })).toBe(2);
+    expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 7 })).toBe(1);
     expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, days_to_show: 7 })).toBe(7);
     expect(resolveMinDaysToShow({ ...DEFAULT_CONFIG, ...PAGING, days_to_show: 1 })).toBe(1);
     expect(
@@ -1370,26 +1370,26 @@ describe('computeColumnThresholdPxFor', () => {
 });
 
 describe('resolveMinDaysToShow', () => {
-  it('defaults Columns to two columns, never more than its own days', () => {
-    const config = buildConfig(PAGING);
-
+  it('defaults Columns to one column where the card pages, as Grid', () => {
     for (const [days, floor] of [
-      [7, 2],
-      [3, 2],
-      [2, 2],
+      [7, 1],
+      [3, 1],
+      [2, 1],
       [1, 1],
     ]) {
-      config.days_to_show = days;
+      const config = buildConfig({ ...PAGING, days_to_show: days });
       expect(resolveMinDaysToShow(config), `days_to_show: ${days}`).toBe(floor);
     }
   });
 
-  it('reads the two against the layout’s own days, not the card’s', () => {
+  it('reads the default against the layout’s own days, not the card’s', () => {
     const config = buildConfig(PAGING);
     config.days_to_show = 1;
     config.column = { days_to_show: 7 };
 
-    expect(resolveMinDaysToShow(config)).toBe(2);
+    expect(resolveMinDaysToShow(config)).toBe(1);
+    // Without paging the default is every day: the column block's seven, not the card's one.
+    expect(resolveMinDaysToShow({ ...config, toolbar: undefined })).toBe(7);
   });
 
   it('keeps every day by default where nothing pages to a day it would shed', () => {
@@ -1397,11 +1397,10 @@ describe('resolveMinDaysToShow', () => {
     // toolbar that is not shown: none has an arrow or a swipe, so Columns keeps every day or
     // falls back to the list, as before it shed. A floor written is kept as written.
     for (const toolbar of [undefined, { show: true, navigation: false }, { navigation: true }]) {
-      const config = buildConfig(toolbar ? { toolbar } : {});
-      config.days_to_show = 7;
+      const config = buildConfig({ ...(toolbar ? { toolbar } : {}), days_to_show: 7 });
       expect(resolveMinDaysToShow(config), JSON.stringify(toolbar)).toBe(7);
-      config.column = { min_days_to_show: 3 };
-      expect(resolveMinDaysToShow(config), JSON.stringify(toolbar)).toBe(3);
+      const written = { ...config, column: { min_days_to_show: 3 } };
+      expect(resolveMinDaysToShow(written), JSON.stringify(toolbar)).toBe(3);
     }
   });
 
@@ -1424,12 +1423,11 @@ describe('resolveMinDaysToShow', () => {
   });
 
   it('leaves Grid’s default at one, squeezing or not', () => {
-    const config = buildConfig();
-    config.days_to_show = 7;
+    const config = buildConfig({ days_to_show: 7 });
 
     expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
-    config.time_grid = { min_days_fallback: 'cramp' };
-    expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
+    const cramp = { ...config, time_grid: { min_days_fallback: 'cramp' as const } };
+    expect(resolveMinDaysToShow(cramp, 'grid')).toBe(1);
   });
 
   it('reads a configured floor out of the column block', () => {
@@ -1451,11 +1449,8 @@ describe('resolveMinDaysToShow', () => {
   });
 
   it('clamps zero and negatives up to one', () => {
-    const config = buildConfig();
-    config.days_to_show = 7;
-
     for (const value of [0, -1, -100]) {
-      config.column = { min_days_to_show: value };
+      const config = buildConfig({ days_to_show: 7, column: { min_days_to_show: value } });
       expect(resolveMinDaysToShow(config)).toBe(1);
     }
   });
@@ -1471,12 +1466,13 @@ describe('resolveMinDaysToShow', () => {
   it('falls back to the default floor for a value that is not a number', () => {
     // The column block is raw user input and never passes through normalizeConfig's
     // numeric sweep, so a string reaches this function intact.
-    const config = buildConfig(PAGING);
-    config.days_to_show = 7;
-
     for (const value of ['banana', '', Number.NaN, Number.POSITIVE_INFINITY]) {
-      config.column = { min_days_to_show: value as unknown as number };
-      expect(resolveMinDaysToShow(config)).toBe(2);
+      const config = buildConfig({
+        ...PAGING,
+        days_to_show: 7,
+        column: { min_days_to_show: value as unknown as number },
+      });
+      expect(resolveMinDaysToShow(config)).toBe(1);
     }
   });
 
@@ -1585,8 +1581,10 @@ describe('resolveColumnFit — equivalence with resolveEffectiveView, every day 
 });
 
 describe('resolveColumnFit — reduction', () => {
-  it('sheds down to two columns by default, then falls back to the list', () => {
-    // Two columns need 140 * 2 + 32 + 10 = 322px, entered at 322 + 16.
+  it('sheds down to one column by default, then falls back to the list', () => {
+    // Two columns need 140 * 2 + 32 + 10 = 322px, entered at 322 + 16; one needs 140 + 32 =
+    // 172px, entered at 188. A phone keeps Columns, and only a card narrower than any phone draws
+    // the list (backlog item 663).
     const config = buildConfig(PAGING);
     config.days_to_show = 7;
 
@@ -1596,7 +1594,32 @@ describe('resolveColumnFit — reduction', () => {
       [487, { view: 'column', columns: 2 }],
       [390, { view: 'column', columns: 2 }],
       [338, { view: 'column', columns: 2 }],
-      [337, { view: 'list', columns: 0 }],
+      [337, { view: 'column', columns: 1 }],
+      [188, { view: 'column', columns: 1 }],
+      [187, { view: 'list', columns: 0 }],
+    ] as const) {
+      expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
+    }
+  });
+
+  it('keeps Columns with lanes on a phone, one day with a row per calendar', () => {
+    // Backlog item 663: a lane track of 72px and its gap make two days need 404px, entered at
+    // 420, wider than a phone; the card used to draw the list there while its switcher said
+    // Columns. One day needs 254px, entered at 270.
+    const config = buildConfig({
+      ...PAGING,
+      days_to_show: 7,
+      lanes: true,
+      entities: ['calendar.anna', 'calendar.ben'],
+    });
+
+    for (const [width, fit] of [
+      [420, { view: 'column', columns: 2 }],
+      [419, { view: 'column', columns: 1 }],
+      [390, { view: 'column', columns: 1 }],
+      [360, { view: 'column', columns: 1 }],
+      [270, { view: 'column', columns: 1 }],
+      [269, { view: 'list', columns: 0 }],
     ] as const) {
       expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
     }
@@ -2135,7 +2158,7 @@ describe('resolveColumnFitIfPicked', () => {
       days: 7,
       floor: 7,
     },
-    { name: 'seven columns by default', view: 'column', overrides: PAGING, days: 7, floor: 2 },
+    { name: 'seven columns by default', view: 'column', overrides: PAGING, days: 7, floor: 1 },
     { name: 'seven columns without paging', view: 'column', overrides: {}, days: 7, floor: 7 },
     {
       name: 'seven columns down to three',
@@ -2191,12 +2214,12 @@ describe('resolveColumnFitIfPicked', () => {
 });
 
 describe('resolveViewOption and resolveEffectiveConfig agree', () => {
-  // Both resolvers read the same `column:` block, so a caller must get the same answer
-  // whichever it reaches for. They diverged once: only `resolveEffectiveConfig` applied
-  // `coercePixelLength`, so a bare `day_spacing: 4` resolved to `4` through one path and
-  // `'4px'` through the other. Nothing caught it because every `resolveViewOption` call
-  // site happened to pass a boolean, where the coercion is a no-op — the divergence was
-  // waiting for the first length-valued caller.
+  // A caller must get the same answer whichever it reaches for. Each of these is a place the
+  // two once parted while each implemented the rule on its own: only `resolveEffectiveConfig`
+  // applied `coercePixelLength`, so a bare `day_spacing: 4` resolved to `4` through one path
+  // and `'4px'` through the other; the per-key form honored a key the view does not hoist,
+  // written into its block; and only the bulk form normalized the top level it merged onto.
+  // The per-key form now reads the bulk one, and these pin that it still does.
   const bareNumberOverrides = Object.fromEntries(
     COLUMN_OVERRIDE_KEYS.map((key) => [key, 4]),
   ) as Types.ColumnOverrides;
@@ -2229,5 +2252,52 @@ describe('resolveViewOption and resolveEffectiveConfig agree', () => {
 
     expect(resolveViewOption(config, 'description_max_lines', 'column')).toBe(4);
     expect(resolveEffectiveConfig(config, 'column').description_max_lines).toBe(4);
+  });
+
+  /**
+   * A view's block holding an option the view does not read.
+   *
+   * The card renders Month from the bulk form, which hoists only `MONTH_OVERRIDE_KEYS`, so a
+   * `month: { days_to_show: 2 }` draws exactly what the card would without it. The per-key form
+   * used to answer 2 anyway, because it read any key its block held; no caller asked it then,
+   * but the first one to ask would have been told Month draws something it does not.
+   */
+  it.each([
+    ['month', 'days_to_show', 2, 5],
+    ['month', 'day_spacing', '23px', '7px'],
+    ['month', 'show_empty_days', true, false],
+    ['list', 'multiday_banners', false, true],
+    ['column', 'skip_first_events', 2, undefined],
+  ] as const)(
+    'answers the top level for %s when its block holds %s, which it does not read',
+    (view, key, inBlock, atTop) => {
+      const blockKey = OVERRIDE_BLOCK_BY_VIEW[view] as string;
+      const config = buildConfig({
+        view,
+        [key]: atTop,
+        [blockKey]: { [key]: inBlock },
+      } as Partial<Types.Config>);
+      const expected = (
+        buildConfig({ view, [key]: atTop } as Partial<Types.Config>) as unknown as Record<
+          string,
+          unknown
+        >
+      )[key];
+
+      expect(resolveEffectiveConfig(config, view)[key as keyof Types.Config]).toEqual(expected);
+      expect(resolveViewOption(config, key as never, view)).toEqual(expected);
+    },
+  );
+
+  /**
+   * A top level nobody normalized: the editor reads `{ ...DEFAULT_CONFIG, ...raw }`, where
+   * `setConfig` has not been. The bulk form normalizes what it merges, so the card's own count for
+   * an unusable `days_to_show` is the shipped three; the per-key form used to return the raw value.
+   */
+  it('reads an unnormalized top level as the card does', () => {
+    const raw = { ...DEFAULT_CONFIG, view: 'column', days_to_show: 0 } as Types.Config;
+
+    expect(resolveEffectiveConfig(raw, 'column').days_to_show).toBe(DEFAULT_CONFIG.days_to_show);
+    expect(resolveViewOption(raw, 'days_to_show', 'column')).toBe(DEFAULT_CONFIG.days_to_show);
   });
 });

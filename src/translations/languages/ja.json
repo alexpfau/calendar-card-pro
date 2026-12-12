@@ -11,6 +11,7 @@
   "viewColumns": "列",
   "viewGrid": "グリッド",
   "viewMonth": "月",
+  "viewTodos": "ToDo",
   "layout": "レイアウト",
   "layoutCurrent": "レイアウト：{view}",
   "openFullSize": "拡大表示で開く",

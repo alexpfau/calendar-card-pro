@@ -99,7 +99,7 @@ describe('the month block', () => {
     );
   });
 
-  it('overrides column’s shared options but the forty-seven it draws nothing for or pins, and the bars', () => {
+  it('overrides column’s shared options but the forty-eight it draws nothing for or pins, and the bars', () => {
     const ignored = [
       'height',
       'max_height',
@@ -127,6 +127,8 @@ describe('the month block', () => {
       'lanes',
       'lane_separator_width',
       'lane_separator_color',
+      // No run of items in a day for a line to join.
+      'day_line',
       ...PINNED,
     ];
     expect(ViewConfig.MONTH_IGNORED_SHARED_KEYS).toEqual(ignored);
@@ -167,6 +169,8 @@ describe('the options month reads', () => {
         'compact_events_complete_days',
         'compact_events_to_show',
         'date_vertical_alignment',
+        // The line through a List or Columns day's items, which a month's cells have no run of.
+        'day_line',
         'day_separator_color',
         'day_separator_width',
         'day_spacing',
@@ -351,7 +355,7 @@ describe('what month keeps at its shipped values', () => {
     }
   });
 
-  it('wins over the card and the month block, in both resolvers, and nowhere but Month', () => {
+  it('wins over the card and the month block, through either entry point, and nowhere but Month', () => {
     const config = buildConfig({ ...everything, month: everything } as Partial<Types.Config>);
     const month = ViewConfig.resolveEffectiveConfig(config, 'month');
     const list = ViewConfig.resolveEffectiveConfig(config, 'list');

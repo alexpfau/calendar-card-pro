@@ -5,12 +5,14 @@ import { render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EVENTS, FROZEN_NOW, WEATHER, buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import { GRID_DETAIL_ROWS } from '../src/calendar-card-pro';
 import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
 import { cardStyles } from '../src/rendering/styles';
+import * as Dates from '../src/utils/dates';
 import * as EventUtils from '../src/utils/events';
 import * as GridUtils from '../src/utils/grid';
 
@@ -95,6 +97,7 @@ function renderGrid(
   weatherForecasts: Types.WeatherForecasts | undefined = undefined,
   overflowStripPct?: number,
   fillsCard = false,
+  scrollDays = false,
 ): HTMLElement {
   // Both of these mirror what the card host does, and skipping either renders something
   // the card never would. `groupEventsByDay` resolves per-view overrides, so grouping
@@ -120,6 +123,9 @@ function renderGrid(
       undefined,
       false,
       fillsCard,
+      [],
+      undefined,
+      scrollDays ? ViewConfig.resolveMinDayWidth(config, 'grid') : 0,
     ),
     container,
   );
@@ -147,7 +153,7 @@ function renderGridDays(
 ): HTMLElement {
   const effective = ViewConfig.resolveEffectiveConfig(config, 'grid');
   const first = new Date(days[0].timestamp);
-  const end = GridUtils.addDays(new Date(days[days.length - 1].timestamp), 1);
+  const end = Dates.addDays(new Date(days[days.length - 1].timestamp), 1);
   const occurrences = days.flatMap((day) =>
     day.events.flatMap((event) => GridUtils.splitGridEventByDay(event, first, end)),
   );
@@ -158,8 +164,7 @@ function renderGridDays(
         ? new Date(event.start.dateTime)
         : new Date(`${event.start.date}T00:00:00`);
       return (
-        GridUtils.startOfDay(start).getTime() ===
-        GridUtils.startOfDay(new Date(day.timestamp)).getTime()
+        Dates.startOfDay(start).getTime() === Dates.startOfDay(new Date(day.timestamp)).getTime()
       );
     }),
   }));
@@ -263,21 +268,46 @@ describe('the grid shares one column template', () => {
     expect(grid?.style.overflowX).toBe('');
   });
 
-  it('keeps positive, horizontally scrollable tracks when cramp runs out of width', () => {
-    const container = renderGrid(
-      [timed(17, '09:00', '10:00', 'Standup')],
-      buildConfig({
-        view: 'grid',
-        days_to_show: 7,
-        time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp', axis_width: '128px' },
-      }),
-    );
-    const grid = requireElement<HTMLElement>(container, '.grid-container');
+  it('keeps each day at min_day_width and scrolls sideways when cramp runs out of width', () => {
+    // Backlog item 663: a crammed grid's days hold min_day_width rather than a 2rem floor, and
+    // only while crammed; with room, a grid configured to cramp fits its days as any grid does.
+    const config = buildConfig({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { min_days_to_show: 7, min_days_fallback: 'cramp', axis_width: '128px' },
+    });
+    const events = [timed(17, '09:00', '10:00', 'Standup')];
+    const crammed = renderGrid(events, config, null, undefined, undefined, false, true);
+    const grid = requireElement<HTMLElement>(crammed, '.grid-container');
 
-    expect(grid.style.gridTemplateColumns).toBe('128px repeat(7, minmax(2rem, 1fr))');
-    expect(grid.style.overflowX).toBe('auto');
-    expect(grid.tabIndex).toBe(0);
-    expect(container.querySelectorAll('.grid-day-body')).toHaveLength(7);
+    expect(grid.style.gridTemplateColumns).toBe('128px repeat(7, minmax(100px, 1fr))');
+    // The events area scrolls them, as it scrolls Columns' (`days-scroll` on the card), and takes
+    // the tab stop; the grid itself scrolls nothing.
+    expect(grid.style.overflowX).toBe('');
+    expect(grid.tabIndex).toBe(-1);
+    expect(crammed.querySelectorAll('.grid-day-body')).toHaveLength(7);
+    // Its corners cover the axis it pins; with no axis drawn there is none to cover.
+    expect(grid.classList.contains('axis-pinned')).toBe(true);
+    const bare = buildConfig({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: {
+        min_days_to_show: 7,
+        min_days_fallback: 'cramp',
+        axis_width: '60px',
+        show_axis_labels: false,
+      },
+    });
+    const noAxis = requireElement<HTMLElement>(
+      renderGrid(events, bare, null, undefined, undefined, false, true),
+      '.grid-container',
+    );
+    expect(noAxis.querySelector('.grid-axis')).toBeNull();
+    expect(noAxis.classList.contains('axis-pinned')).toBe(false);
+
+    const roomy = requireElement<HTMLElement>(renderGrid(events, config), '.grid-container');
+    expect(roomy.style.gridTemplateColumns).toBe('128px repeat(7, minmax(0, 1fr))');
+    expect(roomy.classList.contains('axis-pinned')).toBe(false);
   });
 
   it('places every row against that template by column and row', () => {
@@ -1737,7 +1767,7 @@ describe('all-day events go in the band, not the body', () => {
     expect(new Set(rows).size).toBe(1);
   });
 
-  it('honors the all-day band row cap exactly and silently drops the next banner', () => {
+  it('keeps a day’s last band row for "+N more" where it has more banners than rows', () => {
     const days = [
       gridDay(17, [
         allDay('2026-06-17', '2026-06-20', 'Trip'),
@@ -1753,15 +1783,31 @@ describe('all-day events go in the band, not the body', () => {
     );
     const banners = Array.from(container.querySelectorAll<HTMLElement>('.grid-banner'));
 
-    expect(banners).toHaveLength(2);
-    expect(banners.map((banner) => banner.textContent?.trim())).toEqual(['Trip', 'Workshop']);
-    expect(container.textContent).not.toContain('Birthday');
+    // Wednesday's three need three rows: its second is "+2 more", for Workshop and Birthday.
+    expect(banners.map((banner) => banner.textContent?.trim())).toEqual(['Trip']);
+    const more = requireElement<HTMLElement>(container, '.grid-more');
+    expect([more.style.gridColumn, more.style.gridRow, more.textContent?.trim()]).toEqual([
+      '2',
+      '2',
+      '+2 more',
+    ]);
+    expect(more.getAttribute('aria-label')).toBe('+2 more, Wednesday, June 17');
+    expect(container.querySelectorAll('.grid-more')).toHaveLength(1);
     expect(requireElement<HTMLElement>(container, '.grid-allday-band').style.gridTemplateRows).toBe(
       'repeat(2, auto)',
     );
   });
 
-  it('still renders a one-row all-day band when the cap is 1', () => {
+  it('sizes a day\'s all-day "+N more" alike under a finger and a mouse', () => {
+    // Events stay as small under a finger as under a mouse, so the button takes no touch size.
+    const rules = declarations(cardStyles.cssText).filter(
+      (d) =>
+        d.selectors.some((x) => x.includes('.grid-more')) && d.at.some((a) => /pointer/.test(a)),
+    );
+    expect(rules).toEqual([]);
+  });
+
+  it('counts a banner in every day it spans where one of them keeps its one row', () => {
     const container = renderGridDays(
       [
         gridDay(17, [
@@ -1774,9 +1820,14 @@ describe('all-day events go in the band, not the body', () => {
       buildConfig({ view: 'grid', days_to_show: 3, time_grid: { allday_band_max_rows: 1 } }),
     );
 
-    expect(container.querySelectorAll('.grid-banner')).toHaveLength(1);
-    expect(container.textContent).toContain('Trip');
-    expect(container.textContent).not.toContain('Hidden conflict');
+    // Thursday cannot show both, so its row is "+2 more"; Trip, which spans it, is counted on
+    // every day it spans, as a month's bar is.
+    expect(container.querySelectorAll('.grid-banner')).toHaveLength(0);
+    expect(
+      Array.from(container.querySelectorAll<HTMLElement>('.grid-more')).map(
+        (more) => `${more.style.gridColumn}/${more.style.gridRow} ${more.textContent?.trim()}`,
+      ),
+    ).toEqual(['2/1 +1 more', '3/1 +2 more', '4/1 +1 more']);
     expect(requireElement<HTMLElement>(container, '.grid-allday-band').style.gridTemplateRows).toBe(
       'repeat(1, auto)',
     );
@@ -1808,7 +1859,11 @@ describe('all-day events go in the band, not the body', () => {
     expect(container.querySelectorAll('.grid-event:not(.grid-event-overflow)')).toHaveLength(
       expected,
     );
-    expect(container.querySelectorAll('.grid-banner')).toHaveLength(expected);
+    // The band's last row is the day's "+N more".
+    expect(container.querySelectorAll('.grid-banner')).toHaveLength(expected - 1);
+    expect(container.querySelector('.grid-more')?.textContent?.trim()).toBe(
+      `+${4 - expected + 1} more`,
+    );
     expect(container.querySelector('.grid-event-overflow-label')?.textContent).toContain(
       `+${4 - expected}`,
     );

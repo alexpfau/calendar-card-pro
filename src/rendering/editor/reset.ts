@@ -30,6 +30,7 @@ import { ENTRY_GROUPS, type FamilyId, type HeadingDef, PAGES } from './pages';
 import * as Routing from './routing';
 import { entityConfigKeys } from './schemas/entity';
 import * as Synthetic from './synthetic';
+import * as TodoList from './todo-list';
 import { BLOCK_KEYS, type EditorWorkspace, storedPath } from './workspace';
 import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
@@ -50,7 +51,9 @@ export type ResetTarget =
   /** Every member of a family on one calendar entry, by its key. */
   | { readonly kind: 'entry-family'; readonly key: number; readonly family: FamilyId }
   /** A layout's whole block: Reset All in Grid. */
-  | { readonly kind: 'block'; readonly blockKey: 'list' | 'column' | 'time_grid' | 'month' };
+  | { readonly kind: 'block'; readonly blockKey: 'list' | 'column' | 'time_grid' | 'month' }
+  /** Members of one to-do list's entry, by the list's key, as they are stored. */
+  | { readonly kind: 'todo_list'; readonly key: number; readonly members: ReadonlyArray<string> };
 
 /** The state a reset leaves, and the added-set keys it retires. */
 export interface ResetResult {
@@ -406,6 +409,14 @@ export function reset(state: WriteState, target: ResetTarget): ResetResult {
     case 'block':
       removeBlock(draft, target.blockKey);
       break;
+    case 'todo_list': {
+      const lists = TodoList.entriesOf(draft.config.todo_lists);
+      const index = (state.todoListKeys ?? []).indexOf(target.key);
+      const next = TodoList.resetMembers(lists, index, target.members);
+      if (next !== lists) draft.config = { ...draft.config, todo_lists: next };
+      clearAdded = target.members.map((member) => `todo_list:${target.key}:todo_list:${member}`);
+      break;
+    }
   }
 
   return {

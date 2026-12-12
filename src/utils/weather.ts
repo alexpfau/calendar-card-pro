@@ -348,6 +348,7 @@ const ENTITY_NOT_LOADED = 'invalid_entity_id';
 export const NOT_LOADED_RETRIES = 6;
 
 type Connection = NonNullable<Types.Hass['connection']>;
+type ForecastUnsubscribe = () => void | Promise<void>;
 
 /** What each connection tells its forecast subscriptions when it comes back. */
 const readyListeners = new WeakMap<Connection, Set<() => void>>();
@@ -379,15 +380,16 @@ function onReady(connection: Connection, listener: () => void): () => void {
 /** One `weather/subscribe_forecast` sent for a subscription. */
 interface ForecastAttempt {
   /** Resolves to its unsubscribe function, or null where Home Assistant refused it. */
-  unsubscribe: Promise<(() => void) | null>;
+  unsubscribe: Promise<ForecastUnsubscribe | null>;
   /** The unsubscribe function, once Home Assistant has answered, so it can be called at once. */
-  answered?: (() => void) | null;
+  answered?: ForecastUnsubscribe | null;
   /** The connection's `ready` count when it was sent (`epoch`). */
   epoch: number;
   /** Replaced by a newer attempt, or closed with the subscription: its pushes are dropped. */
   stale: boolean;
-  /** Unsubscribed already. */
+  /** Unsubscribe was requested, so only a stale push may ask again. */
   released: boolean;
+  releasing: boolean;
 }
 
 /**
@@ -438,17 +440,24 @@ export async function subscribeToWeatherForecast(
   /** Attempts made again for an entity not loaded. */
   let retries = 0;
 
-  const release = (attempt: ForecastAttempt, again = false): void => {
-    if (attempt.released && !again) return;
+  const release = async (attempt: ForecastAttempt, again = false): Promise<void> => {
+    if (attempt.releasing || (attempt.released && !again)) return;
     attempt.released = true;
-    if (attempt.answered !== undefined) {
-      attempt.answered?.();
-      return;
+    attempt.releasing = true;
+    try {
+      // The subscribe path already handles a refusal; in that case there is nothing to release.
+      const unsubscribe =
+        attempt.answered === undefined
+          ? await attempt.unsubscribe.catch(() => null)
+          : attempt.answered;
+      await unsubscribe?.();
+    } catch (error) {
+      if (!(error && typeof error === 'object' && 'code' in error && error.code === 'not_found')) {
+        Logger.warn('Failed to unsubscribe weather forecast', error);
+      }
+    } finally {
+      attempt.releasing = false;
     }
-    attempt.unsubscribe.then(
-      (unsubscribe) => unsubscribe?.(),
-      () => undefined,
-    );
   };
 
   const send = (): ForecastAttempt => {
@@ -457,14 +466,15 @@ export async function subscribeToWeatherForecast(
       epoch,
       stale: false,
       released: false,
+      releasing: false,
     };
     attempt.unsubscribe = connection
       .subscribeMessage((push: { forecast: Array<Types.WeatherForecast> }) => {
         if (attempt.stale) {
           // In a task of its own: after a reconnect the library takes the new id only once the
-          // answer it is still processing has been handled. Again at every push, released or
-          // not: the library subscribes again an unsubscribe the connection dropped.
-          setTimeout(() => release(attempt, true), 0);
+          // answer it is still processing has been handled. A later push can also retry a
+          // finished unsubscribe: the library subscribes again one the connection dropped.
+          setTimeout(() => void release(attempt, true), 0);
           return;
         }
         pushedSinceReady = true;
@@ -499,7 +509,7 @@ export async function subscribeToWeatherForecast(
     // Safe to unsubscribe only where the library holds its current id: one sent on this
     // connection, or one that has pushed since it came back.
     if (connection.connected !== false && (attempt.epoch === epoch || pushedSinceReady)) {
-      release(attempt);
+      void release(attempt);
     }
   };
 

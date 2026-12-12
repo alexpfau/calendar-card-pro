@@ -11,6 +11,7 @@
   "viewColumns": "열",
   "viewGrid": "그리드",
   "viewMonth": "월",
+  "viewTodos": "할 일",
   "layout": "레이아웃",
   "layoutCurrent": "레이아웃: {view}",
   "openFullSize": "크게 열기",

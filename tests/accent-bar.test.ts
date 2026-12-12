@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { render as litRender } from 'lit';
+import { css, render as litRender } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stripComments } from '../rollup.config.mjs';
@@ -27,6 +27,7 @@ import * as Column from '../src/rendering/column';
 import * as Grid from '../src/rendering/grid';
 import * as Render from '../src/rendering/render';
 import * as Styles from '../src/rendering/styles';
+import { todoStyles } from '../src/todos/styles';
 import * as EventUtils from '../src/utils/events';
 
 // Wednesday 17 June 2026, 08:00 UTC; the unit project runs under TZ=UTC.
@@ -333,9 +334,9 @@ describe('the stylesheet', () => {
     // factor the largest pair needs, and a bar is narrow enough that every pair overlaps. So a
     // bar whose corners differ draws its smaller ones square: the tinted day's first and last
     // bars did, at 3,996px against 999px (backlog item 540). Every rule that sets a radius on a
-    // list or column bar is reconciled here, and each combination of the classes that select
-    // them is resolved, tinted and not.
-    const radiusRules = innermost.filter(
+    // list or column bar is reconciled here, in both sheets, and each combination of the
+    // classes that select them is resolved, tinted and not.
+    const radiusRules = [...innermost, ...rulesOf(stripComments(todoStyles(css).cssText))].filter(
       (rule) =>
         rule.selector.includes('.event-accent-bar') &&
         !/grid-|month-line/.test(rule.selector) &&
@@ -502,7 +503,7 @@ describe('the stylesheet', () => {
       position: 'absolute',
       inset: '0',
       'border-radius': 'inherit',
-      outline: '2px solid var(--calendar-card-line-color-vertical)',
+      outline: '2px solid var(--calendar-card-focus-ring-color)',
       'outline-offset': '-2px',
       'pointer-events': 'none',
     });

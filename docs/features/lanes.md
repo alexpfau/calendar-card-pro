@@ -109,6 +109,9 @@ lanes: true
 - Each row is as tall as its fullest day, so a lane's events line up across the week.
 - A day with nothing on in any lane says so once, down its lanes, in the same quiet words as
   in list view.
+- On a card with a height of its own, the whole band stays at the top while the lanes scroll
+  under it, as list view's row of headers does: the dates, their week numbers and the corner
+  over the names, on the band's gray.
 - That track takes 72px of the card's width, so a narrow card shows one column fewer a little
   sooner; see [Showing Fewer Columns on Narrow Cards](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
@@ -141,6 +144,13 @@ lane_separator_color: '#03a9f440'
 - An event and its accent bar, and the dates beside the lanes, keep 8px from the line on either
   side of them. The last lane in list view, and the last day in column view, end where the band
   does.
+- On a card whose [to-do lists](/features/todos#in-a-calendars-lane) put to-dos on its days, a
+  to-do's ring keeps the same 8px. A ring is wider than an accent bar, so every lane in list view,
+  and every day in column view, starts later by the difference, about 7px at the default event
+  size, and a to-do's title still starts where an event's does. `min_lane_width`, and column
+  view's `min_day_width`, count that room, so the events keep the width they promise.
+- Beside the [sidebar](/features/todos#the-sidebar), the band's top corners are rounded as the
+  sidebar's lists are.
 - In column view, a day's, a week's or a month's rule runs down the lanes only, under the band,
   where a week's number marks where its week starts.
 - In a lane, an event's [forecast](/features/weather#weather-in-the-list-layout) has a line of its
@@ -254,7 +264,10 @@ time_grid:
 - **List view**, `112` by default, which keeps a time range such as 12:00 - 13:30 on one line
   beside its clock: where the lanes no longer fit side by side, they scroll
   sideways under the dates, which stay where they are, and a fade at the edge says more lanes
-  follow. A swipe then scrolls the lanes rather than turning the page. With
+  follow. Tab to the events area to scroll the lanes with the keyboard, or swipe to scroll them.
+  Once scrolling settles at an edge, a fresh swipe past that
+  edge [turns the page](/features/header-toolbar#paging-through-dates). Every new page opens at
+  the first lane, however you turn to it, and so does a switch from another layout. With
   `lanes_fallback: list` the card draws the plain list instead, until it is wide enough again.
 - **Grid view**, `40` by default: a day drawing lanes needs `min_lane_width` for each of them, or
   its own [`min_day_width`](/features/grid-view#fitting-narrow-cards) where that is wider. A card
@@ -271,8 +284,9 @@ time_grid:
 - A card already drawing its lanes side by side keeps them until it is 16px narrower than they
   need, and one that scrolls them draws them side by side again only once it is 16px wider, so a
   card resting at the threshold settles.
-- Under `min_days_fallback: cramp`, a grid that keeps its days narrower than its lanes need keeps
-  at least `2rem` for each lane, and scrolls sideways below that.
+- Under `min_days_fallback: cramp`, a grid that holds more days than fit keeps each lane its
+  `min_lane_width` and scrolls sideways, and Columns keeps each day `min_day_width` and scrolls,
+  each row's name staying at the start.
 - A column or grid card too narrow for its days falls back to list view, which draws lanes there
   if `lanes` is on for list view, and the plain list if `list: { lanes: false }`.
 - List and column view draw their lanes with CSS subgrid, which needs Chrome 117 or Safari 16. An
@@ -286,12 +300,41 @@ With [`day_tap_action: add-event`](/features/actions#tapping-a-day-to-add-an-eve
 lane's empty part of a day, or an event drawn in a grid's slice, starts the new event in that
 lane's calendar: its first calendar that takes new events and is not hidden by the calendar
 filter. A lane with none starts it in the card's first calendar, as
-a tap anywhere else would, and the event popover names it either way. In grid view, the block
+a tap anywhere else would, and the event popover names it either way. A tap in a
+[list's own lane](/features/todos#in-a-calendars-lane) adds a to-do to that list instead. In grid
+view, the block
 drawn for a new event sits in its calendar's slice, and moves to another slice when you pick
 another calendar.
 
 Dragging an event in grid view moves it to another day or time and keeps its calendar. Dropped in
 someone else's slice, it goes back to its own.
+
+## ☑️ To-do Lists in a Lane
+
+A [to-do list](/features/todos#in-a-calendars-lane) stands in a lane one of two ways. A list
+[linked to a calendar](/features/todos#linking-a-list-to-a-calendar) takes that calendar's lane, so
+a person's to-dos stand beside their events. A list no calendar fits names a lane of its own with
+`lane`, after the calendars', headed by that name, so a household list can stand beside the family
+without a calendar of its own.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+lanes: true
+todo_lists:
+  - entity: todo.anna_chores
+    link_calendar: calendar.anna
+  - entity: todo.household
+    lane: Household
+```
+
+`lane` also takes a calendar's lane, by the lane's name or the calendar's ID. A list in no lane is on
+no day while the lanes are drawn, and stays in the sidebar and the To-dos view. A list's
+[label](/features/todos#showing-whose-list-it-is) follows an event's there: left out under a header
+that shows the same one, kept in Grid. A to-do with a date alone stays in Grid's
+all-day band, which the lanes share.
 
 ## 📋 Shared Events
 

@@ -1,0 +1,260 @@
+/**
+ * Where the layouts hand a day holding to-dos to `todos.js` (spec §4.1). The card composes its
+ * days with the runtime's `composeTodoDays`, which only ever adds a `todos` member and days that
+ * hold nothing else, and each renderer hands such a day to the leaves at a binding it already
+ * has: the leaves draw the day's rows with the layout's own event rows among them, in the day's
+ * order. A day without to-dos, or any day before `todos.js` arrives, takes the renderer's own
+ * path, untouched.
+ */
+
+import type { TemplateResult } from 'lit';
+
+import type { CalendarEventData } from '../config/types';
+import type { LabelType } from '../utils/helpers';
+import type { MonthWeekLayout } from '../utils/month-layout';
+
+/**
+ * Where an event row starts or ends a run of events touching it, at a row that is not a day's
+ * first or last: a to-do's row or "+N more" beside it ends the run, as a day's edge does.
+ */
+export interface EventRun {
+  /** The row before it is no event's. */
+  readonly start: boolean;
+  /** The row after it is no event's. */
+  readonly end: boolean;
+}
+
+/** What a layout hands the leaves to draw a day's rows, its events among them. */
+export interface TodoRows {
+  /** The events the day draws, whose times place its to-dos among them. */
+  readonly events: ReadonlyArray<CalendarEventData>;
+  /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /**
+   * An event's row, by its index among the day's events, at its place among `rows` rows, and where
+   * it starts or ends a run of events inside the day (List and Columns).
+   */
+  event(index: number, at: number, rows: number, run?: EventRun): TemplateResult;
+  /** The date cell a list's first row holds, spanning the rows. */
+  date?(rows: number): TemplateResult;
+  /** Whether a gap row sets each row apart from the one before. */
+  readonly gap?: boolean;
+  /** How many to-do rows a fitted Day List draws; the rest are its "+N more"'s. */
+  readonly todos?: number;
+  /** Events first, then to-dos: the order a Day List's fit measures them in. */
+  readonly staged?: boolean;
+  /**
+   * Whether these are the Day Panel's rows, which leave the panel open on a press and announce in
+   * its own region; a Day List's are the card's.
+   */
+  readonly panel?: boolean;
+  /**
+   * How the Day Panel's and the Day List's events write their time, which their timed to-dos
+   * follow as a List day's do (`TodoCalendar.time`): beside the title, by the configuration those
+   * rows are drawn with (`MonthDay.monthRowsConfig`). Absent in List and Columns, whose days read
+   * the layout's own.
+   */
+  readonly time?: {
+    readonly show: boolean;
+    readonly beside: boolean;
+    readonly twoDigitHours: boolean;
+  };
+  /**
+   * On a day drawn in lanes, the lane these rows are, by its key: its list's to-dos among its events
+   * (spec §5). A to-do of a list in no drawn lane is drawn nowhere. Absent for a day without lanes.
+   */
+  readonly lane?: string;
+  /** The lanes drawn, by key, in order, beside `lane`. */
+  readonly lanes?: ReadonlyArray<string>;
+  /**
+   * The label a lane's header shows alone, and how, which a list's label leaves out in that lane's
+   * rows as an event's does (`Presentation.withoutLaneLabel`); absent where it shows none or several.
+   */
+  readonly laneLabel?: { readonly value: string; readonly type: LabelType };
+}
+
+/** What a wide month's week tells the leaves about a day holding to-dos. */
+export interface TodoMonthDay {
+  readonly column: number;
+  readonly date: Date;
+  /** The line tracks under a date. */
+  readonly capacity: number;
+  readonly layout: MonthWeekLayout;
+  /** The number the week's row is marked with in its first cell's corner, or null for none. */
+  readonly weekNumber: number | null;
+  /** The text the day's date draws beside its number, a 1st's month name; empty for none. */
+  readonly monthText: string;
+  /** Opens the day's panel from a "+N more" beside a button. */
+  readonly more?: (date: Date, button: HTMLElement) => void;
+  /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn in these weeks writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /**
+   * The lines a to-do set at a scale takes, as an event of its linked calendar does
+   * (`monthLinesAt`): a line set larger holds as many tracks as it is tall (backlog item 680).
+   */
+  readonly linesAt: (scale: number) => number;
+}
+
+/** What the leaves add to a wide month day. */
+export interface TodoMonthCell {
+  /** The ids of what the day's cell owns besides its events. */
+  readonly owns: readonly string[];
+  /** The cell's name after its events' count: ", 3 to-dos, 2 overdue". */
+  readonly name: string;
+  /** To-dos the day's own "+N more" counts beside its hidden events. */
+  readonly onMore: number;
+  /**
+   * The lines, the date-row mark and any "+N more" of the day's own, each placed on the week's
+   * grid; drawn after the week's disclosures, never in the day cell's place.
+   */
+  readonly items: unknown;
+}
+
+/** What Grid tells the leaves about its days (spec §4.4). */
+export interface TodoGridInput {
+  /** Each drawn day's `todos`, by column; undefined where a day holds none. */
+  readonly days: ReadonlyArray<unknown>;
+  /** The banners as the band placed them: first column, columns spanned, row from 1. */
+  readonly banners: ReadonlyArray<{
+    readonly column: number;
+    readonly span: number;
+    readonly row: number;
+  }>;
+  /** `allday_band_max_rows`. */
+  readonly maxRows: number;
+  /**
+   * By column, whether the band keeps its last row for the day's "+N more", which counts the
+   * all-day events it has no row for: the day's to-dos are drawn above it.
+   */
+  readonly reserved: ReadonlyArray<boolean>;
+  /** The drawn hours, as minutes of the day. */
+  readonly startMin: number;
+  readonly endMin: number;
+  /** The lanes each day is divided among, by key, in order; empty for none. */
+  readonly lanes: ReadonlyArray<string>;
+  /**
+   * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
+   * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
+   * nothing at 1 (backlog item 680).
+   */
+  readonly scaled: (scale: number) => Readonly<Record<string, string>>;
+  /**
+   * Where a timed to-do's marker goes, as an event block starting at its minute would be drawn:
+   * its top and inline edges as a style's declarations by CSS property name, by its day's column,
+   * its minute and its lane's place among `lanes` (-1 for the whole day). The element they are
+   * written on keeps the font of the day's event blocks, so a length in `em` resolves as theirs
+   * does, and declares `--calendar-card-grid-block-min-height`. Undefined outside the drawn hours.
+   */
+  place(column: number, minute: number, lane: number): Readonly<Record<string, string>> | undefined;
+}
+
+/**
+ * What Grid draws of its to-dos, each after an existing part of its own, never in one's place:
+ * band pills after the banners, today's overdue entry after its header where the band has no row
+ * for it, the markers after the day rules.
+ */
+export interface TodoGridParts {
+  /** The band rows the to-dos need, the highest used, a "+N more"'s included; 0 for none. */
+  readonly bandRows: number;
+  /**
+   * By column, the day's "+N more" where it counts to-dos or the band keeps a row for it: the
+   * to-dos it counts and its band row. The card draws it, counting its hidden events too.
+   */
+  readonly more: ReadonlyArray<{ readonly todos: number; readonly row: number } | undefined>;
+  /** Columns that ask the card to keep their band's last row for "+N more", a banner holding it. */
+  readonly reserve: ReadonlyArray<number>;
+  readonly band: unknown;
+  readonly head: unknown;
+  readonly plane: unknown;
+}
+
+/**
+ * One segment of a narrow month day's capsule: an event, by its index among the day's events, or a
+ * to-do, in its list's color, as though the list were a calendar.
+ */
+export type TodoNarrowMark = { readonly event: number } | { readonly color: string };
+
+/** What the layouts draw a day holding to-dos with. */
+export interface TodoLeaves {
+  /** Grid's to-dos, placed where its events leave room (spec §4.4). */
+  grid(input: TodoGridInput): TodoGridParts;
+  /** A day's rows, its events among them, in the day's order (spec §4.1). */
+  rows(layout: 'list' | 'column' | 'day-rows', todos: unknown, rows: TodoRows): unknown;
+  /** Whether a day drawn in lanes draws any of its to-dos in a lane, by its key (spec §5). */
+  inLane(todos: unknown, lane: string, lanes: ReadonlyArray<string>): boolean;
+  /** How many rows a day's to-dos take in a Day List. */
+  count(todos: unknown): number;
+  /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
+  more(todos: unknown, events: number, hidden: number): string;
+  /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
+  month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
+  /**
+   * Whether a wide month day asks its week to keep its last line for "+N more": its to-dos have no
+   * free track and nothing else counts them. Asked before `month`, of the week laid out without it.
+   */
+  monthKeeps(
+    todos: unknown,
+    day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+  ): boolean;
+  /**
+   * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
+   * name's to-dos (spec §4.6).
+   */
+  narrow(
+    todos: unknown,
+    events: ReadonlyArray<CalendarEventData>,
+  ): { readonly name: string; readonly marks: ReadonlyArray<TodoNarrowMark> };
+  /**
+   * What a Day List draws beside its header (spec §4.6): today's overdue entry, today's after its
+   * word where another day is selected, or `nothing`. Drawn by the card after the header, not
+   * around it, so its coming and going replaces nothing of the header (backlog item 507).
+   */
+  beside(todos: unknown): unknown;
+  /**
+   * Today's overdue entry on its date (backlog item 493), as "⊙ N" whose name keeps its words, or
+   * `nothing` on any other day: drawn by the card in a part of its own after a List day's date or a
+   * Columns day's header, so its coming and going replaces nothing of the date.
+   */
+  dated(todos: unknown): unknown;
+}
+
+let leaves: TodoLeaves | undefined;
+
+/**
+ * Sets the leaves, once `todos.js` is installed; every card on the page shares them.
+ *
+ * @param value - The runtime's leaves
+ */
+export function setTodoLeaves(value: TodoLeaves | undefined): void {
+  leaves = value;
+}
+
+/**
+ * The leaves where a day holds to-dos and they are here.
+ *
+ * @param todos - The day's `todos`, as `composeTodoDays` attached them
+ * @returns The leaves, or undefined for the layout's own path
+ */
+export function todoLeaves(todos: unknown): TodoLeaves | undefined {
+  return todos ? leaves : undefined;
+}
+
+/**
+ * The leaves where any of a layout's days holds to-dos and they are here.
+ *
+ * @param days - The days drawn
+ * @returns The leaves, or undefined for the layout's own path
+ */
+export function todoLeavesOf(
+  days: ReadonlyArray<{ readonly todos?: unknown }>,
+): TodoLeaves | undefined {
+  return leaves && days.some((day) => day.todos) ? leaves : undefined;
+}

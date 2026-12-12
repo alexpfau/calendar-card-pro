@@ -8,12 +8,15 @@ import commonjs from '@rollup/plugin-commonjs';
 import json from '@rollup/plugin-json';
 import resolve from '@rollup/plugin-node-resolve';
 import { transformSync } from 'esbuild';
+import { css } from 'lit';
 import { type Plugin, type RollupCache, type RollupWatcherEvent, rollup, watch } from 'rollup';
 import esbuild from 'rollup-plugin-esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import buildConfigs, { createBuildPlugins } from '../rollup.config.mjs';
 import {
   EDITOR_TRANSLATION_GLOB,
+  britishDerivationSource,
   collapseTemplateWhitespace,
   compactDayjsLocales,
   compactEditorStrings,
@@ -21,8 +24,11 @@ import {
   frontCodeKeys,
   parseEditorTranslation,
   parseEnglishStrings,
+  preTextViolations,
+  sourceWhiteSpacePreRules,
   trimDayjsLocaleFields,
   validateDayjsUsage,
+  whiteSpacePreRules,
 } from '../scripts/compact-payloads.mjs';
 
 const require = createRequire(import.meta.url);
@@ -761,7 +767,37 @@ describe('front-coded key vector', () => {
   });
 });
 
-describe('editor template whitespace', () => {
+describe('British English in the editor build', () => {
+  const strings = new Map([
+    ['a', 'Color'],
+    ['b', 'Two colors in gray'],
+    ['c', 'Centered'],
+    ['d', 'Plain'],
+    ['e', 'Background color: {color}'],
+    ['f', 'Automatic · {color}'],
+    ['g', '{behavior}'],
+  ]);
+  const source = britishDerivationSource(strings, '/x/strings.ts', 'en-GB.json');
+
+  it('writes only the substitutions that change a string, and reproduces deriveEnGb', () => {
+    const rules = JSON.parse(/const r=(\[.*?\]\]),/.exec(source)![1]) as string[][];
+    expect(rules.map(([us]) => us)).toEqual(['centered', 'colors', 'color', 'gray']);
+    const derived = runInNewContext(
+      source
+        .replace(/^import\{EDITOR_STRINGS as s\}from"[^"]*";/, '')
+        .replace('export default', 'out='),
+      { s: Object.fromEntries(strings) },
+    );
+    expect(derived).toEqual({
+      a: 'Colour',
+      b: 'Two colours in grey',
+      c: 'Centred',
+      e: 'Background colour: {color}',
+    });
+  });
+});
+
+describe('template whitespace', () => {
   const run = (code: string) => collapseTemplateWhitespace(code, 'probe.ts');
 
   it('collapses line-spanning runs in html text and tags, leaving one-line spacing alone', () => {
@@ -781,11 +817,538 @@ describe('editor template whitespace', () => {
 
   it('tightens css around braces and semicolons and keeps a combinator as one space', () => {
     const code = "css`\n  .a\n  .b {\n    color: red;\n    content: 'x\n y';\n  }\n`";
-    expect(run(code)).toBe("css`.a .b {color: red;content: 'x\n y';}`");
+    expect(run(code)).toBe("css`.a .b{color: red;content: 'x\n y';}`");
+  });
+
+  it('keeps a space beside a css interpolation unless a brace or semicolon is on its other side', () => {
+    const known = 'const sheet = css`.b{}`; const w = 1; const x = 2; const y = 3; ';
+    const code =
+      known +
+      'css`\n  ${sheet}\n  .a {\n    width: ${w}px;\n    padding: ${x}px\n      ${y}px;\n  }\n`';
+    expect(run(code)).toBe(known + 'css`${sheet} .a{width: ${w}px;padding: ${x}px ${y}px;}`');
+  });
+
+  it('keeps a css string open across an interpolation inside it', () => {
+    const code =
+      "css`.a {\n  content: '${x}\n  y';\n  grid-template-areas:\n    'a b'\n    'c d';\n}`";
+    expect(run('const x = 1; ' + code)).toBe(
+      "const x = 1; css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`",
+    );
+    // Unresolved, only the line breaks collapse after it.
+    expect(run(code)).toBe("css`.a{content: '${x}\n  y';grid-template-areas: 'a b' 'c d';}`");
+  });
+
+  it('keeps a css comment as written, so an apostrophe in it opens no string', () => {
+    const code = "css`\n  /* it's\n     kept */\n  .a {\n    color: red;\n  }\n`";
+    expect(run(code)).toBe("css`/* it's\n     kept */ .a{color: red;}`");
+  });
+
+  it('collapses css alone when html is left as written', () => {
+    const code = 'html`<p>\n  x</p>`; css`\n  .a {\n    color: red;\n  }\n`';
+    expect(collapseTemplateWhitespace(code, 'probe.ts', { html: false })).toBe(
+      'html`<p>\n  x</p>`; css`.a{color: red;}`',
+    );
+    expect(
+      collapseTemplateWhitespace('html`<p>\n  x</p>`', 'probe.ts', { html: false }),
+    ).toBeNull();
+  });
+
+  it('tightens one-line runs beside braces, semicolons and commas, but not every comma', () => {
+    const known = 'const v = css`.v{}`; const n = 4; ';
+    const code =
+      known +
+      'css`.a, .b { color: rgb(0, 0, 0) ; --c: 1px, 2px; } ' +
+      '@media (min-width: 1px), print { .d { x: y } } ${v}, a; ${n}: 1, 2;' +
+      '\n  .e,\n  .f {\n    --g: 1,\n      2;\n  }`';
+    expect(run(code)).toBe(
+      known +
+        'css`.a, .b{color: rgb(0,0,0);--c: 1px, 2px;}' +
+        '@media (min-width: 1px), print{.d{x: y}} ${v},a; ${n}: 1, 2;.e,.f{--g: 1, 2;}`',
+    );
+  });
+
+  it('tightens a stylesheet whose only escapes are hex code points in strings', () => {
+    expect(run("css`.x{} .a, .b { content: '\\\\200B, \\\\2026'; }`")).toBe(
+      "css`.x{}.a,.b{content: '\\\\200B, \\\\2026';}`",
+    );
+  });
+
+  it('reads an interpolation it can resolve, and stops at one it cannot', () => {
+    const local = 'const A = css`--a: 1, 2;`; const N = 4; ';
+    expect(run(`${local}const s = css\`.x{} .a { \${A} b: c, d; width: \${N}px ; }\`;`)).toBe(
+      `${local}const s = css\`.x{}.a{ \${A} b: c,d;width: \${N}px;}\`;`,
+    );
+    // A fragment that opens a string leaves what follows inside it until another closes it.
+    const quotes = 'const P = css`content: "x`; const Q = css`"`; ';
+    expect(run(`${quotes}const s = css\`.x{} .a { \${P} A; B, C \${Q}; d: e, f; }\`;`)).toBe(
+      `${quotes}const s = css\`.x{}.a{ \${P} A; B, C \${Q};d: e,f;}\`;`,
+    );
+    // An import, and a fragment holding a comment, which the comment pass turns into a space first.
+    expect(run("import { A } from './a'; css`.x{} .a { ${A} b: c, d; }`")).toBe(
+      "import { A } from './a'; css`.x{}.a{ ${A} b: c, d; }`",
+    );
+    const commented = 'const A = css`/* " ; */ --a: 1;`; ';
+    expect(run(`${commented}css\`.x{} .a { \${A} b: c, d; }\``)).toBe(
+      `${commented}css\`.x{}.a{ \${A} b: c, d; }\``,
+    );
+    // A declaration an unknown interpolation completes may hold a var(), so its commas stay.
+    expect(run('css`.x{} .a { b: c, d ${x}; }`')).toBe('css`.x{}.a{b: c, d ${x}; }`');
+    expect(run('const s = css`.x{} .a { ${unsafeCSS(v)} b: c, d; }`;')).toBe(
+      'const s = css`.x{}.a{ ${unsafeCSS(v)} b: c, d; }`;',
+    );
+  });
+
+  it('resolves a name only where the file binds it once, as Lit would read it', () => {
+    // The module-level P is not the P the template reads: a parameter shadows it.
+    const source =
+      'const P = css`color: red;`; ' +
+      'const make = (P) => css`.x{} .a { ${P} B, C; d: e, f; }`; ' +
+      'out = make(css`content: "x`).cssText;';
+    const evaluate = (code: string) =>
+      runInNewContext(code, {
+        css: (strings: TemplateStringsArray, ...values: Array<{ cssText: string } | number>) => ({
+          cssText: strings.raw.reduce(
+            (text, part, i) =>
+              text +
+              (i === 0
+                ? ''
+                : String(
+                    typeof values[i - 1] === 'object'
+                      ? (values[i - 1] as { cssText: string }).cssText
+                      : values[i - 1],
+                  )) +
+              part,
+            '',
+          ),
+        }),
+        out: '',
+      });
+    const before = evaluate(source);
+    expect(before).toContain('content: "x B, C; d: e, f;');
+    // P is a parameter, so nothing after it is read as the module-level P; the string and the
+    // declaration after it reach Lit as written.
+    expect(evaluate(run(source) ?? source)).toContain('content: "x B, C; d: e, f;');
+  });
+
+  it("reads a comma's whole declaration, its nested semicolons included", () => {
+    const code =
+      'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: var(--f, black)); }`';
+    expect(run(code)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: var(--f, black));}`',
+    );
+  });
+
+  it('keeps escaped line breaks and escape-bound newlines intact after an unresolved interpolation', () => {
+    // Decode a CSS double-quoted string token (CSS Syntax §4.3.5 / §4.3.7): escaped newlines are
+    // discarded, hex escapes consume up to six hex digits plus one optional whitespace, and other
+    // escapes yield the escaped character.
+    const cssContentString = (cssText: string): string => {
+      const start = cssText.indexOf('content: "');
+      expect(start, cssText).toBeGreaterThan(-1);
+      let i = start + 'content: "'.length;
+      let out = '';
+      while (i < cssText.length && cssText[i] !== '"') {
+        if (cssText[i] === '\n' || cssText[i] === '\r' || cssText[i] === '\f') {
+          throw new Error(`unescaped newline in CSS string: ${JSON.stringify(cssText)}`);
+        }
+        if (cssText[i] === '\\') {
+          i++;
+          if (cssText[i] === '\r' && cssText[i + 1] === '\n') {
+            i += 2;
+            continue;
+          }
+          if (cssText[i] === '\n' || cssText[i] === '\r' || cssText[i] === '\f') {
+            i++;
+            continue;
+          }
+          const hex = /^[0-9a-f]{1,6}/i.exec(cssText.slice(i));
+          if (hex) {
+            out += String.fromCodePoint(parseInt(hex[0], 16));
+            i += hex[0].length;
+            if (cssText[i] === '\r' && cssText[i + 1] === '\n') i += 2;
+            else if (
+              cssText[i] === ' ' ||
+              cssText[i] === '\t' ||
+              cssText[i] === '\n' ||
+              cssText[i] === '\r' ||
+              cssText[i] === '\f'
+            ) {
+              i++;
+            }
+            continue;
+          }
+        }
+        out += cssText[i++];
+      }
+      expect(cssText[i], cssText).toBe('"');
+      return out;
+    };
+
+    const evalCss = (code: string, P = css`content: "x`): string =>
+      (runInNewContext(`(${code})`, { css })(P) as { cssText: string }).cssText;
+
+    const cases: Array<{
+      label: string;
+      template: string;
+      expected: string;
+      P?: ReturnType<typeof css>;
+    }> = [
+      // Exact reproduction: P opens the string, consumer has a CSS escaped newline.
+      { label: 'escaped LF', template: '.x{}\n  .a { ${P} A\\\\\nB"; }', expected: 'x AB' },
+      {
+        label: 'escaped LF + indent',
+        template: '.x{}\n  .a { ${P} A\\\\\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'escaped CRLF + indent',
+        template: '.x{}\n  .a { ${P} A\\\\\r\n  B"; }',
+        expected: 'x A  B',
+      },
+      // Next char is `}`, where tightAfter would drop spaces after the escaped newline.
+      {
+        label: 'escaped LF before brace',
+        template: '.x{}\n  .a { ${P} A\\\\\n  }B"; }',
+        expected: 'x A  }B',
+      },
+      // Unresolved P itself ends in a backslash.
+      {
+        label: 'P ends in backslash + LF',
+        template: '.x{}\n  .a { ${P}\nB"; }',
+        expected: 'xB',
+        P: css`content: "x\\`,
+      },
+      {
+        label: 'P ends in backslash + hex + LF',
+        template: '.x{}\n  .a { ${P}41\n  B"; }',
+        expected: 'xA  B',
+        P: css`content: "x\\`,
+      },
+      // CSS hex escape consumes the newline right after it; following spaces are literal text.
+      {
+        label: 'CSS hex escape + LF + spaces',
+        template: '.x{}\n  .a { ${P} \\\\41\n  B"; }',
+        expected: 'x A  B',
+      },
+      // JS single-backslash LineContinuation removes `\` + newline before CSS sees the string.
+      {
+        label: 'JS line continuation',
+        template: '.x{}\n  .a { ${P} A\\\nB"; }',
+        expected: 'x AB',
+      },
+      // JS escapes that cook to `\` before a literal newline produce a CSS escaped newline.
+      { label: 'JS \\x5c + LF', template: '.x{}\n  .a { ${P} A\\x5c\nB"; }', expected: 'x AB' },
+      { label: 'JS \\u005c + LF', template: '.x{}\n  .a { ${P} A\\u005c\nB"; }', expected: 'x AB' },
+      { label: 'JS \\u{5c} + LF', template: '.x{}\n  .a { ${P} A\\u{5c}\nB"; }', expected: 'x AB' },
+      {
+        label: 'JS \\u{0005c} + LF',
+        template: '.x{}\n  .a { ${P} A\\u{0005c}\nB"; }',
+        expected: 'x AB',
+      },
+      // JS escapes cooking to hex digits, CR, or a line continuation splitting a hex escape.
+      {
+        label: 'JS hex-digit escapes + LF + spaces',
+        template: '.x{}\n  .a { ${P} \\\\\\x34\\x31\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'P ends in backslash + JS hex-digit escape + LF',
+        template: '.x{}\n  .a { ${P}\\x34\\x31\n  B"; }',
+        expected: 'xA  B',
+        P: css`content: "x\\`,
+      },
+      {
+        label: 'JS line continuation inside CSS hex escape',
+        template: '.x{}\n  .a { ${P} \\\\\\\n41\n  B"; }',
+        expected: 'x A  B',
+      },
+      {
+        label: 'JS \\r + raw LF as CSS CRLF escape',
+        template: '.x{}\n  .a { ${P} A\\\\\\r\n  B"; }',
+        expected: 'x A  B',
+      },
+      // Static templates whose raw escapes hide an open string or hex-escape trailing newline.
+      {
+        label: 'static escaped quote then escaped LF',
+        template: '.x{}\n  .a { content: "a\\\\" b\\\\\n  c"; }',
+        expected: 'a" b  c',
+      },
+      {
+        label: 'static escaped quote then JS \\r + raw LF',
+        template: '.x{}\n  .a { content: "a\\\\" b\\\\\\r\n  c"; }',
+        expected: 'a" b  c',
+      },
+    ];
+
+    for (const { label, template, expected, P } of cases) {
+      const fnSource = `(P) => css\`${template}\``;
+      const collapsed = run(fnSource);
+      expect(collapsed, `${label} (transformed)`).not.toBeNull();
+      const beforeCss = evalCss(fnSource, P);
+      const afterCss = evalCss(collapsed!, P);
+      expect(cssContentString(beforeCss), `${label} (before)`).toBe(expected);
+      expect(cssContentString(afterCss), `${label} (after)`).toBe(expected);
+    }
+
+    // Static selector cases: JS escapes / line continuations forming a CSS hex escape before a
+    // newline + descendant space must keep the newline so the descendant combinator survives.
+    for (const [label, template] of [
+      ['static selector JS hex escape', '.x{}\n  .a\\\\\\x34\\x31\n  b { color: red; }'],
+      [
+        'static selector line continuation in hex escape',
+        '.x{}\n  .a\\\\\\\n41\n  b { color: red; }',
+      ],
+    ] as const) {
+      const fnSource = `() => css\`${template}\``;
+      const collapsed = run(fnSource);
+      expect(collapsed, `${label} (transformed)`).not.toBeNull();
+      const beforeCss = evalCss(fnSource);
+      const afterCss = evalCss(collapsed!);
+      expect(beforeCss, `${label} (before)`).toContain('.a\\41\n  b');
+      expect(afterCss, `${label} (after)`).toContain('.a\\41\n  b');
+    }
+
+    // Imported fragment shape: earlier line break still collapses while the escaped newline stays.
+    const imported = "import { P } from './p'; css`.x{}\n  .a { ${P} A\\\\\nB\";\n  d: e;\n}`";
+    expect(run(imported)).toBe(
+      "import { P } from './p'; css`.x{}.a { ${P} A\\\\\nB\";\n  d: e;\n}`",
+    );
+  });
+
+  it('still collapses ordinary line breaks after an unresolved interpolation', () => {
+    const code = "import { P } from './p'; css`.x{} .a { ${P};\n  color: red;\n}`";
+    expect(run(code)).toBe("import { P } from './p'; css`.x{}.a{ ${P};color: red;}`");
+    const spaced = "import { P } from './p'; css`.x{} .a { ${P} a\n  b; }`";
+    expect(run(spaced)).toBe("import { P } from './p'; css`.x{}.a{ ${P} a b; }`");
+  });
+
+  it('leaves a declaration alone where an interpolation or a comment marker is in it', () => {
+    // `${SLASH}*` is a comment only once Lit joins it, so its `;` ends nothing.
+    const code =
+      'const SLASH = css`/`; css`.x{} .a { --rv: a, b; color: ${SLASH}* ; */ ' +
+      'if(style(--rv: a, b): var(--f, green); else: black); }`';
+    expect(run(code)).toBe(
+      'const SLASH = css`/`; css`.x{}.a{--rv: a, b;color: ${SLASH}* ; */ ' +
+        'if(style(--rv: a, b): var(--f, green); else: black);}`',
+    );
+    // A NUL in the static text, which the browser reads as U+FFFD.
+    const nul = 'css`.x{} .a { --rv: a, b; color: if(style(--rv: a, b): green; else: \u0000); }`';
+    expect(run(nul)).toBe(
+      'css`.x{}.a{--rv: a, b;color: if(style(--rv: a, b): green; else: \u0000);}`',
+    );
+    // A comment's own semicolon, where the comment pass has not run.
+    expect(
+      run('css`.x{} .a { color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black); }`'),
+    ).toBe('css`.x{}.a{color: /* ; */ if(style(--rv: a, b): var(--f, green); else: black);}`');
+  });
+
+  it('leaves alone every one-line run whose whitespace could still be read', () => {
+    for (const [code, out] of [
+      // A value fragment, perhaps interpolated into a custom property, and its ends.
+      ['css` rgba(0, 0, 0, 0.5) `', 'css` rgba(0, 0, 0, 0.5) `'],
+      // A var() fallback keeps its leading space, which `+var(` needs.
+      [
+        'css`.x{} .a { width: calc(10px +var(--x, 5px)); }`',
+        'css`.x{}.a{width: calc(10px +var(--x, 5px));}`',
+      ],
+      // Inside parentheses and a custom property's value, a semicolon or brace ends nothing.
+      [
+        'css`.x{} .a { --bg: url(data:a;b,c), x; --o: { a: 1, b: 2 }; b: url(a;b, c); }`',
+        'css`.x{}.a{--bg: url(data:a;b,c), x;--o: { a: 1, b: 2 };b: url(a;b, c);}`',
+      ],
+      // After an interpolation, which may have emitted a declaration, until the next one.
+      ['css`.x{} .a { color: ${v} --f: 1, 2; }`', 'css`.x{}.a{color: ${v} --f: 1, 2; }`'],
+      // Braces and brackets in a custom property's value, or in a value fragment, end nothing.
+      [
+        'css`.x{} .a { --o: foo { a: 1 } bar; --arr: [a; b, c]; }`',
+        'css`.x{}.a{--o: foo { a: 1 } bar;--arr: [a; b, c];}`',
+      ],
+      ['css`{ a: 1, b: 2 }`', 'css`{ a: 1, b: 2 }`'],
+      ['css`{ a: 1 } bar { b: 2, c: 3 }`', 'css`{ a: 1 } bar { b: 2, c: 3 }`'],
+      // After an interpolation a brace may open a custom property's value.
+      ['css`.x{} .a { ${p} { a: 1, b: 2 }; }`', 'css`.x{}.a{ ${p} { a: 1, b: 2 }; }`'],
+      // A comment split by an interpolation stays a comment for the escape check.
+      [
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+        "css`.x{} /* ${v} ' */ .a { \\\\2d-foo: 1, 2; }`",
+      ],
+      // An interpolation may open a string or a parenthesis, so nothing after it is tightened.
+      ['css`.x{} .a { ${p} A; B, C ${q}; }`', 'css`.x{}.a{ ${p} A; B, C ${q}; }`'],
+      ['css`.x{} .a { color: rgb(1,\n ${v}, 3); }`', 'css`.x{}.a{color: rgb(1, ${v}, 3); }`'],
+      // An unquoted url() is one token to its `)`, a `]` in it included.
+      [
+        'css`.x{} .a { b: url(data:x,a], d) , e; --v: url(data:,a]}) , r, g; }`',
+        'css`.x{}.a{b: url(data:x,a], d) , e;--v: url(data:,a]}) , r, g;}`',
+      ],
+      // A quote in an unquoted url() opens no string, so a real string after it stays one.
+      ['css`.x{} .a { b: url(x"y); c: "p, q"; }`', 'css`.x{}.a{b: url(x"y);c: "p, q";}`'],
+      // A bracket closes only a bracket.
+      ['css`.x{} .a { --v: f(] ; c, d); }`', 'css`.x{}.a{--v: f(] ; c, d);}`'],
+      // A descriptor block, and a condition reading a custom property.
+      [
+        'css`.x{} @property --r { syntax: "*"; inherits: false; initial-value: a, b; } @container style(--r: a, b) { .a { b: c, d; } }`',
+        'css`.x{}@property --r{ syntax: "*"; inherits: false; initial-value: a, b; }@container style(--r: a, b){.a{b: c,d;}}`',
+      ],
+      // A declaration with a pending substitution keeps its commas, wherever they stand.
+      ['css`.x{} .a { b: rgb(0, 0, 0) var(--c); }`', 'css`.x{}.a{b: rgb(0, 0, 0) var(--c);}`'],
+      [
+        'css`.x{} .a { b: calc(1px +env(--c, 2px)), d; }`',
+        'css`.x{}.a{b: calc(1px +env(--c, 2px)), d;}`',
+      ],
+      ['css`.x{} .a { b: attr(data-c, "d") , e; }`', 'css`.x{}.a{b: attr(data-c, "d") , e;}`'],
+      // A template with an escape is collapsed only as before.
+      [
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+        'css`.x{} .a\\, .b { content: "a\\"b, c"; }`',
+      ],
+    ]) {
+      expect(run(code) ?? code, code).toBe(out);
+    }
   });
 
   it('touches nothing outside html and css tagged templates', () => {
     expect(run('const a = `x\n  y`;')).toBeNull();
     expect(run('svg`<g>\n  </g>`; html`<p>x</p>`')).toBeNull();
+  });
+});
+
+describe('the template whitespace gate', () => {
+  const rules = (css: string) => {
+    const found = whiteSpacePreRules([['probe.ts', `css\`${css}\``]]);
+    return { classes: [...found.classes].sort(), elements: [...found.elements].sort() };
+  };
+  const PRE = { classes: new Set(['lines']), elements: new Set(['pre', 'textarea']) };
+  const at = (code: string) =>
+    preTextViolations(code, 'probe.ts', PRE).map(({ line, inside }) => [line, inside]);
+
+  it('reads the subject of every rule that keeps whitespace, and no other', () => {
+    expect(
+      rules(`
+        .a .lines, .b > .when:hover { white-space: pre-line; }
+        .kept { white-space-collapse: preserve; }
+        @supports (white-space: pre) { pre.code { white-space: pre-wrap !important; } }
+        .x::before, .y:after { white-space: pre; }
+        .nowrap { white-space: nowrap; }
+        dd { white-space: break-spaces; }
+      `),
+    ).toEqual({
+      classes: ['code', 'kept', 'lines', 'when'],
+      elements: ['dd', 'listing', 'plaintext', 'pre', 'textarea', 'xmp'],
+    });
+  });
+
+  it('refuses a rule whose subject names no class or element', () => {
+    expect(() => rules(':host { white-space: pre; }')).toThrow(/names no class or element/);
+    expect(() => rules('.a > * { white-space: pre-wrap; }')).toThrow(/names no class or element/);
+  });
+
+  it('finds a line break in static text inside such an element or its descendants', () => {
+    expect(
+      at(
+        'html`<p>\n  <span class="x lines">\n    <b>a\n  b</b></span>\n</p><span class="lines">one line</span>`',
+      ),
+    ).toEqual([
+      [2, '<span class="x lines">'],
+      [3, '<span class="x lines">'],
+    ]);
+    expect(at('html`<textarea>\n</textarea><textarea .value=${v}\n  ></textarea>`')).toEqual([
+      [1, '<textarea>'],
+    ]);
+    expect(at('html`<span class="lines">${text}</span>\n`')).toEqual([]);
+  });
+
+  it('finds the class or the style in a binding, through a variable of the file', () => {
+    expect(at("html`<p class=${on ? 'lines' : ''}>\n</p>`")).toHaveLength(1);
+    expect(
+      at("const c = ['a', 'lines'].join(' ');\nhtml`<p class=\"a ${c}\">\n</p>`"),
+    ).toHaveLength(1);
+    expect(at("html`<p .className=${'lines'}>\n</p><p class=${'other'}>\n</p>`")).toHaveLength(1);
+    expect(at('html`<p style="white-space: pre-wrap">\n</p><p style=${s}>\n</p>`')).toHaveLength(1);
+    expect(at("html`<p style=${styleMap({ whiteSpace: 'pre' })}>\n</p>`")).toHaveLength(1);
+  });
+
+  it('reads a template interpolated inside such an element as wholly inside it', () => {
+    expect(at('html`<span class="lines">${html`<b>\n</b>`}</span>`')).toHaveLength(1);
+    const code =
+      'function body() {\n  return html`<b>\n</b>`;\n}\nconst tail = html`<i>\n</i>`;\n' +
+      'html`<span class="lines">${body()}${tail}</span>`;\nhtml`<p>${body()}</p>`';
+    expect(at(code)).toEqual([
+      [2, 'a template interpolated inside such an element'],
+      [5, 'a template interpolated inside such an element'],
+    ]);
+  });
+
+  it('follows declarations that reach each other, or themselves, once', () => {
+    // A function that calls itself, and two declarations that name each other, the second
+    // through an object key spelled as the first, as a draft seeded with a list once was.
+    const code =
+      'function rows(n) {\n  return n ? html`<b>\n</b>${rows(n - 1)}` : null;\n}\n' +
+      'const list = () => draft;\nconst draft = { list: 1 };\n' +
+      'html`<span class="lines">${rows(2)}${draft}</span>`';
+    expect(at(code)).toEqual([[2, 'a template interpolated inside such an element']]);
+  });
+
+  it('holds the real stylesheets to the classes they set, and finds every editor and to-do template clean', () => {
+    const real = sourceWhiteSpacePreRules();
+    expect([[...real.classes].sort(), [...real.elements].sort()]).toEqual([
+      ['lines', 'month-date-month', 'todo-mark-room-month', 'todo-notes', 'when'],
+      ['listing', 'plaintext', 'pre', 'textarea', 'xmp'],
+    ]);
+    const files = [join('src', 'todos'), join('src', 'rendering', 'editor')].flatMap(function list(
+      directory: string,
+    ): string[] {
+      return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? list(join(directory, entry.name))
+          : entry.name.endsWith('.ts')
+            ? [join(directory, entry.name)]
+            : [],
+      );
+    });
+    expect(files.length).toBeGreaterThan(100);
+    expect(
+      files.flatMap((file) => preTextViolations(readFileSync(file, 'utf8'), file, real)),
+    ).toEqual([]);
+  });
+
+  it('fails the editor’s and the to-do file’s builds on such a break, and only collapses theirs', () => {
+    const gated = (options: Record<string, boolean>) => {
+      const plugin = (createBuildPlugins(options) as Plugin[]).find(
+        (each) => each.name === 'collapse-template-whitespace',
+      );
+      if (!plugin) return undefined;
+      (plugin.buildStart as () => void).call({});
+      return (code: string, file: string) =>
+        (plugin.transform as (code: string, id: string) => unknown).call(
+          {},
+          code,
+          join(process.cwd(), file),
+        );
+    };
+    const planted = 'html`<span class="lines">\n  ${note}\n</span>`';
+    for (const [options, file] of [
+      [{ todos: true }, 'src/todos/probe.ts'],
+      [{ editor: true }, 'src/rendering/editor/probe.ts'],
+    ] as const) {
+      const transform = gated(options)!;
+      expect(() => transform(planted, file)).toThrow(
+        /probe\.ts:1:26: a line break in a template's static text inside <span class="lines">/,
+      );
+      expect(transform('html`<p>\n  x</p>`', file)).toEqual({ code: 'html`<p> x</p>`', map: null });
+      expect(transform(planted, 'src/rendering/probe.ts')).toBeNull();
+    }
+    expect(gated({})).toBeUndefined();
+    // The emitted files' own builds: the card's collapses no html, the editor's and todos.js's do.
+    const named = (buildConfigs as Array<{ input: string; plugins: Plugin[] }>).map(
+      ({ input, plugins }) => [
+        input,
+        plugins.some((plugin) => plugin?.name === 'collapse-template-whitespace'),
+      ],
+    );
+    expect(named).toEqual([
+      ['src/calendar-card-pro.ts', false],
+      ['src/rendering/editor/index.ts', true],
+      ['src/todos/index.ts', true],
+    ]);
   });
 });

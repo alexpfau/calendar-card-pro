@@ -214,8 +214,17 @@ describe('time_position', () => {
       expect(moved(container)).toEqual([]);
       expect(container.querySelector('.title-aside')).toBeNull();
       expect(container.querySelector('.summary-row .time')).toBeNull();
-      // A folded countdown's words are a box of their own only beside the title.
-      expect(container.querySelector('.time-countdown-words')).toBeNull();
+      // Columns keep the folded phrase together below the title too.
+      if (view === 'list') expect(container.querySelector('.time-countdown-words')).toBeNull();
+      else {
+        const countdowns = [...container.querySelectorAll('.time-text > .time-countdown')];
+        expect(countdowns.length).toBeGreaterThan(0);
+        for (const countdown of countdowns) {
+          expect(countdown.querySelector('.time-countdown-words')?.textContent).toBe(
+            countdown.textContent,
+          );
+        }
+      }
     });
 
     it.each([
@@ -700,11 +709,13 @@ describe('time_position', () => {
           expected.querySelector(':scope > .time-actual > ha-icon')?.remove();
           expected.querySelector(':scope > .time-actual:empty')?.remove();
           const time = rest.querySelector(':scope > .summary-row > .title-aside > .time')!;
-          // Beside the title a folded countdown's words are a box of their own, so they move to
-          // the next line whole; unwrapped, they are the countdown below the title.
-          time.querySelectorAll('.time-countdown > .time-countdown-words').forEach((words) => {
-            words.replaceWith(...words.childNodes);
-          });
+          // Both placements keep a folded Columns phrase together; List does so only beside
+          // the title. Unwrap each side to compare the words independently of placement.
+          for (const row of [time, expected]) {
+            row.querySelectorAll('.time-countdown > .time-countdown-words').forEach((words) => {
+              words.replaceWith(...words.childNodes);
+            });
+          }
           expect(withoutFlexWhitespace(time), label).toBe(withoutFlexWhitespace(expected));
 
           // The rest of the row, with the time taken out of both and its box gone, is the

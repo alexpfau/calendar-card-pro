@@ -61,7 +61,7 @@ function events(config: Types.Config): Types.CalendarEventData[] {
 }
 
 /** Renders the grid as the card does, its lanes resolved as the card resolves them. */
-function renderGrid(config: Types.Config): HTMLElement {
+function renderGrid(config: Types.Config, scrollDays = false): HTMLElement {
   const effective = ViewConfig.resolveEffectiveConfig(config, 'grid');
   const days = EventUtils.groupEventsByDay(events(config), config, false, 'en', 'grid');
   const lanes = LaneRender.laneHeads(Lanes.laneUniverse(effective, 'grid'), effective, null);
@@ -81,6 +81,8 @@ function renderGrid(config: Types.Config): HTMLElement {
       false,
       false,
       lanes,
+      undefined,
+      scrollDays ? ViewConfig.resolveMinDayWidth(config, 'grid') : 0,
     ),
     container,
   );
@@ -148,10 +150,11 @@ describe('a grid drawing lanes', () => {
     expect(heads(cardConfig({ lanes: true }))).toBe(heads(cardConfig()));
   });
 
-  it('gives each lane two root units of a crammed day, so none narrows to nothing', () => {
+  it('keeps each lane its min_lane_width in a crammed day, so none narrows past it', () => {
+    // Three lanes at 40px make a day 120px, wider than the grid's 100px min_day_width.
     const config = cardConfig({ lanes: true, time_grid: { min_days_fallback: 'cramp' } });
-    const grid = renderGrid(config).querySelector<HTMLElement>('.grid-container')!;
-    expect(grid.style.gridTemplateColumns).toContain('minmax(calc(3 * 2rem), 1fr)');
+    const grid = renderGrid(config, true).querySelector<HTMLElement>('.grid-container')!;
+    expect(grid.style.gridTemplateColumns).toContain('minmax(120px, 1fr)');
   });
 
   it('reads `lanes` from the grid’s own block over the card’s', () => {

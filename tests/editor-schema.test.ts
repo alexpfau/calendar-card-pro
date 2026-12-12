@@ -29,7 +29,6 @@ import {
   COLUMN_DEFAULT_OVERRIDES,
   COLUMN_ONLY_KEYS,
   ENTITY_VIEW_SCOPE,
-  TIME_GRID_DEFAULT_OVERRIDES,
   TIME_GRID_ONLY_KEYS,
   VIEWS,
   VIEW_BLOCKS,
@@ -314,10 +313,16 @@ describe('editor: the column block', () => {
     expect(toStoredConfig(config).column).toEqual({ show_empty_days: false });
   });
 
-  it('drops a column floor of two, the default, which changes nothing', () => {
-    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 2 } });
+  it('drops a column floor of one, the default, which changes nothing', () => {
+    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 1 } });
 
     expect(toStoredConfig(config)).not.toHaveProperty('column');
+  });
+
+  it('keeps a column floor of two, the default before v7, which now changes something', () => {
+    const config = columnConfig({ ...PAGING, days_to_show: 5, column: { min_days_to_show: 2 } });
+
+    expect(toStoredConfig(config).column).toEqual({ min_days_to_show: 2 });
   });
 
   it('keeps a column floor at days_to_show, which keeps every day', () => {
@@ -640,12 +645,12 @@ describe('editor: the column block as the form shows it', () => {
       day_header_separator_color: 'color-mix(in srgb, var(--primary-text-color) 18%, transparent)',
       min_day_width: 140,
       min_days_fallback: 'list',
-      min_days_to_show: 2,
+      min_days_to_show: 1,
     });
   });
 
   it('resolves the dynamic default of the column floor', () => {
-    expect(columnFormBlock(columnConfig({ ...PAGING, days_to_show: 5 })).min_days_to_show).toBe(2);
+    expect(columnFormBlock(columnConfig({ ...PAGING, days_to_show: 5 })).min_days_to_show).toBe(1);
     expect(columnFormBlock(columnConfig({ days_to_show: 5 })).min_days_to_show).toBe(5);
     expect(columnFormBlock(columnConfig({ days_to_show: 1 })).min_days_to_show).toBe(1);
     expect(
@@ -814,6 +819,7 @@ describe('editor: change detection', () => {
       'allday_badge_color_mode',
       'allday_badge_position',
       'countdown_once_per_day',
+      'day_line_mode',
       'filter_duplicates_mode',
       'fixed_height',
       'height_mode',
@@ -981,6 +987,9 @@ describe('editor: applicability', () => {
       lane_separator_color: ['column', 'list'],
       min_lane_width: ['grid', 'list'],
       lanes_fallback: ['list'],
+      // The line through a day's items: a grid's events sit on its hours and a month's in its
+      // cells, with no run of rows to join.
+      day_line: ['column', 'list'],
       // Grid marks the present with its now line; `gridTimedEventContentParts` clears the
       // label whatever the option resolves to. Month's day list draws List's rows, which
       // carry it.
@@ -1065,35 +1074,6 @@ describe('editor: applicability', () => {
     });
 
     expect(helper).toMatch(/list layout/i);
-  });
-
-  it('derives grid default notes from divergent defaults', () => {
-    for (const [key, value] of Object.entries(TIME_GRID_DEFAULT_OVERRIDES)) {
-      const helper = computeHelper('en', 'grid', {
-        name: key,
-        selector: { text: {} },
-      });
-
-      expect(helper, key).toContain(`Time grid starts this option from ${String(value)}`);
-    }
-  });
-
-  it('notes that grid view keeps past events visible by default', () => {
-    const helper = computeHelper('en', 'grid', {
-      name: 'show_past_events',
-      selector: { boolean: {} },
-    });
-
-    expect(helper).toContain('Time grid starts this option from true');
-  });
-
-  it('notes that grid view hides locations by default', () => {
-    const helper = computeHelper('en', 'grid', {
-      name: 'show_location',
-      selector: { boolean: {} },
-    });
-
-    expect(helper).toContain('Time grid starts this option from false');
   });
 
   it('agrees with appliesToView', () => {
@@ -1469,10 +1449,15 @@ describe('editor: the width table', () => {
     expect(widthTableRows(ctx(config))).toHaveLength(4);
   });
 
-  it('describes the default floor of two, then the list, where the card pages', () => {
+  it('describes the default floor of one, then the list, where the card pages', () => {
     const rows = widthTableRows(ctx(columnConfig({ ...PAGING, days_to_show: 3 })));
 
-    expect(rows.map((row) => row.layout)).toEqual(['3 columns', '2 columns', 'as a list']);
+    expect(rows.map((row) => row.layout)).toEqual([
+      '3 columns',
+      '2 columns',
+      '1 column',
+      'as a list',
+    ]);
   });
 
   it('describes every day, then the list, where nothing pages', () => {
@@ -1511,14 +1496,14 @@ describe('editor: the width table', () => {
     expect(describeColumnLayoutBands(config).bands[0].minWidthPx).toBe(668);
   });
 
-  it('names the cramped fallback when that is what the card would do', () => {
+  it('names the sideways scroll when that is what the card would do', () => {
     const config = columnConfig({
       days_to_show: 3,
       column: { min_days_to_show: 2, min_days_fallback: 'cramp' },
     });
 
     const rows = widthTableRows(ctx(config));
-    expect(rows[rows.length - 1].layout).toMatch(/narrower than the minimum/);
+    expect(rows[rows.length - 1].layout).toBe('2 columns, scrolling sideways');
   });
 
   it('says "1 column" rather than "1 columns"', () => {
@@ -1991,6 +1976,8 @@ describe('editor: the panel set', () => {
       buildConfig({ event_tap_action: { action: 'none' } }),
       // How narrow a lane may be is held back until there are lanes to size.
       buildConfig({ lanes: true }),
+      // The day line is offered only on a card with lists and a calendar.
+      buildConfig({ todo_lists: ['todo.chores'] }),
       buildConfig({
         weather: { entity: 'weather.home', position: 'both', date: {}, event: {} },
       }),
@@ -2022,6 +2009,7 @@ describe('editor: the panel set', () => {
       card_height: 'height_mode',
       card_max_height: 'height_mode',
       filter_duplicates: 'filter_duplicates_mode',
+      day_line: 'day_line_mode',
     };
 
     // `weather` and every registered view block are containers offered as their members
@@ -2082,7 +2070,7 @@ describe('editor: the panel set', () => {
     const configs = [
       buildConfig({ view: 'column' }),
       buildConfig({ view: 'grid' }),
-      // Below That is built only while When Too Narrow is Custom.
+      // Down To under When Too Narrow's scrolling, for both layouts.
       buildConfig({
         view: 'column',
         column: { min_days_fallback: 'cramp', min_days_to_show: 2 },
@@ -2119,6 +2107,11 @@ describe('editor: the panel set', () => {
       }
     }
 
+    // `min_days_fallback` has no control of its own since backlog item 663: When Too Narrow
+    // (`narrow_fit`) writes it with its choice, so a layout's page offers it through that.
+    for (const block of ['column', 'time_grid']) {
+      if (offered.has('narrow_fit')) offered.add(`${block}.min_days_fallback`);
+    }
     expect(expected.filter((name) => !offered.has(name))).toEqual([]);
   });
 
@@ -2472,7 +2465,7 @@ describe('editor: the day-header rule', () => {
   it('keeps a description of its own per view', () => {
     const helperFor = (config: Types.Config, key: string) => {
       const entry = panelNodes(config).find((item) => item.node.name === key)!;
-      return computeHelper('en', config.view, entry.node, entry.path, true);
+      return computeHelper('en', config.view, entry.node, entry.path);
     };
 
     const column = helperFor(columnConfig(), 'day_header_separator_width');
@@ -2945,7 +2938,8 @@ describe('editor: the Actions & Refresh panel', () => {
   /**
    * Pinned by value, both states. The event tap follows the hold rather than the tap it is
    * named after, the dialog's two switches sit directly under the dropdown that reveals
-   * them, then what the overlay opens with (drawn on the Full-Size Settings page), and the refresh
+   * them, then the time fields' Minute Steps, then what the overlay opens with (drawn on the
+   * Full-Size Settings page), and the refresh
    * pair closes the panel. No
    * headings: a split between card and event taps would misfile the hold, which runs on events
    * too.
@@ -2959,6 +2953,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -2978,6 +2973,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_tap_action',
       'event_hold_action',
       'open_links',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -3026,6 +3022,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -3050,6 +3047,7 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'minute_step',
       'overlay',
       'view',
       'days_to_show',
@@ -4909,21 +4907,10 @@ describe('editor: direct view controls in the chassis', () => {
 
   /**
    * The design proposed seeding these two as exception rows, so that "column view has
-   * already changed this for you" was visible. The intent is right and the placement
-   * was not: it opens every column card with two rows it did not ask for. The statement
-   * belongs beside the shared control instead, where it is a sentence rather than a row.
+   * already changed this for you" was visible. It opens every column card with two rows it
+   * did not ask for; a page says the same through the setting's own facts.
    */
-  it('says that a column default has decided an option, without adding a row for it', () => {
-    const note = computeHelper('en', 'column', {
-      name: 'show_empty_days',
-      selector: { boolean: {} },
-    });
-
-    expect(note).toBeTypeOf('string');
-    expect(
-      computeHelper('en', 'list', { name: 'show_empty_days', selector: { boolean: {} } }),
-    ).not.toBe(note);
-
+  it('stores no row for a column default', () => {
     expect(toStoredConfig(columnConfig())).not.toHaveProperty('column');
   });
 
@@ -5145,7 +5132,9 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // editor spells `none` because a dropdown cannot offer an absent value.
     show_week_numbers: { field: 'week_number_mode', editorOnly: ['none'] },
     position: { field: 'position' },
-    min_days_fallback: { field: 'min_days_fallback' },
+    // Written by When Too Narrow, which offers both values by name and Show Fewer Days besides,
+    // the default that leaves the option unset (backlog item 663).
+    min_days_fallback: { field: 'narrow_fit', editorOnly: ['fewer'] },
     overlap_layout: { field: 'overlap_layout' },
     // Card-level and per-calendar share the field name. The per-calendar dropdown adds
     // `inherit`, which is the absent key rather than a mode of its own, so the card-level

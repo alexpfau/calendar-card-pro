@@ -292,7 +292,8 @@ Which days are the weekend comes from the country set in Home Assistant, under *
 System → Home information** (**General** before Home Assistant 2026.3), not from the card's
 own `language` option. Set the country if your weekend comes out wrong. They are the same
 days the [weekend colors](/features/layout-appearance#date-column-customization) and the
-weekend shading mark.
+weekend shading mark, and the days a to-do's [**This Weekend**](/features/todos#adding-from-a-list)
+picks from.
 
 ::: warning Pair This With `split_multiday_events` on a Calendar of Long Events
 `days_of_week` judges the day a row **lands on**, and in list view an event spanning several
@@ -537,9 +538,8 @@ calendars with names and share events between them, prefer
 
 ::: details Where the Labels Show & One Calendar Listed Twice
 
-- Every label shows on the rows of list and column view, on grid view's timed blocks, on month
-  view's one-line entries in its weeks and in a day's list in month view. Grid view's all-day
-  banners and month view's bars draw no label at all.
+- Every label shows on the rows of list and column view, on grid view's timed blocks and
+  banners, on month view's lines and bars in its weeks and in a day's list in month view.
 - The [event details](/features/actions#event-details) a tap opens on a merged row name every
   calendar it came from, each with its own color dot.
 - Labels and color both need two or more **distinct** calendars. A calendar listed twice to

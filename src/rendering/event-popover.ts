@@ -11,20 +11,24 @@
  * Assistant's own (`hass.localize`), so it needs no translation of its own.
  */
 
-import { mdiMapMarkerOutline } from '@mdi/js';
+import { mdiChevronLeft, mdiClose, mdiMapMarkerOutline } from '@mdi/js';
 import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { renderPicture } from './picture';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
+import { fieldStep } from '../config/minute-step';
 import * as Types from '../config/types';
 import * as Writes from '../interaction/calendar-writes';
 import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import { getLocalDateKey } from '../utils/dates';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
+import { connectionLost } from '../utils/websocket-errors';
 
 //-----------------------------------------------------------------------------
 // CONSTANTS
@@ -81,16 +85,13 @@ const T = {
     'ui.components.calendar.event.not_all_required_fields',
     'Not all required fields are filled in',
   ],
-  duration: [
-    'ui.components.calendar.event.invalid_duration',
-    'The duration of the event is not valid. Please check start and end date.',
-  ],
   delete: ['ui.common.delete', 'Delete'],
   save: ['ui.common.save', 'Save'],
   add: ['ui.common.add', 'Add'],
   edit: ['ui.common.edit', 'Edit'],
   cancel: ['ui.common.cancel', 'Cancel'],
   close: ['ui.common.close', 'Close'],
+  back: ['ui.common.back', 'Back'],
 } as const;
 
 type StringKey = keyof typeof T;
@@ -108,7 +109,42 @@ const WEEKDAYS: RRule.Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 type Cell = 'title' | 'time' | 'location' | 'description';
 
 /** What the popover is doing: editing, asking which occurrences, or waiting on a write. */
-type Phase = 'edit' | 'delete' | 'update' | 'saving';
+type Phase = 'edit' | 'delete' | 'update' | 'saving' | 'unconfirmed';
+
+/** A line break, or a run of them, which the title holds as one space. */
+const LINE_BREAKS = /[\r\n]+/g;
+
+/**
+ * Makes the title as tall as its words, where the browser cannot size a field so itself
+ * (`field-sizing: content`). A field not laid out yet keeps its own height.
+ *
+ * @param box - The title, if it is drawn
+ */
+function fitHeight(box: HTMLTextAreaElement | null): void {
+  if (!box || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
+  box.style.height = 'auto';
+  const height = box.scrollHeight;
+  box.style.height = height > 0 ? `${height}px` : '';
+}
+
+/**
+ * The title's words on one line, as Home Assistant keeps an event's summary: a line break pasted
+ * in becomes a space, in the field too, with the caret after what was put in; the field then grows
+ * to fit.
+ *
+ * @param box - The title
+ * @returns Its words
+ */
+function oneLine(box: HTMLTextAreaElement): string {
+  const flat = box.value.replace(LINE_BREAKS, ' ');
+  if (flat !== box.value) {
+    const caret = box.value.slice(0, box.selectionEnd).replace(LINE_BREAKS, ' ').length;
+    box.value = flat;
+    box.setSelectionRange(caret, caret);
+  }
+  fitHeight(box);
+  return flat;
+}
 
 //-----------------------------------------------------------------------------
 // ELEMENT
@@ -141,6 +177,21 @@ export class EventPopover extends Shell.PopoverShell {
    * not been timed since it opened, which starts at the hour it is now.
    */
   private _timedBefore?: Times.EventTimes;
+  /**
+   * The times and repeat as they stood when the start's date or time field took focus, which every
+   * value typed there is worked out from until the field is left (`_holdStart`). A browser reports
+   * each key as a value of its own, Chromium's year passing 0002 and 0020 on the way to 2027, and
+   * the repeat rebased from the key before was not the repeat a single move gives: a monthly "last
+   * Friday" on Dec 25, typed to Dec 31, passed Dec 3, which has no last weekday, and came out "on
+   * day 31" rather than "last Thursday".
+   */
+  private _startHeld?: Pick<Model.Draft, 'times' | 'repeat'>;
+  /**
+   * The `step` a time field had as it took focus, which it keeps until it is left (`fieldStep`).
+   * A step changed under Chromium's two-digit entry starts the minutes over: from 19:05, "4" made
+   * 19:04, off the step, and the "7" after it 19:07 rather than 19:47.
+   */
+  private _stepHeld?: { bound: 'start' | 'end'; step: number };
   /** Whether a finger or a pen opened it, which leaves even a new event's title unfocused. */
   private _touched = false;
   /**
@@ -167,15 +218,34 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected readonly _panelWidth = POPOVER_WIDTH;
 
+  /** The to-do session this popover owns until it ends it (`_endTodo`). */
+  private _todo: Model.PopoverParams['todo'];
+
+  /** What the Day Panel below calls once the popover has closed (`PopoverParams.attach`). */
+  private _detachAbove?: () => void;
+
+  /** The session handed this popover's root, so it is handed it once. */
+  private _todoAttached: Model.PopoverParams['todo'];
+
+  /** The half a shared add form shows (`PopoverParams.shared`). */
+  @state() private _addMode: Model.AddMode = 'event';
+
+  /** The event's day when the halves of a shared add form last agreed on it (`_switchMode`). */
+  private _carriedDay?: string;
+
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
   }
 
   protected _clear(): void {
+    this._endTodo();
+    this._letGoBelow();
     this._params = undefined;
     this._draft = undefined;
     this._original = undefined;
     this._timedBefore = undefined;
+    this._startHeld = undefined;
+    this._stepHeld = undefined;
   }
 
   //---------------------------------------------------------------------------
@@ -192,19 +262,53 @@ export class EventPopover extends Shell.PopoverShell {
   public showDialog(params: Model.PopoverParams): void {
     // Opened again while still playing its way out: gone at once, so it opens afresh.
     if (this._closing) this._closeNow();
+    // A session it held already ends here, as closing would end it.
+    if (this._todo !== params.todo) this._endTodo();
+    // A to-do's session draws its content and keeps its own state; the popover frames, places
+    // and closes it, as it does an event.
+    if (params.todo) {
+      this._todo = params.todo;
+      this._params = params;
+      this._stepHeld = undefined;
+      this._draft = undefined;
+      this._original = undefined;
+      this._onClosed = params.closed;
+      this._followPress(false);
+      this._press = undefined;
+      this._releaseReveal();
+      this._keyed = false;
+      const pressedWith = params.anchor?.pointerType;
+      this._touched = pressedWith === 'touch' || pressedWith === 'pen';
+      this._ghostPossible = this._touched;
+      this._phase = 'edit';
+      this._error = undefined;
+      this._place = undefined;
+      this._openId++;
+      this._wantOpen = true;
+      this._holdBelow(params);
+      this.requestUpdate();
+      return;
+    }
     const draft = Model.draftFromParams(params);
     if (!draft) {
       Logger.warn('Event popover: the event has no readable start');
+      params.shared?.todo.dispose();
       this._fireClosed();
       return;
     }
     this._params = params;
+    // A shared add keeps its to-do half for the whole showing, ended as a to-do's session is.
+    this._todo = params.shared?.todo;
+    this._addMode = params.shared?.mode ?? 'event';
+    this._carriedDay = undefined;
     this._original = { ...draft, times: { ...draft.times } };
     // Dropped by a drag: the move is the change, and the only question left is which
     // occurrences it covers (`_requestClose` asks it for a repeating event).
     this._draft =
       params.mode === 'event' && params.moved ? Model.moveDraft(draft, params.moved) : draft;
     this._timedBefore = undefined;
+    this._startHeld = undefined;
+    this._stepHeld = undefined;
     this._onClosed = params.closed;
     // Nothing is being edited when it opens. A new event opened by mouse or key starts in its
     // title, as macOS does; by finger or pen it does not, since a field taking the focus raises
@@ -226,8 +330,27 @@ export class EventPopover extends Shell.PopoverShell {
     this._place = undefined;
     this._openId++;
     this._wantOpen = true;
+    this._holdBelow(params);
     this.requestUpdate();
     void this._loadMap();
+  }
+
+  /**
+   * Tells the Day Panel below, where the popover opened above one, that it is open, so the panel
+   * takes it along as it closes, throwing away what changed as Back does (backlog item 604).
+   *
+   * @param params - What the card handed over
+   */
+  private _holdBelow(params: Model.PopoverParams): void {
+    this._letGoBelow();
+    this._detachAbove = params.attach?.(() => void this._requestClose('discard'));
+  }
+
+  /** Tells the Day Panel below, if any, that the popover has closed. */
+  private _letGoBelow(): void {
+    const detach = this._detachAbove;
+    this._detachAbove = undefined;
+    detach?.();
   }
 
   /**
@@ -252,6 +375,8 @@ export class EventPopover extends Shell.PopoverShell {
   protected updated(changed: PropertyValues): void {
     // Opens the modal once it is attached and drawn (`PopoverShell`).
     super.updated(changed);
+    // Once open, so the title is laid out: as tall as its words, which the panel is placed by.
+    this._fitContent();
 
     // A question takes focus, so the keyboard and a screen reader land on its choices; backing
     // out of it puts focus back where the popover started.
@@ -264,6 +389,11 @@ export class EventPopover extends Shell.PopoverShell {
         this._focusStart();
       }
     }
+  }
+
+  /** The title as tall as its words, drawn or rewrapped at a new width (`fitHeight`). */
+  protected _fitContent(): void {
+    fitHeight(this.renderRoot.querySelector('textarea.title'));
   }
 
   /**
@@ -282,7 +412,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   /** Whether the event may be changed here. */
   private get _editable(): boolean {
-    return this._params?.mode === 'new' || Boolean(this._params?.canEdit);
+    return (
+      this._phase !== 'unconfirmed' &&
+      (this._params?.mode === 'new' || Boolean(this._params?.canEdit))
+    );
   }
 
   /** Whether anything was changed that would be written. */
@@ -346,7 +479,8 @@ export class EventPopover extends Shell.PopoverShell {
 
     const problem = Model.draftProblem(draft);
     if (problem) {
-      this._error = this._t(problem === 'missing' ? 'missing' : 'duration');
+      this._error =
+        problem === 'missing' ? this._t('missing') : Writes.invalidDurationMessage(this.hass);
       return false;
     }
     if (params.mode === 'event' && this._recurring && range === undefined) {
@@ -399,6 +533,17 @@ export class EventPopover extends Shell.PopoverShell {
       }
     } catch (error) {
       Logger.warn('Event popover: saving failed', error);
+      if (params.mode === 'new' && connectionLost(error)) {
+        params.unconfirmed?.(draft.calendarId);
+        if (openId !== this._openId) return;
+        this._phase = 'unconfirmed';
+        this._error = 'Not confirmed yet';
+        await this.updateComplete;
+        if (openId === this._openId && !this._closing) {
+          this.renderRoot.querySelector<HTMLButtonElement>('.foot button')?.focus();
+        }
+        return;
+      }
       if (openId !== this._openId) return;
       this._phase = 'edit';
       this._error = Writes.writeErrorMessage(error) ?? UNKNOWN_ERROR;
@@ -494,6 +639,7 @@ export class EventPopover extends Shell.PopoverShell {
     const params = this._params;
     if (!params) return;
     this._params = { ...params, display: undefined, canEdit: false, canDelete: false };
+    this._map = this._mapForLocation();
     this._original = { ...draft, times: { ...draft.times } };
   }
 
@@ -565,7 +711,7 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   /**
-   * Keeps Close or Edit Description where the keyboard revealed it, for the press under way. It
+   * Keeps an Add form's Close or Edit Description where the keyboard revealed it for the press. It
    * takes its room only while it has the keyboard's focus (`.reveal` in popover-shell.ts), and a
    * mouse's press moves the focus as it goes down: whatever was under it moved up by its height
    * before the press came up, the browser looked again for what was pressed and found the panel,
@@ -634,6 +780,15 @@ export class EventPopover extends Shell.PopoverShell {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._followPress(false);
+    this._endTodo();
+  }
+
+  /** Ends the to-do session this popover still owns, once: on close, detach or another's open. */
+  private _endTodo(): void {
+    const todo = this._todo;
+    this._todo = undefined;
+    this._todoAttached = undefined;
+    todo?.dispose();
   }
 
   /**
@@ -701,6 +856,20 @@ export class EventPopover extends Shell.PopoverShell {
   };
 
   /**
+   * Puts focus where the panel starts, on purpose (`_focusOnPurpose`): `_ghostFocus` never takes
+   * it for a derived event's. A to-do's add form starts in its title field however it opened, and
+   * opened by a finger, that guard blurred the title only to focus it again, over and over.
+   */
+  protected _focusStart(): void {
+    this._focusing = true;
+    try {
+      super._focusStart();
+    } finally {
+      this._focusing = false;
+    }
+  }
+
+  /**
    * A click: the derived one of the opening touch, swallowed (`_ghostGuard`), or one on the
    * backdrop, which closes the popover as Cancel does, throwing away what changed. In the capture
    * phase, so the guard runs before any field's own click.
@@ -757,6 +926,7 @@ export class EventPopover extends Shell.PopoverShell {
   /** Closes the time's editor with Done, and puts the focus back on the time, as on opening. */
   private _closeTime(): void {
     this._editing = undefined;
+    this._stepHeld = undefined;
     void this.updateComplete.then(() => {
       if (this._editing !== undefined) return;
       this._focusOnPurpose(this.renderRoot.querySelector<HTMLElement>('button.cell.time'));
@@ -798,26 +968,39 @@ export class EventPopover extends Shell.PopoverShell {
     this._params?.changed?.(this._draft);
   }
 
-  /** Moves the event, and its repeat with it, so the series stays on the day it moved to. */
-  private _setTimes(times: Times.EventTimes): void {
-    const draft = this._draft;
-    if (!draft) return;
+  /**
+   * Moves the event, and its repeat with it, so the series stays on the day it moved to.
+   *
+   * @param times - The new times
+   * @param from - What the repeat was chosen for: the draft, or the start held while it is typed
+   */
+  private _setTimes(
+    times: Times.EventTimes,
+    from: Pick<Model.Draft, 'times' | 'repeat'> | undefined = this._draft,
+  ): void {
+    if (!this._draft || !from) return;
     this._update({
       times,
-      repeat: Model.rebaseRepeat(draft.repeat, draft.times.start, times.start),
+      repeat: Model.rebaseRepeat(from.repeat, from.times.start, times.start),
     });
   }
 
-  private _setStartDate(value: string): void {
+  /** Holds the start as it is while its date or time is typed (`_startHeld`). */
+  private readonly _holdStart = (): void => {
     const draft = this._draft;
-    const start = draft && Times.withDate(draft.times.start, value);
-    if (draft && start) this._setTimes(Times.moveStart(draft.times, start));
+    if (draft) this._startHeld = { times: draft.times, repeat: draft.repeat };
+  };
+
+  private _setStartDate(value: string): void {
+    const from = this._startHeld ?? this._draft;
+    const start = from && Times.withDate(from.times.start, value);
+    if (from && start) this._setTimes(Times.moveStart(from.times, start, 'date'), from);
   }
 
   private _setStartTime(value: string): void {
-    const draft = this._draft;
-    const start = draft && Times.withTime(draft.times.start, value);
-    if (draft && start) this._setTimes(Times.moveStart(draft.times, start));
+    const from = this._startHeld ?? this._draft;
+    const start = from && Times.withTime(from.times.start, value);
+    if (from && start) this._setTimes(Times.moveStart(from.times, start), from);
   }
 
   private _setEndDate(value: string): void {
@@ -835,6 +1018,7 @@ export class EventPopover extends Shell.PopoverShell {
   private _setAllDay(allDay: boolean): void {
     const draft = this._draft;
     if (!draft) return;
+    this._stepHeld = undefined;
     if (allDay && !draft.times.allDay) this._timedBefore = draft.times;
     const before = this._timedBefore;
     this._setTimes(
@@ -860,6 +1044,12 @@ export class EventPopover extends Shell.PopoverShell {
     if (repeat?.kind !== 'rule') return;
     this._update({ repeat: { kind: 'rule', rule: { ...repeat.rule, ...changes } } });
   }
+
+  /** The repeat's last day, read as it is typed and again once committed, as the times are. */
+  private readonly _setUntil = (ev: Event): void => {
+    const until = (ev.target as HTMLInputElement).value;
+    if (Times.parseDate(until)) this._setRule({ end: { kind: 'on', until } });
+  };
 
   private _toggleWeekday(day: RRule.Weekday): void {
     const repeat = this._draft?.repeat;
@@ -947,12 +1137,20 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected render(): TemplateResult | typeof nothing {
     const params = this._params;
+    // A session already ended is never drawn again, as after a detach.
+    if (params?.todo) {
+      return this._todo === params.todo ? this._renderTodo(params) : html`<dialog></dialog>`;
+    }
     const draft = this._draft;
     if (!params || !draft) return html`<dialog></dialog>`;
+    if (params.shared) return this._renderShared(params, params.shared, draft);
 
     const color = this._calendar(draft.calendarId)?.color ?? params.color ?? 'var(--primary-color)';
     const place = this._place;
     const titleText = this._displayed('title');
+    const details = params.mode !== 'new';
+    const back = details && !!params.attach;
+    const exitLabel = this._t(back ? 'back' : 'close');
 
     return html`
       <dialog
@@ -982,8 +1180,14 @@ export class EventPopover extends Shell.PopoverShell {
           >
             ${titleText || this._t('summary')}
           </h2>
-          <button class="btn reveal" @click=${() => this._requestClose('discard')}>
-            ${this._t('close')}
+          <button
+            class=${details ? this._detailsExitClass(back) : 'btn reveal'}
+            type=${details ? 'button' : nothing}
+            aria-label=${details ? exitLabel : nothing}
+            title=${details ? exitLabel : nothing}
+            @click=${() => this._requestClose('discard')}
+          >
+            ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
           </button>
           <div class="group">
             <span class="bar"></span>
@@ -996,6 +1200,212 @@ export class EventPopover extends Shell.PopoverShell {
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
     `;
+  }
+
+  /**
+   * A to-do's session in the popover's own frame: the same dialog, glass, beak and handlers as an
+   * event's, around the content the session draws.
+   *
+   * @param params - What the card handed over, a session among it
+   * @returns The dialog
+   */
+  private _renderTodo(params: Model.PopoverParams): TemplateResult {
+    const session = params.todo!;
+    if (this._todoAttached !== session) {
+      this._todoAttached = session;
+      session.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+    }
+    const place = this._place;
+    return html`
+      <dialog
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        ?data-placed=${this._sheet || !!place}
+        style=${Shell.placedStyle(this._sheet, place, this._lift)}
+        aria-label=${session.label ?? nothing}
+        @cancel=${this._onCancel}
+        @pointerdown=${this._onPointerDown}
+        @click=${this._onClick}
+        @mousedown=${this._ghostGuard}
+        @mouseup=${this._ghostGuard}
+        @focusin=${this._ghostFocus}
+        @keydown=${this._onKeyDown}
+      >
+        <div
+          class=${this._scrolls ? 'panel scrolls todo-panel' : 'panel todo-panel'}
+          style="--event-color:${session.color ?? 'var(--primary-color)'};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
+        >
+          ${Shell.renderGrabber(this._sheet)}${session.render(
+            this._closer(),
+            session.carry ? undefined : this._renderDetailsExit(params),
+          )}
+        </div>
+        ${Shell.renderBeak(place?.arrow)}
+      </dialog>
+    `;
+  }
+
+  private _renderDetailsExit(params: Model.PopoverParams): TemplateResult {
+    const back = !!params.attach || params.todoAboveDay === true;
+    const label = this._t(back ? 'back' : 'close');
+    return html`<button
+      type="button"
+      class=${this._detailsExitClass(back)}
+      aria-label=${label}
+      title=${label}
+      @click=${() => this._requestClose('discard')}
+    >
+      ${this._renderDetailsExitContent(back, label)}
+    </button>`;
+  }
+
+  private _detailsExitClass(back: boolean): string {
+    return back ? 'btn details-exit details-back' : 'btn details-exit';
+  }
+
+  private _renderDetailsExitContent(back: boolean, label: string): TemplateResult {
+    return html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d=${back ? mdiChevronLeft : mdiClose}></path>
+      </svg>
+      ${back ? label : nothing}`;
+  }
+
+  /**
+   * Closes this showing as Cancel does, for a to-do's session, whose writes finish on their own
+   * time: once the popover has closed or opened again, a late call closes nothing (spec §10.1).
+   *
+   * @returns The closer
+   */
+  private _closer(): () => void {
+    const openId = this._openId;
+    return () => {
+      if (openId === this._openId) this._requestClose('discard');
+    };
+  }
+
+  /**
+   * A new event's form shared with a to-do's (spec §10.1): one dialog, its switch over the half it
+   * shows, so changing modes keeps the dialog, its place and the focus on the switch. The event
+   * half is today's form; the to-do half is the session's.
+   *
+   * @param params - What the card handed over
+   * @param shared - The to-do half and the switch
+   * @param draft - The event half's draft
+   * @returns The dialog
+   */
+  private _renderShared(
+    params: Model.PopoverParams,
+    shared: Model.SharedAdd,
+    draft: Model.Draft,
+  ): TemplateResult {
+    if (this._todoAttached !== shared.todo) {
+      this._todoAttached = shared.todo;
+      shared.todo.attach?.(this.renderRoot as ShadowRoot, () => this.requestUpdate());
+    }
+    const todo = this._addMode === 'todo' && this._todo === shared.todo ? shared.todo : undefined;
+    const color = todo
+      ? (todo.color ?? 'var(--primary-color)')
+      : (this._calendar(draft.calendarId)?.color ?? params.color ?? 'var(--primary-color)');
+    const place = this._place;
+    const titleText = this._displayed('title');
+    return html`
+      <dialog
+        class="${params.dark ? 'dark' : 'light'} ${this._sheet ? 'sheet' : 'popover'}${this._lift > 0 ? ' lifted' : ''}"
+        ?data-placed=${this._sheet || !!place}
+        style=${Shell.placedStyle(this._sheet, place, this._lift)}
+        aria-labelledby="popover-title"
+        @cancel=${this._onCancel}
+        @pointerdown=${this._onPointerDown}
+        @click=${this._onClick}
+        @mousedown=${this._ghostGuard}
+        @mouseup=${this._ghostGuard}
+        @focusin=${this._ghostFocus}
+        @keydown=${this._onKeyDown}
+      >
+        <div
+          class=${`${this._scrolls ? 'panel scrolls' : 'panel'}${todo ? ' todo-panel' : ''}`}
+          style="--event-color:${color};${this._roomStyle}${place?.arrow ? `transform-origin:${Shell.arrowPoint(place.arrow)}` : ''}"
+          ?inert=${this._busy || this._closing}
+        >
+          ${Shell.renderGrabber(this._sheet)}${
+            this._phase === 'unconfirmed'
+              ? nothing
+              : shared.renderSwitch?.(
+                  this._addMode,
+                  (mode) => this._switchMode(mode),
+                  this._busy || !!shared.todo.busy,
+                )
+          }${
+            todo
+              ? todo.render(this._closer())
+              : html`<h2
+                    id="popover-title"
+                    class="visually-hidden"
+                    tabindex="-1"
+                    ?autofocus=${!this._titleFirst}
+                  >
+                    ${titleText || this._t('summary')}
+                  </h2>
+                  <button class="btn reveal" @click=${() => this._requestClose('discard')}>
+                    ${this._t('close')}
+                  </button>
+                  <div class="group">
+                    <span class="bar"></span>
+                    <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
+                  </div>
+                  ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
+                  ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
+                  ${this._renderFoot()}`
+          }
+        </div>
+        ${Shell.renderBeak(place?.arrow)}
+      </dialog>
+    `;
+  }
+
+  /**
+   * Shows the other half of a shared add form, carrying the title, the notes and a day the viewer
+   * chose: the event's start day becomes the to-do's due day and back, the times staying the
+   * event's own (spec §10.2). A day neither moved stays each half's seed, as + seeds the to-do
+   * today where the event starts on the page shown (§10.3). Each half keeps the rest of its draft.
+   *
+   * @param mode - The half to show
+   */
+  private _switchMode(mode: Model.AddMode): void {
+    const shared = this._params?.shared;
+    const draft = this._draft;
+    if (
+      !shared ||
+      !draft ||
+      mode === this._addMode ||
+      this._busy ||
+      this._phase === 'unconfirmed' ||
+      shared.todo.busy
+    )
+      return;
+    this._stepHeld = undefined;
+    const carry = shared.todo.carry;
+    // The day only where the viewer moved the event since the halves last agreed on it, as the
+    // form opened or as To-do last handed it over: each half keeps its own seed otherwise, and a
+    // due date turned off in the to-do stays off.
+    const agreed =
+      this._carriedDay ?? (this._original && getLocalDateKey(this._original.times.start));
+    if (mode === 'todo') {
+      const day = getLocalDateKey(draft.times.start);
+      carry?.write({
+        title: draft.summary,
+        notes: draft.description,
+        ...(day !== agreed && { date: day }),
+      });
+    } else if (carry) {
+      const carried = carry.read();
+      this._update({ summary: carried.title, description: carried.notes });
+      if (carried.date) this._setStartDate(carried.date);
+      const now = this._draft;
+      this._carriedDay = now ? getLocalDateKey(now.times.start) : agreed;
+    }
+    this._editing = undefined;
+    this._error = undefined;
+    this._addMode = mode;
   }
 
   /**
@@ -1040,15 +1450,27 @@ export class EventPopover extends Shell.PopoverShell {
             : nothing
         }`;
     }
-    return html`<input
+    // A field of several lines, so a long title wraps and the field grows with it rather than
+    // hiding its end, as a to-do's title does; it still holds one line of words (`oneLine`).
+    return html`<textarea
       class="cell title"
+      rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
       placeholder=${this._t('summary')}
       aria-label=${this._t('summary')}
       @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
-      @input=${(ev: Event) => this._update({ summary: (ev.target as HTMLInputElement).value })}
+      @beforeinput=${(ev: InputEvent) => {
+        // A line break a keyboard sends as input rather than as a key, as a phone's may, confirms
+        // as Return does, where a one-line field would have dropped it.
+        const linebreak = ev.inputType === 'insertLineBreak' || ev.inputType === 'insertParagraph';
+        if (linebreak && !ev.isComposing) {
+          ev.preventDefault();
+          this._requestClose('save');
+        }
+      }}
+      @input=${(ev: Event) => this._update({ summary: oneLine(ev.target as HTMLTextAreaElement) })}
       @keydown=${(ev: KeyboardEvent) => {
         // Return confirms, as it does in a macOS popover; not while an input method composes or commits.
         // Consumed, because a repeating event then asks which occurrences, which focuses the
@@ -1058,7 +1480,7 @@ export class EventPopover extends Shell.PopoverShell {
           this._requestClose('save');
         }
       }}
-    />`;
+    ></textarea>`;
   }
 
   private _renderTime(): TemplateResult {
@@ -1087,6 +1509,64 @@ export class EventPopover extends Shell.PopoverShell {
     }
 
     const times = draft.times;
+    // Each field is read as it is typed into (`input`) and as the browser commits it (`change`, with
+    // every key in Chromium, only once the field is left in Safari, where Save stayed hidden until
+    // then).
+    const field =
+      (setter: (value: string) => void) =>
+      (ev: Event): void =>
+        setter((ev.target as HTMLInputElement).value);
+    // A time a clock change skips moves to the first one that exists, and given back to the field
+    // while it was still being typed in, the next key went into the hour it moved to: "2" then "P"
+    // on a spring day read 3 PM. Such a time is taken once the field is left; any other as typed.
+    const time =
+      (bound: 'start' | 'end') =>
+      (ev: Event): void => {
+        const value = (ev.target as HTMLInputElement).value;
+        const at = Times.withTime(times[bound], value);
+        if (!at || (Times.timeValue(at) === value) === (ev.type === 'blur')) return;
+        if (bound === 'start') this._setStartTime(value);
+        else this._setEndTime(value);
+      };
+    const startDate = field((value) => this._setStartDate(value));
+    const startTime = time('start');
+    const endDate = field((value) => this._setEndDate(value));
+    const endTime = time('end');
+    // The start is held while its date or its time is typed (`_startHeld`), and let go once the
+    // field is left, after a time held back until then is taken.
+    const startDateLeft = (): void => {
+      this._startHeld = undefined;
+    };
+    // The picker's minute column moves by `minute_step`; a time off it steps by single minutes, so
+    // it shows and saves as it is (`fieldStep`). A field keeps the step it took focus with until it
+    // is left (`_stepHeld`).
+    const step = (bound: 'start' | 'end'): number =>
+      this._stepHeld?.bound === bound
+        ? this._stepHeld.step
+        : fieldStep(Times.timeValue(times[bound]), this._params?.minuteStep);
+    // Read from the draft, not the field: a time a clock change skips is taken as the start is
+    // left, which moves the end, and the end takes focus before Lit draws the step that follows.
+    const holdStep = (bound: 'start' | 'end') => (): void => {
+      const draft = this._draft;
+      if (!draft) return;
+      this._stepHeld = {
+        bound,
+        step: fieldStep(Times.timeValue(draft.times[bound]), this._params?.minuteStep),
+      };
+    };
+    const letStepGo = (): void => {
+      this._stepHeld = undefined;
+      this.requestUpdate();
+    };
+    const startTimeLeft = (ev: Event): void => {
+      startTime(ev);
+      this._startHeld = undefined;
+      letStepGo();
+    };
+    const endTimeLeft = (ev: Event): void => {
+      endTime(ev);
+      letStepGo();
+    };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
         <span class="key">${this._t('allDay')}</span>
@@ -1105,16 +1585,26 @@ export class EventPopover extends Shell.PopoverShell {
             type="date"
             aria-label=${this._t('start')}
             .value=${Times.dateValue(times.start)}
-            @change=${(ev: Event) => this._setStartDate((ev.target as HTMLInputElement).value)}
+            @focus=${this._holdStart}
+            @input=${startDate}
+            @change=${startDate}
+            @blur=${startDateLeft}
           />
           ${
             times.allDay
               ? nothing
               : html`<input
                   type="time"
+                  step=${step('start')}
                   aria-label=${this._t('start')}
                   .value=${Times.timeValue(times.start)}
-                  @change=${(ev: Event) => this._setStartTime((ev.target as HTMLInputElement).value)}
+                  @focus=${() => {
+                    this._holdStart();
+                    holdStep('start')();
+                  }}
+                  @input=${startTime}
+                  @change=${startTime}
+                  @blur=${startTimeLeft}
                 />`
           }
         </span>
@@ -1126,16 +1616,21 @@ export class EventPopover extends Shell.PopoverShell {
             type="date"
             aria-label=${this._t('end')}
             .value=${Times.dateValue(times.end)}
-            @change=${(ev: Event) => this._setEndDate((ev.target as HTMLInputElement).value)}
+            @input=${endDate}
+            @change=${endDate}
           />
           ${
             times.allDay
               ? nothing
               : html`<input
                   type="time"
+                  step=${step('end')}
                   aria-label=${this._t('end')}
                   .value=${Times.timeValue(times.end)}
-                  @change=${(ev: Event) => this._setEndTime((ev.target as HTMLInputElement).value)}
+                  @focus=${holdStep('end')}
+                  @input=${endTime}
+                  @change=${endTime}
+                  @blur=${endTimeLeft}
                 />`
           }
         </span>
@@ -1296,10 +1791,8 @@ export class EventPopover extends Shell.PopoverShell {
                     type="date"
                     aria-label=${this._t('on')}
                     .value=${rule.end.until}
-                    @change=${(ev: Event) => {
-                      const until = (ev.target as HTMLInputElement).value;
-                      if (Times.parseDate(until)) this._setRule({ end: { kind: 'on', until } });
-                    }}
+                    @input=${this._setUntil}
+                    @change=${this._setUntil}
                   />`
                 : nothing
           }
@@ -1311,7 +1804,7 @@ export class EventPopover extends Shell.PopoverShell {
     const text = this._displayed('location');
     // A private event's place is not looked up on a map either, nor a list of several places.
     const pin =
-      text && !this._map && !this._params?.private && !this._params?.severalPlaces
+      text && !this._mapForLocation() && !this._params?.private && !this._params?.severalPlaces
         ? html`<a
             class="pin"
             href=${EventMap.mapsSearchUrl(text)}
@@ -1388,7 +1881,7 @@ export class EventPopover extends Shell.PopoverShell {
         if ((ev.target as Element)?.closest?.('a')) return;
         this._editing = 'description';
         void this.updateComplete.then(() =>
-          this._focusOnPurpose(this.renderRoot.querySelector('textarea')),
+          this._focusOnPurpose(this.renderRoot.querySelector('textarea.notes')),
         );
       };
       // The text stays text, so its links are links to every reader. A press beside them edits
@@ -1431,8 +1924,13 @@ export class EventPopover extends Shell.PopoverShell {
     )}`;
   }
 
+  /** The opening map stays valid until the stored location is edited. */
+  private _mapForLocation() {
+    return this._draft?.location === this._original?.location ? this._map : undefined;
+  }
+
   private _renderMap(): TemplateResult | typeof nothing {
-    const map = this._map;
+    const map = this._mapForLocation();
     if (!map || this._editing === 'location') return nothing;
     // The credit is a sibling of the map's link, not inside it: a link may not hold links, and
     // both sources ask for one (OpenStreetMap's copyright page, Open-Meteo's site).
@@ -1446,14 +1944,12 @@ export class EventPopover extends Shell.PopoverShell {
         rel="noopener noreferrer"
         aria-label=${`${this._t('location')}: ${map.label}`}
       >
-        ${map.tiles.map(
-          (tile) =>
-            html`<img
-              alt=""
-              src=${tile.url}
-              draggable="false"
-              style="left:${tile.left}px;top:${tile.top}px;width:${map.tileSize}px;height:${map.tileSize}px"
-            />`,
+        ${map.tiles.map((tile) =>
+          renderPicture(tile.url, {
+            alt: '',
+            draggable: false,
+            style: `left:${tile.left}px;top:${tile.top}px;width:${map.tileSize}px;height:${map.tileSize}px`,
+          }),
         )}
         <span class="marker" aria-hidden="true"></span>
       </a>
@@ -1529,6 +2025,13 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._phase === 'saving') {
       return html`<div class="foot"><span class="spinner" role="progressbar"></span></div>`;
     }
+    if (this._phase === 'unconfirmed') {
+      return html`<div class="foot">
+        <button class="btn end" @click=${() => this._requestClose('discard')}>
+          ${this._t('close')}
+        </button>
+      </div>`;
+    }
     if (this._phase !== 'edit') return nothing;
     const canDelete = params.mode === 'event' && params.canDelete;
     const changed = this._editable && this._dirty;
@@ -1566,16 +2069,52 @@ export class EventPopover extends Shell.PopoverShell {
     .panel > * {
       flex-shrink: 0;
     }
+    .btn.details-exit {
+      align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 28px;
+      min-block-size: 28px;
+      padding: 0;
+      border-radius: 50%;
+    }
+    .btn.details-back {
+      align-self: flex-start;
+      inline-size: auto;
+      padding-inline: 5px 10px;
+      gap: 2px;
+      border-radius: 14px;
+    }
+    .details-exit svg {
+      inline-size: 16px;
+      block-size: 16px;
+      fill: currentColor;
+    }
+    .details-back:dir(rtl) svg {
+      transform: scaleX(-1);
+    }
     .title {
       font-size: 21px;
       font-weight: 500;
       padding: 12px 14px;
     }
+    /* The title wraps and grows with its words, so a long one is never cut off; nothing to drag,
+       and nothing to scroll. Where the browser cannot size a field to its text, the popover sets
+       its height (fitHeight). */
+    textarea.title {
+      display: block;
+      resize: none;
+      overflow: hidden;
+      field-sizing: content;
+    }
+    /* A prompt, a label and a tag are words that step back: the shell's --dim-text, which holds
+       4.5:1 on a field (popover-shell.ts). */
     .title::placeholder,
     input::placeholder,
     textarea::placeholder,
     .dim {
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .badge {
       align-self: flex-start;
@@ -1583,7 +2122,7 @@ export class EventPopover extends Shell.PopoverShell {
       border-radius: 10px;
       border: 1px solid var(--pop-edge);
       font-size: 12px;
-      color: var(--dim);
+      color: var(--dim-text);
     }
     .when {
       font-weight: 600;
@@ -1606,7 +2145,7 @@ export class EventPopover extends Shell.PopoverShell {
       font-size: 14px;
     }
     .key {
-      color: var(--dim);
+      color: var(--dim-text);
       text-align: end;
     }
     .fields {
@@ -1694,13 +2233,13 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .day.on {
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-on);
     }
     .done {
       align-self: flex-end;
       border: 0;
       background: transparent;
-      color: var(--accent);
+      color: var(--accent-ink);
       font: inherit;
       font-size: 13px;
       cursor: pointer;
@@ -1781,11 +2320,14 @@ export class EventPopover extends Shell.PopoverShell {
       white-space: pre-line;
     }
     a {
-      color: var(--accent);
+      color: var(--accent-ink);
       text-decoration: none;
     }
-    a:hover {
-      text-decoration: underline;
+    @media (hover: hover) {
+      a:hover,
+      .done:hover {
+        text-decoration: underline;
+      }
     }
     .map {
       position: relative;
@@ -1899,15 +2441,28 @@ export class EventPopover extends Shell.PopoverShell {
     }
     .btn.primary {
       background: var(--accent);
-      color: #fff;
+      color: var(--accent-on);
     }
     .btn.danger {
       color: var(--danger);
     }
-    /* A button answers a press as the card's controls do: the accent's wash laid over its own
-       fill; one filled with the accent with the color away from its text, so the text keeps its
-       contrast; a destructive one in its own red. Done, a word that is a button, and a link take
-       the wash behind their words. */
+    /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
+       accent's wash laid over its own fill; one filled with the accent with the color away from its
+       text, so the text keeps its contrast; a destructive one in its own red. */
+    @media (hover: hover) {
+      .btn:hover,
+      .day:hover,
+      .pin:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+      .btn.primary:hover,
+      .day.on:hover {
+        background-image: linear-gradient(var(--accent-hover), var(--accent-hover));
+      }
+      .btn.danger:hover {
+        background-image: linear-gradient(var(--danger-hover), var(--danger-hover));
+      }
+    }
     .btn:active,
     .day:active,
     .pin:active {
@@ -1920,6 +2475,7 @@ export class EventPopover extends Shell.PopoverShell {
     .btn.danger:active {
       background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
+    /* Done, a word that is a button, and a link take the wash behind their words. */
     .done:active,
     a:not(.pin):not(.map-link):active {
       border-radius: 4px;

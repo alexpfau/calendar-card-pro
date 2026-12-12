@@ -1,9 +1,9 @@
 /**
  * What every editor write belongs to, and the part of a change it writes (backlog item 307).
  *
- * A write has an owner: the card, one calendar entry, or one toolbar button. An entry and a button
- * are named by a key the editor gives each of them, never by their place in the list, which a
- * removal above them moves. A form names its owner and the workspace it was drawn for in a frame,
+ * A write has an owner: the card, one calendar entry, one toolbar button or one to-do list. An
+ * entry, a button and a list are named by a key the editor gives each of them, never by their place
+ * in the list, which a removal above them moves. A form names its owner and the workspace it was drawn for in a frame,
  * built while rendering and closed over by its listener, so a change arriving late reaches what the
  * form was drawn for, never whatever stands in its place now, and one whose owner has left the card
  * writes nothing.
@@ -29,19 +29,23 @@ import type { IndexedField } from './field-index';
 import type { HaFormSchema } from './ha-form';
 import * as Routing from './routing';
 import { entityIdOf } from './synthetic';
+import * as TodoList from './todo-list';
 import { deepEqual } from './value';
 import type { EditorWorkspace } from './workspace';
 import type * as Types from '../../config/types';
 import { isConfigBlock, memoizeLast } from '../../utils/helpers';
 
-/** Who a write belongs to: the card, or one entry or one toolbar button, by its key. */
+/**
+ * Who a write belongs to: the card, or one entry, one toolbar button or one to-do list, by its key.
+ */
 export type WriteOwner =
   | { readonly kind: 'card' }
   | { readonly kind: 'entry'; readonly key: number }
-  | { readonly kind: 'button'; readonly key: number };
+  | { readonly kind: 'button'; readonly key: number }
+  | { readonly kind: 'todo_list'; readonly key: number };
 
 /**
- * An owner as a string: `card`, `entry:<key>` or `button:<key>`.
+ * An owner as a string: `card`, `entry:<key>`, `button:<key>` or `todo_list:<key>`.
  *
  * @param owner - The owner
  * @returns Its key
@@ -80,6 +84,8 @@ export interface WriteState {
   readonly entryKeys: ReadonlyArray<number>;
   /** A key per toolbar button, in the order of `toolbar.buttons`. */
   readonly buttonKeys: ReadonlyArray<number>;
+  /** A key per entry of `todo_lists`, as written (`todo-list.ts` › `entriesOf`). */
+  readonly todoListKeys?: ReadonlyArray<number>;
 }
 
 /** The card's form data for a workspace, made again only when one of its inputs moves. */
@@ -98,8 +104,18 @@ function placeOf(
 ): { readonly list: ReadonlyArray<unknown>; readonly index: number } | undefined {
   if (owner.kind === 'card') return undefined;
   const list =
-    owner.kind === 'entry' ? (state.config.entities ?? []) : Buttons.writtenButtons(state.config);
-  const index = (owner.kind === 'entry' ? state.entryKeys : state.buttonKeys).indexOf(owner.key);
+    owner.kind === 'entry'
+      ? (state.config.entities ?? [])
+      : owner.kind === 'todo_list'
+        ? TodoList.entriesOf(state.config.todo_lists)
+        : Buttons.writtenButtons(state.config);
+  const keys =
+    owner.kind === 'entry'
+      ? state.entryKeys
+      : owner.kind === 'todo_list'
+        ? (state.todoListKeys ?? [])
+        : state.buttonKeys;
+  const index = keys.indexOf(owner.key);
   return index >= 0 && index < list.length ? { list, index } : undefined;
 }
 
@@ -121,6 +137,7 @@ export function projectionFor(
   const place = placeOf(owner, state);
   if (place === undefined) return undefined;
   const entry = place.list[place.index];
+  if (owner.kind === 'todo_list') return TodoList.listFormData(entry, state.config);
   return owner.kind === 'entry'
     ? Entities.toEntityFormData(
         entry as string | Types.EntityConfig,
@@ -205,6 +222,16 @@ export function applyOwnedChange(
     data = Routing.writePath(data, enclosing, name, Routing.atPath(incoming, enclosing, name));
   }
 
+  if (owner.kind === 'todo_list') {
+    const lists = TodoList.writeList(place.list, place.index, data, hass, state.config);
+    return deepEqual(lists, place.list)
+      ? undefined
+      : {
+          config: { ...state.config, todo_lists: lists as Types.Config['todo_lists'] },
+          pending: { ...state.pending },
+        };
+  }
+
   if (owner.kind === 'entry') {
     const entities = place.list as ReadonlyArray<string | Types.EntityConfig>;
     const next = Entities.writeEntity(entities, place.index, data, state.config.accent_color, hass);
@@ -272,9 +299,9 @@ export function withValue(
 }
 
 /**
- * Keys for a list the editor did not change itself, such as one edited in YAML: each place keeps
- * the key it had, and a place the list did not have before takes a new one. What a change from
- * outside did to the entries cannot be known, so their places are all there is to go by.
+ * Keys for a list whose length moved where nothing moved its keys with it, a fallback no write or
+ * adopted configuration takes (`keysFromOutside` serves a change from outside): each place keeps
+ * the key it had, and a place the list did not have before takes a new one.
  *
  * @param keys - The keys as they were
  * @param length - How many the list holds now
@@ -314,8 +341,49 @@ export function carryEntryKeys(
 ): number[] {
   const queues = new Map<string, number[]>();
   before.forEach((entry, at) => {
-    const id = entityIdOf(entry);
+    const id = calendarOf(entry);
     if (at < keys.length) queues.set(id, [...(queues.get(id) ?? []), keys[at]]);
   });
-  return after.map((entry) => queues.get(entityIdOf(entry))?.shift() ?? mint());
+  return after.map((entry) => queues.get(calendarOf(entry))?.shift() ?? mint());
+}
+
+/**
+ * The calendar an entry names, to group entries by: its id, or `''` for an entry naming none, as
+ * one whose `entity` is not a string does. Such entries share one group, whose keys are carried in
+ * order as any calendar's are, never by the identity of an object a copy of the configuration
+ * replaces.
+ *
+ * @param entry - The entry as stored
+ * @returns The id, or `''`
+ */
+function calendarOf(entry: string | Types.EntityConfig): string {
+  const id: unknown = entityIdOf(entry);
+  return typeof id === 'string' ? id : '';
+}
+
+/**
+ * Keys for the calendar entries or the toolbar buttons after a configuration from outside the
+ * editor, as YAML edited elsewhere, another tab or Home Assistant's own Undo hands it over. Such a
+ * change says nothing of which entry or button is which: one moved cannot be told from two edited
+ * in place, one edited from one replaced, nor one from another holding the same, and a revert can
+ * hand one back what another held a moment before. So a list left exactly as it was, written the
+ * same way, keeps every key, and any other takes a new key for each of its members: each key
+ * retires, closing an entry's page or a button's row, and a late edit from it writes nothing.
+ * Closing a page or a row is always safe; writing onto an entry or a button it was not opened for
+ * is not.
+ *
+ * @param before - The list as it was
+ * @param keys - A key per member of `before`
+ * @param after - The list as it is now
+ * @param mint - Makes a new key
+ * @returns A key per member of `after`, in order
+ */
+export function keysFromOutside(
+  before: ReadonlyArray<unknown>,
+  keys: ReadonlyArray<number>,
+  after: ReadonlyArray<unknown>,
+  mint: () => number,
+): number[] {
+  if (keys.length === before.length && deepEqual(before, after)) return [...keys];
+  return after.map(() => mint());
 }

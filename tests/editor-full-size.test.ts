@@ -24,6 +24,7 @@ import {
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import { overlayConfig } from '../src/config/overlay';
+import { resolveTodoSetup } from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
 import { VIEWS } from '../src/config/views';
 import { fullSizeLayoutsOwn, fullSizeSource } from '../src/rendering/editor/full-size';
@@ -218,6 +219,36 @@ describe('Also Set for Full Size', () => {
     ]);
   });
 
+  it('says a size line is not in use, on a card without lists too, as the full-size card drops it', async () => {
+    const overlay = {
+      title: 'Big',
+      card_height: '400px',
+      time_grid: { max_height: '600px' },
+      todos: { sidebar: 'closed' },
+    };
+    // What the tag claims: the card opened full size takes no size from overlay:, at its top or in
+    // a layout's block.
+    const full = overlayConfig({ ...CARD, overlay });
+    expect(full).not.toHaveProperty('card_height');
+    expect(full.time_grid ?? {}).not.toHaveProperty('max_height');
+
+    const editor = await mountEditor({ ...CARD, overlay });
+    await goPage(editor, 'full_size');
+    const tags = Object.fromEntries(
+      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-full-size]')].map((row) => [
+        row.dataset.fullSize,
+        text(row.querySelector('.tag.warning')) || null,
+      ]),
+    );
+    expect(tags).toEqual({
+      'overlay.title': null,
+      'overlay.card_height': 'Not in Use: full size fills the overlay',
+      'overlay.time_grid.max_height': 'Not in Use: full size fills the overlay',
+      // A to-do line is listed as written on a card without lists, as it always was.
+      'overlay.todos': null,
+    });
+  });
+
   it('is not drawn while the block holds only the page’s own settings', async () => {
     const editor = await mountEditor({
       ...CARD,
@@ -383,6 +414,38 @@ describe('the full-size toolbar', () => {
     expect(lastOverlay(editor)).toEqual({ toolbar: { view_switcher_layouts: ['month'] } });
   });
 
+  it('keeps the full-size list as written on a card with lists when its layout changes', async () => {
+    const lists = { ...CARD, todo_lists: ['todo.chores'], toolbar: { show: true } };
+    // To-dos keeps a second entry, so the list is left exactly as written.
+    const editor = await mountEditor({
+      ...lists,
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] } },
+    });
+    await openPageOf(editor, VIEW);
+    await changeField(editor, VIEW, 'month');
+    expect(lastOverlay(editor)).toEqual({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['month', 'agenda', 'todos'] },
+    });
+    // Without To-dos the layout left is appended, after what the card cannot draw, in one step.
+    const without = await mountEditor({
+      ...lists,
+      overlay: { view: 'grid', toolbar: { view_switcher_layouts: ['month', 'agenda'] } },
+    });
+    await openPageOf(without, VIEW);
+    await changeField(without, VIEW, 'month');
+    expect(lastOverlay(without)).toEqual({
+      view: 'month',
+      toolbar: { view_switcher_layouts: ['month', 'agenda', 'grid'] },
+    });
+    $(without, '[data-focus="undo"]')!.click();
+    await without.updateComplete;
+    expect(lastOverlay(without)).toEqual({
+      view: 'grid',
+      toolbar: { view_switcher_layouts: ['month', 'agenda'] },
+    });
+  });
+
   it('withholds the controls while full size shows no toolbar, as the card’s own', async () => {
     const editor = await mountEditor({ ...CARD, overlay: { toolbar: { show: false } } });
     await goPage(editor, 'full_size');
@@ -442,7 +505,9 @@ describe('the lines leading to Full-Size Settings', () => {
 
 describe('the preview on Full-Size Settings', () => {
   type Previewing = {
-    _previewedScope(): { view: string; config: object; fullSize?: true } | undefined;
+    _previewedScope():
+      | { view: string; config: Record<string, unknown>; fullSize?: true; start?: 'todos' }
+      | undefined;
   };
   const previewed = (editor: Editor) => (editor as unknown as Previewing)._previewedScope();
   const line = (editor: Editor) => text($(editor, '.scope-preview-text'));
@@ -472,6 +537,47 @@ describe('the preview on Full-Size Settings', () => {
     await goPage(editor, 'full_size');
     await searchFor(editor, 'refresh');
     expect(previewed(editor)).toBeUndefined();
+  });
+
+  it('takes the opener’s lists and body, as the full-size card does', async () => {
+    const editor = await mountEditor({
+      ...LEAN,
+      todo_lists: ['todo.chores'],
+      todos: { view_in: 'full_size' },
+      overlay: { todo_lists: [] },
+    });
+    await goPage(editor, 'full_size');
+    const kept = previewed(editor);
+    expect(kept?.config.todo_lists).toEqual(['todo.chores']);
+    expect(kept?.config.todos).toEqual({ view_in: 'card' });
+    expect(kept?.start).toBeUndefined();
+    expect(
+      (kept?.config.toolbar as { view_switcher_layouts: string[] }).view_switcher_layouts,
+    ).toContain('todos');
+
+    const starts = await mountEditor({ ...LEAN, todo_lists: ['todo.chores'], view: 'todos' });
+    await goPage(starts, 'full_size');
+    expect(previewed(starts)).toMatchObject({ view: 'grid', start: 'todos' });
+  });
+
+  it('draws a lists-only card’s to-dos, as full size opens it, whatever layouts its switcher writes (backlog item 641)', async () => {
+    const editor = await mountEditor({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      todo_lists: ['todo.chores'],
+      tap_action: { action: 'overlay' },
+      overlay: { toolbar: { view_switcher_layouts: ['grid', 'month'] } },
+    });
+    await goPage(editor, 'full_size');
+    const kept = previewed(editor)!;
+    expect(kept.start).toBeUndefined();
+    expect(kept.config.todo_lists).toEqual(['todo.chores']);
+    // The preview's card holds the lists and no calendar, so it draws its to-dos, as the full-size
+    // card of a card without calendars does whatever its switcher leaves out.
+    const shown = { ...kept.config, view: kept.view };
+    expect(resolveTodoSetup(shown, merged(shown))).toMatchObject({
+      kind: 'todo-only',
+      reachable: true,
+    });
   });
 
   it('draws full size in the layout it opens in, the card’s own layout included', async () => {

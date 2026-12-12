@@ -12,7 +12,7 @@ have not added a card yet, start with [Usage](/guide/usage).
 
 ## 🗺️ The Overview
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, the four calendars with their colors and faces, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_editor_v6.1.png" alt="The visual editor in dark mode beside a live preview of a Family card: a search field with Undo, Redo and Pick From Preview, the four calendars with their colors, three with faces, and the Add Calendar and Add To-do List buttons, Whole Card's three pages, Layouts with List selected over Columns, Grid and Month, then Layout Defaults, Full Size with its Full-Size Settings row, and More with Stored Settings and Start From an Example" width="600"><br>
 
 The overview is the first thing the editor shows. It holds the card's calendars, the settings
 the whole card shares, and its layouts, each leading to pages of their own. Top to bottom:
@@ -84,6 +84,11 @@ to each layout's Weather, where the forecast is turned on, since choosing the en
 none on. With no entity chosen yet, each link opens that layout's Weather Entity, where choosing
 one turns that layout's forecast on.
 
+A card of to-do lists alone loads no events, so Start Date, Event Type and the Forecast wait for a
+calendar there, and so do the presses on days and events, the event locks and Refresh on Taps &
+Refresh, and Full-Size Settings' Layout and Days To Show: a line under each heading names what
+waits. Format & Language stays, since the to-dos' dates and times are written in it.
+
 The **⋯** menu at the end of the search row holds **Show YAML Option Names**, remembered in this
 browser for every card, with a box that is checked while it is on. It shows each setting's YAML
 option name beside its label, and the YAML path in search results and in Stored Settings,
@@ -97,11 +102,17 @@ with when the [`overlay` action](/features/actions#opening-the-card-full-size) o
 Open Full Size button opens it over the dashboard.
 
 The page holds **Layout** and **Days To Show**, which write `view` and `days_to_show` under
-`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, with their lines and
-Arrow & Chip Size, as Card & Header draws the card's own, which write `toolbar` under `overlay`.
-Open Full Size is not among them, since the full-size card draws Close in its place. So a small
-card with a lean toolbar can open a full-size view with search, the calendar filter and adding
-events, and its own toolbar stays as it is.
+`overlay`, then **Toolbar**: Show Toolbar, the toolbar's controls as chips, the Sidebar Button among
+them on a card with lists, with their lines and Arrow & Chip Size, as Card & Header draws the
+card's own, which write `toolbar` under `overlay`. Open Full Size is not among them, since the
+full-size card draws Close in its place. So a small card with a lean toolbar can open a full-size
+view with search, the calendar filter and adding events, and its own toolbar stays as it is.
+
+On a card with lists and a calendar, a **To-dos View** row under the toolbar names where the card
+offers its To-dos view, **Offered On** on the [To-dos page](#the-to-dos-page), and opens it there.
+It is the card's setting rather than full size's, since Full Size Only takes the view off the card
+itself; while it reads Full Size Only, the To-dos box of the full-size layout switcher is what
+offers the view.
 
 Each setting says where its value comes from: **Full-Size Default** for what the card opens with
 on its own, Grid, seven days, and a toolbar with date navigation and a view switcher offering
@@ -113,18 +124,23 @@ leaves the full-size card its Close button alone.
 While the page is open, the preview shows the card as full size opens it, in its layout, with its
 days and its toolbar, and changes as you do. A line says **Preview shows the full-size view, as
 wide as this dialog. Full size adds Close.** It is as wide as the dialog, so Columns and Grid
-draw as many days as fit there, and it leaves out Close. Leaving the page shows the card as it
-opens again.
+draw as many days as fit there, and it leaves out Close. On a card with to-do lists, the preview
+has the lists, the To-dos entry and the starting body the full-size card gets from the card
+itself, so `overlay` never changes them. Leaving the page shows the card as it opens again.
 
 Below them, **Also Set for Full Size** lists whatever else `overlay` holds, set in YAML, each line
 with its value and **Remove**, after which the full-size card takes what it would without it, for
 most options the card's own. A count
 of days `overlay` holds for one layout, as in `overlay: { time_grid: { days_to_show: 3 } }`, is
-listed there and named under Days To Show too, as **Grid Has Its Own: 3**.
+listed there and named under Days To Show too, as **Grid Has Its Own: 3**. A line the full-size
+card never reads says so: a height, **Not in Use: full size fills the overlay**, and on a card with
+lists `todos` and `todo_lists`, **Not in Use: to-dos follow the card**, since the full-size card
+takes its lists and their settings from the card it opens from.
 
 On Taps & Refresh, while the card's tap or hold opens it full size, a line under Taps leads to the
 page and says what the card opens with, such as **Opens full size in Grid, 7 days**. So does one
-under the toolbar's controls on Card & Header while Open Full Size is on.
+under the toolbar's controls on Card & Header while Open Full Size is on, and one under To-dos View
+on the To-dos page while Offered On reads Full Size Only.
 
 ### Pages & Back
 
@@ -152,7 +168,7 @@ the top, Back and the title share the first row, and **Search Settings**, **Undo
 
 ## 🪄 Quick Setup
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of the family's week with its toolbar" width="600"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_quick_setup_v6.png" alt="Home Assistant's card editor with Quick Setup open on Starting Point, Family Hub picked among a Simple Agenda and six Example Stories, and the preview already drawing the Family Hub's grid of three days with its toolbar" width="600"><br>
 
 **Quick Setup** starts a card from a [Simple Agenda](/guide/usage#your-first-card) or one of the
 [Example Stories](/reference/examples) and asks only
@@ -211,7 +227,9 @@ list:
 - **The preview follows every answer.** **Cancel** puts the card back exactly as it was, and
   after **Apply**, one **Undo** does.
 - **Apply sets the card up in the editor, and does not save it.** Press Home Assistant's **Save**
-  after it, then **Done** to leave the dashboard's edit mode.
+  after it, then **Done** to leave the dashboard's edit mode. Until **Apply**, only the preview
+  shows your answers: Home Assistant's code editor shows the card as it was, and **Save** keeps
+  that, except in a stack or grid card's editor (below).
 - **The story replaces the card's look**: its layout, spacing, toolbar settings and actions, and
   every other setting the steps do not ask about. On a card with settings, the review names each one it
   replaces, with its value now and after, such as "Days To Show: 7 → 3". It lists five at first,
@@ -235,17 +253,22 @@ list:
   story's family.
 - A calendar listed more than once keeps every one of its entries, together, in the order the
   card first lists it.
-- Each answer is a real edit of the card, so pressing Home Assistant's **Save** before
-  **Apply** saves what the preview shows.
 - Changing the card's YAML while Quick Setup is open closes it, keeping your YAML.
-- A preview you have not applied stays in the YAML if you switch to Home Assistant's code editor,
-  and **Save** stores it. Apply or cancel Quick Setup first, and the same goes for Split This
+- In a stack or grid card's editor, the editor cannot reach the card's preview beside it, so each
+  answer is a real edit of the card there: the code editor's YAML and **Save** keep what the
+  preview shows. Apply or cancel Quick Setup first there, and the same goes for Split This
   Calendar.
 - The preview runs no taps, so it never opens the card full size. The review names what full
   size opens with instead; try it on the dashboard once saved.
-- A new card from Home Assistant's card picker starts with the first calendar Home Assistant
-  lists, which nobody chose. Quick Setup starts such a card with no calendar chosen, and the
-  overview names that calendar under **Calendars**, with **Change Calendar** to pick another.
+- A new card from **By card** starts with a three-day List, the toolbar, and up to three
+  color-coded calendars with current or upcoming events. If none report an event in that
+  window, the picker suggests one available calendar. Use **Change Calendar** or **Change
+  Calendars** under **Calendars** to make your own choices, or **Start From an Example**
+  to start without the suggested calendars.
+  Saving without editing may leave `_ccp_picker_calendar` in the YAML. It records which
+  calendars the picker suggested. Removing it does not change the card, but Quick Setup
+  then treats those calendars as your choices. It also keeps them selected if you add
+  `todo_lists` or `todos` in YAML, even if the marker is still there.
 
 :::
 
@@ -284,14 +307,20 @@ back to on a narrow screen. **Layouts**, on the overview, gives each layout a ro
   The detailed ones, such as the day colors and the card's Accent Color, stay on the topics,
   marked **Whole Card**, so a change in one layout is a change in every layout.
 
-The preview shows the layout you are editing, whatever its width would make it fall back to. When
-that is not the layout the card opens in, a line says so, as in **Preview shows Grid · The card
-opens in Month**, and for a layout the switcher does not offer the preview draws no switcher.
-Layout Defaults and Whole Card's pages preview the card as it opens. Quick Setup and Split This
-Calendar show their own previews while they are open, and a line edited in place under
-[Stored Settings](#stored-settings) previews its own layout. To edit a List-only
-option used by a responsive fallback, open List. [Search](#search) finds the settings only
-another layout offers.
+In the overview and on Whole Card's pages, the preview starts in the card's configured layout.
+Use the card's **Layout** switcher to try another layout without changing your YAML or this
+device's dashboard layout. The same width rules apply before and after a switch: Columns and Grid
+can show fewer days, or fall back to List, depending on their settings and the preview's width.
+Changing the card's configuration returns the preview to the configured start. Paging, event
+details, and adding or editing items are unavailable in the preview. The card picker stays static.
+
+A layout-specific page or a line edited in place under [Stored Settings](#stored-settings)
+takes over the preview and shows the layout you are editing, even if the dashboard would fall
+back at that width. The editor notes when this differs from the starting layout, as in
+**Preview shows Grid · The card opens in Month**. The preview hides the switcher if it does not
+offer the layout being edited. Layout Defaults previews the configured start until you switch.
+Quick Setup and Split This Calendar keep their own previews. To edit a List-only option used by
+a responsive fallback, open List. [Search](#search) finds the settings only another layout offers.
 
 Hiding a control does not delete its stored value. For example, these empty-day options remain
 available to the List fallback, even though Grid's pages leave out their controls:
@@ -312,7 +341,8 @@ empty_day_color: '#607d8b'
 content**, **Fixed height** with its **Height**, or **Maximum height** with its **Maximum Height**.
 On a layout's page it writes `card_height` or `card_max_height` in that layout's block, and on
 Layout Defaults at the top level, for every layout without a height of its own. Month's first
-choice reads **Default height**, its own `632px`.
+choice reads **Default height**, its own `632px`. A card of to-do lists alone, which shows no
+layout, has it under **Card & Header**'s **General** instead, writing the top level.
 
 Choosing **Fixed height** or **Maximum height** clears that layout's `height` and `max_height`,
 which size the events area alone. The editor shows those two, as **Events Area Height** and
@@ -327,8 +357,8 @@ and the second the Maximum Height that Card Height sets; see
 ### Narrow Cards
 
 **Narrow Cards**, on Size & Spacing, decides what the card draws where it is too narrow for its
-days: **When Too Narrow** for Columns and Grid, with **Down To** and **Below That** where a choice
-needs them, and each layout's **Minimum Day Width**, Month's included. On Month's page the heading
+days: **When Too Narrow** for Columns and Grid, with **Down To** where a choice needs it, and
+each layout's **Minimum Day Width**, Month's included. On Month's page the heading
 reads **Wide or Narrow Month**, since its Minimum Day Width chooses between Month's two forms. The
 choices, and the YAML each writes, are under
 [Setting It in the Visual Editor](/features/column-view#setting-it-in-the-visual-editor).
@@ -336,7 +366,7 @@ choices, and the YAML each writes, are under
 Under the headings, **At Common Card Widths** lists what each layout the card can show draws at
 390 px, a phone; 480 px, a Sections column; 768 px and 1,280 px. That is the layout it opens in
 and those the layout switcher offers, each drawing for example **3 days**, **List, 7 days**,
-**7 days, narrower**, or for Month **Wide** or **Narrow**. It is left out where the card draws the
+**7 days, scrolling sideways**, or for Month **Wide** or **Narrow**. It is left out where the card draws the
 same at every width, as a List-only card does.
 
 Under it, on Columns', Grid's and Month's own pages, **This card renders** gives that layout's
@@ -697,7 +727,8 @@ calendar's other entries, because the first entry decides how a duplicated event
 
 **Split This Calendar** turns one entry into two, each with its own color and label, and writes
 both in one step that **Undo** takes back. From its Colors step on, the preview draws the two
-parts; **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
+parts, which reach the YAML only once you split, except in a stack or grid card's editor, as with
+[Quick Setup](#quick-setup); **Cancel** or Escape puts the entry back as it was. Use it to show a calendar's all-day events apart from
 its timed ones, or the events mentioning certain words apart from the rest. It is the first
 row under an entry page's **Which Events**, and the first action in its ⋮.
 
@@ -726,6 +757,102 @@ forward:
 - an entry whose word list the card cannot read cannot split by words until it is fixed;
 - an entry with its own **Compact Events to Show** clears it first, since two entries would
   double it.
+
+## ☑️ To-do Lists
+
+**Add To-do List**, beside **+ Add Calendar**, puts one of Home Assistant's to-do lists on the
+card, writing `todo_lists` as Add Calendar writes `entities`. [To-dos](/features/todos) says what
+the lists then do on the card.
+
+It works as Add Calendar does: choosing a list does nothing yet, and **Add** puts it on the card and
+opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
+per list: its color, its label where any list has one, its name and whether its dated to-dos show
+on calendar days. **Add To-do List**
+then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
+block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
+search finds it too, since such a card keeps its size without a layout.
+
+- **Reordering** works as it does for calendars: drag a row by its handle, use **Move Up** and
+  **Move Down** in its ⋮, or **Alt+↑** and **Alt+↓** on a focused row.
+- **Remove**, in the row's ⋮ or at the foot of the list's page, asks nothing; **Undo** on the line
+  it leaves puts the list back.
+- **A list missing from Home Assistant** reads **Not found in Home Assistant** on its row.
+
+A list's page holds its **Name**; once the card has a calendar, **Belongs To**: **A calendar**
+asks for the **Calendar** whose label, color and lane the list
+[takes](/features/todos#linking-a-list-to-a-calendar), **A lane of its own** for the **Lane Name**
+once a layout draws [lanes](/features/lanes), and **Neither** for nothing. **Calendar** offers
+only the card's own calendars; one written in YAML that the card doesn't show stays chosen, with a
+note under it that the list takes nothing from it. Then its **Color**, its
+[label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Who Sees It**
+with the list's [conditions](/features/todos#showing-a-list-under-conditions) in Home Assistant's
+own Visibility editor, and **Show on Calendar Days**. Color reads
+**Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
+label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
+**Follow Home Assistant** takes the list's own icon. Under them, **What This
+List Can Do** names what its integration lets the card do with it, such as **Add · Check off ·
+Rename · Delete · Due dates**.
+
+**→ [To-do list options](/features/todos#adding-to-do-lists)** — what each list can set.
+
+### The To-dos Page
+
+The **To-dos** page holds what applies to every list: how the sidebar starts (**Sidebar**,
+**Show** and **Minimum Rows**), where the To-dos view is offered (**Offered On**), how the sidebar
+and the list rail look (**Density** and its text, under **Text & Spacing**), **Show Completed
+To-dos** on calendar days, and the lock, **Allow Editing To-dos** and **Allow Deleting To-dos**. It
+is under **Layouts** on every card with [to-do lists](/features/todos). On a card with a calendar,
+the circle picks To-dos as the starting layout and the button beside it opens the settings page
+at the top. On a card with lists alone, the row opens the page with no starting-layout choice.
+The settings apply to the whole card, including when it opens full size.
+On a card of lists alone the settings that act on a calendar wait for one, and a line names the
+headings they leave out.
+
+Card & Header gains a **Sidebar Button** chip, first among the toolbar's controls, and Full-Size
+Settings one for the card opened full size. Where a layout switcher written without To-dos leaves
+the card no To-dos view, the To-dos page and the To-do Lists block say so and offer **Add To-dos to
+Switcher**.
+
+Under **Full Size Only** the card leaves the view out by choice, and the To-dos row's radio cannot be
+picked. Card & Header keeps its To-dos checkbox, unchecked and reading **Full Size Only**;
+Full-Size Settings shows the setting as **To-dos View** beside its own switcher; and To-dos View
+leads to Full-Size Settings. Where the full-size card offers no To-dos view either, the To-dos page
+and the To-do Lists block say so: nothing opens the card full size, with **Card Tap Action** and the
+**Open Full Size Button** to open it, or its own switcher leaves To-dos out, with **Add To-dos to
+Full-Size Switcher**.
+
+::: details What the Editor Points Out
+
+- A `todo.*` list among the calendars, where the card cannot read it, with **Move to To-do
+  Lists**, under Calendars on a card that has no list yet.
+- A `todo_lists` written as something other than a list, which the card reads as none.
+- A list and a calendar from one integration that puts its tasks on calendars too, with **Hide
+  From Calendar**; see [On Calendar Days](/features/todos#on-calendar-days).
+- A list named twice, which the card reads from its first entry, and entries that name no to-do
+  list, which it skips. Both are named under the To-do Lists block, once the card has a list.
+- A lock written as something other than on or off, which reads as on.
+- A Home Assistant too old to show to-do lists, before 2023.12, or to change them, before 2024.1.
+
+:::
+
+### The First List & the Last
+
+Adding the card's first list also adds To-dos to a layout switcher written out under **Layouts in
+Switcher**, in the same step, so **Undo** takes both back. Removing the last list takes the card
+back to how it was before: To-dos leaves the switcher, a card that opened in To-dos opens in the
+layout it returned to, and the `todos:` block and the Sidebar Button's line go.
+
+::: details What Removing the Last List Does Not Restore
+
+- A `todos:` block, a `toolbar.todos` line or a `todos` switcher entry written before the first
+  list was added goes too: on a card without lists none of them does anything.
+- A `view: todos` written before goes too, and the card opens in the first layout of its switcher.
+- A switcher written out with its four layouts, by unchecking To-dos, stays as written; on a card
+  without lists it draws what an unwritten one draws.
+- A `todo_lists` that held no list, such as `[]`, comes back as it was only in the editing session
+  that saw it; later, removing the last list leaves `todo_lists` out.
+- Entries in `todo_lists` that name no to-do list stay, for you to correct or remove.
+  :::
 
 ## 🏷️ Per-Calendar Labels
 
@@ -832,6 +959,10 @@ opens in. Where layouts hold different values, a result names the layout, as in 
 in it, clears the search. On a very narrow screen, Undo, Redo and the other buttons sit on a line
 under the field, so the field keeps room to type in.
 
+A to-do list's own settings are found too, each under To-do Lists and the list's name. One that
+waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens the Calendars
+block, where Add Calendar is.
+
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,
 highlighted, with **Return to
@@ -909,7 +1040,7 @@ The button appears only where the editor can find the card's preview beside it, 
 Assistant's card editor dialog, on a sections dashboard and a masonry one alike. Anywhere else the
 editor opens, it draws no button, and the section rows and **Search** reach every setting there as
 before.
-Keyboard and screen reader users keep those too: the preview needs no new tab stops.
+Keyboard and screen reader users keep those too: Pick From Preview adds no tab stops.
 
 :::
 
@@ -933,7 +1064,7 @@ Assistant's code editor, ends what Undo can reach.
 **Stored Settings**, under **More** on the overview, lists every value this card stores, in
 words, grouped by where it lives: **Whole Card** for settings with one value for every layout,
 **Layout Defaults** for the values every layout uses unless it has its own, then each layout,
-each calendar entry, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
+each calendar entry, each to-do list, and **Full Size** for what `overlay` holds. It lists a value written equal to its default, one stored but not in
 use, and a line written as `null` or empty, too; an action written as `null` reads **Nothing**. Anything not listed uses its default; a card that stores nothing says **No Stored
 Settings**.
 
@@ -942,7 +1073,8 @@ Pressing a line opens its actions under it:
 
 - **Change Here**, which opens the setting's control right there and writes where the line lives;
 - **Open in** its page, as in **Open in Days**, which opens the page at the setting, under the
-  line's layout; the layout the card opens in and your own toolbar buttons are changed there;
+  line's layout, or a calendar's or a to-do list's own page for its lines; the layout the card
+  opens in and your own toolbar buttons are changed there;
 - **Reset**, or **Remove** where the setting leaves its page, which removes the line. The line
   left in its place says what was reset, with **Undo**.
 
@@ -950,10 +1082,11 @@ A layout's group adds **Reset All in Grid**. A line written at its default says 
 Default**, one stored but not in use says when it would apply, and a line under Layout Defaults
 says, a line per layout, which layouts keep a value of their own (**Grid Has Its Own**) or a
 default of their own (**Grid Default**). Under **Full Size**, Full-Size Settings' own settings
-open their actions as any line does; the other lines are named as
-[Also Set for Full Size](#full-size-settings) names them, and **Go to Full-Size Settings** removes
-them there. Lines the editor does not own, such as options it does not know, are listed under
-**Kept as Written**, and the editor keeps them exactly as written.
+open their actions as any line does; the other lines are named and tagged as
+[Also Set for Full Size](#full-size-settings) names and tags them, and **Go to Full-Size Settings**
+removes them there. Lines the editor does not own, such as options it does not know or a to-do
+list named a second time, are listed under **Kept as Written**, and the editor keeps them exactly
+as written.
 
 ## ⚖️ View Exceptions
 

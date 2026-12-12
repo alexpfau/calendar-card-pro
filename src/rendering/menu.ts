@@ -20,7 +20,7 @@ import { setSurfaceColor, surfaceColor } from './surface';
 //-----------------------------------------------------------------------------
 
 /** Which menu a dialog is, so the card can close one without the other. */
-export type MenuKind = 'legend' | 'overflow' | 'layout';
+export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos';
 
 /**
  * What the controller needs of a menu besides its dialog: which menu it is, and the classes of
@@ -126,6 +126,10 @@ interface OpenMenu {
   parts: MenuParts;
   /** Why it is closing, once something asked it to. */
   reason: CloseReason | undefined;
+  /** Where closing the dialog put focus back, once something closed it. */
+  restored?: Element | null;
+  /** Whether a press, rather than a key, picked the row that closed it. */
+  pickPressed?: boolean;
   /** Where its button was when it was last placed beside it, in the viewport. */
   placedAt: { top: number; left: number };
   /** Removes every listener the open menu holds. */
@@ -136,12 +140,59 @@ interface OpenMenu {
 const openMenus = new Map<HTMLDialogElement, OpenMenu>();
 
 /**
+ * How a menu opens (backlog item 556): growing out of the edge nearest its button, under the
+ * button's middle, from 95% of its size over 150 ms on the popovers' opening curve. Opaque from its
+ * first frame, so nothing under it shows through, unlike a fade. It closes at once.
+ */
+export const MENU_GROW_MS = 150;
+export const MENU_GROW_FROM = 0.95;
+export const MENU_GROW_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)';
+
+/**
+ * How much a menu is drawn scaled now, by its grow while that plays, and 1 otherwise.
+ *
+ * @param dialog - The menu
+ * @returns The scale
+ */
+function scaleOf(dialog: HTMLDialogElement): number {
+  const matrix = /^matrix\(\s*([-\d.e]+)/.exec(getComputedStyle(dialog).transform);
+  const scale = matrix ? Number(matrix[1]) : 1;
+  return scale > 0 ? scale : 1;
+}
+
+/**
+ * Grows a menu just placed out of its button (`MENU_GROW_MS`). Nothing where the system asks for
+ * less motion, or where the browser cannot animate.
+ *
+ * @param dialog - The menu, placed
+ * @param opener - Its button
+ */
+function grow(dialog: HTMLDialogElement, opener: HTMLElement): void {
+  if (typeof dialog.animate !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const box = dialog.getBoundingClientRect();
+  const button = opener.getBoundingClientRect();
+  const x = Math.min(Math.max(button.left + button.width / 2 - box.left, 0), box.width);
+  const transformOrigin = `${x}px ${box.top < button.top ? box.height : 0}px`;
+  dialog
+    .animate(
+      [
+        { transform: `scale(${MENU_GROW_FROM})`, transformOrigin },
+        { transform: 'scale(1)', transformOrigin },
+      ],
+      { duration: MENU_GROW_MS, easing: MENU_GROW_EASING },
+    )
+    .finished?.catch(() => undefined);
+}
+
+/**
  * Places an open menu beside its button.
  *
  * The maximum height is cleared before the menu is measured, so a menu once squeezed grows
  * back where there is room again. Clearing it leaves nothing to scroll, which resets the
  * menu's scroll position, so that is put back afterwards: this runs after every update of the
- * card, a tick in the menu included, and must not throw a long list back to its top.
+ * card, a tick in the menu included, and must not throw a long list back to its top. It is
+ * measured as laid out, free of its grow, which may still be playing then.
  *
  * @param dialog - The open menu
  * @param opener - Its button
@@ -153,7 +204,9 @@ function positionMenu(
 ): { top: number; left: number } {
   const scrollTop = dialog.scrollTop;
   dialog.style.maxHeight = '';
-  const menu = dialog.getBoundingClientRect();
+  const drawn = dialog.getBoundingClientRect();
+  const scale = scaleOf(dialog);
+  const menu = { width: drawn.width / scale, height: drawn.height / scale };
   const view = dialog.ownerDocument.defaultView;
   const rtl = getComputedStyle(opener).direction === 'rtl';
   const button = opener.getBoundingClientRect();
@@ -215,13 +268,17 @@ function paintMenu(dialog: HTMLDialogElement, parts: MenuParts): void {
  *
  * @param dialog - The menu
  * @param reason - Why it closes
+ * @param pressed - For a pick, whether a press made it rather than a key
  */
-export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void {
+export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed = false): void {
   const open = openMenus.get(dialog);
   if (!open) return;
+  if (open.reason === undefined && reason === 'picked') open.pickPressed = pressed;
   open.reason ??= reason;
   if (dialog.open) {
     dialog.close();
+    // Where closing put focus back, so a pick that moves it on can be told from one that did not.
+    open.restored = activeIn(open.opener);
   } else {
     // Already closed, or removed from the page without closing: the close event will not
     // come, so finish here.
@@ -236,15 +293,19 @@ export function closeMenu(dialog: HTMLDialogElement, reason: CloseReason): void 
  * Focus is the browser's to return. Closing a modal dialog puts focus back where it was before
  * the dialog opened, the button, without scrolling, however the dialog closed. Focusing the
  * button here as well, after a close someone asked for, covers a browser that does not; after
- * a scroll, a resize, a row picked or the button going away, nothing is asked of focus beyond
- * what the browser does. A row picked runs something that may move focus itself, as the dialog
- * an action opens does, and must not have it taken back once the close event arrives.
+ * a scroll, a resize or the button going away, nothing is asked of focus beyond what the browser
+ * does. A row picked runs something that may move focus itself, as the dialog an action opens
+ * does, and must not have it taken back once the close event arrives.
  *
- * A menu a press opened and a press closed is the exception, and is left to the browser too. It
- * held focus itself, and in WebKit that focus counts as the keyboard's, which carries over to
- * whatever a script focuses next, so focusing the button would ring it after nothing but
- * presses. There, where a press does not focus a button, focus goes back to where it was before
- * the menu opened. Escape still focuses the button.
+ * A menu a press opened, and a press closed or a press picked from, gives focus to its button
+ * too, saying it is not to ring (`focusVisible`); after a pick only where nothing has moved focus
+ * since the menu closed. A key's pick from a menu a press opened is left alone, so the ring it
+ * asks for stays. WebKit and Firefox on macOS do not focus a button a press lands on, so
+ * the press that opened the menu focused the card, the nearest focusable element under it, and
+ * closing the dialog put focus back there. The menu held focus itself, which in WebKit counts as
+ * the keyboard's, so the whole card rang. The button is left first where focus is on it already,
+ * as Chrome puts it back, since only a move carries the option. A browser that does not know the
+ * option, Safari before 18.4, rings the button instead. Escape still focuses the button, ringed.
  *
  * @param dialog - The menu that closed
  */
@@ -253,13 +314,37 @@ function finishClose(dialog: HTMLDialogElement): void {
   if (!open) return;
   openMenus.delete(dialog);
   open.stop();
-  open.opener.setAttribute('aria-expanded', 'false');
+  // A button that stopped saying whether a menu is open, as the collapsed switcher's pill does
+  // while it returns to the layout, is not made to say it again.
+  if (open.opener.hasAttribute('aria-expanded')) open.opener.setAttribute('aria-expanded', 'false');
 
   // Escape is the dialog's own cancel and close, so it arrives with no reason recorded.
   const reason = open.reason ?? 'escape';
-  const deliberate =
-    reason === 'escape' || (!open.pressed && (reason === 'backdrop' || reason === 'button'));
-  if (deliberate && open.opener.isConnected) open.opener.focus({ preventScroll: true });
+  const { opener } = open;
+  if (!opener.isConnected) return;
+  if (reason === 'escape' || (!open.pressed && (reason === 'backdrop' || reason === 'button'))) {
+    opener.focus({ preventScroll: true });
+    return;
+  }
+  const pressClose = reason === 'backdrop' || reason === 'button';
+  const pressPick =
+    reason === 'picked' &&
+    open.pickPressed === true &&
+    open.restored !== undefined &&
+    activeIn(opener) === open.restored;
+  if (!open.pressed || !(pressClose || pressPick)) return;
+  if (activeIn(opener) === opener) opener.blur();
+  opener.focus({ preventScroll: true, focusVisible: false });
+}
+
+/**
+ * The element focus is on in the root a button is drawn in: the card's shadow root, or the page.
+ *
+ * @param button - The button
+ * @returns The focused element there, or null
+ */
+function activeIn(button: HTMLElement): Element | null {
+  return (button.getRootNode() as Document | ShadowRoot).activeElement;
 }
 
 /**
@@ -292,6 +377,7 @@ function openMenu(
   // it, in the middle of the viewport, nor see-through for a frame.
   const placedAt = positionMenu(dialog, opener);
   paintMenu(dialog, parts);
+  grow(dialog, opener);
   if (pressed) dialog.focus({ preventScroll: true });
   opener.setAttribute('aria-expanded', 'true');
 

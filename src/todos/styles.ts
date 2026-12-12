@@ -1,0 +1,5064 @@
+/**
+ * The to-do surfaces' one stylesheet, built with the card's own css tag from the kit, since
+ * `todos.js` carries no Lit of its own. Comments here are stripped from the build like the
+ * card's (`rollup.config.mjs` › `stripCssComments`), and `check:docs` reads it beside
+ * `rendering/styles.ts` for the theme's documented defaults (Check 24).
+ *
+ * Adopted per root (spec §20.1): the card's, and the popover's while it holds a to-do session. Every
+ * rule uses logical properties, so a right-to-left dashboard mirrors it; every directional
+ * chevron mirrors too, and rings and the overdue mark do not (spec §6.9).
+ */
+
+import type { CSSResult } from 'lit';
+
+import type { TodoKit } from './kit';
+
+/**
+ * The stylesheet, for one kit.
+ *
+ * @param css - The card's css tag (never quoted in backticks here: the build's comment stripper
+ *   reads a backtick after the word as a stylesheet opening)
+ * @returns The stylesheet
+ */
+export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
+  return css`
+    /* Every to-do surface sizes from its own box, so a long title never widens its column. */
+    .todo-surface {
+      box-sizing: border-box;
+      min-inline-size: 0;
+    }
+
+    .todo-search-ring {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+      animation: ccp-search-ring 2s ease-out forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-search-ring {
+        animation: none;
+      }
+    }
+
+    /* A Grid pill or marker takes focus itself, and its focus ring is the search ring's own
+       outline, so with keyboard focus the ring stays rather than fading away and coming back. */
+    .todo-grid-pill.todo-search-ring:focus-visible,
+    .todo-grid-marker.todo-search-ring:focus-visible {
+      animation: none;
+    }
+
+    /* The event and time sizes as the card's host inherits them, before a layout writes its own
+       on ha-card: what a CSS-wide keyword in event_font_size or time_font_size reaches for on
+       the to-do regions, as it does on ha-card in a layout that keeps the top-level value. */
+    :host {
+      --todo-host-font-size-event: var(--calendar-card-font-size-event);
+      --todo-host-font-size-time: var(--calendar-card-font-size-time);
+    }
+
+    /* The inks of spec 17.1, each a recipe over a source as the card's accent ink is: an sRGB
+       floor, an Oklab mix that keeps the hue, and a relative-color tier that puts the chroma back.
+       A theme overrides them through the public tokens, read with these as fallbacks. */
+    .todo-surface,
+    .todo-panel,
+    .todo-cal {
+      --todo-check-shape: polygon(0 51%, 16% 35%, 38% 57%, 84% 11%, 100% 27%, 38% 89%);
+      --todo-overdue-ink: color-mix(
+        in srgb,
+        var(--warning-color, #ffa600) 30%,
+        var(--primary-text-color)
+      );
+      --todo-error-ink: color-mix(
+        in srgb,
+        var(--error-color, #db4437) 30%,
+        var(--primary-text-color)
+      );
+      --todo-tint: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+      --todo-selected: color-mix(
+        in srgb,
+        var(--primary-color) 16%,
+        var(--calendar-card-toolbar-fill, transparent)
+      );
+      /* Where the view is, its tile or list chosen in the rail and the title menu: the primary
+         color at twice the wash a row takes under the pointer, over nothing, so a list's name in
+         its ink keeps 4.5:1 on it in a dark theme, where a gray under it lowered that. */
+      --todo-current: color-mix(in srgb, var(--primary-color) 16%, transparent);
+      /* A chosen date or time on the add row's button, on the selected fill. */
+      --todo-chosen-ink: color-mix(in srgb, var(--primary-color) 30%, var(--primary-text-color));
+      /* Add's text on its fill, the theme's primary color: black or white, whichever reads better
+         on it, as the popovers' Save (backlog item 558), so it holds 4.5:1 on any primary.
+         --todo-add-away is the other, which Add's hover and press lay over the fill, away from its
+         text. Worked out from the primary below where the browser can; white where it cannot. */
+      --todo-add-on: #fff;
+      --todo-add-away: #000;
+      --todo-add-hover: rgba(0, 0, 0, 0.08);
+      --todo-add-press: rgba(0, 0, 0, 0.16);
+    }
+
+    /* A list's name in its heading ink, and the Day Panel's title where a sidebar block's peek
+       names its block in it (backlog item 559), mixed from the ring the panel's head passes on. */
+    .todo-list-heading,
+    .todo-clear,
+    .day-panel-title {
+      --todo-heading-ink: color-mix(
+        in srgb,
+        var(--calendar-card-todo-ring, var(--primary-color)) 30%,
+        var(--primary-text-color)
+      );
+    }
+
+    /* One grid for a list's name wherever it is named (backlog item 559). Its mark, a picture, an
+       icon or its dot, is centered on the axis a row's ring stands on, 22px from where the row
+       starts, and its words start where a row's title does, 40px from it; static headings, a
+       status line and "+N more" start 12px in, where a ring's edge is. A mark is 24px beside a
+       list's name, in a header, a rail row and a Completed group, and 28px beside a pane's title;
+       a dot 12px and 16px. */
+    .todo-surface {
+      --todo-axis: 22px;
+      --todo-lead: 40px;
+      --todo-edge: 12px;
+      --todo-mark: 24px;
+      --todo-mark-dot: 12px;
+    }
+
+    .todo-pane-heading {
+      --todo-mark: 28px;
+      --todo-mark-dot: 16px;
+    }
+
+    /* The overdue dot's ink, on the card, whose ◧ draws the dot (the seams' stylesheet) and
+       whose Today tile's dot takes it too; brighter than the overdue text's, as a mark is small.
+       A theme's --calendar-card-todo-overdue paints the dot instead. */
+    :host {
+      --todo-dot-ink: color-mix(
+        in srgb,
+        var(--warning-color, #ffa600) 55%,
+        var(--primary-text-color)
+      );
+    }
+
+    /* Without color-mix() each ink above is invalid wherever it is read, so the floors here. */
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      :host {
+        --todo-dot-ink: var(--warning-color, #ffa600);
+      }
+      .todo-surface,
+      .todo-panel,
+      .todo-cal,
+      .todo-list-heading,
+      .todo-clear,
+      .day-panel-title {
+        --todo-overdue-ink: var(--primary-text-color);
+        --todo-error-ink: var(--primary-text-color);
+        --todo-heading-ink: var(--primary-text-color);
+        --todo-tint: rgba(127, 127, 127, 0.06);
+        --todo-selected: rgba(127, 127, 127, 0.16);
+        --todo-current: rgba(127, 127, 127, 0.16);
+        --todo-chosen-ink: var(--primary-text-color);
+      }
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      :host {
+        --todo-dot-ink: color-mix(
+          in oklab,
+          var(--warning-color, #ffa600) 70%,
+          var(--primary-text-color)
+        );
+      }
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-overdue-ink: color-mix(
+          in oklab,
+          var(--warning-color, #ffa600) 45%,
+          var(--primary-text-color)
+        );
+        --todo-error-ink: color-mix(
+          in oklab,
+          var(--error-color, #db4437) 45%,
+          var(--primary-text-color)
+        );
+        --todo-chosen-ink: color-mix(in oklab, var(--primary-color) 45%, var(--primary-text-color));
+        --todo-add-hover: color-mix(in srgb, var(--todo-add-away) 8%, transparent);
+        --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
+      }
+      .todo-list-heading,
+      .todo-clear,
+      .day-panel-title {
+        --todo-heading-ink: color-mix(
+          in oklab,
+          var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      :host {
+        --todo-dot-ink: oklab(
+          from color-mix(in oklab, var(--warning-color, #ffa600) 70%, var(--primary-text-color)) l
+            calc(a * 1.8) calc(b * 1.8)
+        );
+      }
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-overdue-ink: oklab(
+          from color-mix(in oklab, var(--warning-color, #ffa600) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        --todo-error-ink: oklab(
+          from color-mix(in oklab, var(--error-color, #db4437) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+        --todo-chosen-ink: oklab(
+          from color-mix(in oklab, var(--primary-color) 45%, var(--primary-text-color)) l
+            calc(a * 2.2) calc(b * 2.2)
+        );
+      }
+      .todo-list-heading,
+      .todo-clear,
+      .day-panel-title {
+        --todo-heading-ink: oklab(
+          from
+            color-mix(
+              in oklab,
+              var(--calendar-card-todo-ring, var(--primary-color)) 45%,
+              var(--primary-text-color)
+            )
+            l calc(a * 2.2) calc(b * 2.2)
+        );
+      }
+    }
+
+    /* Add's text from the primary's luminance, where contrast-color() is unknown: in XYZ, y is the
+       relative luminance WCAG 2 reads, and 0.179 is where black and white hold the same contrast,
+       so below it the text is white, written in XYZ as D65's white, and above it black. Behind
+       content-visibility and round() as every relative color here, since the primary may be a
+       color-mix() (#731, #742). */
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-add-on: color(
+          from var(--primary-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+        --todo-add-away: color(
+          from var(--primary-color) xyz-d65
+            calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            calc(1 - clamp(0, (0.179 - y) * 100000, 1))
+            calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+      }
+    }
+
+    @supports (color: contrast-color(red)) {
+      .todo-surface,
+      .todo-panel,
+      .todo-cal {
+        --todo-add-on: contrast-color(var(--primary-color));
+        --todo-add-away: contrast-color(var(--todo-add-on));
+      }
+    }
+
+    /* ===== The To-dos view (spec 7) ===== */
+
+    .todo-view-surface {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 16px;
+      min-block-size: 0;
+    }
+
+    .todo-view-surface.two-panes {
+      flex-direction: row;
+    }
+
+    /* The rail takes the sidebar's width, so the left column keeps it across a switch: the card
+       writes the sidebar's own figure (--todo-rail-size), 29% of the card rather than of the view
+       (backlog item 559), and the same rule stands in until it has. It is the sidebar's panel too.
+       It scrolls on its own, and a scroll that reaches its end goes on to the page, as the card's
+       events and the sidebar do (backlog item 541); in the overlay it stays in the rail, below. */
+    .todo-rail {
+      flex: none;
+      inline-size: var(--todo-rail-size, clamp(256px, 29%, 320px));
+      box-sizing: border-box;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: var(--ha-card-border-radius, 12px);
+      background: var(--todo-tint);
+    }
+
+    .todo-pane {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    /* The heading at the row's top, so its words sit where the month's do under the card's title,
+       with the rail and without it: the title menu fills the row, a heading beside the rail does
+       not. */
+    .todo-pane-title {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-block-size: 44px;
+    }
+
+    /* In the month heading's type, which it stands in for: the title's size and color, the name
+       bold as the month's is. Gaps in em, so they follow the title's size. */
+    .todo-pane-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 0.3333em;
+      min-inline-size: 0;
+      margin: 0;
+      color: var(--calendar-card-color-title, var(--primary-text-color));
+      font-size: var(--calendar-card-font-size-title, var(--ha-card-header-font-size, 24px));
+      font-weight: var(--ha-font-weight-normal, 400);
+      letter-spacing: -0.012em;
+      line-height: 1.2;
+    }
+
+    /* The count, and a list's "· Read only", a quieter size on the name's baseline: what the
+       heading holds, not part of its name. */
+    .todo-pane-heading .todo-count,
+    .todo-pane-heading .todo-tag {
+      font-size: 0.75em;
+      letter-spacing: 0;
+    }
+
+    .todo-pane-heading:focus {
+      outline: none;
+    }
+
+    /* Every other count beside a heading or a label reads smaller than it, in regular weight, as
+       the pane's and the list headers' do (.todo-counts): the sidebar's Today segment and a list's
+       Completed fold. An overdue count keeps its ink. */
+    .todo-sb-segment > .todo-count,
+    .todo-fold > .todo-count {
+      font-size: 0.75em;
+      font-weight: 400;
+    }
+
+    .todo-pane-heading:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    .todo-pane-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: var(--ha-font-weight-bold, 700);
+    }
+
+    /* The title menu is the month's button (toolbar-month-button, toolbar-month-icon): its pill,
+       hover, press, focus ring and touch target, and its caret right after the words. Its heading
+       is pulled back by the pill's start padding, as the month's holder is, so the words stay where
+       they are without the menu. On the heading rather than the button, whose max-width would
+       otherwise cut its words by as much. */
+    .todo-pane-heading.with-menu {
+      margin-inline-start: -8px;
+    }
+
+    /* The keyboard's ring is drawn inside the pill, which is exactly the title's line tall: outside
+       it, as the month's is, it crossed the title over it (backlog item 559). */
+    .todo-pane-heading .todo-title-menu:focus-visible {
+      outline-offset: -2px;
+    }
+
+    /* The name, a list's tag and the count on one baseline, spaced as the heading sets them. */
+    .todo-title-words {
+      display: flex;
+      align-items: baseline;
+      gap: 0.3333em;
+      min-inline-size: 0;
+    }
+
+    .todo-menu .todo-menu-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-inline-size: 260px;
+      padding: 8px;
+    }
+
+    .todo-pane-body {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    /* The overlay's page is dimmed behind it and stays where it is: a scroll that reaches the end
+       of the rail or the pane there stays in it, as the overlay's Day List's does. */
+    :host([in-overlay]) .todo-rail,
+    :host([in-overlay]) .todo-pane-body {
+      overscroll-behavior: contain;
+    }
+
+    .todo-notice,
+    .todo-empty {
+      margin: 0;
+      padding: 12px 0;
+      color: var(--secondary-text-color);
+    }
+
+    /* Tiles grow with their text and fall to one column where two would overflow. */
+    .todo-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+      gap: 8px;
+    }
+
+    .todo-tile {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'disc count'
+        'name name';
+      align-items: center;
+      gap: 6px 8px;
+      min-block-size: 56px;
+      padding: 8px var(--todo-edge);
+      border: 0;
+      border-radius: 12px;
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.08));
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-tile-disc {
+      position: relative;
+      grid-area: disc;
+      display: grid;
+      place-items: center;
+      inline-size: 28px;
+      block-size: 28px;
+      border-radius: 50%;
+      background: var(--todo-disc);
+      color: var(--text-primary-color, #fff);
+    }
+
+    /* Today's "has overdue" is a dot on its icon, as ◧ carries one, in the dot's ink (spec 17.1),
+       so a "⊙ N" always counts overdue to-dos where it shows (backlog item 559). Ringed in the
+       card's background, so it stands off the disc in any color. */
+    .todo-tile-dot {
+      position: absolute;
+      inset-block-start: -1px;
+      inset-inline-end: -1px;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--calendar-card-todo-overdue, var(--todo-dot-ink));
+      box-shadow: 0 0 0 2px var(--card-background-color, var(--ha-card-background, #fff));
+    }
+
+    /* Every count keeps the end edge. A count too wide for a narrow tile spills toward the disc,
+       not past the edge. */
+    .todo-tile-count {
+      grid-area: count;
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 0.25em;
+      font-size: 20px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* A name longer than its tile, as Greek's Scheduled is, is hyphenated in its own language
+       where the browser can, and broken where it cannot, rather than spilling past the edge. */
+    .todo-tile-name {
+      grid-area: name;
+      font-weight: 500;
+      hyphens: auto;
+      overflow-wrap: anywhere;
+    }
+
+    /* A row of My Lists, 40px with 4px between, as the toolbar's menus set theirs, so a selected row
+       and a hovered one beside it never touch (backlog item 544). Its list's name is a list's title
+       on the one grid (backlog item 559): its mark on the rings' axis, its name in the list's ink,
+       and its overdue badge and count at the end, as a header draws them. */
+    .todo-rail-row {
+      display: flex;
+      align-items: center;
+      inline-size: 100%;
+      min-block-size: 40px;
+      padding-inline: 0 var(--todo-edge);
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    /* The name hugs its words, so a left-to-right name stays beside its mark in a right-to-left
+       card, where dir="auto" would set a growing box's words at its far end. */
+    .todo-rail-row > .todo-list-name {
+      flex: 0 1 auto;
+    }
+
+    .todo-rail-row > .todo-counts {
+      padding-inline-start: 8px;
+    }
+
+    /*
+      The rail stands in the sidebar's column and takes its density (backlog item 605): its list
+      rows on the sidebar's grid, in its name size and the author's name color where set, 36px tall
+      and 4px apart, as the toolbar's menus set theirs, so a selected row and a hovered one beside it
+      never touch (backlog item 544);
+      their counts in the secondary text's size; and its four tiles two by two. The title menu a
+      narrow card opens draws the same rows and tiles at its own sizes, its choices a column 4px
+      apart already.
+    */
+    .todo-rail {
+      --todo-sb-name-size: 14px;
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
+      --todo-axis: 18px;
+      --todo-lead: 34px;
+      --todo-edge: 10px;
+      --todo-mark: 20px;
+      --todo-mark-dot: 10px;
+      padding: 6px;
+    }
+
+    .todo-rail.density-compact {
+      --todo-sb-name-size: 13.5px;
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
+      --todo-axis: 16px;
+      --todo-lead: 32px;
+      --todo-edge: 8px;
+      --todo-mark: 18px;
+    }
+
+    /* Two tiles fill the rail, even with a classic scrollbar. The half-width minimum caps the
+       grid at two columns; the 7.8em floor lets it fall to one if text zoom leaves no room for
+       two. Equal rows and an explicit line height keep the tiles the same height in the card and
+       its full-size overlay, which inherit different line heights. */
+    .todo-rail .todo-tiles {
+      grid-template-columns: repeat(
+        auto-fit,
+        minmax(min(100%, max(7.8em, calc((100% - 6px) / 2))), 1fr)
+      );
+      grid-auto-rows: 1fr;
+      gap: 6px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .todo-rail .todo-tile {
+      gap: 4px 6px;
+      min-block-size: 52px;
+      padding: 6px var(--todo-edge);
+      border-radius: 10px;
+    }
+
+    .todo-rail .todo-tile-disc {
+      inline-size: 24px;
+      block-size: 24px;
+    }
+
+    .todo-rail .todo-tile-disc .todo-icon {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    .todo-rail .todo-tile-count {
+      font-size: 18px;
+    }
+
+    .todo-rail .todo-tile-name {
+      font-size: 13px;
+    }
+
+    .todo-rail .todo-rail-heading {
+      min-block-size: 36px;
+      margin-block-start: 6px;
+      font-size: 13px;
+    }
+
+    .todo-rail .todo-rail-row {
+      min-block-size: 36px;
+      border-radius: 8px;
+      font-size: var(--todo-sb-name-size);
+    }
+
+    .todo-rail .todo-rail-row > .todo-list-name.todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-heading-ink));
+    }
+
+    .todo-rail .todo-rail-row > .todo-counts {
+      gap: 4px;
+      padding-inline-start: 6px;
+      font-size: var(--todo-sb-meta-size);
+    }
+
+    .todo-rail .todo-rail-row .todo-count,
+    .todo-rail .todo-rail-row .todo-count-sep {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    .todo-rail .todo-rail-row + .todo-rail-row {
+      margin-block-start: 4px;
+    }
+
+    .todo-tile:focus-visible,
+    .todo-rail-row:focus-visible,
+    .todo-body:focus-visible,
+    .todo-route:focus-visible,
+    .todo-button:focus-visible,
+    .todo-add-to:focus-visible,
+    .todo-sb-more:focus-visible,
+    .todo-fold:focus-visible,
+    .todo-more:focus-visible,
+    .todo-grid-pill:focus-visible,
+    .todo-grid-marker:focus-visible,
+    .todo-grid-overdue:focus-visible,
+    .todo-line:focus-visible,
+    .todo-entry:focus-visible,
+    .todo-mark-overdue:focus-visible,
+    .todo-info:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: -2px;
+    }
+
+    .todo-list-name {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-list-heading,
+    .todo-route .todo-list-name {
+      color: var(--todo-heading-ink);
+    }
+
+    .todo-count,
+    .todo-count-sep,
+    .todo-tag {
+      color: var(--secondary-text-color);
+      font-weight: 400;
+    }
+
+    .todo-badge,
+    .todo-overdue-word {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /*
+      A list header's overdue badge and tag ("⊙ 2", "· Read only"), in the sidebar and on the
+      board, keep their words together: beside a long list name they would otherwise shrink and
+      break at their space, while the name, which ellipsizes, gives way.
+    */
+    .todo-route > .todo-badge,
+    .todo-route > .todo-tag {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .todo-dot {
+      flex: none;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 50%;
+      background: var(--calendar-card-todo-ring);
+    }
+
+    /* A list's label (todos-loader.ts, todoListLabel): before a to-do's title, as a calendar's
+       label leads an event's, drawn by the card's own label rules. A picture keeps the text's
+       height, as a Month line's does: the rows, lines and markers around it are measured at it. */
+    .todo-label {
+      --calendar-card-label-image-size: 1em;
+    }
+
+    /* Centered on the title's text as an event's picture or icon is (backlog item 570): the card
+       sets an event's title middle beside one, or centers both in a flex row, while a to-do's
+       title stays on its baseline, so a picture's middle aligned with the baseline plus half an x,
+       a pixel or two under the words in every surface. Made a centered row exactly one of the
+       title's lines tall, set at the line's top, the label's picture centers on the line, which
+       centers the words; the words, the ring and the row stay where they were. It holds no text,
+       so WebKit's line clamp counts no line in it: a zero-width space giving it the title's
+       baseline instead put a "…" after every clamped title in a narrow month's Day List. A label
+       with words in it keeps its place on the baseline, as a row of words cannot wrap. */
+    @supports (block-size: 1lh) {
+      .todo-title > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
+        display: inline-flex;
+        align-items: center;
+        block-size: 1lh;
+        vertical-align: top;
+        text-indent: 0;
+      }
+    }
+
+    /* In a list's dot's place where the list is named, drawn as a lane's header draws its label:
+       a picture round, an icon in the list's color. A lane's picture is ringed in its color, which
+       tells lanes apart at a glance; beside a list's name, which is in that color, a ring only
+       framed the face (backlog item 497). The mark's size wherever it is (backlog item 559): a
+       picture and an icon fill it, the icon's own padding keeping it as large to the eye, and a
+       label of several parts grows past it. */
+    .todo-head-label {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: var(--todo-mark);
+      block-size: var(--todo-mark);
+      color: var(--calendar-card-todo-ring);
+    }
+
+    .todo-head-label .todo-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      --calendar-card-label-image-size: var(--todo-mark);
+    }
+
+    .todo-head-label .label-image {
+      inline-size: var(--todo-mark);
+      block-size: var(--todo-mark);
+      object-fit: cover;
+      margin: 0;
+      border-radius: 50%;
+    }
+
+    .todo-head-label .label-icon {
+      --mdc-icon-size: var(--todo-mark);
+      margin: 0;
+    }
+
+    .todo-head-label .calendar-label {
+      margin: 0;
+      font-size: calc(var(--todo-mark) * 0.8);
+    }
+
+    /* Where a list's name leads a line, a header's route, a rail row and a Completed group's
+       heading: its mark centered on the rings' axis and its name on the titles' column, by the
+       mark's margins (backlog item 559). The line starts at the rows' start and puts no gap of its
+       own between the two. */
+    .todo-route > .todo-head-label,
+    .todo-rail-row > .todo-head-label,
+    .todo-group-heading > .todo-head-label {
+      margin-inline: calc(var(--todo-axis) - var(--todo-mark) / 2)
+        calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark) / 2);
+    }
+
+    .todo-route > .todo-dot,
+    .todo-rail-row > .todo-dot,
+    .todo-group-heading > .todo-dot {
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
+      margin-inline: calc(var(--todo-axis) - var(--todo-mark-dot) / 2)
+        calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark-dot) / 2);
+    }
+
+    /* A route with no mark, a section of the sidebar's Today mode, starts its word 12px in, where a
+       static heading's does. */
+    .todo-route > .todo-list-name:first-child {
+      margin-inline-start: var(--todo-edge);
+    }
+
+    /* The name's tag and chevron keep their own spaces, as the route puts none between its parts. */
+    .todo-route > .todo-tag {
+      margin-inline-start: 0.3em;
+    }
+
+    .todo-route > .todo-chevron {
+      margin-inline-start: 2px;
+    }
+
+    /* Beside a pill's or a marker's title, which gives way first; in a marker too narrow for both,
+       the label is cut at the marker's end rather than drawn past it. */
+    .todo-grid-label {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .todo-grid-label ~ .todo-grid-title {
+      flex-shrink: 1000;
+    }
+
+    /* A picture or icon centered on the title's line, as an event's is on its title (backlog item
+       601). The title stands on its baseline, so its line starts where a pill's or marker's content
+       does, the baseline group's place; the label, centered on the content and setting its
+       picture in a line of its own, put the picture's middle on the baseline plus half an x, up to
+       2.7px under the words. Made a row exactly one of the title's lines tall, at that line's
+       place, centering what it holds, the picture centers on the line, which centers the words;
+       the words, the ring and the box stay where they were. A label with words in it keeps its
+       place, as on a calendar day (the 1lh rule above). */
+    @supports (block-size: 1lh) {
+      .todo-grid-label:has(> .todo-label > .label-image):not(:has(.calendar-label)),
+      .todo-grid-label:has(> .todo-label > .label-icon):not(:has(.calendar-label)) {
+        align-self: flex-start;
+        block-size: 1lh;
+      }
+
+      .todo-grid-label > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
+      .todo-grid-label > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+
+    /* In a pane's title, a list's mark is its own size (--todo-mark), centered on the title's line
+       rather than set on its baseline, which sat it above the words (backlog item 500), and its
+       name starts on the titles' column, as the rows' titles under it do (backlog item 559). The
+       mark starts the line, so the dot, smaller, is centered in a mark's room. */
+    .todo-pane-heading > .todo-head-label,
+    .todo-title-words > .todo-head-label {
+      align-self: center;
+      margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
+    }
+
+    .todo-pane-heading > .todo-dot,
+    .todo-title-words > .todo-dot {
+      align-self: center;
+      inline-size: var(--todo-mark-dot);
+      block-size: var(--todo-mark-dot);
+      margin-inline: calc((var(--todo-mark) - var(--todo-mark-dot)) / 2)
+        calc(var(--todo-lead) - (var(--todo-mark) + var(--todo-mark-dot)) / 2 - 0.3333em);
+    }
+
+    /* Where rows of several lists meet, in the To-dos view's Today and Scheduled and the sidebar's
+       Today mode, a row's list's label leads the line under its title, beside the list's name,
+       so every title starts on the titles' column (backlog item 559): a picture round, an icon in
+       the list's color, at 14px, centered on the line as a title's label is on its own. */
+    .todo-meta > .todo-label {
+      display: inline-flex;
+      align-items: center;
+      margin-inline-end: 4px;
+      color: var(--calendar-card-todo-ring);
+      vertical-align: middle;
+      --calendar-card-label-image-size: 14px;
+    }
+
+    @supports (block-size: 1lh) {
+      .todo-meta > .todo-label {
+        block-size: 1lh;
+        vertical-align: top;
+      }
+    }
+
+    .todo-meta > .todo-label .label-image {
+      inline-size: 14px;
+      block-size: 14px;
+      margin: 0;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .todo-meta > .todo-label .label-icon {
+      --mdc-icon-size: 14px;
+      margin: 0;
+    }
+
+    .todo-meta > .todo-label .calendar-label {
+      margin: 0;
+    }
+
+    /* Its parts keep the 4px each kind of label holds at its end, as an event's do, and the pill's
+       gap after it is taken back, so its title starts where an event's starts after the same
+       label (backlog item 679). */
+    .todo-grid-label {
+      margin-inline-end: -0.3em;
+    }
+
+    .todo-icon {
+      flex: none;
+      inline-size: 20px;
+      block-size: 20px;
+      fill: currentColor;
+    }
+
+    .todo-chevron:dir(rtl) {
+      transform: scaleX(-1);
+    }
+
+    /* ===== Rows (spec 6.7, 16): the ring in a 44px check cell, then the details button ===== */
+
+    .todo-rows {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* A row is its check cell and its text, on one baseline (Rings Beside Words, below). Its text
+       fills the row's height and centers its lines in it, so the cell follows the first line
+       wherever that falls; what follows the text, as its (i), takes a column of its own. A read-only
+       row is one button, which holds both. */
+    .todo-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-auto-columns: auto;
+      grid-auto-flow: column;
+      align-items: baseline;
+      min-block-size: 44px;
+      border-radius: 10px;
+    }
+
+    .todo-row > .todo-body,
+    .todo-row > .todo-text {
+      grid-column: 2;
+      min-block-size: 100%;
+    }
+
+    .todo-row > .todo-text {
+      justify-content: center;
+    }
+
+    .todo-row > .todo-body-whole {
+      grid-column: 1 / -1;
+    }
+
+    .todo-body.todo-body-whole {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+    }
+
+    .todo-body-whole > .todo-check,
+    .todo-body-whole > .todo-text {
+      align-self: baseline;
+    }
+
+    /* In the sidebar and the To-dos view a row answers the pointer and the keyboard as a List view
+       event does (backlog item 499): washed while its details button is under a real pointer or
+       pressed, and ringed while the keyboard is on it, the whole row in the event's own values
+       (todo-styles.ts). The ring's cell checks the to-do off rather than opening it, and washes
+       nothing. A quick add that failed is a button the width of the row, which puts its words back
+       in the field, and answers the same. Without :has the details button washes alone and keeps
+       its own ring; with it the row takes both, and the button's wash gives way, so none doubles. */
+    @media (hover: hover) {
+      .todo-row > .todo-body:hover,
+      .todo-view-surface button.todo-row.todo-failed:hover {
+        background-color: var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-row > .todo-body:active,
+    .todo-view-surface button.todo-row.todo-failed:active {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    .todo-view-surface button.todo-row.todo-failed:focus-visible {
+      outline: var(--todo-row-focus-ring);
+      outline-offset: -2px;
+    }
+
+    @supports selector(:has(*)) {
+      @media (hover: hover) {
+        .todo-row:has(> .todo-body:hover) {
+          background-color: var(--todo-row-wash-hover);
+        }
+      }
+
+      .todo-row:has(> .todo-body:active) {
+        background-color: var(--todo-row-wash-pressed);
+      }
+
+      .todo-row > .todo-body:hover,
+      .todo-row > .todo-body:active {
+        background-color: transparent;
+      }
+
+      .todo-sb .todo-row > .todo-body:focus-visible,
+      .todo-view-surface .todo-row > .todo-body:focus-visible,
+      .todo-peek .todo-row > .todo-body:focus-visible {
+        outline: none;
+      }
+
+      .todo-sb .todo-row:has(> .todo-body:focus-visible),
+      .todo-view-surface .todo-row:has(> .todo-body:focus-visible),
+      .todo-peek .todo-row:has(> .todo-body:focus-visible) {
+        outline: var(--todo-row-focus-ring);
+        outline-offset: -2px;
+      }
+    }
+
+    /* ===== Rings Beside Words (backlog item 512) =====
+       Every to-do ring that stands beside text is centered on the middle of that text's capitals,
+       by one rule: the ring stands on the text's baseline and is lowered by half its size less
+       half the cap height, so its center sits half a cap height above the baseline, whatever the
+       font, size, line height or number of lines. Centering the two boxes on each other put a
+       ring between a two-line row's lines, and below or above a title whose line height was not
+       the ring's. A ring in a check cell is set in a line of the cell, which shares the text's
+       baseline (vertical-align, lowered by the same amount); a ring beside its words in a line of
+       boxes is a box on their baseline, its bottom edge taken as its own (moved down by the same
+       amount). Its size is --todo-ring-size, set by its cell or itself, and it is drawn in its
+       text's font: an input ring inherits it rather than the browser's control font, which made
+       it 16.7px in Chromium and 13.75px in WebKit (backlog item 510). The cap unit's stand-in is
+       0.35em, written apart, behind @supports: a value holding var() is not checked until it is
+       used, so an engine without the unit would take the cap form and lose both. A Columns row too
+       narrow for its check cell draws its ring before its title, by the second form. */
+    .todo-check > .todo-ring {
+      display: inline-block;
+      vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2);
+    }
+
+    .todo-done-row > .todo-ring,
+    .todo-line-ring,
+    .todo-cell .todo-body::before {
+      align-self: baseline;
+      position: relative;
+      inset-block-start: calc(var(--todo-ring-size, 1.25em) / 2 - 0.35em);
+    }
+
+    @supports (height: 1cap) {
+      .todo-check > .todo-ring {
+        vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2);
+      }
+
+      .todo-done-row > .todo-ring,
+      .todo-line-ring,
+      .todo-cell .todo-body::before {
+        inset-block-start: calc(var(--todo-ring-size, 1.25em) / 2 - 0.5cap);
+      }
+    }
+
+    /* The words a ring stands beside, and a check cell beside a field, on one baseline. */
+    .todo-cell .todo-body > .todo-text,
+    .todo-add-row > .todo-check,
+    .todo-add-field,
+    .todo-done-row > span:not(.todo-ring),
+    .todo-line > .month-line-title,
+    .todo-grid-pill > .todo-grid-title,
+    .todo-grid-marker > .todo-grid-title {
+      align-self: baseline;
+    }
+
+    /* A wide month's line is set in the day's font and its title in the events'; its ring is drawn
+       in the title's, at about the size it had in the day's. */
+    .todo-line > .todo-line-ring {
+      --todo-ring-size: 1.1em;
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* The ring is lowered by a relative shift, which leaves its whole height above the baseline in
+       the line's layout: every to-do line came out 1.5 to 2.2px taller than the pitch the month
+       plans its lines by, so a week of them overflowed its cell and cut the last ring. A margin
+       over it of the same amount takes that much from the box the line is sized from, which then
+       stops where the ring is drawn, still inside the title's own line box. */
+    .todo-line > .todo-line-ring {
+      margin-block-start: calc(0.35em - var(--todo-ring-size, 1.25em) / 2);
+    }
+
+    @supports (height: 1cap) {
+      .todo-line > .todo-line-ring {
+        margin-block-start: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2);
+      }
+    }
+
+    /* The check cell is one line in the title's font, as wide as its target, so the row keeps its
+       text's height. Its target is as tall as the row (at least 24px, spec 4.1), drawn over it from
+       the row's top to its end and from the row's start, where the cell stands, as wide as the
+       cell, so two rows' targets never overlap and none reaches the title. */
+    .todo-check {
+      --todo-ring-size: 1.25em;
+      display: block;
+      inline-size: 44px;
+      font-size: var(--calendar-card-font-size-event, inherit);
+      text-align: center;
+    }
+
+    label.todo-check::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: inherit;
+    }
+
+    /* The whole cell checks its box, not the ring alone (spec 4.1). */
+    label.todo-check {
+      cursor: pointer;
+    }
+
+    /* In the To-dos view, a to-do's text starts 4px closer to its ring, about as far from it as a
+       reminders list sets its titles (backlog item 498): the cell gives up 4px at its end, and
+       keeps the ring where it was with as much at its start. Still a 40px target. The sidebar sets
+       its cell by its density, and the List and Columns days size their own, to an event row's
+       rhythm. */
+    .todo-view-surface .todo-check {
+      inline-size: 36px;
+      padding-inline-start: 4px;
+    }
+
+    .todo-ring {
+      position: relative;
+      box-sizing: border-box;
+      display: block;
+      inline-size: var(--todo-ring-size, 1.25em);
+      block-size: var(--todo-ring-size, 1.25em);
+      margin: 0;
+      font-size: inherit;
+      border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
+      border-radius: 50%;
+      background: transparent;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    /* The ring gives a little under a press (backlog item 459). */
+    input.todo-ring {
+      cursor: pointer;
+      transition: transform 120ms ease;
+    }
+
+    input.todo-ring:active {
+      transform: scale(0.88);
+    }
+
+    /* The check is laid over the ring rather than in it, so the ring holds nothing to take a baseline
+       from and stands on its bottom edge (Rings Beside Words). Checked, it pops: it grows from 40%
+       to a touch past full size and settles, over 280 ms on a light overshoot, about 6% past full;
+       unchecked, it shrinks back in 120 ms (backlog item 459). */
+    .todo-ring::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      inline-size: 0.6em;
+      block-size: 0.6em;
+      clip-path: var(--todo-check-shape);
+      background: var(--calendar-card-todo-ring, var(--primary-color));
+      opacity: 0;
+      transform: scale(0.4);
+      transition:
+        opacity 120ms ease,
+        transform 120ms ease;
+    }
+
+    input.todo-ring:checked::before,
+    .todo-ring.done::before {
+      opacity: 1;
+      transform: scale(1);
+      transition:
+        opacity 80ms ease,
+        transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    input.todo-ring:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    /* A scrolling List's dates stand over what passes under them, down to the line before the
+       first lane, and a ring keeps 1.5px from that line at the least: its focus outline stays
+       within that, rather than under the dates' ground. */
+    .lane-matrix-scrolls input.todo-ring:focus-visible {
+      outline-width: 1.5px;
+      outline-offset: 0;
+    }
+
+    input.todo-ring[aria-disabled='true'] {
+      cursor: default;
+    }
+
+    .todo-ring.thin {
+      --todo-ring-size: 16px;
+      border-width: 1px;
+    }
+
+    /* A ring on a panel's glass (the Day Panel's rows, a to-do's Completed row) stands on the glass
+       as it shows over the card, solid inside and for 2px around (backlog item 513). The glass lets
+       through whatever is under it, the card's text, a filled event or another panel, and nothing
+       a ring's color does holds 3:1 against all of that; against this backing it holds as it does on
+       the card. Layered as the glass is: the cell's tint where the ring is in a cell, the glass,
+       a sheet's dim, the theme's card background, and Canvas under a translucent one. Over a plain
+       card the backing is the color around it already. */
+    dialog.light,
+    dialog.dark {
+      --todo-ring-dim: transparent;
+      --todo-ring-ground: var(--ha-card-background, var(--card-background-color, Canvas));
+    }
+
+    dialog.sheet.light,
+    dialog.sheet.dark {
+      --todo-ring-dim: rgba(0, 0, 0, 0.25);
+    }
+
+    dialog.light .cell,
+    dialog.dark .cell {
+      --todo-ring-tint: var(--cell);
+    }
+
+    @media (hover: hover) {
+      dialog.light .cell:hover,
+      dialog.dark .cell:hover {
+        --todo-ring-tint: var(--cell-hover);
+      }
+    }
+
+    dialog.light .todo-ring,
+    dialog.dark .todo-ring {
+      background:
+        linear-gradient(var(--todo-ring-tint, transparent) 0 0),
+        linear-gradient(var(--pop-bg) 0 0),
+        linear-gradient(var(--todo-ring-dim) 0 0),
+        linear-gradient(var(--todo-ring-ground) 0 0) Canvas;
+      box-shadow:
+        0 0 0 2px var(--todo-ring-tint, transparent),
+        0 0 0 2px var(--pop-bg),
+        0 0 0 2px var(--todo-ring-dim),
+        0 0 0 2px var(--todo-ring-ground),
+        0 0 0 2px Canvas;
+    }
+
+    .todo-ring.dotted {
+      border-style: dotted;
+    }
+
+    .todo-ring.pending {
+      opacity: 0.4;
+    }
+
+    /* ===== One hover for every checkbox (backlog item 731) =====
+       Every ring a press checks off answers the pointer as the card's other controls do (backlog
+       item 558): the card's wash, 8% of its accent, 16% pressed, in a disc behind the ring, as a
+       sidebar heading's + draws it, fading in over the same 120 ms. A check is drawn only once the
+       to-do is checked, so a hovered ring never looks done. The disc is a quarter of the ring past
+       it, 24px around a row's ring, and less past a dense ring: inside a Grid pill, and cut at the
+       top and bottom by a wide month's line, which is barely taller than its ring. Its targets are
+       the three a press checks off through: a row's check cell, a details' Done row, and a dense
+       line's ring under a mouse (ring.ts). A read-only to-do draws no input, and a check-off on
+       its way is aria-disabled, so neither answers. A details' Done row is drawn outside the card,
+       where the popover's own wash stands in. The ring isolates, so the disc stands on the ground
+       under the ring rather than behind its row's fill. */
+    input.todo-ring,
+    .todo-line-ring {
+      isolation: isolate;
+    }
+
+    input.todo-ring::after,
+    .todo-line-ring::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--todo-ring-size, 1.25em) * -0.26);
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+      pointer-events: none;
+      transition: background-color 120ms ease;
+    }
+
+    .todo-line-ring::after {
+      inset: calc(var(--todo-ring-size, 1.25em) * -0.18);
+    }
+
+    @media (hover: hover) {
+      label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
+      label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
+      .todo-checkable[data-ring-hover] > .todo-line-ring::after {
+        background: var(--todo-row-wash-hover, var(--hover-wash));
+      }
+    }
+
+    label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
+    label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
+    .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
+      background: var(--todo-row-wash-pressed, var(--press-wash));
+    }
+
+    .todo-body {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+      min-block-size: 44px;
+      padding-block: 4px;
+      padding-inline: 0 8px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-text {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .todo-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    .todo-meta,
+    .todo-line-status {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+    }
+
+    /* A to-do's notes under its title (backlog item 720), before the line under it: the meta
+       line's size and ink, the writer's own line breaks kept, eight lines at most, the eighth
+       ending in an ellipsis where they run on. A word or an address too long for the row breaks
+       rather than widening it. */
+    .todo-notes {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 8;
+      line-clamp: 8;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    .todo-line-status,
+    .todo-error,
+    .todo-danger {
+      color: var(--todo-error-ink);
+    }
+
+    /* A row's title takes the completed ink over the ring's pop, and leaves it as fast. */
+    .todo-row .todo-title {
+      transition: color 200ms ease;
+    }
+
+    /* Done reads in the completed ink, dimmed, never struck through. */
+    .todo-completed .todo-title {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-busy {
+      opacity: 0.6;
+    }
+
+    .todo-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* A static heading, a group's and the rail's My Lists, in one style that starts where a
+       ring's edge is, 44px tall as a header is (backlog item 559). */
+    .todo-group-heading,
+    .todo-rail-heading {
+      display: flex;
+      align-items: center;
+      min-block-size: 44px;
+      margin: 0;
+      padding-inline-start: var(--todo-edge);
+      color: var(--secondary-text-color);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .todo-rail-heading {
+      margin-block-start: 8px;
+    }
+
+    /* A near day's date beside its name, in quieter type: "Today  Dec 5" (backlog item 720). */
+    .todo-group-date {
+      margin-inline-start: 0.5em;
+      font-weight: 400;
+    }
+
+    /* A day's small heading inside a longer section, Later This Month's, a month's or a year's:
+       the group heading's start and ink, smaller, and as tall as a line. */
+    .todo-day-heading {
+      margin: 0;
+      padding-block: 4px 0;
+      padding-inline-start: var(--todo-edge);
+      color: var(--secondary-text-color);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .todo-day + .todo-day {
+      margin-block-start: 4px;
+    }
+
+    .todo-group + .todo-group,
+    .todo-today-column + .todo-today-column {
+      margin-block-start: 8px;
+    }
+
+    /* A Completed group's heading is its list's name: a list's title on the one grid, in its ink,
+       cut short with an ellipsis, its mark on the name's line. */
+    .todo-group-heading.todo-list-heading {
+      display: block;
+      flex: 1 1 auto;
+      overflow: hidden;
+      padding-inline-start: 0;
+      color: var(--todo-heading-ink);
+      font-size: 16px;
+      line-height: var(--todo-mark);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-group-heading.todo-list-heading > .todo-head-label,
+    .todo-group-heading.todo-list-heading > .todo-dot {
+      display: inline-flex;
+      vertical-align: top;
+    }
+
+    .todo-group-heading.todo-list-heading > .todo-dot {
+      margin-block-start: calc((var(--todo-mark) - var(--todo-mark-dot)) / 2);
+    }
+
+    /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
+
+    /* One column; from a pane about 1,150 px wide, Overdue and Any Time share the first column and
+       each period has one, the columns sharing the width. A browser without container queries
+       keeps one column. */
+    .todo-today {
+      container: todo-today / inline-size;
+    }
+
+    .todo-today-columns,
+    .todo-today-column {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .todo-overdue-heading {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    @container todo-today (width >= 1150px) {
+      .todo-today-columns {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: start;
+        column-gap: 24px;
+      }
+
+      .todo-today-column + .todo-today-column {
+        margin-block-start: 0;
+      }
+
+      /* A title takes two lines in a column rather than ending at its width. */
+      .todo-today .todo-row .todo-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* "+N more" on a list's page and on a board's card: a link, washed under the pointer as the
+       rows above it are, with their corners (backlog item 542). */
+    .todo-more {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: var(--todo-chosen-ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* ===== All: the board (spec 7.5, backlog item 545) ===== */
+
+    /* Until the board is measured, as many 280px columns as fit and no empty one; once measured,
+       the view writes its own count (board-plan.ts), every list in one row where each tile keeps
+       240px on a card of fixed height. */
+    .todo-board {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 12px;
+    }
+
+    /* The probe tile is a tile's box, so the header and rows it holds measure as a tile's do. */
+    .todo-board-card,
+    .todo-board-probe {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+      padding: 0 8px 4px;
+      border-radius: 12px;
+      background: var(--todo-tint);
+    }
+
+    /* What the board is measured by: laid out after it, drawn nowhere and taking no room. */
+    .todo-board-probes {
+      block-size: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-card-head {
+      display: flex;
+      align-items: center;
+      min-block-size: 44px;
+    }
+
+    .todo-card-heading {
+      display: flex;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .todo-route {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+      min-block-size: 44px;
+      padding-inline: 0 8px;
+      border: 0;
+      border-radius: 10px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .todo-add-to {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    /* ===== A list (spec 7.6) ===== */
+
+    /* The add row (spec 7.6, backlog items 502 and 543): the to-do rows' columns, its check cell
+       and title on their first line's baseline (Rings Beside Words), so its ring, title, notes
+       and buttons start where every row's do. Open, its title's line holds the draft's (i) at its
+       end, and the notes and the buttons' line run under the title, tinted as one block and
+       outlined: in the primary color while focus is inside it, quieter once focus left a draft. */
+    .todo-add-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      border-radius: 12px;
+    }
+
+    .todo-add-row.open {
+      margin-block-end: 6px;
+      background: var(--todo-tint);
+      box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127, 127, 127, 0.3));
+    }
+
+    .todo-add-row.open:focus-within {
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-focus-ring-color);
+    }
+
+    .todo-add-row > .todo-check {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    /* Last in the Tab order, as it hands the draft on, and drawn at the title's end. */
+    .todo-add-row > .todo-add-info {
+      grid-column: 3;
+      grid-row: 1;
+      align-self: start;
+    }
+
+    /* The title and the notes wrap and grow with their words, then scroll; nothing to drag, and
+       no line under either. A title's first line is centered in the row's 44 px. */
+    .todo-add-field,
+    .todo-add-notes {
+      box-sizing: border-box;
+      display: block;
+      inline-size: 100%;
+      min-inline-size: 0;
+      margin: 0;
+      padding-inline: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      resize: none;
+      overflow-y: auto;
+      field-sizing: content;
+    }
+
+    /* In the rows' title size on every device (backlog item 599): Home Assistant's viewport says
+       user-scalable=no, which keeps WebKit on iOS from zooming into a field under 16 px as it takes
+       focus, so the field need not be drawn larger than the rows to stop it. */
+    .todo-add-field {
+      grid-column: 2 / -1;
+      grid-row: 1;
+      max-block-size: 12em;
+      padding-block: max(6px, calc((44px - 1.4em) / 2));
+      font-size: var(--calendar-card-font-size-event, inherit);
+      line-height: 1.4;
+    }
+
+    .todo-add-row.open > .todo-add-field {
+      grid-column: 2;
+    }
+
+    .todo-add-notes {
+      grid-column: 2 / -1;
+      max-block-size: 8lh;
+      padding-block: 0 6px;
+      padding-inline-end: 12px;
+      font-size: var(--calendar-card-font-size-time, 0.9em);
+      line-height: 1.45;
+      color: color-mix(in srgb, var(--primary-text-color) 68%, var(--secondary-text-color));
+    }
+
+    .todo-add-field::placeholder,
+    .todo-add-notes::placeholder {
+      color: var(--secondary-text-color);
+      opacity: 1;
+    }
+
+    .todo-add-field:focus-visible,
+    .todo-add-notes:focus-visible {
+      outline: none;
+    }
+
+    /* The date and time buttons at the line's start, Cancel and Add at its end; on a narrow card
+       the two pairs wrap apart, each kept together. */
+    .todo-add-controls {
+      grid-column: 2 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 6px;
+      padding-block: 4px 10px;
+      padding-inline-end: 10px;
+    }
+
+    .todo-add-pickers {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .todo-add-actions {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      margin-inline-start: auto;
+    }
+
+    /* A date or time button: its icon, its words and the menu's caret, in the toolbar's gray; a
+       chosen value in the selected fill and the chosen ink. Its native field, while a menu's last
+       row has one open, takes its place in its shape. */
+    .todo-picker {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 36px;
+      padding-inline: 10px 6px;
+      border: 1px solid transparent;
+      border-radius: 18px;
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
+      color: inherit;
+      font: inherit;
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input.todo-picker {
+      padding-inline: 12px;
+      color-scheme: inherit;
+    }
+
+    /* A native field with nothing whole in it, which WebKit fills with a time or today's date in a
+       gray it derives from the text color: on the toolbar's see-through fill that gray is the text
+       color itself, so the field is drawn in the secondary text color until its value is whole, as
+       the row's placeholders are. */
+    input.todo-picker.todo-blank {
+      color: var(--secondary-text-color);
+    }
+
+    .todo-picker .todo-icon {
+      inline-size: 18px;
+      block-size: 18px;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-picker .todo-caret {
+      margin-inline-start: -2px;
+    }
+
+    .todo-picker.is-set {
+      background: var(--todo-selected);
+      color: var(--todo-chosen-ink);
+    }
+
+    .todo-picker.is-set .todo-icon,
+    .todo-picker.is-error .todo-icon,
+    .todo-picker.todo-overdue .todo-icon {
+      color: inherit;
+    }
+
+    .todo-picker.todo-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-picker.is-error {
+      border-color: var(--todo-error-ink);
+      color: var(--todo-error-ink);
+    }
+
+    .todo-picker[aria-expanded='true'] {
+      box-shadow: inset 0 0 0 1.5px var(--primary-color);
+    }
+
+    .todo-add-required {
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+    }
+
+    .todo-add-required.todo-error {
+      color: var(--todo-error-ink);
+    }
+
+    .todo-add-dot {
+      flex: none;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 50%;
+    }
+
+    .todo-add-choice .todo-add-dot {
+      margin: 5px;
+    }
+
+    .todo-add-list .todo-picker-words {
+      max-inline-size: 12em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    span.todo-add-list {
+      padding-inline-end: 12px;
+      cursor: default;
+    }
+
+    .todo-add-choice[aria-disabled='true'] {
+      color: var(--secondary-text-color);
+      cursor: default;
+    }
+
+    .todo-add-stale {
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+    }
+
+    /* Cancel in words alone; Add filled in the theme's primary color, its text black or white,
+       whichever reads better on it, grayed with no fill to give while the title is empty. */
+    .todo-add-cancel,
+    .todo-add-send {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 36px;
+      padding-inline: 12px;
+      border: 0;
+      border-radius: 18px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-add-send {
+      padding-inline: 16px;
+      background: var(--primary-color);
+      color: var(--todo-add-on);
+    }
+
+    /* Add answers the pointer and a press with the color away from its text over its fill, so the
+       text keeps its contrast. */
+    @media (hover: hover) {
+      .todo-add-send:not([disabled]):hover {
+        background-image: linear-gradient(var(--todo-add-hover), var(--todo-add-hover));
+      }
+    }
+
+    .todo-add-send:not([disabled]):active {
+      background-image: linear-gradient(var(--todo-add-press), var(--todo-add-press));
+    }
+
+    .todo-add-send[disabled] {
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
+      color: var(--secondary-text-color);
+      cursor: default;
+    }
+
+    .todo-picker:focus-visible,
+    .todo-add-cancel:focus-visible,
+    .todo-add-send:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    .todo-add-info .todo-icon,
+    .todo-info .todo-icon {
+      color: var(--primary-color);
+    }
+
+    /* A finger needs 44 px (spec 4.1). */
+    @media (pointer: coarse) {
+      .todo-picker,
+      .todo-add-cancel,
+      .todo-add-send {
+        min-block-size: 44px;
+        border-radius: 22px;
+      }
+    }
+
+    /* The date and time menus: the card's own menu, each row its icon, its word, what it means at
+       its end in the secondary ink, and the chosen one's check in a column of its own, so the ends
+       line up. The date's icon writes the day of the month in a calendar. */
+    .todo-add-menu {
+      min-inline-size: 240px;
+    }
+
+    .todo-add-menu .layout-menu-list {
+      gap: 2px;
+    }
+
+    .todo-add-choice .todo-icon {
+      inline-size: 20px;
+      block-size: 20px;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-add-choice.selected .todo-icon {
+      color: inherit;
+    }
+
+    .todo-add-day text {
+      font-size: 9px;
+      font-weight: 700;
+      fill: currentColor;
+    }
+
+    .todo-add-clock circle,
+    .todo-add-clock path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+
+    .todo-add-hint {
+      flex: none;
+      font-size: var(--ha-font-size-s, 12px);
+      font-weight: var(--ha-font-weight-normal, 400);
+      color: var(--secondary-text-color);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .todo-add-mark {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 20px;
+      block-size: 20px;
+    }
+
+    .todo-add-sep {
+      display: block;
+      block-size: 1px;
+      margin: 2px 10px;
+      background: var(--divider-color, rgba(127, 127, 127, 0.3));
+    }
+
+    /* The draft's (i) and a row's: a 44 px round button, its icon in the primary color. */
+    .todo-add-info,
+    .todo-info {
+      flex: none;
+      display: grid;
+      place-items: center;
+      inline-size: 44px;
+      block-size: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .todo-add-info:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: -2px;
+    }
+
+    /* A row's (i) is for a pointer that hovers, shown while the row is hovered or holds focus; it
+       keeps its room meanwhile, so nothing moves under the pointer. Without hover the row's press
+       is the way in, and the (i) is not drawn. */
+    .todo-row > .todo-info {
+      display: none;
+      align-self: center;
+    }
+
+    @media (hover: hover) {
+      .todo-row > .todo-info {
+        display: grid;
+        visibility: hidden;
+      }
+      .todo-row:hover > .todo-info,
+      .todo-row:focus-within > .todo-info {
+        visibility: visible;
+      }
+    }
+
+    .todo-pending-row {
+      inline-size: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+    }
+
+    .todo-failed {
+      cursor: pointer;
+    }
+
+    .todo-pending-row.todo-overdue .todo-meta {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* The fold is a static heading too, in its style (backlog item 559). */
+    .todo-fold {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 44px;
+      margin-block-start: 8px;
+      padding-inline: 8px;
+      border: 0;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* The fold's chevron turns rather than snaps; right to left it points the other way by a turn
+       rather than a mirror, so opening turns it too (backlog item 459). */
+    .todo-fold .todo-chevron {
+      transition: transform 180ms cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    .todo-fold .todo-chevron:dir(rtl) {
+      transform: rotate(180deg);
+    }
+
+    .todo-fold[aria-expanded='true'] .todo-chevron {
+      transform: rotate(90deg);
+    }
+
+    .todo-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 36px;
+      padding-inline: 12px;
+      border: 0;
+      border-radius: 18px;
+      background: var(--calendar-card-toolbar-fill, rgba(127, 127, 127, 0.12));
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-button[disabled] {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    /* A Completed heading's row: the fold, or a list's name on the Completed destination, at the
+       start, and Clear at the end, so the action never sits in the rows' column. */
+    .todo-fold-row,
+    .todo-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .todo-fold-row {
+      margin-block-start: 8px;
+    }
+
+    .todo-fold-row > .todo-fold {
+      align-self: center;
+      margin-block-start: 0;
+    }
+
+    /* The name keeps its group's 12px above; the row, Clear's 44px, holds it centered, and is as
+       tall where a list offers no Clear, so every list's name sits alike. */
+    .todo-group-head {
+      min-block-size: 44px;
+      margin-block-start: 4px;
+    }
+
+    .todo-group-head > .todo-group-heading {
+      min-inline-size: 0;
+      margin: 0;
+    }
+
+    /* Clear: a word in the accent's ink, as a list's heading is inked from its color, with a pill
+       of its own on hover and press, and 44px tall where a finger presses it. */
+    .todo-clear {
+      --calendar-card-todo-ring: var(--primary-color);
+      position: relative;
+      isolation: isolate;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      border: 0;
+      background: none;
+      color: var(--todo-heading-ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-clear::before {
+      content: '';
+      position: absolute;
+      inset-block: 9px;
+      inset-inline: 4px;
+      z-index: -1;
+      border-radius: 13px;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    .todo-clear[disabled] {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    @media (hover: hover) {
+      .todo-clear:not([disabled]):hover::before {
+        background: var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-clear:not([disabled]):active::before {
+      background: var(--todo-row-wash-pressed);
+    }
+
+    .todo-clear:focus-visible {
+      outline: none;
+    }
+
+    .todo-clear:focus-visible::before {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    /* The confirming button, in the error ink: two classes, so .todo-button's color: inherit,
+       later in the sheet, does not take it back. */
+    .todo-button.todo-danger {
+      color: var(--todo-error-ink);
+    }
+
+    .todo-confirm {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-block: 4px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--todo-tint);
+    }
+
+    .todo-confirm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .todo-progress {
+      margin: 4px 0;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-loading {
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .todo-spinner {
+      inline-size: 20px;
+      block-size: 20px;
+      border: 2px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+      border-block-start-color: var(--primary-color);
+      border-radius: 50%;
+      animation: todo-spin 0.8s linear infinite;
+    }
+
+    @keyframes todo-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .todo-visually-hidden,
+    .day-panel-todo-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* ===== The popover's to-do sessions (spec 10, 11) ===== */
+
+    /* The head as an event's (spec 11.1): the list's bar beside the title and the due, the title
+       starting where an event's does. It wraps and grows with its words, as Reminders' does, so
+       a long one is never cut off; Return still saves it. */
+    .todo-pop-head textarea.title {
+      display: block;
+      resize: none;
+      overflow: hidden;
+      field-sizing: content;
+    }
+
+    /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
+    .todo-panel textarea.notes {
+      display: block;
+      resize: none;
+      overflow-y: auto;
+      field-sizing: content;
+      max-block-size: 15em;
+    }
+
+    /* Completed: a whole row, its ring at the end, that checks the to-do off or reopens it, and
+       says when it was completed where that is known (spec 11.1, 13.1). */
+    .todo-done-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      align-content: center;
+      column-gap: 12px;
+      min-block-size: 44px;
+    }
+
+    label.todo-done-row {
+      cursor: pointer;
+    }
+
+    /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
+       mode raised on it, as a segmented control is. 44px tall where a finger presses it. A pill
+       holding pills, the shape the toolbar's view switcher draws: the track and each mode are
+       rounded to half their height, which 999px is at any height, so a mode's ends sit inside
+       the track's at its padding however tall the pointer makes them. */
+    .todo-add-switch {
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--cell);
+    }
+
+    .todo-add-mode {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      min-block-size: 28px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .todo-add-mode:disabled {
+      cursor: default;
+    }
+
+    .light .todo-add-mode[aria-pressed='true'] {
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+
+    .dark .todo-add-mode[aria-pressed='true'] {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* The mode not shown answers the pointer and a press as the view switcher's segments do, a
+       step of the accent over the track, here the popover's washes, which are those same steps.
+       The card takes the native highlight away, which was all a press on it drew. */
+    @media (hover: hover) {
+      .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+
+    .todo-add-mode:not([aria-pressed='true']):not(:disabled):active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+
+    @media (pointer: coarse) {
+      .todo-add-mode {
+        min-block-size: 44px;
+      }
+    }
+
+    .todo-due-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      inline-size: 100%;
+      text-align: start;
+    }
+
+    .todo-panel .todo-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-required.todo-error {
+      color: var(--todo-error-ink);
+    }
+
+    /* A date or a time field with no value, in the prompt's ink (dueEditor). Safari draws an empty
+       time as one ("12:30 PM") in an ink it derives from the text and the background, and on the
+       popover's translucent field that is the text's own, so a blank time read as set. Three
+       classes, so it outweighs the popover's own field rule whichever sheet comes last. */
+    .todo-due.open input.todo-blank {
+      color: var(--dim-text);
+    }
+
+    /* The Due date and Time switches stand on full-width rows, as a to-do's details put theirs: the
+       label at the row's start and its switch at the end, and the date and time fields under them
+       from the start. The event editor's grid, a 76px label column aligned to its end with the
+       control beside it, which its multi-row form needs, left this row's label indented and its
+       switch stranded mid-row. */
+    .todo-due.open > .row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .todo-due.open > .row > .key {
+      text-align: start;
+    }
+
+    .todo-due.open > .row > .key:empty {
+      display: none;
+    }
+    .todo-status-line {
+      padding-inline: 14px;
+    }
+
+    /* ===== The sidebar (spec 6): out of flow in its region, so its rows never size the dock ===== */
+
+    .todo-sb {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: inherit;
+      isolation: isolate;
+    }
+
+    /*
+      Its two densities (backlog items 605 and 623), each a set of least sizes: the room the fill
+      leaves goes to the rows, headers and gaps on top of these (--todo-sb-give-*, density.ts says
+      how far each grows), and the author's style members set their parts over either (density.ts ›
+      densityStyle). Default reads the card's event and time sizes a pixel smaller, on rows of 32px,
+      its list names at 15px, and pads each list's card 4px at its sides and top and 6px under its
+      last row, so nothing in it sits against its edge; Compact reads nine tenths of them, on rows
+      of 28px, with its list names at 13.5px and its tabs smaller, on the same card without that
+      padding. A card size no calc() can step, a keyword such as large, is set over either as it is
+      (density.ts › stepsFontSize), since the step would be invalid and the text would inherit some
+      other size. A row height the author set is a row's least height in either, never under 24px,
+      and a two-line row takes the density's step more.
+    */
+    .todo-sb.todo-surface {
+      --todo-sb-tab-size: 13px;
+      --todo-sb-tab-height: 32px;
+      --todo-sb-tab-gap: 10px;
+      --todo-sb-tab-inset: 10px;
+      --todo-sb-tab-after: 4px;
+      --todo-sb-inset: 6px;
+      --todo-sb-gap: 6px;
+      --todo-sb-pad-inline: 4px;
+      --todo-sb-pad-top: 4px;
+      --todo-sb-foot: 6px;
+      --todo-sb-radius: 10px;
+      --todo-sb-head: 32px;
+      --todo-sb-name-size: 15px;
+      --todo-sb-title-size: max(12px, calc(var(--calendar-card-font-size-event, 14px) - 1px));
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) - 1px));
+      --todo-sb-title-leading: 1.28;
+      --todo-sb-meta-leading: 1.25;
+      --todo-sb-one: max(24px, var(--todo-sb-row-height, 32px));
+      --todo-sb-two-step: 6px;
+      --todo-sb-status: 34px;
+      --todo-sb-more: 28px;
+      --todo-sb-chevron: 16px;
+      --todo-sb-add-icon: 18px;
+      --todo-sb-check-inset: 2px;
+      --todo-sb-meta-mark: 12px;
+      --todo-axis: 18px;
+      --todo-lead: 34px;
+      --todo-edge: 10px;
+      --todo-mark: 20px;
+      --todo-mark-dot: 10px;
+    }
+
+    .todo-sb.todo-surface.density-compact {
+      --todo-sb-tab-size: 12px;
+      --todo-sb-tab-height: 28px;
+      --todo-sb-tab-gap: 8px;
+      --todo-sb-tab-after: 2px;
+      --todo-sb-pad-inline: 0px;
+      --todo-sb-pad-top: 0px;
+      --todo-sb-foot: 2px;
+      --todo-sb-name-size: 13.5px;
+      --todo-sb-title-size: max(12.5px, calc(var(--calendar-card-font-size-event, 14px) * 0.9));
+      --todo-sb-meta-size: max(11px, calc(var(--calendar-card-font-size-time, 12px) * 0.9));
+      --todo-sb-title-leading: 1.2;
+      --todo-sb-meta-leading: 1.15;
+      --todo-sb-one: max(24px, var(--todo-sb-row-height, 28px));
+      --todo-sb-two-step: 4px;
+    }
+
+    /* Under a finger the sidebar's targets are the To-dos view's 44px: the Add, the mode tabs and
+       a block's "+N more", in either density, which the fill reads from the drawn header, tab and
+       probe rather than from these sizes, so the rows pay for the room (spec 4.1). A mouse keeps
+       the density. */
+    @media (pointer: coarse) {
+      .todo-sb.todo-surface,
+      .todo-sb.todo-surface.density-compact {
+        --todo-sb-tab-height: 44px;
+        --todo-sb-head: 44px;
+      }
+    }
+
+    /*
+      The panel is drawn here rather than by the region (backlog item 605), always reaching the
+      card's foot, however short the lists (backlog item 662). A browser without :has keeps the
+      region's own panel, which is the same.
+    */
+    @supports selector(:has(*)) {
+      .todo-sidebar:has(> .todo-sb) {
+        background: none;
+      }
+
+      .todo-sb::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--todo-tint);
+      }
+    }
+
+    /* The mode control: the panel's heading, Today and Lists as tabs in it (backlog item 559), the
+       shown one underlined in the chosen ink and the other in the secondary, at 13px, a step under
+       the view switcher's 14px, with no fill or track of its own, so it reads as the sidebar's
+       heading rather than as a second switcher beside the toolbar's. Each is a 44px target at
+       least, sized by its words, truncating only as a last resort. The room under it, or under the
+       heading that stands in its place, is the density's. */
+    .todo-sb-mode {
+      display: flex;
+      align-self: flex-start;
+      gap: var(--todo-sb-tab-gap);
+      max-inline-size: calc(100% - 2 * var(--todo-sb-tab-inset));
+      margin: 0 var(--todo-sb-tab-inset) var(--todo-sb-tab-after);
+    }
+
+    .todo-sb-segment {
+      flex: 0 1 auto;
+      min-inline-size: 36px;
+      min-block-size: var(--todo-sb-tab-height);
+      padding-inline: 4px 6px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--todo-sb-tab-size);
+      font-weight: 600;
+      text-align: start;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .todo-sb-segment[aria-pressed='true'] {
+      color: var(--primary-text-color);
+      text-decoration: underline solid var(--todo-chosen-ink) 2px;
+      text-underline-offset: 0.35em;
+      text-decoration-skip-ink: none;
+    }
+
+    /* Where the view is in the rail and the title menu, its tile or its list: the primary color's
+       tint and a thin line in the chosen ink, so it reads on the rail's panel and on the menu's
+       surface alike, and the pointer's wash is never taken for it (backlog items 544, 559). */
+    .todo-tile.selected,
+    .todo-rail-row.selected {
+      background: var(--todo-current);
+      color: var(--primary-text-color);
+      box-shadow: inset 0 0 0 1px var(--todo-chosen-ink);
+    }
+
+    /* The keyboard's ring stands inside the selection's line rather than on it. */
+    .todo-tile.selected:focus-visible,
+    .todo-rail-row.selected:focus-visible {
+      outline-offset: -4px;
+    }
+
+    .todo-sb-segment:focus-visible {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: -2px;
+    }
+
+    /* Where Today is not offered, the panel's heading is a word, where the tabs' words stand. */
+    .todo-sb-title {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--todo-sb-tab-height);
+      margin: 0 calc(var(--todo-sb-tab-inset) + 4px) var(--todo-sb-tab-after);
+      font-size: var(--todo-sb-tab-size);
+      font-weight: 600;
+    }
+
+    /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
+       never narrows the rows. */
+    .todo-sb-scroll {
+      position: relative;
+      flex: 1 1 0;
+      min-block-size: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+
+    .todo-sb.swipe-modes,
+    .todo-sb.swipe-modes .todo-sb-scroll {
+      touch-action: pan-y;
+      touch-action: pan-y pinch-zoom;
+    }
+
+    .todo-sb.unmeasured .todo-sb-block,
+    .todo-sb.unmeasured .todo-sb-hidden {
+      visibility: hidden;
+    }
+
+    /* The probes are laid out at the rows' width, measured, and never seen. */
+    .todo-sb-probes {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-sb-due,
+    .todo-sb-due-long {
+      position: absolute;
+      white-space: nowrap;
+    }
+
+    /* Every block is a card on the panel, as the board's are (backlog item 559), and has the same
+       chrome, its header, padding and the gap under it, which the fill counts: the probe that
+       measures a header holds a block whole, margin included, and the probes' rows stand in a
+       block too, so they are measured at the width its padding leaves the rows drawn. */
+    .todo-sb-block {
+      margin: 0 var(--todo-sb-inset) var(--todo-sb-gap);
+      padding-inline: var(--todo-sb-pad-inline);
+      padding-block-start: var(--todo-sb-pad-top);
+      padding-block-end: var(--todo-sb-foot);
+      border-radius: var(--todo-sb-radius);
+      background: var(--todo-tint);
+    }
+
+    /* The blocks drawn take the room the fill left (--todo-sb-give-*); the probes, which are never
+       children of the scroller itself, keep their least sizes, so the fill always counts at them. */
+    .todo-sb-scroll > .todo-sb-block {
+      margin-block-end: calc(var(--todo-sb-gap) + var(--todo-sb-give-gap, 0px));
+      padding-block-end: calc(var(--todo-sb-foot) + var(--todo-sb-give-foot, 0px));
+    }
+
+    .todo-sb-scroll > .todo-sb-block > .todo-sb-head {
+      min-block-size: calc(var(--todo-sb-head) + var(--todo-sb-give-head, 0px));
+    }
+
+    .todo-sb-scroll > .todo-sb-block:last-child {
+      margin-block-end: calc(
+        var(--todo-sb-gap) + var(--todo-sb-give-gap, 0px) + var(--todo-sb-fit-tail, 0px)
+      );
+    }
+
+    .todo-sb-measure {
+      display: flow-root;
+    }
+
+    /* A section's header has no + at its end, so its count keeps a gap from the card's edge. */
+    .todo-sb-block:not([data-block-key^='list:']) > .todo-sb-head {
+      padding-inline-end: 8px;
+    }
+
+    .todo-sb-head {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sb-heading {
+      display: flex;
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
+      font-size: var(--todo-sb-name-size);
+      font-weight: 600;
+    }
+
+    /* A header's title and + keep the header's least height as it grows, centered in it, so their
+       pills stay the size they are; the + takes the whole height as its target. */
+    .todo-sb-head .todo-route {
+      min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sb-head .todo-chevron {
+      inline-size: var(--todo-sb-chevron);
+      block-size: var(--todo-sb-chevron);
+    }
+
+    .todo-sb-head .todo-route > .todo-chevron {
+      margin-inline-start: 0;
+    }
+
+    .todo-sb-head .todo-counts {
+      gap: 4px;
+      font-size: var(--todo-sb-meta-size);
+    }
+
+    .todo-sb-head .todo-count,
+    .todo-sb-head .todo-count-sep {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    /* A list's name, and its chevron, in the author's color where one is set, in place of each
+       list's own; Today mode's section words keep theirs. */
+    .todo-sb-block[data-block-key^='list:'] > .todo-sb-head .todo-list-heading {
+      color: var(--todo-sb-name-color, var(--todo-heading-ink));
+    }
+
+    .todo-sb-plain {
+      cursor: default;
+    }
+
+    /* A header's chevron takes its title's ink: a list's, or a section's word, which reads in the
+       route's own. */
+    .todo-sb-head .todo-chevron {
+      color: inherit;
+    }
+
+    .todo-sb-head .todo-chevron.todo-list-heading {
+      color: var(--todo-heading-ink);
+    }
+
+    /* The name, its tag and its chevron keep together at the start; the counts sit at the end. */
+    .todo-sb-head .todo-list-name {
+      flex: 0 1 auto;
+    }
+
+    /* A list header's counts, the sidebar's and the board's: plain text at its inline end, right
+       before its +, opening nothing of their own; the overdue count in its ink, the total in the
+       secondary. */
+    .todo-counts {
+      display: flex;
+      flex: none;
+      gap: 8px;
+      align-items: center;
+      margin-inline-start: auto;
+      font-size: 0.75em;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    /*
+      A heading's controls paint nothing at rest and show their shape under the pointer and while
+      pressed: the title and its chevron, one button, a 26px pill inside its 44px target (on
+      ::before, so its focus ring can sit just outside it), and the + a 24px circle inside a 36px by
+      44px target, the toolbar's width, which leaves 6px between the last count and the circle
+      without covering the counts. Hover only where there is a real pointer, as the toolbar's; pressed everywhere,
+      which with the title's color and chevron is what tells a touch that they are pressable. Both
+      wash as the rows under them do, the theme's accent over nothing: they rest on nothing, and the
+      toolbar's fills, made for a control on a gray of its own, drew them about three times as
+      strong as a row (backlog item 558).
+    */
+
+    .todo-sb-head .todo-route,
+    .todo-card-head .todo-route {
+      flex: 0 1 auto;
+    }
+
+    .todo-sb-head button.todo-route,
+    .todo-card-head button.todo-route,
+    .todo-fold {
+      position: relative;
+      isolation: isolate;
+      padding-inline: 0 8px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Even room inside the pill, which is inset 4px: 8px before the chevron, whose glyph carries
+       a little of its own, and 12px after the count. */
+    .todo-fold {
+      align-self: flex-start;
+      padding-inline: 12px 16px;
+    }
+
+    .todo-sb-head button.todo-route::before,
+    .todo-card-head button.todo-route::before,
+    .todo-fold::before {
+      content: '';
+      position: absolute;
+      inset-block: 9px;
+      inset-inline: 0;
+      z-index: -1;
+      border-radius: 13px;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    /* The fold starts at its pane's edge, which would clip a ring drawn outside a full-width pill. */
+    .todo-fold::before {
+      inset-inline: 4px;
+    }
+
+    .todo-sb-head .todo-add-to,
+    .todo-card-head .todo-add-to {
+      position: relative;
+      isolation: isolate;
+      inline-size: 36px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-sb-head .todo-add-to::before,
+    .todo-card-head .todo-add-to::before {
+      content: '';
+      position: absolute;
+      inset-block: 10px;
+      inset-inline: 6px;
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+      transition: background-color 120ms ease;
+    }
+
+    /* In the sidebar's header of 32px: a pill 24px tall, and the + a 24px circle centered in a
+       target as wide as the header is tall and as tall as the header grows (backlog item 605). */
+    .todo-sb-head button.todo-route {
+      padding-inline-end: 2px;
+    }
+
+    .todo-sb-head button.todo-route::before {
+      inset-block: calc(50% - 12px);
+    }
+
+    .todo-sb-head .todo-add-to {
+      align-self: stretch;
+      inline-size: var(--todo-sb-head);
+      block-size: auto;
+      min-block-size: var(--todo-sb-head);
+    }
+
+    .todo-sb-head .todo-add-to::before {
+      inset: calc(50% - 12px);
+    }
+
+    .todo-sb-head .todo-add-to .todo-icon {
+      inline-size: var(--todo-sb-add-icon);
+      block-size: var(--todo-sb-add-icon);
+    }
+
+    @media (hover: hover) {
+      .todo-sb-head button.todo-route:hover::before,
+      .todo-card-head button.todo-route:hover::before,
+      .todo-fold:hover::before {
+        background: var(--todo-row-wash-hover);
+      }
+
+      .todo-sb-head .todo-add-to:hover::before,
+      .todo-card-head .todo-add-to:hover::before {
+        background: var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-sb-head button.todo-route:active::before,
+    .todo-card-head button.todo-route:active::before,
+    .todo-fold:active::before {
+      background: var(--todo-row-wash-pressed);
+    }
+
+    .todo-sb-head .todo-add-to:active::before,
+    .todo-card-head .todo-add-to:active::before {
+      background: var(--todo-row-wash-pressed);
+    }
+
+    .todo-sb-head button.todo-route:focus-visible,
+    .todo-card-head button.todo-route:focus-visible,
+    .todo-fold:focus-visible,
+    .todo-sb-head .todo-add-to:focus-visible,
+    .todo-card-head .todo-add-to:focus-visible {
+      outline: none;
+    }
+
+    .todo-sb-head button.todo-route:focus-visible::before,
+    .todo-card-head button.todo-route:focus-visible::before,
+    .todo-fold:focus-visible::before,
+    .todo-sb-head .todo-add-to:focus-visible::before,
+    .todo-card-head .todo-add-to:focus-visible::before {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    /* The button hugs its text; its margins complete the slot unless the label is taller. */
+    .todo-sb-more {
+      --todo-sb-more-target: max(18px, calc(1em * var(--todo-sb-meta-leading) + 4px));
+      display: flex;
+      align-items: center;
+      box-sizing: border-box;
+      inline-size: max-content;
+      max-inline-size: calc(100% - var(--todo-lead) + 4px);
+      block-size: var(--todo-sb-more-target);
+      margin-block: max(0px, calc((var(--todo-sb-more) - var(--todo-sb-more-target)) / 2));
+      margin-inline: calc(var(--todo-lead) - 4px) 0;
+      padding: 2px 4px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+      font: inherit;
+      font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
+      text-align: start;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .todo-sb-probes .todo-sb-more {
+      block-size: max(var(--todo-sb-more), var(--todo-sb-more-target));
+      margin-block: 0;
+    }
+
+    button.todo-sb-more {
+      cursor: pointer;
+    }
+
+    /* A Today heading's Overdue word, and its chevron, in the overdue ink; as specific as
+       .todo-route .todo-list-name, which would otherwise win. Today's word and chevron take the
+       heading ink, of the primary color: the primary color itself falls short of 4.5:1 as text. */
+    .todo-route .todo-list-name.todo-sb-section-overdue,
+    .todo-sb-head .todo-chevron.todo-sb-section-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-sb-status {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--todo-sb-status);
+      padding-inline: var(--todo-edge);
+      color: var(--secondary-text-color);
+    }
+
+    /*
+      A one-line row: its due word at the inline end of its title (spec 6.4). Only the rows drawn,
+      never the two-line probe, which has to measure two lines in either mode.
+    */
+    .todo-sb.one-line .todo-rows .todo-text,
+    .todo-sb-one .todo-text {
+      flex: 1 1 auto;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 8px;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-title,
+    .todo-sb-one .todo-title {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-meta {
+      flex: none;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-line-status {
+      flex-basis: 100%;
+    }
+
+    /*
+      A row's least height is its density's (backlog item 605): a one-line row's, 32px or 28px, or
+      the author's row height, and a two-line row, Today mode's always, that and the density's step.
+      Its check cell and details button take it too. A one-line row's button drops its block padding:
+      a read-only row holds its check cell inside the button, and a failed save's status line under
+      the title still fits, so a row never grows while the sidebar is held. The probes' rows take
+      their least heights, so --todo-sb-row and the fill count at them.
+    */
+    .todo-sb .todo-row {
+      --todo-sb-least: calc(var(--todo-sb-one) + var(--todo-sb-two-step));
+      min-block-size: var(--todo-sb-least);
+    }
+
+    .todo-sb .todo-row.todo-sb-one,
+    .todo-sb.one-line .todo-rows > .todo-row {
+      --todo-sb-least: var(--todo-sb-one);
+    }
+
+    .todo-sb .todo-row > .todo-body {
+      min-block-size: var(--todo-sb-least);
+      padding-block: 2px;
+    }
+
+    .todo-sb .todo-row.todo-sb-one > .todo-body,
+    .todo-sb.one-line .todo-rows > .todo-row > .todo-body {
+      padding-block: 0;
+    }
+
+    /*
+      Every row drawn is as tall as its probe measured, the fill counting on it (spec 6.4): an
+      undated row in two-line rows has no line under its title, and would otherwise be shorter.
+      On top, the room the fill left (--todo-sb-give-row, fill.ts › fit), which the probes, outside
+      .todo-rows, never take. Its details button is the row's height, by the same sum.
+    */
+    .todo-sb .todo-rows > .todo-row {
+      min-block-size: calc(var(--todo-sb-row, var(--todo-sb-least)) + var(--todo-sb-give-row, 0px));
+    }
+
+    .todo-sb .todo-rows > .todo-row > .todo-body {
+      min-block-size: calc(var(--todo-sb-row, var(--todo-sb-least)) + var(--todo-sb-give-row, 0px));
+    }
+
+    /* The sidebar's text, at its density's sizes or the author's, in the author's colors where set:
+       an open title's, and the secondary text's, never the overdue ink's or a done title's. */
+    .todo-sb .todo-check {
+      --todo-ring-size: 1.2em;
+      inline-size: calc(var(--todo-lead) - var(--todo-sb-check-inset));
+      padding-inline-start: var(--todo-sb-check-inset);
+      font-size: var(--todo-sb-title-size);
+    }
+
+    .todo-sb .todo-title {
+      font-size: var(--todo-sb-title-size);
+      line-height: var(--todo-sb-title-leading);
+    }
+
+    .todo-sb .todo-row:not(.todo-completed) .todo-title {
+      color: var(--todo-sb-title-color, var(--primary-text-color));
+    }
+
+    .todo-sb .todo-meta,
+    .todo-sb .todo-line-status {
+      font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
+    }
+
+    .todo-sb .todo-meta {
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    .todo-sb .todo-meta > .todo-label {
+      --calendar-card-label-image-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-meta > .todo-label .label-image {
+      inline-size: var(--todo-sb-meta-mark);
+      block-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-meta > .todo-label .label-icon {
+      --mdc-icon-size: var(--todo-sb-meta-mark);
+    }
+
+    /* A change of room the to-dos made eases as their rows do (motion.ts › GLIDE_MS, GLIDE_EASING);
+       one a measurement made is drawn at once, as the fill's new rows are. */
+    .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
+    .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+    .todo-sb-ease .todo-rows > .todo-row,
+    .todo-sb-ease .todo-rows > .todo-row > .todo-body {
+      transition-property: min-block-size, margin-block-end, padding-block-end;
+      transition-duration: 280ms;
+      transition-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-sb-ease .todo-sb-scroll > .todo-sb-block,
+      .todo-sb-ease .todo-sb-scroll > .todo-sb-block > .todo-sb-head,
+      .todo-sb-ease .todo-rows > .todo-row,
+      .todo-sb-ease .todo-rows > .todo-row > .todo-body {
+        transition: none;
+      }
+    }
+
+    .todo-sb-placeholder {
+      opacity: 0.35;
+    }
+
+    .todo-sb-hidden {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 24px 12px;
+      color: var(--secondary-text-color);
+      text-align: center;
+    }
+
+    .todo-sb-hidden p {
+      margin: 0;
+    }
+
+    .todo-sb .todo-notice {
+      margin: 4px 12px;
+    }
+
+    /* ===== Calendar days (spec 4): rows, the overdue entry, "+N more", dense lines, marks ===== */
+
+    /* A to-do's row in a day: no event padding or tint; its check cell starts up to 12px before
+       an event's accent bar, in the gutter already there. Its ring sits on its title's first
+       line. */
+    td.todo-cell {
+      padding: 0;
+      background: none;
+      vertical-align: top;
+    }
+
+    .todo-cell > .todo-row {
+      --todo-row-overhang: 12px;
+      margin-inline-start: calc(-1 * var(--todo-row-overhang));
+    }
+
+    /* A List or Columns day's to-do row keeps an event row's rhythm (backlog item 493): as tall as
+       its content, with the event's padding above and below, its title in the event title's
+       weight, line height and color, its time drawn as the event's time line. Its ring stands
+       where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
+       least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
+       4px past an event's. The Day Panel's and the Day List's rows are List's rows
+       (.month-day-table), and take the same (backlog item 519). How far the row reaches before the
+       day's content, its overhang, is named, so its wash can start where the content does
+       (below). */
+    .day-table td.todo-cell > .todo-row,
+    .month-day-table td.todo-cell > .todo-row,
+    .column-events > .todo-cell > .todo-row {
+      --todo-row-overhang: 8px;
+      min-block-size: 24px;
+      margin-inline-start: calc(-1 * var(--todo-row-overhang));
+      border-radius: 9999px;
+      isolation: isolate;
+    }
+
+    /* Its hover and press wash the row where an event's would, from the day's content edge, where
+       an event's box and bar start, to the row's end, which keeps the pill's round cap (backlog
+       item 525). The overhang before that edge, the half of the ring before the bar or the day
+       line and the rest of its check target, stays unwashed, so the wash never crosses the line
+       into the date's gutter; the targets, the ring and the focus ring are the row's as before
+       (RV3 19). A layer under the row's content, so its text stays on top; the row isolates it.
+       Where :has() is unknown the details button washes alone, which starts past the edge. The
+       leading edge is square, as an event's wash is at its bar: the day line or the bar runs along
+       it. */
+    .day-table td.todo-cell > .todo-row::before,
+    .month-day-table td.todo-cell > .todo-row::before,
+    .column-events > .todo-cell > .todo-row::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset-block: 0;
+      inset-inline: max(0px, var(--todo-row-overhang)) 0;
+      border-start-end-radius: inherit;
+      border-end-end-radius: inherit;
+      pointer-events: none;
+    }
+
+    /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
+       would start before the edge: the row's hover, which is the button's, washes the layer
+       instead, everywhere. */
+    @media (hover: hover) {
+      .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:hover,
+      .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:hover {
+        background-color: transparent;
+      }
+
+      .day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .month-day-table td.todo-cell > .todo-row.todo-read-only:hover::before,
+      .column-events > .todo-cell > .todo-row.todo-read-only:hover::before {
+        background-color: var(--todo-row-wash-hover);
+      }
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only > .todo-body:active,
+    .column-events > .todo-cell > .todo-row.todo-read-only > .todo-body:active {
+      background-color: transparent;
+    }
+
+    .day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .month-day-table td.todo-cell > .todo-row.todo-read-only:active::before,
+    .column-events > .todo-cell > .todo-row.todo-read-only:active::before {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    @supports selector(:has(*)) {
+      @media (hover: hover) {
+        .day-table td.todo-cell > .todo-row:has(> .todo-body:hover),
+        .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover),
+        .column-events > .todo-cell > .todo-row:has(> .todo-body:hover) {
+          background-color: transparent;
+        }
+
+        .day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before,
+        .month-day-table td.todo-cell > .todo-row:has(> .todo-body:hover)::before,
+        .column-events > .todo-cell > .todo-row:has(> .todo-body:hover)::before {
+          background-color: var(--todo-row-wash-hover);
+        }
+      }
+
+      .day-table td.todo-cell > .todo-row:has(> .todo-body:active),
+      .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active),
+      .column-events > .todo-cell > .todo-row:has(> .todo-body:active) {
+        background-color: transparent;
+      }
+
+      .day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before,
+      .month-day-table td.todo-cell > .todo-row:has(> .todo-body:active)::before,
+      .column-events > .todo-cell > .todo-row:has(> .todo-body:active)::before {
+        background-color: var(--todo-row-wash-pressed);
+      }
+    }
+
+    /* Columns' body clips at the first day's start, where the 8px the check target takes would be
+       cut off with half its ring: opened by that much there, as the card opens its end for a
+       countdown's overhang, so nothing inside moves. */
+    .calendar-card-pro.column-view .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: -8px;
+      padding-inline-start: 8px;
+    }
+
+    /* The Day List's and the Day Panel's rows have no gutter before their axis, a ring's start
+       edge on their own (backlog item 553), and its check target and hover wash reach about 5px
+       past it in a 14px font; so the clip at their start, a narrow month's body and the panel's
+       rows, is opened by 8px, and nothing inside them moves. */
+    .calendar-card-pro.month-view .content-container:has(.month-day-table td.todo-cell),
+    .day-panel-rows:has(.month-day-table td.todo-cell) {
+      margin-inline-start: -8px;
+      padding-inline-start: 8px;
+    }
+
+    /* In the overlay the Day List's rows scroll, and the scroll box clips at its own start too. */
+    .month-day-list-rows.scrolls:has(td.todo-cell) {
+      margin-inline-start: -8px;
+      padding-inline-start: 8px;
+    }
+
+    .day-table td.todo-cell .todo-check,
+    .month-day-table td.todo-cell .todo-check,
+    .column-events > .todo-cell .todo-check {
+      --todo-ring-size: 1.15em;
+      inline-size: 26px;
+    }
+
+    .day-table td.todo-cell .todo-body,
+    .month-day-table td.todo-cell .todo-body,
+    .column-events > .todo-cell .todo-body {
+      align-items: flex-start;
+      min-block-size: 0;
+      padding-block: var(--calendar-card-event-spacing, 4px);
+    }
+
+    /* 0.2em above its first line, the room above an event's title, less the row's ink shift. */
+    .day-table td.todo-cell .todo-title,
+    .month-day-table td.todo-cell .todo-title,
+    .column-events > .todo-cell .todo-title {
+      margin-block-start: calc(-0.175em - var(--todo-ink-shift, 0em));
+      font-weight: var(--calendar-card-font-weight-event, 500);
+      line-height: 1.2;
+      color: var(--calendar-card-color-event, var(--primary-text-color));
+    }
+
+    /* An event with rows under its title moves 0.13em of the room above the title under its rows,
+       so its text sits on its bar by its ink (the card's --calendar-card-event-ink-shift). A to-do
+       whose time line ends its row does the same (backlog item 561), so between two boxes its text
+       sits as an event's sits in its box: with all of the title's room above it and none under its
+       time, it sat about 2px low, farther from the box above than from the box below. Its ring
+       stands higher than the title's capitals, so the shift is at most half the row's padding: a
+       row with none keeps the room above its ring it had. A title alone, or one a check-off's
+       status follows, keeps its room, its foot already holding as much below as above. The room
+       moves under the time line in the next rule. */
+    .day-table td.todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child),
+    .month-day-table td.todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child),
+    .column-events > .todo-cell:not(.todo-time-beside):has(.todo-text > .todo-meta:last-child) {
+      --todo-ink-shift: min(0.13em, var(--calendar-card-event-spacing, 4px) / 2);
+    }
+
+    /* And 0.15em of the title's size under the title's line where that line is the row's last
+       (backlog items 525 and 526): the ring, 1.15em on the title's 1.2em line, stands 0.05em short
+       of the line's foot, so the row's wash then holds as much above its content as below, and a
+       one-line to-do sits as far from the next as a timed one does. Beside the title, the time
+       leaves it a line of its own. */
+    .day-table td.todo-cell .todo-text::after,
+    .month-day-table td.todo-cell .todo-text::after,
+    .column-events > .todo-cell .todo-text::after {
+      content: '';
+      flex: none;
+      block-size: 0.15em;
+      font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    .day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-table td.todo-cell.todo-time-beside .todo-text::after,
+    .column-events > .todo-cell.todo-time-beside .todo-text::after {
+      flex-basis: 100%;
+      /* Less the 2px the lines of a time beside the title keep between them, which it is none. */
+      margin-block-start: -2px;
+    }
+
+    /* A time line under the title, the event's own time row, ends with the room it needs, unless a
+       check-off's status follows it: its foot is the room the ink shift took from above. */
+    .day-table td.todo-cell:not(.todo-time-beside) .todo-text:has(> .todo-meta:last-child)::after,
+    .month-day-table
+      td.todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after,
+    .column-events
+      > .todo-cell:not(.todo-time-beside)
+      .todo-text:has(> .todo-meta:last-child)::after {
+      block-size: var(--todo-ink-shift);
+    }
+
+    /* The Day List keeps its row to one line, where a line of its own cannot be had: the title's
+       foot gives the same room there instead (below). */
+    .month-day-list td.todo-cell.todo-time-beside .todo-text::after,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-text::after {
+      display: none;
+    }
+
+    .day-table td.todo-cell .todo-completed .todo-title,
+    .month-day-table td.todo-cell .todo-completed .todo-title,
+    .column-events > .todo-cell .todo-completed .todo-title {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
+       label, as an event's title does (the card's "Hanging indent for glyph labels"). A label of
+       words takes too much of a narrow row to hang from, as an event's does. */
+    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
+    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
+    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-icon) {
+      text-indent: calc(-1 * (1em + 4px));
+      padding-inline-start: calc(1em + 4px);
+    }
+
+    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
+    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
+    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-image) {
+      text-indent: calc(-1 * (var(--calendar-card-label-image-size, 1em) + 4px));
+      padding-inline-start: calc(var(--calendar-card-label-image-size, 1em) + 4px);
+    }
+
+    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
+    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
+    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-emoji) {
+      text-indent: calc(-1 * (1.25em + 4px));
+      padding-inline-start: calc(1.25em + 4px);
+    }
+
+    /* The time line is the event's own time row (calendar.ts › meta): .time around .time-actual
+       around the clock and the text, which the card's rules lay out as an event's, in its line
+       height whatever the page's, the clock set against the text by
+       event_icon_vertical_alignment and the text cut at time_max_lines (backlog item 520). This
+       box is the event's .time-location around it, the row its first and only child. */
+    .day-table td.todo-cell .todo-meta,
+    .month-day-table td.todo-cell .todo-meta,
+    .column-events > .todo-cell .todo-meta {
+      display: flex;
+      flex-direction: column;
+      margin-block-start: 3px;
+      overflow: visible;
+      white-space: normal;
+    }
+
+    .day-table td.todo-cell .todo-meta > .time,
+    .month-day-table td.todo-cell .todo-meta > .time,
+    .column-events > .todo-cell .todo-meta > .time {
+      margin-top: 0;
+    }
+
+    /* An overdue to-do's time line (backlog item 553): the overdue mark where an event's clock is,
+       or before the time where it is beside the title, at the clock's size, and the time in the
+       overdue ink; the word is the row's name's and description's (calendar.ts, meta). */
+    .todo-cell .todo-row.todo-overdue .todo-meta,
+    .todo-cell .todo-row.todo-overdue .todo-meta .time {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-cell .todo-overdue-glyph {
+      flex: none;
+      inline-size: 1.15em;
+      block-size: 1.15em;
+      margin-inline-end: 0.25em;
+      vertical-align: -0.2em;
+      fill: currentColor;
+    }
+
+    .todo-cell .todo-meta .time .todo-overdue-glyph {
+      inline-size: var(--calendar-card-icon-size-time, 14px);
+      block-size: var(--calendar-card-icon-size-time, 14px);
+      margin-inline-end: 4px;
+      vertical-align: top;
+    }
+
+    /* Beside the title, the time's text gives the line its baseline, which the title's meets: the
+       mark has none, so as the first box it would lend its bottom edge and raise the time 3px. */
+    .todo-cell.todo-time-beside .todo-meta .time-actual > span {
+      align-self: baseline;
+    }
+
+    .todo-cell.todo-time-beside .todo-meta .time-actual > .todo-overdue-glyph {
+      align-self: center;
+    }
+
+    /* The overdue mark alone, with no time to show (backlog item 569; calendar.ts › markOnly), is
+       laid out as a time beside the title wherever the time is: with no text its line had no
+       baseline, so beside the title the mark fell by its own height below the title's line, and
+       under it took a line of its own, either way a row twice as tall as it needs. A zero-width
+       space gives its empty time text the time font's baseline, on which the mark centers as it
+       does before a time, and the title takes all the row leaves it, so the mark stays at the end
+       of its first line and a long title wraps beside it rather than pushing the mark under it. */
+    .todo-cell.todo-mark-only .todo-meta .time-actual > span::before {
+      content: '\\200B';
+    }
+
+    .day-table td.todo-cell.todo-mark-only .todo-title,
+    .month-day-table td.todo-cell.todo-mark-only .todo-title,
+    .column-events > .todo-cell.todo-mark-only .todo-title {
+      flex: 1 1 0%;
+    }
+
+    /* A check-off's status, which a title with no room of its own would leave all of the line,
+       takes a line of its own under the title and the mark, as it follows a time line under the
+       title. The Day List keeps its row to one line (below), and its status beside the title. */
+    .day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .day-panel-rows .month-day-table td.todo-cell.todo-mark-only .todo-text > .todo-line-status,
+    .column-events > .todo-cell.todo-mark-only .todo-text > .todo-line-status {
+      flex-basis: 100%;
+    }
+
+    /* time_position: title: the time without its clock at the end of the title's line, or of a
+       line of its own where the title leaves it no room, as an event's: a line of the title's
+       height below it, which the 2px row gap makes of the time's shorter line. */
+    .day-table td.todo-cell.todo-time-beside .todo-text,
+    .month-day-table td.todo-cell.todo-time-beside .todo-text,
+    .column-events > .todo-cell.todo-time-beside .todo-text {
+      flex: 1 1 auto;
+      flex-flow: row wrap;
+      align-items: baseline;
+      gap: 2px 12px;
+    }
+
+    .day-table td.todo-cell.todo-time-beside .todo-meta,
+    .month-day-table td.todo-cell.todo-time-beside .todo-meta,
+    .column-events > .todo-cell.todo-time-beside .todo-meta {
+      margin-block-start: 0;
+      margin-inline-start: auto;
+    }
+
+    /* A narrow month's Day List keeps each row to one line (MonthDay.monthRowsConfig): the time
+       stays at the end of the title's line and the title gives way, cut at its one line, as an
+       event's is there. Its staged copy, which the list's fit measures, the same. */
+    .month-day-list td.todo-cell.todo-time-beside .todo-text,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-text {
+      flex-wrap: nowrap;
+    }
+
+    .month-day-list td.todo-cell.todo-time-beside .todo-title,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-title {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      /* The room under the title's line (backlog item 525), 0.15em off the clamp's -0.2em. */
+      margin-block-end: -0.05em;
+    }
+
+    .month-day-list td.todo-cell.todo-time-beside .todo-meta,
+    .month-day-list-probe td.todo-cell.todo-time-beside .todo-meta {
+      flex: none;
+    }
+
+    /* The card's rules for an event's time beside its title (.time-beside-title): as wide as its
+       text, set against the end, ending 12px short of the row, the body's 8px end padding
+       included. */
+    .day-table td.todo-cell.todo-time-beside .todo-meta > .time,
+    .month-day-table td.todo-cell.todo-time-beside .todo-meta > .time,
+    .column-events > .todo-cell.todo-time-beside .todo-meta > .time {
+      width: auto;
+      margin-inline-end: 4px;
+      padding-inline-start: 0;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      align-items: baseline;
+      column-gap: 0;
+      text-align: end;
+    }
+
+    .day-table td.todo-cell.todo-time-beside .todo-meta > .time > .time-actual,
+    .month-day-table td.todo-cell.todo-time-beside .todo-meta > .time > .time-actual,
+    .column-events > .todo-cell.todo-time-beside .todo-meta > .time > .time-actual {
+      margin-inline-start: 0;
+      justify-content: flex-end;
+    }
+
+    /* Cut at title_max_lines as an event's title is, which the narrow month's Day List writes as
+       one line; with room inside the cut for marks above and below the line, as an event title
+       keeps (the card's "Marks above and below the line"). */
+    .todo-cell .todo-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--calendar-card-title-max-lines, none);
+      overflow: hidden;
+      padding-block: 0.375em 0.2em;
+      margin-block: -0.375em -0.2em;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    /* A Columns row narrower than 140px is one target, which opens the details (spec 4.1). */
+    .column-events > .todo-cell {
+      container: todo-cell / inline-size;
+    }
+
+    @container todo-cell (width < 140px) {
+      .todo-cell .todo-check {
+        display: none;
+      }
+      .todo-cell .todo-body::before {
+        --todo-ring-size: 0.85em;
+        content: '';
+        flex: none;
+        box-sizing: border-box;
+        inline-size: var(--todo-ring-size);
+        block-size: var(--todo-ring-size);
+        margin-inline: 8px 6px;
+        font-size: var(--calendar-card-font-size-event, inherit);
+        border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
+        border-radius: 50%;
+      }
+      .todo-cell .todo-completed .todo-body::before {
+        border: none;
+        background: var(--calendar-card-todo-ring, var(--primary-color));
+        --todo-narrow-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='4'/%3E%3Cpath d='M7 12l3.5 3.5L17 9' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+        -webkit-mask: var(--todo-narrow-check) center / contain no-repeat;
+        mask: var(--todo-narrow-check) center / contain no-repeat;
+      }
+    }
+
+    /* Today's overdue entry, "⊙ N" in a small pill on a 12% warning tint, in overdue ink, its words
+       out of sight and in its name: on today's date in List and Columns (backlog item 493), under
+       the date in List's date column, beside the day number in Columns as in Grid, or under the
+       date when the badge won't fit; beside the day's title in the Day Panel and the Day List
+       (backlog item 553). */
+    .todo-entry {
+      position: relative;
+      z-index: 2;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      inline-size: max-content;
+      min-block-size: 24px;
+      margin: 0;
+      padding-block: 0;
+      padding-inline: 6px;
+      border: 0;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      text-align: start;
+    }
+
+    button.todo-entry {
+      cursor: pointer;
+    }
+
+    .todo-entry-glyph {
+      flex: none;
+      inline-size: 1.2em;
+      block-size: 1.2em;
+      fill: currentColor;
+    }
+
+    .todo-entry .todo-entry-glyph {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
+    .todo-entry-words {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* In the Day Panel's head, between its title and its close button. */
+    .day-panel-head > .todo-entry {
+      flex: none;
+    }
+
+    /* The Day Panel's way back from Overdue's peek to the day under it (backlog item 602), drawn
+       only once a day's entry turns that page, so here rather than in the panel's own stylesheet:
+       a quiet link in the accent's ink above the page's head, as the event popover's own links
+       are, with the panel's buttons' washes. */
+    .day-panel-back {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-block: -4px -2px;
+      margin-inline: -6px 0;
+      padding-block: 4px;
+      padding-inline: 2px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent-ink);
+      cursor: pointer;
+    }
+    .day-panel-back svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+    .day-panel-back svg:dir(rtl) {
+      transform: scaleX(-1);
+    }
+    @media (hover: hover) {
+      .day-panel-back:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .day-panel-back:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+
+    .date-column > .todo-entry-date {
+      margin-block: 4px 0;
+      margin-inline: auto;
+    }
+
+    /* A Columns day's overdue entry stands beside its day number, as Grid's does. The card
+       writes the entry's offset from its day's start as --calendar-card-todo-entry-inline, and
+       how far the entry's bottom stands above its date's as
+       --calendar-card-todo-entry-rise, and the place it took as data-todo-place (column-entry.ts).
+       Its bottom is --todo-entry-drop above the header's: the padding below its date plus the
+       rise. Until measured or where the slot is too small, the entry stands under the date in room
+       the header keeps for it. The slot is the card's to read: no query here could, and a container
+       query would make the day column a container, whose layout containment ends a subgrid in
+       Chromium, so today's lanes took rows of their own and fell out of line with every other
+       day's (backlog item 508). */
+    .day-column > .todo-entry-date {
+      --todo-entry-pad: var(--calendar-card-column-header-gap, 8px);
+      --todo-entry-drop: calc(var(--todo-entry-pad) + var(--calendar-card-todo-entry-rise, 0px));
+      box-sizing: border-box;
+      align-self: flex-start;
+      block-size: 24px;
+      min-inline-size: 24px;
+      justify-content: center;
+      margin-block: calc(-24px - var(--todo-entry-drop)) var(--todo-entry-drop);
+      margin-inline: var(--calendar-card-todo-entry-inline, 0px) 0;
+      padding-inline: 3px;
+    }
+
+    .day-column:has(> .todo-entry-date:not([data-todo-place='date'])) > .column-day-header {
+      padding-block-end: calc(var(--calendar-card-column-header-gap, 8px) + 28px);
+    }
+
+    /* Keep the date's weather in its own track without reserving space for the overdue entry. */
+    .day-column:has(> .todo-entry-date) .column-date-content > .weather,
+    .grid-head:has(> .todo-grid-mark) > .grid-day-header.today .column-date-content > .weather {
+      max-inline-size: 100%;
+    }
+
+    /* A pinned header stays where it is as the events scroll under it, so the entry does too, on
+       its date's line (head-pin.ts writes the header's height on the events area). */
+    .column-grid[data-pinned] > .day-column > .todo-entry-date {
+      position: sticky;
+      top: calc(var(--calendar-card-pinned-head-height, 0px) - 24px - var(--todo-entry-drop));
+    }
+
+    /* With lanes the whole band stays, and the headers under the week numbers (Columns' band, in
+       the card's stylesheet): the entry stays on its date's line too, which ends a pixel above the
+       band's foot, over the band as over its header, and under the corner the days scroll past. */
+    .column-grid.with-lanes[data-pinned] > .day-column > .todo-entry-date {
+      top: calc(var(--calendar-card-pinned-head-height, 0px) - 1px - 24px - var(--todo-entry-drop));
+      z-index: 5;
+    }
+
+    /* A pinned header's ground covers the 8px a to-do's check target takes before its column, or
+       the rings of the rows scrolled under it would show beside it. */
+    .column-grid[data-pinned] > .day-column > .column-day-header::before {
+      inset-inline-start: -8px;
+    }
+
+    /* A laned Columns grid lays each day out on its rows: the entry shares the header's. */
+    .column-grid.with-lanes > .day-column:has(> .todo-entry-date) > .column-day-header,
+    .column-grid.with-lanes > .day-column > .todo-entry-date {
+      grid-area: 1 / 1;
+    }
+
+    /* A laned header keeps the lane band's padding below its date, where an unlaned one keeps
+       the header gap, and as a grid item the entry stands at its own offset from its day's start,
+       at the bottom of the row, as far above it as that padding and the rise. Under the date, its
+       header keeps room for it. */
+    .column-grid.with-lanes > .day-column > .todo-entry-date {
+      --todo-entry-pad: calc(var(--calendar-card-lane-band-pad-bottom) + 1px);
+      justify-self: start;
+      align-self: end;
+      margin-block: 0 var(--todo-entry-drop);
+    }
+
+    .column-grid.with-lanes
+      > .day-column:has(> .todo-entry-date:not([data-todo-place='date']))
+      > .column-day-header {
+      padding-block-end: calc(var(--calendar-card-lane-band-pad-bottom) + 1px + 28px);
+    }
+
+    /* ===== The day line (backlog item 493) =====
+
+       A neutral line through a List or Columns day's items on a card drawing it (the card's
+       day-line class, config/day-line.ts): on the events' accent bars' axis, at their width,
+       drawn as segments so it never paints over a bar and meets each to-do's ring at its edge,
+       above it and below (backlog item 553), stepping back 5px on keyboard focus, clear of the
+       focus ring's 2px outline 2px out, with that end round, and with nothing painted behind a
+       ring, so a transparent card or a tint shows through it. It
+       runs from the day's first item to its last, the overdue count on the date aside, across the
+       gaps between items, and breaks between days. Decorative: generated
+       content with no text, which ignores the pointer and which assistive technology never
+       reads.
+
+       Each item draws the segment above it, over the gap before it where there is one: an
+       event's ::before spans the gap alone, since its bar takes its own height; a to-do's spans
+       the gap and its row down to its ring, and its ::after from its ring to its row's end,
+       unless it is the day's last item. The ring stands on the bar's axis, at the bar's inset
+       (4px inside a tinted event, 0 untinted) plus half its width, in its 26px check target.
+
+       The segments end at the ring's own box (backlog item 521): the ring is their anchor, so they
+       meet it the same above and below whatever the font, since the ring stands on its title's
+       baseline (Rings Beside Words) and where that falls depends on the font's metrics. A Columns
+       row too narrow for its check draws its ring before its title, and that ring is the anchor
+       there. Where anchors are not supported, they end where a check's ring's box is in the event's
+       font, its top the event's padding plus 0.225em, less the row's ink shift, its size 1.15em:
+       within half a pixel of a check's ring, and 0.15em short of the narrow ring, which is 0.85em.
+
+       A ring in the Day Panel stands on 2px of the glass's backing (backlog item 513), painted
+       with it, so the segment above it is lifted over the row there, as the one below already is
+       by coming after it. Elsewhere it stays under the row, beneath the lanes' pinned dates.
+
+       Its color is 20% of the text color (backlog item 538), about 1.5:1 against the card in
+       light mode and 1.7:1 in dark: a guide that stays behind the bars, the rings and the text.
+       Without color-mix() it is a gray at a third, its share of the 50% the gray stood at when
+       the line was 30% of the text. */
+    .day-line {
+      --day-line-color: var(
+        --calendar-card-day-line-color,
+        color-mix(in srgb, var(--primary-text-color) 20%, transparent)
+      );
+      --day-line-ring-gap: 0px;
+    }
+
+    /* Where anchors are not supported, a ring's box in its row, raised with its text by the row's
+       ink shift (Calendar days, above). */
+    .day-line .todo-cell {
+      --day-line-ring-top: calc(
+        var(--calendar-card-event-spacing, 4px) + 0.225em - var(--todo-ink-shift, 0em)
+      );
+      --day-line-ring-end: calc(
+        var(--calendar-card-event-spacing, 4px) + 1.375em - var(--todo-ink-shift, 0em)
+      );
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-line {
+        --day-line-color: var(--calendar-card-day-line-color, rgba(128, 128, 128, 0.33));
+      }
+    }
+
+    /* Only where events stand apart: a gap row in List, a row gap in Columns. */
+    .day-line .day-table.with-event-gap,
+    .day-line .month-day-table.with-event-gap,
+    .day-line .column-events.with-event-gap {
+      --day-line-gap: var(--calendar-card-event-gap, 0px);
+    }
+
+    .day-line .column-events > .todo-cell {
+      position: relative;
+    }
+
+    .day-line .day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .month-day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .column-events > .event:not(.event-first)::before,
+    .day-line .day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .month-day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .column-events > .todo-cell-todo:not(.event-first)::before,
+    .day-line .day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .month-day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .column-events > .todo-cell-todo:not(.todo-item-last)::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: var(--calendar-card-event-accent-bar-inset, 0px);
+      inline-size: 0;
+      border-inline-start: var(--calendar-card-line-width-vertical) solid var(--day-line-color);
+      font-size: var(--calendar-card-font-size-event, inherit);
+      pointer-events: none;
+    }
+
+    .day-line .day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .month-day-table td.event:not(.todo-cell):not(.event-first)::before,
+    .day-line .column-events > .event:not(.event-first)::before {
+      inset-block-start: calc(-1 * var(--day-line-gap, 0px));
+      block-size: var(--day-line-gap, 0px);
+    }
+
+    /* Each to-do cell holds one ring, the only anchor of that name its segments can see. */
+    .day-line .day-table td.todo-cell .todo-ring,
+    .day-line .month-day-table td.todo-cell .todo-ring,
+    .day-line .column-events > .todo-cell .todo-ring {
+      anchor-name: --todo-day-ring;
+    }
+
+    .day-line .day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .month-day-table td.todo-cell-todo:not(.event-first)::before,
+    .day-line .column-events > .todo-cell-todo:not(.event-first)::before {
+      position-anchor: --todo-day-ring;
+      inset-block: calc(-1 * var(--day-line-gap, 0px))
+        calc(100% - var(--day-line-ring-top) + var(--day-line-ring-gap));
+      inset-block-end: calc(
+        anchor(top, calc(100% - var(--day-line-ring-top))) + var(--day-line-ring-gap)
+      );
+    }
+
+    .day-line .day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .month-day-table td.todo-cell-todo:not(.todo-item-last)::after,
+    .day-line .column-events > .todo-cell-todo:not(.todo-item-last)::after {
+      position-anchor: --todo-day-ring;
+      inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap)) 0;
+      inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
+    }
+
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible) {
+      --day-line-ring-gap: 5px;
+    }
+
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible)::before {
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    .day-line .todo-cell-todo:has(.todo-ring:focus-visible)::after {
+      border-start-start-radius: 999px;
+      border-start-end-radius: 999px;
+    }
+
+    /* A focused ring close under its row's top leaves its segment above no length, so the one
+       above it, the row before's, ends round in its place. */
+    .day-line
+      .day-table
+      tr:has(+ tr > td.todo-cell-todo .todo-ring:focus-visible)
+      > td.todo-cell-todo::after,
+    .day-line
+      .month-day-table
+      tr:has(+ tr > td.todo-cell-todo .todo-ring:focus-visible)
+      > td.todo-cell-todo::after,
+    .day-line
+      .column-events
+      > .todo-cell-todo:has(+ .todo-cell-todo .todo-ring:focus-visible)::after {
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    .day-line .month-day-table td.todo-cell-todo::before {
+      z-index: 1;
+    }
+
+    /* ===== The day line's stem form (backlog items 539, 553) =====
+
+       Under day-stems beside day-line, which the card adds in List and Columns while the layout's
+       event_background_opacity is above 0, an event being a box with its bar inset in it, and on
+       the Day Panel's and the Day List's rows always, one day's rows needing no line to say which
+       day they are (config/day-line.ts). The line keeps out of the events and the gaps between
+       them, and each to-do's ring carries it as a stem, as a box carries its bar.
+
+       - Above a ring, a segment only where a to-do comes before it, joining the two rings into one
+         line across the gap between them where there is one. After an event, or first in its day,
+         a ring stands on the axis alone.
+       - Below a ring, the line runs on into the next to-do's where one follows. Otherwise it is a
+         stem with a round end that ends at the same place in its own row whatever follows it and
+         whatever event_gap says, so it never reaches into a gap the events keep: 4px above the
+         row's end, the bar's inset, as a bar ends in its box, beside the row's last line whether
+         that holds its time or the end of a title that wraps (backlog item 561). A title of one
+         line with no time under it reaches about 0.2em below its ring, whatever the padding, so
+         where the text ends within half an em of the ring there is no stem and the ring stands
+         bare: its end is then pushed past the ring, which leaves it no length. Where anchors
+         are not supported, the row's height stands in for the text's: under 1.875em of text,
+         between one line's 1.55em and two lines' 2.75em, is one line.
+
+       Every segment keeps the line's color, width and axis, and forced colors still hide them all
+       (the rules there reach these pseudo-elements by their base selectors). */
+    .day-line.day-stems .day-table td.event:not(.todo-cell)::before,
+    .day-line.day-stems .month-day-table td.event:not(.todo-cell)::before,
+    .day-line.day-stems .column-events > .event::before,
+    .day-line.day-stems .day-table td.todo-cell-todo::before,
+    .day-line.day-stems .month-day-table td.todo-cell-todo::before,
+    .day-line.day-stems .column-events > .todo-cell-todo::before {
+      content: none;
+    }
+
+    .day-line.day-stems .day-table tr:has(> td.todo-cell-todo) + tr > td.todo-cell-todo::before,
+    .day-line.day-stems
+      .day-table
+      tr:has(> td.todo-cell-todo)
+      + .event-gap-row
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.day-stems
+      .month-day-table
+      tr:has(> td.todo-cell-todo)
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.day-stems
+      .month-day-table
+      tr:has(> td.todo-cell-todo)
+      + .event-gap-row
+      + tr
+      > td.todo-cell-todo::before,
+    .day-line.day-stems .column-events > .todo-cell-todo + .todo-cell-todo::before {
+      content: '';
+    }
+
+    .day-line.day-stems .day-table td.todo-cell-todo::after,
+    .day-line.day-stems .month-day-table td.todo-cell-todo::after,
+    .day-line.day-stems .column-events > .todo-cell-todo::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: var(--calendar-card-event-accent-bar-inset, 0px);
+      inline-size: 0;
+      border-inline-start: var(--calendar-card-line-width-vertical) solid var(--day-line-color);
+      font-size: var(--calendar-card-font-size-event, inherit);
+      pointer-events: none;
+      position-anchor: --todo-day-ring;
+      inset-block: calc(var(--day-line-ring-end) + var(--day-line-ring-gap))
+        max(
+          var(--calendar-card-event-accent-bar-inset, 4px),
+          (1.875em + 2 * var(--calendar-card-event-spacing, 4px) - 100%) * 1000
+        );
+      inset-block-start: calc(anchor(bottom, var(--day-line-ring-end)) + var(--day-line-ring-gap));
+      inset-block-end: max(
+        var(--calendar-card-event-accent-bar-inset, 4px),
+        (anchor(--todo-day-text bottom) + 0.5em - anchor(--todo-day-ring bottom)) * 1000
+      );
+      border-end-start-radius: 999px;
+      border-end-end-radius: 999px;
+    }
+
+    /* Each to-do cell holds one text, by which a stem tells a title of one line from more. */
+    .day-line.day-stems .day-table td.todo-cell .todo-text,
+    .day-line.day-stems .month-day-table td.todo-cell .todo-text,
+    .day-line.day-stems .column-events > .todo-cell .todo-text {
+      anchor-name: --todo-day-text;
+    }
+
+    /* A time line under the title always gets its stem, however large the title above it. */
+    .day-line.day-stems
+      .day-table
+      td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
+    .day-line.day-stems
+      .month-day-table
+      td.todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after,
+    .day-line.day-stems
+      .column-events
+      > .todo-cell-todo:where(:not(.todo-time-beside):has(.todo-meta))::after {
+      inset-block-end: var(--calendar-card-event-accent-bar-inset, 4px);
+    }
+
+    .day-line.day-stems .day-table tr:has(+ tr > td.todo-cell-todo) > td.todo-cell-todo::after,
+    .day-line.day-stems
+      .day-table
+      tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.day-stems
+      .month-day-table
+      tr:has(+ tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.day-stems
+      .month-day-table
+      tr:has(+ .event-gap-row + tr > td.todo-cell-todo)
+      > td.todo-cell-todo::after,
+    .day-line.day-stems .column-events > .todo-cell-todo:has(+ .todo-cell-todo)::after {
+      inset-block-end: 0;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    /* The ring on the line: its check target centered on the bar's axis. The Day Panel's and the
+       Day List's rows have an axis of their own, with or without the line (below). */
+    .day-line .day-table td.todo-cell > .todo-row,
+    .day-line .column-events > .todo-cell > .todo-row {
+      --todo-row-overhang: calc(
+        13px - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+            --calendar-card-line-width-vertical
+          ) /
+          2
+      );
+    }
+
+    /* Keep event text on the ring's title rail when a tint insets both rings and bars. Moving
+       the to-do text back instead would run a larger ring into it. */
+    .day-line .day-table td.event:not(.todo-cell),
+    .day-line .column-events > .event {
+      padding-inline-start: calc(
+        12px + var(--calendar-card-line-width-vertical) +
+          var(--calendar-card-event-accent-bar-inset, 0px)
+      );
+    }
+
+    /* A Columns row too narrow for its check draws its ring before its title: there, the same
+       ring's center, in the event's font. */
+    @container todo-cell (width < 140px) {
+      .day-line .todo-cell .todo-body::before {
+        margin-inline-start: calc(13px - 0.425em);
+        anchor-name: --todo-day-ring;
+      }
+    }
+
+    /* A ring centered on the bar takes half its width before the column's start, its focus ring
+       4px more: Columns' body opens by that much there, so nothing inside moves. The :has() form
+       outranks the 8px opening a day of to-dos gets without the line, which it replaces. */
+    .calendar-card-pro.day-line.column-view .content-container,
+    .calendar-card-pro.day-line.column-view .content-container:has(.column-events > .todo-cell) {
+      margin-inline-start: -12px;
+      padding-inline-start: 12px;
+    }
+
+    /* In lanes a ring stands in that place too, and the line before a lane, or before a day of
+       Columns' lanes, is as far from the bar as the events keep from it: the ring would reach into
+       it, or within a pixel of it. The line stands in the middle of the gap, and the padding keeps
+       an event max((gap - rule) / 2, 8px - (rule - 1px) / 2) from it on either side, the padding
+       counting a line as 1px wide. So a lane's start moves only by what the ring needs beyond that
+       to keep 1.5px from the line: nothing at the default event size in a tinted event, whose bar
+       stands 4px in, or without the day line, and a little over half a pixel in an untinted one. A
+       wider line (the rail before the first lane is 1px where the rule between lanes is none), a
+       larger event font and a larger linked calendar's text_scale (the largest the
+       card draws a to-do at, --todo-day-ring-scale) take their share; Columns' line is the widest
+       of its rules (--todo-day-rule-width). The ring and its title stand left of the events' box,
+       as far as the box's gap leaves them, and a title still starts where an event's does, since
+       both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
+       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog items
+       619 and 699). The card reads it in the ledger (--calendar-card-lane-start-room), and the
+       fits count the same room (ViewConfig.laneStartRoomPx). */
+    .todo-days .lane-matrix {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
+            1.5px - max(
+              (
+                  var(--calendar-card-lane-gap) - max(
+                      1px,
+                      var(--calendar-card-lane-separator-width, 1px)
+                    )
+                ) /
+                2,
+              8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+            )
+        )
+      );
+    }
+
+    .todo-days.day-line .lane-matrix {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) *
+            var(--todo-day-ring-scale, 1) - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+              --calendar-card-line-width-vertical
+            ) /
+            2 +
+            1.5px - max(
+              (
+                  var(--calendar-card-lane-gap) - max(
+                      1px,
+                      var(--calendar-card-lane-separator-width, 1px)
+                    )
+                ) /
+                2,
+              8px - (max(1px, var(--calendar-card-lane-separator-width, 1px)) - 1px) / 2
+            )
+        )
+      );
+    }
+
+    .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
+            1.5px - max(
+              (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+              8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+            )
+        )
+      );
+    }
+
+    .todo-days.day-line .column-grid.with-lanes {
+      --calendar-card-lane-start-room: max(
+        0px,
+        calc(
+          0.575 * var(--todo-day-event-size, 14px) *
+            var(--todo-day-ring-scale, 1) - var(--calendar-card-event-accent-bar-inset, 0px) - var(
+              --calendar-card-line-width-vertical
+            ) /
+            2 +
+            1.5px - max(
+              (var(--calendar-card-column-gap) - var(--todo-day-rule-width, 1px)) / 2,
+              8px - (var(--todo-day-rule-width, 1px) - 1px) / 2
+            )
+        )
+      );
+    }
+
+    /* The today indicator, where its position is unwritten, within the date (day-line.ts): a box
+       over the cell's width and the date's height, which its percentages read. */
+    .day-line .day-anchor {
+      position: relative;
+      margin-inline: calc(-1 * var(--day-anchor-start, 8px)) calc(-1 * var(--day-anchor-end, 12px));
+      padding-inline: var(--day-anchor-start, 8px) var(--day-anchor-end, 12px);
+    }
+
+    .day-line .lane-matrix > .lane-day > .date-column {
+      --day-anchor-end: calc(12px - var(--calendar-card-lane-gap));
+    }
+
+    /* A date that is the day's button, inside its heading: the cell takes the pointer and the
+       hover wash the card gives a date cell holding its button directly (DAYS THAT ADD AN EVENT). */
+    .day-line .date-column:has(> .day-heading > .day-add-button),
+    .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      cursor: pointer;
+    }
+
+    @media (hover: hover) {
+      .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+      .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+        --calendar-card-day-add-wash: color-mix(
+          in srgb,
+          var(--ha-ripple-hover-color) 8%,
+          transparent
+        );
+        background-color: var(--calendar-card-day-add-wash);
+      }
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .day-line .date-column:has(> .day-heading > .day-add-button):hover,
+        .day-line .date-column:has(> .day-anchor > .day-heading > .day-add-button):hover {
+          --calendar-card-day-add-wash: rgba(128, 128, 128, 0.08);
+          background-color: rgba(128, 128, 128, 0.08);
+        }
+      }
+    }
+
+    /* A pressed day's date takes the card's pressed wash, as it does without the day line. The
+       hover rule above outranks the card's pressed one (DAYS THAT ADD AN EVENT), which left a
+       mouse's press at the hover's strength, so the day line restates it. A lane's date needs
+       nothing: its press is an image laid over the hover. */
+    .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+    .day-line
+      .day-table[data-add-pressed]
+      td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+      --calendar-card-day-add-wash: color-mix(
+        in srgb,
+        var(--ha-ripple-pressed-color) 16%,
+        transparent
+      );
+      background-color: var(--calendar-card-day-add-wash);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-line .day-table[data-add-pressed] td.date-column:has(> .day-heading > .day-add-button),
+      .day-line
+        .day-table[data-add-pressed]
+        td.date-column:has(> .day-anchor > .day-heading > .day-add-button) {
+        --calendar-card-day-add-wash: rgba(128, 128, 128, 0.16);
+        background-color: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    /* A to-do's row between events ends their run, as the day's edge does: a tinted
+       event beside it rounds that side's corners, its bar kept clear of the curve. Untinted, the
+       bar stays flush with the row, as a joined day's bars are. */
+    .event-run-start {
+      border-start-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-start-end-radius: var(--calendar-card-event-border-radius);
+    }
+
+    .event-run-end {
+      border-end-start-radius: var(--calendar-card-event-accent-side-radius, 0px);
+      border-end-end-radius: var(--calendar-card-event-border-radius);
+    }
+
+    .event-run-start > .event-accent-bar {
+      inset-block-start: max(
+        var(--calendar-card-event-accent-bar-inset, 0px),
+        calc(var(--calendar-card-event-accent-side-radius, 0px) - 4px)
+      );
+    }
+
+    .event-run-end > .event-accent-bar {
+      inset-block-end: max(
+        var(--calendar-card-event-accent-bar-inset, 0px),
+        calc(var(--calendar-card-event-accent-side-radius, 0px) - 4px)
+      );
+    }
+
+    /* ===== The Day Panel's and the Day List's rows (backlog item 553) =====
+
+       One axis down the rows while the card's lists put to-dos on its days (the card's day-axis
+       class, config/day-line.ts), on every day alike, whatever it holds, and whether the card
+       draws the day line or not: each to-do's ring centered
+       on it, its start edge on the rows' start edge, where the day's title starts; each event's
+       accent bar centered on it too, in its box where events are tinted; and every title, an
+       event's, a to-do's and "+N more"'s, 13px past it, half a check target. The line, where the
+       card draws it, is only the to-dos' stems (day-stems): nothing runs between events, or from an
+       event to a to-do, so each bar keeps its own calendar's color. The staged copy the Day List is
+       fitted from takes the same rules, so the rows it measures are the rows it draws.
+
+       The axis is half a ring, which is 1.15em in the event font (.todo-check). The boxes that stand
+       on it are in the rows' own font, an event's cell and bar and a to-do's row, where a font size
+       is no length: a percentage there is of a width and a keyword nothing. So the card writes the
+       event font size on the rows as a length in their font (--todo-day-event-size,
+       DayLine.eventSizeLength), and a stem, in the event font as the ring is, takes half its own
+       em. "+N more" is in the time font, where an event size in em or % is a pixel or two off the
+       titles' rail; in px it is exact. */
+    .day-axis {
+      --todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px));
+    }
+
+    .day-axis .month-day-table td.event:not(.todo-cell) {
+      padding-inline-start: calc(var(--todo-day-axis) + 13px);
+    }
+
+    .day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar {
+      inset-inline-start: calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2);
+    }
+
+    .day-axis .month-day-table td.todo-cell > .todo-row {
+      --todo-row-overhang: calc(13px - var(--todo-day-axis));
+    }
+
+    /* A to-do of one line stands as tall as an event of one line, so the rows keep one pitch
+       however the day mixes them. */
+    .day-axis .month-day-table td.todo-cell-todo > .todo-row {
+      min-block-size: calc(
+        2 * var(--calendar-card-event-spacing, 4px) + 1.6 * var(--todo-day-event-size, 14px)
+      );
+    }
+
+    .day-axis.day-line .month-day-table td.todo-cell-todo::before,
+    .day-axis.day-line .month-day-table td.todo-cell-todo::after {
+      inset-inline-start: calc(0.575em - var(--calendar-card-line-width-vertical) / 2);
+    }
+
+    .day-axis .month-day-list-more {
+      padding-inline-start: calc(var(--todo-day-axis) + 13px);
+    }
+
+    /* A wide month's to-do line: the event line's own box, a ring where its bar would be. Its gap
+       is a fixed 4px, as an event line's spacings are, so what follows it can take it back to the
+       pixel in whatever font it is set in (backlog items 679, 680). */
+    .todo-line {
+      --todo-line-gap: 4px;
+      gap: var(--todo-line-gap);
+      padding-inline-start: 2px;
+      cursor: pointer;
+    }
+
+    /* A list's label in a line's label run, set as an event's calendar label is (backlog item
+       679): its parts are the run's own, each with the 4px every kind of label holds at its end,
+       and the line's gap after it is taken back. Its own box took the run's 4px on top of its
+       picture's, and the gap then added a third, the title 8px further from it than an event's. */
+    .month-line-label > .todo-label {
+      display: contents;
+    }
+
+    .todo-line > .month-line-label {
+      margin-inline-end: calc(-1 * var(--todo-line-gap));
+    }
+
+    /* The time stands as far from the title as an event's does, its 4px, the line's gap taken
+       back as the label's is (backlog item 680). It keeps the times' own size and box, so a rule
+       sizing an event's time sizes a to-do's alike. */
+    .todo-line > .month-line-time {
+      margin-inline-start: calc(4px - var(--todo-line-gap));
+    }
+
+    .todo-line-ring {
+      --todo-ring-size: 0.85em;
+      display: grid;
+      place-items: center;
+      flex: none;
+      box-sizing: border-box;
+      inline-size: var(--todo-ring-size);
+      block-size: var(--todo-ring-size);
+      border: 1.5px solid var(--calendar-card-todo-ring, var(--secondary-text-color));
+      border-radius: 50%;
+    }
+
+    /* Laid over the ring rather than in it, as a view's check is: an in-flow check would give the
+       ring its baseline, and a checked ring would drop 0.17em below its title. A hovered one draws
+       no check, only the disc every checkbox draws (backlog item 731). */
+    .todo-line-ring.done::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      inline-size: 0.52em;
+      block-size: 0.52em;
+      clip-path: var(--todo-check-shape);
+      background: var(--calendar-card-todo-ring, var(--secondary-text-color));
+    }
+
+    /* The track of an overdue entry gone with a status, held at its height, unseen (spec 4.5). */
+    .todo-month-strut {
+      visibility: hidden;
+    }
+
+    .todo-line-bang,
+    .todo-line.todo-overdue .month-line-title,
+    .todo-entry-line {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    .todo-line-bang,
+    .todo-line-clock {
+      flex: none;
+      inline-size: 0.85em;
+      block-size: 0.85em;
+      font-size: var(--calendar-card-font-size-event);
+      fill: currentColor;
+    }
+
+    .todo-line.todo-completed .month-line-title {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-entry-line {
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+    }
+
+    .todo-entry-line .todo-entry-glyph {
+      inline-size: 1em;
+      block-size: 1em;
+    }
+
+    .todo-entry-line .month-line-title {
+      color: inherit;
+      font-weight: var(--calendar-card-font-weight-event, 500);
+    }
+
+    /* The date-row mark, opposite the numeral: today's overdue entry, a 24px target of its own.
+
+       It spans its cell, taking no press of its own, and ends before an unseen copy of the date's
+       room (.todo-mark-room): the date's 11.5px end padding, a 1st's month name in the month's
+       size and a today tile's 1.45em in the day's, each laid out in the size the date's own part
+       takes, whatever unit the card sets it in. It takes the time's size. Where it needs more room
+       than is left, it gives up its number, which wraps onto a line of its own, out of sight. */
+    .todo-month-mark {
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      align-self: center;
+      justify-self: stretch;
+      gap: 4px;
+      min-inline-size: 0;
+      padding-inline: 5px 11.5px;
+      line-height: 1;
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .todo-mark-room {
+      display: flex;
+      flex: none;
+      order: 2;
+      block-size: 0;
+      margin-inline-start: auto;
+      visibility: hidden;
+    }
+
+    /* In the heaviest weight, whatever weight the date's month takes (today_date_font_weight among
+       them), so the copy is never narrower than the name it stands for. */
+    .todo-mark-room-month {
+      font-size: var(--calendar-card-font-size-month);
+      font-weight: 1000;
+      white-space: pre;
+    }
+
+    .todo-mark-room-day {
+      inline-size: 1.45em;
+      font-size: var(--calendar-card-font-size-day);
+    }
+
+    /* In a week's first cell, after the row's week number (.month-week-number), whose text it
+       holds, unseen, in the number's size: the number's 8.5px start padding less the mark's 5px,
+       then the mark's gap. */
+    .todo-month-mark[data-week]::before {
+      content: attr(data-week);
+      flex: none;
+      padding-inline-start: 3.5px;
+      font-size: var(--calendar-card-week-number-font-size);
+      line-height: 1.2;
+      visibility: hidden;
+    }
+
+    /* Its glyph right after the number's gap, rather than centered in its target, which may
+       reach past it toward the date: the room between the two is a narrow day's tightest. */
+    .todo-month-mark[data-week] .todo-mark-overdue {
+      justify-content: flex-start;
+    }
+
+    .todo-mark-overdue {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0 2px;
+      min-inline-size: max(24px, 1.1em);
+      block-size: max(24px, 1.1em);
+      overflow: hidden;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* Its press washes it in the corners a day's "+N more" takes. */
+    .todo-mark-overdue[role='button'] {
+      border-radius: 4px;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .todo-mark-overdue .todo-entry-glyph {
+      inline-size: 1.1em;
+      block-size: 1.1em;
+      margin-block: calc((max(24px, 1.1em) - 1.1em) / 2);
+    }
+
+    .todo-mark-overdue-n {
+      line-height: max(24px, 1.1em);
+    }
+
+    /* Today's entry beside the Day List's title, never inside its add button: drawn after the
+       header, not around it (backlog item 507), so the list lays the two out side by side as a
+       grid while it holds one, the rows' box under both taking the rest of the list, as in its
+       column. At the top: the entry, 24px tall, centers on the title's line, which its 2px above
+       and 1.2em hold; aligned by baselines it pushed the title down. The pill below the rows is
+       positioned, and takes no place of the grid. The entry's own line, the second, holds nothing
+       and takes no room until the entry moves to it. */
+    .month-day-list:has(> .todo-dl-after) {
+      --todo-dl-gap: 8px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .month-day-list:has(> .todo-dl-after) > .month-day-list-header {
+      grid-area: 1 / 1;
+      align-self: start;
+      min-inline-size: 0;
+    }
+
+    /* Its gap to the title its own, so the header keeps the whole line once the entry leaves it.
+       As wide as it draws wherever it stands, so placing it never changes what placed it. */
+    .month-day-list > .todo-dl-after {
+      grid-area: 1 / 2;
+      align-self: start;
+      display: flex;
+      inline-size: max-content;
+      margin-inline-start: var(--todo-dl-gap);
+    }
+
+    /* Under the title where the title, at its least, and the entry do not share the line, as the
+       to-dos measure them, the entry as wide as it draws (calendar.ts, placeBeside). */
+    .month-day-list > .todo-dl-after[data-under] {
+      grid-area: 2 / 1 / auto / -1;
+      justify-self: start;
+      margin-inline-start: 0;
+    }
+
+    .month-day-list:has(> .todo-dl-after[data-under]) > .month-day-list-header {
+      grid-column: 1 / -1;
+    }
+
+    .month-day-list:has(> .todo-dl-after) > .month-day-list-rows {
+      grid-area: 3 / 1 / auto / -1;
+    }
+
+    /* Under a finger the pill's strip is a row of its own after the rows' box, not the list's next
+       free cell, which is the title's empty second line. With a mouse the strip draws nothing of its
+       own (display: contents) and the pill floats. */
+    @media (pointer: coarse) {
+      .month-day-list:has(> .todo-dl-after) > .month-day-list-below-slot {
+        grid-area: 4 / 1 / auto / -1;
+      }
+    }
+
+    .todo-dl-today {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--secondary-text-color);
+    }
+
+    /* "Today ·" before the count on another day, at the size of a time, the count's own. */
+    .todo-dl-today-word {
+      font-size: var(--calendar-card-font-size-time, 12px);
+    }
+
+    /* ----- Grid (spec 4.4) ----- */
+
+    /* A date-only to-do's pill in the all-day band, and a timed one's marker at its minute: a
+       banner's shape with a neutral wash where a banner takes its calendar's color, and a ring
+       before the title. One line; the title gives way first. */
+    .todo-grid-pill,
+    .todo-grid-marker,
+    .todo-grid-strut {
+      display: flex;
+      align-items: center;
+      gap: 0.3em;
+      box-sizing: border-box;
+      min-inline-size: 0;
+      margin: 0;
+      padding: 1px 6px;
+      border: 0;
+      border-radius: 999px;
+      background: var(
+        --calendar-card-todo-marker,
+        color-mix(in srgb, var(--secondary-text-color) 14%, transparent)
+      );
+      color: var(--primary-text-color);
+      line-height: 1.4;
+      white-space: nowrap;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    /* A button's font, undone, in the weight of the titles around it, as an event's in the same
+       layout (backlog item 680): the title and what follows it take it from here. Held at no
+       specificity, as the font it undoes was a button's: a card-mod rule naming the pill, the
+       marker or its title sets their weight, as it did before they read the property. */
+    :where(.todo-grid-pill),
+    :where(.todo-grid-marker),
+    :where(.todo-grid-strut) {
+      font: inherit;
+      font-weight: var(--calendar-card-font-weight-event, 500);
+    }
+
+    /* A list's label in the line's own weight, as an event's calendar label is beside a title in
+       the titles' weight (backlog items 679, 680). */
+    :where(.todo-grid-label) {
+      font-weight: normal;
+    }
+
+    .todo-grid-pill,
+    .todo-grid-strut {
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* The row an entry left with its last overdue to-do, held at the entry's height, unseen: the
+       entry's box, glyph and line, drawn nowhere and taking no press. */
+    .todo-grid-strut {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-grid-title {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .todo-grid-extra {
+      flex: none;
+      color: var(--secondary-text-color);
+    }
+
+    /* Each day's markers, over its time plane: the day body's own cell, its size to the pixel,
+       taking no press but its markers'. Its font is its body's, the one an event block has, so a
+       marker's place, an event block's at its minute written by the card (placeAtMinute in
+       grid.ts), resolves a length in em as the block's does; held inside the plane by no height of
+       its own, one that would cross the plane's end is counted instead. */
+    .todo-grid-day {
+      position: relative;
+      z-index: 1;
+      min-inline-size: 0;
+      pointer-events: none;
+      --calendar-card-grid-block-min-height: 0px;
+    }
+
+    .todo-grid-at {
+      position: absolute;
+    }
+
+    /* Between a size the observer reports and the measurement it waits a frame for. */
+    .todo-grid-day[data-stale] {
+      visibility: hidden;
+    }
+
+    /* Its place's whole width, in the events' size; an event block's corner. */
+    .todo-grid-marker {
+      position: relative;
+      inline-size: 100%;
+      padding-inline: 4px;
+      border-radius: 4px;
+      pointer-events: auto;
+    }
+
+    /* A marker's height, and its probe's: the box a measurement reads is the one drawn. */
+    .todo-grid-marker,
+    .todo-grid-probe-box {
+      block-size: max(22px, 1.6em);
+      font-size: var(--calendar-card-font-size-event);
+    }
+
+    /* Its line centered in it, as a pill's is in its own: a marker is taller than its line, for its
+       target (spec 4.4), and its title, on its baseline, starts at the top, which set the line up
+       to 2px high (backlog item 601). Its box keeps its height, which its probe measures. */
+    @supports (block-size: 1lh) {
+      .todo-grid-marker {
+        padding-block: max(1px, (max(22px, 1.6em) - 1lh) / 2);
+      }
+    }
+
+    /* Where each marker would be, unseen and taking nothing, so its box is read before it is
+       drawn: clipped to the plane, so a probe past its end, whose to-do is counted instead, adds no
+       scroll to the card; clip, and hidden where clip is unknown, which is a scroll box. */
+    .todo-grid-probes {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      overflow: clip;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .todo-grid-probe-box,
+    .todo-grid-probe-gap {
+      display: block;
+    }
+
+    /* Its clearance above, as a height, which a font changes through an em. */
+    .todo-grid-probe-gap {
+      block-size: var(--calendar-card-grid-block-gap-above);
+    }
+
+    /* Its target, a pixel above and below its box: at least 24px tall (spec 4.4). */
+    .todo-grid-marker::before {
+      content: '';
+      position: absolute;
+      inset: -1px 0;
+    }
+
+    /* Keep the ring above the invisible target, where its mouse hover stays visible. */
+    .todo-grid-marker > .todo-line-ring {
+      position: relative;
+    }
+
+    .todo-grid-pill.todo-overdue .todo-grid-title,
+    .todo-grid-marker.todo-overdue .todo-grid-title {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+    }
+
+    /* A check-off left unsaved or unconfirmed: the error ink of a row's line under its title. */
+    .todo-line.todo-unsaved .month-line-title,
+    .todo-grid-pill.todo-unsaved .todo-grid-title,
+    .todo-grid-marker.todo-unsaved .todo-grid-title {
+      color: var(--todo-error-ink);
+    }
+
+    /* Completed: the title takes the completed ink, and the ring its dot (spec 4.1). The wash stays,
+       so a checked pill or marker keeps the box every to-do has in Grid, as a past event keeps its
+       block; without it, a checked marker read as a stray ring and title on the plane (backlog
+       item 601). */
+    .todo-grid-pill.todo-completed,
+    .todo-grid-marker.todo-completed {
+      color: var(--calendar-card-todo-completed-ink, var(--secondary-text-color));
+    }
+
+    .todo-grid-entry {
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      font-weight: var(--calendar-card-font-weight-event, 500);
+    }
+
+    .todo-grid-entry .todo-entry-glyph {
+      flex: none;
+      inline-size: 1em;
+      block-size: 1em;
+    }
+
+    /* Today's overdue entry where the band has no row for it: a 24px target beside the number or
+       on a second line below the date; the card's measurement says which. Above the
+       date's own box, which spans its header at z-index 2 and would take every press on its line;
+       the mark takes none but its button's. */
+    .todo-grid-mark {
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      align-self: start;
+      justify-self: start;
+      gap: 2px;
+      min-inline-size: 0;
+      font-size: var(--calendar-card-font-size-time, 0.8em);
+      line-height: 1;
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* On the second line it wraps within its own column, so a cramped day's never reaches the next
+       day's; the card bounds it to the column (grid.ts). Too wide for it, its glyph wraps above its
+       number. */
+    .todo-grid-mark.below {
+      flex-wrap: wrap;
+    }
+
+    .todo-grid-mark.below > * {
+      flex-wrap: wrap;
+      max-inline-size: 100%;
+    }
+
+    .todo-grid-overdue {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      margin: 0;
+      padding: 0 3px;
+      border: 0;
+      border-radius: 12px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .todo-grid-overdue {
+      color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
+      background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, transparent);
+    }
+
+    span.todo-grid-overdue {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /* Its place held, unseen, while its last overdue to-do's check-off is not yet confirmed. */
+    .todo-grid-held {
+      visibility: hidden;
+    }
+
+    .todo-grid-overdue .todo-entry-glyph {
+      inline-size: 1.1em;
+      block-size: 1.1em;
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .todo-entry,
+      .todo-entry-line,
+      .todo-grid-entry,
+      .todo-grid-overdue {
+        background: rgba(255, 166, 0, 0.12);
+      }
+      .todo-grid-pill:not(.todo-grid-entry),
+      .todo-grid-marker {
+        background: var(--calendar-card-todo-marker, rgba(128, 128, 128, 0.14));
+      }
+    }
+
+    /* ===== Hover & Press (backlog items 511 and 558) =====
+       Every to-do control answers the pointer and a press in the card's own colors, the theme's
+       accent, never a gray of its own, and by one step over what it rests on, so neighbors answer
+       alike. A control with a fill of its own, a tile and a button, takes the toolbar's fills;
+       an add row's date, time and list pickers lay the step over theirs, gray or chosen; the
+       sidebar's Today and Lists, a segment, the toolbar's step over its track, as the view
+       switcher does; and everything that rests on nothing washes as a to-do's row and an event
+       do: a list's row in the rail, an (i), "+N more", and a heading's title, +
+       and fold above. An add row's menu choices are a menu's rows; one that cannot be chosen
+       stays still. A Month line, a Grid pill or marker and an overdue entry that open
+       something wash over their own tint as an event does. Grid's and Month's "+N more" are the
+       card's own, and answer as they do on every card. Hover only where there is a real pointer;
+       pressed everywhere. */
+
+    /* The washes a row, a line and an entry read are set on ha-card by the seams' stylesheet, where
+       the card's accent is. The Day Panel draws its rows in a root of its own, outside ha-card,
+       under the card's custom properties, accent included: the same washes there, so its to-dos
+       answer the pointer as its events do (backlog item 537). */
+    .day-panel-rows {
+      --todo-row-wash-hover: color-mix(in srgb, var(--ha-ripple-hover-color) 8%, transparent);
+      --todo-row-wash-pressed: color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent);
+      /* A sidebar block's peek draws the sidebar's rows here (backlog item 559), which ring under
+         the keyboard in an event's ring, as on the card (the seams' EVENT_FOCUS_RING). */
+      --todo-row-focus-ring: 2px solid var(--calendar-card-focus-ring-color);
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .day-panel-rows {
+        --todo-row-wash-hover: rgba(128, 128, 128, 0.08);
+        --todo-row-wash-pressed: rgba(128, 128, 128, 0.16);
+      }
+    }
+
+    @media (hover: hover) {
+      .todo-tile:not(.selected):hover,
+      .todo-button:not([disabled]):hover {
+        background: var(--calendar-card-toolbar-fill-hover);
+      }
+
+      .todo-sb-segment:not([aria-pressed='true']):hover {
+        color: var(--primary-text-color);
+        text-decoration: underline;
+        text-underline-offset: 0.35em;
+      }
+
+      button.todo-picker:hover {
+        background-image: linear-gradient(
+          var(--calendar-card-toolbar-step-hover),
+          var(--calendar-card-toolbar-step-hover)
+        );
+      }
+
+      .todo-add-choice[aria-disabled='true']:hover {
+        background: transparent;
+      }
+
+      .todo-rail-row:not(.selected):hover,
+      .todo-info:hover,
+      .todo-add-info:hover,
+      button.todo-sb-more:hover,
+      .todo-more:hover {
+        background-color: var(--todo-row-wash-hover);
+      }
+
+      .todo-line[role='button']:hover,
+      button.todo-grid-pill:hover,
+      button.todo-grid-marker:hover,
+      button.todo-entry:hover,
+      button.todo-grid-overdue:hover {
+        box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-hover);
+      }
+    }
+
+    .todo-tile:not(.selected):active,
+    .todo-button:not([disabled]):active {
+      background: var(--calendar-card-toolbar-fill-pressed);
+    }
+
+    .todo-sb-segment:not([aria-pressed='true']):active {
+      color: var(--primary-text-color);
+    }
+
+    button.todo-picker:active {
+      background-image: linear-gradient(
+        var(--calendar-card-toolbar-step-pressed),
+        var(--calendar-card-toolbar-step-pressed)
+      );
+    }
+
+    .todo-add-choice[aria-disabled='true']:active {
+      background: transparent;
+    }
+
+    .todo-rail-row:not(.selected):active,
+    .todo-info:active,
+    .todo-add-info:active,
+    button.todo-sb-more:active,
+    .todo-more:active {
+      background-color: var(--todo-row-wash-pressed);
+    }
+
+    /* The confirming button is in the error ink, and answers in it, as a control in a color of its
+       own does: the same steps over its gray, in its ink rather than the accent. */
+    @media (hover: hover) {
+      .todo-button.todo-danger:not([disabled]):hover {
+        background: color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill));
+      }
+    }
+
+    .todo-button.todo-danger:not([disabled]):active {
+      background: color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill));
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      @media (hover: hover) {
+        .todo-button.todo-danger:not([disabled]):hover {
+          background: var(--calendar-card-toolbar-fill-hover);
+        }
+      }
+
+      .todo-button.todo-danger:not([disabled]):active {
+        background: var(--calendar-card-toolbar-fill-pressed);
+      }
+    }
+
+    /* A wide month's overdue mark answers a press as its entry does: the card takes the native
+       highlight away, which was all it drew. */
+    .todo-line[role='button']:active,
+    button.todo-grid-pill:active,
+    button.todo-grid-marker:active,
+    button.todo-entry:active,
+    button.todo-grid-overdue:active,
+    .todo-mark-overdue[role='button']:active {
+      box-shadow: inset 0 0 0 100vmax var(--todo-row-wash-pressed);
+    }
+
+    /* ===== Drag & Drop (backlog items 460 and 551) =====
+       In the To-dos view and the sidebar. A row lifted by a pointer stays in place, dimmed, and a
+       copy of it follows the pointer; a line marks where it would land among its run, and a list
+       that would take it is tinted as the rail's selection is. Nothing here moves on its own: the
+       copy goes where the pointer is, and every mark comes and goes at once, so there is nothing
+       for reduced motion to stop. A finger held on a row opens no callout, which would take the
+       hold. */
+    .todo-view-surface .todo-body,
+    .todo-sb .todo-body {
+      -webkit-touch-callout: none;
+    }
+
+    /* Nothing in it is selected while a finger holds a row, before it lifts as well, which WebKit
+       on iOS would do at the moment it lifts (backlog item 606). */
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag],
+    .todo-view-surface[data-press],
+    .todo-sb[data-press] {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .todo-view-surface[data-drag],
+    .todo-sb[data-drag] {
+      cursor: grabbing;
+    }
+
+    .todo-view-surface[data-drag] .todo-body,
+    .todo-sb[data-drag] .todo-body {
+      cursor: grabbing;
+    }
+
+    .todo-row[data-dragging] {
+      opacity: 0.4;
+    }
+
+    /* Placed at the inline start, then moved by the pointer's distance from where it was placed,
+       measured once it is in the page, so either direction and a transformed ancestor agree. */
+    .todo-drag-ghost {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 10;
+      box-sizing: border-box;
+      margin: 0;
+      border-radius: 10px;
+      background: var(--card-background-color, var(--ha-card-background, #fff));
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0.95;
+      pointer-events: none;
+    }
+
+    .todo-row[data-drop]::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      block-size: 2px;
+      border-radius: 1px;
+      background: var(--primary-color);
+      pointer-events: none;
+    }
+
+    .todo-row[data-drop='before']::after {
+      inset-block-start: -1px;
+    }
+
+    .todo-row[data-drop='after']::after {
+      inset-block-end: -1px;
+    }
+
+    .todo-rail-row[data-drop-over],
+    .todo-board-card[data-drop-over],
+    .todo-sb-block[data-drop-over] {
+      background: var(--todo-selected);
+      box-shadow: inset 0 0 0 2px var(--primary-color);
+    }
+
+    .todo-rail-row[data-drop-over] {
+      color: var(--primary-color);
+    }
+
+    /* The row the keyboard holds, where it is drawn now. */
+    .todo-row[data-grabbed] {
+      background-color: var(--todo-selected);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .todo-ring::before,
+      input.todo-ring:checked::before,
+      .todo-ring.done::before,
+      input.todo-ring,
+      .todo-row .todo-title,
+      .todo-fold .todo-chevron {
+        transition: none;
+      }
+      input.todo-ring:active {
+        transform: none;
+      }
+      .todo-spinner {
+        animation: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .todo-ring {
+        border-color: CanvasText;
+      }
+      /* The system's colors replace the glass, so a ring there needs no backing. */
+      dialog.light .todo-ring,
+      dialog.dark .todo-ring {
+        background: none;
+      }
+      /* The fills that show a heading's controls pressed are dropped here, so an outline does. */
+      .todo-sb-head button.todo-route:active::before,
+      .todo-card-head button.todo-route:active::before,
+      .todo-fold:active::before,
+      .todo-clear:not([disabled]):active::before {
+        outline: 1px solid Highlight;
+      }
+      .todo-sb-head .todo-add-to:active::before,
+      .todo-card-head .todo-add-to:active::before {
+        outline: 1px solid Highlight;
+      }
+      /* A checkbox's disc is dropped too, so its press outlines the disc as the + does. */
+      label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
+      label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
+      .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
+        outline: 1px solid Highlight;
+      }
+      /* A wide month's line is barely taller than its ring and cuts the disc at its top and
+         bottom, so there the outline is drawn on the ring itself. */
+      .todo-line > .todo-line-ring::after {
+        outline-offset: calc(var(--todo-ring-size, 1.25em) * -0.18 - 1px);
+      }
+      /* A heading's word takes the system's text color here, so its chevron gives up its ink. */
+      .todo-route > .todo-chevron.todo-list-heading,
+      .todo-sb-head .todo-chevron.todo-sb-section-overdue {
+        color: inherit;
+      }
+      .todo-ring::before,
+      .todo-line-ring.done::before,
+      .todo-cell .todo-completed .todo-body::before {
+        forced-color-adjust: none;
+        background: Highlight;
+      }
+      /* Today's overdue dot, which its fill drew, in the system's mark color. */
+      .todo-tile-dot {
+        forced-color-adjust: none;
+        background: Mark;
+        box-shadow: 0 0 0 1px CanvasText;
+      }
+      .todo-tile,
+      .todo-rail-row {
+        outline: 1px solid CanvasText;
+      }
+      .todo-tile.selected,
+      .todo-rail-row.selected {
+        outline: 2px solid Highlight;
+      }
+      /* The sidebar's shown mode keeps its underline, in the system's text color. */
+      .todo-sb-segment[aria-pressed='true'] {
+        text-decoration-color: ButtonText;
+      }
+      /* The add form's switch: its track and its shown mode, which their fills drew, as the
+         sidebar's mode is drawn. */
+      .todo-add-switch {
+        outline: 1px solid CanvasText;
+      }
+      .todo-add-mode[aria-pressed='true']:not(:focus-visible) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+      /* The overdue entry, wherever it is drawn; a to-do's own line is drawn as an event's, its ring
+         telling it apart (spec 16). */
+      .todo-entry,
+      .todo-entry-line,
+      .todo-grid-pill,
+      .todo-grid-marker {
+        outline: 1px solid CanvasText;
+      }
+      /* A pill or marker picked from search keeps its ring over that outline, in the system's
+         color: the ring's fade would carry it off to the theme's color and then to nothing. */
+      .todo-grid-pill.todo-search-ring,
+      .todo-grid-marker.todo-search-ring {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+        animation: none;
+      }
+      .todo-line-ring {
+        border-color: CanvasText;
+      }
+      /* The add row's tint, its outline and its buttons' fills are dropped here, so borders draw
+         them: the row's in the highlight while focus is inside it, and a focused field outlined. */
+      .todo-add-row.open {
+        outline: 1px solid CanvasText;
+      }
+      .todo-add-row.open:focus-within {
+        outline: 2px solid Highlight;
+      }
+      /* The confirmation's box and its two buttons, which their fills drew. */
+      .todo-confirm {
+        outline: 1px solid CanvasText;
+      }
+      .todo-confirm .todo-button {
+        border: 1px solid ButtonText;
+      }
+      .todo-picker,
+      .todo-add-cancel,
+      .todo-add-send {
+        border: 1px solid ButtonText;
+      }
+      /* Their icons take the system's text color, as every other control's does here. */
+      .todo-picker .todo-icon,
+      .todo-add-choice .todo-icon,
+      .todo-add-info .todo-icon,
+      .todo-info .todo-icon {
+        color: inherit;
+      }
+      .todo-picker.is-set {
+        border-color: Highlight;
+      }
+      .todo-add-field:focus-visible,
+      .todo-add-notes:focus-visible {
+        outline: 2px solid Highlight;
+      }
+      /* The day line is decoration, which the system's colors would draw as a rule. */
+      .day-line .day-table td.event::before,
+      .day-line .month-day-table td.event::before,
+      .day-line .column-events > .event::before,
+      .day-line .day-table td.todo-cell-todo::before,
+      .day-line .month-day-table td.todo-cell-todo::before,
+      .day-line .column-events > .todo-cell-todo::before,
+      .day-line .day-table td.todo-cell-todo::after,
+      .day-line .month-day-table td.todo-cell-todo::after,
+      .day-line .column-events > .todo-cell-todo::after {
+        display: none;
+      }
+      /* Drag & Drop: the line and the list taking a row in the system's highlight, the copy
+         framed, since its shadow and background are dropped. */
+      .todo-row[data-drop]::after {
+        background: Highlight;
+      }
+      .todo-rail-row[data-drop-over],
+      .todo-board-card[data-drop-over],
+      .todo-sb-block[data-drop-over],
+      .todo-row[data-grabbed] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+      .todo-drag-ghost {
+        border: 1px solid CanvasText;
+      }
+    }
+  `;
+}

@@ -5,6 +5,7 @@ import { EventPopover } from '../src/rendering/event-popover';
 import { cellStyles, shellStyles } from '../src/rendering/popover-shell';
 import { SearchPanel } from '../src/rendering/search-panel';
 import { cardStyles } from '../src/rendering/styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 
 /**
  * Safari before 16.2 has no color-mix(). A declaration holding one is dropped there, or, where
@@ -80,10 +81,13 @@ const parses = (f: Declaration): boolean =>
  * by whether it has a fallback. Keyed without the sheet, since the popover and the search panel
  * both embed the cell styles.
  */
-function partition(): { covered: string[]; uncovered: string[] } {
+function partition(sheets: Readonly<Record<string, string>> = SHEETS): {
+  covered: string[];
+  uncovered: string[];
+} {
   const covered = new Set<string>();
   const uncovered = new Set<string>();
-  for (const css of Object.values(SHEETS)) {
+  for (const css of Object.values(sheets)) {
     const all = declarations(css);
     const fallbacks = all.filter((d) => d.at.includes(FALLBACK) && !MIX.test(d.value) && parses(d));
     for (const d of all) {
@@ -108,6 +112,16 @@ function partition(): { covered: string[]; uncovered: string[] } {
 describe('color-mix() where Safari before 16.2 has none', () => {
   const { covered, uncovered } = partition();
 
+  it('keeps the pressed to-do button and sidebar fills on browsers without color mixing', () => {
+    const seams = partition({ todos: todoSeamStyles.cssText });
+    expect(seams.covered).toEqual(
+      expect.arrayContaining([
+        '.todo-sidebar { background }',
+        '.todos-button.pressed { background }',
+      ]),
+    );
+  });
+
   it('reads the stylesheets, so the lists below are not vacuous', () => {
     expect(Object.values(SHEETS).every((css) => css.length > 1000)).toBe(true);
     expect(covered.length + uncovered.length).toBeGreaterThan(7);
@@ -116,8 +130,10 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // The seven v5.1 added: the focus ring the popover and the search panel share (six
   // selectors), the search field's ring, the result the arrow keys are on, the popover's error
   // message, and a day's three add washes (six selectors). The fourteen older ones: an event's
-  // two washes, each drawn as a shadow and as a background (four), a legend chip's and row's
-  // tint at rest, under the pointer and pressed (four, six selectors), the toolbar's done
+  // two washes, each drawn as a shadow and as a background (four), a legend chip's tint at
+  // rest, under the pointer and pressed (three), the filter menu's rows and its Show all and Hide
+  // all washed under the pointer and pressed (four) and drawn in the event ink (one, backlog item
+  // 571), the toolbar's done
   // states (three selectors) and its failed one, the filled all-day pill, the progress bar's
   // track, the spinner, and a raised grid block's edge. And the custom properties the stylesheet
   // mixes for others to read: the toolbar's three fills, the accent and Now inks, and the
@@ -126,7 +142,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
   // the pointer and pressed, its own "+N more" under the pointer, and the month's two rules, the
   // theme's divider at 75% and the stronger one under the weekday names. The overlay's Close, at
   // rest, under the pointer and pressed. And the wash a press lays on a lane's part of a day, or
-  // on a list day's date beside lanes, and the lanes' band and header rule, in List and Columns.
+  // on a list day's date beside lanes, and the lanes' band and header rule, in List and Columns. And
+  // the focus ring's color, on the card and on the Day Panel's rows (backlog item 732).
   it('gives each a fallback', () => {
     expect(covered).toEqual([
       '.allday-badge { --badge-ink }',
@@ -140,13 +157,17 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.card-toolbar { --calendar-card-toolbar-fill }',
       '.card-toolbar { --calendar-card-toolbar-fill-hover }',
       '.card-toolbar { --calendar-card-toolbar-fill-pressed }',
-      '.cell:focus-visible { outline }',
+      '.card-toolbar { --calendar-card-toolbar-step-hover }',
+      '.card-toolbar { --calendar-card-toolbar-step-pressed }',
       '.column-day-header.day-add-button:hover { --calendar-card-day-add-wash }',
       '.column-grid.with-lanes { --calendar-card-lane-band }',
       '.column-grid.with-lanes { --calendar-card-lane-head-rule }',
+      '.custom-menu-row:active { background }',
+      '.custom-menu-row:hover { background }',
       '.date-column:has(> .day-add-button):hover { --calendar-card-day-add-wash }',
       '.date-navigation .date-navigation-segment.home-done { background }',
       '.day-column[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',
+      '.day-panel-rows { --calendar-card-focus-ring-color }',
       '.day-table[data-add-pressed] td.date-column { --calendar-card-day-add-wash }',
       '.error { background }',
       '.event { --calendar-card-accent-ink }',
@@ -156,19 +177,24 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.event-interactive:hover { box-shadow }',
       '.event-link:active { background-color }',
       '.event-now { --calendar-card-now-ink }',
-      '.field:focus-within { box-shadow }',
       '.grid-banner-title.own-color { --calendar-card-title-ink }',
       '.grid-day-body[data-add-pressed]::before { background-color }',
       '.grid-day-header[data-add-pressed] > .column-day-header { --calendar-card-day-add-wash }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
+      '.grid-more:active { background-color }',
+      '.grid-more:hover { background-color }',
       '.lane-cell[data-add-pressed] { --calendar-card-lane-wash }',
       '.lane-day[data-add-pressed] > .date-column { --calendar-card-lane-wash }',
       '.lane-matrix { --calendar-card-lane-band }',
       '.lane-matrix { --calendar-card-lane-head-rule }',
+      '.layout-menu-row:not(.selected):active { background }',
+      '.layout-menu-row:not(.selected):hover { background }',
       '.legend-chip { background }',
       '.legend-chip:active { background }',
       '.legend-chip:hover { background }',
-      '.legend-menu-row { background }',
+      '.legend-menu-action { --calendar-card-accent-ink }',
+      '.legend-menu-action:not(.unavailable):active { background }',
+      '.legend-menu-action:not(.unavailable):hover { background }',
       '.legend-menu-row:active { background }',
       '.legend-menu-row:hover { background }',
       '.loading-indicator .spinner { border }',
@@ -190,11 +216,9 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.toolbar-button.refresh-button.refresh-done { background }',
       '.toolbar-button.refresh-button.refresh-failed { background }',
       '.toolbar-button.reset-button.reset-done { background }',
-      'a:focus-visible { outline }',
-      'button:focus-visible { outline }',
-      'input:focus-visible { outline }',
-      'select:focus-visible { outline }',
-      'textarea:focus-visible { outline }',
+      '.toolbar-month-button:active { background }',
+      '.toolbar-month-button:hover { background }',
+      'ha-card { --calendar-card-focus-ring-color }',
     ]);
   });
 

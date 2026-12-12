@@ -355,7 +355,7 @@ describe.each(['list', 'column', 'grid'] as const)('a %s card', (view) => {
       const where = [...new Set(pieces.map((piece) => piece.where))].sort();
       const expected = {
         list: ['span', 'time-countdown', 'weekday', 'month'],
-        column: ['span', 'time-countdown', 'weekday', 'month'],
+        column: ['span', 'time-countdown-words', 'weekday', 'month'],
         grid: [
           'span',
           'time-end',

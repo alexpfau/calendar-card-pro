@@ -8,7 +8,7 @@ add-event button, a button that opens the card full size, and buttons of your ow
 
 One option turns the toolbar on, with every control in it except reset and the full-size button.
 
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="One card with its toolbar at two widths: a phone in List with pictograms for the layouts and a Reset button, and a dashboard section in Grid with the calendars folded into the filter button"><br>
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_family_hub_screens.png" alt="One card with its toolbar at two widths: a phone in List with the layout switcher folded into an icon dropdown showing a list icon, and a dashboard section in Grid with the layouts as icon buttons, both with ringed to-dos among the events"><br>
 
 The [Family Hub](/guide/family-calendar) on a phone and in a dashboard section. On the phone the switcher shows pictograms, and Reset appears once the layout has been switched; in the section the calendar chips fold into the filter button. On the wall, with room for them, they are chips.
 
@@ -29,17 +29,18 @@ and `title_color` style it instead. A card without a title has no label over the
 row is left out while it holds no control, and a toolbar with every control turned off draws
 nothing at all. With the toolbar off, the header is exactly what it always was.
 
-| Control                                          | Option          | Where                                      | Default               |
-| ------------------------------------------------ | --------------- | ------------------------------------------ | --------------------- |
-| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first; chips in the month's row   | `menu`                |
-| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any | On                    |
-| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button, if any      | None                  |
-| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                     | On                    |
-| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                    | Off                   |
-| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                       | On                    |
-| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                     | On, with `navigation` |
-| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                              | Off                   |
-| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                    | On                    |
+| Control                                          | Option          | Where                                                                 | Default               |
+| ------------------------------------------------ | --------------- | --------------------------------------------------------------------- | --------------------- |
+| [Sidebar button](/features/todos#the-sidebar)    | `todos`         | Top row, first, on a card with to-do lists                            | On                    |
+| [Calendar filter](#showing-hiding-calendars)     | `legend`        | Top row, first, or after the sidebar button; chips in the month's row | `menu`                |
+| [Add button](/features/actions#add-event-button) | `add_event`     | Top row, after the filter's button, if any                            | On                    |
+| [Your own buttons](#your-own-buttons)            | `buttons`       | Top row, after the add button, if any                                 | None                  |
+| [View switcher](#switching-between-layouts)      | `view_switcher` | Top row, in the middle                                                | On                    |
+| [Reset](#resetting-the-card)                     | `reset`         | Top row, before refresh                                               | Off                   |
+| [Refresh](#refreshing-the-events)                | `refresh`       | Top row, after reset                                                  | On                    |
+| [Search](#searching-the-card)                    | `search`        | Top row, after refresh                                                | On, with `navigation` |
+| [Open full size](#opening-the-card-full-size)    | `overlay`       | Top row, last                                                         | Off                   |
+| [Date navigation](#paging-through-dates)         | `navigation`    | Month's row, at the end                                               | On                    |
 
 Each control can be turned on or off inside the block. `show: false` hides the whole toolbar and
 keeps those choices for when it is turned back on:
@@ -131,12 +132,18 @@ Switching layouts keeps the date in view; see [Switching Between Layouts](#switc
   the card's; pressing the month again closes it.
 - On a card narrower still, the month is cut short. Which form is drawn follows the card's width
   and language, never the month on screen, so it does not change as you page.
-- With reduced motion turned on in the device's settings, a swipe changes the page without any
+- A new page slides in from the side it comes from, a little less far after the arrows than after
+  a swipe. With reduced motion turned on in the device's settings, the page changes without any
   movement.
 - Swiping is left alone at the very edge of the screen, where the browser and the Home Assistant
-  app have swipes of their own. A grid that
-  [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards) has crammed narrower
-  than `min_day_width` scrolls sideways under the finger instead, and pages with the arrows only.
+  app have swipes of their own. [List lanes](/features/lanes#how-narrow-a-lane-may-be), and a grid
+  or a column card whose days [`min_days_fallback: cramp`](/features/grid-view#fitting-narrow-cards)
+  holds wider than the card, scroll sideways and keep scrolling until the end. Once the scroll
+  settles, start a new finger swipe past that same edge to turn the page. The swipe that reaches
+  the edge never turns the page. In a crammed grid or column card, the new page opens at its first
+  day, and in scrolling list lanes at the first lane.
+- The [To-dos view](/features/todos) takes no swipe: a flick on it, its heading included, leaves
+  the calendar behind it on the page it was on.
 - At midnight a paged card stays on its dates while its own days move on.
 - A list in [latest-first order](/features/list-view#event-order) is named by the day at its
   top, its last: the month, the house's tooltip away from today and the date picker all read
@@ -187,19 +194,35 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 - **The configured `view` is where the card starts.** Each device remembers its own switch in its
   browser, never in the configuration. A change to the card's configuration returns every device
   to `view`, and the [reset button](#resetting-the-card) returns one.
+- **Horizontal buttons give the change a direction.** The new layout slides in from the side of
+  the button you chose. That direction reverses in right-to-left layouts. A choice from the
+  collapsed menu still fades in, and neither transition plays when the system asks for less motion.
+- **Swipe across the switcher** on a touchscreen to move to the next or previous offered layout,
+  including To-dos if offered. This works on the folded button too, without opening its menu.
+  When a folded layout button sits beside To-dos, swiping still follows the full order;
+  tapping the layout button from To-dos returns to the layout it shows.
+  Swiping stops at either end, and a vertical swipe still scrolls the dashboard.
+  If a layout doesn't fit, a swipe may select it while List stays on screen.
+  The next swipe continues from that layout's place in the order.
 - **The same days, nothing reloaded.** List, Columns and Grid start on the same date, since
   `start_date` is shared, and Month opens the month holding it. `days_to_show` is shared too,
   unless a layout sets its own; see
   [Showing a Different Number of Days in Each Layout](/features/layouts#showing-a-different-number-of-days-in-each-layout).
   Options set in a layout's own `list:`, `column:`, `time_grid:` or `month:` block come with it.
-- **Columns and Grid need room.** On a card too narrow for even their fewest days, two for
-  Columns and one for Grid by default, they draw as a list until the card is wide enough again.
-  See [Column View](/features/column-view) and [Grid View](/features/grid-view).
+- **Columns and Grid need room.** On a card too narrow for even their fewest days, one by
+  default, they draw as a list until the card is wide enough again, and the switcher marks List
+  meanwhile. Columns keeps every day instead where the toolbar has no date navigation. See
+  [Column View](/features/column-view) and [Grid View](/features/grid-view).
 - **On a phone it folds into one button.** Where the top row has no room for a pictogram per
-  layout, the switcher becomes one wider button showing the picked layout's pictogram and a small
-  arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
-  pictogram and name, the picked one checked. It folds only once the add button and your own
+  layout, the switcher becomes one wider button showing the pictogram of the layout on screen and
+  a small arrow, so the top row stays on one line. A tap opens a menu of the layouts, each with its
+  pictogram and name, the one on screen checked. It folds only once the add button and your own
   buttons have moved into their menu, and comes back as the card widens.
+- **To-dos joins the layouts on a card with to-do lists.** It comes last, after a thin rule, and
+  opens the [To-dos view](/features/todos#the-to-dos-view) in the card's place. A
+  `view_switcher_layouts` you write offers it where it names `todos`; one without `todos` leaves
+  the card [without a To-dos view](/features/todos#without-a-to-dos-view), unless `view: todos`
+  starts the card there.
 - **In the visual editor** the View Switcher chip on Card & Header turns it on and off, and while
   it is pressed, **View Switcher offers**, under the controls, has a checkbox per layout.
 
@@ -218,11 +241,15 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
   close to today as the range allows, or from the first day of a page the
   [date navigation](#paging-through-dates) has moved to. Month always draws six whole weeks; see
   [Month View](/features/month-view).
-- **A layout too narrow to draw stays picked.** The switcher still marks it, and draws it once the
-  card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable at
-  any width.
+- **A layout too narrow to draw stays picked.** Where the card draws a list in its place, the
+  switcher marks List, so it always marks what you see, and the layout you picked comes back once
+  the card is wide enough again, as when a tablet is turned. Every layout it offers stays pressable
+  at any width; pressing List there makes List your pick. A switcher that does not offer List
+  keeps marking the layout picked.
 - **The card's height follows its layout,** so other cards on the dashboard may move when it
   switches.
+- **Reset fades the restored view in place,** without a slide. With reduced motion turned on
+  in the device's settings, it appears at once.
 - **Resizing the card counts as a change.** Even resizing it in a sections dashboard returns every
   device to `view`; see [What the Card Keeps](/features/performance#what-the-card-keeps).
 - **A layout left out is also left out of what the card loads,** so leaving `month` out keeps the
@@ -235,11 +262,15 @@ See [What Else Changes on an Existing Card](/guide/upgrading#what-else-changes-o
 
 :::
 
-::: tip Nothing Switches While You Edit
-In the card editor's preview, and on a dashboard in edit mode, a press on the switcher does
-nothing, and its folded button opens no menu. The editor's preview shows the layout whose
-[pages you open](/features/editor#options-for-the-selected-view), so open another layout to see
-it without changing the card; on the dashboard the card shows its configured `view`.
+::: tip Trying Layouts in the Editor
+The visual editor's preview lets you try the configured layout switcher without saving your
+choice. Columns and Grid fit the preview's width using the same rules as on the dashboard.
+Changing the configuration restores the starting layout.
+[Layout-specific pages](/features/editor#options-for-the-selected-view) still preview the layout
+you are editing.
+
+On a dashboard in edit mode, the switcher stays inactive and the card shows its configured `view`.
+On a dashboard outside edit mode, Columns and Grid follow their normal width and paging rules.
 :::
 
 ## 🔄 Refreshing the Events
@@ -280,7 +311,8 @@ key to the calendars' colors.
 Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's chip and then Anna's shows them again.
 
 By default, `legend: menu`, it is a button at the start of the top row that opens a menu with a
-checkbox for each calendar, tinted in that calendar's color and named by its
+checkbox for each calendar, filled in that calendar's color while it shows and outlined in it
+while it is hidden, named by its
 [`name`](/features/core-settings#naming-a-calendar-in-the-card) where it has one, and as Home
 Assistant names it otherwise, under a **Show all** and a **Hide all** button. `legend: chips`
 shows a chip for each calendar instead, in the month's row under the view switcher, and
@@ -314,8 +346,14 @@ while the editor is open, else as a menu.
 - **The chips show only where all of them fit** between the month and the arrows. Where they do
   not, the card draws exactly what `legend: menu` draws, never some of the chips, and they come
   back once the card is wide enough again, as when a tablet is turned.
+- **The To-dos view draws the menu's button**, never the chips, so they never crowd the view's
+  heading. The calendar's layouts keep the chips; see
+  [The To-dos View](/features/todos#the-to-dos-view).
 - **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
   closed menu still says so.
+- **To-do lists come after the calendars** on a card with them, under a heading of their own in the
+  menu, and a list that belongs to a calendar shares its chip; see
+  [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
 
 Each device remembers which calendars it hides, as it remembers its
 [layout](#switching-between-layouts). A change to the card's configuration shows every calendar
@@ -576,15 +614,19 @@ in YAML.
 - The top row gives way in a fixed order: the view switcher's words become pictograms first, then
   controls move into the menu, your last button first, and last the switcher folds into one
   button.
-- The first control in the row, the calendar filter's button wherever it is drawn, stays at any
-  width, so the narrowest top row is that button and the menu button, the folded switcher, and
-  the controls at the row's end.
+- The calendar filter's button stays at any width, and so does every control before it, so the
+  narrowest top row is those buttons and the menu button, the folded switcher, and the controls at
+  the row's end. Where the [to-do sidebar's](/features/todos#the-sidebar) button leads the row, the
+  control after it stays too.
 - Reset, refresh, search and the full-size button never move into the menu. A card too narrow
   even for the narrowest top row, under 314px with reset, refresh and search, puts them on a line
   of their own.
 - The menu lists what it holds in the order the row draws it, each with its icon and its name in
   words, and a press runs it and closes the menu. The add button there opens the new event under
   the menu button.
+- Focus follows a control as it moves: a control that folds while it has focus hands it to the
+  menu button, and the menu button, as the card widens and its controls come back, hands it to the
+  first control the menu held.
 
 :::
 
@@ -596,14 +638,16 @@ they would be on the dashboard, and do nothing.
 ## 🔎 Searching the Card
 
 The search button finds the card's events a year back and a year ahead, by what they are called,
-where they are and what they say. It is on whenever the toolbar is, beside the
+where they are and what they say, and on a card with to-do lists [its to-dos](/features/todos#searching-to-dos)
+too. It is on whenever the toolbar is, beside the
 [date navigation](#paging-through-dates) it needs to open a result's day.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_search.mp4#t=0.001" width="740" height="794" loop muted playsinline controls preload="auto" aria-label="A tap on the magnifier opens the search field; zoo is typed, the matching events are listed by month, and a tap on the January result turns the card to that week and rings the event"></video><br>
 
 Type, and the matches are listed under the field by month. A pick turns the card to that day and rings the event. The ✕ in the field clears what you typed and keeps the cursor there, and Close beside the field, or Escape, closes the search.
 
-`search: false` takes the magnifier away, and so does `navigation: false`:
+`search: false` takes the magnifier away, and so does `navigation: false`, but on a card of
+[to-do lists](/features/todos#searching-to-dos) alone, which pages nothing:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -620,9 +664,14 @@ toolbar:
   the case and the accents: "zurich" finds "Zürich". Upcoming events come first, soonest first,
   then the past, most recent first and dimmed, each grouped under its month. At most 200 are
   listed, the past's oldest left out first.
-- **Picking a result,** with a press, or with the arrow keys and Enter, pages the card to that day
+- **Picking an event,** with a press, or with the arrow keys and Enter, pages the card to that day
   in the layout on screen and rings the event in the theme's primary color for two seconds. The
   [home button](#paging-through-dates) brings the card back, as after any page.
+- **To-dos** are found by their title and their notes, among the upcoming events by due date,
+  then those without one and those checked off. Picking one closes search and highlights the
+  to-do in its list or on its calendar day. The To-dos view finds the same as a layout, and an
+  event picked there returns the card to its layout first. See
+  [Searching To-dos](/features/todos#searching-to-dos).
 - **A search finds only what the card would show** on some page, in the words the card or the
   [event's popover](/features/actions#event-details) would show: a calendar's own filters apply,
   and a calendar hidden with the [calendar filter](#showing-hiding-calendars) stays hidden.
@@ -656,8 +705,9 @@ calendar answers, the search finds the events the card already holds.
 - **A [private calendar's](/features/core-settings#keeping-a-calendar-private) events read
   Private,** in the popover as on the card, so their own words are never found.
 - **The layout on screen decides which days and events are drawn,** since a pick turns the card to
-  a day in that layout. In the [grid](/features/grid-view#choosing-the-hours-the-card-shows) a
-  timed event outside the hours from `start_time` to `end_time` is not found.
+  the first day the layout draws the event, even if it started on an earlier day. In the
+  [grid](/features/grid-view#choosing-the-hours-the-card-shows) a timed event is not found if
+  none of its days overlap the hours from `start_time` to `end_time`.
 - **`show_past_events` does not apply.** A search spans its own two years, whatever days the card
   shows.
 - **A result** shows its calendar's color, its title, and its day, time and location, with what

@@ -240,6 +240,28 @@ describe('timed Grid labels share the title line', () => {
     root.host.remove();
   });
 
+  it('lets a larger time font add half-leading to the title gap, and yields it with the gap', () => {
+    const host = render([{ entity: 'calendar.anna' }]);
+    const block = host.querySelector<HTMLElement>('.grid-event')!;
+    const time = block.querySelector<HTMLElement>('.time')!;
+    const sheet = cssDeclarations(cardStyles.cssText);
+    const margin = () =>
+      sheet
+        .filter(
+          ({ selectors, property, at }) =>
+            at.length === 0 &&
+            property === 'margin-top' &&
+            selectors.some((selector) => time.matches(selector)),
+        )
+        .slice(-1)[0]?.value;
+
+    // em is the time's own computed font, not the title's font or a parsed config length.
+    // At 12px this adds nothing; at 48px it adds 2.8px to the title's existing 2px.
+    expect(margin()).toBe('max(0px, calc(0.1em - 2px))');
+    block.dataset.gridTitleGap = 'yielded';
+    expect(margin()).toBe('0');
+  });
+
   it.each([
     { kind: 'an unlabeled', label: undefined, scroll: false, cut: false },
     { kind: 'a labeled', label: 'W', scroll: false, cut: false },

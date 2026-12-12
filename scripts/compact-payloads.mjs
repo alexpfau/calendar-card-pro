@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { SUBSTITUTIONS, deriveEnGb } from './en-gb.mjs';
+
 export const EDITOR_TRANSLATION_GLOB = '**/src/rendering/editor/translations/*.json';
 const DECODER_ID = '\0compact-editor-strings:decoder';
 const RELATIVE_KEYS = [
@@ -213,13 +215,39 @@ export function editorLanguageFileSource(version, keys, values) {
 }
 
 /**
- * Emits every editor translation but the built-in ones as a file of its own beside the editor,
- * named `<prefix><code>.js` with a lowercase code. Each holds one value per English key, in the
- * sorted order the editor's own decoder rebuilds its keys in (`compactEditorStrings`), so a file
- * is read by position and the fingerprint proves the positions agree.
+ * A Rollup plugin that writes one language file per language beside its bundle, named
+ * `<prefix><code>.js` with a lowercase code, from sources it watches by hand: the bundle imports
+ * none of them, so a `--watch` rebuild must rewrite a language when its source or the English
+ * keys change. Shared by the editor's language files and the card's.
  *
- * The editor imports none of these, so the JSON files and `strings.ts` are watched by hand:
- * a `--watch` rebuild must rewrite a language when its JSON or the English keys change.
+ * @param options - `name` of the plugin; `prefix` of each file name; `watched()` the paths to
+ *   watch; `languages()` the codes to emit, as their source files spell them; `source(code)` the
+ *   file's contents
+ * @returns The plugin
+ */
+function emitLanguages({ name, prefix, watched, languages, source }) {
+  return {
+    name,
+    buildStart() {
+      for (const file of watched()) this.addWatchFile(file);
+    },
+    generateBundle() {
+      for (const code of languages()) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${prefix}${code.toLowerCase()}.js`,
+          source: source(code),
+        });
+      }
+    },
+  };
+}
+
+/**
+ * Emits every editor translation but the built-in ones as a file of its own beside the editor.
+ * Each holds one value per English key, in the sorted order the editor's own decoder rebuilds its
+ * keys in (`compactEditorStrings`), so a file is read by position and the fingerprint proves the
+ * positions agree.
  *
  * @param options - `version` stamped into each file, `prefix` of each file name
  * @returns The plugin
@@ -228,30 +256,154 @@ export function emitEditorLanguages({ version, prefix, root = process.cwd() }) {
   const absoluteRoot = path.resolve(root);
   const stringsPath = path.join(absoluteRoot, 'src/rendering/editor/strings.ts');
   const translationsPath = path.join(absoluteRoot, 'src/rendering/editor/translations');
-  const files = () =>
+  const languages = () =>
     readdirSync(translationsPath)
       .filter((file) => file.endsWith('.json'))
-      .filter((file) => !BUILT_IN_EDITOR_LANGUAGES.includes(file.slice(0, -5)))
+      .map((file) => file.slice(0, -5))
+      .filter((code) => !BUILT_IN_EDITOR_LANGUAGES.includes(code))
       .sort();
-  return {
+  return emitLanguages({
     name: 'emit-editor-languages',
-    buildStart() {
-      this.addWatchFile(stringsPath);
-      for (const file of files()) this.addWatchFile(path.join(translationsPath, file));
-    },
-    generateBundle() {
+    prefix,
+    languages,
+    watched: () => [
+      stringsPath,
+      ...languages().map((code) => path.join(translationsPath, `${code}.json`)),
+    ],
+    source(code) {
       const { keys } = parseEnglishStrings(readFileSync(stringsPath, 'utf8'), stringsPath);
-      for (const file of files()) {
-        const id = path.join(translationsPath, file);
-        const values = parseEditorTranslation(readFileSync(id, 'utf8'), keys, id);
-        this.emitFile({
-          type: 'asset',
-          fileName: `${prefix}${file.slice(0, -5).toLowerCase()}.js`,
-          source: editorLanguageFileSource(version, keys, values),
-        });
-      }
+      const id = path.join(translationsPath, `${code}.json`);
+      const values = parseEditorTranslation(readFileSync(id, 'utf8'), keys, id);
+      return editorLanguageFileSource(version, keys, values);
     },
+  });
+}
+
+/**
+ * Card languages the card holds itself, as their files are spelled: English, and British English,
+ * whose tables are the same (`src/translations/card-language-files.ts` › `BUILT_IN_CARD_LANGUAGES`).
+ */
+export const BUILT_IN_CARD_LANGUAGES = ['en', 'en-GB'];
+
+/**
+ * One language's table, by English's keys: each value the language gives a key, or `null` where it
+ * gives none or the same value as English, which the reader fills in from its own English.
+ *
+ * @param english - The English table
+ * @param translated - The language's table
+ * @param id - The language's file, for a failure
+ * @returns The values, in English's key order
+ */
+export function cardTableValues(english, translated, id) {
+  for (const key of Object.keys(translated)) {
+    if (!Object.hasOwn(english, key)) fail(id, 'Unknown key', key);
+  }
+  return Object.keys(english).map((key) =>
+    !Object.hasOwn(translated, key) ||
+    JSON.stringify(translated[key]) === JSON.stringify(english[key])
+      ? null
+      : translated[key],
+  );
+}
+
+/**
+ * One card language file: its version, then the card's table (`k`, `s`) and the to-do table
+ * (`t`, `d`), each a key fingerprint and a value vector. Imports nothing.
+ *
+ * @param version - Stamped into the file
+ * @param card - The card's English keys and the language's values
+ * @param todos - The to-do English keys and the language's values
+ * @returns The file's source
+ */
+export function cardLanguageFileSource(version, card, todos) {
+  return (
+    `export default{v:${JSON.stringify(version)},` +
+    `k:${JSON.stringify(editorKeyFingerprint(card.keys))},s:${JSON.stringify(card.values)},` +
+    `t:${JSON.stringify(editorKeyFingerprint(todos.keys))},d:${JSON.stringify(todos.values)}};\n`
+  );
+}
+
+/**
+ * Emits every card language but the built-in ones as a file of its own beside the card, holding
+ * the card's strings and the to-do strings together (backlog item 686). Read from the JSON on
+ * disk, so a new language needs no registration for the build: `src/translations/languages/` and
+ * `src/translations/todos/` hold the same set of files, which `check:i18n` keeps.
+ *
+ * @param options - `version` stamped into each file, `prefix` of each file name
+ * @returns The plugin
+ */
+export function emitCardLanguages({ version, prefix, root = process.cwd() }) {
+  const absoluteRoot = path.resolve(root);
+  const cardPath = path.join(absoluteRoot, 'src/translations/languages');
+  const todosPath = path.join(absoluteRoot, 'src/translations/todos');
+  const read = (dir, code) => {
+    const id = path.join(dir, `${code}.json`);
+    try {
+      return JSON.parse(readFileSync(id, 'utf8'));
+    } catch (error) {
+      fail(id, `Unreadable language file: ${error.message}`);
+    }
   };
+  const languages = () =>
+    readdirSync(cardPath)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -5))
+      .filter((code) => !BUILT_IN_CARD_LANGUAGES.includes(code))
+      .sort();
+  return emitLanguages({
+    name: 'emit-card-languages',
+    prefix,
+    languages,
+    watched: () =>
+      ['en', ...languages()].flatMap((code) => [
+        path.join(cardPath, `${code}.json`),
+        path.join(todosPath, `${code}.json`),
+      ]),
+    source(code) {
+      const card = read(cardPath, 'en');
+      const todos = read(todosPath, 'en');
+      return cardLanguageFileSource(
+        version,
+        {
+          keys: Object.keys(card),
+          values: cardTableValues(card, read(cardPath, code), `languages/${code}.json`),
+        },
+        {
+          keys: Object.keys(todos),
+          values: cardTableValues(todos, read(todosPath, code), `todos/${code}.json`),
+        },
+      );
+    },
+  });
+}
+
+/**
+ * British English as the editor build emits it: the en-GB derivation run over the English strings
+ * the editor already holds, rather than a vector with a slot for every key. Only the substitutions
+ * that change one of today's strings are written, longest first as `britishise` applies them, and
+ * the build fails unless that reproduces `deriveEnGb` over the whole list. `en-GB.json` stays the
+ * authoring record, which `check:i18n` holds to the same derivation.
+ *
+ * @param entries - The English strings, by key
+ * @param stringsPath - `strings.ts`, which the emitted module imports `EDITOR_STRINGS` from
+ * @param id - The JSON file, for a failure
+ * @returns The module's source
+ */
+export function britishDerivationSource(entries, stringsPath, id) {
+  const values = [...entries.values()].map((value) => value.replace(/\{\w+\}/g, ''));
+  const rules = [...SUBSTITUTIONS]
+    .sort((a, b) => b[0].length - a[0].length)
+    .filter(([us]) => values.some((value) => new RegExp(`\\b${us}\\b`, 'i').test(value)));
+  const derive =
+    `s=>{const r=${JSON.stringify(rules)},o={};for(const k of Object.keys(s)){let v=s[k];` +
+    'for(const[u,b]of r)v=v.replace(RegExp("\\\\{\\\\w+\\\\}|\\\\b"+u+"\\\\b","gi"),m=>m[0]==="{"?m:m[0]===m[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b);' +
+    'if(v!==s[k])o[k]=v}return o}';
+  const strings = Object.fromEntries(entries);
+  const emitted = new Function(`return ${derive}`)()(strings);
+  if (JSON.stringify(emitted) !== JSON.stringify(deriveEnGb(strings))) {
+    fail(id, 'The emitted British derivation differs from deriveEnGb');
+  }
+  return `import{EDITOR_STRINGS as s}from${JSON.stringify(stringsPath)};export default(${derive})(s);`;
 }
 
 /** Compact emitted payloads only; the on-disk English and JSON remain authoring sources. */
@@ -301,6 +453,10 @@ export function compactEditorStrings(root = process.cwd()) {
             code.slice(current.object.end),
           map: null,
         };
+      }
+      if (BUILT_IN_EDITOR_LANGUAGES.includes(path.basename(id, '.json'))) {
+        parseEditorTranslation(code, english.keys, id);
+        return { code: britishDerivationSource(english.entries, stringsPath, id), map: null };
       }
       return {
         code: `${prefix}export default ${binding}(${JSON.stringify(parseEditorTranslation(code, english.keys, id))});`,
@@ -397,13 +553,21 @@ export function validateDayjsUsage(code, id = 'source.ts') {
           node.arguments[0].arguments.length === 1 &&
           node.arguments[0].arguments[0].getText(ast) === 'import.meta.url'
         ) &&
-        // The editor's language files, by the URL `translations/files.ts` builds for one.
+        // A language file, the card's or the editor's, by the URL its loader builds for one and
+        // hands `importLanguageFile` as `href`; it is a bare table, which imports nothing.
         !(
-          id.replace(/\\/g, '/').endsWith('/src/rendering/editor/translations/loader.ts') &&
+          id.replace(/\\/g, '/').endsWith('/src/translations/language-file.ts') &&
           node.arguments.length === 1 &&
-          ts.isCallExpression(node.arguments[0]) &&
-          node.arguments[0].expression.getText(ast) === 'languageFileUrl' &&
-          node.arguments[0].arguments.length === 2
+          ts.isIdentifier(node.arguments[0]) &&
+          node.arguments[0].text === 'href'
+        ) &&
+        // `todos.js`, by the URL `todosModuleUrl` builds beside the card, which its loader is
+        // handed as `href`; it is our own bundle, which imports no Day.js.
+        !(
+          id.replace(/\\/g, '/').endsWith('/src/utils/todos-loader.ts') &&
+          node.arguments.length === 1 &&
+          ts.isIdentifier(node.arguments[0]) &&
+          node.arguments[0].text === 'href'
         )
       ) {
         fail(id, 'Unrecognized dynamic import could bypass the Day.js source guard');
@@ -806,15 +970,41 @@ export function compactDayjsLocales(root = process.cwd()) {
 // HTML and CSS whitespace only: a no-break space is text, and collapsing one would change it.
 const ASCII_SPACE = /[ \t\n\f\r]/;
 
+/** A backslash escape, or an element whose text a `<` cannot end (`collapseTemplateWhitespace`). */
+const UNSURE_FOR_TAGS =
+  /\\|<(?:iframe|noembed|noframes|noscript|plaintext|script|style|textarea|title|xmp)\b/i;
+
+/**
+ * The static text of a template literal, as `[start, end)` ranges of `code` between its
+ * backticks and interpolations.
+ */
+function templateChunks(template, ast) {
+  return ts.isNoSubstitutionTemplateLiteral(template)
+    ? [[template.getStart(ast) + 1, template.end - 1]]
+    : [
+        [template.head.getStart(ast) + 1, template.head.end - 2],
+        ...template.templateSpans.map((span) => [
+          span.literal.getStart(ast) + 1,
+          span.literal.end - (ts.isTemplateTail(span.literal) ? 1 : 2),
+        ]),
+      ];
+}
+
 /**
  * Collapse each run of whitespace that spans a line break in an `html` template's static text
  * to one character. Outside `white-space: pre`, which no editor template uses, a browser
  * renders such a run exactly as it renders one space, so this changes the source's
  * indentation and not what is drawn. Quoted attribute values are left alone, and every
  * nested template is a template of its own.
+ *
+ * `css` templates are collapsed too (see `cssEdits`), and `{ html: false }` collapses those
+ * alone. `{ html: 'tags' }` collapses an `html` template's runs only inside a tag, between its
+ * attributes and outside quotes, where no run reaches the DOM: the card's text keeps its
+ * whitespace, which its snapshots depend on, and its tags lose their indentation.
  */
-export function collapseTemplateWhitespace(code, id) {
-  if (!code.includes('html`') && !code.includes('css`')) return null;
+export function collapseTemplateWhitespace(code, id, { html = true } = {}) {
+  if (!(html && code.includes('html`')) && !code.includes('css`')) return null;
+  const tagsOnly = html === 'tags';
   const ast = parse(code, id);
   const edits = [];
   walk(ast, (node) => {
@@ -826,20 +1016,25 @@ export function collapseTemplateWhitespace(code, id) {
       return;
     }
     if (node.tag.text === 'css') {
-      if (!ts.isNoSubstitutionTemplateLiteral(node.template)) return;
-      cssEdits(code, node.template.getStart(ast) + 1, node.template.end - 1, edits);
+      const spans = ts.isNoSubstitutionTemplateLiteral(node.template)
+        ? []
+        : node.template.templateSpans;
+      cssEdits(
+        code,
+        templateChunks(node.template, ast),
+        edits,
+        spans.map((span) => interpolatedCss(span.expression, ast)),
+      );
       return;
     }
-    const template = node.template;
-    const chunks = ts.isNoSubstitutionTemplateLiteral(template)
-      ? [[template.getStart(ast) + 1, template.end - 1]]
-      : [
-          [template.head.getStart(ast) + 1, template.head.end - 2],
-          ...template.templateSpans.map((span) => [
-            span.literal.getStart(ast) + 1,
-            span.literal.end - (ts.isTemplateTail(span.literal) ? 1 : 2),
-          ]),
-        ];
+    if (!html) return;
+    const chunks = templateChunks(node.template, ast);
+    // The scan reads the source, and Lit the cooked strings: an escape can open a quote the scan
+    // does not see (`\u0022`), and inside a raw-text element a `<` opens no tag. Tags-only mode
+    // leaves such a template as written rather than guess.
+    if (tagsOnly && chunks.some(([start, end]) => UNSURE_FOR_TAGS.test(code.slice(start, end)))) {
+      return;
+    }
     let state = 'text';
     for (const [start, end] of chunks) {
       for (let i = start; i < end; i++) {
@@ -858,7 +1053,7 @@ export function collapseTemplateWhitespace(code, id) {
         if (ASCII_SPACE.test(ch)) {
           let j = i;
           while (j < end && ASCII_SPACE.test(code[j])) j++;
-          if (code.slice(i, j).includes('\n') && code.slice(i, j) !== ' ') {
+          if (code.slice(i, j).includes('\n') && (!tagsOnly || state === 'tag')) {
             edits.push([i, j]);
           }
           i = j - 1;
@@ -883,15 +1078,628 @@ export function collapseTemplateWhitespace(code, id) {
   return out;
 }
 
+/** Whether a node is an `html` or `css` template, as the collapse finds them. */
+function isTagged(node, tag) {
+  return ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && node.tag.text === tag;
+}
+
+/**
+ * The values under which a browser keeps a template's line breaks or its runs of spaces, as
+ * `white-space` (and its longhand `white-space-collapse`) writes them. Under any of them, the
+ * collapse's one space draws differently from the run it replaced.
+ */
+const KEEPS_WHITESPACE =
+  /(?:^|\s)(?:pre|pre-wrap|pre-line|break-spaces|preserve|preserve-breaks|preserve-spaces)(?=\s|$)/;
+
+/** Elements a browser draws under `white-space: pre` or `pre-wrap` by its own stylesheet. */
+const PRE_ELEMENTS = ['listing', 'plaintext', 'pre', 'textarea', 'xmp'];
+
+/** Elements with no content and no end tag. */
+const VOID_ELEMENTS = new Set([
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'source',
+  'track',
+  'wbr',
+]);
+
+/**
+ * Splits a selector list or a selector at its top-level occurrences of `at`, so `:is(a, b)` and
+ * `[title="a b"]` stay whole.
+ */
+function splitTopLevel(text, at) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && at.test(ch)) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * Every `white-space` declaration in a stylesheet's text, with the style rule holding it.
+ * Comments go first; quotes and parentheses are tracked, so a brace or a semicolon inside a
+ * string or a condition ends nothing.
+ */
+function whiteSpaceDeclarations(text) {
+  const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const rules = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (depth > 0) continue;
+    else if (ch === '{') {
+      rules.push(css.slice(start, i).trim());
+      start = i + 1;
+    } else if (ch === ';' || ch === '}') {
+      const found = /^\s*white-space(?:-collapse)?\s*:\s*([^]*?)\s*$/i.exec(css.slice(start, i));
+      if (found) {
+        const rule = rules.findLast((prelude) => !prelude.startsWith('@')) ?? '';
+        out.push({ selector: rule, value: found[1].replace(/!important$/i, '').trim() });
+      }
+      if (ch === '}') rules.pop();
+      start = i + 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * What the stylesheets in `sources` draw under a `white-space` that keeps a template's
+ * whitespace: the classes of each such rule's subject, and the elements a browser draws that way
+ * by itself or a rule names by type. A rule on a pseudo-element draws generated content, not a
+ * template's text, and is left out. A rule whose subject names neither, such as `:host` or `*`,
+ * fails: the gate could not tell which text it reaches.
+ *
+ * @param sources - `[id, code]` of each source file
+ * @returns The classes and the element names
+ */
+export function whiteSpacePreRules(sources) {
+  const classes = new Set();
+  const elements = new Set(PRE_ELEMENTS);
+  for (const [id, code] of sources) {
+    if (!code.includes('css`')) continue;
+    const ast = parse(code, id);
+    walk(ast, (node) => {
+      if (!isTagged(node, 'css')) return;
+      const text = templateChunks(node.template, ast)
+        .map(([start, end]) => code.slice(start, end))
+        .join(' ');
+      for (const { selector, value } of whiteSpaceDeclarations(text)) {
+        if (!KEEPS_WHITESPACE.test(value)) continue;
+        for (const part of splitTopLevel(selector, /,/)) {
+          if (/::|:(?:before|after|first-line|first-letter)(?![\w-])/.test(part)) continue;
+          const subject = splitTopLevel(part, /[\s>+~]/).pop() ?? '';
+          const named = [...subject.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((match) => match[1]);
+          const type = /^[a-zA-Z][\w-]*/.exec(subject)?.[0];
+          if (named.length) named.forEach((name) => classes.add(name));
+          else if (type) elements.add(type.toLowerCase());
+          else {
+            fail(
+              id,
+              `white-space: ${value} on "${part}" names no class or element, so the template ` +
+                'whitespace gate cannot tell which text it reaches. Give the rule a class.',
+            );
+          }
+        }
+      }
+    });
+  }
+  return { classes, elements };
+}
+
+/**
+ * {@link whiteSpacePreRules} over every source file under `root/src`.
+ *
+ * @param root - The repository
+ * @returns The classes and the element names
+ */
+export function sourceWhiteSpacePreRules(root = process.cwd()) {
+  return whiteSpacePreRules(
+    sourceFiles(path.join(path.resolve(root), 'src')).map((file) => [
+      file,
+      readFileSync(file, 'utf8'),
+    ]),
+  );
+}
+
+/**
+ * Where {@link collapseTemplateWhitespace} would change what is drawn: a run of whitespace
+ * spanning a line break in an `html` template's static text, inside an element drawn under a
+ * `white-space` that keeps it. Such an element is one of `rules.elements`, or carries one of
+ * `rules.classes` in its `class` attribute, written there or in a binding whose expression names
+ * the class in a string (one hop through a variable of this file included), or has `white-space`
+ * in its `style`. Its descendants count too, since `white-space` is inherited: the templates an
+ * interpolation inside it writes out, and those of the functions and variables of this file it
+ * names, are read as wholly inside it.
+ *
+ * A template from another module, interpolated into such an element, is not followed.
+ *
+ * @param code - A source file
+ * @param id - Its path, for messages
+ * @param rules - From {@link whiteSpacePreRules}
+ * @returns Each such run: its line and column, and the element it is inside
+ */
+export function preTextViolations(code, id, rules) {
+  if (!code.includes('html`')) return [];
+  const ast = parse(code, id);
+  const declared = new Map();
+  walk(ast, (node) => {
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name)
+    ) {
+      declared.set(node.name.text, [...(declared.get(node.name.text) ?? []), node]);
+    }
+  });
+  const referenced = (expression, visit) =>
+    walk(expression, (node) => {
+      if (!ts.isIdentifier(node)) return;
+      const parent = node.parent;
+      if (parent && ts.isPropertyAccessExpression(parent) && parent.name === node) return;
+      for (const declaration of declared.get(node.text) ?? []) visit(declaration);
+    });
+  const strings = (node) => {
+    const out = [];
+    walk(node, (each) => {
+      if (ts.isStringLiteralLike(each)) out.push(each.text);
+      else if (ts.isTemplateExpression(each)) {
+        out.push(each.head.text, ...each.templateSpans.map((span) => span.literal.text));
+      }
+    });
+    return out;
+  };
+  const namesClass = (expression) => {
+    const texts = strings(expression);
+    referenced(expression, (declaration) => {
+      if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
+        texts.push(...strings(declaration.initializer));
+      }
+    });
+    return texts.some((text) => text.split(/\s+/).some((token) => rules.classes.has(token)));
+  };
+  const keepsStyle = (text) =>
+    /white-?space(?:-collapse)?/i.test(text) &&
+    /(?:pre|break-spaces|preserve)/i.test(text.slice(text.search(/white-?space/i)));
+
+  const found = new Map();
+  const queue = [];
+  const scanned = new Set();
+  const enqueue = (template, inherited) => {
+    const key = `${template.pos}:${inherited}`;
+    if (scanned.has(key)) return;
+    scanned.add(key);
+    queue.push([template, inherited]);
+  };
+  // Each declaration is followed once: two that reach each other, or a function that calls itself,
+  // would otherwise be followed until the stack runs out. A second visit enqueues nothing new.
+  const followed = new Set();
+  const followInside = (expression) => {
+    walk(expression, (node) => {
+      if (isTagged(node, 'html')) enqueue(node.template, true);
+    });
+    referenced(expression, (declaration) => {
+      if (followed.has(declaration)) return;
+      followed.add(declaration);
+      const body = ts.isFunctionDeclaration(declaration)
+        ? declaration.body
+        : declaration.initializer;
+      if (body) followInside(body);
+    });
+  };
+
+  const scan = (template, inherited) => {
+    const chunks = templateChunks(template, ast);
+    const spans = ts.isNoSubstitutionTemplateLiteral(template) ? [] : template.templateSpans;
+    const open = [];
+    let tag = null;
+    let state = 'text';
+    const inside = () =>
+      inherited
+        ? 'a template interpolated inside such an element'
+        : open.findLast((element) => element.keeps)?.what;
+    const finish = (selfClosing) => {
+      if (tag.closing) {
+        const at = open.findLastIndex((element) => element.name === tag.name);
+        if (at >= 0) open.length = at;
+        return;
+      }
+      const attrs = tag.attrs;
+      const written = /(?:^|\s)class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
+      const tokens = (written?.slice(1).find((value) => value !== undefined) ?? '').split(/\s+/);
+      const style = /(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+      const keeps =
+        tag.keeps ||
+        rules.elements.has(tag.name) ||
+        tokens.some((token) => rules.classes.has(token)) ||
+        (style !== null && keepsStyle(style[1] ?? style[2]));
+      if (!selfClosing && !VOID_ELEMENTS.has(tag.name)) {
+        open.push({
+          name: tag.name,
+          keeps,
+          what: `<${tag.name}${written ? ` class="${tokens.join(' ').trim()}"` : ''}>`,
+        });
+      }
+    };
+    chunks.forEach(([start, end], index) => {
+      for (let i = start; i < end; i++) {
+        const ch = code[i];
+        if (state === 'comment') {
+          if (code.startsWith('-->', i)) {
+            state = 'text';
+            i += 2;
+          }
+          continue;
+        }
+        if (state === '"' || state === "'") {
+          if (ch === state) state = 'tag';
+          tag.attrs += ch;
+          continue;
+        }
+        if (state === 'tag') {
+          if (ch === '"' || ch === "'") state = ch;
+          else if (ch === '>') {
+            finish(code[i - 1] === '/');
+            state = 'text';
+            continue;
+          }
+          tag.attrs += ch;
+          continue;
+        }
+        if (code.startsWith('<!--', i)) {
+          state = 'comment';
+          i += 3;
+          continue;
+        }
+        const opening = ch === '<' ? /^<(\/?)([a-zA-Z][\w-]*)/.exec(code.slice(i, end)) : null;
+        if (opening) {
+          tag = {
+            name: opening[2].toLowerCase(),
+            closing: opening[1] === '/',
+            attrs: ' ',
+            keeps: false,
+          };
+          state = 'tag';
+          i += opening[0].length - 1;
+          continue;
+        }
+        if (!ASCII_SPACE.test(ch)) continue;
+        let j = i;
+        while (j < end && ASCII_SPACE.test(code[j])) j++;
+        const what = inside();
+        if (what && code.slice(i, j).includes('\n')) {
+          const { line, character } = ast.getLineAndCharacterOfPosition(i);
+          found.set(i, { line: line + 1, column: character + 1, inside: what });
+        }
+        i = j - 1;
+      }
+      if (index >= spans.length) return;
+      const expression = spans[index].expression;
+      if (state === 'text') {
+        if (inside()) followInside(expression);
+      } else if (state !== 'comment') {
+        const binding = /(?:^|\s)[.?]?(class|classname|style)\s*=\s*(?:"[^"]*|'[^']*)?$/i.exec(
+          tag.attrs,
+        );
+        if (binding?.[1].toLowerCase() === 'style') {
+          if (keepsStyle(expression.getText(ast)) || strings(expression).some(keepsStyle)) {
+            tag.keeps = true;
+          }
+        } else if (binding && namesClass(expression)) tag.keeps = true;
+        tag.attrs += ' \0 ';
+      }
+    });
+  };
+
+  walk(ast, (node) => {
+    if (isTagged(node, 'html')) enqueue(node.template, false);
+  });
+  while (queue.length) scan(...queue.shift());
+  return [...found.values()].sort((a, b) => a.line - b.line || a.column - b.column);
+}
+
+/**
+ * The text an interpolation in a `css` template stands for, where the build can know it: a number,
+ * or a `css` template held by a top-level `const` of the same file, whose own interpolations are
+ * known in turn. A name counts only where the file binds it nowhere else, so no reference to it can
+ * mean another binding, and a fragment holding a comment counts as unknown, since the comment pass
+ * turns its text into a space first. Anything else, an import, an `unsafeCSS()` or a parameter, is
+ * unknown, and `cssEdits` tightens nothing after it.
+ *
+ * @param expression - The interpolation
+ * @param ast - Its file
+ * @param depth - How many fragments deep the resolver is
+ * @returns The text, or null where it is not known
+ */
+function interpolatedCss(expression, ast, depth = 0) {
+  if (depth > 4) return null;
+  if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)) {
+    return interpolatedCss(expression.expression, ast, depth);
+  }
+  if (ts.isNumericLiteral(expression)) return expression.text;
+  if (
+    ts.isPrefixUnaryExpression(expression) &&
+    expression.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(expression.operand)
+  ) {
+    return `-${expression.operand.text}`;
+  }
+  if (!ts.isIdentifier(expression) || bindings(ast, expression.text) !== 1) return null;
+  const declaration = topLevelConst(ast, expression.text);
+  return declaration ? constCss(declaration, ast, depth) : null;
+}
+
+/** How many times a file declares a name: as a variable, parameter, function, class or import. */
+function bindings(ast, name) {
+  let count = 0;
+  walk(ast, (node) => {
+    const named =
+      ts.isVariableDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isImportEqualsDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isModuleDeclaration(node);
+    if (named && node.name && ts.isIdentifier(node.name) && node.name.text === name) count++;
+  });
+  return count;
+}
+
+/** A top-level `const` declaration by name. */
+function topLevelConst(ast, name) {
+  for (const statement of ast.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if (!(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return declaration;
+    }
+  }
+  return null;
+}
+
+/** The text of a `const` holding a number or a `css` template without a comment, or null. */
+function constCss(declaration, ast, depth) {
+  let value = declaration.initializer;
+  while (value && (ts.isAsExpression(value) || ts.isParenthesizedExpression(value))) {
+    value = value.expression;
+  }
+  if (!value) return null;
+  if (!ts.isTaggedTemplateExpression(value)) {
+    return ts.isNumericLiteral(value) || ts.isPrefixUnaryExpression(value)
+      ? interpolatedCss(value, ast, depth + 1)
+      : null;
+  }
+  if (!ts.isIdentifier(value.tag) || value.tag.text !== 'css') return null;
+  const chunks = templateChunks(value.template, ast).map(([a, b]) => ast.text.slice(a, b));
+  if (chunks.some((chunk) => chunk.includes('/*'))) return null;
+  if (ts.isNoSubstitutionTemplateLiteral(value.template)) return chunks[0];
+  const parts = [chunks[0]];
+  for (const [index, span] of value.template.templateSpans.entries()) {
+    const inner = interpolatedCss(span.expression, ast, depth + 1);
+    if (inner === null) return null;
+    parts.push(inner, chunks[index + 1]);
+  }
+  return parts.join('');
+}
+
+/**
+ * Whether every backslash in a stylesheet's static text is a hex escape inside a quoted string,
+ * the one kind `cssEdits` reads as the browser does: the source holds it as two backslashes and
+ * a hex digit. An escaped quote, comma or brace, or any escape outside a string, makes the answer
+ * false. Comments are passed over, so an apostrophe in one opens no string.
+ */
+function plainEscapes(code, chunks) {
+  let quote = null;
+  let comment = false;
+  for (const [start, end] of chunks) {
+    for (let i = start; i < end; i++) {
+      const ch = code[i];
+      if (comment) {
+        if (code.startsWith('*/', i)) {
+          comment = false;
+          i++;
+        }
+      } else if (!quote && code.startsWith('/*', i)) {
+        comment = true;
+        i++;
+      } else if (ch === '\\') {
+        if (!quote || code[i + 1] !== '\\' || !/[0-9a-f]/i.test(code[i + 2] ?? '')) return false;
+        i++;
+      } else if (quote ? ch === quote : ch === '"' || ch === "'") {
+        quote = quote ? null : ch;
+      }
+    }
+  }
+  return true;
+}
+
+/** What stands for an interpolation `cssEdits` cannot read. */
+const UNKNOWN = '\u0000';
+
+/**
+ * Whether the characters ending at `i` could make the whitespace run starting at `i` significant
+ * to JS or CSS: a backslash, an unresolved interpolation (which may end in a backslash or hex
+ * escape), or a sequence of hex digits / JS escape characters (`\x..`, `\u....`, `\u{...}`, `\r`,
+ * or a JS line continuation) leading back to a backslash or unresolved interpolation. Collapsing
+ * a line-spanning run right after any of these can turn an escaped line break or JS line
+ * continuation into a space, or drop spaces that follow a hex escape or escaped line break.
+ */
+function escapeBefore(stream, i) {
+  let k = i;
+  while (k > 0) {
+    const c = stream[k - 1];
+    if (c === '\\' || c === UNKNOWN) return true;
+    if (c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029') {
+      if (c === '\n' && k >= 2 && stream[k - 2] === '\r') k--;
+      return k >= 2 && stream[k - 2] === '\\';
+    }
+    if (!/[0-9a-fA-Fxur{}]/.test(c)) return false;
+    k--;
+  }
+  return false;
+}
+
 /**
  * In a stylesheet, a run of whitespace spanning a line break goes entirely after a brace or a
  * semicolon or before a brace, and becomes one space elsewhere, where it may be a
- * descendant combinator. Quoted strings are left alone.
+ * descendant combinator. Quoted strings are left alone, and so is any line-spanning run directly
+ * after an escape or an unresolved interpolation (`escapeBefore`), where the scan cannot know it
+ * is outside a string and collapsing the run could alter an escaped line break, a hex escape's
+ * trailing newline, or a JS line continuation.
+ *
+ * The template's own ends count as a brace, since nothing comes before or after them. An
+ * interpolation does not: it may be a value (`${MAX_WIDTH}px`) or a whole stylesheet, so a run
+ * beside one keeps a space unless its other side is a brace or a semicolon. A string the
+ * interpolation sits inside stays open across it.
+ *
+ * Beyond that, a run goes only where it is known to be read by nothing: a one-line run beside a
+ * brace or a semicolon that opens or ends a rule or a declaration, and a run after a comma between
+ * selectors or in a declaration's value. The scan reads each interpolation as the text it stands
+ * for where the build can know it (`interpolatedCss`: a number or a same-file `const`), editing
+ * none of it. Known means all of this: every interpolation before the run was resolved, since an
+ * unknown one may be any fragment, an open string or parenthesis included; the template has opened
+ * a rule, so it is no value fragment; every block around it is a rule or a grouping at-rule, not a
+ * descriptor block such as `@property`'s; it is not in a custom property, whose value keeps its
+ * whitespace, or an at-rule's prelude; a comma's declaration holds no `var()`, `env()` or `attr()`,
+ * whose value the CSSOM keeps as written, no `url()`, read whole to its `)`, and no interpolation
+ * or comment marker; and the template holds no backslash other than a hex escape in a string
+ * (`plainEscapes`), since the scan reads escapes raw. After an interpolation the scan cannot
+ * resolve, only the collapse of line breaks above runs, leaving runs after an escape or the
+ * unresolved interpolation itself untouched.
+ *
+ * Comments are kept as written, so an apostrophe in one opens no string. The build strips them
+ * before this runs; this matters when `stripCssComments` is switched off to measure it.
+ *
+ * @param code - The file
+ * @param chunks - The template's static text, as ranges of `code`
+ * @param edits - Where the edits go
+ * @param pieces - Each interpolation's text, or null where it is not known
  */
-function cssEdits(code, start, end, edits) {
+function cssEdits(code, chunks, edits, pieces = []) {
+  // The template read as one stream: its static text, where `place` maps each character back to
+  // `code` and `chunkOf` to its chunk, and each interpolation's text, which maps to neither.
+  let stream = '';
+  const place = [];
+  const chunkOf = [];
+  const bounds = [];
+  let unknownBefore = Infinity;
+  for (const [index, [start, end]] of chunks.entries()) {
+    bounds.push([stream.length, stream.length + end - start]);
+    stream += code.slice(start, end);
+    for (let k = start; k < end; k++) {
+      place.push(k);
+      chunkOf.push(index);
+    }
+    if (index < chunks.length - 1) {
+      const piece = pieces[index] ?? null;
+      if (piece === null && unknownBefore === Infinity) unknownBefore = index + 1;
+      const text = piece ?? UNKNOWN;
+      stream += text;
+      for (let k = 0; k < text.length; k++) {
+        place.push(-1);
+        chunkOf.push(-1);
+      }
+    }
+  }
+  const plain = plainEscapes(stream, [[0, stream.length]]);
   let quote = null;
-  for (let i = start; i < end; i++) {
-    const ch = code[i];
+  let comment = false;
+  // The first character of the current declaration, selector or prelude, an at-rule's name,
+  // whether the segment follows a brace or a semicolon, and where it starts; the depth of braces
+  // inside a value; the parentheses and brackets open, by function; the blocks open, by kind.
+  let lead = '';
+  let at = '';
+  let fresh = false;
+  let segment = 0;
+  let braces = 0;
+  let opened = false;
+  const open = [];
+  const blocks = [];
+  const begin = (i) => {
+    lead = '';
+    at = '';
+    fresh = true;
+    segment = i + 1;
+  };
+  const custom = () => lead === '-';
+  const structural = () => open.length === 0 && braces === 0;
+  const valueBrace = () => braces > 0 || custom() || (lead === '' && !fresh);
+  const inRules = () => blocks.every((kind) => kind !== 'other');
+  // Whether the declaration a comma is in holds a pending substitution, a url(), an
+  // interpolation, a comment marker or a NUL, read from its start to its end.
+  const substitutes = () => {
+    let depth = 0;
+    let q = null;
+    let k = segment;
+    for (; k < stream.length; k++) {
+      const c = stream[k];
+      // An interpolation or a comment marker in it: the declaration is left alone.
+      if (place[k] === -1 || stream.startsWith('/*', k) || stream.startsWith('*/', k)) return true;
+      if (q) {
+        if (c === '\\') k++;
+        else if (c === q) q = null;
+      } else if (c === '"' || c === "'") q = c;
+      else if (c === '(' || c === '[') depth++;
+      else if (c === ')' || c === ']') depth--;
+      else if (depth <= 0 && /[;{}]/.test(c)) break;
+    }
+    return /\b(?:var|env|attr|url)\(|\0/i.test(stream.slice(segment, k));
+  };
+  const commaOk = () =>
+    opened &&
+    inRules() &&
+    braces === 0 &&
+    (lead === '.' || (lead === '@' && /^keyframes$|-keyframes$/i.test(at))) &&
+    !substitutes();
+  for (let i = 0; i < stream.length; i++) {
+    const ch = stream[i];
+    if (comment) {
+      if (stream.startsWith('*/', i)) {
+        comment = false;
+        i++;
+      }
+      continue;
+    }
     if (quote) {
       if (ch === '\\') i++;
       else if (ch === quote) quote = null;
@@ -901,14 +1709,96 @@ function cssEdits(code, start, end, edits) {
       quote = ch;
       continue;
     }
-    if (!ASCII_SPACE.test(ch)) continue;
-    let j = i;
-    while (j < end && ASCII_SPACE.test(code[j])) j++;
-    const run = code.slice(i, j);
-    if (run.includes('\n')) {
-      const tight = i === start || j === end || /[{};]/.test(code[i - 1]) || /[{}]/.test(code[j]);
-      if (tight || run !== ' ') edits.push([i, j, tight ? '' : ' ']);
+    if (stream.startsWith('/*', i)) {
+      comment = true;
+      i++;
+      continue;
     }
+    if (!ASCII_SPACE.test(ch)) {
+      if (ch === '(') {
+        const name = /[\w-]*$/.exec(stream.slice(Math.max(0, i - 40), i))[0];
+        const close = stream.indexOf(')', i);
+        // An unquoted url() is one token to its first `)`, whatever it holds.
+        if (/^url$/i.test(name) && !/^\s*["']/.test(stream.slice(i + 1)) && close !== -1) {
+          i = close;
+          continue;
+        }
+        open.push(name);
+      } else if (ch === '[') open.push('[');
+      else if (ch === ')') {
+        if (open.length && open[open.length - 1] !== '[') open.pop();
+      } else if (ch === ']') {
+        if (open[open.length - 1] === '[') open.pop();
+      } else if (open.length === 0 && ch === '{' && valueBrace()) {
+        braces++;
+        // A segment that opens with a value's brace is a value to its end, as a custom
+        // property is.
+        if (lead === '') lead = '-';
+        continue;
+      } else if (open.length === 0 && ch === '}' && braces > 0) {
+        braces--;
+        continue;
+      } else if (structural() && /[{};]/.test(ch)) {
+        if (ch === '{') {
+          opened = true;
+          blocks.push(
+            lead === '@'
+              ? /^(?:media|supports|container|layer|document|scope|(?:-webkit-)?keyframes)$/i.test(
+                  at,
+                )
+                ? 'group'
+                : 'other'
+              : 'rule',
+          );
+        } else if (ch === '}') blocks.pop();
+        begin(i);
+        continue;
+      }
+      if (lead === '') {
+        lead = ch === '-' || ch === '@' ? ch : '.';
+        if (ch === '@') at = /^@([\w-]*)/.exec(stream.slice(i))[1];
+      }
+      continue;
+    }
+    let j = i;
+    while (j < stream.length && ASCII_SPACE.test(stream[j])) j++;
+    const index = chunkOf[i];
+    // Whitespace an interpolation stands for is not the template's to edit.
+    if (index === -1) {
+      i = j - 1;
+      continue;
+    }
+    const [start, end] = bounds[index];
+    j = Math.min(j, end);
+    const run = stream.slice(i, j);
+    const afterValue = index > 0;
+    const beforeValue = index < chunks.length - 1;
+    const known = plain && index < unknownBefore;
+    const inside = i > start && j < end;
+    const afterComma = known && inside && stream[i - 1] === ',' && commaOk();
+    let edit = null;
+    if (run.includes('\n')) {
+      if (!escapeBefore(stream, i)) {
+        const tightBefore = i === start ? !afterValue : /[{};]/.test(stream[i - 1]) || afterComma;
+        const tightAfter = j === end ? !beforeValue : /[{}]/.test(stream[j]);
+        const tight = tightBefore || tightAfter;
+        if (tight || run !== ' ') edit = tight ? '' : ' ';
+      }
+    } else if (
+      afterComma ||
+      (known &&
+        inside &&
+        inRules() &&
+        structural() &&
+        ((lead === '' && fresh && /[{};]/.test(stream[i - 1])) ||
+          ((lead === '.' || lead === '@') &&
+            /[{};]/.test(stream[j]) &&
+            (opened || stream[j] === '{')) ||
+          (custom() && /[;}]/.test(stream[j]))))
+    ) {
+      edit = '';
+    }
+    if (edit !== null) edits.push([place[i], place[j - 1] + 1, edit]);
     i = j - 1;
   }
 }

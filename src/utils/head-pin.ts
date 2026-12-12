@@ -1,7 +1,7 @@
 /**
  * The rows that stay at the top of a scrolling events area while what is under them scrolls: a
- * grid's day headers and its all-day band, a column view's day headers, and a wide month's
- * weekday names. The card measures them and marks them pinned (`_syncHeadPin`), and the
+ * grid's day headers and its all-day band, a column view's day headers (with lanes, its whole
+ * band: the corner, the week numbers and the day headers), and a wide month's weekday names. The card measures them and marks them pinned (`_syncHeadPin`), and the
  * stylesheet makes them sticky.
  */
 
@@ -14,6 +14,13 @@ export const HEAD_MAX_SHARE = 2 / 3;
  * or that a search rings is scrolled into view below the pinned rows rather than under them.
  */
 export const PINNED_HEAD_HEIGHT_PROPERTY = '--calendar-card-pinned-head-height';
+
+/**
+ * The height of the week numbers' row in a column view drawing lanes, which the card writes on the
+ * events area while the band stays at the top, and which the stylesheet sets the pinned day headers
+ * that far under the week numbers, so the whole band stays as it is drawn.
+ */
+export const PINNED_WEEK_ROW_HEIGHT_PROPERTY = '--calendar-card-pinned-week-row-height';
 
 /**
  * What stays at the top: the head and the band under it, the head alone with the band scrolling
@@ -38,7 +45,7 @@ export type HeadPin = 'all' | 'head' | 'none';
  * was.
  *
  * @param headPx - The head's height: a grid's week numbers and day headers, a column view's day
- *   headers or a month's weekday names
+ *   headers, or its band where it draws lanes, or a month's weekday names
  * @param bandPx - The height of the band under the head that may stay with it, or `0`
  * @param areaPx - The events area's visible height
  * @param contentPx - The height of what the area scrolls through

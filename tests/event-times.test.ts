@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  addDays,
-  dateValue,
-  dayDifference,
   moveStart,
   parseDate,
   restoreTimes,
@@ -15,6 +12,7 @@ import {
   withTime,
   writeTimes,
 } from '../src/interaction/event-times';
+import { addDaysKeepingTime, getLocalDateKey } from '../src/utils/dates';
 
 /**
  * An event's span between what Home Assistant stores, what the popover edits, and what it
@@ -26,20 +24,20 @@ describe('timesFromEntry', () => {
   it('reads an all-day event as local dates, its end the last day it covers', () => {
     const times = timesFromEntry('2026-11-20', '2026-11-23')!;
     expect(times.allDay).toBe(true);
-    expect(dateValue(times.start)).toBe('2026-11-20');
-    expect(dateValue(times.end)).toBe('2026-11-22');
+    expect(getLocalDateKey(times.start)).toBe('2026-11-20');
+    expect(getLocalDateKey(times.end)).toBe('2026-11-22');
     expect(times.start.getHours()).toBe(0);
   });
 
   it('reads a one-day all-day event as starting and ending on that day', () => {
     const times = timesFromEntry('2026-11-20', '2026-11-21')!;
-    expect(dateValue(times.start)).toBe('2026-11-20');
-    expect(dateValue(times.end)).toBe('2026-11-20');
+    expect(getLocalDateKey(times.start)).toBe('2026-11-20');
+    expect(getLocalDateKey(times.end)).toBe('2026-11-20');
   });
 
   it('never lets an all-day end fall before its start, nor fail on a missing end', () => {
-    expect(dateValue(timesFromEntry('2026-11-20', '2026-11-20')!.end)).toBe('2026-11-20');
-    expect(dateValue(timesFromEntry('2026-11-20', '')!.end)).toBe('2026-11-20');
+    expect(getLocalDateKey(timesFromEntry('2026-11-20', '2026-11-20')!.end)).toBe('2026-11-20');
+    expect(getLocalDateKey(timesFromEntry('2026-11-20', '')!.end)).toBe('2026-11-20');
   });
 
   it('reads a timed event as its two instants', () => {
@@ -85,7 +83,7 @@ describe('editing', () => {
   const end = new Date(2026, 10, 3, 18, 30);
 
   it('reads and writes input values', () => {
-    expect(dateValue(start)).toBe('2026-11-03');
+    expect(getLocalDateKey(start)).toBe('2026-11-03');
     expect(timeValue(start)).toBe('17:00');
     expect(parseDate('2026-02-30')?.getMonth()).toBe(2);
     expect(parseDate('03.11.2026')).toBeUndefined();
@@ -106,7 +104,7 @@ describe('editing', () => {
       { allDay: true, start: new Date(2026, 10, 20), end: new Date(2026, 10, 22) },
       new Date(2026, 11, 30),
     );
-    expect(dateValue(allDay.end)).toBe('2027-01-01');
+    expect(getLocalDateKey(allDay.end)).toBe('2027-01-01');
   });
 
   it('switches to all day over the days its times touched, an end at midnight the day before', () => {
@@ -120,7 +118,7 @@ describe('editing', () => {
       true,
       9,
     );
-    expect(dateValue(overnight.end)).toBe('2026-11-04');
+    expect(getLocalDateKey(overnight.end)).toBe('2026-11-04');
   });
 
   it('switches from all day to an hour, keeping every day of a longer event', () => {
@@ -163,16 +161,10 @@ describe('editing', () => {
     expect(validTimes({ allDay: false, start, end })).toBe(true);
     expect(validTimes({ allDay: false, start, end: start })).toBe(false);
     expect(validTimes({ allDay: true, start, end: start })).toBe(true);
-    expect(validTimes({ allDay: true, start: end, end: addDays(start, -1) })).toBe(false);
+    expect(validTimes({ allDay: true, start: end, end: addDaysKeepingTime(start, -1) })).toBe(
+      false,
+    );
     expect(validTimes({ allDay: false, start: new Date(NaN), end })).toBe(false);
-  });
-});
-
-describe('dayDifference', () => {
-  it('counts calendar days, whatever the time of day', () => {
-    expect(dayDifference(new Date(2026, 10, 3, 23), new Date(2026, 10, 5, 1))).toBe(2);
-    expect(dayDifference(new Date(2026, 10, 5), new Date(2026, 10, 3))).toBe(-2);
-    expect(dayDifference(new Date(2026, 10, 3, 9), new Date(2026, 10, 3, 18))).toBe(0);
   });
 });
 

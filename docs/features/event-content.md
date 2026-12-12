@@ -150,6 +150,8 @@ hide_when_empty: true
   from its own days stays, so its arrows can bring it back.
 - A card with a calendar hidden by the
   [calendar filter](/features/header-toolbar#showing-hiding-calendars) stays, with its filter.
+- A card with a [to-do list](/features/todos) never hides: its lists are always something to
+  show, and a card of lists alone has no events to count.
 - The card hides for the layout on screen, even where another layout it can switch to, with
   [more days](/features/layouts#showing-a-different-number-of-days-in-each-layout), would draw an
   event. A layout picked with the
@@ -197,7 +199,7 @@ allday_badge_color: accent # accent, text, or any CSS color
 ```
 
 All three are card-level, so a card shows pills for every calendar on it or for none. The pill is
-drawn in List and Columns. Grid draws an all-day event as a banner holding its title alone, and
+drawn in List and Columns. Grid draws an all-day event as a banner holding its label and title alone, and
 Month writes _All day_ in a row's time, so neither draws a pill; see
 [Options That Do Nothing in Month View](/features/month-view#options-that-do-nothing-in-month-view).
 
@@ -1104,6 +1106,10 @@ time_grid:
 - Only the contents dim: titles, labels, pictures, icons and the detail rows still shown.
   Backgrounds and accent bars stay as they are, and colors do not change underneath. To restyle
   the dimming, see [Past Event Opacity](/features/theming#past-event-opacity).
+- In a month's days a time in its default color is already a step back, so it dims less than its
+  title: by the value divided by 0.7, so `60` draws it at 86%, `30` at 43%, and `70` or more
+  leaves it whole. On a day the weekend or today shading tints, it is divided by 0.68, so `60`
+  draws it at 88% and it stays readable on the tint. A `time_color` you set dims with the title.
 - An event becomes past after its displayed end, not when it starts. Today's all-day events
   stay at full strength until the next local midnight.
 - In list and column view an empty-day notice dims too, once its whole local date has ended:

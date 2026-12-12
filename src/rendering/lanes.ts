@@ -10,15 +10,24 @@
 import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import type { DaySlot } from './activation';
 import * as Leaves from './leaves';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import type { TodoChrome } from '../todos/kit';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
+import { todoListLabelParts } from '../utils/todos-loader';
+
+/** The lists as `todos.js` names, colors and labels them, by id (`TodoChrome.lists`). */
+export type LaneLists = ReadonlyMap<string, NonNullable<TodoChrome['lists']>[number]>;
+
+/** A list lane's ring before `todos.js` has colored its lists. */
+const LIST_LANE_ACCENT = 'var(--secondary-text-color)';
 
 /** A lane as a layout draws it. */
 export interface LaneHead {
@@ -53,22 +62,41 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
- * Resolves the name, label and color of each lane.
+ * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
+ * named as its lists name it, and takes the label of its first list with one and the color of its
+ * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
  *
  * @param lanes - The lanes drawn, in order
  * @param config - Configuration resolved for the layout
  * @param hass - Home Assistant, for calendar names, person pictures and entity icons
+ * @param lists - The lists as `todos.js` draws them, by id; none before it is here
  * @returns One head per lane
  */
 export function laneHeads(
   lanes: ReadonlyArray<Lanes.Lane>,
   config: Types.Config,
   hass?: Types.Hass | null,
+  lists?: LaneLists,
 ): LaneHead[] {
   if (lanes.length === 0) return [];
   const registryColors = EntityColors.entityColors();
 
   return lanes.map((lane) => {
+    if (lane.lists) {
+      const drawn = lane.lists.map((id) => lists?.get(id));
+      let labels: Types.ResolvedLabel[] = [];
+      for (const list of drawn) {
+        if (list?.label) labels = todoListLabelParts(list.label.members, list.label.entity, hass);
+        if (labels.length > 0) break;
+      }
+      return {
+        key: lane.key,
+        entityIds: lane.entityIds,
+        name: lane.key,
+        labels,
+        accent: drawn[0]?.color ?? LIST_LANE_ACCENT,
+      };
+    }
     const first = lane.entries[0];
     const named = typeof first.lane === 'string' && first.lane.trim() !== '';
     let labels: Types.ResolvedLabel[] = [];
@@ -103,8 +131,11 @@ export function laneHeads(
  * @returns The properties, for the element holding the lanes
  */
 export function laneRuleProperties(config: Types.Config): Record<string, string> {
+  // Where to-dos stand on the days, the lane's room does arithmetic with the width, which a blank
+  // one would make invalid; it draws nothing, as `0px` does.
+  const blank = config._todoDays !== undefined && config.lane_separator_width.trim() === '';
   return {
-    '--calendar-card-lane-separator-width': config.lane_separator_width,
+    '--calendar-card-lane-separator-width': blank ? '0px' : config.lane_separator_width,
     '--calendar-card-lane-separator-color': ColorMix.floorColor(config.lane_separator_color),
   };
 }
@@ -205,9 +236,15 @@ function initialOf(name: string): string {
  * @param head - The lane
  * @param index - Its place among the lanes drawn, from 0
  * @param gridRow - The row it heads, where it stands at the start of a column view's lane row
+ * @param slot - The day slot it carries, where a press on it must not reach a day it covers
  * @returns The header
  */
-export function renderLaneHeader(head: LaneHead, index: number, gridRow?: number): TemplateResult {
+export function renderLaneHeader(
+  head: LaneHead,
+  index: number,
+  gridRow?: number,
+  slot?: DaySlot,
+): TemplateResult {
   const labels = head.labels.flatMap((label) => {
     const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '');
     return drawn === nothing ? [] : [drawn];
@@ -216,6 +253,7 @@ export function renderLaneHeader(head: LaneHead, index: number, gridRow?: number
   return html`<div
     class="lane-header"
     data-lane=${head.key}
+    .calendarCardDaySlot=${slot}
     style=${styleMap({
       '--calendar-card-lane-accent': head.accent,
       gridRow: gridRow === undefined ? undefined : String(gridRow),

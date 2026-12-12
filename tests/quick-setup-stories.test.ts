@@ -1,8 +1,9 @@
 /**
  * Quick Setup's stories are copies of the docs (backlog item 188), so each is reconciled with
  * the first YAML block on its page: the shell against the YAML without `type`, `config_version`
- * and `entities`, and the palette against the documented calendars' accent colors, in order, with
- * the shared-plan color moved last, behind at least four others (`stories.ts` says why).
+ * and the calendar and to-do blocks, and the palette against the documented calendars' accent
+ * colors, in order, with the shared-plan color moved last, behind at least four others
+ * (`stories.ts` says why).
  * Editing a story on one side alone fails here, in either direction.
  */
 import { readFileSync } from 'node:fs';
@@ -63,14 +64,14 @@ const HUB_COLORS = colorsOf(documentedCard('/guide/family-calendar'));
 describe.each(STORIES.map((story) => [story.id, story] as const))('%s', (_id, story) => {
   const documented = documentedCard(story.page);
 
-  it('is the card its page documents, without its calendars', () => {
-    const { type, config_version, entities, ...shell } = documented;
+  it('is the card its page documents, without its calendars or to-dos', () => {
+    const { type, config_version, entities } = documented;
 
     expect(type).toBe('custom:calendar-card-pro');
     // Usage's Your First Card, Simple Agenda's, is the README's quick start, which states none.
     if (story.id !== 'simple_agenda') expect(config_version).toBe(CURRENT_CONFIG_VERSION);
     expect(Array.isArray(entities)).toBe(true);
-    expect(story.shell()).toEqual(shell);
+    expect(story.shell()).toEqual(documentedShell(documented));
   });
 
   it('carries its calendars’ colors, in the order its page lists them, the shared-plan color last', () => {
@@ -107,8 +108,22 @@ function documentedShell(documented: Record<string, unknown>): Record<string, un
   delete shell.type;
   delete shell.config_version;
   delete shell.entities;
+  // Quick Setup picks calendars, not to-do lists or their presentation.
+  delete shell.todo_lists;
+  delete shell.todos;
   return shell;
 }
+
+it('reconciles the Family Hub shell even when the documented card adds to-dos', () => {
+  const hub = STORIES.find((story) => story.id === 'family_hub')!;
+  const documented = {
+    ...documentedCard(hub.page),
+    todo_lists: [{ entity: 'todo.anna', link_calendar: 'calendar.anna' }],
+    todos: { sidebar: 'closed', view_in: 'full_size' },
+  };
+
+  expect(documentedShell(documented)).toEqual(hub.shell());
+});
 
 it('offers Simple Agenda, then the six stories that work without per-calendar filters', () => {
   expect(STORIES.map((story) => story.id)).toEqual([

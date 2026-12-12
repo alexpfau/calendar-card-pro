@@ -40,7 +40,7 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <span class="month-date"><span class="day">30</span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day other-month weekend " tabindex="-1" aria-label="Saturday, October 31, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day" style="color: var(--secondary-text-color); opacity: null;">31</span></span>
+<span class="month-date"><span class="day">31</span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day past-day weekend " tabindex="-1" aria-label="Sunday, November 1, 2026, No events" aria-selected="false">
 <span class="month-date"><span class="day" style="color: var(--secondary-text-color); opacity: null;">1</span></span>
@@ -170,10 +170,10 @@ exports[`a narrow day > matches its snapshot 1`] = `
 <span class="month-date"><span class="day">4</span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Saturday, December 5, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day" style="color: var(--secondary-text-color); opacity: null;">5</span></span>
+<span class="month-date"><span class="day">5</span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div><div role="gridcell" class=" month-day other-month weekend " tabindex="-1" aria-label="Sunday, December 6, 2026, No events" aria-selected="false">
-<span class="month-date"><span class="day" style="color: var(--secondary-text-color); opacity: null;">6</span></span>
+<span class="month-date"><span class="day">6</span></span>
 <span class="month-narrow-marks" aria-hidden="true"></span>
 </div>
 </div>

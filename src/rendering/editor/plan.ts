@@ -32,10 +32,16 @@ import {
 } from './field-index';
 import * as FullSize from './full-size';
 import {
+  CALENDAR_GATE,
   ENTRY_GATES,
   GATES,
   type Gate,
   type GateData,
+  HAS_CALENDAR,
+  LANES_DRAWN,
+  LANE_GATE,
+  NO_LIST_GATE,
+  NO_TODO_LIST,
   type Prereq,
   firstUnmet,
   needsText,
@@ -50,12 +56,16 @@ import {
   PAGES,
   type PageDef,
   type PageId,
+  TODO_LIST_GROUPS,
+  TODO_ONLY_COPIES,
+  TODO_PAGES,
   WHOLE_CARD_PAGES,
   isBorrowed,
   placementOf,
 } from './pages';
 import * as Reset from './reset';
 import * as Routing from './routing';
+import { LANE, LANE_MODE, LINK_CALENDAR, SHOW_IN_CALENDAR } from './schemas/todo-list';
 import { interpolate } from './strings';
 import {
   SYNTHETIC_FIELDS,
@@ -64,6 +74,18 @@ import {
   isSyntheticKey,
   refinementHolds,
 } from './synthetic';
+import {
+  CALENDAR_FIELDS,
+  FULL_SIZE_SIDEBAR_BUTTON,
+  SIDEBAR_BUTTON,
+  isTodoField,
+  needsCalendar,
+  needsNoList,
+  todoFieldApplies,
+  todoOnly,
+  todosApply,
+  todosMixed,
+} from './todos';
 import { universeIndex } from './universe';
 import { deepEqual, toStoredConfig } from './value';
 import { type EditorWorkspace, isLayoutCopyPath, storedPath, viewForWorkspace } from './workspace';
@@ -71,7 +93,7 @@ import type { WriteState } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
-import { hasOwn } from '../../utils/helpers';
+import { hasOwn, isConfigBlock } from '../../utils/helpers';
 
 /** Why a field is live, or what stands in its place. */
 export type FieldState =
@@ -150,8 +172,18 @@ export interface HeadingPlan {
     readonly unmet: Prereq;
     readonly source: 'here' | 'all-layouts';
   }>;
-  /** Whole-card settings named here by a row that opens them at home, in registry order. */
-  readonly references: ReadonlyArray<{ readonly id: FieldId }>;
+  /**
+   * Whole-card settings named here by a row that opens them at home, in registry order. `off`:
+   * the setting waits on the toolbar, which is hidden, so its row says so (the Sidebar Button's,
+   * spec §18.3).
+   */
+  readonly references: ReadonlyArray<{ readonly id: FieldId; readonly off?: true }>;
+  /**
+   * Whether the kind of card withholds the whole heading: every setting under it waits on a
+   * calendar the card does not have (`gates.ts` › `CALENDAR_GATE`). The page draws one line for
+   * such headings in a row, and its references go to the next heading it draws.
+   */
+  readonly withheld?: true;
 }
 
 /** What a field says about its value, in data; the words are drawn from it. */
@@ -426,6 +458,7 @@ export function appearanceOf(id: FieldId): Appearance | undefined {
     };
     for (const page of PAGES) for (const heading of page.headings) each(heading.fields);
     for (const heading of ENTRY_GROUPS) each(heading.fields);
+    for (const heading of TODO_LIST_GROUPS) each(heading.fields);
     appearances = map;
   }
   return appearances.get(id);
@@ -954,6 +987,44 @@ function otherLayouts(id: FieldId, ctx: PlanCtx): Types.EffectiveView[] {
 }
 
 /**
+ * What withholds a field the kind of card decides (`todos.ts`): a to-do field, which a card
+ * without lists never builds, names nothing there; the sidebar button waits on the toolbar, as
+ * every toolbar control does; on a card with lists and no calendar, what acts beside a calendar
+ * waits on one (`gates.ts` › `HAS_CALENDAR`); and on any card with lists, what the card ignores
+ * there waits on none (`gates.ts` › `NO_TODO_LIST`). The toolbar comes first, as the outer
+ * condition: the card's own for its Sidebar Button, the full-size card's for that card's.
+ *
+ * @param id - Field id, withheld here
+ * @param ctx - Plan context
+ * @returns The gate and its unmet condition; `null` for a field that names nothing here;
+ *   `undefined` for one the kind of card has no say over
+ */
+function todoGate(id: FieldId, ctx: PlanCtx): { gate: Gate; unmet: Prereq } | null | undefined {
+  const own = isTodoField(id);
+  const noList = needsNoList(id);
+  if (!own && !noList && !needsCalendar(id)) return undefined;
+  if (!todosApply(ctx.config)) return own ? null : undefined;
+  if (noList) return { gate: NO_LIST_GATE, unmet: NO_TODO_LIST };
+  // A setting that acts on events alone waits on a calendar before anything of its own: Open
+  // Links waits on two event presses a card with lists alone withholds too.
+  if (CALENDAR_FIELDS.includes(id) && todoOnly(ctx.config)) {
+    return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  const gate =
+    gateOf(id) ??
+    (id === SIDEBAR_BUTTON
+      ? GATES.toolbar
+      : id === FULL_SIZE_SIDEBAR_BUTTON
+        ? GATES.full_size_toolbar
+        : undefined);
+  const unmet = gate && firstUnmet(gate, gateData(ctx));
+  if (gate !== undefined && unmet !== undefined) return { gate, unmet };
+  if (needsCalendar(id) && todoOnly(ctx.config))
+    return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  return null;
+}
+
+/**
  * A field's place in the shown set.
  *
  * @param id - Field id
@@ -975,8 +1046,10 @@ export function fieldState(id: FieldId, appearance: Appearance, ctx: PlanCtx): F
 
   const field = ctx.universe.fields.get(id);
   if (field) {
-    const gate = gateOf(id);
-    const unmet = gate && firstUnmet(gate, gateData(ctx));
+    const todo = todoGate(id, ctx);
+    if (todo === null) return NONE;
+    const gate = todo?.gate ?? gateOf(id);
+    const unmet = todo?.unmet ?? (gate && firstUnmet(gate, gateData(ctx)));
     if (gate === undefined || unmet === undefined) return NONE;
     // A mode's value stores nothing of its own where its mode reads the same option: Start Date
     // reads the `start_date` A Fixed Date and Relative to Today write, so `start_of_week` is in use.
@@ -1008,6 +1081,8 @@ export function fieldState(id: FieldId, appearance: Appearance, ctx: PlanCtx): F
     return { kind: 'gated', gate, unmet };
   }
 
+  // Nor is a to-do field offered from another layout on a card that builds it in none.
+  if (isTodoField(id) && !todoFieldApplies(id, ctx.config)) return NONE;
   const views = otherLayouts(id, ctx);
   return views.length > 0 ? { kind: 'other-layout', views } : NONE;
 }
@@ -1042,6 +1117,20 @@ export function fieldsInDrawOrder(
 }
 
 /**
+ * Whether a setting is found, opened and edited on Card & Header rather than at its home: Card
+ * Height on a card of lists alone (`pages.ts` › `TODO_ONLY_COPIES`), which reaches no layout's
+ * page, its Size & Spacing included, and reads the height Card & Header, Layout Defaults' scope,
+ * writes.
+ *
+ * @param id - Field id
+ * @param config - The card's configuration
+ * @returns `true` for Card Height and its two heights on a card of lists alone
+ */
+export function atTodoOnlyCopy(id: FieldId, config: Readonly<Types.Config>): boolean {
+  return TODO_ONLY_COPIES.has(id) && todoOnly(config);
+}
+
+/**
  * Plans the headings of a list of them.
  *
  * @param headings - The headings, in registry order
@@ -1058,8 +1147,14 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
     const families = new Map<FamilyId, FieldId[]>();
 
     for (const [id, placed] of fieldsInDrawOrder(heading, ctx.workspace, ctx.present.fields)) {
+      // Card Height's copies on Card & Header are a card of lists alone's, which reaches no layout.
+      if (placed === 'copy' && TODO_ONLY_COPIES.has(id) && !todoOnly(ctx.config)) continue;
       if (placed === 'reference') {
         if (ctx.present.fields.has(id)) references.push({ id });
+        // The Sidebar Button's row is a card with lists' while its toolbar is hidden too, saying so.
+        else if (id === SIDEBAR_BUTTON && todosApply(ctx.config) && ctx.universe.fields.has(id)) {
+          references.push({ id, off: true });
+        }
         continue;
       }
       // A copy is drawn, gated and folded as at home.
@@ -1098,20 +1193,143 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
           break;
       }
     }
-    return { heading, live, add, gated, inactive, references };
+    const withheld =
+      live.length === 0 &&
+      add.length === 0 &&
+      inactive.length === 0 &&
+      gated.length > 0 &&
+      gated.every((each) => each.gate === CALENDAR_GATE);
+    return withheld
+      ? { heading, live, add, gated, inactive, references, withheld }
+      : { heading, live, add, gated, inactive, references };
   });
 }
 
 /**
  * What a page draws: per heading its live fields, Add row, gate line and stored-but-not-in-use
- * lines.
+ * lines. A reference under a heading the kind of card withholds goes to the next heading the page
+ * draws, as the Sidebar Button's row goes under Text & Spacing, which styles the list rail it opens,
+ * on a card with lists alone (spec §18.3).
  *
  * @param page - The page
  * @param ctx - Plan context
  * @returns The plan
  */
 export function planPage(page: PageDef, ctx: PlanCtx): { headings: HeadingPlan[] } {
-  return { headings: planHeadings(page.headings, { ...ctx, page: ctx.page ?? page.id }) };
+  const headings = planHeadings(page.headings, { ...ctx, page: ctx.page ?? page.id });
+  let carried: HeadingPlan['references'] = [];
+  const moved = headings.map((plan) => {
+    if (plan.withheld) {
+      carried = [...carried, ...plan.references];
+      return plan.references.length === 0 ? plan : { ...plan, references: [] };
+    }
+    if (carried.length === 0) return plan;
+    const references = [...plan.references, ...carried];
+    carried = [];
+    return { ...plan, references };
+  });
+  return { headings: moved };
+}
+
+/**
+ * Whether any layout the card draws lanes in: `lanes` on, at the top or in a layout's block, for
+ * List, Columns or Grid (spec §5).
+ *
+ * @param config - The card's configuration
+ * @returns Whether a list's Lane can place its to-dos
+ */
+function drawsLanes(config: Readonly<Types.Config>): boolean {
+  return (['list', 'column', 'grid'] as const).some(
+    (view) => ViewConfig.resolveViewOption(config as Types.Config, 'lanes', view) === true,
+  );
+}
+
+/** The member of a list's entry each list setting with a value of its own stores. */
+const LIST_STORED_MEMBER: Readonly<Record<string, string>> = {
+  [SHOW_IN_CALENDAR]: 'show_in_calendar',
+  [LANE]: 'lane',
+  [LINK_CALENDAR]: 'link_calendar',
+};
+
+/**
+ * Whether a list's entry stores a value for a setting the page draws as stored but not in use while
+ * the card withholds it: the one decision the page's plan and search share.
+ *
+ * @param id - A list setting's field id
+ * @param entry - The list's entry as written
+ * @returns `true` where the entry stores the setting's own member
+ */
+export function listStoresWithheld(id: FieldId, entry: unknown): boolean {
+  return (
+    hasOwn(LIST_STORED_MEMBER, id) &&
+    isConfigBlock(entry) &&
+    entry[LIST_STORED_MEMBER[id]] !== undefined
+  );
+}
+
+/**
+ * What withholds a list's setting on this card (spec §18.2): the ones acting beside a calendar wait
+ * on one, and the lane's name, on a card with a calendar, waits on a layout drawing lanes. The one
+ * decision the list's page and Stored Settings both read, so neither offers a setting as live that
+ * the card ignores.
+ *
+ * @param id - A list setting's field id
+ * @param config - The card's configuration
+ * @returns The gate and its unmet condition, or `undefined` where the setting applies
+ */
+export function todoListGate(
+  id: FieldId,
+  config: Readonly<Types.Config>,
+): { gate: Gate; unmet: Prereq } | undefined {
+  const mixed = todosMixed(config);
+  if ((id === SHOW_IN_CALENDAR || id === LANE_MODE || id === LINK_CALENDAR) && !mixed) {
+    return { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  if (id === LANE && !(mixed && drawsLanes(config))) {
+    return mixed
+      ? { gate: LANE_GATE, unmet: LANES_DRAWN }
+      : { gate: CALENDAR_GATE, unmet: HAS_CALENDAR };
+  }
+  return undefined;
+}
+
+/**
+ * What a to-do list's page draws (spec §18.2): every field its label's shape and Belongs To call
+ * for, each on every list's page; Show on Calendar Days, Belongs To and its calendar withheld on a
+ * card with lists alone, a heading left with none withheld with them, as the To-dos page's headings
+ * are ("Appears once the card has a calendar."); and the lane's name withheld where no layout draws
+ * lanes (`todoListGate`). A withheld setting the entry stores a value for is drawn as stored but not
+ * in use, with its Reset, as a calendar's page draws one. What This List Can Do holds no field.
+ *
+ * @param config - The card's configuration
+ * @param present - The list's own fields (`todoListFieldIndex` for its label's shape); absent, all
+ * @param entry - The list's entry as stored, for the values it holds
+ * @returns A plan per heading
+ */
+export function planTodoList(
+  config: Readonly<Types.Config>,
+  present?: ReadonlyMap<FieldId, unknown>,
+  entry?: unknown,
+): HeadingPlan[] {
+  return TODO_LIST_GROUPS.map((heading): HeadingPlan => {
+    const live: Array<HeadingPlan['live'][number]> = [];
+    const gated: Array<HeadingPlan['gated'][number]> = [];
+    const inactive: Array<HeadingPlan['inactive'][number]> = [];
+    for (const [id, appearance] of heading.fields) {
+      // A label field the list's shape does not call for is not built, as on a calendar's page.
+      if (present !== undefined && !present.has(id)) continue;
+      const withheld = todoListGate(id, config);
+      if (withheld === undefined) {
+        live.push({ id, appearance, why: 'essential' });
+      } else if (listStoresWithheld(id, entry)) {
+        inactive.push({ id, ...withheld, source: 'here' });
+      } else gated.push({ id, ...withheld });
+    }
+    const plan = { heading, live, add: [], gated, inactive, references: [] };
+    return live.length === 0 && inactive.length === 0 && gated.length > 0
+      ? { ...plan, withheld: true }
+      : plan;
+  });
 }
 
 /**
@@ -1225,7 +1443,9 @@ export function planEntry(
  */
 function onWholeCardPage(id: FieldId, ctx: PlanCtx): boolean {
   const page = ctx.page ?? placementOf(id)?.page;
-  return page !== undefined && WHOLE_CARD_PAGES.has(page as never);
+  return (
+    page !== undefined && (WHOLE_CARD_PAGES.has(page as never) || TODO_PAGES.has(page as never))
+  );
 }
 
 /**
@@ -1376,6 +1596,10 @@ export function stateOf(field: IndexedField, ctx: PlanCtx): StateWords | undefin
     else words = { kind: 'whole-card', stored: here };
     const ignoring = layoutsIgnoring(field);
     if (ignoring.length > 0) notIn = ignoring;
+  } else if (atTodoOnlyCopy(field.id, ctx.config as Types.Config)) {
+    // A card of lists alone draws no layout: the root option is the one value it reads, so no
+    // layout's own or ignoring facts apply to it.
+    words = here ? { kind: 'set' } : undefined;
   } else if (view === undefined) {
     if (here) words = { kind: 'set-all-layouts' };
     // Layout Defaults' value reaches only the layouts that read the option.

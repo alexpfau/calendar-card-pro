@@ -18,8 +18,8 @@
  * `check:i18n` holds the line from both ends: every key in a file below must exist in
  * `EDITOR_STRINGS`, and no language file on the eager path may carry an `editor` section.
  *
- * Adding a language needs no `TRANSLATIONS` entry of its own — the language must
- * already be registered by `src/translations/localize.ts`, and `npm run check:i18n`
+ * Adding a language needs no `CARD_LANGUAGE_STRINGS` entry of its own — the language must
+ * already be registered by `src/translations/registry.ts`, and `npm run check:i18n`
  * fails on a file that is not, or that exists but is never imported below. It does need its
  * code in `EDITOR_LANGUAGE_FILES` (`./files.ts`), which `check:i18n` also asks for.
  *
@@ -46,7 +46,7 @@ import svEditor from './sv.json';
 /**
  * Editor strings by language code.
  *
- * Lowercase keys, for the same reason `TRANSLATIONS` uses them: every lookup lowercases
+ * Lowercase keys, for the same reason `CARD_LANGUAGE_STRINGS` uses them: every lookup lowercases
  * before matching, so a key with a capital in it can never be found and the language
  * silently renders English — which is the failure mode this whole directory exists to
  * end, so it would be a poor way to reintroduce it.

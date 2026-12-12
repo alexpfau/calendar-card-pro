@@ -167,6 +167,8 @@ function dayLines(events: ReadonlyArray<Types.CalendarEventData>, column: number
  * @param dayStarts - Local midnights of the same days
  * @param capacity - Lines that fit under a date. Below 1, a day shows none, and no "+N more"
  * @param linesOf - How many lines an item's event takes, 1 unless its text is set larger
+ * @param keep - Days that keep their last line for "+N more" whatever their events, for the to-dos
+ *   it counts with them
  * @returns The row's layout
  */
 export function layoutMonthWeek(
@@ -174,6 +176,7 @@ export function layoutMonthWeek(
   dayStarts: readonly Date[],
   capacity: number,
   linesOf: (event: Types.CalendarEventData) => number = () => 1,
+  keep: ReadonlySet<number> = new Set(),
 ): MonthWeekLayout {
   const bars = Grid.resolveBannerRuns(
     days.map((events) => events.filter((event) => !event._isEmptyDay && isMonthBar(event))),
@@ -200,7 +203,7 @@ export function layoutMonthWeek(
 
   // The days that keep their last line for "+N more". Each round can only add days, since a
   // reserved day shows fewer lines, so the loop ends within one round per day.
-  let reserved: boolean[] = Array.from({ length: columns }, () => false);
+  let reserved: boolean[] = Array.from({ length: columns }, (_, column) => keep.has(column));
   let visible: boolean[] = [];
   for (;;) {
     visible = items.map((item, index) => {
@@ -211,8 +214,9 @@ export function layoutMonthWeek(
       }
       return true;
     });
-    const next = reserved.map((_, column) =>
-      items.some((item, index) => !visible[index] && covers(item, column)),
+    const next = reserved.map(
+      (_, column) =>
+        keep.has(column) || items.some((item, index) => !visible[index] && covers(item, column)),
     );
     if (next.every((value, column) => value === reserved[column])) break;
     reserved = next;
@@ -227,7 +231,7 @@ export function layoutMonthWeek(
     })),
     days: Array.from({ length: columns }, (_, column) => {
       const hidden = items.filter((item, index) => !visible[index] && covers(item, column));
-      return { hidden, more: hidden.length > 0 && capacity >= 1 };
+      return { hidden, more: (hidden.length > 0 || keep.has(column)) && capacity >= 1 };
     }),
   };
 }

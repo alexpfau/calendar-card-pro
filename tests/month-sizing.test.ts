@@ -40,6 +40,7 @@ const NO_CONTROLS = {
   refresh: false,
   search: false,
   legend: false,
+  todos: false,
 } as const;
 
 /** Each control a toolbar can hold, alone. */
@@ -48,6 +49,7 @@ const ONE_CONTROL: ReadonlyArray<readonly [string, Types.ToolbarConfig]> = [
   ['add', { add_event: true }],
   ['reset', { reset: true }],
   ['refresh', { refresh: true }],
+  ['full size', { overlay: true }],
   ['the filter', { legend: 'chips' }],
   ['a button of its own', { buttons: [{ icon: 'mdi:home' }] }],
   ['a switcher of two layouts', { view_switcher: true, view_switcher_layouts: ['list'] }],
@@ -390,6 +392,16 @@ describe('the rows a card asks a Sections dashboard for', () => {
       { view: 'month', toolbar: { show: true, ...NO_CONTROLS, ...on } },
       12,
     ]),
+    [
+      'a month with only the to-do sidebar button on the toolbar',
+      {
+        view: 'month',
+        entities: ['calendar.anna'],
+        todo_lists: ['todo.shopping'],
+        toolbar: { show: true, ...NO_CONTROLS, todos: true },
+      },
+      12,
+    ],
     // Search is drawn only beside the date navigation, which it opens a match's day with.
     [
       'a month with a toolbar of search alone',
@@ -743,6 +755,39 @@ describe('the height a month writes on its card', () => {
       await card.updateComplete;
       expect(written(card)).toEqual(['30rem', '300px']);
       expect(size()).toEqual([undefined, undefined]);
+    } finally {
+      document.removeEventListener('show-dialog', listen);
+    }
+  });
+
+  it('hands the panel Month’s properties whichever layout opened it (backlog item 553)', async () => {
+    // Its rows are Month's, so their sizes are too: Grid's 12px event font, 2px bars and 0px
+    // gap stay Grid's own, on a card without lists as on one with them.
+    const opened: DayPanelParams[] = [];
+    const listen = (event: Event) => {
+      const detail = (event as CustomEvent<{ dialogTag: string; dialogParams: DayPanelParams }>)
+        .detail;
+      if (detail.dialogTag === DAY_PANEL_TAG) opened.push(detail.dialogParams);
+    };
+    document.addEventListener('show-dialog', listen);
+    try {
+      /** The properties of the panel a card in this layout opens on today. */
+      const propertiesFrom = async (view: string) => {
+        const card = await mount({ view, days_to_show: 7 });
+        const opener = card as unknown as { _openDayPanel(day: Date, anchor: HTMLElement): void };
+        opener._openDayPanel(new Date(), card.shadowRoot!.querySelector<HTMLElement>('ha-card')!);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(opened, view).toHaveLength(1);
+        const properties = opened.pop()!.source.styles();
+        card.remove();
+        return properties;
+      };
+      const month = await propertiesFrom('month');
+      expect(month['--calendar-card-font-size-event']).toBe('14px');
+      expect(month['--calendar-card-line-width-vertical']).toBe('3px');
+      for (const view of ['grid', 'list', 'column']) {
+        expect(await propertiesFrom(view), view).toEqual(month);
+      }
     } finally {
       document.removeEventListener('show-dialog', listen);
     }

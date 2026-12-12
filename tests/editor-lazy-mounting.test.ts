@@ -21,7 +21,7 @@ import {
   resultRows,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
-import { PAGES } from '../src/rendering/editor/pages';
+import { PAGES, TODO_PAGES } from '../src/rendering/editor/pages';
 
 const CONFIG = {
   config_version: Config.CURRENT_CONFIG_VERSION,
@@ -69,10 +69,17 @@ describe('a closed button row', () => {
     const editor = await mountEditor(CONFIG);
     // The overview's one form is drawn: the filter bar.
     expect(editor.shadowRoot!.querySelectorAll('ha-form')).toHaveLength(1);
-    for (const { id } of PAGES) {
+    // Every page this card draws: the To-dos page is a card with to-do lists' alone.
+    for (const { id } of PAGES.filter((page) => !TODO_PAGES.has(page.id))) {
       await goPage(editor, id);
       expect(editor.shadowRoot!.querySelectorAll('ha-expansion-panel'), id).toHaveLength(0);
     }
+    const listed = await mountEditor({ ...CONFIG, todo_lists: ['todo.chores'] });
+    for (const id of TODO_PAGES) {
+      await goPage(listed, id);
+      expect(listed.shadowRoot!.querySelectorAll('ha-expansion-panel'), id).toHaveLength(0);
+    }
+    listed.remove();
 
     await openPageOf(editor, 'card:title');
     const rows = [toolbarButton(editor, 0), toolbarButton(editor, 1)];

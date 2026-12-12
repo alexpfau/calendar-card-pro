@@ -18,8 +18,10 @@ import {
   button,
   changeField,
   editLayout,
+  entry,
   factsOf,
   fakeHass,
+  formOf,
   formsOf,
   goEntry,
   goPage,
@@ -1123,6 +1125,17 @@ describe('the review’s findings', () => {
 });
 
 describe('a helper shown once', () => {
+  it('keeps a word list’s helper behind its ⓘ, out of the text selector', async () => {
+    const id = 'calendar:allowlist';
+    const editor = await mount({ entities: [{ entity: 'calendar.anna', allowlist: 'School' }] });
+    await openPageOf(editor, id, entry(0));
+    const group = $(editor, `[data-field="${id}"][data-composed="words"]`)!;
+    const help = editor.shadowRoot!.getElementById(group.getAttribute('aria-describedby')!);
+    expect(help?.textContent?.trim()).toBe(EDITOR_STRINGS['entity.allowlist.helper']);
+    const form = formOf(editor, id, entry(0))!;
+    expect(form.computeHelper?.(form.schema[0]) ?? '').not.toContain(help!.textContent!.trim());
+  });
+
   it('keeps a color’s helper behind its ⓘ alone, never under its control as well', async () => {
     const editor = await mount();
     await goPage(editor, 'events');

@@ -270,12 +270,13 @@ describe('the ink an accent-colored surface is painted in', () => {
     expect(css).toContain('@supports (color: color-mix(in oklab, red, blue))');
     expect(css).toContain('@supports (color: oklch(from red l c h))');
 
-    // ...and every tier is hung on the event element, which is the only place the source
-    // is written. Reading the declarations alone cannot see a tier whose selector stopped
+    // ...and every tier is hung on the event element, where this module writes the source, and
+    // on the filter menu's Show all and Hide all, whose source is the theme's primary (backlog
+    // item 571). Reading the declarations alone cannot see a tier whose selector stopped
     // matching, and a dead upper tier is silent: the floor below it still paints.
     const flat = css.replace(/\s+/g, '');
 
-    expect(flat.split(`.event{${ACCENT_INK_PROPERTY}:`).length - 1).toBe(4);
+    expect(flat.split(`.event,.legend-menu-action{${ACCENT_INK_PROPERTY}:`).length - 1).toBe(4);
   });
 });
 

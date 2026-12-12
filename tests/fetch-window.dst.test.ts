@@ -49,4 +49,13 @@ describe('the fetch window across a DST change', () => {
       expect(window.end.getTime() - window.start.getTime()).not.toBe(7 * 24 * 60 * 60 * 1000);
     },
   );
+
+  it.runIf(Intl.DateTimeFormat().resolvedOptions().timeZone === 'Atlantic/Azores')(
+    'a window starting on a day with no midnight ends at the next day boundary',
+    () => {
+      const window = getTimeWindow(1, '2026-03-29', 1);
+      expect(window.start.toISOString()).toBe('2026-03-29T01:00:00.000Z');
+      expect(window.end.toISOString()).toBe('2026-03-30T00:00:00.000Z');
+    },
+  );
 });

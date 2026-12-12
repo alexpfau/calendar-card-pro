@@ -3,14 +3,24 @@
  * Handles formatting of dates, times, and locations for display.
  */
 
+import {
+  fullDaySpan,
+  getCalendarDayDiff,
+  getLocalDateKey,
+  parseAllDayDate,
+  reachesFullDay,
+  wallClock,
+} from './dates';
 import * as Helpers from './helpers';
 import * as Logger from './logger';
-import { localDateKey } from './start-date';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import { getRelativeTimeString, getRelativeUnitString } from '../translations/dayjs';
 import { intlCache, intlLocales, intlSpeaks } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
+
+/** Day arithmetic the card reaches as `FormatUtils.*`; its one copy lives in `dates.ts`. */
+export { fullDaySpan, getCalendarDayDiff, getLocalDateKey, parseAllDayDate };
 
 //-----------------------------------------------------------------------------
 // HIGH-LEVEL PUBLIC APIs
@@ -1149,299 +1159,23 @@ export function capitalizeFirstLetter(text: string): string {
 //-----------------------------------------------------------------------------
 
 /**
- * Parse all-day event date string to local date object
- * Avoid `new Date('YYYY-MM-DD')`, which treats the date as UTC and can shift the day.
- *
- * @param dateString - ISO format date string (YYYY-MM-DD)
- * @returns Date object at local midnight on the specified date
+ * The card's week: which days are the weekend and which day it starts on, from Home
+ * Assistant's country, language and first weekday. Resolved in `utils/week.ts`, which the
+ * editor and the to-dos' kit read too, so every surface asks the one resolver.
  */
-export function parseAllDayDate(dateString: string): Date {
-  const [year, month, day] = dateString.split('-').map(Number);
-
-  return new Date(year, month - 1, day);
-}
+export {
+  getFirstDayOfWeek,
+  getWeekendDays,
+  isWeekendDate,
+  WEEKEND_BY_COUNTRY,
+  type WeekHome,
+} from './week';
 
 /**
- * Generate a date key string in YYYY-MM-DD format from a Date object
- *
- * @param date - Date object to format
- * @returns Date key string in YYYY-MM-DD format
- */
-export function getLocalDateKey(date: Date): string {
-  return localDateKey(date);
-}
-
-/**
- * CLDR weekend days for every country Home Assistant accepts whose weekend is not Saturday
- * and Sunday, keyed by the ISO 3166-1 alpha-2 code `hass.config.country` holds. Day
- * numbers are this module's own, where 0 is Sunday.
- *
- * This is the table the card reads first, because CLDR defines the weekend per territory,
- * not per language. A language can only stand for one of the countries that speak it —
- * `en` resolves to the United States and `ar` to Egypt — so through
- * {@link WEEKEND_BY_LOCALE} alone an English-speaking home in Israel gets Saturday and
- * Sunday, an Arabic-speaking one in Morocco gets Friday and Saturday, and Afghanistan's
- * Thursday–Friday weekend cannot be reached at all.
- *
- * Saturday and Sunday is the CLDR majority, so only exceptions are listed, and a table
- * rather than a call into `Intl` for the same reasons as {@link WEEKEND_BY_LOCALE}. The
- * input domain is closed here too, because Home Assistant accepts a country only from its
- * own list of ISO 3166-1 codes. Exported so that `tests/weekend-locale.test.ts` can pin
- * it by value against the runtime's CLDR over every one of those codes, which fails on a
- * missing exception and on an unexplained entry alike.
- */
-export const WEEKEND_BY_COUNTRY: Readonly<Record<string, readonly number[]>> = {
-  AF: [4, 5],
-  BH: [5, 6],
-  DZ: [5, 6],
-  EG: [5, 6],
-  IL: [5, 6],
-  IN: [0],
-  IQ: [5, 6],
-  IR: [5],
-  JO: [5, 6],
-  KW: [5, 6],
-  LY: [5, 6],
-  OM: [5, 6],
-  QA: [5, 6],
-  SA: [5, 6],
-  SD: [5, 6],
-  SY: [5, 6],
-  UG: [0],
-  YE: [5, 6],
-};
-
-/**
- * CLDR weekend days for every Home Assistant frontend language whose weekend is not
- * Saturday and Sunday. Day numbers are this module's own, where 0 is Sunday.
- *
- * The fallback, read only for a home with no country set. CLDR resolves a bare language
- * to a single territory, which is why {@link WEEKEND_BY_COUNTRY} comes first.
- *
- * Saturday and Sunday is the CLDR majority, so only exceptions are listed. Lookup is
- * full tag first, then base language, then the default — the same three steps, and for
- * the same reason, as the `FIRST_DAY_BY_LOCALE` table further down this file. No language
- * currently needs a regional entry the way `en-gb` does there: every listed language is
- * shipped without a regional variant, and every variant Home Assistant does ship
- * (`en-GB`, `es-419`, `pt-BR`, `sr-Latn`, `zh-Hans`, `zh-Hant`) inherits a base whose
- * weekend is already the default.
- *
- * A table rather than `Intl.Locale.prototype.getWeekInfo` for the three reasons given on
- * that table: the API is ES2020+ against an ES2017 target, its spelling varies
- * by engine — Node 22 exposes only the older `weekInfo` getter where Node 25 also has the
- * method, and browsers differ the same way — and the input domain is closed, because the
- * value reaching it is always a language Home Assistant ships.
- * `tests/weekend-locale.test.ts` pins every entry against the runtime's own CLDR, so the
- * table cannot silently drift.
- */
-const WEEKEND_BY_LOCALE: Record<string, readonly number[]> = {
-  ar: [5, 6],
-  fa: [5],
-  he: [5, 6],
-  hi: [0],
-  ml: [0],
-  ta: [0],
-  te: [0],
-};
-
-/** Saturday and Sunday, which is what CLDR says for all but a handful of countries. */
-const DEFAULT_WEEKEND_DAYS: readonly number[] = [0, 6];
-
-/**
- * The parts of `hass` the weekend is resolved from: the home's country, and the frontend
- * language as the fallback.
- *
- * A slice of `hass` rather than the two values, so every caller hands over `hass` itself
- * and none can thread one setting while forgetting the other. Both members are optional,
- * which makes this a weak type: passing `hass.locale` here, the way callers did when the
- * language was the only input, is a compile error rather than a silent Saturday and Sunday.
+ * The parts of `hass` the week is resolved from, as the card's callers name them: Home
+ * Assistant's own type, which satisfies `week.ts` › `WeekHome`.
  */
 export type WeekendSource = Pick<Types.Hass, 'config' | 'locale'>;
-
-/**
- * Which days of the week count as the weekend in a Home Assistant home.
- *
- * Resolved in three steps, each consulted only when the one before it has nothing to say:
- *
- * 1. The country set in Home Assistant, looked up in {@link WEEKEND_BY_COUNTRY}. A country
- *    that is set is final. One the table does not list has a Saturday–Sunday weekend, so
- *    falling through to the language there would hand Egypt's Friday and Saturday to a
- *    Moroccan home running Home Assistant in Arabic.
- * 2. Home Assistant's language, looked up in {@link WEEKEND_BY_LOCALE}, for a home with
- *    no country set.
- * 3. Saturday and Sunday, which is also the answer before `hass` has arrived.
- *
- * The card's own `language` option is deliberately not consulted, for exactly the reason
- * {@link getFirstDayOfWeek} gives: that option picks a translation, and it doubles as the
- * fallback for the Home Assistant languages the card has no translation for, so it says
- * nothing reliable about the user's region. A German household running the card in
- * English still has a Saturday–Sunday weekend, and an Israeli one running it in German
- * still has a Friday–Saturday one.
- *
- * @param hass Home Assistant, or the part of it holding the country and the language
- * @returns Day numbers (0 = Sunday), Saturday and Sunday when neither setting says otherwise
- */
-export function getWeekendDays(hass?: WeekendSource | null): readonly number[] {
-  const country = hass?.config?.country;
-
-  if (country) {
-    return WEEKEND_BY_COUNTRY[country.toUpperCase()] ?? DEFAULT_WEEKEND_DAYS;
-  }
-
-  const tag = hass?.locale?.language;
-
-  if (!tag) {
-    return DEFAULT_WEEKEND_DAYS;
-  }
-
-  const key = tag.toLowerCase();
-
-  return WEEKEND_BY_LOCALE[key] ?? WEEKEND_BY_LOCALE[key.split('-')[0]] ?? DEFAULT_WEEKEND_DAYS;
-}
-
-/**
- * Check whether a date falls on a weekend.
- *
- * Resolved from Home Assistant's country, or its language when no country is set, rather
- * than fixed at Saturday and Sunday, which was wrong for every Friday–Saturday and
- * Sunday-only region. This is still the card's **one** answer to the question, and it is
- * read by two features that have to agree: the weekend day-header colors and shading, and
- * the per-calendar `days_of_week` filter. Were the filter region-aware while the colors
- * were not, a Friday in a Friday–Saturday weekend would be filtered as a weekend day and
- * colored as a weekday — two visible answers to one question on the same row.
- *
- * Lives here rather than beside its first caller in `rendering/leaves.ts` for that reason:
- * `leaves.ts` imports `utils/events.ts`, so the filter could not have reached it without
- * a cycle, and a second copy is what this comment exists to prevent.
- *
- * `hass` is optional, and omitting it answers for Saturday and Sunday. That is the
- * fallback rather than a second definition: every production caller hands Home Assistant
- * itself through, and the default is what a card renders with before `hass` has been set.
- *
- * @param date Date to check
- * @param hass Home Assistant, whose country and language decide which days count
- * @returns True when the date falls on a weekend day for that home
- */
-export function isWeekendDate(date: Date, hass?: WeekendSource | null): boolean {
-  return getWeekendDays(hass).includes(date.getDay());
-}
-
-/**
- * Count whole calendar days from one date to another.
- *
- * Both arguments are reduced to their local calendar date and differenced in
- * UTC, for the reason given on {@link getISOWeekNumber}: subtracting two locally
- * built dates in absolute milliseconds loses an hour across a spring-forward, so
- * a plain `Math.floor` returns one day short for any window that spans one.
- * Unlike the two week-number functions this was wrong in both hemispheres, since
- * every zone that observes DST springs forward regardless of which month it
- * picks — only the month of the affected window differs.
- *
- * Reducing to the calendar date also preserves the truncation callers rely on
- * when `end` carries a time of day: 09:30 on the fifth day is still five days.
- *
- * @param start Start date, compared by its local calendar date
- * @param end End date, compared by its local calendar date
- * @returns Whole days from `start` to `end`, negative when `end` precedes `start`
- */
-export function getCalendarDayDiff(start: Date, end: Date): number {
-  const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-  const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
-
-  return Math.round((endDay - startDay) / 86400000);
-}
-
-/**
- * The days an event takes up, when it is a full day or longer: its first day, and how many days
- * it runs, at least two. Null for anything shorter. The day counter counts these days.
- *
- * A day is a local calendar date the event takes up time on. The end instant itself takes up
- * none, so a timed event ending at 0:00 does not count the date that midnight opens: its last
- * day is the date of the moment before its end. That holds where a midnight is missing or
- * repeats as well. Where the clocks go forward at midnight, an end at the new day's first
- * moment, 01:00, still leaves the day before as the last; where they go back at midnight, an
- * end at the second 00:00 has taken up an hour of the new date, which counts. These are the
- * days `splitMultiDayEvent` draws a row for, one for one.
- *
- * An all-day event qualifies from two dates. A timed event qualifies once it is a full day long
- * on the wall clock: it ends on a later date, at or after its start's time of day on the next
- * date. So a night from 22:00 to 06:00 is one night rather than "Day 2 of 2". Read off the
- * clock rather than measured in hours, so a change of clocks moves nothing: noon to noon over a
- * 23-hour spring day is a full day, and 00:45 to the second 00:30 of a night whose hour repeats
- * is not, though it lasts 24 hours and 45 minutes. Stepping the start on by a day and comparing
- * instants gets both of those wrong, because the stepped time lands on one of the repeated
- * readings, or is pushed past a reading that does not exist.
- *
- * @param start Event start, as Home Assistant sent it
- * @param end Event end, as Home Assistant sent it
- * @returns The event's first day and its number of days, or null for an event shorter than that
- */
-export function fullDaySpan(
-  start: Types.CalendarEventData['start'] | undefined,
-  end: Types.CalendarEventData['end'] | undefined,
-): { first: Date; days: number } | null {
-  let first: Date;
-  let last: Date;
-
-  if (start?.date && end?.date) {
-    first = parseAllDayDate(start.date);
-    last = parseAllDayDate(end.date);
-    last.setDate(last.getDate() - 1);
-  } else if (start?.dateTime && end?.dateTime) {
-    first = new Date(start.dateTime);
-    const endInstant = new Date(end.dateTime);
-    if (!reachesFullDay(first, endInstant)) return null;
-    last = new Date(endInstant.getTime() - 1);
-  } else {
-    return null;
-  }
-
-  const days = getCalendarDayDiff(first, last) + 1;
-
-  return days >= 2 ? { first, days } : null;
-}
-
-/**
- * Whether a timed interval is a full day or longer on the wall clock: it ends on a later date,
- * at or after its start's time of day there. The card's one answer to that question, for the
- * day counter and banners (`fullDaySpan`) and for a duration (`durationParts`).
- *
- * @param from Start
- * @param to End
- * @returns True from a full day on; false for anything shorter, or an unreadable date
- */
-function reachesFullDay(from: Date, to: Date): boolean {
-  const datesLater = getCalendarDayDiff(from, to);
-  // Written positively: an unparseable date compares false both ways, and must not pass.
-  return datesLater >= 2 || (datesLater === 1 && wallClock(to) >= wallClock(from));
-}
-
-/**
- * A wall-clock reading as the full-day rule reads it: `timeOfDay`, except that a date's first
- * moment reads 0:00. Where the clocks go forward at midnight that moment reads 1:00, and an
- * event from it to the next midnight is still that whole date, as midnight to midnight is.
- *
- * @param date An instant
- * @returns Its local time of day, in milliseconds
- */
-function wallClock(date: Date): number {
-  const firstMoment = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return date.getTime() === firstMoment.getTime() ? 0 : timeOfDay(date);
-}
-
-/**
- * A wall-clock reading, as milliseconds since its date's 00:00 on the clock: 00:30 is half an
- * hour whichever of two 00:30s it is, and 03:00 is three hours on a day whose 02:00 is missing.
- *
- * @param date An instant
- * @returns Its local time of day, in milliseconds
- */
-function timeOfDay(date: Date): number {
-  return (
-    ((date.getHours() * 60 + date.getMinutes()) * 60 + date.getSeconds()) * 1000 +
-    date.getMilliseconds()
-  );
-}
 
 /**
  * Languages whose 12-hour clock is written with their own day period rather than AM and PM.
@@ -1702,101 +1436,6 @@ export function getSimpleWeekNumber(date: Date, firstDayOfWeek: number = 0): num
   const dayOfWeekOffset = (new Date(startOfYear).getUTCDay() - firstDayOfWeek + 7) % 7;
 
   return Math.ceil((days + dayOfWeekOffset + 1) / 7);
-}
-
-/**
- * Weekday names as Home Assistant stores them in `locale.first_weekday`, ordered so the
- * array index is already the day number this module uses (0 = Sunday).
- */
-const WEEKDAY_NAMES = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-];
-
-/**
- * CLDR first day of week for every Home Assistant frontend language whose week does not
- * start on Monday, plus the regional variants that must not inherit their base language.
- *
- * Monday is the CLDR default, so only exceptions are listed. Lookup is full tag first,
- * then base language, then Monday — which is why `en-gb` and `zh-hans` need explicit
- * Monday entries: their base languages (`en`, `zh-Hant`) start on Sunday.
- *
- * This is a table rather than a call into `Intl.Locale.prototype.getWeekInfo` for three
- * reasons: that API is ES2020+ and the project targets ES2017, its availability varies by
- * engine — Node 22 exposes only the older `weekInfo` getter while Node 24 and later also
- * have the `getWeekInfo()` method, and browsers differ the same
- * way — and the input domain here is closed, because `hass.locale.language` is always one
- * of the languages Home Assistant ships. Home Assistant itself hits this and falls back to
- * a third-party package. `tests/first-day-of-week-locale.test.ts` pins every entry
- * below against CLDR, so the table cannot silently drift.
- */
-const FIRST_DAY_BY_LOCALE: Record<string, number> = {
-  af: 0,
-  ar: 6,
-  bn: 0,
-  en: 0,
-  'en-gb': 1,
-  fa: 6,
-  he: 0,
-  hi: 0,
-  id: 0,
-  is: 0,
-  ja: 0,
-  ko: 0,
-  ml: 0,
-  pt: 0,
-  'pt-br': 0,
-  ta: 0,
-  te: 0,
-  th: 0,
-  ur: 0,
-  'zh-hans': 1,
-  'zh-hant': 0,
-};
-
-/**
- * Resolve the first day of the week implied by a language tag.
- *
- * @param tag BCP 47 language tag, in any casing
- * @returns Day number (0 = Sunday), defaulting to Monday for unlisted languages
- */
-function getFirstDayForLocale(tag: string): number {
-  const key = tag.toLowerCase();
-  return FIRST_DAY_BY_LOCALE[key] ?? FIRST_DAY_BY_LOCALE[key.split('-')[0]] ?? 1;
-}
-
-/**
- * Get first day of week based on config and the user's Home Assistant locale.
- *
- * `'system'` mirrors Home Assistant's own `firstWeekdayIndex()`: an explicit weekday in the
- * user's Home Assistant profile wins, and only when that is left at its `language` default
- * does the language itself decide.
- *
- * The card's own `language` option is deliberately *not* consulted. That option picks which
- * translation to display, and it doubles as the fallback for the 30-odd Home Assistant
- * languages the card has no translation for, so it says nothing reliable about which day the
- * user's week starts on.
- *
- * @param firstDayConfig Configuration setting for first day of week
- * @param hassLocale Home Assistant locale, the authoritative source for `'system'`
- * @returns Day number (0 = Sunday, 1 = Monday, ... 6 = Saturday)
- */
-export function getFirstDayOfWeek(
-  firstDayConfig: 'sunday' | 'monday' | 'system',
-  hassLocale?: { language?: string; first_weekday?: string },
-): number {
-  if (firstDayConfig === 'sunday') return 0;
-  if (firstDayConfig === 'monday') return 1;
-
-  const explicit = WEEKDAY_NAMES.indexOf(hassLocale?.first_weekday ?? '');
-  if (explicit !== -1) return explicit;
-
-  return hassLocale?.language ? getFirstDayForLocale(hassLocale.language) : 1;
 }
 
 /**

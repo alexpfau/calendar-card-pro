@@ -27,6 +27,7 @@
 import * as EventDetails from './event-details';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
+import type { TodoSearch } from '../todos/kit';
 import { intlGeneration } from '../translations/intl-locales';
 import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
@@ -71,11 +72,23 @@ export interface SearchHost {
   nameOf(entityId: string): string;
   /** A calendar's name where it could not be loaded. */
   failedNameOf(entityId: string): string;
+  /**
+   * Whether the card holds to-do lists alone, where a search finds the to-dos alone and loads no
+   * calendar (backlog item 530). A card with calendars searches events and to-dos in either body
+   * (backlog item 673).
+   */
+  todosOnly?: boolean;
+  /** The to-dos it finds, once `todos.js` is loaded on a card with lists (`searchTodos`). */
+  todos?(): TodoSearch | undefined;
 }
 
 /** What a search tells the card. */
 export interface SearchEvents {
-  /** A result was picked: page the card to it, and ring it. */
+  /**
+   * A result was picked: reveal its row and ring it.
+   *
+   * @param row - The result
+   */
   picked(row: Search.SearchRow): void;
   /** The panel has closed, and focus has gone back where it was. */
   gone(): void;
@@ -102,6 +115,9 @@ interface WideLoad {
 // SESSION
 //-----------------------------------------------------------------------------
 
+/** The to-dos of a card that has none, or whose `todos.js` is not here: one empty list, kept. */
+const NO_TODOS: ReadonlyArray<Search.SearchRow> = [];
+
 /**
  * Rows with an id each. A calendar listed twice, with two blocks that both take an event, draws
  * that event twice, and the search lists both copies; the panel tells its results apart by id,
@@ -125,6 +141,8 @@ export class SearchSession implements SearchSource {
   private _load: WideLoad | null = null;
   private _panel: SearchPanelHandle | null = null;
   private _rows?: { key: unknown[]; rows: Search.SearchRow[] };
+  /** The to-dos the panel last read (`todosChanged`). */
+  private _todoRows?: ReadonlyArray<Search.SearchRow>;
 
   /**
    * @param _host - Reads what the search needs of the card
@@ -149,7 +167,7 @@ export class SearchSession implements SearchSource {
   prepare(now: number = Date.now()): void {
     const host = this._host();
     const hass = host.hass;
-    if (!hass) return;
+    if (!hass || host.todosOnly) return;
 
     const load = this._load;
     if (load && this._current(load, host, now)) {
@@ -170,8 +188,8 @@ export class SearchSession implements SearchSource {
   }
 
   /**
-   * A visibility condition answered differently: an open panel reads its results again, without
-   * the entries it now hides and with those it now shows, the term kept.
+   * A visibility condition or calendar filter changed: an open panel reads its results again,
+   * without the entries it now hides and with those it now shows, the term kept.
    */
   visibilityChanged(): void {
     this._panel?.changed();
@@ -189,10 +207,21 @@ export class SearchSession implements SearchSource {
     const load = this._load;
     if (!this._panel || !load) return;
     const host = this._host();
-    if (!host.hass || this._current(load, host, now)) return;
+    if (!host.hass || host.todosOnly || this._current(load, host, now)) return;
     Logger.debug('Search: a calendar changed while the panel is open; loading the year again');
     this._start(host, host.hass, now);
     this._panel.changed();
+  }
+
+  /**
+   * The to-dos may have changed, as the card asks after each of its updates: an open panel reads
+   * its results again where what it finds of them really changed, which `todos.js` says by handing
+   * over new rows, so a redraw never announces the count anew.
+   */
+  todosChanged(): void {
+    const panel = this._panel;
+    const rows = this._host().todos?.()?.rows ?? NO_TODOS;
+    if (panel && this._todoRows && rows !== this._todoRows) panel.changed();
   }
 
   /**
@@ -280,11 +309,14 @@ export class SearchSession implements SearchSource {
   //---------------------------------------------------------------------------
 
   get loading(): boolean {
-    return (this._load?.pending.size ?? 0) > 0;
+    const host = this._host();
+    if (host.todos?.()?.loading) return true;
+    return !host.todosOnly && (this._load?.pending.size ?? 0) > 0;
   }
 
   get failed(): ReadonlyArray<string> {
     const host = this._host();
+    if (host.todosOnly) return [];
     return [...(this._load?.failed ?? [])]
       .filter((id) => !host.visibility.calendars.has(id))
       .map((id) => host.failedNameOf(id));
@@ -293,7 +325,14 @@ export class SearchSession implements SearchSource {
   find(term: string): Search.SearchResults {
     const host = this._host();
     const now = Date.now();
-    return Search.findRows(this._rowsFor(host, now), term, host.language, now);
+    const todos = (this._todoRows = host.todos?.()?.rows ?? NO_TODOS);
+    const rows = host.todosOnly ? todos : this._rowsFor(host, now);
+    return Search.findRows(
+      todos.length > 0 && !host.todosOnly ? [...rows, ...todos] : rows,
+      term,
+      host.language,
+      now,
+    );
   }
 
   attach(panel: SearchPanelHandle): () => void {
@@ -305,8 +344,20 @@ export class SearchSession implements SearchSource {
   }
 
   pick(id: string): void {
-    const row = this._rows?.rows.find((candidate) => candidate.id === id);
+    const row = this._row(id);
     if (row) this._events.picked(row);
+  }
+
+  /**
+   * A result by its row's id.
+   *
+   * @param id - The row's id
+   * @returns The row, where the last search drew it
+   */
+  private _row(id: string): Search.SearchRow | undefined {
+    return [...(this._rows?.rows ?? []), ...(this._todoRows ?? [])].find(
+      (candidate) => candidate.id === id,
+    );
   }
 
   //---------------------------------------------------------------------------
@@ -397,11 +448,10 @@ export class SearchSession implements SearchSource {
       return cache.get(key)!;
     };
 
-    return ({ event, from, startPoint, endPoint, start, end }) => {
+    return ({ event, drawnDay, startPoint, endPoint, start, end }) => {
       const entityId = event._entityId ?? '';
       const startDay = FormatUtils.getLocalDateKey(start);
-      // A way of drawing the event that starts on a later day is picked there, where it is drawn.
-      const day = from ? FormatUtils.getLocalDateKey(from) : startDay;
+      const day = FormatUtils.getLocalDateKey(new Date(drawnDay));
       const title = event.summary ?? '';
       const location = event.location ?? '';
       const merged = event._mergedFrom && event._mergedFrom.length > 1 ? event._mergedFrom : null;

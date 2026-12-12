@@ -112,6 +112,23 @@ describe('timed Grid accessible information', () => {
     expect(block.querySelector('.location')).toBeNull();
   });
 
+  it('names only the start time of an overnight event when Grid hides the end time', () => {
+    const { container } = fixture(
+      { show_end_time: false, time_grid: { start_time: '00:00', end_time: '24:00' } },
+      [
+        {
+          ...source,
+          start: { dateTime: '2026-06-17T22:05:00Z' },
+          end: { dateTime: '2026-06-18T01:35:00Z' },
+        },
+      ],
+    );
+    const block = container.querySelector('.grid-event')!;
+    const label = accessibleGroup(block).getAttribute('aria-label');
+    expect(label).toContain('22:05');
+    expect(label).not.toContain('1:35');
+  });
+
   it.each(['', 'en', 'he'])(
     'keeps accessible language out of the visual inheritance chain under page language "%s"',
     (pageLanguage) => {
@@ -334,7 +351,10 @@ describe('timed Grid accessible information', () => {
     const overflow = container.querySelector('.grid-event-overflow')!;
     expect(banner.getAttribute('role')).toBeNull();
     expect(banner.querySelector('[role="group"]')).toBeNull();
-    expect(banner.querySelector('.calendar-label')).toBeNull();
+    // Its label leads its text, which names it, as a Month line's does (backlog item 486).
+    expect(banner.querySelector('.grid-banner-title > .grid-banner-label')?.textContent).toBe(
+      'Anna ',
+    );
     expect(overflow.getAttribute('role')).toBeNull();
     expect(overflow.querySelector('[role="group"]')).toBeNull();
     expect(overflow.textContent?.trim()).toBe('+1');

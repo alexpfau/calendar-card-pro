@@ -1,9 +1,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { css as litCss } from 'lit';
 import { describe, expect, it } from 'vitest';
 
+import editorStyles from '../src/rendering/editor/styles';
+import { shellStyles } from '../src/rendering/popover-shell';
 import { cardStyles } from '../src/rendering/styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
+import { todoStyles } from '../src/todos/styles';
 
 /**
  * Safari 16.4 to 17.6 parse a relative color whose origin is a color-mix() by handing the mix
@@ -105,8 +110,21 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+/**
+ * Every stylesheet that uses relative colors, by its source, each read by the checks below: the
+ * card's, the to-do inks' (spec 17.1), the eager seams' and `todos.js`'s, the popovers' accent
+ * (backlog item 558), and the editor's accent ink (backlog item 596).
+ */
+const SHEETS: Readonly<Record<string, string>> = {
+  [join('rendering', 'styles.ts')]: cardStyles.cssText,
+  [join('rendering', 'todo-styles.ts')]: todoSeamStyles.cssText,
+  [join('todos', 'styles.ts')]: todoStyles(litCss).cssText,
+  [join('rendering', 'popover-shell.ts')]: shellStyles.cssText,
+  [join('rendering', 'editor', 'styles.ts')]: editorStyles.cssText,
+};
+
 describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#742)', () => {
-  const css = stripComments(cardStyles.cssText);
+  const css = stripComments(Object.values(SHEETS).join('\n'));
   const declarations = [...css.matchAll(RELATIVE_COLOR)]
     .map((m) => ({ index: m.index ?? 0, ...context(css, m.index ?? 0) }))
     .filter(({ fragment }) => !fragment.startsWith('@'));
@@ -127,11 +145,11 @@ describe('relative colors on Safari 16.4 to 17.6 (#731) and Chrome 119 to 124 (#
     expect(supportsPreludes(css).filter((p) => !namesOnlyPlainOrigins(p))).toEqual([]);
   });
 
-  it('uses relative colors nowhere but the card stylesheet, which the checks above read', () => {
+  it('uses relative colors nowhere but the stylesheets the checks above read', () => {
     const root = join(process.cwd(), 'src');
     const uses = new RegExp(RELATIVE_COLOR.source, 'i');
     const elsewhere = sourceFiles(root)
-      .filter((path) => !path.endsWith(join('rendering', 'styles.ts')))
+      .filter((path) => !Object.keys(SHEETS).some((sheet) => path.endsWith(sheet)))
       .filter((path) => uses.test(stripComments(readFileSync(path, 'utf8'))))
       .map((path) => relative(root, path));
     expect(elsewhere).toEqual([]);

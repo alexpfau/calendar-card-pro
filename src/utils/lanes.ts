@@ -7,6 +7,10 @@
  * calendar and on her work calendar), and two entries of one calendar, each with its own filter,
  * can take a lane each.
  *
+ * A to-do list's `lane` that names neither a calendar's lane nor a calendar on the card is a lane of
+ * the lists' own (backlog item 494), after the calendars' lanes: a household list gets a lane
+ * without a calendar to stand in for it, as `lane: Home` gives calendars one.
+ *
  * 🚨 Identity only, and it has to stay that way. The editor imports this through
  * `config/view.ts`, which sizes a layout from the number of lanes, and anything that reaches the
  * card's label or date formatting from here drags Day.js and every locale into `editor.js`,
@@ -26,6 +30,12 @@ export interface Lane {
 
   /** The calendars in the lane, each once, in that order. */
   readonly entityIds: ReadonlyArray<string>;
+
+  /**
+   * The to-do lists whose own lane it is, in the order written: a lane no calendar draws in
+   * ({@link listLanes}). Absent for a calendar's lane.
+   */
+  readonly lists?: ReadonlyArray<string>;
 }
 
 /**
@@ -119,6 +129,52 @@ export function buildLanes(
   return [...lanes].map(([key, lane]) => ({ key, ...lane }));
 }
 
+/** A `todo.*` id, as `todos/config.ts` › `normalizeTodoLists` reads one. */
+const TODO_ID = /^todo\.[a-z0-9_]+$/;
+
+/** A `calendar.*` id: a list's `lane` written so names a calendar, never a lane of its own. */
+const CALENDAR_ID = /^calendar\.[a-z0-9_]+$/;
+
+/**
+ * The lanes to-do lists make their own (backlog item 494): those a list's `lane` names where no
+ * calendar entry on the card draws in it, by its lane or its calendar, keyed and named by that
+ * name, in the order the lists are written; lists naming one name share its lane. A list hidden
+ * from calendar days takes none, and neither does a `lane` shaped as a calendar's id, which names
+ * a calendar the card does not hold (`todos/session.ts` › `laneOf` warns of it). `todos.js` reads
+ * a list's lane by the same rule (`todos/config.ts` › `listLane`), which it cannot import.
+ *
+ * @param todoLists - `todo_lists` as written
+ * @param entities - Every calendar entry on the card, those hidden from this viewer included, so a
+ *   lane they name is theirs whoever looks
+ * @returns The lanes, each with its lists
+ */
+export function listLanes(
+  todoLists: unknown,
+  entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
+): Lane[] {
+  const items = typeof todoLists === 'string' ? [todoLists] : todoLists;
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const taken = new Set(
+    canonicalEntries(entities).flatMap((entry) => [laneKey(entry), entry.entity]),
+  );
+  const lanes = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const item of items as unknown[]) {
+    const entry = (typeof item === 'string' ? { entity: item } : item) as
+      Partial<Record<'entity' | 'lane' | 'show_in_calendar', unknown>> | null | undefined;
+    const id = entry?.entity;
+    if (typeof id !== 'string' || !TODO_ID.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    if (entry!.show_in_calendar === false) continue;
+    const lane = typeof entry!.lane === 'string' ? entry!.lane.trim() : '';
+    if (lane === '' || taken.has(lane) || CALENDAR_ID.test(lane)) continue;
+    const lists = lanes.get(lane) ?? [];
+    lists.push(id);
+    lanes.set(lane, lists);
+  }
+  return [...lanes].map(([key, lists]) => ({ key, entries: [], entityIds: [], lists }));
+}
+
 /**
  * Whether a layout draws lanes: one that can, with `lanes` on for it. List and Columns draw theirs
  * with subgrids (Chrome 117, Safari 16), so a browser without them draws those two as they are
@@ -172,21 +228,28 @@ export function entryTakesLane(
  * what the layout's width is measured against, so pressing a chip never refits the card.
  *
  * @param config - Configuration resolved for the layout, its entries already those shown to the
- *   viewer (visibility conditions applied)
+ *   viewer (visibility conditions applied); the card hands it its lists already reduced to the
+ *   lanes they make their own against every calendar (`calendar-card-pro.ts` › `_laneLists`)
  * @param view - The layout drawn
- * @returns The lanes, or none where the layout draws none
+ * @returns The lanes, the calendars' and then the lists' own, or none where the layout draws none
  */
 export function laneUniverse(
-  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'>,
+  config: Pick<Types.Config, 'lanes' | 'entities' | 'event_type'> & {
+    readonly todo_lists?: unknown;
+  },
   view: Types.EffectiveView,
 ): Lane[] {
   if (!lanesOn(config, view)) return [];
-  return buildLanes(config.entities, (entry) => entryTakesLane(entry, config, view));
+  const lanes = buildLanes(config.entities, (entry) => entryTakesLane(entry, config, view));
+  return config.todo_lists == null
+    ? lanes
+    : [...lanes, ...listLanes(config.todo_lists, config.entities)];
 }
 
 /**
  * The lanes a layout draws: the universe less the lanes whose every calendar the calendar filter
- * hides. A lane keeps its place while any of its calendars shows.
+ * hides, and a list's own lane where it hides each of its lists. A lane keeps its place while any
+ * of its calendars or lists shows.
  *
  * @param universe - The layout's lanes ({@link laneUniverse})
  * @param hiddenCalendars - The calendars the calendar filter hides now
@@ -197,5 +260,7 @@ export function shownLanes(
   hiddenCalendars: ReadonlySet<string>,
 ): Lane[] {
   if (hiddenCalendars.size === 0) return [...universe];
-  return universe.filter((lane) => lane.entityIds.some((id) => !hiddenCalendars.has(id)));
+  return universe.filter((lane) =>
+    [...lane.entityIds, ...(lane.lists ?? [])].some((id) => !hiddenCalendars.has(id)),
+  );
 }

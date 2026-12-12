@@ -98,7 +98,9 @@ describe('host fetch bookkeeping', () => {
 
   it('does not fetch when the card has no calendars configured', async () => {
     const card = await mount();
-    (card as unknown as { config: { entities: unknown[] } }).config.entities = [];
+    // A new configuration rather than an edit of the card's: one already resolved is never changed.
+    const host = card as unknown as { config: { entities: unknown[] } };
+    host.config = { ...host.config, entities: [] };
 
     await card.updateEvents();
 

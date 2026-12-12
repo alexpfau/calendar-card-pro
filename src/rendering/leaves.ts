@@ -9,10 +9,12 @@ import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
@@ -160,12 +162,41 @@ export function maxDateScale(config: Types.Config): number {
   return Math.max(1, dateScale(config, true, false), dateScale(config, false, true));
 }
 
+// Read in UTC, from `utcCalendarDay`, so a format made before the device's zone changed names the
+// same day after it.
+const dayNameFormats = intlCache<string, Intl.DateTimeFormat>();
+
+/**
+ * A day named in full, for what "+N more" is spoken as: "Wednesday, November 18".
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @returns Its name
+ */
+export function dayName(date: Date, language: string): string {
+  let format = dayNameFormats.get(language);
+  if (!format) {
+    format = new Intl.DateTimeFormat(intlLocales(language), {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+    dayNameFormats.set(language, format);
+  }
+  return format.format(utcCalendarDay(date));
+}
+
 //-----------------------------------------------------------------------------
 // DATE LEAVES
 //-----------------------------------------------------------------------------
 
 /**
  * Render the shared column-style day header.
+ *
+ * On a Columns card drawing the day line (backlog item 493) the date is a heading naming the
+ * day's column, unless the header is a button, whose content assistive technology reads as its
+ * name alone.
  *
  * The class names are the shared day-header classes now, even though they still say
  * `column`. They predate grid view, and renaming them would be a separate mechanical
@@ -185,6 +216,9 @@ export function maxDateScale(config: Types.Config): number {
  *   day. While it is one, the id moves from the header to the date inside it, which describes
  *   the button and the day's events alike; on the header it would describe both by the button's
  *   name. Without a name, the button runs another action and the date names it.
+ * @param after What a layout draws after the header and its rule, today's overdue entry on a
+ *   card with to-do lists (backlog item 493); in the rule's part, so its coming and going
+ *   replaces nothing of the header, a focused add button included. Nothing for none.
  * @returns Rendered shared day header
  */
 export function renderSharedDayHeader(
@@ -197,9 +231,11 @@ export function renderSharedDayHeader(
   hass?: Types.Hass | null,
   id?: string,
   dayAdd?: { label?: string; timestamp: number },
+  after: unknown = nothing,
 ): TemplateResult {
   const todayIndicator = renderTodayIndicator(config, isToday, 'inline');
   const hasInlineIndicator = todayIndicator !== nothing;
+  const heading = config._dayLine !== undefined && !dayAdd;
   const headerSeparator = separator
     ? html`<div
         class="column-header-separator"
@@ -229,12 +265,14 @@ export function renderSharedDayHeader(
           'with-today-tile': isTileIndicator(config),
         })}
         id=${dayAdd && id ? id : nothing}
+        role=${heading ? 'heading' : nothing}
+        aria-level=${heading ? '2' : nothing}
       >
         ${todayIndicator}
         ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
       </div>
     </div>
-    ${headerSeparator}
+    ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
   `;
 }
 
@@ -595,13 +633,12 @@ export function renderLabel(
   }
 
   if (type === 'image') {
-    return html`<img
-      src="${label}"
-      class="label-image"
-      alt=${alt}
-      @error=${markPictureFailed}
-      @load=${markPictureLoaded}
-    />`;
+    return renderPicture(label, {
+      className: 'label-image',
+      alt,
+      onError: markPictureFailed,
+      onLoad: markPictureLoaded,
+    });
   }
 
   const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
@@ -633,6 +670,34 @@ function markPictureLoaded(ev: Event): void {
 export const PICTURE_FAILED = 'data-label-failed';
 
 /**
+ * An event's label run on a line one line of text high, a Month line's or a banner's: every
+ * contributing calendar's label for a merged duplicate, and a label written as a list, as a row
+ * draws them (`renderEventTitle`), else its calendar's one label; `nothing` where none draws.
+ * `mergedLabels` is set only where there are two to draw.
+ *
+ * @param parts - The event's shared content
+ * @param matched - Its calendar's entry, for the label's icon color and shape
+ * @returns The run, an array where it is several labels
+ */
+export function renderLabelRun(
+  parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
+  matched: Types.EntityConfig | undefined,
+): TemplateResult | TemplateResult[] | typeof nothing {
+  if (parts.mergedLabels) {
+    const drawn = parts.mergedLabels
+      .map((entry) => renderLabel(entry.value, entry.iconColor, entry.type, entry.alt))
+      .filter((label): label is TemplateResult => label !== nothing);
+    return drawn.length > 0 ? drawn : nothing;
+  }
+  return renderLabel(
+    parts.entityLabel,
+    matched?.label_icon_color,
+    matched?.label_type,
+    parts.entityLabelAlt,
+  );
+}
+
+/**
  * A calendar's label inside an all-day title pill, every part in the order it is written, ahead
  * of the title: an icon cut out of a circle in the pill's ink, a picture cropped to the same
  * circle, and an emoji or words as text of the pill. `label_icon_color` and `label_image_size`
@@ -657,11 +722,10 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
     }
     if (type === 'image') {
       return [
-        html`<img
-          src=${entry.value}
-          class="label-image pill-label-picture"
-          alt=${entry.alt ?? ''}
-        />`,
+        renderPicture(entry.value, {
+          className: 'label-image pill-label-picture',
+          alt: entry.alt ?? '',
+        }),
       ];
     }
     const glyphClass = isGlyphLabel(entry.value) ? ' label-emoji' : '';
@@ -1274,6 +1338,8 @@ export interface EventContentOptions {
    * `'text'` folds it into the time text.
    */
   countdownPlacement?: 'trailing' | 'text';
+  /** Move a folded countdown to the next line whole whenever the phrase fits there. */
+  keepCountdownTogether?: boolean;
   /**
    * Home Assistant instance, used only to localize the condition text the own-row weather placement can carry. Absent for the title placement, which has no words.
    */
@@ -1352,6 +1418,7 @@ export function renderEventContent(
     weatherPlacement = 'title',
     progressPlacement: requestedProgressPlacement = 'inline',
     countdownPlacement: requestedCountdownPlacement = 'trailing',
+    keepCountdownTogether = false,
     hass,
     splitTimeEnd = false,
     titleWords = false,
@@ -1513,11 +1580,10 @@ export function renderEventContent(
       >`
     : nothing;
 
-  // Beside the title the countdown's words are a box of their own, so the phrase moves to the
-  // next line whole, after the dot, rather than break inside itself while it fits a line: "Day" /
-  // "12 of 45" read as two things. Below the title it wraps as it always has.
+  // Keep the phrase whole after the dot where requested, as beside the title: "Day" / "12 of 45"
+  // and "in" / "2 days" read as separate things even when the phrase fits a line of its own.
   const countdownWords =
-    besideTitle && countdownText !== null
+    (besideTitle || keepCountdownTogether) && countdownText !== null
       ? html`<span class="time-countdown-words">${countdownText}</span>`
       : countdownText;
 
@@ -1866,12 +1932,11 @@ function renderIndicatorByType(
       break;
     case 'image':
       if (typeof value === 'string') {
-        return html` <img
-          src="${value}"
-          class="today-indicator image"
-          style=${styleMap(positionStyles)}
-          alt="Today"
-        />`;
+        return html` ${renderPicture(value, {
+          className: 'today-indicator image',
+          style: styleMap(positionStyles),
+          alt: 'Today',
+        })}`;
       }
       return nothing;
     case 'emoji':

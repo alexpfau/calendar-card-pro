@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import * as Types from '../src/config/types';
+import { addDays, startOfDay } from '../src/utils/dates';
 import {
   MINUTES_PER_DAY,
-  addDays,
   computeBannerPlacement,
   computeEventPlacement,
   computeNowLinePct,
@@ -11,7 +11,6 @@ import {
   resolveBand,
   segmentMinutes,
   splitTimedEventByDay,
-  startOfDay,
 } from '../src/utils/grid';
 
 /**

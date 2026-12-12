@@ -9,7 +9,12 @@ import { describe, expect, it } from 'vitest';
 
 import { ScopePreview } from '../src/rendering/editor/views/scope-preview';
 
-type FakeCard = HTMLElement & { setConfig: (config: unknown) => void; calls: unknown[] };
+type FakeCard = HTMLElement & {
+  setConfig: (config: unknown) => void;
+  calls: unknown[];
+  setLayoutPreviewSwitching: (enabled: boolean) => void;
+  switching: boolean;
+};
 
 /**
  * A card that records what it is configured with, as Home Assistant's preview holds one.
@@ -20,6 +25,10 @@ function fakeCard(): FakeCard {
   const card = document.createElement('div') as unknown as FakeCard;
   card.calls = [];
   card.setConfig = (config) => card.calls.push(config);
+  card.switching = false;
+  card.setLayoutPreviewSwitching = (enabled) => {
+    card.switching = enabled;
+  };
   return card;
 }
 
@@ -100,23 +109,74 @@ describe('the preview of the layout being edited', () => {
     const { editor, build, find } = dialog();
     const first = build();
     const preview = new ScopePreview(find, editor);
+    preview.sync(undefined, true);
+    expect(first.switching).toBe(true);
     preview.sync({ view: 'column', config: written, authored: written });
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
+    expect(first.switching).toBe(false);
 
     // A sections dashboard builds the element around the card anew too, so its parent is gone.
     const second = build();
     await settle();
     expect(second.calls).toEqual([written, { ...written, view: 'column' }]);
+    expect(first.switching).toBe(false);
+    expect(second.switching).toBe(false);
 
     // Released after the rebuild: the new card goes back to the YAML, the old one is gone.
-    preview.sync(undefined);
+    preview.sync(undefined, true);
     expect(second.calls[second.calls.length - 1]).toEqual(written);
+    expect(second.switching).toBe(true);
     expect(first.calls).toEqual([written, { ...written, view: 'column' }]);
 
     // Released, a rebuild is Home Assistant's alone.
+    preview.sync(undefined);
+    expect(second.switching).toBe(false);
     const third = build();
     await settle();
     expect(third.calls).toEqual([written]);
+  });
+
+  it('has the section size the card again for a Quick Setup or Split preview, and back', () => {
+    // Home Assistant's section sizes the card's slot again on `card-updated` from `hui-card`, the
+    // card's parent. A layout previewed alone keeps the slot; one shown after a Quick Setup
+    // preview keeps the slot that sized, until the card as written sizes it back.
+    document.body.innerHTML = '';
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const card = fakeCard();
+    parent.append(card);
+    let updated = 0;
+    parent.addEventListener('card-updated', () => updated++);
+    const preview = new ScopePreview(() => parent.firstElementChild as HTMLElement);
+    const story = { ...written, view: 'month' };
+
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(0);
+
+    preview.sync({ config: story, authored: written });
+    expect(updated).toBe(1);
+    preview.sync({ view: 'list', config: written, authored: written });
+    expect(updated).toBe(2);
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(3);
+    expect(card.calls[card.calls.length - 1]).toEqual(written);
+
+    preview.sync({ config: story, authored: written });
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(5);
+    preview.sync(undefined, false, written);
+    expect(updated).toBe(5);
+
+    // The same where the preview may try layouts, which keeps the card paired as it is restored.
+    preview.sync({ config: story, authored: written });
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, true, written);
+    expect(updated).toBe(8);
+    expect(card.calls[card.calls.length - 1]).toEqual(written);
+    preview.sync({ view: 'list', config: written, authored: written });
+    preview.sync(undefined, true, written);
+    expect(updated).toBe(8);
   });
 
   it('does nothing where no preview is found', () => {

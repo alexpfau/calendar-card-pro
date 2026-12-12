@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from './fixtures';
+import { declarations } from './helpers/css-declarations';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
 import { TIME_GRID_DEFAULT_OVERRIDES } from '../src/config/view';
-import { cardStyles, generateCustomPropertiesObject } from '../src/rendering/styles';
-import { PINNED_HEAD_HEIGHT_PROPERTY } from '../src/utils/head-pin';
+import {
+  EVENT_WASH_HOVER,
+  cardStyles,
+  generateCustomPropertiesObject,
+} from '../src/rendering/styles';
+import {
+  PINNED_HEAD_HEIGHT_PROPERTY,
+  PINNED_WEEK_ROW_HEIGHT_PROPERTY,
+} from '../src/utils/head-pin';
 import * as Helpers from '../src/utils/helpers';
 
 /**
@@ -1312,6 +1320,23 @@ describe('card stylesheet', () => {
       expect(declared('.event-title', 'hyphens')).toBe('');
     });
 
+    it('moves a Columns countdown phrase whole before wrapping inside it', () => {
+      const words = '.column-events .time-text > .time-countdown > .time-countdown-words';
+      expect(declared(words, 'display')).toBe('inline-block');
+      expect(declared(words, 'vertical-align')).toBe('baseline');
+      expect(
+        declared(
+          '.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words',
+          'overflow-wrap',
+        ),
+      ).toBe('anywhere');
+      expect(declared(words, 'overflow-wrap'), 'the title-side floor stays its longest word').toBe(
+        '',
+      );
+      // No nowrap: a phrase wider than the full column still breaks between words.
+      expect(declared(words, 'white-space')).toBe('');
+    });
+
     it("wraps list view's countdown only where it is wider than its row, not where it fitted", () => {
       // The trailing countdown is a nowrap flex item at min-width: auto, so alone on its line
       // it could not shrink below its phrase, and in Chromium, WebKit and Firefox "kahden
@@ -2376,6 +2401,176 @@ describe('card stylesheet', () => {
       );
     });
 
+    it("keeps List's pinned row of names out of a box that clips one axis (backlog item 730)", () => {
+      // Safari on iOS draws a sticky box a few pixels off, a different amount each frame, while its
+      // scroll container scrolls and a box between them clips one axis alone. The matrix holding
+      // the row clipped its inline axis while the lanes scrolled sideways, so the row shook until
+      // the scroll stopped; it clips both now, which iOS draws still. Read at every depth, at-rules
+      // and nesting included, and proved on planted rules before the card's own are read.
+      const oneAxisClips = (css: string): string[] => {
+        const found: string[] = [];
+        // `mark` is where the text since the last unquoted ; or } starts: the next prelude.
+        const stack: { prelude: string; body: string; mark: number }[] = [
+          { prelude: '', body: '', mark: 0 },
+        ];
+        let quote = '';
+        for (let i = 0; i < css.length; i++) {
+          const ch = css[i];
+          const top = stack[stack.length - 1];
+          if (quote) {
+            if (ch === quote && css[i - 1] !== '\\') quote = '';
+            top.body += ch;
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+            top.body += ch;
+          } else if (ch === '{') {
+            stack.push({ prelude: top.body.slice(top.mark).trim(), body: '', mark: 0 });
+            top.body = top.body.slice(0, top.mark);
+          } else if (ch === ';') {
+            top.body += ch;
+            top.mark = top.body.length;
+          } else if (ch === '}') {
+            const done = stack.pop()!;
+            const parent = stack[stack.length - 1];
+            parent.mark = parent.body.length;
+            // An at-rule's declarations belong to the style rule around it, if any.
+            const owner = done.prelude.startsWith('@')
+              ? [...stack].reverse().find((rule) => rule.prelude && !rule.prelude.startsWith('@'))
+              : done;
+            if (!owner) continue;
+            const subjects = owner.prelude.split(',').map((selector) => {
+              const compounds = selector.trim().split(/\s*[>+~]\s*|\s+(?![^(]*\))/);
+              return compounds[compounds.length - 1];
+            });
+            if (!subjects.some((subject) => /\.lane-matrix(-scrolls)?(?![\w-])/.test(subject))) {
+              continue;
+            }
+            // Any one axis set apart from the other: a longhand of either axis, whatever its value,
+            // since it splits a shorthand clip elsewhere, or a shorthand with two different values.
+            for (const declaration of done.body.split(';')) {
+              const match = /^\s*(overflow(?:-x|-y|-inline|-block)?)\s*:\s*([^;]+)$/.exec(
+                declaration,
+              );
+              if (!match) continue;
+              const values = match[2].trim().split(/\s+/);
+              if (match[1] !== 'overflow' || new Set(values).size > 1) {
+                found.push(`${owner.prelude} { ${match[1]}: ${match[2].trim()} }`);
+              }
+            }
+          } else {
+            top.body += ch;
+          }
+        }
+        return found;
+      };
+      for (const planted of [
+        '.lane-matrix-scrolls { overflow-x: clip; }',
+        '@supports (overflow: clip) { .lane-matrix-scrolls { overflow-x: clip; } }',
+        '.lane-matrix-scrolls:dir(rtl) { overflow-x: clip; }',
+        'div.lane-matrix-scrolls { overflow-y: hidden; }',
+        '.lane-matrix[data-x="}"] { overflow-inline: clip; }',
+        ':is(.lane-matrix) { overflow-x: clip; }',
+        '.todo-days .lane-matrix { overflow-x: clip; }',
+        '.lane-matrix-scrolls { color: red; @supports (overflow: clip) { overflow-x: clip; } }',
+        '.lane-matrix-scrolls { overflow: clip visible; }',
+        '.lane-matrix-scrolls { overflow-y: visible; }',
+      ]) {
+        expect(oneAxisClips(planted), planted).toHaveLength(1);
+      }
+      for (const harmless of [
+        '.lane-matrix-scrolls { overflow: clip; }',
+        '.lane-matrix-scrolls { overflow: visible; clip-path: none; }',
+        '.lane-matrix > .lane-day { overflow-x: clip; }',
+        '.lane-matrix-scrolls > .lane-heads > .lane-corner { overflow-x: clip; }',
+      ]) {
+        expect(oneAxisClips(harmless), harmless).toEqual([]);
+      }
+
+      expect(oneAxisClips(CSS)).toEqual([]);
+      // The cut where the last lane ends is kept, in both axes, behind the gate it had.
+      expect(CSS).toMatch(
+        /@supports \(overflow: clip\) and \(contain-intrinsic-size: 1px\) \{\s*\.lane-matrix-scrolls \{\s*overflow: clip;\s*\}\s*\}/,
+      );
+    });
+
+    it("keeps a column view's whole band pinned with lanes, as List keeps its row of names", () => {
+      // Backlog item 729. The band, and the corner, the week numbers and the dates on it, stay
+      // together on the band's gray. Before, only the dates stuck, on the card's background: the
+      // band, the corner and the week numbers scrolled away and the dates turned white.
+      const card = declared('ha-card', 'background');
+      const band = '.column-grid.with-lanes[data-pinned] > .lane-band';
+      expect(declared(band, 'position')).toBe('sticky');
+      expect(declared(band, 'top')).toBe('0');
+      expect(declared(band, 'background-color')).toBe(card);
+      const timed = /@supports \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?)\n {2}\}/.exec(
+        CSS,
+      )?.[1];
+      expect(timed?.replace(/\s+/g, ' ')).toContain(`${band},`);
+      // The gray, with its rounded top corners, over that ground.
+      expect(declared(`${band}::before`, 'background-color')).toBe(
+        'var(--calendar-card-lane-band)',
+      );
+      expect(declared(`${band}::before`, 'border-start-start-radius')).toBe(
+        'var(--calendar-card-lane-band-radius)',
+      );
+      expect(declared(band, 'border-radius')).toBe('0');
+
+      // The week numbers where their row starts under the band's top padding, the dates and the
+      // corner beside them under the week numbers' row, the top corner with the band.
+      const header = '.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header';
+      const week = '.column-grid.with-lanes[data-pinned] > .column-week-number';
+      const below = `calc( var(--calendar-card-lane-band-pad-top) + 1px + var(${PINNED_WEEK_ROW_HEIGHT_PROPERTY}, 0px) )`;
+      expect(declared(week, 'position')).toBe('sticky');
+      expect(declared(week, 'top')).toBe('calc(var(--calendar-card-lane-band-pad-top) + 1px)');
+      expect(declared(header, 'top').replace(/\s+/g, ' ')).toBe(below);
+      expect(
+        declared('.column-grid.with-lanes[data-pinned] > .lane-corner-head', 'top').replace(
+          /\s+/g,
+          ' ',
+        ),
+      ).toBe(below);
+      expect(declared('.column-grid.with-lanes[data-pinned] > .lane-corner-week', 'top')).toBe('0');
+      // Over the band.
+      expect(Number(declared(week, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
+      expect(declared(header, 'z-index')).toBe(declared(week, 'z-index'));
+      // A day header's rule stays at the header's foot over the band, where it stands at rest.
+      const rule = '.column-grid.with-lanes[data-pinned] > .day-column > .column-header-separator';
+      expect(declared(rule, 'position')).toBe('sticky');
+      expect(declared(rule, 'top').replace(/\s+/g, ' ')).toBe(
+        `calc( var(${PINNED_HEAD_HEIGHT_PROPERTY}, 0px) - 1px - var(--rule-gap) / 2 - var(--rule-width) / 2 )`,
+      );
+      expect(Number(declared(rule, 'z-index'))).toBeGreaterThan(Number(declared(band, 'z-index')));
+      // The dates lay no ground of their own over the band, which was the white.
+      expect(declared(`${header}::before`, 'background-color')).toBe('transparent');
+      expect(declared(`${header}::before`, 'animation')).toBe('none');
+      // The corner is the band's gray on the same ground, not the card's background alone.
+      const corner = '.column-grid.with-lanes[data-pinned] > .lane-corner';
+      expect(declared(corner, 'background-color')).toBe(card);
+      expect(declared(corner, 'background-image').replace(/\s+/g, ' ')).toBe(
+        'linear-gradient( var(--calendar-card-lane-band), var(--calendar-card-lane-band) )',
+      );
+
+      // List's row naming the lanes is as it was: the row sticks whole on the card's background,
+      // and its first week's number scrolls away with the first days (backlog item 554).
+      const heads = '.lane-matrix > .lane-heads[data-pinned]';
+      expect(
+        ['position', 'top', 'z-index', 'background-color'].map((prop) => declared(heads, prop)),
+      ).toEqual(['sticky', '0', '3', card]);
+      expect(declared('.lane-matrix > .lane-week-number', 'top')).toBe('');
+      expect(
+        declared('.lane-matrix > .lane-heads[data-pinned] + .lane-week-number', 'z-index'),
+      ).toBe('3');
+      expect(
+        RULES.flatMap((rule) => rule.selectors).filter(
+          (selector) => selector.includes('.lane-matrix') && selector.includes('[data-pinned]'),
+        ),
+      ).toEqual([
+        '.lane-matrix > .lane-heads[data-pinned] + .lane-week-number',
+        '.lane-matrix > .lane-heads[data-pinned]',
+        '.lane-matrix:has(> .lane-heads[data-pinned]) .lane-cell *',
+      ]);
+    });
+
     it('draws the hour rules at the same ink as the day rules, not half of it', () => {
       // The two families are one system in the reader's eye, so they have to match, and
       // matching them is a claim about two files: the color of a vertical rule comes from
@@ -3324,7 +3519,7 @@ describe('a tappable event', () => {
 });
 
 describe("the card's own accent", () => {
-  /** The ripple's hover and press colors and the focus rings' color, in that order. */
+  /** The ripple's hover and press colors and the vertical lines' color, in that order. */
   const accentColors = (accent: string) => {
     const props = generateCustomPropertiesObject(buildConfig({ accent_color: accent }));
     return [
@@ -3352,9 +3547,27 @@ describe("the card's own accent", () => {
   it('is what every focus ring reads, so the guard covers them all', () => {
     const rings = [...CSS.matchAll(/outline:\s*2px solid var\((--[\w-]+)\)/g)].map((m) => m[1]);
     expect(rings.length).toBeGreaterThan(3);
+    // The theme's primary rings only a search result's moment of highlight, which is no focus ring.
     expect(new Set(rings)).toEqual(
-      new Set(['--calendar-card-line-color-vertical', '--primary-color']),
+      new Set(['--calendar-card-focus-ring-color', '--primary-color']),
     );
+    const primary = RULES.filter((r) => /outline:\s*2px solid var\(--primary-color\)/.test(r.body));
+    expect(primary.flatMap((r) => r.selectors).every((s) => s.includes('search-ring'))).toBe(true);
+  });
+
+  it('mixes the focus ring from it, 40% into the text color, which clears 3:1 (backlog item 732)', () => {
+    const ring = declarations(cardStyles.cssText).filter(
+      (d) => d.property === '--calendar-card-focus-ring-color',
+    );
+    const at = (supports: boolean) =>
+      ring
+        .filter((d) => d.at.some((a) => a.startsWith('@supports not')) !== supports)
+        .map((d) => `${d.selectors.join(', ')} | ${flat(d.value)}`);
+    // Where the accent is written inline: on the card, and on the Day Panel's rows.
+    expect(at(true)).toEqual([
+      'ha-card, .day-panel-rows | color-mix(in srgb, var(--ha-ripple-hover-color) 40%, var(--primary-text-color))',
+    ]);
+    expect(at(false)).toEqual(['ha-card, .day-panel-rows | var(--primary-text-color)']);
   });
 });
 
@@ -3364,20 +3577,28 @@ describe('the toolbar controls', () => {
       'color-mix(in srgb, var(--primary-text-color) 8%, transparent)',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-hover'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-hover-color) 12%, var(--calendar-card-toolbar-fill))',
+      'color-mix(in srgb, var(--ha-ripple-hover-color) 8%, var(--calendar-card-toolbar-fill))',
     );
     expect(flat(declared('.card-toolbar', '--calendar-card-toolbar-fill-pressed'))).toBe(
-      'color-mix(in srgb, var(--ha-ripple-pressed-color) 20%, var(--calendar-card-toolbar-fill))',
+      'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, var(--calendar-card-toolbar-fill))',
     );
   });
 
   it('paint hover and press from those properties, and never tint the selected view', () => {
     const hover = atRuleBlock('@media (hover: hover)');
-    expect(hover).toMatch(/\.view-switcher-segment:not\(\.selected\):hover/);
+    // A segment lays the step over its track, which is the gray already, so it draws what a button
+    // beside it draws rather than the gray twice (backlog item 558).
+    expect(bodyIn(hover, '.view-switcher-segment:not(.selected):hover')).toBe(
+      'background: var(--calendar-card-toolbar-step-hover);',
+    );
+    expect(declared('.view-switcher-segment:not(.selected):active', 'background')).toBe(
+      'var(--calendar-card-toolbar-step-pressed)',
+    );
     // Every segment is pressable at any width, so none is ever drawn as unavailable.
     expect(cardStyles.cssText).not.toMatch(/\.view-switcher-segment[^,{]*\.unavailable/);
+    // The month's button rests on nothing, so it washes as an event does.
     expect(bodyIn(hover, '.toolbar-month-button:hover')).toBe(
-      'background: var(--calendar-card-toolbar-fill-hover);',
+      `background: ${flat(EVENT_WASH_HOVER.cssText)};`,
     );
     expect(declared('.toolbar-button:active', 'background')).toBe(
       'var(--calendar-card-toolbar-fill-pressed)',
@@ -4261,6 +4482,9 @@ describe('the time beside the title', () => {
       display: 'inline-block',
       'vertical-align': 'baseline',
     }),
+    // The below-title exception must not lower the title-side phrase's min-content floor.
+    ['.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
+      one({ 'overflow-wrap': 'anywhere' }),
     // The countdown alone, with times off.
     [`${TIME} > .time-countdown`]: one({
       'margin-inline': '0',
@@ -4664,5 +4888,58 @@ describe("the control for the card's tap", () => {
       declared('ha-card:focus-visible', 'outline'),
     );
     expect(declared('ha-card:focus-visible', 'outline')).not.toBe('');
+  });
+});
+
+describe('days that scroll sideways (backlog item 663)', () => {
+  it('scrolls crammed days in the events area, each grid as wide as its tracks', () => {
+    // One scroller for Columns and Grid, which keeps the pinned rows pinned; a grid only as wide
+    // as the area would carry a sticky name or axis away with it.
+    expect(declared('ha-card.days-scroll .content-container', 'overflow-x')).toBe('auto');
+    for (const grid of [
+      'ha-card.days-scroll .column-grid',
+      'ha-card.days-scroll .grid-container',
+    ]) {
+      expect(declared(grid, 'min-width'), grid).toBe('min-content');
+    }
+    expect(declared('ha-card.days-scroll .grid-container', 'margin-inline')).toBe('0');
+  });
+
+  it('keeps the lane names, the hour axis and their corners at the start, a rung apart', () => {
+    const z = (selector: string) => Number(declared(selector, 'z-index'));
+    const lane = 'ha-card.days-scroll .column-grid.with-lanes > .lane-header';
+    const corner = '.column-grid.with-lanes > .lane-corner';
+    const axis = 'ha-card.days-scroll .grid-container > .grid-axis';
+    for (const selector of [lane, corner, axis]) {
+      expect(declared(selector, 'position'), selector).toBe('sticky');
+      expect(declared(selector, 'inset-inline-start'), selector).toBe('0');
+    }
+    expect(declared(lane, 'align-self')).toBe('stretch');
+    // Columns: names under the lines between lanes, under the pinned headers, under the corner.
+    // The pinned band between the lines and the headers (backlog item 729).
+    const rule = z('ha-card.days-scroll .column-grid.with-lanes > .lane-rule');
+    const band = z('.column-grid.with-lanes[data-pinned] > .lane-band');
+    const header = z('.column-grid.with-lanes[data-pinned] > .day-column > .column-day-header');
+    expect(z(lane)).toBeLessThan(rule);
+    expect(rule).toBeLessThan(band);
+    expect(band).toBeLessThan(header);
+    expect(header).toBeLessThan(z(corner));
+    // Grid: the axis over the body's closing rule, under the pinned band, under the pinned head.
+    expect(z('.grid-boundary')).toBeLessThan(z(axis));
+    const gridBand = z('ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned]');
+    expect(z(axis)).toBeLessThan(gridBand);
+    expect(gridBand).toBeLessThan(
+      z('ha-card.days-scroll .grid-container > .grid-head[data-pinned]'),
+    );
+    // The grid's corners, drawn only over an axis, take a press, which reaches no day: the rows
+    // they are drawn on carry none. They meet rather than overlap, the head's rows and the band's.
+    const head = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-head::before';
+    const bandCorner = 'ha-card.days-scroll .grid-container.axis-pinned > .grid-allday-row::before';
+    for (const selector of [head, bandCorner]) {
+      expect(declared(selector, 'pointer-events'), selector).toBe('auto');
+      expect(declared(selector, 'position'), selector).toBe('sticky');
+    }
+    expect(declared(head, 'grid-row')).toBe('1 / -1');
+    expect(declared(bandCorner, 'grid-row')).toBe('3');
   });
 });

@@ -44,10 +44,17 @@ repositories, so there is no custom repository to add.
    👉 [calendar-card-pro.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/calendar-card-pro.js) and
    [editor.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/editor.js)
 
+   If your card or Home Assistant is in any language but English, also download the card's file
+   for that language from the
+   [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
+   `calendar-card-pro-de.js` for German, or all of them.
+
    If you use the visual editor in German, Estonian, Italian, Japanese, Korean, Latvian,
    Lithuanian, Norwegian, Polish, Slovak or Swedish, also download that language's file from the
    [latest release](https://github.com/alexpfau/calendar-card-pro/releases/latest), such as
    `editor-de.js` for German, or all of them.
+
+   If the card shows to-do lists, also download [todos.js](https://github.com/alexpfau/calendar-card-pro/releases/latest/download/todos.js).
 
 2. **Put the files** into a folder of their own: in the folder that holds `configuration.yaml`,
    create `www/calendar-card-pro/` and copy them there. If you just created `www`, restart Home
@@ -73,14 +80,19 @@ but cannot be configured: opening the visual editor reports that a file is missi
 subfolder rather than `/config/www/` itself, where another file called `editor.js` can take
 its place and stop the editor from opening.
 
-A language file goes beside them too. Without it, the visual editor opens in English.
+A language file goes beside them too: the card's, without which the card draws in English, and
+the editor's, without which the visual editor opens in English.
+
+So does `todos.js`, which only a card with to-do lists loads. Without it, those lists say they
+couldn't load, and the rest of the card works.
 :::
 
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-863 KB, the editor at 568 KB and a language file at up to 65 KB, once per version before the
-browser caches them.
+size of about 830 KB, its language file at up to 7 KB, the editor at 637 KB, an editor language
+file at up to 74 KB and the to-do file at 336 KB, once per version before the browser caches
+them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
 
@@ -88,7 +100,8 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to 234 KB, the editor to 164 KB and a language file to at most 15 KB. Delete or regenerate the `.gz`
+That brings the card to about 239 KB, its language file to at most 1 KB, the editor to 187 KB, an
+editor language file to at most 18 KB and the to-do file to 97 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 
@@ -113,8 +126,9 @@ minimum versions are:
 Older versions draw some colors more simply. Before Chrome 125 and Safari 18 the today tile and
 the green of an event under way use a simpler mix. Before Chrome 111 and Safari 16.2 the tile is
 a solid color, and text set to a calendar's color, an all-day pill's label and the time of an
-event under way are in the main text color. Focus rings and the search's selected result are
-drawn in the solid accent there, and a filled all-day pill is the calendar's color itself. A
+event under way are in the main text color, and so are the card's focus rings. The search's
+selected result is drawn in the solid accent there, and a filled all-day pill is the calendar's
+color itself. A
 calendar's chip or row in the filter is gray, ringed in its color. The toolbar's buttons stay
 gray under the pointer, when pressed and after a refresh, an event or a day you press washes
 gray, and the wash of an all-day pill, the progress bar's track and the loading spinner are gray.

@@ -258,13 +258,12 @@ describe("the review's day helpers are the card's own", () => {
     'es-419',
     'EN-GB',
   ];
-  const week = Array.from({ length: 7 }, (_, day) => new Date(2026, 0, 11 + day));
 
-  it('holds the card’s country table by value', () => {
-    expect(Days.WEEKEND_BY_COUNTRY).toEqual(FormatUtils.WEEKEND_BY_COUNTRY);
+  it('reads the weekend through the card’s own resolver, not a copy of it', () => {
+    expect(Days.isWeekend).toBe(FormatUtils.isWeekendDate);
   });
 
-  it('finds the same weekend and first weekday for every language and country code', () => {
+  it('finds the same first weekday for every language, whatever it is handed', () => {
     const mismatches: string[] = [];
     const firstWeekdays = [undefined, '', 'language', 'sunday', 'monday', 'saturday', 'friday'];
     for (const language of languages) {
@@ -278,31 +277,21 @@ describe("the review's day helpers are the card's own", () => {
             mismatches.push(`first day: ${configured} ${language} ${first_weekday}`);
           }
         }
-      }
-      const home = { locale: { language } } as unknown as Types.Hass;
-      for (const day of week) {
-        if (Days.isWeekend(day, home) !== FormatUtils.isWeekendDate(day, home)) {
-          mismatches.push(`weekend: ${language} ${day.getDay()}`);
-        }
-      }
-    }
-    for (const country of pairs.map((pair) => pair.toUpperCase())) {
-      const home = { config: { country }, locale: { language: 'ar' } } as unknown as Types.Hass;
-      for (const day of week) {
-        if (Days.isWeekend(day, home) !== FormatUtils.isWeekendDate(day, home)) {
-          mismatches.push(`weekend: ${country} ${day.getDay()}`);
+        // The editor hands over the stored value unread: anything else follows Home Assistant.
+        for (const stored of [undefined, null, 'tuesday', 7]) {
+          if (
+            Days.firstDayOfWeek(stored, locale) !== FormatUtils.getFirstDayOfWeek('system', locale)
+          ) {
+            mismatches.push(`first day: ${String(stored)} ${language} ${first_weekday}`);
+          }
         }
       }
     }
 
-    expect({ languages: languages.length, countries: pairs.length, mismatches }).toEqual({
-      languages: 684,
-      countries: 676,
-      mismatches: [],
-    });
+    expect({ languages: languages.length, mismatches }).toEqual({ languages: 684, mismatches: [] });
   });
 
-  it('writes a time and judges a full day as the card does', () => {
+  it('writes a time as the card does', () => {
     const mismatches: string[] = [];
     const times = [
       new Date(2026, 0, 14, 0, 5),
@@ -329,26 +318,6 @@ describe("the review's day helpers are the card's own", () => {
         }
       }
     }
-    const at = (day: number, hour: number, minute = 0): { dateTime: string } => ({
-      dateTime: new Date(2026, 0, day, hour, minute).toISOString(),
-    });
-    const spans: Array<[Types.CalendarEventData['start'], Types.CalendarEventData['end']]> = [
-      [{ date: '2026-01-14' }, { date: '2026-01-15' }],
-      [{ date: '2026-01-14' }, { date: '2026-01-16' }],
-      [at(14, 22), at(15, 6)],
-      [at(14, 12), at(15, 12)],
-      [at(14, 12), at(15, 11, 59)],
-      [at(14, 9), at(17, 8)],
-      [at(14, 0), at(15, 0)],
-      [at(14, 0), at(16, 0)],
-      [at(14, 10), at(14, 18)],
-    ];
-    for (const [start, end] of spans) {
-      if (Days.spansFullDays(start, end) !== (FormatUtils.fullDaySpan(start, end) !== null)) {
-        mismatches.push(`span ${JSON.stringify(start)} ${JSON.stringify(end)}`);
-      }
-    }
-
     expect(mismatches).toEqual([]);
   });
 });

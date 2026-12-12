@@ -19,17 +19,17 @@ Try these in order, and stop at the first one that does what you need:
 An unstyled card takes its colors from these theme variables, so changing one in your theme
 recolors every card that has not given that color a value of its own:
 
-| Theme Variable                                         | What It Colors by Default                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--primary-color`                                      | The accent bar and tint of every calendar without a color of its own, and the card's ripple, the wash on an untinted event and a toolbar control's hover, all through `accent_color`; the today tile, the week-number pill and the week separator, through `today_indicator_color`; the toolbar's focus ring |
-| `--primary-text-color`                                 | The title, the dates and week numbers; event titles outside grid view; grid view's weekend tint, at 4%; at 18%, the rule under a header: under grid view's dates, month view's weekday names and, where it is drawn, a column's day header                                                                   |
-| `--secondary-text-color`                               | Outside grid view, an event's time, location, description, progress bar and weather badge; list view's `day_separator_color`; grid view's axis labels                                                                                                                                                        |
-| `--text-primary-color`                                 | Today's number on a month's filled [date tile](/features/layout-appearance#the-date-tile): the wide month's, and a narrow month's while today is the selected day                                                                                                                                            |
-| `--divider-color`                                      | At 75%, grid view's hour lines, day separators and the rule under the all-day band, and month view's rules between its weeks and days                                                                                                                                                                        |
-| `--ha-card-background`, then `--card-background-color` | The card's background, `background_color`; the calendar filter's menu                                                                                                                                                                                                                                        |
-| `--primary-background-color`                           | Behind the calendar filter's menu and the view switcher's selected view, where the card background is see-through, so nothing shows through them                                                                                                                                                             |
-| `--ha-card-border-radius`                              | The rounded corners of an event's box in list and column view, at half the card's radius                                                                                                                                                                                                                     |
-| `--error-color`                                        | The card's error message, and the line naming a calendar that [failed to load](/features/performance#when-a-calendar-fails-to-load)                                                                                                                                                                          |
+| Theme Variable                                         | What It Colors by Default                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--primary-color`                                      | The accent bar and tint of every calendar without a color of its own, and the card's ripple, the wash on an untinted event and a toolbar control's hover, all through `accent_color`; the today tile, the week-number pill and the week separator, through `today_indicator_color`; every focus ring on the card, mixed 40% into the text color, through `accent_color`; the event popover's and the search panel's accent: Save, a chosen weekday, links, focus rings and a button's wash, darkened or lightened only as far as text and rings need to read on the glass |
+| `--primary-text-color`                                 | The title, the dates and week numbers; the rest of every focus ring on the card; a popover's field under the pointer; event titles outside grid view; grid view's weekend tint, at 4%; at 18%, the rule under a header: under grid view's dates, month view's weekday names and, where it is drawn, a column's day header                                                                                                                                                                                                                                                 |
+| `--secondary-text-color`                               | Outside grid view, an event's time, location, description, progress bar and weather badge; list view's `day_separator_color`; grid view's axis labels                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `--text-primary-color`                                 | Today's number on a month's filled [date tile](/features/layout-appearance#the-date-tile): the wide month's, and a narrow month's while today is the selected day                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `--divider-color`                                      | At 75%, grid view's hour lines, day separators and the rule under the all-day band, and month view's rules between its weeks and days                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `--ha-card-background`, then `--card-background-color` | The card's background, `background_color`; the calendar filter's menu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `--primary-background-color`                           | Behind the calendar filter's menu and the view switcher's selected view, where the card background is see-through, so nothing shows through them                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `--ha-card-border-radius`                              | The rounded corners of an event's box in list and column view, at half the card's radius                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `--error-color`                                        | The card's error message, and the line naming a calendar that [failed to load](/features/performance#when-a-calendar-fails-to-load)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Grid view colors an event's text from its calendar instead; see
 [Event Text in Calendar Colors](/features/event-content#event-text-in-calendar-colors).
@@ -109,6 +109,51 @@ card_mod:
     }
 ```
 
+## ☑️ To-do Colors
+
+[To-dos](/features/todos) take their colors from the theme too, so a card with lists matches the
+dashboard without a line of styling. Four custom properties let a theme or card-mod change them:
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+card_mod:
+  style: |
+    ha-card {
+      --calendar-card-todo-overdue: var(--error-color);
+    }
+```
+
+| Custom Property                      | Default                                                   | Affects                                                                    |
+| ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `--calendar-card-todo-overdue`       | Home Assistant's `--warning-color`, mixed toward the text | The overdue word, count and headings, and the sidebar button's dot         |
+| `--calendar-card-todo-completed-ink` | `var(--secondary-text-color)`                             | A completed to-do's title in a row, on a month's line and in grid view     |
+| `--calendar-card-todo-marker`        | a light wash of `--secondary-text-color`                  | The background of an open to-do's pill or marker in grid view              |
+| `--calendar-card-day-line-color`     | `--primary-text-color` at 20%                             | The [day line](/features/todos#the-day-line) through List and Columns days |
+
+- A list's own color, on its circles, dots and heading, is `color` on the list, else one from the
+  card's palette. The card writes it on each to-do, so a theme cannot replace it; set it per list
+  in `todo_lists`.
+- A list's circles hold 3:1 against what they are drawn on in Home Assistant's default light and
+  dark themes: the card, the dashboard under a transparent card, the sidebar's tint, the weekend
+  shading of Grid and Month and Grid's marker wash, each under a row the pointer is on or presses,
+  and a popover's glass. On the glass of a popover or the Day Panel, each circle stands on a small
+  solid backing in the glass's own color over the card, so what shows through the glass does not
+  lower it. To hold it in both themes they draw a list's color mixed toward `--primary-text-color`
+  by as much as the color needs, which darkens it on a light theme and lightens it on a dark one.
+  A color the card cannot read, such as one in `oklch()`, or a translucent one, is used as
+  written, and so is every color in a browser without `color-mix()`.
+- The overdue color is mixed toward the theme's text color, so it stays readable on light and dark
+  themes alike. A color you set is used as written.
+- In a browser without `color-mix()`, the overdue words and list headings fall back to the text
+  color, and the day line to a translucent gray.
+- The day line's default is light on purpose, about 1.5:1 against the light card and 1.7:1 against
+  the dark one: it groups a day without claiming a meaning. The date on top, the gap and the line's
+  break carry the day; the bars and circles carry what each row is.
+
 ## 🕒 Past Event Opacity
 
 [`past_event_opacity`](/features/event-content#past-events-display) dims a finished event's
@@ -121,9 +166,16 @@ dims a finished event reads:
 | `.past-event .event-content`                                                              | an event in List, Columns and Grid, and in a month's day list |
 | `.grid-banner.past-event .grid-banner-title`, `.grid-banner.past-event .grid-banner-time` | Grid's banners and Month's bars                               |
 | `.month-line.past-event > :not(.event-accent-bar)`                                        | Month's lines                                                 |
+| `.month-line.past-event > .month-line-time`                                               | a Month line's time, by its own rule (below)                  |
 
 - Backgrounds and accent bars do not dim, and `.past-event` stays on a finished event even at
   `100`.
+- A Month line's time in the default `time_color` reads
+  `min(1, var(--calendar-card-past-event-opacity) / 0.7)`, so it dims less than its title, and
+  `/ 0.68` on a day the weekend or today shading tints, where the line also carries `.on-tint`.
+  With a `time_color` set, the line carries `.own-time-color` and its time reads
+  `var(--calendar-card-past-event-opacity)` as the title does, so setting the property on a line
+  or its time reaches the time too.
 - `100` turns off the card's own dimming only: colors and badge fills keep their own
   translucency, so it is no contrast guarantee. `0` makes the content transparent without
   hiding the event.
@@ -319,6 +371,7 @@ events, its now line and its tints with classes of their own:
 | `.grid-head`           | the rows above the all-day band: the week numbers and the day headers                                                                                    | `data-pinned` while it stays at the top of a scrolling events area; `data-pinned="alone"` while the band scrolls under it, painted in the card's background    |
 | `.grid-allday-row`     | the all-day band's row: the band, its piece of each tint and day rule, and its two rules                                                                 | `data-pinned` while it stays under the head, painted in the card's background, `background_color` where set                                                    |
 | `.grid-event-overflow` | the `+N` block standing in for events that did not fit                                                                                                   | `.event`, `.grid-event`                                                                                                                                        |
+| `.grid-more`           | a day's "+N more" in the all-day band                                                                                                                    | —                                                                                                                                                              |
 | `.grid-now-line`       | the now line in today's `.grid-day-body`, between events, in `now_color`                                                                                 | —                                                                                                                                                              |
 | `.grid-weekend`        | the weekend tint behind a run of neighboring weekend days, unless [`weekend_background_color`](/features/grid-view#shading-the-weekend) is `transparent` | —                                                                                                                                                              |
 | `.grid-today`          | today's tint behind today's column, once [`today_background_color`](/features/grid-view#shading-today) is set to a color                                 | —                                                                                                                                                              |
@@ -377,7 +430,7 @@ own, in either form:
 | `.month-bar`           | an all-day event, or a timed one drawn across its days, on its days' lines                                                                                                        | grid view's banner classes: `.event`, `.grid-banner`, `.past-event`, `.continues-before`, `.continues-after`                                                                              |
 | `.month-line`          | a timed event's line in its day, with `.month-line-label`, `.month-line-title` and `.month-line-time`                                                                             | `.event`, `.past-event`, `.event-now`                                                                                                                                                     |
 | `.month-more`          | the "+N more" button on a day's last line                                                                                                                                         | —                                                                                                                                                                                         |
-| `.month-narrow-marks`  | a narrow day's capsule, one `.month-narrow-mark` per event                                                                                                                        | —                                                                                                                                                                                         |
+| `.month-narrow-marks`  | a narrow day's capsule, one `.month-narrow-mark` per event and to-do                                                                                                              | —                                                                                                                                                                                         |
 | `.month-day-list`      | the chosen day's list under a narrow month: `.month-day-list-header` naming it in `.month-day-list-date`, then `.month-day-list-rows` holding its rows or `.month-day-list-empty` | its rows are list view's `td.event`, in `table.month-day-table`, as many as fit                                                                                                           |
 | `.month-day-list-more` | the list's "+N more" button, after the rows that fit                                                                                                                              | —                                                                                                                                                                                         |
 
@@ -420,7 +473,7 @@ its element and classes. Select it as `.header-container h1.card-header`;
 | `.toolbar-button-label`    | a view's name on its view switcher segment, while the switcher shows words                                                                                                                                                                                                                                                                                   |
 | `.toolbar-legend`          | the calendar chips, in the middle of the month's row                                                                                                                                                                                                                                                                                                         |
 | `.legend-chip`             | one calendar's chip; `.hidden-calendar` while its events are hidden                                                                                                                                                                                                                                                                                          |
-| `.legend-menu`             | the menu the filter button opens; each calendar in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden                                                                                                                                                                                                                                          |
+| `.legend-menu`             | the menu the filter button opens; each calendar in it is a `.legend-menu-row`, also `.hidden-calendar` while hidden, with its checkbox, `.legend-menu-check`, in the calendar's color                                                                                                                                                                        |
 | `.view-switcher`           | the view switcher's track                                                                                                                                                                                                                                                                                                                                    |
 | `.view-switcher-segment`   | one view in it; `.selected` for the one picked, which a card too narrow for it draws as a list, `.icon-only` while it shows its pictogram rather than its word                                                                                                                                                                                               |
 | `.view-switcher-icon`      | a segment's pictogram                                                                                                                                                                                                                                                                                                                                        |
@@ -430,19 +483,26 @@ A card-mod `background` or `background-color` on `.legend-menu` replaces that, s
 one. To tint the menu and still have the card keep it opaque, set `--ha-card-background` on
 `.legend-menu` instead.
 
-The controls are painted from four custom properties:
+The controls are painted from six custom properties:
 
-| Custom Property                        | Paints                                                         |
-| -------------------------------------- | -------------------------------------------------------------- |
-| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip |
-| `--calendar-card-toolbar-fill-hover`   | a control under the pointer                                    |
-| `--calendar-card-toolbar-fill-pressed` | a control while it is pressed                                  |
-| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                |
+| Custom Property                        | Paints                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--calendar-card-toolbar-fill`         | the buttons, the switcher's track and a hidden calendar's chip                                                     |
+| `--calendar-card-toolbar-fill-hover`   | a button or a hidden calendar's chip under the pointer                                                             |
+| `--calendar-card-toolbar-fill-pressed` | a button or a hidden calendar's chip while it is pressed                                                           |
+| `--calendar-card-toolbar-step-hover`   | a switcher's segment under the pointer, laid over the track, and the button beside a person in the filter's menu   |
+| `--calendar-card-toolbar-step-pressed` | a switcher's segment while it is pressed, laid over the track, and the button beside a person in the filter's menu |
+| `--calendar-card-toolbar-selected`     | the switcher's selected segment                                                                                    |
+
+A segment's step is what the fill adds to a button, so a segment under the pointer draws what a
+button beside it draws. The month's button, a menu's rows and the filter's **Show all** and
+**Hide all** have no fill of their own, and wash under the pointer as an event does, in the card's
+`accent_color`.
 
 Set them on `.card-toolbar`, with `ha-card` in front so the rule outweighs the card's own; a
 theme or a rule on `ha-card` does not reach them. The chips and the menu take them from the row
-they sit in, and each chip and menu row tints itself from `--calendar-card-legend-color`, its
-calendar's accent:
+they sit in, and each chip tints itself, and each menu row fills its checkbox, from
+`--calendar-card-legend-color`, its calendar's accent:
 
 ```yaml
 type: custom:calendar-card-pro
@@ -461,6 +521,38 @@ card_mod:
       color: var(--text-primary-color);
     }
 ```
+
+### To-do Classes
+
+A card with [to-do lists](/features/todos) draws them with classes of its own. Its sidebar and its
+To-dos view are drawn inside the card, so card-mod reaches them as it reaches the events:
+
+| Class                | Element                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `.todo-sidebar`      | the sidebar beside the calendar, holding a `.todo-sb-block` per list or Today heading                                              |
+| `.todo-view`         | the To-dos view, in the calendar's place: its `.todo-rail` of `.todo-tile` destinations and its `.todo-pane`                       |
+| `.todo-board`        | All's cards, one `.todo-board-card` per list                                                                                       |
+| `.todo-row`          | one to-do in the sidebar or the To-dos view: also `.todo-completed` once checked, `.todo-overdue` while overdue                    |
+| `.todo-ring`         | a to-do's circle                                                                                                                   |
+| `.todo-title`        | a to-do's title in a row                                                                                                           |
+| `.todo-list-heading` | a list's name, in its color                                                                                                        |
+| `.todo-counts`       | a list header's counts, in the sidebar and on All's cards: `.todo-badge` for the overdue ones, `.todo-count` for the open ones     |
+| `.todo-sb-more`      | the **+N more** line under a list or Today heading the sidebar cuts short                                                          |
+| `.todo-entry-date`   | today's overdue count on its date in list and column view, a `.todo-entry`                                                         |
+| `.day-line`          | `ha-card` while it draws the [day line](/features/todos#the-day-line), as `::before` and `::after` on each `.event` and to-do row  |
+| `.day-axis`          | the day's panel rows and a narrow month's list while the lists put to-dos on calendar days: bars and circles on one line           |
+| `.day-stems`         | beside `.day-line` where it is drawn only as stems between to-dos: tinted List and Columns, the day's panel, a narrow month's list |
+| `.events-tinted`     | beside `.day-stems`, on `ha-card`, the day's panel rows and a narrow month's list, while the events they draw are tinted           |
+| `.day-heading`       | a List day's date while the day line is drawn, a heading; Columns' is its `.column-date-content`                                   |
+| `.todo-line`         | a to-do's line in month view, with `.todo-completed` and `.todo-overdue` as on a row                                               |
+| `.todo-grid-pill`    | a to-do with a date alone in grid view's all-day band                                                                              |
+| `.todo-grid-marker`  | a to-do with a time in grid view                                                                                                   |
+| `.todos-button`      | the toolbar's sidebar button: `.pressed` while the sidebar is open, `.overdue` while it shows the dot                              |
+| `.todos-entry`       | the view switcher's To-dos segment                                                                                                 |
+
+On a day with to-dos, an event a to-do or **+N more** follows carries `event-run-end`, and one a
+to-do precedes `event-run-start`: a tinted event rounds that end, as the first and last of a day
+do.
 
 ### Custom Title Styling
 

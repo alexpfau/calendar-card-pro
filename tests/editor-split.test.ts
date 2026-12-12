@@ -8,7 +8,9 @@
  * card, an own compact budget, an own allowlist and an unreadable pattern (refused by words,
  * allowed by type); the blocklist merge; the Match Against lock; the two parts in the entry's place,
  * All-Day first, with their labels and colors; one undo step; and the preview the card is shown on
- * the way, which Cancel and Escape take back.
+ * the way, which Cancel and Escape take back. Mounted alone, the editor finds no preview beside it
+ * and sends each preview to Home Assistant; beside the card's preview it draws them on the card
+ * and writes nothing until Split (`editor-preview-host.test.ts`).
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,6 +22,7 @@ import {
   keysOf,
   lastConfig,
   mountEditor,
+  reportsOf,
 } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
@@ -565,6 +568,25 @@ describe('Split This Calendar on an entry’s page', () => {
       'calendar.anna',
     ]);
     expect(root(editor).activeElement?.getAttribute('data-focus')).toBe('split-row');
+  });
+
+  it('ends on the card as it was when its preview and Cancel are both answered late, in order', async () => {
+    const { editor } = await onBensPage();
+    await press(editor, 'split-row');
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await press(editor, 'split-close');
+    const sent = reportsOf(editor).map((config) => structuredClone(config));
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+
+    for (const config of sent) {
+      editor.setConfig(structuredClone(config) as unknown as Types.Config);
+      await editor.updateComplete;
+    }
+
+    expect(
+      (editor as unknown as { _rawConfig: Record<string, unknown> })._rawConfig.entities,
+    ).toEqual([{ entity: 'calendar.ben', accent_color: 'var(--blue-color)' }, 'calendar.anna']);
   });
 
   it('is canceled by any other change, which then writes over the entry as it was', async () => {

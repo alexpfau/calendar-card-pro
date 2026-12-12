@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { computeColumnThresholdPx } from './helpers/view-oracle';
+import { withoutComments } from './helpers/without-comments';
 import { expectTapControl } from './tap-control';
 import * as Config from '../src/config/config';
 import * as Constants from '../src/config/constants';
@@ -26,6 +27,7 @@ import {
   resolveColumnFitIfPicked,
 } from '../src/config/view';
 import { cardStyles } from '../src/rendering/styles';
+import * as Toolbar from '../src/rendering/toolbar';
 import { VIEW_PICTOGRAMS } from '../src/rendering/view-pictograms';
 import {
   VIEW_CHOICE_STORAGE_KEY,
@@ -83,15 +85,222 @@ const WIDE = 1400;
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;
+  setLayoutPreviewSwitching(enabled: boolean): void;
   hass?: unknown;
   isInitialLoad: boolean;
   preview: boolean;
   editMode: boolean;
+  requestUpdate(): void;
+  updateEvents(): Promise<void>;
   readonly effectiveView: Types.EffectiveView;
+  readonly effectiveConfig: Types.Config;
   readonly requestedView: Types.EffectiveView;
   _columnCount: number;
   readonly updateComplete: Promise<boolean>;
 }
+
+describe('layout trial in the paired editor preview', () => {
+  it('uses the dashboard fit at startup and when explicitly picking Starting Layout', async () => {
+    const raw: Partial<Types.Config> = {
+      view: 'column',
+      column: { min_days_to_show: 2 },
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['column', 'grid'] },
+    };
+    const dashboard = await mount(raw);
+    const preview = await mount(raw, { flag: 'preview' });
+    preview.editMode = true;
+    preview.setLayoutPreviewSwitching(true);
+
+    for (const card of [dashboard, preview]) {
+      await measure(card, 306);
+      expect(drawnView(card), 'initial fit').toBe('list');
+      await press(card, 'grid');
+      expect(drawnView(card)).toBe('grid');
+      await press(card, 'column');
+      expect(drawnView(card), 'picked fit').toBe('column');
+    }
+
+    preview.setConfig({ ...configFor(raw), title: 'Calendar' });
+    await preview.updateComplete;
+    expect(drawnView(preview), 'new configuration').toBe('list');
+  });
+
+  it('scrolls a crammed layout tried in the preview, as the dashboard would draw it', async () => {
+    // A List card trying Grid or Columns too narrow for their three days: the preview's own fit
+    // is the one crammed, not the dashboard's List (backlog item 663).
+    for (const [view, block] of [
+      ['grid', 'time_grid'],
+      ['column', 'column'],
+    ] as const) {
+      const card = await mount(
+        {
+          view: 'list',
+          days_to_show: 3,
+          [block]: { min_days_fallback: 'cramp', min_days_to_show: 3, min_day_width: 100 },
+          toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', view] },
+        },
+        { flag: 'preview' },
+      );
+      card.editMode = true;
+      card.setLayoutPreviewSwitching(true);
+      await measure(card, 260);
+      await press(card, view);
+      expect(drawnView(card), view).toBe(view);
+      const haCard = card.shadowRoot!.querySelector('ha-card')!;
+      expect(haCard.classList.contains('days-scroll'), view).toBe(true);
+      card.remove();
+    }
+  });
+
+  it('keeps a temporary choice out of storage and YAML, and resets it with the preview', async () => {
+    const raw = configFor({
+      toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', 'column'] },
+    });
+    const card = await mount(raw, { flag: 'preview' });
+    card.editMode = true;
+    await measure(card, WIDE);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('list'); // Unpaired picker preview, even with both flags.
+
+    card.setLayoutPreviewSwitching(true);
+    await card.updateEvents();
+    callApi.mockClear();
+    const storage = vi.spyOn(Storage.prototype, 'setItem');
+    const removeStorage = vi.spyOn(Storage.prototype, 'removeItem');
+    const configure = vi.spyOn(card, 'setConfig');
+    const emitted = vi.fn();
+    card.addEventListener('config-changed', emitted);
+    card.addEventListener('show-dialog', emitted);
+    await press(card, 'column');
+    expect(drawnView(card)).toBe('column');
+    expect(card.requestedView).toBe('list');
+    const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+    add.click();
+    await press(card, 'list');
+    expect(drawnView(card)).toBe('list');
+    expect(storage).not.toHaveBeenCalled();
+    expect(removeStorage).not.toHaveBeenCalled();
+    expect(configure).not.toHaveBeenCalled();
+    expect(emitted).not.toHaveBeenCalled();
+    expect(handleAction).not.toHaveBeenCalled();
+    expect(callApi).not.toHaveBeenCalled();
+
+    await press(card, 'column');
+    card.setConfig({ ...raw, title: 'Calendar' });
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+
+    await press(card, 'column');
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+  });
+
+  it.each([
+    ['column', NARROW, 'column'],
+    ['column', WIDE, 'column'],
+    ['grid', NARROW, 'grid'],
+    ['grid', WIDE, 'grid'],
+    ['column', 200, 'list'],
+  ] as const)('draws a %s pick at %d px like the dashboard (%s)', async (view, width, drawn) => {
+    const raw: Partial<Types.Config> = {
+      days_to_show: 7,
+      show_empty_days: true,
+      list: { days_to_show: 1 },
+      column: { min_days_to_show: 2 },
+      toolbar: { ...SWITCHER_AND_ADD, view_switcher_layouts: ['list', view] },
+      event_tap_action: { action: 'none' },
+      event_hold_action: { action: 'none' },
+    };
+    const dashboard = await mount(raw);
+    const preview = await mount(raw, { flag: 'preview' });
+    preview.editMode = true;
+    preview.setLayoutPreviewSwitching(true);
+    const markup = (card: CardUnderTest) =>
+      withoutComments(card.shadowRoot!).innerHTML.replace(/>\s+</g, '><');
+    for (const card of [dashboard, preview]) {
+      await card.updateEvents();
+      await measure(card, width);
+      if (segments(card).length) await press(card, view);
+      else await pickFromMenu(card, view);
+      expect(drawnView(card)).toBe(drawn);
+    }
+    expect(dashboard.shadowRoot!.querySelector('.add-event-button')).not.toBeNull();
+    expect(markup(preview)).toBe(markup(dashboard));
+    expect(preview._columnCount).toBe(0); // The temporary fit did not change dashboard state.
+    if (view === 'column' && width === WIDE) {
+      for (const card of [dashboard, preview]) await measure(card, NARROW);
+      expect(drawnView(preview)).toBe('column');
+      expect(markup(preview)).toBe(markup(dashboard));
+    }
+  });
+
+  it.each(['preview', 'editMode'] as const)(
+    'retires pairing when the %s flag clears',
+    async (flag) => {
+      const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+      card.editMode = true;
+      card.setLayoutPreviewSwitching(true);
+      await measure(card, WIDE);
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('column');
+
+      card[flag] = false;
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('list');
+      card[flag] = true;
+      await card.updateComplete;
+      await press(card, 'column');
+      expect(drawnView(card)).toBe('list'); // The flags alone do not grant the capability back.
+
+      card.preview = card.editMode = false;
+      await card.updateComplete;
+      const add = card.shadowRoot!.querySelector<HTMLButtonElement>('.add-event-button')!;
+      expect(add.getAttribute('aria-label')).toBe('Add event');
+      expect(add.hasAttribute('aria-disabled')).toBe(false);
+      const opened = vi.fn();
+      card.addEventListener('show-dialog', opened);
+      add.click();
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the collapsed layout menu open through an ordinary preview redraw', async () => {
+    const card = await mount({ toolbar: SWITCHER_AND_ADD }, { flag: 'preview' });
+    card.editMode = true;
+    card.setLayoutPreviewSwitching(true);
+    await measure(card, 200);
+    const root = card.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('.view-switcher-pill')!.click();
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.requestUpdate();
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).not.toBeNull();
+    card.editMode = false;
+    await card.updateComplete;
+    expect(root.querySelector('dialog.layout-menu[open]')).toBeNull();
+  });
+
+  it('leaves the minimal To-dos switcher inactive', async () => {
+    const card = await mount({}, { flag: 'preview' });
+    card.setConfig({
+      entities: ['calendar.anna'],
+      todo_lists: ['todo.chores'],
+      toolbar: { show: true, view_switcher: false },
+    });
+    card.editMode = true;
+    card.setLayoutPreviewSwitching(true);
+    await measure(card, WIDE);
+    const root = card.shadowRoot!;
+    expect(root.querySelector('.view-switcher[data-minimal]')).not.toBeNull();
+    root.querySelector<HTMLButtonElement>('.view-switcher-segment[data-view="todos"]')!.click();
+    await card.updateComplete;
+    expect(
+      root.querySelector('.view-switcher-segment[data-view="todos"]')?.getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+});
 
 /** Records what the card asks of `ResizeObserver`, and hands back its callback. */
 class RecordingResizeObserver {
@@ -225,6 +434,124 @@ function part(card: CardUnderTest, selector: string): HTMLElement {
   if (!el) throw new Error(`the card draws no ${selector}`);
   return el;
 }
+
+describe('swiping across the view switcher', () => {
+  const point = (
+    target: EventTarget,
+    type: string,
+    clientX: number,
+    clientY = 120,
+    options: PointerEventInit = {},
+  ) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX,
+        clientY,
+        ...options,
+      }),
+    );
+
+  function flick(target: HTMLElement, dx: number, options?: PointerEventInit): void {
+    const x = 150;
+    point(target, 'pointerdown', x, 120, options);
+    point(target, 'pointermove', x + dx / 2, 121, options);
+    point(target, 'pointerup', x + dx, 122, options);
+  }
+
+  it.each(['ltr', 'rtl'])(
+    'steps both ways in offered order in %s, without wrapping',
+    async (dir) => {
+      const raw: Partial<Types.Config> = {
+        toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'grid'] },
+      };
+      const card = await mount(raw);
+      await measure(card, WIDE);
+      switcher(card)!.style.direction = dir;
+      const towardNext = dir === 'ltr' ? -65 : 65;
+      const list = segment(card, 'list');
+      const grid = segment(card, 'grid');
+      flick(list, towardNext);
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid');
+      expect(readViewChoice(configFingerprint(configFor(raw)))).toBe('grid');
+      flick(list, towardNext);
+      list.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+      );
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid'); // No wrap or click on the segment under the finger.
+      flick(grid, -towardNext, { pointerType: 'pen' });
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('list');
+      grid.focus();
+      grid.click();
+      await card.updateComplete;
+      expect(drawnView(card)).toBe('grid');
+      expect(card.shadowRoot!.activeElement).toBe(grid);
+    },
+  );
+
+  it('swipes a collapsed pill without opening its menu, then leaves a tap alone', async () => {
+    const card = await mount({
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'grid'] },
+    });
+    const pill = part(card, '.view-switcher-pill');
+    const menu = card.shadowRoot!.querySelector<HTMLDialogElement>('.layout-menu')!;
+    const click = () =>
+      pill.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1 }),
+      );
+    flick(pill, -65);
+    click();
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('grid');
+    expect(menu.open).toBe(false);
+    flick(pill, 2);
+    click();
+    expect(menu.open).toBe(true);
+  });
+
+  it('can swipe past a picked layout that still draws as List', async () => {
+    const card = await mount({
+      toolbar: { ...SWITCHER_ONLY, view_switcher_layouts: ['list', 'column', 'grid'] },
+    });
+    await measure(card, NARROW);
+    flick(segment(card, 'list'), -65);
+    await card.updateComplete;
+    expect(card.requestedView).toBe('column');
+    expect(drawnView(card)).toBe('list');
+
+    flick(segment(card, 'list'), -65);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('grid');
+  });
+
+  it('ignores mouse drags, screen edges, scrolls, cancel and multiple contacts', async () => {
+    const card = await mount({ toolbar: SWITCHER_ONLY });
+    await measure(card, WIDE);
+    const track = switcher(card)!;
+    flick(track, -70, { pointerType: 'mouse' });
+    flick(track, -47);
+    point(track, 'pointerdown', window.innerWidth - 10);
+    point(track, 'pointerup', window.innerWidth - 80);
+    point(track, 'pointerdown', 150);
+    point(track, 'pointermove', 145, 150);
+    point(track, 'pointerup', 80);
+    point(track, 'pointerdown', 150);
+    point(track, 'pointercancel', 110);
+    point(track, 'pointerup', 80);
+    point(track, 'pointerdown', 150);
+    point(document.body, 'pointerdown', 200, 120, { isPrimary: false, pointerId: 8 });
+    point(track, 'pointerup', 80);
+    await card.updateComplete;
+    expect(drawnView(card)).toBe('list');
+  });
+});
 
 const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -386,7 +713,9 @@ describe('the view switcher', () => {
       const el = target(card);
       // Nothing above the card may take the press for a tap on the card either.
       const clicksOnHost = vi.fn();
+      const pointerDownOnHost = vi.fn();
       card.addEventListener('click', clicksOnHost);
+      card.addEventListener('pointerdown', pointerDownOnHost);
 
       dispatchPointer(el, 'pointerdown');
       dispatchPointer(el, 'pointerup');
@@ -394,11 +723,13 @@ describe('the view switcher', () => {
       await card.updateComplete;
       expect(handleAction).not.toHaveBeenCalled();
       expect(clicksOnHost).not.toHaveBeenCalled();
+      expect(pointerDownOnHost).not.toHaveBeenCalled();
 
       // The control: the same press on the events reaches the card's gesture.
       const content = card.shadowRoot!.querySelector('.content-container')!;
       dispatchPointer(content, 'pointerdown');
       dispatchPointer(content, 'pointerup');
+      expect(pointerDownOnHost).toHaveBeenCalledOnce();
       expect(handleAction).toHaveBeenCalledOnce();
     },
   );
@@ -474,7 +805,9 @@ describe('the view switcher', () => {
 });
 
 describe('narrow cards', () => {
-  it('keeps a view the card is too narrow for pressable, marked while the list stands in', async () => {
+  it('keeps a view the card is too narrow for pressable, and marks the list that stands in', async () => {
+    // The switcher marks what draws, so it never says Columns over a list (backlog item 663);
+    // the pick is still remembered, and drawn once there is room.
     const config = configFor();
     const card = await mount();
     await measure(card, NARROW);
@@ -483,8 +816,8 @@ describe('narrow cards', () => {
     await press(card, 'column');
     expect(drawnView(card)).toBe('list');
     expect(describeSegments(card)).toEqual([
-      { view: 'list', pressed: 'false' },
-      { view: 'column', pressed: 'true' },
+      { view: 'list', pressed: 'true' },
+      { view: 'column', pressed: 'false' },
       { view: 'grid', pressed: 'false' },
       { view: 'month', pressed: 'false' },
     ]);
@@ -503,29 +836,36 @@ describe('narrow cards', () => {
     expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('keeps a remembered view marked while the list stands in for it', async () => {
+  it('marks the list while it stands in for a remembered view, and the view once it is back', async () => {
     const card = await mount();
     await measure(card, WIDE);
     await press(card, 'column');
 
     await measure(card, NARROW);
     expect(drawnView(card)).toBe('list');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
-    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('false');
+    expect(card.requestedView).toBe('column');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await measure(card, WIDE);
     expect(drawnView(card)).toBe('column');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('makes the list the choice when it is pressed over a fallen-back view', async () => {
+  it('makes the list the choice when the list standing in for a pick is pressed', async () => {
+    // List is marked already, but the press still lets the pick go: on a card whose `view` is
+    // List, it is the way back to it (backlog item 663).
     const config = configFor();
     const card = await mount();
     await measure(card, WIDE);
     await press(card, 'column');
     await measure(card, NARROW);
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await press(card, 'list');
     expect(readViewChoice(configFingerprint(config))).toBeUndefined();
+    expect(card.requestedView).toBe('list');
     expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await measure(card, WIDE);
@@ -575,7 +915,8 @@ describe('narrow cards', () => {
     const card = await mount({ view: 'column' });
     await measure(card, inBand);
     expect(drawnView(card)).toBe('list');
-    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('true');
+    expect(segment(card, 'column').getAttribute('aria-pressed')).toBe('false');
+    expect(segment(card, 'list').getAttribute('aria-pressed')).toBe('true');
 
     await press(card, 'column');
     expect(drawnView(card)).toBe('column');
@@ -1294,6 +1635,7 @@ describe('the resolved toolbar the card reads', () => {
       legend: false,
       size: 'normal',
       buttons: [],
+      todos: true,
     });
     // What it switches off: a shown toolbar draws every control but reset and Open Full Size by
     // default, search included (backlog item 182).
@@ -1310,6 +1652,7 @@ describe('the resolved toolbar the card reads', () => {
       legend: 'menu',
       size: 'normal',
       buttons: [],
+      todos: true,
     });
   });
 });
@@ -1342,6 +1685,9 @@ describe("the selected segment's surface", () => {
     value?: string;
   }
 
+  /** What the switcher raises: its selected segment, or the split's layout pill while pressed. */
+  const RAISED = '.view-switcher-segment.selected, .view-switcher-pill[aria-pressed="true"]';
+
   /**
    * Compute the selected segment's colors from a theme, as a browser would: the selected color
    * and the page color on the two stand-ins drawn inside the selected segment, and the segment's
@@ -1353,10 +1699,10 @@ describe("the selected segment's surface", () => {
     const realStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
       const style = realStyle(element, pseudo);
-      if (element.matches('.view-switcher-segment.selected > .view-switcher-page')) {
+      if (element.matches(`:is(${RAISED}) > .view-switcher-page`)) {
         return { ...style, backgroundColor: colors.page } as CSSStyleDeclaration;
       }
-      if (element.matches('.view-switcher-segment.selected > .view-switcher-probe')) {
+      if (element.matches(`:is(${RAISED}) > .view-switcher-probe`)) {
         const value = colors.value ?? colors.image ?? colors.surface;
         return {
           ...style,
@@ -1366,7 +1712,7 @@ describe("the selected segment's surface", () => {
             name === '--calendar-card-surface-value' ? value : style.getPropertyValue(name),
         } as CSSStyleDeclaration;
       }
-      if (!element.matches('.view-switcher-segment.selected')) return style;
+      if (!element.matches(RAISED)) return style;
       return { ...style, color: colors.ink } as CSSStyleDeclaration;
     });
   }
@@ -1474,6 +1820,35 @@ describe("the selected segment's surface", () => {
       ['grid', ''],
       ['month', ''],
     ]);
+  });
+
+  /**
+   * Backlog item 713: the split's layout pill is raised as the selected segment is while a layout
+   * shows, so a see-through theme paints it opaque too, and takes the paint off once To-dos shows.
+   */
+  it('paints the split’s raised layout pill as it paints a selected segment', () => {
+    stubCanvas();
+    themeTheSegment(SEE_THROUGH);
+    const root = document.createElement('div');
+    const probes =
+      '<span class="view-switcher-probe"></span><span class="view-switcher-probe view-switcher-page"></span>';
+    root.innerHTML = `<div class="view-switcher split"><div class="view-switcher-collapsed"><button class="toolbar-button view-switcher-pill" aria-pressed="true">${probes}</button></div><button class="view-switcher-segment todos-entry" aria-pressed="false"></button></div>`;
+    const pill = root.querySelector<HTMLElement>('.view-switcher-pill')!;
+    const todos = root.querySelector<HTMLElement>('.todos-entry')!;
+    const painted = () => {
+      Toolbar.paintSelectedView(root);
+      return [pill, todos].map((el) =>
+        el.style.getPropertyValue('--calendar-card-toolbar-selected-surface'),
+      );
+    };
+    expect(painted()).toEqual(['rgb(97, 94, 92)', '']);
+
+    // To-dos shows: the same pill, no longer pressed, loses its paint to the segment.
+    pill.setAttribute('aria-pressed', 'false');
+    todos.append(...pill.querySelectorAll('.view-switcher-probe'));
+    todos.classList.add('selected');
+    todos.setAttribute('aria-pressed', 'true');
+    expect(painted()).toEqual(['', 'rgb(97, 94, 92)']);
   });
 
   it("leaves an opaque theme's switcher exactly as the stylesheet paints it", async () => {
@@ -1774,7 +2149,7 @@ describe('collapsing on a narrow card', () => {
     expect(card.shadowRoot!.activeElement).toBe(pill(card));
   });
 
-  it('shows the view asked for, not the list a narrow card draws in its place', async () => {
+  it('shows the list a narrow card draws, not the view asked for in its place', async () => {
     const card = await mount(REPORTED);
     await measure(card, 360);
     await openMenu(card);
@@ -1782,8 +2157,9 @@ describe('collapsing on a narrow card', () => {
     await card.updateComplete;
 
     expect(drawnView(card)).toBe('list');
-    expect(pill(card)!.dataset.view).toBe('column');
-    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: Columns');
+    expect(card.requestedView).toBe('column');
+    expect(pill(card)!.dataset.view).toBe('list');
+    expect(pill(card)!.getAttribute('aria-label')).toBe('Layout: List');
   });
 
   it("names the button in the card's language", async () => {

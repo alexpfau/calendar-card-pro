@@ -1,8 +1,8 @@
 /**
- * Where the editor is, and the way back: the overview, a section page, a calendar entry's page,
- * Stored Settings or the notices page, and the trail of at most three places left. Data only;
- * the element saves scroll and focus into the trail as it leaves a place and restores them as it
- * returns there.
+ * Where the editor is, and the way back: the overview, a section page, a calendar entry's page, a
+ * to-do list's page, Stored Settings or the notices page, and the trail of at most three places
+ * left. Data only; the element saves scroll and focus into the trail as it leaves a place and
+ * restores them as it returns there.
  *
  * Back goes up one level, to the place the open one belongs to (`parentOf`), whatever led here:
  * the page header names that place, so where Back goes can be read before it is pressed. A place
@@ -28,6 +28,8 @@ export type Route =
   | { readonly kind: 'page'; readonly page: PageId; readonly scope?: EditorWorkspace }
   | { readonly kind: 'layout'; readonly layout: EditorWorkspace }
   | { readonly kind: 'entry'; readonly key: number; readonly scope?: EditorWorkspace }
+  /** A to-do list's page, by its first entry's key (spec §18.2). */
+  | { readonly kind: 'todo_list'; readonly key: number }
   | { readonly kind: 'audit'; readonly group?: string }
   | { readonly kind: 'notices' };
 
@@ -77,6 +79,8 @@ export function routeKey(route: Route): string {
       return `layout:${route.layout}`;
     case 'entry':
       return route.scope === undefined ? `entry:${route.key}` : `entry:${route.key}@${route.scope}`;
+    case 'todo_list':
+      return `todo_list:${route.key}`;
     case 'audit':
       return route.group === undefined ? 'audit' : `audit:${route.group}`;
     default:
@@ -111,7 +115,8 @@ export function sameRoute(a: Route, b: Route): boolean {
 /**
  * The place a place belongs to, and the row there that opens it: a layout's topic belongs to the
  * layout's page; a layout's page, a Whole Card page, a calendar's page, Stored Settings and the
- * notices page belong to the overview. A page route carries a `scope` only as a layout's topic.
+ * notices page belong to the overview, and so does a to-do list's page. A page route carries a
+ * `scope` only as a layout's topic.
  *
  * @param route - A place
  * @returns The place above it and the `data-focus` key of the row that opens it there, or
@@ -131,6 +136,8 @@ export function parentOf(
         : { route: { kind: 'layout', layout: route.scope }, focusKey: `nav:${route.page}` };
     case 'entry':
       return { route: OVERVIEW.route, focusKey: `row:${route.key}` };
+    case 'todo_list':
+      return { route: OVERVIEW.route, focusKey: `todo-row:${route.key}` };
     case 'audit':
       return { route: OVERVIEW.route, focusKey: 'more:audit' };
     case 'notices':

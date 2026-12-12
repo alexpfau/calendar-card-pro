@@ -5,7 +5,7 @@ import { cardStyles } from '../src/rendering/styles';
 
 /**
  * The build strips comments out of `css` tagged templates, because their contents are a
- * string literal that no minifier touches — roughly 62 KB raw off the eagerly-loaded card,
+ * string literal that no minifier touches — roughly 290 KB raw off the eagerly-loaded card,
  * which is around two-thirds of the stylesheet.
  *
  * 🚨 **Those figures are deliberately approximate. Do not replace them with an exact byte
@@ -279,16 +279,40 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(300_000);
-    // The lanes' ledger moved the ceiling last, from 290,000 to 300,000 (backlog item 619): the
-    // notes on the band, the lines and the rail each standing in the middle of its gap so an event
-    // keeps 8px from it, on the quiet rule between days left unset beside lanes, on a date's ground
-    // reaching past what stands between two dates while the lanes scroll, and on the lines starting
-    // under the band's rule rather than on it. feature/v6.2 read 290,125 at 7be8ba341 before it,
-    // already past its own ceiling; with the ledger the reading went to 296,583, taken with
+    expect(saved).toBeLessThan(315_000);
+    // The notes on Columns' laned band staying whole at the top of a scrolling area move it to
+    // 315,000 (backlog item 729): its ground and gray, its rungs, and the week numbers, the headers
+    // and a header's rule sticking where they stand. The reading went to 313,164, taken with
     // stripComments after the last comment was written.
+    // The notes on crammed days scrolling sideways in the events area move it to 313,000 (backlog
+    // item 663): their stacking, the lanes' sticky names and corner, and the grid's sticky axis.
+    // The reading went to 311,166 on feature/v7.0 at a0ef01ed, taken with stripComments after the
+    // last comment was written.
+    // The contrast notes of backlog item 596, on Month's dimmed dates and times, move it to
+    // 310,000: merged onto feature/v7.0 at 165a20b4 the reading was 308,140.
+    // Grid's time-font separation and Columns' phrase-fitting notes move the ceiling to 308,000.
+    // The lanes' ledger moved it before that, from 296,000 to 306,000 (backlog item 619):
+    // feature/v6.2's notes on the band, the lines and the rail each standing in the middle of its
+    // gap, on the quiet rule between days, on a date's ground reaching past what stands between two
+    // dates while the lanes scroll, and on the lines starting under the band's rule, merged onto
+    // feature/v7.0, and the carry's own: the band taking the docked sidebar's corners, and a lane
+    // starting later by what a to-do's ring reaches past an accent bar. feature/v7.0 read 295,731 at
+    // a13f5cc6 before it; with both the reading went to 302,757, taken with stripComments after the
+    // last comment was written.
     //
-    // Three render fixes moved the ceiling before that, from 286,000 to 290,000 (backlog items 436, 443
+    // Both lines meeting moved the ceiling before that, from 292,000 to 296,000: feature/v6.2's render
+    // fixes merged onto feature/v7.0's hovers, each paragraph below written for one side. The
+    // reading went to 292,992 with feature/v6.2 at e15db261 merged onto feature/v7.0 at f822f137,
+    // taken with stripComments after the last comment was written.
+    //
+    // Hovers harmonized moved the ceiling before that, from 286,000 to 292,000 (backlog item 558): the
+    // notes on why every control answers with one step of the accent over what it rests on, why a
+    // switcher's segment takes that step over its track rather than the fill, which drew the gray
+    // twice, why the month's button and a menu's rows wash, and how the toolbar's fills compose
+    // with the wash they now share. The reading went to 286,489 with it merged onto
+    // feature/v7.0 at de03375f, taken with stripComments after the last comment was written.
+    //
+    // Three render fixes moved it on feature/v6.2, from 286,000 to 290,000 (backlog items 436, 443
     // and 447): the notes on an unlabeled title's 2px giving way to a time row as a labeled one's
     // does, on a scrolling title taking a line of its own below text labels that leave it no
     // room, and on a filled pill's fallback ink being the page's color because the card's can be

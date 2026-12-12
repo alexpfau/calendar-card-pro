@@ -25,6 +25,8 @@
  * Free of Lit and the DOM, like every editor module but the element and its styles.
  */
 
+import { simpleAgenda, todayTomorrowGrid } from '../../config/starter-recipes';
+
 /** A story's id, which is also the stem of its editor strings: `quick_setup.story.<id>`. */
 export type StoryId =
   | 'simple_agenda'
@@ -70,12 +72,7 @@ function story(
 /** The seven starting points, in the order Quick Setup offers them. */
 export const STORIES: ReadonlyArray<Story> = [
   // Not an Example Story: the card Usage starts everyone with, for a plain list of the next days.
-  story('simple_agenda', '/guide/usage#your-first-card', [], {
-    days_to_show: 3,
-    show_location: false,
-    show_month: false,
-    tap_action: { action: 'overlay' },
-  }),
+  story('simple_agenda', '/guide/usage#your-first-card', [], simpleAgenda()),
   story(
     'family_hub',
     '/guide/family-calendar',
@@ -182,11 +179,7 @@ export const STORIES: ReadonlyArray<Story> = [
       // List, which the card opened full size can switch to, with the same forecast.
       list: { weather: { position: 'both', event: { show_conditions: false } } },
       time_grid: {
-        start_time: '07:00',
-        end_time: '21:00',
-        hour_height: '56px',
-        slot_minutes: 30,
-        event_font_size: '13px',
+        ...todayTomorrowGrid(),
         weather: { position: 'both', event: { show_conditions: false } },
       },
     },

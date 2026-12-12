@@ -598,6 +598,18 @@ describe('the keyboard on a month', () => {
     );
   });
 
+  it.each([
+    ['Tuesday, November 3', 'PageDown'],
+    ['Thursday, November 26', 'PageUp'],
+  ])('leaves focus on %s for %s with date navigation off', async (day, key) => {
+    const card = await mount({ toolbar: { show: true, navigation: false } });
+    await focusOn(card, day);
+    const active = deepActive();
+    const event = await press(card, key);
+    expect(deepActive()).toBe(active);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   /**
    * A key leaves the focus it moves to the update after it, which Lit runs even once the card is
    * removed. Where focus has meanwhile moved onto a node removed during the move, happy-dom's own
@@ -910,6 +922,70 @@ describe('a search pick on a month', () => {
     vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
     await settle(card);
     expect(ringed(panel!.shadowRoot!)).toEqual([]);
+  });
+
+  it('opens a Grid day’s panel and rings the row there where its band’s "+N more" hides it', async () => {
+    // Four all-day events on Thursday the 19th: the band's three rows draw two and "+2 more".
+    EVENTS = [
+      ...BASE_EVENTS,
+      ...['Bins', 'Library', 'Parcel', 'Recital'].map((summary) =>
+        allDay(ANNA, summary, '2026-11-19', '2026-11-20'),
+      ),
+    ];
+    const card = await mount({ view: 'grid', days_to_show: 7 });
+    const more = root(card).querySelector<HTMLElement>('.grid-more');
+    expect(text(more)).toBe('+2 more');
+    await pick(card, 'Recital');
+
+    expect(ringed(root(card))).toEqual([]);
+    expect(
+      dialogs.map(({ dialogTag, dialogParams }) => [
+        dialogTag,
+        (dialogParams as DayPanelParams).title,
+      ]),
+    ).toEqual([[DAY_PANEL_TAG, 'Thursday, November 19, 2026']]);
+    expect(ringed(panel!.shadowRoot!)).toEqual([expect.stringContaining('Recital')]);
+    expect(deepActive()?.closest('.search-ring')).not.toBeNull();
+
+    // Control: one the band draws is rung where it is, and opens nothing.
+    dialogs = [];
+    vi.advanceTimersByTime(Constants.TIMING.SEARCH_RING);
+    panel!.closeDialog();
+    await settle(card);
+    await pick(card, 'Bins');
+    expect(ringed(root(card))).toEqual([expect.stringContaining('Bins')]);
+    expect(dialogs).toEqual([]);
+  });
+
+  it('hands a timed banner the band leaves out to its day’s panel, as an all-day one', async () => {
+    // Timed events of two days are drawn as banners (`multiday_banners`), and the band's rows keep
+    // the last for "+N more": its events are counted there, whether they are all-day or not.
+    EVENTS = [
+      ...BASE_EVENTS,
+      ...['Away 1', 'Away 2', 'Away 3', 'Away 4'].map((summary) =>
+        timed(ANNA, summary, '2026-11-19', '09:00', '09:00', '2026-11-21'),
+      ),
+    ];
+    const card = await mount({
+      view: 'grid',
+      days_to_show: 7,
+      time_grid: { allday_band_max_rows: 2 },
+    });
+    const drawn = [...root(card).querySelectorAll('.grid-banner')].map((banner) => text(banner));
+    const hidden = ['Away 1', 'Away 2', 'Away 3', 'Away 4'].find(
+      (name) => !drawn.some((shown) => shown.includes(name)),
+    );
+    expect(hidden).toBeDefined();
+    await pick(card, hidden!);
+
+    expect(ringed(root(card))).toEqual([]);
+    expect(
+      dialogs.map(({ dialogTag, dialogParams }) => [
+        dialogTag,
+        (dialogParams as DayPanelParams).title,
+      ]),
+    ).toEqual([[DAY_PANEL_TAG, 'Thursday, November 19, 2026']]);
+    expect(ringed(panel!.shadowRoot!)).toEqual([expect.stringContaining(hidden!)]);
   });
 
   it('waits for the search panel to have gone before it opens the day’s', async () => {
@@ -1293,7 +1369,7 @@ describe('a day’s cell under what is drawn on it', () => {
     ).toEqual([]);
     const ring = rules.find(({ selectors }) => selectors.includes('.month-day:focus-visible'));
     expect(ring?.body.replace(/\s+/g, ' ').trim()).toBe(
-      'outline: 2px solid var(--calendar-card-line-color-vertical); outline-offset: -2px;',
+      'outline: 2px solid var(--calendar-card-focus-ring-color); outline-offset: -2px;',
     );
   });
 });

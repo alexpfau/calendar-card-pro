@@ -165,6 +165,52 @@ describe('Layouts and the preview', () => {
     ).toEqual(['nav:which_events', 'nav:day_header', 'nav:events', 'nav:size_spacing']);
   });
 
+  it('previews the layout To-dos returns to on its page, and says the card opens in To-dos', async () => {
+    const editor = await mountEditor({
+      ...THREE,
+      view: 'todos',
+      todo_lists: ['todo.chores'],
+      entities: [{ entity: 'calendar.anna', accent_color: '#F06292' }],
+      list: { show_past_events: true },
+      toolbar: { show: true, view_switcher_layouts: ['list', 'grid', 'todos'] },
+    });
+    const open = async (prefix: string) => {
+      $(editor, `[data-focus^="${prefix}"]`)!.click();
+      await editor.updateComplete;
+    };
+    // Places that name no layout show the card as it opens, in To-dos: the overview, a calendar's
+    // page and a list's, though each is built in the layout To-dos returns to.
+    expect([previewed(editor), line(editor)]).toEqual([undefined, undefined]);
+    for (const row of ['row:', 'todo-row:']) {
+      await open(row);
+      expect([previewed(editor), line(editor)], row).toEqual([undefined, undefined]);
+      await press(editor, 'back-top');
+    }
+    // The card opens in To-dos, so List's page draws List, though To-dos returns to it.
+    await press(editor, 'layout:list');
+    expect([previewed(editor), line(editor)]).toEqual([
+      'list',
+      'Preview shows List · The card opens in To-dos',
+    ]);
+    await press(editor, 'back-top');
+    await press(editor, 'layout:grid');
+    expect([previewed(editor), line(editor)]).toEqual([
+      'grid',
+      'Preview shows Grid · The card opens in To-dos',
+    ]);
+    // On Stored Settings, a List line changed in place previews List; a calendar's does not.
+    await press(editor, 'back-top');
+    await press(editor, 'more:audit');
+    const change = async (path: string) => {
+      await press(editor, `more:audit:${path}`);
+      await press(editor, `strip:audit:${path}:change`);
+    };
+    await change('list.show_past_events');
+    expect(previewed(editor)).toBe('list');
+    await change('entities[0].accent_color');
+    expect(previewed(editor)).toBeUndefined();
+  });
+
   it('names a topic’s layout, jumps to the same topic in another, and walks on', async () => {
     const editor = await mountEditor(THREE);
     await press(editor, 'layout:grid');
@@ -671,6 +717,15 @@ describe('Quick Setup banner', () => {
       isFreshCard({ type: 'custom:calendar-card-pro', entities: ['calendar.a', 'calendar.b'] }),
     ).toBe(false);
     expect(isFreshCard({ type: 'custom:calendar-card-pro', show_past_events: false })).toBe(false);
+  });
+
+  it('does not show on a card with to-do lists or to-do settings, a to-do-only card included', () => {
+    const fresh = { type: 'custom:calendar-card-pro', entities: ['calendar.anna'] };
+    expect(isFreshCard({ type: 'custom:calendar-card-pro', todo_lists: ['todo.chores'] })).toBe(
+      false,
+    );
+    expect(isFreshCard({ ...fresh, todo_lists: ['todo.chores'] })).toBe(false);
+    expect(isFreshCard({ ...fresh, todos: { sidebar: 'open' } })).toBe(false);
   });
 
   it('does not take a day count other than the card picker’s for the stub', () => {

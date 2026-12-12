@@ -1,0 +1,2800 @@
+## no toolbar block · list absent · view undefined
+raw {}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip "«undefined»"
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list absent · view list
+raw {"view":"list"}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip "«undefined»"
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list absent · view month
+raw {"view":"month"}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip "«undefined»"
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list absent · view todos
+raw {"view":"todos"}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip "«undefined»"
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list null · view undefined
+raw {"toolbar":{"view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":null}
+strip, nothing authored {"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list null · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":null}
+strip, nothing authored {"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list null · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":null}
+strip, nothing authored {"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list null · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":null}
+strip, nothing authored {"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list a scalar · view undefined
+raw {"toolbar":{"view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":"list"}
+strip, nothing authored {"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list a scalar · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":"list"}
+strip, nothing authored {"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list a scalar · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":"list"}
+strip, nothing authored {"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list a scalar · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":"list"}
+strip, nothing authored {"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list empty · view undefined
+raw {"toolbar":{"view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":[]}
+strip, nothing authored {"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list empty · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":[]}
+strip, nothing authored {"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list empty · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":[]}
+strip, nothing authored {"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","month"]
+press column ["column","month"]
+press grid ["grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list empty · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":[],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":[]}
+strip, nothing authored {"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list the default, written · view undefined
+raw {"toolbar":{"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list the default, written · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list the default, written · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list the default, written · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored "«undefined»"
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list unsorted · view undefined
+raw {"toolbar":{"view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list unsorted · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list unsorted · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list unsorted · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list one layout · view undefined
+raw {"toolbar":{"view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["grid"]}
+strip, nothing authored {"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list one layout · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["grid"]}
+strip, nothing authored {"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list one layout · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["grid"]}
+strip, nothing authored {"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","grid","month"]
+press column ["column","grid","month"]
+press grid "«undefined»"
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list one layout · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["grid"]}
+strip, nothing authored {"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list an invalid member · view undefined
+raw {"toolbar":{"view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list an invalid member · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list an invalid member · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list an invalid member · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos · view undefined
+raw {"toolbar":{"view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos first · view undefined
+raw {"toolbar":{"view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos first · view list
+raw {"view":"list","toolbar":{"view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos first · view month
+raw {"view":"month","toolbar":{"view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## no toolbar block · list naming todos first · view todos
+raw {"view":"todos","toolbar":{"view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list absent · view undefined
+raw {"toolbar":{"show":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list absent · view list
+raw {"view":"list","toolbar":{"show":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list absent · view month
+raw {"view":"month","toolbar":{"show":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list absent · view todos
+raw {"view":"todos","toolbar":{"show":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list null · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list null · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list null · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list null · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list a scalar · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list a scalar · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list a scalar · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list a scalar · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list empty · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list empty · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list empty · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","month"]
+press column ["column","month"]
+press grid ["grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list empty · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":[],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list the default, written · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list the default, written · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list the default, written · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list the default, written · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list unsorted · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list unsorted · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list unsorted · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list unsorted · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list one layout · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown · list one layout · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown · list one layout · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","grid","month"]
+press column ["column","grid","month"]
+press grid "«undefined»"
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["grid","month"]
+start month keeps "«undefined»"
+## shown · list one layout · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown · list an invalid member · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list an invalid member · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list an invalid member · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps ["list","month"]
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list an invalid member · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps ["list","month"]
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos first · view undefined
+raw {"toolbar":{"show":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos first · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos first · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown · list naming todos first · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list absent · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list absent · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list absent · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list absent · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list null · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list null · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list null · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list null · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":null}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":null,"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list a scalar · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list a scalar · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list a scalar · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list a scalar · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":"list"}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":"list","reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list empty · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list empty · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list empty · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","month"]
+press column ["column","month"]
+press grid ["grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list empty · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":[]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":[],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":[],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list the default, written · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list the default, written · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list the default, written · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list the default, written · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","column","grid","month"],"reset":true,"legend":"chips"}
+strip, nothing authored {"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list unsorted · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list unsorted · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list unsorted · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list unsorted · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list one layout · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list one layout · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list one layout · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","grid","month"]
+press column ["column","grid","month"]
+press grid "«undefined»"
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list one layout · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["grid"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["grid"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list an invalid member · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list an invalid member · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list an invalid member · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list an invalid member · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","agenda"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","agenda"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["list","todos"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["list","todos"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos first · view undefined
+raw {"toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos first · view list
+raw {"view":"list","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos first · view month
+raw {"view":"month","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## hidden, controls chosen · list naming todos first · view todos
+raw {"view":"todos","toolbar":{"show":false,"reset":true,"legend":"chips","view_switcher_layouts":["todos","month","list"]}}
+form {"show":false,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":true,"refresh":true,"search":true,"overlay":false,"legend":"chips","size":"normal","buttons":[]}
+strip {"show":false,"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+strip, nothing authored {"view_switcher_layouts":["todos","month","list"],"reset":true,"legend":"chips"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list absent · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list absent · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list absent · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list absent · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list null · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list null · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list null · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list null · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":null}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list a scalar · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list a scalar · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list a scalar · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list a scalar · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":"list"}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list empty · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list empty · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list empty · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","month"]
+press column ["column","month"]
+press grid ["grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list empty · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":[],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":[]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list the default, written · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list the default, written · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list the default, written · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list the default, written · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","column","grid","month"]}
+strip, nothing authored {"show":true,"view_switcher":false}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list unsorted · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list unsorted · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list unsorted · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list unsorted · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list one layout · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list one layout · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list one layout · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","grid","month"]
+press column ["column","grid","month"]
+press grid "«undefined»"
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list one layout · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["grid"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list an invalid member · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list an invalid member · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list an invalid member · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list an invalid member · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","agenda"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["list","todos"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos first · view undefined
+raw {"toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos first · view list
+raw {"view":"list","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos first · view month
+raw {"view":"month","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, switcher off · list naming todos first · view todos
+raw {"view":"todos","toolbar":{"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":false,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+strip, nothing authored {"show":true,"view_switcher":false,"view_switcher_layouts":["todos","month","list"]}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list absent · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list absent · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list absent · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list absent · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list null · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":null,"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":null,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list null · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":null,"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":null,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list null · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":null,"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":null,"todos":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list null · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":null}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":null,"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":null,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list a scalar · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":"list","todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list","todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list a scalar · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":"list","todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list","todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list a scalar · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":"list","todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list","todos":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list a scalar · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":"list"}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":"list","todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":"list","todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list empty · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":[],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":[],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list empty · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":[],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":[],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list empty · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":[],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":[],"todos":true}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","month"]
+press column ["column","month"]
+press grid ["grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list empty · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":[]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":[],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":[],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":[],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list the default, written · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list the default, written · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list the default, written · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["column","grid","month"]
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list the default, written · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","column","grid","month"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","column","grid","month"],"todos":true}
+strip, nothing authored {"show":true,"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":true},{"view":"grid","pressed":true},{"view":"month","pressed":true}]
+press list "«undefined»"
+press column ["list","grid","month"]
+press grid ["list","column","month"]
+press month ["list","column","grid"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list unsorted · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list unsorted · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list unsorted · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list unsorted · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list one layout · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["grid"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown, defaults written · list one layout · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["grid"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown, defaults written · list one layout · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["grid"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"],"todos":true}
+chips [{"view":"list","pressed":false},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":true,"kept":"starting"}]
+press list ["list","grid","month"]
+press column ["column","grid","month"]
+press grid "«undefined»"
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["grid","month"]
+start month keeps "«undefined»"
+## shown, defaults written · list one layout · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["grid"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["grid"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["grid"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["grid"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":true,"kept":"second"},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column","grid"]
+press grid "«undefined»"
+press month ["list","grid","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps ["list","grid"]
+start month keeps "«undefined»"
+## shown, defaults written · list an invalid member · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list an invalid member · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list an invalid member · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps ["list","month"]
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list an invalid member · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","agenda"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","agenda"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","todos"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","todos"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","todos"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps ["list","month"]
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["list","todos"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["list","todos"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["list","todos"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":false}]
+press list "«undefined»"
+press column ["list","column"]
+press grid ["list","grid"]
+press month ["list","month"]
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos first · view undefined
+raw {"toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos first · view list
+raw {"view":"list","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos first · view month
+raw {"view":"month","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"second"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"starting"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"
+## shown, defaults written · list naming todos first · view todos
+raw {"view":"todos","toolbar":{"show":true,"navigation":true,"view_switcher":true,"todos":true,"view_switcher_layouts":["todos","month","list"]}}
+form {"show":true,"navigation":true,"add_event":true,"view_switcher":true,"view_switcher_layouts":["list","month"],"reset":false,"refresh":true,"search":true,"overlay":false,"legend":"menu","size":"normal","buttons":[]}
+strip {"show":true,"navigation":true,"view_switcher":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+strip, nothing authored {"show":true,"view_switcher_layouts":["todos","month","list"],"todos":true}
+chips [{"view":"list","pressed":true,"kept":"starting"},{"view":"column","pressed":false},{"view":"grid","pressed":false},{"view":"month","pressed":true,"kept":"second"}]
+press list "«undefined»"
+press column ["list","column","month"]
+press grid ["list","grid","month"]
+press month "«undefined»"
+start list keeps "«undefined»"
+start column keeps "«undefined»"
+start grid keeps "«undefined»"
+start month keeps "«undefined»"

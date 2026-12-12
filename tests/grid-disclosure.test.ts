@@ -8,6 +8,7 @@ import {
   resolveLineHeightPx,
 } from '../src/calendar-card-pro';
 import { cardStyles } from '../src/rendering/styles';
+import * as GridTitleFit from '../src/utils/grid-title-fit';
 
 describe('grid disclosure safety', () => {
   it('tolerates a one-pixel rounding difference but detects a clipped detail row', () => {
@@ -443,7 +444,7 @@ describe('grid disclosure line fitting', () => {
       <div class="grid-event">
         <div class="grid-event-disclosure">
           <div class="event-content">
-            <div class="summary"><span class="event-title">Autumn programme workshop</span></div>
+            <div class="summary"><span class="event-title">Autumn program workshop</span></div>
             ${options.rows
               .map(
                 (row) =>
@@ -1611,7 +1612,7 @@ describe('grid disclosure title gap', () => {
     { labeled = true, weather = false, title = TITLE, margin = false } = {},
   ) {
     const card = document.createElement('calendar-card-pro-dev') as unknown as HTMLElement & {
-      _applyGridDisclosureSafety(): void;
+      _applyGridDisclosureSafety(blocks?: Iterable<HTMLElement>): void;
     };
     const root = card.attachShadow({ mode: 'open' });
     Object.defineProperty(card, 'renderRoot', { value: root });
@@ -1767,6 +1768,24 @@ describe('grid disclosure title gap', () => {
       return value;
     };
     expect(shift(true)).toBe(shift(false));
+  });
+
+  it('reads every title before marking any title alone', () => {
+    const first = block(20, { margin: true });
+    const second = block(20, { margin: true });
+    const grids = [first.grid, second.grid];
+    const marked: number[] = [];
+    const fits = GridTitleFit.normalGridTitleFits;
+    vi.spyOn(GridTitleFit, 'normalGridTitleFits').mockImplementation((target) => {
+      marked.push(grids.filter((grid) => grid.hasAttribute('data-grid-title-alone')).length);
+      return fits(target);
+    });
+
+    first.card._applyGridDisclosureSafety(grids);
+
+    expect(marked).toEqual([0, 0]);
+    expect(grids.map((grid) => grid.dataset.gridTitleAlone)).toEqual(['', '']);
+    expect(grids.map((grid) => grid.dataset.gridTitleFit)).toEqual(['centered', 'centered']);
   });
 
   it('keeps the gap where a row is left below the title, and clears it on the next pass', () => {

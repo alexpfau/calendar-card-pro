@@ -1508,7 +1508,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>⁨2:00&nbsp;PM⁩ - ⁨3:00&nbsp;PM⁩</span><span class="time-countdown">in 4 hours</span></span>
+<span class="time-text"><span>⁨2:00&nbsp;PM⁩ - ⁨3:00&nbsp;PM⁩</span><span class="time-countdown"><span class="time-countdown-words">in 4 hours</span></span></span>
 </div>
 </div>
 </div>
@@ -1529,7 +1529,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>⁨4:00&nbsp;PM⁩ - ⁨5:00&nbsp;PM⁩</span><span class="time-countdown">in 6 hours</span></span>
+<span class="time-text"><span>⁨4:00&nbsp;PM⁩ - ⁨5:00&nbsp;PM⁩</span><span class="time-countdown"><span class="time-countdown-words">in 6 hours</span></span></span>
 </div>
 </div>
 <div class="location">
@@ -1571,7 +1571,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>All day</span><span class="time-countdown">tomorrow</span></span>
+<span class="time-text"><span>All day</span><span class="time-countdown"><span class="time-countdown-words">tomorrow</span></span></span>
 </div>
 </div>
 </div>
@@ -1609,7 +1609,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>All day</span><span class="time-countdown">in 2 days</span></span>
+<span class="time-text"><span>All day</span><span class="time-countdown"><span class="time-countdown-words">in 2 days</span></span></span>
 </div>
 </div>
 </div>
@@ -1630,7 +1630,7 @@ exports[`column view DOM > renders the optional content rows 1`] = `
 <div class="time">
 <div class="time-actual">
 <ha-icon icon="mdi:clock-outline"></ha-icon>
-<span class="time-text"><span>⁨10:00&nbsp;AM⁩ - ⁨10:30&nbsp;AM⁩</span><span class="time-countdown">in 2 days</span></span>
+<span class="time-text"><span>⁨10:00&nbsp;AM⁩ - ⁨10:30&nbsp;AM⁩</span><span class="time-countdown"><span class="time-countdown-words">in 2 days</span></span></span>
 </div>
 </div>
 </div>

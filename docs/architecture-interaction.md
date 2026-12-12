@@ -5,9 +5,9 @@ title: Interaction & Event Writes
 # Interaction & Event Writes
 
 This page is for contributors changing what a press does, the actions the card runs, the event
-popover, calendar writes or search. The short form of the gesture rules is on the overview
-([Gesture Model](/architecture#gesture-model)); this page holds the detail. For the map of the
-whole card, start at the [architecture overview](/architecture).
+popover, calendar writes, search, or how to-do lists are checked off and written. The short form of
+the gesture rules is on the overview ([Gesture Model](/architecture#gesture-model)); this page holds
+the detail. For the map of the whole card, start at the [architecture overview](/architecture).
 
 ## 👆 Gesture Model in Detail
 
@@ -52,19 +52,25 @@ The recognizer lives in the card's pointer handlers (`_handlePointerDown`, `_han
   the rows pages there where the card pages, and focus follows once the page is drawn
   (`_syncMonthFocus`). Enter or Space opens a wide day's panel, or selects a narrow day. A wide
   day's bars, lines and "+N more" are out of the Tab order and owned by its cell (`aria-owns`),
-  since the panel lists them. Keys with a modifier, and keys off the cells, are Home Assistant's.
+  since the panel lists them. Enter and Space open details or the Overdue peek when a wide
+  Month to-do control already has focus. Alt, Ctrl, and Meta combinations are left to Home
+  Assistant, as they are on the cells.
 
 ### Movement & Drags
 
 - **Pans.** Vertical pans are the browser's. Sideways pans are the card's while it swipes,
   declared by `touch-action: pan-y pinch-zoom` on the card and again on its body and everything in
-  it, since a scroll container does not honor a restriction it only inherits. A crammed grid
-  scrolls sideways itself. The swipe's motion runs through the Web Animations API, so the grid's
-  structure observers see nothing.
+  it, since a scroll container does not honor a restriction it only inherits. List lanes and
+  crammed Columns or Grid that scroll sideways keep native touch behavior. The pager can take the first
+  clear outward move of a new contact only when all horizontal scroll owners below the card
+  were already at that edge and are still there (`scroll-edge.ts`, `_touchMove`). A scroll
+  container whose days fit counts as resting at both edges. A contact that starts away from an
+  edge, or while it is bouncing past one, cannot page. The swipe's motion runs through the Web
+  Animations API, so the grid's structure observers see nothing.
 - **Drawing.** With `day_tap_action: add-event`, a hold on an empty grid slot, or a mouse dragged
   there, draws a new event (`_startDraft`), and the popover opens on it at release; Escape, a second
   contact or a render showing other days (`_draftStillShown`) throws it away. Only such a card binds
-  a non-passive `touchmove` (`_draftTouchMove`), which refuses the scroll while a finger draws.
+  a non-passive `touchmove` (`_touchMove`) for drawing, which refuses the scroll while a finger draws.
 - **Moving.** Where the popover could change an event (`_movesEvents`, `_moveFrom`), a timed grid
   block on one day moves by mouse drag at once, or by finger after the hold. A single event is
   written on release (`_writeMove`); a repeating one opens the popover to ask which occurrences
@@ -161,8 +167,18 @@ and borrows nothing from its frontend beyond the public dialog contract.
   makes the panel `inert` and refuses every close.
 - **Text.** Fields show the card's display text until edited, then the stored text, which is what a
   save writes.
-- **Placement.** Beside a pressed event's visible box (`eventBox`), at a pressed day's point, below
-  the add button, or as a sheet on a narrow viewport.
+- **Placement.** Beside a pressed event's or to-do's row (`detailsBox`), at a pressed day's point,
+  below the add button, or as a sheet on a narrow viewport. A row is the whole row, its accent bar
+  or check ring included, except in List, whose rows run the card's width: there an untinted row
+  ends where its words do (`eventBox`), and a to-do follows the layout's events. A to-do's row is
+  `.todo-row`, which reaches past its cell on a calendar day. Both boxes are cut to what its
+  scrolling list and the viewport leave in sight (`inSight`), stopping at the first element fixed
+  in place; the card's events area is cut below its pinned rows (`--calendar-card-pinned-head-height`),
+  except for a row inside them. Where none of a row is in sight there is no anchor, and the panel
+  opens centered. A side is taken only where the whole panel is on screen there (`placeBeside`).
+  Where no side of a row has room, the panel opens beside its visible words, measured
+  across the row whatever was pressed in it, on either side (`PopoverAnchor.words`). It grows out
+  of the point its arrow names, the middle of what is seen of the row, at its edge.
 - **Words.** All from `hass.localize`, with English fallbacks, so the card ships no translations
   for it.
 - **Moving between calendars.** With no move command in Home Assistant, the popover adds to the new
@@ -177,11 +193,12 @@ one. Any new asynchronous step in the popover needs the same check.
 :::
 
 `popover-shell.ts` (`PopoverShell`) holds what the popover, the search panel and the day panel share
-(`day-panel.ts`, a wide month's "+N more" or Enter on its day: a day's List rows, where pressing a
-row closes the panel and then runs what a tap on the event runs on the card), including a
-scroll guard on the window (`_guardScroll`), which Chromium needs because it scrolls the page under
-a modal's backdrop, and placement by inline position alone (`inset: auto`), which right-to-left
-pages need. The guard leaves a move or a key to any open `<dialog>` in its path other than its own
+(`day-panel.ts`, a wide month's "+N more" or Enter on its day: a day's List rows, where a press on a
+row runs what a tap on the event runs on the card, above the panel, which stays; only an action
+that leaves, a page, a link, full size or Back, closes it first; `actionLeaves`, backlog item 604),
+including a scroll guard on the window (`_guardScroll`), which Chromium needs because it scrolls
+the page under a modal's backdrop, and placement by inline position alone (`inset: auto`), which
+right-to-left pages need. The guard leaves a move or a key to any open `<dialog>` in its path other than its own
 (`_scrollsPanel`): Home Assistant mounts every dialog beside the others, and everything below the
 topmost modal is inert, so that dialog is one opened above, a panel over the overlay or Home
 Assistant's own, which then scrolls and holds the page itself.
@@ -235,4 +252,149 @@ owned by the card's `SearchSession`.
   draws one (`monthDrawsRing`), and otherwise opens the day's panel, once the search panel has
   gone, with the row rung and focused. A ring whose row a later fit leaves out of the list goes to
   the panel the same way.
+- **To-dos** come from `todos.js` as finished rows (`TodoRuntime.searchTodos`), folded and headed
+  through the kit's `search` functions, so the card only matches them with its events
+  (`findRows` › `SearchRow.todo`): open dated ones among the upcoming events, then the undated and
+  the checked ones in groups of their own. `todos.js` keeps the same rows while what the panel would
+  draw of them is unchanged, so the card, asking after each of its updates, tells a change from a
+  redraw by identity (`_syncSearchBody`, `todosChanged`). After the panel closes, a pick reveals
+  the row in its To-dos view list, in the sidebar's Lists mode or on its calendar day
+  (`TodoRuntime.revealSearchTodo`), then rings and focuses it once drawn. A row deleted meanwhile
+  is announced as unavailable. Both bodies search alike (backlog item 673): an event picked in the
+  To-dos view returns the card to its layout before paging (`_pickSearchResult`). Only a card of
+  lists alone loads no events (`SearchHost.todosOnly`).
 - **Closing.** The panel closes before anything takes its magnifier away.
+
+## ☑️ To-do Writes
+
+Every to-do write from every card on the page, the overlay's included, goes through one coordinator
+per connection (`todos/ops.ts` › `TodoOps`), held in the store beside the lists it writes to.
+`writes.ts` builds the edits, deletes and adds the surfaces send, and `checkoff.ts` holds each
+check-off for its cancel window first.
+
+- **Reservations.** A write gets an operation id and a reservation on its item when it starts,
+  before any wait. A competing write on a reserved item ends `busy` at once and is never queued. An
+  add has no uid until a snapshot shows one, so it reserves nothing; a later snapshot attributes
+  the new item to it by title, in send order.
+- **Gates.** They run when a write starts, again after its wait, and immediately before it is
+  sent: the connection open, the list available, writes allowed (`canWrite`), the list's current
+  lease having a snapshot, pushed or read, the uid present exactly once and no item titled with it,
+  since Home Assistant finds an item by uid or by title, and every feature bit the write needs. The
+  starting session adds its own (`Session.gate`): the same connection as at the start, the card not
+  being edited, the list still configured, and the lock. A failed gate sends nothing and says why.
+- **Only what changed.** A write calls `todo.update_item`, `todo.remove_item` or `todo.add_item`
+  with only the changed fields, a due through the one key its shape takes, and a delete names one
+  uid (`editWrite`, `deleteWrite`, `addData`).
+- **Expected values.** A sent write is `acknowledged` once Home Assistant's result arrives, and
+  `confirmed` only once a snapshot received after the send, under the same lease, shows the values
+  it expects (`WriteRequest.confirms`), in either order of arrival. An error is `rejected`; no
+  result within `SEND_TIMEOUT` is `unknown`; an acknowledged write no snapshot confirms within
+  `CONFIRM_TIMEOUT` is `unconfirmed`, the latest snapshot wins, and the surface says it is not
+  confirmed yet.
+- **Nothing is retried**, an unknown outcome least of all. A connection change or a list's new
+  lease ends every reservation it touches: a waiting write is canceled, one in flight ends unknown
+  and an acknowledged one unconfirmed.
+- **Remove Completed Items** (`clearCompleted`) freezes its candidates when the confirmation opens,
+  keeps on confirm only those the latest snapshot still shows completed, holds them all
+  (`TodoOps.reserve`) and checks each again right before its own call. A refusal is recorded and
+  the run goes on; an unknown outcome stops it.
+
+### Check-Off
+
+A press on a to-do's ring shows the new state at once and holds the write for a cancel window
+(`checkoff.ts` › `Checkoffs`, the ledger). There is one intent per item and connection, shared by
+every surface and card that draws the item, so a press in the overlay and one on its opener act on
+the same intent.
+
+- **The window.** `TODO_GRACE_MS` after the press, held open while its checkbox keeps keyboard
+  focus, up to `TODO_GRACE_MAX_MS`. Keyboard focus means the checkbox is the focused element and
+  the last input was a key (`trackModality`, which listens to `keydown` and `pointerdown` in the
+  capture phase); `:focus-visible` is not used, since it can stay true after programmatic focus. A
+  tap's focus holds nothing.
+- **Cancel.** A second press within the window takes it back and sends nothing. The write itself
+  starts at the press, with the window as its wait, so its reservation blocks every competing write
+  meanwhile; a snapshot showing the item gone, or already as the press would leave it, ends it
+  quietly.
+- **Flush.** A held intent belongs to the card that made it. When that card goes, its runtime
+  release sends its held check-offs at once (`TodoStore.flush`), and `pagehide` or a hidden tab
+  sends every one. Closing the overlay, the Day Panel or a popover, or switching the card's body,
+  sends nothing. The overlay's card owns no check-offs (`TodoHost.ownsCheckoffs`): its presses are
+  its opener's. A card that moves to another connection drops its held ones unsent.
+- **Rows stay put.** A row shows the intent's target at once, in its counts too (`buildModel`). The
+  To-dos view keeps a checked row in place, dimmed, until its write has settled and the pane has
+  been quiet for `FOLD_IDLE_MS`; the sidebar holds its rows still while a viewer works in it; and a
+  press on a row that moved within the last `MOVED_GUARD_MS` is ignored. When a focused to-do
+  leaves, focus goes to the nearest to-do control drawn beside it, else down a chain that ends at
+  the card (`Session.focusTarget`). A row drawn in the place of the one that left, as one from
+  behind a "+N more", counts as the next. In a narrow month's Day List the chain runs before the
+  card's own place for a row the list took away ("+N more", else the day's cell), which keeps
+  what the chain leaves: an event's row, and a list that now lists another day. One that leaves
+  under its details, moved or deleted there, is handed on the same way once they close, since the
+  details can give focus back only to a row still drawn, and neither can Home Assistant's dialog
+  manager.
+- **Rings on dense lines.** A Month line, a Grid pill or a Grid marker is one target for a finger,
+  so a press there opens the to-do's details; a mouse click on its ring checks it off instead
+  (`ring.ts` › `ringClicked`), on a hit area clipped to the line (`ringBox`), so it never reaches a
+  neighbor. A marker standing for several to-dos opens the Day Panel.
+
+### The Lock
+
+`todos.allow_edit` and `todos.allow_delete` lock editing and deleting on every list of the card;
+checking off and adding are never locked. The model reads the lock for what it draws
+(`ListModel.can`), and `Session.gate` reads it again before every send, so a rename typed before
+the lock closed, a delete confirmed before it, or a Remove Completed Items run under way is refused.
+The overlay's to-do model uses the opener's lists and locks. When the opener's to-do module has
+not loaded, the overlay resolves them from the opener's configuration.
+
+## 📝 The To-do Popover
+
+A to-do's details and the to-do add form are sessions of the card's own popover, never a dialog of
+their own. `todos/popover.ts` makes them (`itemSession`, `addSession`) as `TodoPopoverSession`s
+(`interaction/popover-model.ts`). `rendering/event-popover.ts` frames, places and closes them as it
+does an event, draws a session's content in place of an event's (`_renderTodo`) and disposes it on
+close; the session draws with the popover's own cells and buttons, adopts the to-do stylesheet into
+the popover's root (`attach`), keeps its draft and talks to the coordinator. Nothing on the event
+path changes.
+
+- **Gated fields.** Every input follows the list's live feature bits and the lock: a field the lock
+  withholds is plain text, one the list cannot write says "Read only", and an item that vanishes
+  while its details are open says so.
+- **List selection.** The Add and Move pickers keep the draft's list when availability changes.
+  `listPicker` keys options by list and sets the native select's value after the options update,
+  so the shown choice is also the destination the form writes to. An unavailable choice stays
+  visible, but blocks the write until it recovers or the viewer picks another list.
+- **Above the Day Panel.** Details opened from the Day Panel stack above it and close with it
+  (`TodoRuntime.panelClosed`). An event's details and the add form opened from it do the same
+  (backlog item 604): the card runs the press with the panel's `DayPanelStack` at hand
+  (`_runAbove`), the popover it opens hands the panel its close (`PopoverParams.attach`), the row
+  stays marked with the hover wash while they are open, and a row that leaves, deleted or moved,
+  hands focus to the row now in its place, the one before it, then Close. A write only starts the
+  refresh, so the row can leave well after its details closed and focus went back to it; the panel
+  keeps watching it each time it draws until it leaves or focus moves elsewhere (`_handOff`). It
+  knows the row by its event's identity as search names it (`ringTargetOf`), since every draw of
+  the card builds each row's event anew.
+  Closing the panel closes them as Back does, throwing away what changed; a write under way
+  finishes first.
+
+### The Shared Add Form
+
+Where a card can add both, its + and a pressed day open one form for an event or a to-do
+(`todos/add.ts` › `sharedAdd`, drawn by the popover's `_renderShared`). The card decides where a
+press opens it (`_addEventAt`): Grid's own presses and the `add-event` action add events only, and
+where the card can add to-dos alone, the to-do form opens by itself. A press in a list's own lane,
+by `day_tap_action` or the card's `add-event` action and in Grid too, opens it in To-do mode on
+that lane's lists (`_addTodoInLane`, `laneList`), with the time pressed on each list chosen that
+keeps times (`AddSeed.time`), and remembers no mode. Grid takes such a press even where no
+calendar takes new events (`_tapsAddTodoIn`), and so does the card's `add-event` action in every
+layout, one press at a time: it then runs nowhere else, so nothing advertises the card as pressable,
+and only a press in such a lane arms for it (`_addContextAt`, `_pressAddsTodo`).
+
+- **The list.** A press on the calendar adds to the first list that can take a to-do, is shown by
+  the filter and keeps dates, else the first that can take one (`calendarList`). A pressed day
+  seeds that day; + seeds today.
+- **The switch.** Event | To-do switches between two halves of one dialog. The title and notes go
+  across, and the day only where the viewer changed it (`TodoPopoverSession.carry`).
+- **The mode.** Event the first time; after that, the mode of this device's last successful Add
+  (the to-do choice's `add`), remembered only where the form opened in the remembered mode with the
+  switch drawn. The To-dos view's + opens in To-do mode and remembers nothing, and the overlay opens
+  in its opener's mode and remembers nothing.

@@ -29,17 +29,12 @@ import {
 import { HA_CARD_KEYS, UI } from './constants';
 import * as Types from './types';
 import { VIEWS } from './views';
+import { addDays, getCalendarDayDiff, getLocalDateKey } from '../utils/dates';
 import * as EntityColors from '../utils/entity-colors';
 import * as Helpers from '../utils/helpers';
 import * as Lanes from '../utils/lanes';
 import * as Logger from '../utils/logger';
-import {
-  addDays,
-  calendarDayDiff,
-  getTimeWindow,
-  localDateKey,
-  startDateShortcut,
-} from '../utils/start-date';
+import { getTimeWindow, startDateShortcut } from '../utils/start-date';
 import {
   getRequiredForecastTypes,
   markResolvedWeather,
@@ -85,6 +80,9 @@ export const COLUMN_OVERRIDE_KEYS = [
   // Each layout may draw lanes or not: List as columns, Columns as rows, Grid as slices. Month
   // draws none (`MONTH_IGNORED_SHARED_KEYS`).
   'lanes',
+  // The day line through a day's items, which List and Columns draw on a card with to-do lists;
+  // Grid ignores it (`VIEW_SCOPE`), and Month draws none (`MONTH_IGNORED_SHARED_KEYS`).
+  'day_line',
   'vertical_line_width',
   'event_spacing',
   'event_gap',
@@ -298,6 +296,7 @@ export const LIST_ONLY_KEYS = [] as const;
  * - Its day list always puts each row's time beside its title (`MonthDay.monthRowsConfig`), and
  *   draws no clock beside a time.
  * - A day a few lines tall has no room to divide among lanes (`lanes`).
+ * - It draws no day line through a day's items (`day_line`).
  * - It keeps the rest at their shipped values ({@link MONTH_PINNED}), whatever is written.
  */
 export const MONTH_IGNORED_SHARED_KEYS = [
@@ -327,6 +326,8 @@ export const MONTH_IGNORED_SHARED_KEYS = [
   'lanes',
   'lane_separator_width',
   'lane_separator_color',
+  // Its days' lines are pills in a cell or rows a day at a time, with no items to run a line through.
+  'day_line',
   // Pinned (`MONTH_PINNED`): the description, the countdown, the progress bar, the all-day
   // badge, the line limits and the icons' alignment.
   'show_description',
@@ -361,7 +362,7 @@ export const MONTH_IGNORED_SHARED_KEYS = [
  * a narrow month's weeks (`MonthDay.monthRowsConfig`) and runs in full in the panel, so no line
  * limit and no alignment of the icons beside several lines is left to set.
  *
- * Applied last by both resolvers (`resolveEffectiveConfig`, `resolveViewOption`), so the month's
+ * Applied last by `resolveEffectiveConfig`, which `resolveViewOption` reads, so the month's
  * grouping, its rows and the custom properties its stylesheet reads all see these values. A
  * calendar's own `show_description: true` is set aside in the day's list as well
  * (`MonthDay.monthDayLists`). The event's details show the description either way: only a
@@ -565,6 +566,13 @@ export const RESOLVED_BLOCK_KEYS = ['weather'] as const;
 export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
   new Set<Types.EffectiveView>(['column', 'grid']);
 
+const SCOPE_LIST = new Set<Types.EffectiveView>(['list']);
+const SCOPE_LIST_COLUMN = new Set<Types.EffectiveView>(['list', 'column']);
+const SCOPE_LIST_GRID = new Set<Types.EffectiveView>(['list', 'grid']);
+const SCOPE_GRID_MONTH = new Set<Types.EffectiveView>(['grid', 'month']);
+const SCOPE_NOT_MONTH = new Set<Types.EffectiveView>(['list', 'column', 'grid']);
+const SCOPE_NOT_GRID = new Set<Types.EffectiveView>(['list', 'column', 'month']);
+
 /**
  * Which views each option actually affects. An absent key affects every view.
  *
@@ -584,92 +592,96 @@ export const VIEWS_WITH_WIDTH_FALLBACK: ReadonlySet<Types.EffectiveView> =
  * as well.
  */
 export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView>>> = {
-  date_vertical_alignment: new Set<Types.EffectiveView>(['list']),
-  today_indicator_position: new Set<Types.EffectiveView>(['list']),
-  compact_events_to_show: new Set<Types.EffectiveView>(['list']),
-  compact_days_to_show: new Set<Types.EffectiveView>(['list']),
-  compact_events_complete_days: new Set<Types.EffectiveView>(['list']),
+  date_vertical_alignment: SCOPE_LIST,
+  today_indicator_position: SCOPE_LIST,
+  compact_events_to_show: SCOPE_LIST,
+  compact_days_to_show: SCOPE_LIST,
+  compact_events_complete_days: SCOPE_LIST,
   // A compact card's height, which only a List card that can fold has.
-  compact_card_height: new Set<Types.EffectiveView>(['list']),
-  compact_card_max_height: new Set<Types.EffectiveView>(['list']),
+  compact_card_height: SCOPE_LIST,
+  compact_card_max_height: SCOPE_LIST,
   // A column reads left to right and a grid down its hours; both keep time running forward.
-  event_order: new Set<Types.EffectiveView>(['list']),
+  event_order: SCOPE_LIST,
   // A column or grid shows its days whatever their events, so a skip would leave holes rather
   // than continue a list.
-  skip_first_events: new Set<Types.EffectiveView>(['list']),
+  skip_first_events: SCOPE_LIST,
   // A column's or grid's month rule is a vertical line in the gutter between two days, which
   // has no room for words, and the Month layout draws no month separator at all.
-  month_separator_label: new Set<Types.EffectiveView>(['list']),
-  month_separator_label_color: new Set<Types.EffectiveView>(['list']),
-  month_separator_label_font_size: new Set<Types.EffectiveView>(['list']),
+  month_separator_label: SCOPE_LIST,
+  month_separator_label_color: SCOPE_LIST,
+  month_separator_label_font_size: SCOPE_LIST,
 
   // A month sizes its whole card with the four heights in its own block, title and toolbar
   // included, so the events area's shared height and cap have nothing to size there.
-  height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  max_height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  height: SCOPE_NOT_MONTH,
+  max_height: SCOPE_NOT_MONTH,
 
   // A month always draws its six weeks, every day of them, whatever their events: it has no day
   // count to set and no empty day to hide or fill.
-  days_to_show: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_empty_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_empty_today: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  days_to_show: SCOPE_NOT_MONTH,
+  show_empty_days: SCOPE_NOT_MONTH,
+  show_empty_today: SCOPE_NOT_MONTH,
 
   // A month rules its days with hairlines of its own, and its day list holds one day, so there
   // is no space or rule between days, weeks or months for these to set.
-  day_spacing: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  day_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  day_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  week_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  week_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  month_separator_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  month_separator_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  day_spacing: SCOPE_NOT_MONTH,
+  day_separator_width: SCOPE_NOT_MONTH,
+  day_separator_color: SCOPE_NOT_MONTH,
+  week_separator_width: SCOPE_NOT_MONTH,
+  week_separator_color: SCOPE_NOT_MONTH,
+  month_separator_width: SCOPE_NOT_MONTH,
+  month_separator_color: SCOPE_NOT_MONTH,
 
   // A month's week numbers are plain text, in a cell's corner or a narrow form's gutter.
-  week_number_background_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  week_number_background_color: SCOPE_NOT_MONTH,
 
   // A month sets its dates at one scale on every day, so the date line the card measures its
   // capacity from is the same in every week. Its dates take day_font_size and the 1st's month
   // month_font_size, as other layouts' do.
-  today_date_scale: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  past_date_scale: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_date_scale: SCOPE_NOT_MONTH,
+  past_date_scale: SCOPE_NOT_MONTH,
 
   // A month marks today with the tile or not at all; it draws none of the indicators this sizes.
-  today_indicator_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_indicator_size: SCOPE_NOT_MONTH,
 
   // A month names its weekdays once, over their columns, and no day by its weekday, so there is
   // no weekday of today's to color. A weekend's names take weekend_weekday_color.
-  today_weekday_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  today_weekday_color: SCOPE_NOT_MONTH,
 
   // Inert as a card-level grid override: the grid never uses the upstream list splitter.
   // All-day multi-day events become spanning banners. Grid's own daily coverage keeps
   // every timed segment timed before filters and empty-day omission run.
-  split_multiday_events: new Set<Types.EffectiveView>(['list', 'column']),
+  split_multiday_events: SCOPE_LIST_COLUMN,
 
   // Only grid has an all-day band above an hour axis for a timed event to move into, and month
   // draws its all-day events as bars across their days in the same way. A list or column row of
   // the same event already reads as one row per day.
-  multiday_banners: new Set<Types.EffectiveView>(['grid', 'month']),
+  multiday_banners: SCOPE_GRID_MONTH,
 
-  // The layouts that give each lane a fixed place in every day, as `Lanes.LANE_VIEWS` lists them;
-  // written out because `check:docs` reads this table as text. A month's day is a few lines
-  // tall, with no room to divide. How narrow a lane may be decides List's fit and Grid's days;
-  // Columns' lanes are rows, which no width decides. Only List falls back from its lanes.
-  lanes: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  // The layouts that give each lane a fixed place in every day, as `Lanes.LANE_VIEWS` lists them.
+  // A month's day is a few lines tall, with no room to divide. How narrow a lane may be
+  // decides List's fit and Grid's days; Columns' lanes are rows, which no width decides.
+  // Only List falls back from its lanes.
+  lanes: SCOPE_NOT_MONTH,
   // The line between two lanes: List's columns and Columns' rows. Grid's slices are told apart
   // by the labels on their blocks, and draw no line between them.
-  lane_separator_width: new Set<Types.EffectiveView>(['list', 'column']),
-  lane_separator_color: new Set<Types.EffectiveView>(['list', 'column']),
-  min_lane_width: new Set<Types.EffectiveView>(['list', 'grid']),
-  lanes_fallback: new Set<Types.EffectiveView>(['list']),
+  lane_separator_width: SCOPE_LIST_COLUMN,
+  lane_separator_color: SCOPE_LIST_COLUMN,
+  min_lane_width: SCOPE_LIST_GRID,
+  lanes_fallback: SCOPE_LIST,
+
+  // The line through a day's items, which a List day's rows and a Columns day's stack have. A
+  // grid's events sit on its hours and a month's in its cells, with no run of items to join.
+  day_line: SCOPE_LIST_COLUMN,
 
   // Grid discards _isEmptyDay rows in sortDayEvents. show_empty_days controls which columns exist;
   // only the placeholder's text and color are irrelevant there.
-  empty_day_text: new Set<Types.EffectiveView>(['list', 'column']),
-  empty_day_color: new Set<Types.EffectiveView>(['list', 'column']),
+  empty_day_text: SCOPE_LIST_COLUMN,
+  empty_day_color: SCOPE_LIST_COLUMN,
 
   // Grid shows "now" with its now line, and draws no chip: `gridTimedEventContentParts`
   // clears the label whatever this resolves to.
-  show_now_indicator: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_now_indicator: SCOPE_NOT_GRID,
 
   // Grid draws an all-day event as a banner in its own band, and `renderBanner` emits the
   // summary and nothing else — no time, no location, no description, no countdown. So the
@@ -682,55 +694,55 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   // value leaves all 302 elements identical on every computed longhand and both
   // pseudo-elements, while the same flip changes the element count outright in list and
   // column. See tests/view-scope-inert.test.ts, which is that comparison as a gate.
-  show_single_allday_time: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_single_allday_time: SCOPE_NOT_GRID,
   // Month leaves this one out as well: its day list and panel split every multi-day event across
   // its days, so no row it draws is the multi-day all-day row this decides, and a bar's length
   // follows show_duration alone.
-  show_multiday_allday_time: new Set<Types.EffectiveView>(['list', 'column']),
-  show_location_allday: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  show_multiday_allday_time: SCOPE_LIST_COLUMN,
+  show_location_allday: SCOPE_NOT_GRID,
   // Month keeps these two at their shipped values (`MONTH_PINNED`): its rows draw no
   // description and no countdown.
-  show_description_allday: new Set<Types.EffectiveView>(['list', 'column']),
-  show_countdown_allday: new Set<Types.EffectiveView>(['list', 'column']),
+  show_description_allday: SCOPE_LIST_COLUMN,
+  show_countdown_allday: SCOPE_LIST_COLUMN,
 
   // Grid banners are title-only; its timed blocks never qualify for an all-day badge. A month
   // says "All day" in a row's time and keeps its all-day events first, so it draws no badge
   // (`MONTH_PINNED`).
-  allday_badge: new Set<Types.EffectiveView>(['list', 'column']),
-  allday_badge_style: new Set<Types.EffectiveView>(['list', 'column']),
-  allday_badge_color: new Set<Types.EffectiveView>(['list', 'column']),
+  allday_badge: SCOPE_LIST_COLUMN,
+  allday_badge_style: SCOPE_LIST_COLUMN,
+  allday_badge_color: SCOPE_LIST_COLUMN,
 
   // What a month keeps at its shipped value (`MONTH_PINNED`): its rows draw an event's title,
   // time, location and forecast, each on one line under a narrow month's weeks and in full in
   // the panel, and leave the description, the countdown and the progress bar to the event's
   // details.
-  show_description: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_font_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_icon_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  description_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_countdown: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  countdown_max_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  countdown_exact_days: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_time_left: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  show_progress_bar: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_color: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_height: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  progress_bar_width: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  title_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  location_max_lines: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
-  event_icon_vertical_alignment: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  show_description: SCOPE_NOT_MONTH,
+  description_font_size: SCOPE_NOT_MONTH,
+  description_color: SCOPE_NOT_MONTH,
+  description_icon_size: SCOPE_NOT_MONTH,
+  description_max_lines: SCOPE_NOT_MONTH,
+  show_countdown: SCOPE_NOT_MONTH,
+  countdown_max_days: SCOPE_NOT_MONTH,
+  countdown_exact_days: SCOPE_NOT_MONTH,
+  show_time_left: SCOPE_NOT_MONTH,
+  show_progress_bar: SCOPE_NOT_MONTH,
+  progress_bar_color: SCOPE_NOT_MONTH,
+  progress_bar_height: SCOPE_NOT_MONTH,
+  progress_bar_width: SCOPE_NOT_MONTH,
+  title_max_lines: SCOPE_NOT_MONTH,
+  location_max_lines: SCOPE_NOT_MONTH,
+  event_icon_vertical_alignment: SCOPE_NOT_MONTH,
 
   // A month draws no clock beside a time: its lines show the time alone, and its day list's
   // rows put the time beside the title, whose template has none (`renderTimeBesideTitle`).
-  time_icon_size: new Set<Types.EffectiveView>(['list', 'column', 'grid']),
+  time_icon_size: SCOPE_NOT_MONTH,
 
   // A grid block lays out its own rows and fits its time itself, so it has no title row for
   // the time to join: `renderTimedEvent` never passes the placement down, and the leaf never
   // reads the option for itself. tests/view-scope-inert.test.ts pins it. A month's day list puts
   // every row's time beside its title, as a phone's day list does, so a row is a line shorter
   // and its times line up at its end: `MonthDay.monthRowsConfig` sets it whatever this says.
-  time_position: new Set<Types.EffectiveView>(['list', 'column']),
+  time_position: SCOPE_LIST_COLUMN,
 
   // 🚨 Not the reason it looks like. `.event` IS emitted in grid — on the timed block, on
   // the banner and on the "+N more" overflow chip — so a grep for the class finds it and
@@ -741,28 +753,28 @@ export const VIEW_SCOPE: Readonly<Record<string, ReadonlySet<Types.EffectiveView
   //
   // Recorded at this length because the class match is genuinely convincing and cost one
   // wrong verdict in review before the cascade was checked.
-  event_spacing: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  event_spacing: SCOPE_NOT_GRID,
 
   // A grid block is already a block of its own, placed by its time; the gap it keeps from
   // its neighbors belongs to the grid's own layout. Nothing in grid reads
   // --calendar-card-event-gap, and the class that draws the gap is only emitted by the list,
   // column and month renderers. A month draws it between the rows of a day's list, in the panel
   // and under a narrow month's weeks; its weeks' one-line entries sit on their lines.
-  event_gap: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  event_gap: SCOPE_NOT_GRID,
 
   // Grid neutralizes both of the option's clamp paths: the plain time span is blockified,
   // and `.grid-event-disclosure` resets the two properties the folded-countdown span reads
   // to what an unset option writes. Before that reset a clamp on the folded span hid the
   // whole time row. tests/view-scope-inert.test.ts pins both. A month keeps it at its shipped
   // value (`MONTH_PINNED`): one line under its weeks, in full in the panel.
-  time_max_lines: new Set<Types.EffectiveView>(['list', 'column']),
+  time_max_lines: SCOPE_LIST_COLUMN,
 
   // A grid block draws its words for the eye only, behind an accessible name of its own
   // (`.grid-event-disclosure` is aria-hidden), and reveals or withdraws its rows as it grows
   // and shrinks. A link in it would be a tab stop assistive technology cannot see, inside a
   // box often too small to aim at, so the grid draws its text as text. Its banners draw
   // titles alone.
-  open_links: new Set<Types.EffectiveView>(['list', 'column', 'month']),
+  open_links: SCOPE_NOT_GRID,
 };
 
 /**
@@ -929,16 +941,17 @@ export const COLUMN_DEFAULTS = {
 
 /**
  * The fewest day columns Columns sheds to while `min_days_to_show` is unset and the card pages:
- * two. One column is a single day, which the list draws better, with every day, so below two the
- * card falls back to it. Never more than the layout's own `days_to_show`. A card without the date
- * navigation keeps every day or falls back to the list instead, since nothing would reach a day it
- * shed (`resolveMinDaysToShow`).
+ * one, as Grid's. A card that pages keeps the layout its switcher marks down to a single day
+ * rather than turning into a list, so a phone too narrow for two days with lanes shows one day
+ * with a row per calendar (backlog item 663). Never more than the layout's own `days_to_show`. A
+ * card without the date navigation keeps every day or falls back to the list instead, since
+ * nothing would reach a day it shed (`resolveMinDaysToShow`).
  *
  * Not in {@link COLUMN_DEFAULTS}, because it is not the default everywhere: under
  * `min_days_fallback: cramp` an unset floor is every day, so "keep the columns, narrower" keeps
  * them all (`resolveMinDaysToShow`). `check:docs` reads the number from this line.
  */
-export const COLUMN_MIN_DAYS_DEFAULT = 2;
+export const COLUMN_MIN_DAYS_DEFAULT = 1;
 
 /**
  * Defaults for grid-only options.
@@ -1036,8 +1049,8 @@ export const TIME_GRID_DEFAULTS = {
   min_day_width: 100,
 
   // A one-column grid is a useful day view with a now line, so grid sheds columns down to
-  // one by default. Column view stops at two (`COLUMN_MIN_DAYS_DEFAULT`), because one text
-  // column is a single day, which the list draws better.
+  // one by default, with or without the date navigation. Column view sheds to one too, but only
+  // where the card pages (`COLUMN_MIN_DAYS_DEFAULT`).
   min_days_to_show: 1,
 
   // Preserves the wholesale fallback unless a user explicitly opts into cramping.
@@ -1522,23 +1535,25 @@ export function monthSetsCardSize(config: Types.Config): boolean {
 /**
  * The whole height a List card is drawn at while it is compact, and its cap.
  *
- * `compact_card_height` and `compact_card_max_height`, from the `list:` block or the top level,
- * each taking the card's own as List resolves it ({@link resolveCardSize}) while unset. A value
- * written as nothing, or as something no card height can be, counts as unset at its level, so an
- * unusable line in `list:` falls back to the top level's. An explicit `auto` or `none` is a value:
- * it keeps the card's own out, as Month's narrow pair does. Expanded, or in any other layout, the
- * card's own pair applies, which the caller decides.
+ * `compact_card_height` and `compact_card_max_height` as List resolves them
+ * ({@link resolveEffectiveConfig}: the `list:` block's line, else the top level), each taking the
+ * card's own as List resolves it ({@link resolveCardSize}) while unset. A value written as nothing,
+ * or as something no card height can be, counts as unset at its level, so an unusable line in
+ * `list:` falls back to the top level's: the rule hoists such a line as nothing, and the top
+ * level is read again. An explicit `auto` or `none` is a value: it keeps the card's own out, as
+ * Month's narrow pair does. Expanded, or in any other layout, the card's own pair applies, which
+ * the caller decides.
  *
  * @param config - Merged configuration, defaults already applied
  * @returns The height and the cap the compact card is drawn at
  */
 export function resolveCompactCardSize(config: Types.Config): CardSize {
   const card = resolveCardSize(config, 'list');
-  const block = blockValues(config, 'list') as Types.ListOverrides | undefined;
+  const list = resolveEffectiveConfig(config, 'list');
   const own = (
     key: 'compact_card_height' | 'compact_card_max_height',
     valid: (value: unknown) => string | undefined,
-  ): string | undefined => valid(block?.[key]) ?? valid(config[key]);
+  ): string | undefined => valid(list[key]) ?? valid(config[key]);
 
   return {
     height: own('compact_card_height', toValidCardHeight) ?? card.height,
@@ -1727,7 +1742,7 @@ const RELATIVE_FONT_SIZE_STEP: ReadonlyMap<string, number> = new Map([
  * Safari cannot parse at all — and a regular expression it cannot parse stops the card
  * from loading.
  */
-const KEYWORD_IN_VALUE = new RegExp(
+const KEYWORD_IN_VALUE = /*#__PURE__*/ new RegExp(
   `(^|[^\\w-])(${[...ABSOLUTE_FONT_SIZE_PX.keys(), ...RELATIVE_FONT_SIZE_STEP.keys(), 'initial'].join('|')})(?![\\w-])`,
   'gi',
 );
@@ -1862,7 +1877,7 @@ const RENDERED_KEYWORD_PX: ReadonlyMap<string, number> = new Map([
  * `--large-text` is left alone. A captured prefix rather than a lookbehind, as for
  * {@link KEYWORD_IN_VALUE}.
  */
-const RENDERED_KEYWORD_IN_VALUE = new RegExp(
+const RENDERED_KEYWORD_IN_VALUE = /*#__PURE__*/ new RegExp(
   `(^|[^\\w-])(${[...RENDERED_KEYWORD_PX.keys()].join('|')})(?![\\w-])`,
   'gi',
 );
@@ -2493,10 +2508,18 @@ export function viewCssClass(view: Types.EffectiveView): string {
 }
 
 /**
- * Resolves the effective value of an option for the view being rendered.
+ * Resolves the effective value of one option for the view being rendered: the value
+ * {@link resolveEffectiveConfig} gives it, which is the rule's one implementation.
  *
- * An explicit view value wins, then a divergent view default, then the shared root.
- * List has no divergent defaults, so a missing List value inherits the shared root.
+ * 🚨 Read through the bulk form on purpose, not beside it. This used to apply the same
+ * precedence on its own, per key, and the two parted wherever one of them was changed
+ * alone: it honored a key the view does not hoist, written into the view's block (Month's
+ * `days_to_show`, List's `multiday_banners`), which the card ignores, and returned a
+ * top level nobody normalized raw where the card reads it normalized. Neither reached the
+ * screen, because the card renders through the bulk form, but each was a second answer to
+ * "what does this view use", waiting for a caller to trust it. Reading the bulk form makes
+ * the answer the card draws the only one there is, and its memo makes a read after the
+ * first a lookup.
  *
  * The active view is supplied rather than read from `config.view`, because a requested
  * column view may be rendering the list fallback.
@@ -2511,46 +2534,41 @@ export function resolveViewOption<K extends keyof Types.ColumnOverrides & keyof 
   key: K,
   effectiveView: Types.EffectiveView,
 ): Types.Config[K] {
-  if (key === 'weather') {
-    return resolveViewWeather(config, effectiveView) as Types.Config[K];
-  }
-
-  const block = VIEW_BLOCKS[effectiveView];
-
-  if (!block) {
-    return config[key];
-  }
-
-  if (block.pinned && Object.prototype.hasOwnProperty.call(block.pinned, key)) {
-    return block.pinned[key] as Types.Config[K];
-  }
-
-  const overrides = blockValues(config, effectiveView);
-
-  if (overrides && hasOverride(overrides, key)) {
-    // Both resolvers apply the root's length and numeric rules after the override — on
-    // this path only. Otherwise a quoted number works at root but changes behavior inside
-    // a view block. The default path below is where the two diverge: it returns the view
-    // default raw, where `resolveEffectiveConfig` normalizes it with the merged object.
-    const resolved = normalizeNumericOptions({
-      ...config,
-      [key]: coercePixelLength(key, overrides[key]),
-    });
-    return resolved[key];
-  }
-
-  // `??` rather than a presence test on purpose: a view default of `false` is a
-  // legitimate value and must not fall through to the top-level one.
-  return (block.defaultOverrides[key] as Types.Config[K] | undefined) ?? config[key];
+  return resolveEffectiveConfig(config, effectiveView)[key];
 }
 
 /**
  * Applies a view's override block to a configuration, once, for the view being rendered.
  *
+ * This is where the precedence between a view and the top level lives, and the only place:
+ * {@link resolveViewOption} reads its answer from here, and the editor's {@link
+ * inheritedViewValue} the same rule without the block. An option takes, in order:
+ *
+ * 1. the value the view keeps fixed ({@link MONTH_PINNED}), whatever is written;
+ * 2. the view block's own value, where the view hoists the option (its `overrideKeys`) and
+ *    the value does not stand for no value ({@link inheritsInView}), coerced as a top-level
+ *    value would be (`coercePixelLength`);
+ * 3. the view's divergent default ({@link DEFAULT_OVERRIDES_BY_VIEW}), a `false` included;
+ * 4. the top level.
+ *
+ * So a key the view does not hoist takes the top level whatever its block says, as the
+ * renderers read it. `weather` is the view's own (`resolveViewWeather`). Wherever anything
+ * applies, the numeric options are then normalized on the merged object, so a quoted number
+ * reads the same in a block as at the root; where nothing does, the configuration itself
+ * comes back ({@link computeEffectiveConfig}).
+ *
  * This bulk form avoids threading the effective view through every renderer that reads
- * `Types.Config`. Only the view's `overrideKeys` are hoisted; its `onlyKeys` stay in
- * the block for {@link resolveColumnOption}. The block itself remains on the returned
- * object because downstream view-only resolution still needs it.
+ * `Types.Config`. Its `onlyKeys` stay in the block for {@link resolveColumnOption}. The
+ * block itself remains on the returned object because downstream view-only resolution
+ * still needs it.
+ *
+ * 🚨 Remembered per configuration object and view (`Helpers.memoizeByIdentity`), because
+ * {@link resolveViewOption} reads its answer from here and the editor asks for options thousands
+ * of times while it builds one page with every setting shown. That makes two promises, which the
+ * whole test suite holds the card and the editor to by freezing what is remembered
+ * (`tests/setup/freeze-remembered.ts`): a configuration is never changed once it has been
+ * resolved, and what this returns is never changed by whoever receives it. Build a new object
+ * instead, as every caller does.
  *
  * @param config - Merged configuration, defaults already applied
  * @param effectiveView - View currently being rendered
@@ -2560,34 +2578,71 @@ export function resolveEffectiveConfig(
   config: Types.Config,
   effectiveView: Types.EffectiveView,
 ): Types.Config {
-  const block = VIEW_BLOCKS[effectiveView];
+  return effectiveConfigs(config, effectiveView);
+}
 
-  if (!block) {
-    return config;
-  }
-
-  const overrides = blockValues(config, effectiveView);
-
+/**
+ * What a view lays over the top level: its divergent defaults, then its block's own values for
+ * the options it hoists, then `own`, what the view resolves by a rule of its own, then what it
+ * keeps fixed. Steps 1 to 3 of {@link resolveEffectiveConfig}'s rule; any key it leaves out takes
+ * the top level.
+ *
+ * @param block - The view's registry entry
+ * @param overrides - Its block as written, or `undefined` for none
+ * @param own - Values the view resolves itself, laid before the fixed ones
+ * @returns The layer, a new object
+ */
+function viewLayer(
+  block: ViewBlock,
+  overrides: Types.ColumnOverrides | Types.TimeGridOverrides | undefined,
+  own: Readonly<Record<string, unknown>> = {},
+): Record<string, unknown> {
   // Seeded first, so an explicit block value overwrites the view default and a card
   // carrying no block at all still receives the divergent defaults.
-  const applied: Record<string, unknown> = { ...block.defaultOverrides };
+  const layer: Record<string, unknown> = { ...block.defaultOverrides };
 
   if (overrides) {
     for (const key of block.overrideKeys) {
       const typedKey = key as keyof Types.ColumnOverrides;
 
       if (hasOverride(overrides, typedKey)) {
-        applied[key] = coercePixelLength(key as keyof Types.Config, overrides[typedKey]);
+        layer[key] = coercePixelLength(key as keyof Types.Config, overrides[typedKey]);
       }
     }
   }
 
-  // Only where it differs, so a card whose weather every view reads alike keeps its identity.
-  const weather = resolveViewWeather(config, effectiveView);
-  if (weather !== config.weather) applied.weather = weather;
+  Object.assign(layer, own);
 
   // Last, so neither the top level nor the block can move what the view keeps fixed.
-  if (block.pinned) Object.assign(applied, block.pinned);
+  if (block.pinned) Object.assign(layer, block.pinned);
+
+  return layer;
+}
+
+/**
+ * {@link resolveEffectiveConfig}, computed.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param effectiveView - View currently being rendered
+ * @returns The configuration as it applies in that view
+ */
+function computeEffectiveConfig(
+  config: Types.Config,
+  effectiveView: Types.EffectiveView,
+): Types.Config {
+  const block = VIEW_BLOCKS[effectiveView];
+
+  if (!block) {
+    return config;
+  }
+
+  // Only where it differs, so a card whose weather every view reads alike keeps its identity.
+  const weather = resolveViewWeather(config, effectiveView);
+  const applied = viewLayer(
+    block,
+    blockValues(config, effectiveView),
+    weather !== config.weather ? { weather } : {},
+  );
 
   // Identity on the no-op path. List's block has no divergent defaults, so an unpopulated
   // `list:` leaves nothing to apply — and the card memoizes on configuration identity and
@@ -2596,6 +2651,32 @@ export function resolveEffectiveConfig(
   return Object.keys(applied).length === 0
     ? config
     : normalizeNumericOptions({ ...config, ...applied } as Types.Config);
+}
+
+const effectiveConfigs = Helpers.memoizeByIdentity(computeEffectiveConfig);
+
+/**
+ * What a view takes for an option where its block holds no line for it, as written: what it keeps
+ * fixed, else its divergent default, else the top level. {@link resolveEffectiveConfig}'s rule
+ * without its step 2, and before the numeric options are normalized, for the editor, which judges
+ * whether a block's line does anything by comparing what it would inherit with what it holds,
+ * each normalized its own way (`value.ts` › `stripBlockDefaults`).
+ *
+ * @param config - Merged configuration
+ * @param key - The option
+ * @param view - The view whose block is being judged
+ * @returns What the view uses without its own line
+ */
+export function inheritedViewValue(
+  config: Readonly<Types.Config>,
+  key: string,
+  view: Types.EffectiveView,
+): unknown {
+  const block = VIEW_BLOCKS[view];
+  const layer = block === undefined ? {} : viewLayer(block, undefined);
+  return Helpers.hasOwn(layer, key)
+    ? layer[key]
+    : (config as unknown as Record<string, unknown>)[key];
 }
 
 //-----------------------------------------------------------------------------
@@ -3557,7 +3638,16 @@ function widthFallbackDefaults(view: Types.EffectiveView): Readonly<Record<strin
   return VIEW_BLOCKS[view]?.onlyDefaults ?? COLUMN_DEFAULTS;
 }
 
-function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): number {
+/**
+ * The narrowest a day may be in Columns or Grid, in pixels: its `min_day_width`, with what lanes
+ * add (a grid day's slices, a column day's start room). Every fit reads it, and so does a crammed
+ * layout's day track, which holds it and scrolls sideways (backlog item 663).
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - Columns or Grid
+ * @returns The width in pixels
+ */
+export function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): number {
   const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
   const fallback = widthFallbackDefaults(view).min_day_width;
   const defaultValue = typeof fallback === 'number' ? fallback : COLUMN_DEFAULTS.min_day_width;
@@ -3573,7 +3663,12 @@ function resolveMinDayWidth(config: Types.Config, view: Types.EffectiveView): nu
   // hysteresis band and the editor's width table included, so they all count the lanes alike.
   // Columns' lanes are rows, which take none of a day's width (`dayColumnViewOverheadPx`).
   const lanes = view === 'grid' ? laneFit(config, view) : null;
-  return lanes ? Math.max(dayWidth, lanes.count * lanes.width) : dayWidth;
+  if (lanes) return Math.max(dayWidth, lanes.count * lanes.width);
+  // Columns' days start later by a to-do ring's room where they draw lanes, so their events keep
+  // the width `min_day_width` promises them.
+  return view === 'column' && laneFit(config, view)
+    ? dayWidth + laneStartRoomPx(resolveEffectiveConfig(config, view), view)
+    : dayWidth;
 }
 
 /**
@@ -3618,7 +3713,74 @@ export function laneFit(
 
   const effective = resolveEffectiveConfig(config, view);
   const count = Lanes.laneUniverse(effective, view).length;
-  return count > 0 ? { count, width: effective.min_lane_width } : null;
+  if (count === 0) return null;
+  // A list's lane is as wide again as its start's room for a to-do's ring, so its events keep the
+  // width `min_lane_width` promises them.
+  const room = view === 'list' ? laneStartRoomPx(effective, view) : 0;
+  return { count, width: effective.min_lane_width + room };
+}
+
+/**
+ * The widths of the lines a Columns lane's start can stand beside, as CSS lengths: the lane rail,
+ * and each rule between two days, weeks or months the card draws. A lane's room (`laneStartRoomPx`)
+ * is reserved for the widest, at every day alike.
+ *
+ * @param config - Configuration resolved for Columns
+ * @returns The widths, the rail's first
+ */
+export function columnRuleWidths(config: Types.Config): string[] {
+  const widths = ['1px'];
+  const day = daySeparatorRule(config, true);
+  if (day && day.width.trim() !== '') widths.push(day.width);
+  for (const width of [config.week_separator_width, config.month_separator_width]) {
+    if (width.trim() !== '' && !isZeroLength(width)) widths.push(width);
+  }
+  return widths;
+}
+
+/**
+ * How much later a lane starts on a card whose lists put to-dos on its days (backlog items 619
+ * and 699), in List and Columns. A to-do's ring stands on the axis its row shares with an event's
+ * accent bar, and reaches past the bar by half a ring, 0.575 of the event font at the largest scale
+ * a linked calendar draws its to-dos at, less the bar's own half and its inset in a tinted event,
+ * or without the day line less the 5px its check cell's middle stands past the bar.
+ *
+ * Events keep `max((gap - rule) / 2, 8 - (rule - 1) / 2)` from the line before a lane, as they keep
+ * it from the line after, the line standing in the middle of the gap, so the lane starts later only
+ * by what the ring needs beyond that to keep `LANE_RING_CLEARANCE_PX` from the line: nothing at the
+ * default size in a tinted event or without the day line, and 0.55px in an untinted one. A wider
+ * line, and a bigger ring, take their share.
+ *
+ * The to-do stylesheet sets the room itself, from the same sizes as lengths
+ * (`--calendar-card-lane-start-room`), and a scrolling List's tracks take that value directly. This
+ * is the same room in pixels for the fits, which read a size given in anything but pixels (or
+ * `calc()` of one) at the shipped one, as every fit here does.
+ *
+ * @param config - Configuration resolved for the layout
+ * @param view - The layout
+ * @returns The room, in CSS pixels; 0 where no to-do stands in a lane
+ */
+export function laneStartRoomPx(config: Types.Config, view: Types.EffectiveView): number {
+  const days = config._todoDays;
+  if (!days || (view !== 'list' && view !== 'column')) return 0;
+  const ring =
+    0.575 * parsePixelLength(String(config.event_font_size), LANE_EVENT_FONT_PX) * days.scale;
+  let reach = ring - 5;
+  if (days.dayLine[view]) {
+    const inset = config.event_background_opacity > 0 ? 4 : 0;
+    const bar = parsePixelLength(String(config.vertical_line_width), LANE_BAR_WIDTH_PX);
+    reach = ring - inset - bar / 2;
+  }
+  // The rail before the first lane stays 1px wide where the rule between lanes is none.
+  const rule =
+    view === 'list'
+      ? Math.max(1, parseRulePx(config.lane_separator_width, LANE_RULE_WIDTH_PX))
+      : Math.max(
+          ...columnRuleWidths(config).map((width) => parseRulePx(width, LANE_RULE_WIDTH_PX)),
+        );
+  const gap = view === 'list' ? UI.LANE_GAP : parsePx(config.day_spacing, DEFAULT_DAY_GAP_PX);
+  const away = Math.max((gap - rule) / 2, LANE_EVENT_GAP_PX - (rule - 1) / 2);
+  return Math.max(0, reach + LANE_RING_CLEARANCE_PX - away);
 }
 
 /**
@@ -3643,6 +3805,30 @@ const LANE_DATE_COLUMN_ROOM_PX = 16 + Math.max(0, 8 - (UI.LANE_GAP - 1) / 2) + U
 
 /** The day number a list's date column is sized from, when it is not given in pixels. */
 const LIST_DAY_FONT_PX = parsePixelLength(DEFAULT_CONFIG.day_font_size, 26);
+
+/** What an event keeps from the line on either side of its lane. */
+const LANE_EVENT_GAP_PX = 8;
+
+/** What a to-do's ring keeps from the line before its lane at the least. */
+const LANE_RING_CLEARANCE_PX = 1.5;
+
+/** The event font a to-do's ring is sized from, when it is not given in pixels. */
+const LANE_EVENT_FONT_PX = parsePixelLength(DEFAULT_CONFIG.event_font_size, 14);
+
+/** The line between two lanes' width, when it is not given in pixels. */
+const LANE_RULE_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.lane_separator_width, 1);
+
+/** A line's width in pixels, `calc()` of a pixel length read as that length. */
+function parseRulePx(value: string, fallback: number): number {
+  let text = value.trim();
+  for (let match = /^calc\((.*)\)$/i.exec(text); match; match = /^calc\((.*)\)$/i.exec(text)) {
+    text = match[1].trim();
+  }
+  return parsePixelLength(text, fallback);
+}
+
+/** An accent bar's width, when it is not given in pixels. */
+const LANE_BAR_WIDTH_PX = parsePixelLength(DEFAULT_CONFIG.vertical_line_width, 2);
 
 /**
  * The narrowest card a list's lanes fit side by side in, each at `min_lane_width`: the card's
@@ -3800,9 +3986,8 @@ export function resolveMinDaysFallback(
  *   `min_days_to_show` reads as whatever it resolves to.
  * - `list`: falls back to List at once, keeping every day or none: a floor written at the layout's
  *   day count or above it.
- * - `cramp`: keeps every day, narrower than `min_day_width`: `min_days_fallback: cramp` with the
- *   floor unset, which then means every day, or written at the day count or above.
- * - `custom`: any other combination, which sheds to a floor and then keeps that many narrower.
+ * - `cramp`: `min_days_fallback: cramp`, which sheds days down to its floor, every day where it is
+ *   unset, then keeps that many at `min_day_width` and scrolls them sideways (backlog item 663).
  *
  * Read from what is written as well as what it resolves to, so no combination reads as a choice
  * that would write it otherwise. Pure.
@@ -3814,11 +3999,11 @@ export function resolveMinDaysFallback(
 export function narrowFit(
   config: Types.Config,
   view: Types.EffectiveView,
-): 'fewer' | 'list' | 'cramp' | 'custom' {
+): 'fewer' | 'list' | 'cramp' {
+  if (resolveMinDaysFallback(config, view) === 'cramp') return 'cramp';
   const overrides = blockValues(config, view) as Record<string, unknown> | undefined;
   const floorWritten = !!overrides && Helpers.hasOwn(overrides, 'min_days_to_show');
   const everyDay = resolveMinDaysToShow(config, view) >= configuredDays(config, view);
-  if (resolveMinDaysFallback(config, view) === 'cramp') return everyDay ? 'cramp' : 'custom';
   return floorWritten && everyDay ? 'list' : 'fewer';
 }
 
@@ -4066,13 +4251,13 @@ export function loadConfig(
   const pageDays = monthPageDays(config);
 
   const rowsEnd = addDays(rows, pageDays);
-  const from = others && calendarDayDiff(window.start, rows) > 0 ? window.start : rows;
-  const until = others && calendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
+  const from = others && getCalendarDayDiff(window.start, rows) > 0 ? window.start : rows;
+  const until = others && getCalendarDayDiff(rowsEnd, window.end) > 0 ? window.end : rowsEnd;
 
   const load = {
     ...config,
-    start_date: localDateKey(from),
-    days_to_show: calendarDayDiff(from, until),
+    start_date: getLocalDateKey(from),
+    days_to_show: getCalendarDayDiff(from, until),
   };
   if (home) {
     const weeks = monthStartsAtWeek(config) ? `_weeks${monthWeekRows(config)}` : '';
@@ -4257,10 +4442,10 @@ function fittedColumns(
 
 /**
  * Whether a day-column view on screen is crammed: holding its `min_days_to_show` floor with
- * columns narrower than `min_day_width`, which only `min_days_fallback: cramp` does. Asked
- * with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
- * layout drawn, inside the same hysteresis band. A grid crammed this far scrolls sideways
- * once its days reach their floor.
+ * columns narrower than `min_day_width` would be, which only `min_days_fallback: cramp` does.
+ * Asked with the layout on screen as `resolveColumnFit`'s previous layout, so it answers for the
+ * layout drawn, inside the same hysteresis band. Its days then keep `min_day_width` and scroll
+ * sideways (`_daysScroll`, backlog item 663).
  *
  * @param view - The day-column view on screen
  * @param config - Merged configuration, defaults already applied
@@ -4471,7 +4656,8 @@ export function describeMonthWidths(config: Types.Config): MonthWidths {
  * What one layout draws at a card width on a fresh load:
  *
  * - `days`: that many days, in its own layout (List draws its own count at every width);
- * - `narrower`: that many days, narrower than `min_day_width` (`min_days_fallback: cramp`);
+ * - `narrower`: that many days, held at `min_day_width` and scrolling sideways
+ *   (`min_days_fallback: cramp`);
  * - `list`: List in its place, with List's own count of days;
  * - `month`: a month, in the form given.
  *

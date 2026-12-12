@@ -67,12 +67,14 @@ function declaredConfigKeys(): string[] {
 
 /**
  * Options holding a nested block rather than a value of their own. `overlay` holds a whole
- * configuration, the card's own options for the card opened full size.
+ * configuration, the card's own options for the card opened full size, and `todos` the card-wide
+ * to-do options.
  */
 const CONTAINER_KEYS = [
   'weather',
   'toolbar',
   'overlay',
+  'todos',
   'list',
   'column',
   'time_grid',
@@ -110,6 +112,12 @@ const CARD_LEVEL_REASONS = {
   metadata: ['config_version'],
 
   /**
+   * The to-do lists a card shows, beside its calendars: the card's, whichever layout draws it,
+   * as `entities` is. To-dos have no per-view options at launch.
+   */
+  todos: ['todo_lists'],
+
+  /**
    * What touching the card does. Stored whole rather than option by option; reconciled
    * against `ATOMIC_KEYS` below. A tap or hold on an event, or a tap on a day, means the same
    * thing whichever view drew what is under the finger, as a tap on the card does.
@@ -129,6 +137,12 @@ const CARD_LEVEL_REASONS = {
    * another would be a permission depending on the layout, which nobody could predict.
    */
   'dialog-permission': ['allow_event_edit', 'allow_event_delete'],
+
+  /**
+   * How the time fields of the card's forms step: the event popover's and a to-do's, which no
+   * view draws, so a layout has no say in it.
+   */
+  'form-field': ['minute_step'],
 
   /**
    * The date column's ink. Every view draws a date, and none of them has ever offered to

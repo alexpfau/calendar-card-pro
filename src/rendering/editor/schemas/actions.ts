@@ -8,6 +8,7 @@ import {
   CARD_ACTION_VALUES,
   EVENT_DETAILS_ACTION,
 } from '../../../config/constants';
+import { MINUTE_STEPS } from '../../../config/minute-step';
 import { VIEWS } from '../../../config/views';
 import * as Helpers from '../../../utils/helpers';
 import { fullSizeToolbarConfig } from '../full-size';
@@ -15,6 +16,7 @@ import type { HaFormSchema } from '../ha-form';
 import { LEGEND_EDITOR_VALUES } from '../normalize';
 import type { SchemaCtx } from '../panels';
 import * as Synthetic from '../synthetic';
+import { switcherValues, todoOnly, todosApply, todosMixed } from '../todos';
 import { blockScope, bool, multiSelect, number, select } from './common';
 
 /**
@@ -115,21 +117,38 @@ export function cardActionLabelKey(action: string): string {
  * the full-size card never draws (`config/overlay.ts` › `withoutOverlayAction`), and its own
  * buttons, which stay YAML's.
  *
+ * On a card with to-do lists, the Sidebar Button first, as Card & Header leads with the card's own;
+ * on one with lists and no calendar, none of the controls that act on calendars, as Card & Header
+ * builds none of the card's own (spec §18.4).
+ *
  * @param language - Effective language code
  * @param switcher - Whether the full-size toolbar draws its view switcher
+ * @param todos - Whether the card has to-do lists and a calendar, so its switcher can offer To-dos
+ * @param calendars - Whether the card has a calendar, or no list at all
+ * @param lists - Whether the card has to-do lists, so its toolbar has a Sidebar Button
  * @returns The controls
  */
-function fullSizeToolbarControls(language: string, switcher: boolean): HaFormSchema[] {
+function fullSizeToolbarControls(
+  language: string,
+  switcher: boolean,
+  todos: boolean,
+  calendars: boolean,
+  lists: boolean,
+): HaFormSchema[] {
   return [
-    select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend'),
+    ...(lists ? [bool('todos')] : []),
+    ...(calendars ? [select(language, 'legend', LEGEND_EDITOR_VALUES, 'toolbar.legend')] : []),
     bool('add_event'),
-    bool('view_switcher'),
+    ...(calendars ? [bool('view_switcher')] : []),
     bool('reset'),
     bool('refresh'),
     bool('search'),
-    bool('navigation'),
-    // Which layouts the switcher offers matters only while it is on.
-    ...(switcher ? [multiSelect(language, 'view_switcher_layouts', VIEWS, 'view')] : []),
+    ...(calendars ? [bool('navigation')] : []),
+    // Which layouts the switcher offers matters only while it is on; To-dos too on a card with
+    // to-do lists and a calendar, after them.
+    ...(calendars && switcher
+      ? [multiSelect(language, 'view_switcher_layouts', switcherValues(todos), 'view')]
+      : []),
     select(language, 'size', Config.TOOLBAR_SIZE_VALUES, 'toolbar.size'),
   ];
 }
@@ -151,6 +170,10 @@ function fullSizeToolbarControls(language: string, switcher: boolean): HaFormSch
  *   controls depend on
  * @param fullSizeSwitcher - Whether that toolbar draws its view switcher, which the layouts it
  *   offers depend on
+ * @param todos - Whether the card has to-do lists and a calendar, so that switcher can offer To-dos
+ * @param calendars - Whether the card has a calendar, or no list at all: what that toolbar's
+ *   calendar controls wait on, and the presses, locks and refresh that act on events
+ * @param lists - Whether the card has to-do lists, which gives that toolbar its Sidebar Button
  * @returns The panel's schema
  */
 const actionsSchema = Helpers.memoizeLast(
@@ -160,6 +183,9 @@ const actionsSchema = Helpers.memoizeLast(
     eventActs: boolean,
     fullSizeToolbar: boolean,
     fullSizeSwitcher: boolean,
+    todos: boolean,
+    calendars: boolean,
+    lists: boolean,
   ): HaFormSchema[] => [
     // Named as the card's, on keys of their own: `tap_action` and `hold_action` stay the terms
     // other labels are built on (Day Tap Action, a toolbar button's Tap Action).
@@ -173,34 +199,50 @@ const actionsSchema = Helpers.memoizeLast(
       titleKey: 'card_hold_action',
       selector: { ui_action: { actions: ACTION_OPTIONS } },
     },
-    { name: 'day_tap_action', selector: { ui_action: { actions: DAY_ACTION_OPTIONS } } },
-    { name: 'event_tap_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
-    { name: 'event_hold_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
-    // What a press on an event's text can do when the event does nothing of its own: follow a
-    // link in it. Here rather than with the location and the description, because it is a
-    // question of what a press does, and it competes with the two dropdowns above: shown only
-    // while both are Nothing, directly under them, as the two switches below are shown only
-    // while one opens details.
-    ...(eventActs ? [] : [bool('open_links')]),
-    // Dependent on purpose: they narrow what the event dialog offers, and without details
-    // there is no dialog, so always-visible switches would be inert. Directly under the two
-    // dropdowns that reveal them.
-    ...(opensDetails ? [bool('allow_event_edit'), bool('allow_event_delete')] : []),
+    // A card with lists alone has no day or event to press, no event to change and no events
+    // to load (`todos.ts` › `CALENDAR_FIELDS`).
+    ...(calendars
+      ? [
+          { name: 'day_tap_action', selector: { ui_action: { actions: DAY_ACTION_OPTIONS } } },
+          { name: 'event_tap_action', selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } } },
+          {
+            name: 'event_hold_action',
+            selector: { ui_action: { actions: EVENT_ACTION_OPTIONS } },
+          },
+          // What a press on an event's text can do when the event does nothing of its own: follow
+          // a link in it. Here rather than with the location and the description, because it is a
+          // question of what a press does, and it competes with the two dropdowns above: shown
+          // only while both are Nothing, directly under them, as the two switches below are shown
+          // only while one opens details.
+          ...(eventActs ? [] : [bool('open_links')]),
+          // Dependent on purpose: they narrow what the event dialog offers, and without details
+          // there is no dialog, so always-visible switches would be inert. Directly under the two
+          // dropdowns that reveal them.
+          ...(opensDetails ? [bool('allow_event_edit'), bool('allow_event_delete')] : []),
+        ]
+      : []),
+    // Every time field the card draws steps by it, an event's and a to-do's alike, so a card with
+    // lists alone has it too. Not gated on what opens a form: a day's tap, the toolbar's add button,
+    // an event's details and a to-do's row each open one.
+    select(language, 'minute_step', MINUTE_STEPS),
     // What the card opens full size with, drawn on the Full Size page rather than here: its layout,
     // its days and its toolbar, offered whatever opens it, a tap, a hold or a toolbar button. Every
-    // other option of the overlay is YAML's, listed on that page.
+    // other option of the overlay is YAML's, listed on that page. A card with lists alone opens on
+    // its To-dos view, with no layout or days to choose.
     blockScope('overlay', [
-      select(language, 'view', VIEWS, 'view'),
-      number('days_to_show', 1),
+      ...(calendars ? [select(language, 'view', VIEWS, 'view'), number('days_to_show', 1)] : []),
       // Its own key: the card's Show Toolbar names the card's toolbar. The controls are named as
       // the card's are (`toolbar.*`), since they are the same controls.
       blockScope('toolbar', [
         { ...bool('show'), titleKey: 'overlay.toolbar.show' },
-        ...(fullSizeToolbar ? fullSizeToolbarControls(language, fullSizeSwitcher) : []),
+        ...(fullSizeToolbar
+          ? fullSizeToolbarControls(language, fullSizeSwitcher, todos, calendars, lists)
+          : []),
       ]),
     ]),
-    number('refresh_interval', 1, undefined, 'min'),
-    bool('refresh_on_navigate'),
+    ...(calendars
+      ? [number('refresh_interval', 1, undefined, 'min'), bool('refresh_on_navigate')]
+      : []),
   ],
 );
 
@@ -220,5 +262,8 @@ export function buildActionsSchema(ctx: SchemaCtx): HaFormSchema[] {
     Synthetic.eventHasOwnAction(ctx.config),
     fullSize.show,
     fullSize.show && fullSize.viewSwitcher,
+    todosMixed(ctx.config),
+    !todoOnly(ctx.config),
+    todosApply(ctx.config),
   );
 }

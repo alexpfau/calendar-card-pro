@@ -16,7 +16,7 @@
  * Assistant's calendar API does.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { withoutComments } from './helpers/without-comments';
@@ -24,12 +24,18 @@ import { homeAssistantFiles, installPolyfill, removePolyfill } from './intl-poly
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import * as CalendarChanges from '../src/interaction/calendar-changes';
+import { DAY_PANEL_TAG, type DayPanelParams } from '../src/rendering/day-panel';
 import { SEARCH_PANEL_TAG, type SearchPanelParams } from '../src/rendering/search-panel';
 import { forgetIntlFormats } from '../src/translations/intl-locales';
 import * as EventUtils from '../src/utils/events';
 import * as LiveCalendars from '../src/utils/live-calendars';
 import * as Logger from '../src/utils/logger';
 import type * as Search from '../src/utils/search';
+import {
+  VIEW_CHOICE_STORAGE_KEY,
+  configFingerprint,
+  writeHiddenCalendars,
+} from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -912,6 +918,30 @@ describe('what a term finds', () => {
     expect(found('dentist')).toHaveLength(2);
   });
 
+  it('updates the displayed results when another tab hides a calendar without refetching', async () => {
+    const config = configFor({}, { ...SEARCH_ON, legend: 'chips' });
+    const card = await mount(config);
+    const panel = await openSearch(card);
+    const input = await typeTerm('piano');
+    expect(drawnResults()).toHaveLength(1);
+    const before = wideRequests();
+
+    writeHiddenCalendars(configFingerprint(config), [BEN], localStorage);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: VIEW_CHOICE_STORAGE_KEY,
+        newValue: localStorage.getItem(VIEW_CHOICE_STORAGE_KEY),
+        storageArea: localStorage,
+      }),
+    );
+    await settle(card);
+    await panel.updateComplete;
+
+    expect(input.value).toBe('piano');
+    expect(drawnResults()).toEqual([]);
+    expect(wideRequests()).toEqual(before);
+  });
+
   it('finds an event two calendars share once, as filter_duplicates draws it', async () => {
     const shared = timed('2026-10-01T09:00:00Z', '2026-10-01T10:00:00Z', 'Parents evening', {
       uid: 'school-1',
@@ -1093,6 +1123,112 @@ describe('what a term finds', () => {
 //-----------------------------------------------------------------------------
 
 describe('picking a result', () => {
+  it.each(['grid', 'column'] as const)(
+    'rings and focuses the first drawn day in %s when the event starts on a hidden day',
+    async (view) => {
+      const overnight = view === 'grid';
+      calendars[ANNA] = [
+        overnight
+          ? timed('2026-06-21T22:30:00Z', '2026-06-22T09:00:00Z', 'Retreat')
+          : { summary: 'Retreat', start: { date: '2026-06-20' }, end: { date: '2026-06-24' } },
+      ];
+      const card = await mount(
+        configFor({
+          view,
+          start_date: 'start_of_week',
+          first_day_of_week: 'monday',
+          entities: overnight ? [ANNA] : [{ entity: ANNA, days_of_week: 'weekdays' }],
+          time_grid: { start_time: '07:00', end_time: '22:00' },
+          event_tap_action: { action: 'details' },
+        }),
+        { width: 1500 },
+      );
+      await openSearch(card);
+      const row = rowFor('retreat', 'Retreat');
+      const date = new Date(row.start).toISOString().slice(0, 10);
+      expect(date).toBe(overnight ? '2026-06-21' : '2026-06-20');
+      await pickWithKeyboard(card, 'retreat');
+      await afterClose(card);
+
+      expect(row.day).toBe('2026-06-22');
+      expect(ringed(card)).toContain('Retreat');
+      expect(focused(card)?.closest('.search-ring')).not.toBeNull();
+    },
+  );
+
+  it('recognizes Grid home when narrowing brings it to the open page', async () => {
+    calendars[ANNA].push(timed('2026-06-17T08:00:00Z', '2026-06-17T09:00:00Z', 'Standup'));
+    const card = await mount(
+      configFor({
+        view: 'grid',
+        start_date: 'start_of_week',
+        first_day_of_week: 'monday',
+        time_grid: { min_day_width: 100, show_past_events: false },
+      }),
+      { width: 900 },
+    );
+    // A layout switch can open Grid on a date inside its home week.
+    (card as unknown as { _goToPage(day: Date): void })._goToPage(new Date('2026-06-17T00:00:00Z'));
+    await settle(card);
+    expect(root(card).querySelector('.grid-container')!.textContent).toContain('Standup');
+
+    await measure(card, 380);
+    expect(root(card).querySelector('.grid-container')!.textContent).not.toContain('Standup');
+  });
+
+  it('opens the wide Month overflow panel on the first day that draws the result', async () => {
+    const allDay = (summary: string, start: string, end: string): RawEvent => ({
+      summary,
+      start: { date: start },
+      end: { date: end },
+    });
+    calendars[ANNA] = [
+      ...['Alpha', 'Beta', 'Gamma', 'Delta'].map((title) =>
+        allDay(title, '2026-06-22', '2026-06-25'),
+      ),
+      allDay('Retreat', '2026-06-20', '2026-06-24'),
+    ];
+    const card = await mount(
+      configFor({
+        view: 'month',
+        entities: [{ entity: ANNA, days_of_week: 'weekdays' }],
+        event_tap_action: { action: 'details' },
+      }),
+      { width: 1500 },
+    );
+    const requested = vi.fn();
+    card.addEventListener('show-dialog', (event) => {
+      const { dialogTag, dialogParams } = (
+        event as CustomEvent<{ dialogTag: string; dialogParams: DayPanelParams }>
+      ).detail;
+      if (dialogTag === DAY_PANEL_TAG) requested(dialogParams.title, dialogParams.focusRinged);
+    });
+    await openSearch(card);
+    await pickWithKeyboard(card, 'retreat');
+    await afterClose(card);
+
+    expect(requested.mock.calls).toEqual([['Monday, June 22, 2026', true]]);
+  });
+
+  it('reveals an ongoing event inside the search window without changing its dates', async () => {
+    calendars[ANNA] = [
+      { summary: 'Retreat', start: { date: '2025-06-16' }, end: { date: '2025-06-19' } },
+    ];
+    const card = await mount(configFor({ event_tap_action: { action: 'details' } }));
+    await openSearch(card);
+    const row = rowFor('retreat', 'Retreat');
+    expect([row.start, row.end, row.day]).toEqual([
+      Date.parse('2025-06-16'),
+      Date.parse('2025-06-19'),
+      '2025-06-17',
+    ]);
+    await pickWithKeyboard(card, 'retreat');
+    await afterClose(card);
+
+    expect(ringed(card)).toContain('Retreat');
+    expect(focused(card)?.closest('.search-ring')).not.toBeNull();
+  });
+
   it.each([
     ['list', 'td.event.search-ring'],
     ['column', '.column-events > .event.search-ring'],
@@ -1117,6 +1253,98 @@ describe('picking a result', () => {
       expect(ringed(card)).toContain('Dentist check-up');
       expect(root(card).querySelectorAll('.search-ring')).toHaveLength(1);
       expect(root(card).querySelector(ring)).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ['already loaded as the panel closes', false],
+    ['loaded once the panel has gone', true],
+  ])(
+    'lands on the event in a crammed grid, which starts the new page first, its page %s (backlog item 725)',
+    async (_, late) => {
+      const card = await mount(
+        configFor({
+          view: 'grid',
+          time_grid: { min_days_fallback: 'cramp', min_days_to_show: 7 },
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 300 },
+      );
+      expect(root(card).querySelector('ha-card')!.classList.contains('days-scroll')).toBe(true);
+      const area = root(card).querySelector<HTMLElement>('.content-container')!;
+      Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 1000 } });
+      area.scrollLeft = 650;
+      // Where the browser would scroll the ringed event to, along a page started at its first day.
+      const scrolledFrom: number[] = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!this.classList.contains('search-ring')) return;
+        scrolledFrom.push(area.scrollLeft);
+        area.scrollLeft = 420;
+      });
+
+      // Held, the page is drawn, and its event ringed and scrolled to, in one update.
+      if (late) ['2026-11', '2026-12'].forEach((held) => heldMonths.add(held));
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+      if (late) expect(scrolledFrom).toEqual([]);
+      held.splice(0).forEach((answer) => answer());
+      await settle(card);
+
+      expect(month(card)).toBe('December 2026');
+      expect(ringed(card)).toContain('Dentist check-up');
+      expect(scrolledFrom).toEqual([0]);
+      expect(area.scrollLeft).toBe(420);
+    },
+  );
+
+  it.each([
+    ['already loaded as the panel closes', false],
+    ['loaded once the panel has gone', true],
+  ])(
+    'lands on the event in a list whose lanes scroll, which starts the new page first, its page %s (backlog item 728)',
+    async (_, late) => {
+      const card = await mount(
+        configFor({
+          view: 'list',
+          lanes: true,
+          event_tap_action: { action: 'details' },
+        } as Partial<Types.Config>),
+        { width: 300 },
+      );
+      expect(root(card).querySelector('ha-card')!.classList.contains('lanes-scroll')).toBe(true);
+      const area = root(card).querySelector<HTMLElement>('.content-container')!;
+      Object.defineProperties(area, { clientWidth: { value: 300 }, scrollWidth: { value: 600 } });
+      area.scrollLeft = 300;
+      // Where the browser would scroll the ringed event to, along a page started at its first lane.
+      const scrolledFrom: number[] = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (!this.classList.contains('search-ring')) return;
+        scrolledFrom.push(area.scrollLeft);
+        area.scrollLeft = 140;
+      });
+
+      if (late) ['2026-11', '2026-12'].forEach((held) => heldMonths.add(held));
+      await openSearch(card);
+      await pickWithKeyboard(card, 'check');
+      await afterClose(card);
+      if (late) {
+        // The outgoing page waits as the user left it.
+        expect(scrolledFrom).toEqual([]);
+        expect(area.scrollLeft).toBe(300);
+      }
+      held.splice(0).forEach((answer) => answer());
+      await settle(card);
+
+      expect(month(card)).toBe('December 2026');
+      expect(ringed(card)).toContain('Dentist check-up');
+      expect(root(card).querySelector('.lane-matrix .search-ring')).not.toBeNull();
+      expect(scrolledFrom).toEqual([0]);
+      expect(area.scrollLeft).toBe(140);
     },
   );
 
@@ -1242,19 +1470,30 @@ describe('picking a result', () => {
       return card;
     }
 
+    it('brings the day\'s "+N more" into view before its panel rings a banner it folds', async () => {
+      // Each scroll into view and each dialog asked for, in order.
+      const order: Array<Element | string> = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        order.push(this);
+      });
+      const asked = (ev: Event) =>
+        order.push((ev as CustomEvent<{ dialogTag: string }>).detail.dialogTag);
+      document.addEventListener('show-dialog', asked);
+      onTestFinished(() => document.removeEventListener('show-dialog', asked));
+
+      const card = await pickHoliday('Holiday 4');
+      const more = root(card).querySelector('.grid-more');
+      expect(more).not.toBeNull();
+      expect(order.slice(-2)).toEqual([more, DAY_PANEL_TAG]);
+    });
+
     it('rings the banner the band draws and moves focus to it', async () => {
       const card = await pickHoliday('Holiday 1');
       expect(ringed(card)).toBe('Holiday 1');
       expect(root(card).querySelector('.grid-banner.search-ring')).not.toBeNull();
       expect((focused(card) as HTMLElement | null)?.closest('.grid-banner')).not.toBeNull();
-    });
-
-    it('rings nothing for a banner the band’s rows leave out, and keeps focus on the magnifier', async () => {
-      const card = await pickHoliday('Holiday 4');
-      expect(root(card).querySelector('.grid-banner')).not.toBeNull();
-      expect(ringed(card)).toBeNull();
-      expect(focused(card)).toBe(magnifier(card));
-      expect((card as unknown as { _searchRing: unknown })._searchRing).toBeNull();
     });
   });
 

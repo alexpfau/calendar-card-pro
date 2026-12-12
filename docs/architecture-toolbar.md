@@ -5,7 +5,8 @@ title: Toolbar & Navigation
 # Toolbar & Navigation
 
 This page is for contributors changing the header toolbar: the date navigation, the view switcher,
-the calendar filter, the menus, refresh and reset. No control writes the card's configuration. Most
+the calendar filter, the menus, refresh, reset and a card's to-do controls. No control writes the
+card's configuration. Most
 change only what this device shows, while add and the configuration's own buttons run actions (a
 new event, or any Home Assistant action), so this page is mostly about which state each control
 owns. Users'
@@ -80,6 +81,14 @@ the configuration.
   passed by. Storage is under [What the Browser Stores](/architecture-data#what-the-browser-stores).
 - **A month's pages.** Arrows, swipes, the picker and Page Up and Page Down step whole months, from
   the month the heading names, each keyed by its 1st.
+- **Arriving.** A page a swipe asked for slides in `UI.SWIPE_ARRIVAL_OFFSET` from the side the
+  finger came from; one the arrows, Home or the picker asked for slides in the shorter
+  `UI.STEP_ARRIVAL_OFFSET` (`_slidePage`), from the inline end going forward in time and the
+  inline start going back, crammed days that take no swipe included. Either starts at
+  `UI.ARRIVAL_OPACITY`, so the days are never blank for a frame, and plays once the page is drawn
+  (`_syncSwipeArrival`); a page asked for since takes it with it. Starting it cancels the dim's
+  opacity transition (`.page-pending`), which Chromium and WebKit otherwise ran on after the dim's
+  class had gone, so the days flashed dim as the arrival ended. Keyboard paging slides nothing.
 - **A view switch carries the date in view** (`_dateInView`, `_openOnDate` in `_chooseView`): a
   month's selected day, else its own (today where it holds today, else its 1st), or the other
   views' page's first day, in time order even for a list read latest first, so those three switch
@@ -115,10 +124,17 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   configuration, so any edit resets every device. Old entries are pruned past `MAX_VIEW_CHOICES`,
   never deleted on edit, since no card learns which configuration it replaced.
 - **What it offers.** Every layout `switcherOffers` names, pressable at any width, with the
-  requested view marked (`requestedView`), not the effective one: a pick the card is too narrow
-  for draws the list while its own segment stays marked, so a switcher never strands a layout and
-  a phone always has the way back from Month. Reset counts a held pick whatever it draws
-  (`_viewChoiceShows`).
+  layout drawn marked (`effectiveView`): a pick the card is too narrow for draws the list, and List
+  is marked, so the bar never says one layout over another (backlog item 663). The pick is held
+  (`requestedView`) and drawn once there is room, so a switcher never strands a layout and a phone
+  always has the way back from Month. Where List is not offered, the pick stays marked, as nothing
+  else could be. Reset counts a held pick whatever it draws (`_viewChoiceShows`).
+- **A pick uses the page turn.** The arriving body, or just the calendar days if the sidebar
+  stays docked, moves `UI.STEP_ARRIVAL_OFFSET` from its button's side, starting at
+  `UI.ARRIVAL_OPACITY` over `TIMING.SWIPE_ARRIVAL`. Menu picks and Reset fade in place.
+  A pick the width still draws as List animates nothing. Switching between a calendar layout
+  and To-dos animates the whole body once. Reset fades in only what it draws anew: the other body, or the days on
+  another layout or page, never the calendars it only shows again.
 - **What a pick draws.** The days a fresh load draws at that width. The band a view on screen
   keeps admits only the view, at its floor, where a fresh load would fall back to the list; it
   never adds a day. Reset refits `view` by the same rule.
@@ -126,7 +142,7 @@ device's choice, else `view`) and the effective view the width fit makes of it (
   commands' widths, which `stylesheet.test.ts` reconciles; `_syncToolbarLabelFit` only ever drops
   them.
 - **Collapsed.** On a narrow card the switcher is one 60px button (`renderCollapsedSwitcher`):
-  the pictogram of `ViewSwitcher.selected`, the requested view, and the month's caret, named
+  the pictogram of `ViewSwitcher.selected`, the layout drawn, and the month's caret, named
   "Layout: Month" from the card strings `layout` and `layoutCurrent`. Its menu rows are toggles
   with `aria-pressed`, as the segments are, and only this menu moves focus with the arrows, Home
   and End (`moveInLayoutMenu`): the filter's holds checkboxes and two actions. A key's pick
@@ -157,7 +173,14 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
 - **Chips fold by measurement.** `_syncLegendFit` folds the chips into the `menu` button after a
   render, never inside a resize, since either can change the card's height; unfolding needs
-  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate.
+  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate. The fold is judged by
+  `Legend.legendItems`, in `_legend()` and `_syncLegendFit` alike: two readings of the chips that
+  disagreed would fold and unfold them on every render.
+- **A person's chip is a calendar with its lists.** A list whose `link_calendar` names a calendar
+  the legend lists is one of its `parts`, not a chip of its own; pressing it, or its menu row, hides
+  or shows them together (`_showCalendars`), and each id is stored where it always was. Its split
+  lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
+  toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
 
 ## 📋 Menus
 
@@ -165,6 +188,11 @@ The filter's menu, the start group's overflow menu and the collapsed switcher's 
 modal `<dialog>` elements run by one controller, `rendering/menu.ts`, each its own `MenuKind`. `showModal()` puts them in the top layer, past `ha-card`'s
 `overflow: hidden`.
 
+- **Opening.** A menu grows out of its button's edge, under the button's middle, from
+  `MENU_GROW_FROM` over `MENU_GROW_MS` (`grow`): a Web Animation of its transform alone, so it is
+  opaque from the first frame and never writes the dialog's style. `positionMenu`, which runs after
+  every update, divides what it measures by the scale it reads (`scaleOf`), as a grow may still be
+  playing. A menu closes at once, and nothing grows where the system asks for less motion.
 - **Every close goes through `closeMenu`**, and the card closes a menu before anything takes its
   button away: in `willUpdate`, in `_applyVisibility`, on a change of width and on disconnect.
 - **Opaque surfaces.** Both read their colors off hidden stand-ins (`surfaceColor` in
@@ -183,7 +211,8 @@ As the card narrows the bar gives way in a fixed order, keeping one line per row
 
 1. The switcher's words become pictograms.
 2. The start group folds into a three-dot menu from its end, the configuration's buttons first, then
-   add. Its first control never folds, and a menu never holds one control.
+   add. The filter never folds, which the menu has no row for, nor anything before it, nor, while ◧
+   leads, the control after it (`pinnedCount`), and a menu never holds one control.
 3. The switcher collapses into one button, once the start group is at its narrowest
    (`collapseBelow`): 396px for the filter, add, four layouts and all three end controls. The
    start group then stays at its narrowest, so nothing comes back as the card narrows.
@@ -199,6 +228,10 @@ switcher collapsed. Crossing a threshold can log a resize-observer loop error, w
 Assistant's frontend discards, so only a page outside it, such as a test harness, shows one. Where
 the row still overflows, `_syncStartFoldFit` folds one more step, a control and then the switcher,
 never fewer.
+
+Focus follows a folding control both ways: a control that folds while it has focus hands it to the
+menu button (`_handFocusToMenu`), and the menu button, where a new width unfolds the menu and so
+takes it away, hands it to the first control the menu showed (`_handFocusFromMenu`).
 
 ## 🔄 Refresh & Reset
 
@@ -217,3 +250,100 @@ never fewer.
 
 The magnifier (`renderSearchButton`) is drawn only with the date navigation, since a pick pages the
 card. The panel is under [Search](/architecture-interaction#search).
+
+## ☑️ To-do Controls
+
+A card with to-do lists adds three things to the toolbar: ◧, the To-dos entry in the switcher, and
+its lists in the filter. A card without lists draws none of them, and its toolbar is exactly as the
+sections above describe.
+
+### The Sidebar Button
+
+◧ (`renderTodosButton`) opens and closes the left column: the sidebar beside the calendar and the
+rail beside the To-dos view, one state for both, stored as the to-do choice's `sidebarOpen`
+(`_toggleLeft`). The calendar body draws it on a card with calendars only where the sidebar docks
+and `toolbar → todos` keeps it (`_drawsTodosButton`), pressed while the sidebar shows. While the
+sidebar is closed and a shown list holds an overdue to-do, it carries the filter's dot and its name
+adds the count (`TodoChrome.overdueText`). In the To-dos body it toggles the rail, where the rail
+fits (`railButton`).
+
+- **First, and pinned.** It leads the start group (`startControls`), and while it does the planner
+  pins two controls rather than one (`utils/toolbar-fold.ts` › `pinnedCount`), so the folded
+  filter after it, which the menu has no row for, never folds away. The add button comes after the
+  filter, in both bodies. The group draws each control by a key of its own (`renderStartGroup`),
+  so ◧ coming or going as the card crosses `DOCK_MIN_WIDTH` leaves the controls after it, and focus
+  on them, where they were. + turning into its room, where a body has nothing to add to, keeps +'s
+  place, empty, and adds the room at the end. Were + and its room to trade places, Lit would move
+  a lone button of the configuration's own to make the swap, and a moved element loses focus.
+- **Its room kept.** Where the calendar body draws no ◧ but the To-dos view may, from
+  `DOCK_MIN_WIDTH` on a card whose To-dos view is reachable, the row keeps its room (`todosSlot`,
+  `ActionRow.spacerPx`), never pinned, folded or focused, so switching bodies moves nothing.
+- **One plan for both bodies.** The To-dos body keeps the calendar body's controls and fold plan
+  (`_todosBodyToolbar`), the filter included, since it hides lists there too. The To-dos body
+  draws the filter as its button whatever `legend` says, never the chips, which crowded its
+  heading (backlog item 708, `foldedLegend` and `drawsLegendChips` in `toolbar.ts`). Where the
+  calendar body draws chips alone, it keeps the button's room (`filterSlot`, `_keepsFilterRoom`)
+  on a card whose To-dos view is reachable, so both bodies plan the same start group, and the
+  To-dos body draws the button in that room, at the group's end, so nothing before it moves. The
+  room counts toward the switcher's words in the calendar too, so such a card drops them one
+  control's width earlier than it did. The chips
+  are measured and folded on the calendar's heading row alone (`_syncLegendFit`), a frame after
+  the card returns to it; a switch of bodies never folds or unfolds them. Focus on a chip that
+  folds goes to the filter's button, and focus on the button when they unfold goes back to that
+  chip, else the first (`_handFocusFromChips`). The magnifier finds events and to-dos, as in a
+  layout, the heading row holds the title, and + adds a to-do to a list the filter shows (`todoAdd`,
+  `TodoChrome.shownCanAdd`). A card that has no calendar to write to keeps +'s room in the calendar
+  body (`addSlot`) for the To-dos view's +, as the To-dos body keeps it while the filter hides every
+  list that could take one; the room reads every list (`TodoChrome.canAdd`), so the filter never
+  moves the switcher. Such a room, +'s or the filter's, goes at the start group's end, after the menu button
+  (`renderStartGroup`), where it reads as the space before the switcher rather than a gap between
+  two buttons. The group keeps its width, so the switcher stays where it is; the configuration's
+  own buttons and the menu button after the room close up by one place, which a gap would
+  otherwise hold.
+- **One width for the action row.** The action row spans the card above a docked sidebar too, so
+  both bodies plan it at the card's width (`_syncToolbarLabels`), whatever the sidebar does. ◧, the
+  rail, and a layout whose sidebar opens where another's stays closed never change the switcher's
+  form. The heading row sits in the calendar column, so the month's short form is fitted to that
+  column's width instead (`_calendarBodyWidth`, `_monthFormShort`), as are the filter's chips.
+
+### The To-dos Entry
+
+To-dos is a sibling of the layouts, not a fifth layout: a switcher entry is a layout or `todos`
+(`SwitcherEntry`). `switcherEntries` in `config/config.ts` puts it after the layouts a card with
+calendars offers, where To-dos is reachable (`TodoSetup.reachable`: the YAML writes no
+`view_switcher_layouts`, writes one naming `todos`, or writes `view: todos`). Choosing it switches
+the card's body (`_showTodos`) and stores `surface` in the to-do choice; the requested layout and
+the view choice stay as they were, so a layout chosen from the To-dos view brings the calendar back
+and is then chosen as ever. `view: todos` starts the card on To-dos over the layout
+`returnLayout` names. A card of lists alone offers no entries, since its body is the To-dos view
+alone, with no month, dates or filter; its magnifier finds the lists' to-dos.
+
+- **Collapsed.** A collapsed switcher that offers To-dos is split (`renderSplitSwitcher`): the
+  layout pill, naming the layout underneath, and the To-dos segment on one track. On the calendar
+  the pill opens the menu, which lists the layouts alone; while To-dos shows, its first press
+  returns to the layout instead and names no popup.
+- **The minimal switcher.** A card with calendars whose toolbar draws no switcher of its own still
+  needs a way into To-dos, so it draws `_minimalSwitcher`: the layout underneath and To-dos. With a
+  toolbar it takes the switcher's place; without one it sits at the end of the title row
+  (`renderTitleRow`), with + while the To-dos view shows and the overlay's Close. Its layout segment
+  returns to the calendar and changes no layout, so it has no menu and never collapses
+  (`ViewSwitcher.fixed`, `ActionRow.fixed`).
+
+### Lists in the Filter
+
+The filter offers a card's lists after its calendars (`config/todo-config.ts` › `filterableIds`); a
+list also named under `entities:` is offered once, as a list. The menu then holds two sections, each a group named
+by its heading, and a list's chip and row carry the `todo-list` class: an 8px ring in the chip's
+start padding (`rendering/todo-styles.ts`), and the lists' heading as its description
+(`listsName`). Names and colors come from `todos.js` (`TodoChrome.lists`), the automatic palette
+included.
+
+The hidden set holds calendars and lists alike, but each half is stored under its own key, the
+lists' in the to-do choice's `hiddenLists`. A hidden list leaves the calendar's days, the sidebar,
+◧'s dot, the overlay, search, the add form's and Move's list choices (`TodoHost.hiddenLists`), an
+open peek, which closes once it holds nothing the filter shows (`TodoHost.closePeek`), and
+the To-dos view, which draws from `Session.shown()`, the model without the hidden lists, and keeps
+its Today and Scheduled tiles by every list, as the sidebar's Today is. Show all, Hide all and
+Reset act on both halves. An open add form or details hear a change of the hidden set from any
+card or tab (`TodoRuntime.filtered`): the add form keeps a list chosen before it was hidden and
+takes no new pick of one.

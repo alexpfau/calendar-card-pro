@@ -109,6 +109,7 @@ const EXAMPLE_STORIES = [
   { text: 'Now & Next', link: '/guide/now-and-next' },
   { text: 'Today & Tomorrow', link: '/guide/today-and-tomorrow' },
   { text: 'Hallway Agenda', link: '/guide/one-calendar-many-purposes' },
+  { text: 'Chores & Shopping', link: '/guide/chores-and-shopping' },
   { text: 'Birthdays & Holidays', link: '/guide/birthdays-and-holidays' },
   { text: 'Bin Day', link: '/guide/bin-day' },
   { text: 'House Log', link: '/guide/house-log' },
@@ -255,6 +256,7 @@ export default defineConfig({
         items: [
           { text: 'Calendars', link: '/features/core-settings' },
           { text: 'Calendar Lanes', link: '/features/lanes' },
+          { text: 'To-dos', link: '/features/todos' },
           { text: 'Filtering & Text Replacement', link: '/features/filtering' },
           { text: 'Event Content & Display', link: '/features/event-content' },
           { text: 'Split Multi-Day Events', link: '/features/multi-day-events' },

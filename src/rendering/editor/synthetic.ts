@@ -21,6 +21,7 @@ import {
 } from '../../config/view';
 import { eventActionKind } from '../../interaction/event-action-kind';
 import { CARD_LANGUAGES } from '../../translations/language-codes';
+import { getLocalDateKey } from '../../utils/dates';
 import * as EntityColors from '../../utils/entity-colors';
 import * as Helpers from '../../utils/helpers';
 import * as StartDate from '../../utils/start-date';
@@ -89,13 +90,6 @@ const INITIAL_INDICATOR_CUSTOM = '⭐';
 const INITIAL_ACCENT_COLOR = Config.DEFAULT_CONFIG.accent_color;
 
 const BUILT_IN_INDICATORS = ['tile', 'dot', 'pulse', 'glow'] as const;
-
-function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 /**
  * Whether a configured value counts as set.
@@ -240,22 +234,6 @@ export function heightMode(config: Readonly<Types.Config>): 'auto' | 'fixed' | '
   if (isSet(config.card_height) && config.card_height !== 'auto') return 'fixed';
   if (isSet(config.card_max_height) && config.card_max_height !== 'none') return 'maximum';
   return 'auto';
-}
-
-/**
- * The floor Custom starts from where none below the day count is written: the fewest days the
- * layout sheds to by default, two for Columns and one for Grid.
- *
- * @param view - Columns or Grid
- * @returns The floor
- */
-function narrowFitDefaultFloor(view: Types.EffectiveView): number {
-  // On a card that pages: Custom keeps a floor below the day count whatever the toolbar shows.
-  const paging = { show: true, navigation: true };
-  return resolveMinDaysToShow(
-    { ...Config.DEFAULT_CONFIG, days_to_show: 7, toolbar: paging } as Types.Config,
-    view,
-  );
 }
 
 /**
@@ -538,10 +516,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
    * `min_days_fallback` in the layout's block (`ViewConfig.narrowFit`). Shown as the configuration
    * reads, never written by reading it, so a combination stays as written. A pick writes its
    * choice: fewer days keeps a floor already below the day count and otherwise leaves it to the
-   * layout's default; a list writes the floor at the day count; narrower keeps every day, writing
-   * the floor at the day count where the layout's own would shed (Grid's is one); Custom,
-   * the one combination the others do not name, sheds to a floor below the day count and keeps
-   * that many narrower, which Down To and Below That then edit. A one-day layout has no Custom.
+   * layout's default; a list writes the floor at the day count; scrolling sideways keeps a floor
+   * already below the day count, which Down To then edits, and otherwise keeps every day, writing
+   * the floor at the day count where the layout's own would shed (Grid's is one). Below the floor,
+   * the days keep `min_day_width` and scroll (backlog item 663).
    */
   narrow_fit: {
     configKeys: ['min_days_fallback', 'min_days_to_show'],
@@ -562,6 +540,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
         case 'list':
           return { changes: { min_days_fallback: undefined, min_days_to_show: days } };
         case 'cramp': {
+          // A floor already below the day count stays, so Fewer Days' Down To carries over.
+          if (shed !== undefined) {
+            return { changes: { min_days_fallback: 'cramp', min_days_to_show: shed } };
+          }
           // Columns keeps every day under `cramp` with no floor written; Grid's floor stays one,
           // so it is written at the day count there.
           const unset = {
@@ -577,11 +559,6 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
           return {
             changes: { min_days_fallback: 'cramp', min_days_to_show: every ? undefined : days },
           };
-        }
-        case 'custom': {
-          if (days <= 1) return { changes: {} };
-          const floor = shed ?? Math.max(1, Math.min(narrowFitDefaultFloor(view), days - 1));
-          return { changes: { min_days_fallback: 'cramp', min_days_to_show: floor } };
         }
         default:
           return { changes: { min_days_fallback: undefined, min_days_to_show: shed } };
@@ -628,7 +605,10 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
 
       if (value === 'fixed') {
         const match = FIXED_DATE_PATTERN.exec(current);
-        return { changes: { start_date: match ? match[1] : todayIso() }, pending: discardDates };
+        return {
+          changes: { start_date: match ? match[1] : getLocalDateKey(new Date()) },
+          pending: discardDates,
+        };
       }
 
       if (value === 'offset') {
@@ -727,6 +707,21 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
       value === 'off' || typeof value !== 'string'
         ? { changes: { allday_badge: undefined } }
         : { changes: { allday_badge: value } },
+  },
+
+  /**
+   * `day_line` as a dropdown, because its default is a third value: `auto` draws the line while a
+   * list shows on calendar days. On and Off store `true` and `false`; Automatic clears the key where
+   * `auto` is what applies anyway.
+   */
+  day_line_mode: {
+    configKeys: ['day_line'],
+    derive: (config) =>
+      config.day_line === true ? 'on' : config.day_line === false ? 'off' : 'auto',
+    apply: (value) =>
+      value === 'on' || value === 'off'
+        ? { changes: { day_line: value === 'on' } }
+        : { changes: { day_line: undefined } },
   },
 
   week_number_mode: {
