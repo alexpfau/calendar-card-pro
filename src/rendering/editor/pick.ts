@@ -162,7 +162,7 @@ export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: Pick
   ['.grid-banner', { page: 'which_events', heading: 'heading_allday_multiday' }],
   // Grid's own parts open their settings where each topic keeps them, in Grid.
   [
-    '.grid-now-line, .grid-now-dot',
+    '.grid-now-line, .grid-now-dot, .grid-now-pill, .grid-now-rail',
     {
       page: 'events',
       heading: 'heading_event_state',

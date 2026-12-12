@@ -797,7 +797,7 @@
   "entity.year_field.helper": "Var det anpassade mönstret söker. Den inbyggda markören YEAR= läser alltid beskrivningen.",
   "entity.year_pattern.aliases": "födelsedag, födelseår",
   "time_grid.min_day_width": "Minsta dagbredd",
-  "time_grid.min_day_width.helper": "Standardvärdet 100 px rymmer tre dagar vid 383 px.",
+  "time_grid.min_day_width.helper": "Standardvärdet 100 px rymmer tre dagar vid 401 px.",
   "time_grid.min_days_to_show": "Ned till",
   "time_grid.min_days_to_show.helper": "Minsta antal dagar sida vid sida; 1 när inget är angivet.",
   "time_grid.start_time": "Första timmen",

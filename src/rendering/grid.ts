@@ -473,15 +473,21 @@ function renderDayTints(
  * @param band - The visible band
  * @param config - Card configuration
  * @param hass - Home Assistant instance, for locale-aware hour formatting
+ * @param nowLine - Where the now pill goes, or `null` where none is drawn
+ * @param showNowLine - Whether the now indicator is on, which sizes the axis for its pill even
+ *   where none is drawn
  * @returns Rendered axis labels
  */
 function renderAxis(
   band: Grid.GridBand,
   config: Types.Config,
-  hass?: Types.Hass | null,
+  hass: Types.Hass | null | undefined,
+  nowLine: NowLine | null,
+  showNowLine: boolean,
 ): TemplateResult {
   const bandLength = band.endMin - band.startMin;
   const use24h = FormatUtils.resolveTimeFormat24h(config, hass);
+  const pill = ViewConfig.axisHoldsNowPill(config);
   const cadence = Grid.axisCadenceMinutes(
     Number(ViewConfig.resolveTimeGridOption(config, 'axis_label_minutes')),
   );
@@ -493,9 +499,21 @@ function renderAxis(
   }));
 
   return html`
-    <div class="grid-axis" style=${styleMap({ gridColumn: '1', gridRow: '4' })}>
+    <div
+      class=${nowLine !== null && pill ? 'grid-axis grid-axis-pill' : 'grid-axis'}
+      style=${styleMap({
+        gridColumn: '1',
+        gridRow: '4',
+        ...(nowLine ? { '--calendar-card-grid-now-top': `${nowLine.pct}%` } : {}),
+      })}
+    >
       <div class="grid-axis-sizer" aria-hidden="true">
         ${labels.map(({ text }) => html`<span>${text}</span>`)}
+        ${
+          showNowLine && pill
+            ? html`<span class="grid-now-pill-sample">${NOW_PILL_SAMPLE}</span>`
+            : nothing
+        }
       </div>
       ${labels.map(
         ({ text, topPct }) =>
@@ -508,8 +526,53 @@ function renderAxis(
             ${text}
           </div>`,
       )}
+      ${
+        nowLine && pill
+          ? html`<div class="grid-now-pill" aria-hidden="true">
+              ${nowPillReading(nowLine.at, use24h, config.time_two_digit_hours)}
+            </div>`
+          : nothing
+      }
     </div>
   `;
+}
+
+/**
+ * Where the now indicator is drawn: the minute it shows and its place in the band.
+ */
+interface NowLine {
+  /** The current minute, seconds dropped. */
+  at: Date;
+  /** Distance from the top of the band, as a percentage. */
+  pct: number;
+}
+
+/**
+ * The widest reading the now pill can show, laid into the axis's hidden sizer.
+ *
+ * The axis is as wide as its widest content, and the pill is wider than any hour label. Sized
+ * from the pill shown, the axis would widen at ten o'clock and narrow again on a page without
+ * today, moving every day column as it did. Sized from this, it holds one width whatever the
+ * time and whichever days are shown. The pill's digits are tabular, so any two-digit hour is the
+ * widest.
+ */
+const NOW_PILL_SAMPLE = '22:58';
+
+/**
+ * The time the now pill reads: hours and minutes, `14:50` or `2:50`.
+ *
+ * A 12-hour reading leaves out its day period. The hour labels beside it already say AM or PM, and
+ * the period would make the pill, and with it the axis, half again as wide.
+ *
+ * @param at - The minute to read
+ * @param use24h - Whether the card writes 24-hour times
+ * @param twoDigitHours - Whether hours are padded to two digits
+ * @returns The reading
+ */
+export function nowPillReading(at: Date, use24h: boolean, twoDigitHours: boolean): string {
+  const hours = use24h ? at.getHours() : at.getHours() % 12 || 12;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${twoDigitHours ? pad(hours) : hours}:${pad(at.getMinutes())}`;
 }
 
 /**
@@ -2175,12 +2238,27 @@ export function renderGridGroupedEvents(
   const scrolls = scrollDayPx > 0;
   const dayFloor = scrolls ? `${scrollDayPx}px` : '0';
 
+  // The now indicator, drawn only while the days shown hold today and the time is inside the
+  // band: a pill on the axis, a faint line across every day, and today's own line and dot.
+  // Placed to the minute, so the render that a state change causes rewrites nothing until the
+  // minute does (`renderDayBody`).
+  const nowMinute = new Date(now);
+  nowMinute.setSeconds(0, 0);
+  const holdsToday = gridDays.some((day) => Leaves.classifyDay(day.timestamp).isToday);
+  const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
+  const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
+  const axis = showAxisLabels ? renderAxis(band, config, hass, nowLine, showNowLine) : nothing;
+
   return html`
     <div
       class=${scrolls && showAxisLabels ? 'grid-container axis-pinned' : 'grid-container'}
       style=${styleMap({
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
+        '--calendar-card-grid-gap': gutter,
+        ...(showNowLine
+          ? { '--calendar-card-grid-now-color': ViewConfig.resolveGridNowColor(config) }
+          : {}),
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and
         // `calc(3vh + 2px)` survive intact. Under a fixed content height it is a track
@@ -2299,8 +2377,17 @@ export function renderGridGroupedEvents(
         }
         ${banded ? separators('3') : nothing} ${bandBoundaries}
       </div>
-      ${showAxisLabels ? renderAxis(band, config, hass) : nothing} ${renderRules(gridDays.length)}
+      ${axis} ${renderRules(gridDays.length)}
       ${Grid.bandEndHasRule(band, slotMinutes) ? renderGridEndRule(hourLineColor) : nothing}
+      ${
+        nowLine
+          ? html`<div
+              class="grid-now-rail"
+              aria-hidden="true"
+              style=${styleMap({ '--calendar-card-grid-now-top': `${nowLine.pct}%` })}
+            ></div>`
+          : nothing
+      }
       ${gridDays.map((day, index) =>
         renderDayBody(
           day,
@@ -2318,6 +2405,7 @@ export function renderGridGroupedEvents(
           eventsTappable,
           dayLabelIds[index],
           lanes,
+          index === gridDays.length - 1,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2596,6 +2684,7 @@ function layoutDayBlocks(
  * @param eventsTappable - Whether each timed block is a tap target of its own
  * @param dayLabelId - The id of the day's header, which describes each tappable block
  * @param lanes - The lanes the day is divided among, in order, or none
+ * @param lastDay - Whether the column is the grid's last, which has no day rule after it
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2614,6 +2703,7 @@ function renderDayBody(
   eventsTappable = false,
   dayLabelId?: string,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
+  lastDay = false,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2649,6 +2739,10 @@ function renderDayBody(
   const nowPct = showNowLine && isToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowMin = nowPct === null ? null : Grid.minutesFromMidnight(nowMinute);
   const nowTop = styleMap({ top: `${nowPct}%` });
+  // The last day has no day rule after it, so its line ends at its own edge with no cap.
+  const lineStyle = lastDay
+    ? styleMap({ top: `${nowPct}%`, '--calendar-card-grid-now-end': '0px' })
+    : nowTop;
 
   // The line goes before the plane and the dot after it: positioned elements with no
   // z-index paint in document order, so the blocks cover the line the way they let the
@@ -2675,7 +2769,7 @@ function renderDayBody(
       ${
         nowPct === null
           ? nothing
-          : html`<div class="grid-now-line" aria-hidden="true" style=${nowTop}></div>`
+          : html`<div class="grid-now-line" aria-hidden="true" style=${lineStyle}></div>`
       }
       <div
         class=${classMap({ 'grid-day-plane': true, 'grid-day-plane-now': nowPct !== null })}

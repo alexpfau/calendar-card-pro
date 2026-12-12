@@ -344,8 +344,9 @@ The card arms one refresh timer (`startRefreshTimer`) and reconciles four displa
 `shouldUpdate` skips renders for unrelated `hass` updates, so nothing else repaints on time.
 
 - **Refresh.** At the deadline of the data on screen, unless every calendar is live; a `cache` load.
-- **Now line** (`_syncNowLineTimer`). Once a minute while grid draws its now line, with a `cache`
-  load on a new day.
+- **Now line** (`_syncNowLineTimer`). As each minute begins while grid draws its now line, since its
+  pill reads the time, with a `cache` load on a new day. Armed again from the clock after each tick
+  rather than repeated, so a throttled tab skips the minutes it slept through.
 - **Midnight** (`_syncMidnightTimer`). After local midnight while the window follows today or shows
   fewer days than configured, with a `cache` load. The now line and midnight timers claim the day
   (`_claimRollover`), so only the first loads.

@@ -1897,11 +1897,11 @@ describe('resolveColumnFit — grid reduction', () => {
     config.column = { min_day_width: 300, min_days_to_show: 5, min_days_fallback: 'cramp' };
 
     // 3 x 100 + 32 of card padding + 3 gutters (two between days, one before the axis)
-    // + a 48px max-content axis. The gutter is grid's own 1px, not the card-level 10px:
-    // the threshold has to reserve the space the grid renderer actually draws, or it
-    // sheds a column the card had room for.
+    // + a 66px max-content axis, the width the now pill holds it at. The gutter is grid's
+    // own 1px, not the card-level 10px: the threshold has to reserve the space the grid
+    // renderer actually draws, or it sheds a column the card had room for.
     expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
-    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(383);
+    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(401);
     expect(resolveColumnFit('grid', config, 426, null)).toEqual({ view: 'grid', columns: 3 });
   });
 
@@ -1962,14 +1962,14 @@ describe('resolveColumnFit — grid reduction', () => {
     const cardLevel = build();
     cardLevel.day_spacing = '40px';
 
-    expect(computeColumnThresholdPxFor(cardLevel, 3, 'grid')).toBe(383);
-    expect(computeColumnThresholdPxFor(build({ day_spacing: '40px' }), 3, 'grid')).toBe(500);
+    expect(computeColumnThresholdPxFor(cardLevel, 3, 'grid')).toBe(401);
+    expect(computeColumnThresholdPxFor(build({ day_spacing: '40px' }), 3, 'grid')).toBe(518);
   });
 
   it('lets grid override its own minimum day width', () => {
     const config = build({ min_day_width: 120 });
 
-    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(443);
+    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(461);
   });
 
   it('reserves a fixed time axis and every gap before accepting day tracks', () => {
@@ -2007,15 +2007,23 @@ describe('resolveColumnFit — grid reduction', () => {
   // fit and whether the grid falls back to another view at all, would carry on reserving
   // the hour-label width. The card renders plausibly and fits one column too many.
   it('reserves a wider axis once the cadence puts minutes on every label', () => {
-    const hourly = computeColumnThresholdPxFor(build({ axis_label_minutes: 60 }), 3, 'grid');
+    // The labels alone, without the now pill, which is wider than an hourly label.
+    const labels = (axis_label_minutes: 30 | 60) =>
+      computeColumnThresholdPxFor(build({ axis_label_minutes, show_now_line: false }), 3, 'grid');
+    const hourly = labels(60);
 
     expect(hourly).toBe(383);
     // 72 rather than 48: measured at 63.14px painted in 12-hour format, and the
     // reservation cannot read the clock convention because it runs before a `hass` is in
     // hand.
-    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 30 }), 3, 'grid')).toBe(
-      hourly + 24,
-    );
+    expect(labels(30)).toBe(hourly + 24);
+  });
+
+  it('reserves room for the now pill, and the wider minute labels where they are wider', () => {
+    // The pill sizes the axis whether or not today is shown, so the reservation holds it
+    // too: 66 against the hourly labels' 48. Minute labels need 72, more than the pill.
+    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 60 }), 3, 'grid')).toBe(401);
+    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 30 }), 3, 'grid')).toBe(407);
   });
 
   it('reserves the hour-label width at every cadence that stays on the hour', () => {
@@ -2024,7 +2032,11 @@ describe('resolveColumnFit — grid reduction', () => {
     // is the direction that overflows. Same figure, deliberately.
     for (const cadence of [60, 120, 180] as const) {
       expect(
-        computeColumnThresholdPxFor(build({ axis_label_minutes: cadence }), 3, 'grid'),
+        computeColumnThresholdPxFor(
+          build({ axis_label_minutes: cadence, show_now_line: false }),
+          3,
+          'grid',
+        ),
         `cadence ${cadence}`,
       ).toBe(383);
     }
@@ -2060,8 +2072,8 @@ describe('resolveColumnFit — grid reduction', () => {
   it('falls back to list below one grid day by default', () => {
     const config = build();
 
-    expect(resolveColumnFit('grid', config, 196, null)).toEqual({ view: 'list', columns: 0 });
-    expect(resolveColumnFit('grid', config, 197, null)).toEqual({ view: 'grid', columns: 1 });
+    expect(resolveColumnFit('grid', config, 214, null)).toEqual({ view: 'list', columns: 0 });
+    expect(resolveColumnFit('grid', config, 215, null)).toEqual({ view: 'grid', columns: 1 });
   });
 
   it('holds a one-day grid when asked to cramp', () => {

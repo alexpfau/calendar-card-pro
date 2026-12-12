@@ -68,6 +68,13 @@
  * the card's fingerprint; the search panel's results washing in theirs is in a sheet no record reads.
  * The solid red pill on the event popover's Delete question (backlog item 758) changes only the
  * event popover's fingerprint, in `event-popover-open`.
+ * Grid's now indicator (backlog item 798) reaches every grid card, so its records were taken again:
+ * the card's stylesheet fingerprint, and in `grid`, `detached-and-reattached` and `overlay-open`
+ * the grid container's two new properties (its gap and the indicator's color), the axis's class
+ * and the time's place on it, the pill and the sizer's pill-wide reading inside the axis, the faint
+ * line before the day bodies, and the now line's timer, a timeout armed to the next minute where
+ * an interval ran. The Now Color and Now Line helpers changed their words in the editor records.
+ * Nothing else moved.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

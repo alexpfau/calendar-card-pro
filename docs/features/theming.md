@@ -374,7 +374,9 @@ events, its now line and its tints with classes of their own:
 | `.grid-allday-row`     | the all-day band's row: the band, its piece of each tint and day rule, and its two rules                                                                 | `data-pinned` while it stays under the head, painted in the card's background, `background_color` where set                                                    |
 | `.grid-event-overflow` | the `+N` block standing in for events that did not fit                                                                                                   | `.event`, `.grid-event`                                                                                                                                        |
 | `.grid-more`           | a day's "+N more" in the all-day band                                                                                                                    | —                                                                                                                                                              |
-| `.grid-now-line`       | the now line in today's `.grid-day-body`, between events, in `now_color`                                                                                 | —                                                                                                                                                              |
+| `.grid-now-line`       | today's now line in its `.grid-day-body`, between events; `.grid-now-dot` is its dot                                                                     | —                                                                                                                                                              |
+| `.grid-now-pill`       | the current time on the hour axis, in `.grid-axis`                                                                                                       | —                                                                                                                                                              |
+| `.grid-now-rail`       | the faint now line across every day, under events                                                                                                        | —                                                                                                                                                              |
 | `.grid-weekend`        | the weekend tint behind a run of neighboring weekend days, unless [`weekend_background_color`](/features/grid-view#shading-the-weekend) is `transparent` | —                                                                                                                                                              |
 | `.grid-today`          | today's tint behind today's column, once [`today_background_color`](/features/grid-view#shading-today) is set to a color                                 | —                                                                                                                                                              |
 
@@ -384,10 +386,11 @@ key, the `lane` its entry names or its calendar's entity ID, so `.grid-event[dat
 selects one lane's events. A banner can span several days, so it sits in the all-day band, in `.grid-allday-row`, rather than in any
 day's `.grid-day-body`, and a day selector does not reach it; select it as `.grid-banner`.
 
-`.grid-now-line` is only the part of the now line between events. Inside the event under way,
-which carries `.grid-event-now`, the line is drawn as that event's own background, in
-`now_color` at the same height, so it runs over the event's color and under its text. To recolor
-the line, set `now_color` rather than styling `.grid-now-line`, or the two parts will not match.
+`.grid-now-line` is only the part of today's now line between events. Inside the event under
+way, which carries `.grid-event-now`, the line is drawn as that event's own background, in the
+same color at the same height, so it runs over the event's color and under its text. To recolor
+the now line, set [`now_color`](/features/grid-view#coloring-the-now-line) rather than styling
+its classes, or the parts will not match.
 
 `.grid-weekend` and `.grid-today` are stripes of their own, hidden from screen readers. They run
 from just under the date row through the all-day band and down the hours, behind the hour lines,

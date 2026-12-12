@@ -1409,7 +1409,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
   // `blockScope`).
   'time_grid.min_day_width': 'Minimum Day Width',
-  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
+  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 401px.',
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
@@ -1445,7 +1445,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.axis_label_minutes.option.120.label': '2 hours',
   'time_grid.axis_label_minutes.option.180.label': '3 hours',
   'time_grid.show_now_line': 'Now Line',
-  'time_grid.show_now_line.helper': 'Hidden when now falls outside the hours shown.',
+  'time_grid.show_now_line.helper':
+    'The time on the hour axis, a faint line across the days and a solid one across today. Hidden when the days shown do not include today, or now falls outside the hours shown.',
   'time_grid.allday_band_max_rows': 'Most All-Day Rows',
   'time_grid.allday_band_max_rows.helper':
     'Where not all banners fit, the last row shows “+N more”.',
@@ -2042,7 +2043,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts a green “Now” before the time of events that are happening right now and are shorter than a full day.',
   now_color: 'Now Color',
   'now_color.helper':
-    'The color of an event that is happening right now, and of the now line in grid view.',
+    "The color of an event that is happening right now. Set here, it also colors grid view's now line, which is red otherwise.",
   progress_bar_color: 'Progress Bar Color',
   progress_bar_height: 'Progress Bar Height',
   progress_bar_width: 'Progress Bar Width',

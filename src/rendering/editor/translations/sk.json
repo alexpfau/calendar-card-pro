@@ -797,7 +797,7 @@
   "entity.year_field.helper": "Kde vlastný vzor hľadá. Vstavaná značka YEAR= vždy číta popis.",
   "entity.year_pattern.aliases": "narodeniny, rok narodenia",
   "time_grid.min_day_width": "Minimálna šírka dňa",
-  "time_grid.min_day_width.helper": "Pri predvolenej hodnote 100px sa do karty širokej 383px zmestia tri dni.",
+  "time_grid.min_day_width.helper": "Pri predvolenej hodnote 100px sa do karty širokej 401px zmestia tri dni.",
   "time_grid.min_days_to_show": "Najmenej dní",
   "time_grid.min_days_to_show.helper": "Najmenší počet dní vedľa seba; ak nie je nastavené, 1.",
   "time_grid.start_time": "Prvá hodina",
