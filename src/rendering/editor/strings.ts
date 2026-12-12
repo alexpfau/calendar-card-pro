@@ -1558,6 +1558,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'language_mode.option.system.label': 'Follow Home Assistant',
   // Each language the card speaks, by its own name and code, so no translation of this table
   // is needed: a reader finds their language as they write it.
+  'language_mode.option.ar.label': 'العربية (ar)',
   'language_mode.option.bg.label': 'Български (bg)',
   'language_mode.option.ca.label': 'Català (ca)',
   'language_mode.option.cs.label': 'Čeština (cs)',

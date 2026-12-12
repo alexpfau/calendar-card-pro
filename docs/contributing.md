@@ -114,6 +114,7 @@ the languages **Calendar Card Pro** currently supports:
 
 ::: details Supported Languages
 
+- **Arabic** (`ar`)
 - **Bulgarian** (`bg`)
 - **Catalan** (`ca`)
 - **Chinese (Simplified)** (`zh-cn`)
@@ -312,9 +313,9 @@ and `saat`, which reads "bitiş: yarın saat 0:30".
 
 The visual editor's strings are optional and live separately, in
 `src/rendering/editor/translations/[lang-code].json`. The editor is available in 13 of the
-39 languages: English, which lives in code, and the twelve with a file here — eleven translated
+40 languages: English, which lives in code, and the twelve with a file here — eleven translated
 in full, plus British English, which carries only the strings where it differs from US
-English. The other 26 render the editor in English, which is fully supported.
+English. The other 27 render the editor in English, which is fully supported.
 
 Keep the editor's strings out of `src/translations/languages/`; `npm run check:i18n` fails if
 they are there. English lives only in `src/rendering/editor/strings.ts`, and a translation file

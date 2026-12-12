@@ -1849,7 +1849,7 @@ repeatedly. A language is only fully wired up when **all** of these are done:
    `en-GB.json` differs from its `en.json`, since the difference would never be shown.
 
 2. `src/rendering/editor/translations/<code>.json` — the editor's strings, **optional and
-   may be partial**. Twelve of the 39 languages translate the editor; the other 27 have no
+   may be partial**. Twelve of the 40 languages translate the editor; the other 28 have no
    file here at all and the editor renders in English. Both are supported — `lookup()` in
    `src/rendering/editor/localize.ts` resolves each key on its own, falling back
    **requested language → English**, where English is `strings.ts`.
