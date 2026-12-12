@@ -162,7 +162,7 @@ describe('a banner’s label (backlog item 486)', () => {
   it('holds a picture to the line, inline, so a narrow banner cuts it with an ellipsis', () => {
     const sheet = cardStyles.cssText;
     const rule = (selector: string) =>
-      new RegExp(`${selector.replace(/[.>:*]/g, '\\$&')} \\{([^}]*)\\}`)
+      new RegExp(`${selector.replace(/[\\^$.*+?()[\]{}|>:]/g, '\\$&')} \\{([^}]*)\\}`)
         .exec(sheet)?.[1]
         .replace(/\s+/g, ' ')
         .trim();

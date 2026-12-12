@@ -2,6 +2,163 @@
 title: Release Notes
 ---
 
+# Calendar Card Pro v7.0.0
+
+**Your Home Assistant to-do lists now sit on the card beside your calendars.** A shopping list, a chore list or each person's own to-dos used to live on a card of their own, apart from the week they belong to. Now a to-do with a due date appears on its day, a sidebar shows what is due today and every list you choose, and a To-dos layout shows the lists whole. You can add, check off, edit and move to-dos from the card, and a list can take a person's face, color and lane so their to-dos stand beside their events.
+
+None of the to-do work touches a card that has no lists. What every card gets is quieter: a layout or page you turn to slides in from the side you chose, a swipe across the view switcher turns to the next layout, Columns stays Columns on a phone and `cramp` scrolls the days rather than squeezing them, Month's Day Panel stays open while you look at its events, Month's and the event popover's dimmed text reads clearly, focus rings stand out on every surface, and fixes reach the event popover, the visual editor, Grid, lanes, the forecast and the days around a clock change. A major release also changes some things on cards you already have, listed under ⚠️ Changes to Existing Cards. Back up your card's YAML before you upgrade; [Upgrading From v6.2 to v7](https://calendar-card-pro.alexpfau.com/guide/upgrading#upgrading-from-v62-to-v7) lists every change and how to return to v6.2.
+
+<a href="https://calendar-card-pro.alexpfau.com/features/todos"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_todos.webp" alt="A family wall card with a lane for each person: a to-do is checked off in the sidebar and shows as done on its day, a new one is added on Thursday, Anna's to-do is dragged into Home's lane, and the card switches to Grid and then to the To-dos view. Select it to read about to-dos in the docs" width="600"></a><br>
+
+## 🎉 New Features
+
+### ☑️ To-do Lists Beside Your Events
+
+Add a list with `todo_lists`, or with **Add To-do List** in the visual editor, and the card shows what is on it in its own color and label. Any to-do list Home Assistant has works, such as a local shopping list or the lists the CalDAV and Google Tasks integrations provide. What you can change on a list depends on its integration, and each list's page in the editor says what yours allows. Lists need Home Assistant 2023.12 to show and 2024.1 to change. See [To-dos](https://calendar-card-pro.alexpfau.com/features/todos) (Thanks @krelltunez, #305)
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.anna
+  - calendar.ben
+todo_lists:
+  - entity: todo.anna
+    link_calendar: calendar.anna
+  - todo.shopping
+```
+
+- **On Your Calendar Days** - A to-do with a due date appears on its day in List, Columns, Grid and Month, and in Month's Day Panel and Day List: a ring you can check off, at its minute in Grid where it has a time. In List and Columns, a day line runs through today so you can see what is still ahead. See [On Calendar Days](https://calendar-card-pro.alexpfau.com/features/todos#on-calendar-days) and [The Day Line](https://calendar-card-pro.alexpfau.com/features/todos#the-day-line)
+- **Overdue at a Glance** - A to-do is overdue from the day after it was due, marked with a bullseye, ⊙, while one whose time passed earlier today stays under today, saying **9:00 has passed** or showing a clock. A completed to-do carries a check in its ring. While the lists hold something overdue, today can carry a count of it by its date, such as **⊙ 2**, and a press on the count lists every overdue to-do, oldest first. Under a mouse, every ring you can check off lights up in the card's hover color, and on Month's and Grid's narrow lines a click on the ring checks the to-do off, while a finger opens its details. See [Checking Off & Editing](https://calendar-card-pro.alexpfau.com/features/todos#checking-off-editing)
+- **A Sidebar** - The toolbar's ◧ button opens a sidebar beside the calendar on a card from 720 px wide: **Today**, with what is overdue, due today and coming up, or **Lists**, every list in its own block. A swipe across it switches between the two. It fits itself to the room it has, and where a block is cut short, "+N more" opens it whole. Left to open on its own, it does so only where the calendar keeps its days beside it, three in Columns and Grid, so a week of columns on a portrait tablet keeps its days. `todos: sidebar_density` and the text options size it. See [The Sidebar](https://calendar-card-pro.alexpfau.com/features/todos#the-sidebar) and [Density & Text](https://calendar-card-pro.alexpfau.com/features/todos#density-text)
+- **A To-dos Layout** - The view switcher gains **To-dos**, a layout of its own: Today in sections, each adding to its part of the day, a long Overdue folded to its first three while something is due today, and every list as a board you can add to from its own row. Scheduled goes day by day through the coming week, then by month and year. Completed shows what you checked off, newest first, by how long ago where the list says when, and by list where none does. A to-do's notes show under its title on Today, Scheduled, Completed and each list's page, unless `todos: show_notes: false`, and the calendar filter is always its button here. See [The To-dos View](https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view), [Scheduled & Completed in Sections](https://calendar-card-pro.alexpfau.com/features/todos#scheduled-completed-in-sections) and [Notes Under the Title](https://calendar-card-pro.alexpfau.com/features/todos#notes-under-the-title)
+- **Add, Check Off, Edit, Move** - One form adds an event or a to-do. Check a to-do off wherever it appears, open it to change its title, notes and due date, or move it to another list, from its details or by dragging it in the sidebar's Lists mode or the To-dos view. Every write says whether it went through. A list's date menu offers **This Weekend**, the weekend your calendar shades, which follows the country set in Home Assistant, or its language where no country is set. See [Adding Events & To-dos](https://calendar-card-pro.alexpfau.com/features/todos#adding-events-to-dos), [Adding From a List](https://calendar-card-pro.alexpfau.com/features/todos#adding-from-a-list), [Moving a To-do](https://calendar-card-pro.alexpfau.com/features/todos#moving-a-to-do) and [Drag & Drop](https://calendar-card-pro.alexpfau.com/features/todos#drag-drop)
+- **A List for Someone, or for Everyone** - `link_calendar` gives a list its calendar's label, color and [lane](https://calendar-card-pro.alexpfau.com/features/lanes#to-do-lists-in-a-lane), so Anna's to-dos stand in Anna's lane beside her events. A household list can have a lane of its own, and a list can show under [visibility conditions](https://calendar-card-pro.alexpfau.com/features/todos#showing-a-list-under-conditions), its own or its calendar's. See [Linking a List to a Calendar](https://calendar-card-pro.alexpfau.com/features/todos#linking-a-list-to-a-calendar)
+- **Search & the Filter** - Search finds to-dos as it finds events, and the calendar filter gives each person one chip: a calendar with the lists that belong to it, its ring half filled, ◐, while only part of them shows. See [Searching To-dos](https://calendar-card-pro.alexpfau.com/features/todos#searching-to-dos) and [Hiding Lists With the Filter](https://calendar-card-pro.alexpfau.com/features/todos#hiding-lists-with-the-filter)
+- **Locking a Wall Tablet** - `todos: allow_edit: false` and `allow_delete: false` keep a shared screen from changing or deleting a to-do, while checking off and adding still work. See [Locking a Wall Tablet](https://calendar-card-pro.alexpfau.com/features/todos#locking-a-wall-tablet)
+- **A Card of Lists Alone** - A card with `todo_lists` and no calendar shows only the lists, for a shopping list on a phone. See [A Card of To-do Lists Alone](https://calendar-card-pro.alexpfau.com/features/todos#a-card-of-to-do-lists-alone)
+- **Full Size** - A card opened full size keeps its lists, its sidebar and the To-dos layout, and `overlay: toolbar: todos` can give full size the Sidebar button where the small card has none. See [Opening the Card Full Size](https://calendar-card-pro.alexpfau.com/features/todos#opening-the-card-full-size)
+- **In the Visual Editor** - A To-do Lists block under Calendars, a page per list, a To-dos page under Layouts, and the Sidebar button among the toolbar's controls. See [To-do Lists](https://calendar-card-pro.alexpfau.com/features/editor#to-do-lists)
+- **It Appears Whole** - A card with lists remembers them between visits, so on a later visit it draws once, with its to-dos, sidebar and toolbar together, rather than growing in steps as they arrive.
+
+### 🎬 Motion That Says Where You Went
+
+Whatever you turn to on the card, the new view arrives from where you pressed. A layout slides in from the side of its button in the view switcher, a page from the side it comes from after the arrows, the date picker or a swipe, and the sidebar's modes and the To-dos view's lists from the side of the tab you chose, or from above or below when you move to another row of the To-dos view's rail. A choice with no side, such as a pick from the collapsed switcher, fades in where it is. Nothing of the old view lingers, and the toolbar's menus grow open. With reduced motion turned on in the device's settings, none of it moves. On a touch screen, a swipe across the view switcher moves to the next or previous layout it offers, To-dos included, even where the layouts fold into one button, and stops at either end. See [Switching Between Layouts](https://calendar-card-pro.alexpfau.com/features/header-toolbar#switching-between-layouts) and [Paging Through Dates](https://calendar-card-pro.alexpfau.com/features/header-toolbar#paging-through-dates)
+
+On a card with date navigation, swiping now reaches the layouts that scroll sideways. Where [List's lanes](https://calendar-card-pro.alexpfau.com/features/lanes#how-narrow-a-lane-may-be) or [crammed days in Columns or Grid](https://calendar-card-pro.alexpfau.com/features/grid-view#fitting-narrow-cards) scroll on a touch screen, a swipe still scrolls to the end, and a new swipe past that end turns the page; a crammed Grid that fits pages either way.
+
+### ⏱️ Minute Steps
+
+The time fields in the event popover and in a to-do's details step by 5 minutes, so the picker offers :00, :05, :10 and so on where the browser follows the step. `minute_step` sets `1`, `5`, `10`, `15` or `30`. Any minute can still be typed, and a time stored off the step is kept as it is. In the editor it is Minute Steps under Taps & Refresh. See [Minute Steps](https://calendar-card-pro.alexpfau.com/features/actions#minute-steps) (Thanks @roessi, #1123)
+
+### 📖 The Example Stories, Reviewed
+
+Every Example Story was reviewed against the to-do lists, and four of them gained lists where they answer the story's own question. The [Family Hub](https://calendar-card-pro.alexpfau.com/guide/family-calendar) puts Anna's and Ben's lists in their lanes and a household list in Home's, opens the sidebar on the wall tablet and offers To-dos in its switcher. [Small Card, Big Picture](https://calendar-card-pro.alexpfau.com/guide/small-card-big-picture) shows the same lists on its three days, with To-dos a tap away and the sidebar beside them full size. [Today & Tomorrow](https://calendar-card-pro.alexpfau.com/guide/today-and-tomorrow) puts each person's to-dos at their time, and [Hallway Agenda](https://calendar-card-pro.alexpfau.com/guide/one-calendar-many-purposes) gains an Errands list for what to take on the way out. Their read-only variations now lock the to-dos too. The new [Chores & Shopping](https://calendar-card-pro.alexpfau.com/guide/chores-and-shopping) story is a card of lists alone, for a kitchen tablet and a phone at the store. Birthdays & Holidays suggests a list for gifts, and Now & Next, Bin Day and House Log stay as they were. See [Example Stories](https://calendar-card-pro.alexpfau.com/reference/examples)
+
+### 🧩 Starting a New Card
+
+- **A Preview With Events** - In the card picker's **By card** tab, the card now previews a three-day list with the toolbar, preferring up to three of your calendars that have something on in those days, rather than one calendar that may be empty.
+- **Three Starters by Calendar** - Pick a calendar under **By entity** and the card offers **Simple Agenda**, **Today & Tomorrow** and **Everything**, cards ready for a dashboard, in place of the five variations it offered. Everything starts in Month with every layout, lanes and up to three of your to-do lists. See [Adding the Card to Your Dashboard](https://calendar-card-pro.alexpfau.com/guide/usage#adding-the-card-to-your-dashboard)
+- **Try a Layout in the Preview** - The editor preview's view switcher now switches the preview, so you can see the card in another layout without changing the layout it starts in, and the preview falls back to fewer days or a list where the dashboard would.
+
+### ✨ Smaller Changes
+
+- **The Day Panel Stays Open** - In Month, an event's details open above the Day Panel instead of closing it, and **Back** or Escape returns to the day, so you can go through a busy day's events one by one. See [The Day Panel](https://calendar-card-pro.alexpfau.com/features/month-view#the-day-panel)
+- **× Closes an Event's Details** - The close button an event's details showed only once Tab reached it is now always in view, as ×, so a tap closes them. It drops unsaved changes, as Escape does. See [Event Details](https://calendar-card-pro.alexpfau.com/features/actions#event-details)
+- **Columns Stay Columns on a Phone** - With the toolbar's date navigation, Columns now drops days down to one before it draws a list, so a card with lanes shows today with a row per calendar on a phone, and the arrows page to the days it leaves out. Where a list does stand in for a layout, a view switcher that offers List marks it, so it marks what the card shows. See [Showing Fewer Columns on Narrow Cards](https://calendar-card-pro.alexpfau.com/features/column-view#showing-fewer-columns-on-narrow-cards)
+- **Crammed Days Scroll Sideways** - Under `min_days_fallback: cramp`, a Columns or Grid card too narrow for the days it keeps holds each at `min_day_width` and scrolls them sideways, with the hours or each lane's name kept at the start and the dates at the top, where Columns used to narrow until its dates overlapped. Every page you turn to starts at its first day. See [When Even the Fewest Columns Will Not Fit](https://calendar-card-pro.alexpfau.com/features/column-view#when-even-the-fewest-columns-will-not-fit) and [Fitting Narrow Cards](https://calendar-card-pro.alexpfau.com/features/grid-view#fitting-narrow-cards)
+- **Faces on Banners & Bars** - Grid's all-day banners and Month's bars lead with their calendar's label, as its other events do, so a trip on Ben's calendar carries his face. A picture is held to the line's height.
+- **"+N More" in Grid's All-Day Band** - A day with more all-day events than `allday_band_max_rows` ends its band in "+N more", which counts the banners it has no room for and opens the day's events in a panel, instead of leaving them out unseen. See [All-Day Events](https://calendar-card-pro.alexpfau.com/features/grid-view#all-day-events)
+- **Long Titles Wrap in the Popover** - An event's title field grows onto more lines as you type, so a long title stays in sight.
+- **The Calendar Filter Shows Colors** - The filter's menu draws each calendar's color in its checkbox, on plain rows, instead of tinting the whole row.
+- **One Hover & Press Look** - The card's controls answer the pointer and a press with one step of your theme's accent, and the event popover, details and search follow your theme's primary color instead of a fixed blue.
+
+## ⚡ Performance
+
+- **Only Your Language Loads** - Every one of the card's 39 languages used to load on every dashboard. Each language but English and British English, which are built in, is now a file of its own, and a card fetches only its own. It waits up to a second and a half for it before it first appears, rather than drawing in English first; a file later than that fills in once it arrives. See [Installation](https://calendar-card-pro.alexpfau.com/guide/installation)
+- **Dense Grids Lay Out Faster** - Grid decided one short block at a time whether its title fits, laying the card out again for each: 109 times for 100 short blocks in Chromium. It now decides them together, in 10.
+- **Calendars Start Loading Together** - Once a browser has seen your Home Assistant accept live updates, a card there asks for all its calendars' live updates at once rather than trying one first, until Home Assistant is updated.
+
+## ⚠️ Changes to Existing Cards
+
+- **A Language File for Manual Installs** - The Marketplace and HACS download the new files for you. If you install by hand and your card or Home Assistant is in a language other than English or British English, copy the card's language file, such as `calendar-card-pro-de.js`, beside `calendar-card-pro.js`, and `todos.js` if the card shows lists. Without the language file the card draws in English. See [Manual Installation](https://calendar-card-pro.alexpfau.com/guide/installation#manual-installation)
+- **The First Draw Can Wait a Moment** - A card in a language other than English or British English waits up to a second and a half for its language file before it first draws, rather than drawing in English and then again. On a fast connection nothing shows. See [The First Draw Can Wait a Moment](https://calendar-card-pro.alexpfau.com/guide/upgrading#the-first-draw-can-wait-a-moment)
+- **Time Fields Step by 5 Minutes** - Set `minute_step: 1` for the step of one minute the fields had. See [Minute Steps](https://calendar-card-pro.alexpfau.com/features/actions#minute-steps)
+- **Labels on Banners & Bars** - A calendar with a label now shows it on Grid's banners and Month's bars, where v6.2 drew the title alone.
+- **One Fewer Banner on a Full Grid Band** - Where a day has more all-day events than `allday_band_max_rows`, its last row now holds "+N more". Raise the option to give the banners their row back. See [The All-Day Band Gives Its Last Row to "+N More"](https://calendar-card-pro.alexpfau.com/guide/upgrading#the-all-day-band-gives-its-last-row-to-n-more)
+- **Columns Drop to One Day** - With date navigation and no floor of its own, a Columns card on a narrow screen now keeps down to one day where v6.2 drew a list below two. Set `min_days_to_show: 2` in `column:` to keep v6.2's floor. Where a list stands in, a switcher that offers List now marks it. See [Columns Stay Columns on a Phone](https://calendar-card-pro.alexpfau.com/guide/upgrading#columns-stay-columns-on-a-phone)
+- **`cramp` Scrolls Instead of Narrowing** - A card with `min_days_fallback: cramp` in `column:` or `time_grid:` now scrolls its days sideways where v6.2 narrowed them to fit, Grid's down to 2rem. In the editor, **Keep the days, scroll sideways** holds v6.2's **Custom**, and **Below That** is gone. See [Columns Stay Columns on a Phone](https://calendar-card-pro.alexpfau.com/guide/upgrading#columns-stay-columns-on-a-phone)
+- **Layouts & Pages Slide In** - A layout you switch to, and a page you turn to with the arrows or the date picker, now slides in, where v6.2 slid only after a swipe. With reduced motion on, nothing moves. See [Layouts Slide In](https://calendar-card-pro.alexpfau.com/guide/upgrading#layouts-slide-in)
+- **Details Open Beside the Whole Row** - In Columns, the wide Month's lines and the Day List, an event's details open beside its row rather than beside the end of its words.
+- **A Tap Between Day List Rows Does Nothing** - In the narrow Month, a tap between or under the events of the Day List ran `day_tap_action`, often opening a new event. Where that action is set, it now runs only from the day's name, or from a day with no events. See [A Press in the Narrow Month's Day List Is Stricter](https://calendar-card-pro.alexpfau.com/guide/upgrading#a-press-in-the-narrow-months-day-list-is-stricter)
+- **Countdowns Move Whole in Columns** - A countdown under the time moves to the next line as one phrase, where it fits on a line, rather than breaking inside it.
+- **The Popover Takes Your Theme's Color** - The event popover, its details and search use your theme's primary color for their buttons and rings, where they used a fixed blue.
+
+## 🐛 Bug Fixes
+
+### Calendars & Refreshing
+
+- **A Calendar Without Live Updates Stopped Refreshing** - Beside calendars that update live, one that does not went unrefreshed for as long as the others kept sending updates.
+- **A Calendar Shown Under Conditions Stayed Hidden After a Reconnect** - Where a calendar's `visibility` needs Home Assistant to judge it, a connection lost while the card first asked left the calendar hidden. The card now asks again once it reconnects.
+- **A Page Error From the Forecast** - With a weather entity set, a dashboard now and then raised an unhandled "Subscription not found" error as it loaded. (Thanks @JoeKarlsson, #1246)
+- **Old Cached Events Stayed in the Browser** - Cached events from an older version of the card stayed in the browser's storage indefinitely, and others until an event was next saved. A card now sweeps out entries a day old or broken once per page load.
+- **Clocks Changing at Midnight** - Where they do, as in the Azores and Chile, a view starting on the spring-forward day took in an hour of the next day, a Grid drop on that shorter day could run into the next (it is now refused), and an overnight event starting in the repeated last hour could end its first day before it started. In any zone, an event in the autumn's repeated hour could move when switched to all-day and back.
+
+### Event Popover
+
+- **Save Waited for a Typed Date or Time in Safari** - Save appeared only once you left the field. It now appears as soon as the field holds a whole value.
+- **A Typed Year Landed in the 1900s** - In Chrome and Edge, typing a year into an event's date could save 1927 for 2027, a repeating event's "last Friday" could become "day 31" as you typed its start, and a time the spring clock change skips jumped mid-typing. Each now waits for the value you finish with.
+- **Moving an Event's Date Changed Its Length** - Editing a timed event's start date across a daylight-saving change moved its end by an hour. It now keeps its clock times.
+- **A Second Add After a Dropped Connection** - A connection lost during Add left Add on offer, though the event may already have been saved. The popover now offers Close and refreshes, so you can check before adding it again.
+- **The Map Kept the Old Place** - Changing an event's location kept the old place's map in view.
+- **Faint Labels, Prompts & Focus Rings** - The popover's labels and empty-field prompts, and the search field's prompt, read at about 2.5:1 on a light theme, and its focus rings were a half-strength fixed blue. Text now reads at 4.5:1 or better, and rings take a color mixed for contrast from your theme.
+- **Details Pointed at a Hidden Row** - With `card_height` or `card_max_height`, an event partly under the pinned day headers or partly scrolled away opened its details beside the hidden part rather than what you can see.
+
+### Keyboard & Focus
+
+- **Focus Fell Out of the Toolbar** - In Safari, closing the date picker by pressing the month again left the keyboard's focus on the page. And when the filter's chips folded into its button or back as the card resized, a focused chip lost focus, and so could Add or your own button beside it, or the ⋮ menu as a wider card unfolded it.
+- **Focus Rings Were Hard to See** - The keyboard's focus ring took an accent color on events, days and "+N more", and your theme's primary color on the toolbar, and on a light theme both read under 3:1 against most of what they sit on. Every ring now takes one color, the accent mixed into your theme's text color, which reads at 3:1 or better.
+
+### Month View
+
+- **Neighboring Months Were Hard to Read** - Dates from the months around this one, today among them, and the times of past events were dimmed as far as 1.5:1. At the default colors they now read clearly.
+- **A Toolbar With Only Full Size Cramped the Month** - Month sized itself as if that toolbar were not there.
+- **The Keyboard in the Day Panel & Day List** - On a card whose events do nothing when pressed, the keyboard could not scroll a long Day Panel. And with `day_tap_action`, the day's name over the narrow Month's Day List sat against its own focus ring.
+- **The Day Panel Listed a Duplicate Twice** - With `lanes: true` and `filter_duplicates`, Month's Day List and Day Panel merged duplicates per lane, though they draw no lanes, and could list an event twice.
+- **The First of the Month Read Backwards** - Where the card's language runs the other way from the dashboard, such as an English card on a Hebrew dashboard, the wide Month drew the first of a month as `1Dec` rather than `Dec 1`. It now keeps the card language's order.
+
+### Grid View
+
+- **A Large Time Crowded the Title** - With a large `time_font_size`, a block's title sat closer to its time than the time's own lines did to each other.
+- **A New Event Flickered Away** - An event just added or dragged could vanish for a moment where its calendar was slow to answer. It now stays until the calendar has.
+- **Screen Readers Read a Hidden End Time** - With `show_end_time: false`, a screen reader still announced the end time of an event running past midnight.
+
+### Lanes
+
+- **List's Lane Header Stuttered on iOS** - In the Home Assistant app on iPhone and iPad, the row naming List's lanes jittered while the lanes scrolled sideways. It now stays still.
+- **Columns' Lane Header Came Apart While Scrolling** - In Columns with lanes on a card with a height of its own, the gray behind the dates turned white once the days scrolled, and the corner and week numbers scrolled away, so a lane's name could stand beside the header with its events hidden under it. The whole band now stays at the top.
+- **A New Page Opened on the Last Lanes** - Where List's lanes scroll sideways, a page turned with the arrows, the date picker or Home opened as far along as the last page had been scrolled, its first lanes hidden. Every page now opens at the first lane.
+- **The Day Header's Rule Sat Under the Last Lane** - In Columns with `lanes: true`, the `day_header_separator_width` line ran under the last lane, not the header.
+- **The Keyboard Could Not Reach Scrolling Lanes in Safari** - Where List's lanes scroll sideways, the events area took no Tab stop in Safari, so the keyboard could not scroll to the lanes past the edge. It now does.
+
+### Visual Editor
+
+- **An Unapplied Preview Was Saved** - Switching to the code editor during a Quick Setup or Split This Calendar preview put the preview into the YAML, and Save stored it. Only Apply or Split writes now, except in a stack or grid card's editor.
+- **A Change Made Elsewhere Moved an Open Page** - When the YAML changed outside the visual editor, such as in another tab or by Home Assistant's Undo, an open calendar page, toolbar button row or Stored Settings edit could save onto another calendar or button. Such a change now closes them, and leaves open settings alone where the calendars did not change.
+- **Quick Setup Unchecked a Calendar You Chose** - Where the calendar you had put on a new card was also the first one Home Assistant lists, Quick Setup took it for Home Assistant's own pick and started with it unchecked.
+- **Quick Setup Dropped Keyboard Focus** - Quick Setup's **Cancel**, or an **Apply** that changed nothing, left focus nowhere, so a keyboard user started over from the top of the dialog. Focus now returns to Quick Setup's button.
+- **Faint Links & Buttons** - Reset, Back, Add Calendar and other words in the theme's primary color read at about 3:1 or less on a light theme, and now at 4.5:1 or better on the default themes.
+- **Said Twice, Shown Wrong** - The word lists' help and Weather Entity's name showed twice, Full-Size Settings listed a height under `overlay:` as used though full size ignores it, and on a touch screen a control stayed highlighted after a tap.
+
+## Related Issues
+
+- [#305](https://github.com/alexpfau/calendar-card-pro/issues/305) - Show to-do list items alongside calendar events by @krelltunez, answered by `todo_lists`, on calendar days, in the sidebar and in the To-dos layout
+- [#1123](https://github.com/alexpfau/calendar-card-pro/issues/1123) - A configurable minute step for the popover's time fields by @roessi, answered by `minute_step`
+- [#1246](https://github.com/alexpfau/calendar-card-pro/issues/1246) - An unhandled "Subscription not found" rejection when a forecast subscription is released by @JoeKarlsson, fixed
+
+**Full Changelog**: https://github.com/alexpfau/calendar-card-pro/compare/v6.2.0...v7.0.0
+
+---
+
 # Calendar Card Pro v6.2.0
 
 **Each calendar can now keep a place of its own: a column per person in List, a row per person in Columns, a slice of every day in Grid.** On a family card everyone's plans used to be mixed together, so following one person through the week meant reading every event. With lanes, Anna's events stay in Anna's lane on every day, even on the days she has nothing on. A calendar can also start hidden in the calendar filter, countdowns can be set for one calendar, and an event under way can say how long it has left.
