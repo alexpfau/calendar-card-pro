@@ -221,6 +221,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-clear:not([disabled]):hover::before | wash',
       'todos | .todo-edit-done:not([disabled]):active::before | wash',
       'todos | .todo-clear:not([disabled]):active::before | wash',
+      // The Clear question's Cancel, its words alone as the add row's, takes no fill (backlog
+      // item 757).
+      'todos | .todo-button.todo-confirm-cancel:not([disabled]):hover | clear',
+      'todos | .todo-button.todo-confirm-cancel:not([disabled]):active | clear',
       // The add form's Event | To-do switch, a segment over its track as the view switcher's.
       "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):hover | wash",
       "todos | .todo-add-mode:not([aria-pressed='true']):not(:disabled):active | wash",

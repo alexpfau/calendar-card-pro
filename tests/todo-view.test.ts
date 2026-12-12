@@ -2517,7 +2517,9 @@ describe('the to-do popover', () => {
       await settle([card]);
     };
     await press(button(root, 'Delete')!);
-    expect(root.activeElement).toBe(root.querySelector('.ask .btn'));
+    // Cancel, drawn last as in the event's questions (backlog item 757), keeps the focus.
+    const answers = root.querySelectorAll('.ask .btn');
+    expect(root.activeElement).toBe(answers[answers.length - 1]);
     expect(text(root.activeElement as HTMLElement)).toBe('Cancel');
     await press(root.activeElement as HTMLElement);
     expect(root.activeElement).toBe(button(root, 'Delete'));
