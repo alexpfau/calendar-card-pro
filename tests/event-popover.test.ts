@@ -3671,112 +3671,57 @@ describe('the words that step back', () => {
       }
     }
   });
-  // Delete's red (backlog item 757): the theme's error color, darkened or lightened only as far as
-  // it must be to read at 4.5:1 on the gray button an answer sits on. Worked out here from the
-  // stylesheet's own numbers, the relative color and the color-mix() fallback alike, for Home
-  // Assistant's error colors over the same grounds as the words above.
-  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  const gamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-  const oklab = (hex: string): number[] => {
-    const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const k = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * k,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * k,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * k,
-    ];
-  };
-  const srgb = ([L, a, b]: number[]): number[] => {
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const k = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-    return [
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * k,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * k,
-      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * k,
-    ].map((c) => Math.round(gamma(Math.min(1, Math.max(0, c))) * 255));
-  };
-  const danger = (scheme: string, at: string) =>
+  // A destructive answer is a solid red pill with white text (backlog item 758), the same in light
+  // and dark, and the pointer and a press lay black over it. The error line keeps its words as text
+  // in a red read here on its own tint. Worked out from the stylesheet's own numbers.
+  const hex = (value: string | undefined) =>
+    [1, 3, 5].map((i) => parseInt(value!.slice(i, i + 2), 16));
+  const alphaOf = (value: string) => Number(/rgba\(0, 0, 0, ([\d.]+)\)/.exec(value)![1]);
+  const dangerButton = (property: string) =>
     sheet()
-      .filter((d) => d.selectors.includes(scheme) && d.property === '--danger')
-      .filter((d) => d.at.some((prelude) => prelude.startsWith(at)))
-      .sort((x, y) => y.index - x.index)[0]?.value;
-  // Home Assistant's reds, then a Display P3 and a Rec. 2020 red, as oklch [l, c, h]: a theme
-  // may name a color wider than sRGB, whose chroma the clamp must hold too.
-  const lch = (lab: number[]) => [lab[0], Math.hypot(lab[1], lab[2]), Math.atan2(lab[2], lab[1])];
-  const REDS = [
-    ...['#db4437', '#f44336', '#ef5350'].map((hex) => lch(oklab(hex))),
-    [0.6487, 0.2995, (28.96 * Math.PI) / 180],
-    [0.6274, 0.3644, (29.2 * Math.PI) / 180],
-  ];
-  // The pages the dim words are held over above.
-  const BEHIND = { '.light': [0, 64, 128, 192, 250, 255], '.dark': [17, 28, 64, 96, 128] };
-  // The pages behind the glass the default dashboards draw, where the pointer's and a press's
-  // washes, which are the red's own, are held to it too.
-  const DASHBOARD = { '.light': [250, 255], '.dark': [17, 28] };
-  const share = (value: string | undefined) =>
-    Number(/^color-mix\(in srgb, var\(--danger\) (\d+)%, transparent\)$/.exec(value ?? '')![1]) /
-    100;
-  const wash = (ink: number[], part: number, under: number[]) =>
-    under.map((c, i) => ink[i] * part + c * (1 - part));
+      .filter(
+        (d) =>
+          d.at.length === 0 && d.selectors.join(', ') === '.btn.danger' && d.property === property,
+      )
+      .map((d) => flatten(d.value));
+  const flatten = (value: string) => value.replace(/\s+/g, ' ').trim();
 
-  /** The lowest contrast of each red at rest, on the error tint, under the pointer and pressed. */
-  const reads = (scheme: string, reds: number[][]) => {
-    const glass = rgba(last(scheme, '--pop-bg')!);
-    const button = rgba(last(scheme, '--button')!);
-    const washes = sheet().filter(
-      (d) => d.selectors.includes(scheme) && d.at.some((p) => p.includes('color-mix(in oklab')),
-    );
-    const hover = share(washes.find((d) => d.property === '--danger-hover')?.value);
-    const press = share(washes.find((d) => d.property === '--danger-press')?.value);
-    const error = share(last('.error', 'background'));
-    expect([hover, press, error]).toEqual([0.08, 0.16, 0.12]);
-    const ratios: number[] = [];
-    for (const red of reds) {
-      for (const page of BEHIND[scheme as keyof typeof BEHIND]) {
-        const pane = over(glass, [page, page, page]);
-        ratios.push(ratio(red, over(button, pane)), ratio(red, wash(red, error, pane)));
-      }
-      for (const page of DASHBOARD[scheme as keyof typeof DASHBOARD]) {
-        const answer = over(button, over(glass, [page, page, page]));
-        ratios.push(ratio(red, wash(red, hover, answer)), ratio(red, wash(red, press, answer)));
-      }
-    }
-    return Math.min(...ratios);
-  };
-  const toSrgb = ([l, c, h]: number[]) => srgb([l, c * Math.cos(h), c * Math.sin(h)]);
-
-  it('draws Delete’s red from the error color, opaque and clamped to read at 4.5:1 in every state', () => {
-    const relative = '@supports (color: oklch(from red l c h))';
-    const clamp =
-      /^oklch\(from var\(--error-color, #db4437\) (min|max)\(l, ([\d.]+)\) min\(c, ([\d.]+)\) h \/ 1\)$/;
-    for (const scheme of ['.light', '.dark']) {
-      const found = clamp.exec(danger(scheme, relative) ?? '');
-      expect(found).not.toBeNull();
-      const [, side, lightness, chroma] = found!;
-      expect(side).toBe(scheme === '.light' ? 'min' : 'max');
-      const bound = side === 'min' ? Math.min : Math.max;
-      const clamped = REDS.map(([l, c, h]) =>
-        toSrgb([bound(l, Number(lightness)), Math.min(c, Number(chroma)), h]),
-      );
-      expect(reads(scheme, clamped)).toBeGreaterThanOrEqual(4.5);
+  it('draws a destructive answer as white words on a solid red that reads at 4.5:1 at rest, under the pointer and pressed', () => {
+    expect(dangerButton('background-color')).toEqual(['#c62828']);
+    expect(dangerButton('color')).toEqual(['#fff']);
+    const fill = hex('#c62828');
+    const white = [255, 255, 255];
+    expect(ratio(white, fill)).toBeGreaterThanOrEqual(4.5);
+    for (const property of ['--danger-hover', '--danger-press']) {
+      const [value] = dangerButton(property);
+      const black = alphaOf(value);
+      expect(black).toBeGreaterThan(0);
+      // Black laid over the fill only deepens it, so the white words gain contrast.
+      const stepped = fill.map((c) => c * (1 - black));
+      expect(ratio(white, stepped)).toBeGreaterThan(ratio(white, fill));
     }
   });
 
-  it('falls back to a fixed red that reads at 4.5:1, where relative colors are unknown', () => {
-    // Outside every at-rule, after the shell's own red, which the search panel keeps.
-    const plain = (scheme: string) =>
-      sheet()
-        .filter(
-          (d) => d.at.length === 0 && d.selectors.includes(scheme) && d.property === '--danger',
-        )
-        .map((d) => d.value);
-    expect(plain('.light')).toEqual(['#ff3b30', '#8d0000']);
-    expect(plain('.dark')).toEqual(['#ff453a', '#ffcbc0']);
-    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    expect(reads('.light', [rgb('#8d0000')])).toBeGreaterThanOrEqual(4.5);
-    expect(reads('.dark', [rgb('#ffcbc0')])).toBeGreaterThanOrEqual(4.5);
+  it('keeps the error line’s red readable on its own tint, in both schemes', () => {
+    const reds = { '.light': '#b00000', '.dark': '#ff7e6e' } as const;
+    for (const scheme of ['.light', '.dark'] as const) {
+      const [value] = sheet()
+        .filter((d) => d.at.length === 0 && d.selectors.join(', ') === scheme)
+        .filter((d) => d.property === '--danger')
+        .map((d) => d.value)
+        .slice(-1);
+      expect(value).toBe(reds[scheme]);
+      const red = hex(value);
+      const tint = Number(/var\(--danger\) (\d+)%/.exec(last('.error', 'background')!)![1]) / 100;
+      const glass = rgba(last(scheme, '--pop-bg')!);
+      // The pages the default dashboards draw behind the glass: a fixed red cannot also read
+      // over every mid-gray, which the destructive answers no longer need, being solid pills.
+      const pages = scheme === '.light' ? [250, 255] : [17, 28];
+      for (const page of pages) {
+        const pane = over(glass, [page, page, page]);
+        const tinted = pane.map((c, i) => red[i] * tint + c * (1 - tint));
+        expect(ratio(red, tinted)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

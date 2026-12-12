@@ -298,9 +298,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | .todo-add-info:active | wash',
       'todos | button.todo-sb-more:active | wash',
       'todos | .todo-more:active | wash',
-      // The confirming button steps its own error ink over its gray.
-      'todos | .todo-button.todo-danger:not([disabled]):hover | color-mix(in srgb, var(--todo-error-ink) 8%, var(--calendar-card-toolbar-fill))',
-      'todos | .todo-button.todo-danger:not([disabled]):active | color-mix(in srgb, var(--todo-error-ink) 16%, var(--calendar-card-toolbar-fill))',
+      // The confirming button is a solid red pill, so it darkens by black over it: white text
+      // holds 4.5:1 on both steps, which a white overlay would not (backlog item 758).
+      'todos | .todo-button.todo-danger:not([disabled]):hover | #b22424',
+      'todos | .todo-button.todo-danger:not([disabled]):active | #9e2020',
       "todos | .todo-line[role='button']:not([data-ring-hover]):active | wash",
       'todos | button.todo-grid-pill:not([data-ring-hover]):active | wash',
       'todos | button.todo-grid-marker:not([data-ring-hover]):active | wash',
@@ -1010,6 +1011,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     // every checkbox), else the card's accent.
     const items = [
       '.todo-row',
+      // An open edit row, whose ⓘ and date and time buttons answer in the list's color (item 758).
+      '.todo-edit-row',
       '.todo-line',
       '.todo-grid-pill',
       '.todo-grid-marker',

@@ -2396,30 +2396,17 @@ export class EventPopover extends Shell.PopoverShell {
         background: var(--cell);
       }
     }
-    /* Delete's answers and the error line take the theme's error color, as the To-dos view's
-       Remove does, darkened or lightened only as far as they must be to hold 4.5:1 (backlog item
-       757): at rest and on the error line's tint over any page the dim words hold over, and under
-       the pointer and a press, whose washes are the red's own, over the default dashboards. That
-       is a lightness of at most 0.38 in light, its chroma kept to 0.20 so a wide-gamut red cannot
-       glow past it, and in dark at least 0.90 with the chroma kept to 0.08, past the accent's ink
-       since a button is a step further from the text than a row; and always opaque, so a
-       translucent error color cannot thin the words. Where relative colors are unknown, which
-       could not make the color opaque, it is the default error color worked out the same way.
-       The search panel keeps the shell's red. */
+    /* A destructive answer is a solid red pill with white text, the same in light and dark: a
+       theme's error color, and the red the card drew before (#ff3b30, #ff453a), reach only 3.4 to
+       4.3:1 with white, and the pale tints that held 4.5:1 on the gray pill read as pink (backlog
+       item 758). #c62828 holds 5.62:1. The red is fixed rather than the theme's so it reads as red
+       on every theme. The error line keeps its words as text in a red that holds 4.5:1 on its own
+       tint, #b00000 in light and #ff7e6e in dark. The search panel keeps the shell's red. */
     .light {
-      --danger: #8d0000;
+      --danger: #b00000;
     }
     .dark {
-      --danger: #ffcbc0;
-    }
-    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-      (width: round(1px, 1px)) {
-      .light {
-        --danger: oklch(from var(--error-color, #db4437) min(l, 0.38) min(c, 0.2) h / 1);
-      }
-      .dark {
-        --danger: oklch(from var(--error-color, #db4437) max(l, 0.9) min(c, 0.08) h / 1);
-      }
+      --danger: #ff7e6e;
     }
     .ask {
       display: flex;
@@ -2514,11 +2501,14 @@ export class EventPopover extends Shell.PopoverShell {
       color: var(--accent-on);
     }
     .btn.danger {
-      color: var(--danger);
+      background-color: #c62828;
+      color: #fff;
+      --danger-hover: rgba(0, 0, 0, 0.1);
+      --danger-press: rgba(0, 0, 0, 0.2);
     }
     /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
-       accent's wash laid over its own fill; one filled with the accent with the color away from its
-       text, so the text keeps its contrast; a destructive one in its own red. */
+       accent's wash laid over its own fill; one filled with the accent or with red with black
+       laid over it, so the white words keep their contrast, which only grows. */
     @media (hover: hover) {
       .btn:hover,
       .day:hover,
