@@ -178,7 +178,7 @@ export function joinEventTimeParts(
 ): string {
   const after = duration ? `${DURATION_GAP}${duration}` : '';
   if (allDayLabel === undefined) {
-    return capitalizeFirstLetter(`${text}${after}`);
+    return capitalizeLine(`${text}${after}`);
   }
 
   const { separator } = Localize.getTranslations(language);
@@ -1177,6 +1177,22 @@ export function capitalizeFirstLetter(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/**
+ * Capitalize a time line's first letter, unless the line opens on a 12-hour reading whose day
+ * period comes first: that period is written as `Intl` writes it, "du. 10:30" in Hungarian, as it
+ * is anywhere else in the line.
+ *
+ * @param text The line
+ * @returns The line, capitalized where it opens on a word
+ */
+function capitalizeLine(text: string): string {
+  const reading = clockReading12h();
+  reading.lastIndex = 0;
+  const opens = reading.exec(text)?.index === 0;
+  reading.lastIndex = 0;
+  return opens ? text : capitalizeFirstLetter(text);
+}
+
 //-----------------------------------------------------------------------------
 // CORE FORMATTING UTILITY
 //-----------------------------------------------------------------------------
@@ -1201,83 +1217,100 @@ export {
 export type WeekendSource = Pick<Types.Hass, 'config' | 'locale'>;
 
 /**
- * Languages whose 12-hour clock is written with their own day period rather than AM and PM.
+ * A 12-hour time's day period as a language writes it, and where it goes.
  *
- * Japanese, Korean and Chinese put it before the time, in their own script: `午前11:00`,
- * `오전 11:00`, `上午11:00`. AM and PM after the time read as a foreign word in the wrong place
- * there. Every other language keeps the card's AM and PM, and so does Grid's hour axis in every
- * language: two or three letters of these scripts are wider than the room `view.ts` reserves for
- * the axis before it knows the language (`GRID_MAX_CONTENT_AXIS_PX`).
+ * Taken from `Intl` for the reading's own hour, in the card's language: `9:05 م` in Arabic,
+ * `9:05 em` in Swedish, `du. 9:05` in Hungarian, `午前11:00` in Japanese. A language whose period
+ * `Intl` writes as AM and PM in any spelling, `a. m.`, `am` or `AM`, keeps the card's own AM and
+ * PM instead, as does one the browser has no data for. So does Grid's hour axis in every
+ * language: some of these periods are wider than the room `view.ts` reserves for the axis before
+ * it knows the language (`GRID_MAX_CONTENT_AXIS_PX`).
+ *
+ * The hour, rather than one morning and one evening, because some languages name more than two
+ * periods: WebKit's Chinese writes 晚上 at nine in the evening and 下午 at one in the afternoon.
  */
-const NATIVE_DAY_PERIOD_LANGUAGES: ReadonlySet<string> = new Set(['ja', 'ko', 'zh-cn', 'zh-tw']);
-
-/** A language's 12-hour day period, and where it goes. */
-interface DayPeriods {
-  am: string;
-  pm: string;
+interface DayPeriod {
+  /** The period, as `Intl` writes it. */
+  period: string;
   /** Whether it is written before the hour. */
   before: boolean;
   /** What stands between it and the time: a space, or nothing. */
   gap: string;
 }
 
-const dayPeriodCache = intlCache<string, DayPeriods | null>();
+const dayPeriodCache = intlCache<string, DayPeriod | null>();
+
+/** A period `Intl` writes as AM or PM, in any case, spacing or punctuation. */
+const LATIN_MERIDIEM = /^[ap]m$/i;
 
 /**
- * The day period a language writes a 12-hour time with, taken from `Intl`, or null where the
- * card writes AM and PM (`NATIVE_DAY_PERIOD_LANGUAGES`). Only the words and their side come
- * from `Intl`; the digits, their padding and the colon stay the card's own.
+ * Every period {@link withDayPeriod} has written before the hour and after it, so
+ * `isolateClockReadings` can find a reading in any language the card has drawn. Seeded with the
+ * periods Japanese, Korean and Chinese write in every engine.
+ */
+const writtenPeriods = {
+  before: new Set(['午前', '午後', '上午', '下午', '오전', '오후']),
+  after: new Set<string>(),
+};
+
+/**
+ * The day period a language writes a 12-hour time at an hour with, taken from `Intl`, or null
+ * where the card writes AM and PM. Only the words and their side come from `Intl`; the digits,
+ * their padding and the colon stay the card's own.
  *
  * @param language Card language code
- * @returns Its day periods, or null
+ * @param hour The reading's hour, 0 to 23
+ * @returns Its day period, or null
  */
-function nativeDayPeriods(language: string | undefined): DayPeriods | null {
+function nativeDayPeriod(language: string | undefined, hour: number): DayPeriod | null {
   const code = language?.toLowerCase();
-  if (!code || !NATIVE_DAY_PERIOD_LANGUAGES.has(code)) return null;
-
-  const cached = dayPeriodCache.get(code);
+  if (!code) return null;
+  const key = `${code} ${hour}`;
+  const cached = dayPeriodCache.get(key);
   if (cached !== undefined) return cached;
 
-  const format = new Intl.DateTimeFormat(intlLocales(code), {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  const partsAt = (hour: number) => format.formatToParts(new Date(2000, 0, 1, hour, 5));
-  const period = (parts: Intl.DateTimeFormatPart[]) =>
-    parts.find((part) => part.type === 'dayPeriod')?.value;
-  const morning = partsAt(9);
-  const am = period(morning);
-  const pm = period(partsAt(21));
-  const periodAt = morning.findIndex((part) => part.type === 'dayPeriod');
-  const hourAt = morning.findIndex((part) => part.type === 'hour');
-
-  let periods: DayPeriods | null = null;
-  if (am && pm && periodAt !== -1 && hourAt !== -1) {
-    const before = periodAt < hourAt;
-    const between = morning.slice(Math.min(periodAt, hourAt) + 1, Math.max(periodAt, hourAt));
-    // A space of any width is the card's plain one, as after AM and PM.
-    const gap = between.some((part) => /\s/.test(part.value)) ? ' ' : '';
-    periods = { am, pm, before, gap };
+  let found: DayPeriod | null = null;
+  try {
+    const parts = new Intl.DateTimeFormat(intlLocales(code), {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).formatToParts(new Date(2000, 0, 1, hour, 5));
+    const periodAt = parts.findIndex((part) => part.type === 'dayPeriod');
+    const hourAt = parts.findIndex((part) => part.type === 'hour');
+    const period = parts[periodAt]?.value.trim();
+    if (period && hourAt !== -1 && !LATIN_MERIDIEM.test(period.replace(/[\s.]/g, ''))) {
+      const between = parts.slice(Math.min(periodAt, hourAt) + 1, Math.max(periodAt, hourAt));
+      // A space of any width is the card's plain one, as after AM and PM.
+      const gap = between.some((part) => /\s/.test(part.value)) ? ' ' : '';
+      found = { period, before: periodAt < hourAt, gap };
+    }
+  } catch {
+    // A tag `Intl` rejects writes AM and PM, as a language without data does.
   }
-  dayPeriodCache.set(code, periods);
-  return periods;
+  dayPeriodCache.set(key, found);
+  return found;
 }
 
 /**
  * Put a 12-hour time and its day period together the way a language writes them: `11:00 AM`,
- * or `午前11:00` in Japanese.
+ * `11:00 م` in Arabic, or `午前11:00` in Japanese.
  *
  * @param time The digits, as the card writes them
- * @param afternoon Whether the time is noon or later
+ * @param hour The reading's hour, 0 to 23
  * @param language Card language code; AM and PM without one
  * @returns The reading
  */
-function withDayPeriod(time: string, afternoon: boolean, language?: string): string {
-  const periods = nativeDayPeriods(language);
-  if (!periods) return `${time} ${afternoon ? 'PM' : 'AM'}`;
-  const period = afternoon ? periods.pm : periods.am;
-  return periods.before ? `${period}${periods.gap}${time}` : `${time}${periods.gap}${period}`;
+function withDayPeriod(time: string, hour: number, language?: string): string {
+  const native = nativeDayPeriod(language, hour);
+  if (!native) return `${time} ${hour >= 12 ? 'PM' : 'AM'}`;
+  const { period, before, gap } = native;
+  const side = before ? writtenPeriods.before : writtenPeriods.after;
+  if (!side.has(period)) {
+    side.add(period);
+    readingPattern = undefined;
+  }
+  return before ? `${period}${gap}${time}` : `${time}${gap}${period}`;
 }
 
 /**
@@ -1287,7 +1320,7 @@ function withDayPeriod(time: string, afternoon: boolean, language?: string): str
  * @param use24h Whether to use 24-hour time
  * @param twoDigitHours Whether to pad hours to two digits
  * @param language Card language code, for the day period of a 12-hour time
- *   (`NATIVE_DAY_PERIOD_LANGUAGES`); AM and PM without one
+ *   (`nativeDayPeriod`); AM and PM without one
  * @returns Formatted time string
  */
 export function formatTime(
@@ -1296,37 +1329,58 @@ export function formatTime(
   twoDigitHours = false,
   language?: string,
 ): string {
-  let hours = date.getHours();
+  const hour = date.getHours();
   const minutes = date.getMinutes();
 
   if (!use24h) {
-    const afternoon = hours >= 12;
-    hours = hours % 12 || 12;
-    return withDayPeriod(
-      `${twoDigitHours ? pad(hours) : hours}:${pad(minutes)}`,
-      afternoon,
-      language,
-    );
+    const hours = hour % 12 || 12;
+    return withDayPeriod(`${twoDigitHours ? pad(hours) : hours}:${pad(minutes)}`, hour, language);
   }
 
-  return `${twoDigitHours ? pad(hours) : hours}:${pad(minutes)}`;
+  return `${twoDigitHours ? pad(hour) : hour}:${pad(minutes)}`;
 }
+
+let readingPattern: RegExp | undefined;
 
 /**
  * A 12-hour clock reading as the card writes one: "9:41 AM" and "09:41 PM" from `formatTime`,
- * and the grid axis's hour-only "9 AM", or with a day period before it in Japanese, Korean and
- * Chinese ("午前9:41", "오후 9:41", "上午9:41", `NATIVE_DAY_PERIOD_LANGUAGES`). The 24-hour form
- * has no letter in it and is deliberately not matched. No translation writes AM or PM, or one of
- * those day periods, so nothing else in a time row can match.
+ * and the grid axis's hour-only "9 AM", or with a language's own day period
+ * (`nativeDayPeriod`), before the time ("午前9:41", "오후 9:41", "du. 9:41") or after it
+ * ("9:41 م", "9:41 em"). A day period is matched only with its minutes, and only where no letter
+ * follows it, so a word such as "em" elsewhere in a line is not taken for one. The 24-hour form
+ * has no letter in it and is deliberately not matched. No translation writes AM or PM beside a
+ * time, so nothing else in a time row can match.
+ *
+ * Built from the periods `formatTime` has written so far, since which a language writes depends
+ * on the browser's `Intl`.
+ *
+ * @returns The pattern, global
  */
-const CLOCK_READING_12H =
-  /(?:午前|午後|上午|下午|오전|오후) ?\d{1,2}:\d{2}|\d{1,2}(?::\d{2})? [AP]M/g;
+function clockReading12h(): RegExp {
+  if (readingPattern) return readingPattern;
+  const alternatives = (periods: Set<string>) =>
+    [...periods]
+      .sort((a, b) => b.length - a.length)
+      .map((period) => period.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|');
+  const before = alternatives(writtenPeriods.before);
+  const after = alternatives(writtenPeriods.after);
+  readingPattern = new RegExp(
+    [
+      `(?:${before})\\s?\\d{1,2}:\\d{2}`,
+      ...(after ? [`\\d{1,2}:\\d{2}\\s?(?:${after})(?![\\p{L}\\p{M}])`] : []),
+      '\\d{1,2}(?::\\d{2})? [AP]M',
+    ].join('|'),
+    'gu',
+  );
+  return readingPattern;
+}
 
 /** Letters the bidi algorithm reads right to left: Hebrew through NKo, and the presentation forms. */
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
 
 /**
- * The direction of the last letter before a clock reading, skipping the meridiem of any reading
+ * The direction of the last letter before a clock reading, skipping the day period of any reading
  * before it, which a 24-hour clock would not have written. Null where no letter precedes it, as
  * at the start of a range.
  *
@@ -1334,7 +1388,7 @@ const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
  * @returns The direction of that letter, or null
  */
 function directionBefore(text: string): 'ltr' | 'rtl' | null {
-  const chars = [...text.replace(CLOCK_READING_12H, '')];
+  const chars = [...text.replace(clockReading12h(), '')];
   for (let i = chars.length - 1; i >= 0; i--) {
     if (RTL_LETTER.test(chars[i])) return 'rtl';
     if (/\p{L}/u.test(chars[i])) return 'ltr';
@@ -1386,8 +1440,8 @@ function directionBefore(text: string): 'ltr' | 'rtl' | null {
  * @returns The text, with its 12-hour readings laid out; unchanged where it has none
  */
 export function isolateClockReadings(text: string, before = ''): string {
-  return text.replace(CLOCK_READING_12H, (reading: string, index: number) => {
-    const whole = reading.replace(' ', '\u00a0');
+  return text.replace(clockReading12h(), (reading: string, index: number) => {
+    const whole = reading.replace(/\s/, '\u00a0');
     const context = directionBefore(before + text.slice(0, index));
     if (context === 'ltr') return whole;
     return `\u2068${whole}\u2069${context === 'rtl' ? '\u200f' : ''}`;
