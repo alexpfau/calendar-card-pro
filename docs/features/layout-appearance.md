@@ -474,7 +474,8 @@ Each layout places it where it has room:
 - **Columns and Grid**: on the weekday's line in each day's header, after the date below it.
 - **Month**: the day alone in the corner opposite the day number, with the month named on the
   second calendar's 1st and on the page's first day. Where the month's name leaves no room for the
-  day, it is shortened, `Jum. II 21`, or left out, so the day always shows. The Narrow Month
+  day, it is shortened, `Jum. II 21`, or left out; where even the day has no room, as beside a
+  long Gregorian 1st in a narrow cell, that cell draws no second date. The Narrow Month
   leaves its days as they are and shows the full date, `3 Tevet 5787`, under the Day List's title,
   as the Day Panel does under its own.
 

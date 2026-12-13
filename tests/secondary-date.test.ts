@@ -280,15 +280,22 @@ describe('a card with the option', () => {
     expect(narrower.style.flexBasis).toBe('0px');
     expect(narrower.style.flexWrap).toBe('wrap');
     expect(narrower.style.rowGap).toBe('1em');
-    const [day, short] = [...narrower.children] as HTMLElement[];
+    const [dayLevel, short] = [...narrower.children] as HTMLElement[];
     expect(short.textContent).toBe('Jum. II 21');
+    const [none, day] = [...dayLevel.children] as HTMLElement[];
     expect(day.textContent).toBe('21');
-    expect(day.style.textOverflow).toBe('ellipsis');
-    // A day alone draws as it did, one span cut short with an ellipsis.
+    // Where even the day does not fit, nothing is drawn: never a cut-off digit or an ellipsis.
+    expect(none.textContent).toBe('');
+    expect(none.style.flexBasis).toBe('0px');
+    expect(first?.innerHTML).not.toContain('ellipsis');
+    // A day alone chooses the same way, between itself and nothing.
     const plain = drawn.querySelectorAll<HTMLElement>('.month-date .secondary-date')[1];
-    expect(plain.children).toHaveLength(0);
-    expect(plain.textContent?.trim()).toBe('22');
-    expect(plain.style.textOverflow).toBe('ellipsis');
+    expect(plain.style.flexWrap).toBe('wrap');
+    expect(plain.style.textOverflow).toBe('');
+    const [nothingDrawn, alone] = [...plain.children] as HTMLElement[];
+    expect(alone.textContent).toBe('22');
+    expect(alone.style.flexGrow).toBe('1000000');
+    expect(nothingDrawn.textContent).toBe('');
   });
 
   it('says the date in full in a Month cell’s name', () => {
