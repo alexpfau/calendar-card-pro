@@ -5316,6 +5316,21 @@ describe('editor: every enumerated synthetic option is selectable', () => {
    * into the user's YAML. Covered explicitly here, both directions, so the gate exists even
    * though the discovery cannot reach it.
    */
+  it('clears a second calendar with None, a value it does not take included', () => {
+    for (const stored of ['hebrew', 'hebrwe']) {
+      const config = { ...DEFAULT_CONFIG, secondary_calendar: stored } as Types.Config;
+      expect(deriveSyntheticData(config, {}).secondary_calendar_mode).toBe(stored);
+      const cleared = pick(config, {}, 'secondary_calendar_mode', 'none').config;
+      expect(cleared.secondary_calendar).toBeUndefined();
+      expect(cleared).not.toHaveProperty('secondary_calendar_mode');
+      // Nothing else is written.
+      expect({ ...cleared, secondary_calendar: stored }).toEqual(config);
+    }
+    const chosen = pick(DEFAULT_CONFIG, {}, 'secondary_calendar_mode', 'persian').config;
+    expect(chosen.secondary_calendar).toBe('persian');
+    expect(deriveSyntheticData(DEFAULT_CONFIG, {}).secondary_calendar_mode).toBe('none');
+  });
+
   it('round-trips the badge color mode, which no discovery reaches', () => {
     const on = { ...DEFAULT_CONFIG, allday_badge: 'time' } as Types.Config;
 

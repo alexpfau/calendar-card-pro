@@ -573,7 +573,7 @@ export function renderDateContent(
           </div>
         `
       : nothing}
-    ${withSecondaryDate(weatherContent, date, config, language, mark, place, opacity, size(config.month_font_size))}
+    ${withSecondaryDate(weatherContent, date, config, language, mark, place, opacity, () => size(config.month_font_size))}
   `;
 }
 
@@ -616,7 +616,8 @@ export function secondaryDateText(
  * @param mark - The card language's direction mark
  * @param place - The List's date column, or a header
  * @param opacity - The date's own fade, a past day's
- * @param fontSize - The month name's size where this day draws it at a scale of its own
+ * @param fontSize - The month name's size where this day draws it at a scale of its own, asked only
+ *   once a second date is drawn
  * @returns What the date's last binding draws
  */
 export function withSecondaryDate(
@@ -627,7 +628,7 @@ export function withSecondaryDate(
   mark: TextDirection.LanguageMark,
   place: 'list' | 'header',
   opacity: string | undefined,
-  fontSize: string | undefined,
+  fontSize: () => string | undefined,
 ): TemplateResult | typeof nothing {
   const calendar = Secondary.secondaryCalendarOf(config);
   if (calendar === null) return weatherContent;
@@ -635,7 +636,7 @@ export function withSecondaryDate(
   if (secondary === null) return weatherContent;
   const shared = {
     color: 'var(--secondary-text-color)',
-    'font-size': fontSize ?? 'var(--calendar-card-font-size-month)',
+    'font-size': fontSize() ?? 'var(--calendar-card-font-size-month)',
     'font-weight': '400',
     opacity,
   };

@@ -678,11 +678,14 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
   /**
    * `secondary_calendar` as a dropdown whose first choice, None, clears the key: unset is what
    * draws no second date, so choosing None writes no line of YAML. A value the option does not
-   * take reads as None.
+   * take, a typo, is shown as written rather than as None, so choosing None still removes it.
    */
   secondary_calendar_mode: {
     configKeys: ['secondary_calendar'],
-    derive: (config) => secondaryCalendarNamed(config.secondary_calendar) ?? 'none',
+    derive: (config) =>
+      typeof config.secondary_calendar === 'string' && config.secondary_calendar !== ''
+        ? config.secondary_calendar
+        : 'none',
     apply: (value) => ({
       changes: { secondary_calendar: secondaryCalendarNamed(value) ?? undefined },
     }),

@@ -788,6 +788,7 @@ function renderDay(
             >`,
       )
     : [number];
+  const secondary = cellSecondary(date, config, language, cell.first === true);
 
   return html`
     <div
@@ -812,43 +813,94 @@ function renderDay(
     <div
       class="month-date"
       dir=${dateDir ?? nothing}
-      id=${dayLabelId ?? nothing}
+      id=${secondary === null ? (dayLabelId ?? nothing) : nothing}
       style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
-      ${withCellSecondary(parts, date, config, language, cell.first === true, opacity)}
+      ${withCellSecondary(parts, secondary, opacity, dayLabelId, () => dayLabelText(date, showsMonth, language, translations, config))}
     </div>
   `;
 }
 
 /**
- * A Wide Month day's date parts, before them its second date, in the corner its number leaves
- * free, for a card that sets `secondary_calendar`. For any other card they are the parts it was
- * handed, the very value the binding had before the option existed, so the cell's markup is the
- * same node for node. The day alone, its month named on the calendar's 1st and on the page's
- * first day. Its styles are its own, so the card's stylesheet is the same with the option set or
- * not, and it gives way to the number, cut short with an ellipsis, rather than push it.
+ * A Wide Month day's second date, as its cell draws it: the day alone, its month named on the
+ * calendar's 1st and on the page's first day. `null` for a card that sets no `secondary_calendar`,
+ * or a calendar the browser cannot write.
  *
- * @param parts - The date's parts: its number, and on a 1st its month
  * @param date - The day
  * @param config - Card configuration, resolved for month
  * @param language - Card language
  * @param first - Whether it is the page's first day
- * @param opacity - A past day's fade, which its number takes too
- * @returns The parts to draw
+ * @returns The date, or `null`
  */
-export function withCellSecondary(
-  parts: TemplateResult[],
+export function cellSecondary(
   date: Date,
   config: Types.Config,
   language: string,
   first: boolean,
-  opacity: string | undefined,
-): TemplateResult[] {
+): Secondary.SecondaryText | null {
   const calendar = Secondary.secondaryCalendarOf(config);
-  if (calendar === null) return parts;
-  const secondary = Secondary.secondaryDate(date, calendar, language, 'cell', first);
-  if (secondary === null) return parts;
+  return calendar === null
+    ? null
+    : Secondary.secondaryDate(date, calendar, language, 'cell', first);
+}
+
+/**
+ * What a tappable event's description says of its Wide Month day while the card draws a second
+ * date: the date as drawn, then the second date in full and as it is read, "13, 3 Tevet 5787".
+ *
+ * @param date - The day
+ * @param showsMonth - Whether the date names its month, as a 1st does
+ * @param language - Card language
+ * @param translations - The card language's strings
+ * @param config - Card configuration
+ * @returns The description
+ */
+function dayLabelText(
+  date: Date,
+  showsMonth: boolean,
+  language: string,
+  translations: Types.Translations,
+  config: Types.Config,
+): string {
+  const drawn = showsMonth
+    ? firstOfMonthParts(date, language, translations)
+        .map((part) => part.text)
+        .join('')
+    : String(date.getDate());
+  const secondary = monthDaySecondary(date, language, config);
+  return secondary === null
+    ? drawn
+    : `${drawn}${translations.separator}${secondary.spoken ?? secondary.text}`;
+}
+
+/**
+ * A Wide Month day's date parts, before them its second date, in the corner its number leaves
+ * free. For a card that draws none (`second` is `null`) they are the parts it was handed, the
+ * very value the binding had before the option existed, so the cell's markup is the same node for
+ * node. Its styles are its own, so the card's stylesheet is the same with the option set or not,
+ * and it gives way to the number, cut short with an ellipsis, rather than push it.
+ *
+ * A tappable event names its day's date as its description, by the id the date carries. With a
+ * second date drawn, that id moves from the date to a hidden label after the parts, which says
+ * both dates as they are read: the date itself would add its drawn second date to the number,
+ * "313", or Hebrew letters a screen reader may not read.
+ *
+ * @param parts - The date's parts: its number, and on a 1st its month
+ * @param second - The second date, from {@link cellSecondary}
+ * @param opacity - A past day's fade, which its number takes too
+ * @param labelId - The id a tappable event's description names, where events are tappable
+ * @param labelText - What that description says
+ * @returns The parts to draw
+ */
+export function withCellSecondary(
+  parts: TemplateResult[],
+  second: Secondary.SecondaryText | null,
+  opacity: string | undefined,
+  labelId: string | undefined,
+  labelText: () => string,
+): TemplateResult[] {
+  if (second === null) return parts;
   const alternate = html`<span
     class="secondary-date"
     style=${styleMap({
@@ -862,9 +914,13 @@ export function withCellSecondary(
       color: 'var(--secondary-text-color)',
       opacity,
     })}
-    >${secondary.text}</span
+    >${second.text}</span
   >`;
-  return [alternate, ...parts];
+  const label =
+    labelId === undefined
+      ? []
+      : [html`<span class="label-name" id=${labelId}>${labelText()}</span>`];
+  return [alternate, ...parts, ...label];
 }
 
 //-----------------------------------------------------------------------------

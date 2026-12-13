@@ -188,15 +188,22 @@ describe('a card without the option draws what it always did', () => {
     const set = { ...config, secondary_calendar: value } as Types.Config;
     const parts = [html`<span class="day">13</span>`];
     const name = html`<span class="month-day-list-date"></span>`;
+    // Nothing is asked of a card that draws no second date, the month name's size included.
+    const fontSize = vi.fn(() => '12px');
+    const label = vi.fn(() => '13');
     for (const content of [weather, nothing] as Array<typeof weather | typeof nothing>) {
       expect(
-        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'list', undefined, undefined),
+        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'list', undefined, fontSize),
       ).toBe(content);
       expect(
-        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'header', undefined, undefined),
+        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'header', undefined, fontSize),
       ).toBe(content);
     }
-    expect(Month.withCellSecondary(parts, DAY, set, 'en', true, undefined)).toBe(parts);
+    const second = Month.cellSecondary(DAY, set, 'en', true);
+    expect(second).toBeNull();
+    expect(Month.withCellSecondary(parts, second, undefined, 'day-label', label)).toBe(parts);
+    expect(fontSize).not.toHaveBeenCalled();
+    expect(label).not.toHaveBeenCalled();
     expect(Month.withSecondaryLine(name, DAY, set, 'en', '')).toBe(name);
     expect(Month.monthDaySecondary(DAY, 'en', set)).toBeNull();
     expect(Month.monthCellName(DAY, 2, 'en', set)).toBe(Month.monthCellName(DAY, 2, 'en'));
@@ -240,6 +247,59 @@ describe('a card with the option', () => {
     const name = [...cells].map((cell) => cell.getAttribute('aria-label') ?? '')[12];
     expect(name).toContain('December 13, 2026');
     expect(name).toContain('3 Tevet 5787');
+  });
+
+  it('describes a tappable event’s day as both dates are read, not as they are drawn', () => {
+    const second = Month.cellSecondary(
+      DAY,
+      buildConfig({ secondary_calendar: 'hebrew' }),
+      'he',
+      false,
+    );
+    expect(second).toEqual({ text: 'ג׳', spoken: '3' });
+    const container = document.createElement('div');
+    litRender(
+      html`<div id="date">
+        ${Month.withCellSecondary(
+          [html`<span class="day">13</span>`],
+          second,
+          undefined,
+          'day-label',
+          () => 'label text',
+        )}
+      </div>`,
+      container,
+    );
+    // The id a tappable event's aria-describedby names is the hidden label, after the parts.
+    const label = container.querySelector('#day-label');
+    expect(label?.className).toBe('label-name');
+    expect(label?.textContent).toBe('label text');
+    expect(container.querySelector('#date')?.lastElementChild).toBe(label);
+    const cells = draw('month', { secondary_calendar: 'hebrew' });
+    const dates = [...cells.querySelectorAll('.month-date')];
+    // Without tappable events no date carries an id, with the option set or not.
+    expect(dates.filter((date) => date.id !== '')).toEqual([]);
+  });
+
+  it('says both dates in the Wide Month date’s description, digits for letters', () => {
+    const config = ViewConfig.resolveEffectiveConfig(
+      buildConfig({ view: 'month', secondary_calendar: 'hebrew', language: 'he' }),
+      'month',
+    );
+    const days = EventUtils.groupEventsByDay(EVENTS, config, false, 'he', 'month');
+    const container = document.createElement('div');
+    litRender(
+      Render.renderMonthGroupedEvents(days, new Date(2026, 11, 1), config, 'he', 4, null, true),
+      container,
+    );
+    const workshop = [...container.querySelectorAll<HTMLElement>('[aria-describedby]')].find(
+      (event) => event.textContent?.includes('Workshop'),
+    );
+    const described = container.querySelector(`#${workshop?.getAttribute('aria-describedby')}`);
+    expect(described?.className).toBe('label-name');
+    expect(described?.textContent).toContain('13');
+    expect(described?.textContent).toContain('3 בטבת 5787');
+    expect(described?.textContent).not.toContain('ג׳');
   });
 
   it('draws it on a line under the Day List’s title', () => {
