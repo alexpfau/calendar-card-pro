@@ -217,6 +217,35 @@ export interface TapControl {
 }
 
 /**
+ * Focuses a card with lists as its focus of last resort (spec §13.3) without leaving it a tab stop.
+ *
+ * `ha-card` is a shadow host, and in Chromium and WebKit alike a host whose tabindex is negative
+ * takes everything slotted into it out of the Tab order: bound as `tabindex="-1"` for this, it left
+ * no control of a card with lists reachable by Tab, and a card focused that way still sends WebKit's
+ * next Tab past all of them. So the card takes `tabindex="0"` for this focus alone, and gives it up
+ * once focus leaves it, or at once where it did not take focus; the card's own button keeps its.
+ * Bound as the card's `focus`, so everything that focuses the card goes through it.
+ *
+ * @param options - As for `HTMLElement.focus`
+ */
+function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
+  if (this.hasAttribute('tabindex')) {
+    HTMLElement.prototype.focus.call(this, options);
+    return;
+  }
+  const release = () => {
+    if (this.getAttribute('role') !== 'button') this.removeAttribute('tabindex');
+  };
+  this.setAttribute('tabindex', '0');
+  HTMLElement.prototype.focus.call(this, options);
+  if ((this.getRootNode() as Document | ShadowRoot).activeElement === this) {
+    this.addEventListener('blur', release, { once: true });
+  } else {
+    release();
+  }
+}
+
+/**
  * Render the main calendar card structure. Creates a stable DOM structure for card-mod compatibility.
  *
  * @param customStyles Custom style properties from configuration
@@ -365,11 +394,13 @@ export function renderMainCardStructure(
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
     const calendar = html`<div class=${contentClass} tabindex=${scrollStop}>${content}</div>`;
     const viewType = styleMap(todo.surfaceType ?? {});
-    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
+    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
+    // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
       class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
       style=${styleMap({ ...customStyles, ...todo.style })}
-      tabindex=${hasTapAction && tapButton === nothing ? '0' : '-1'}
+      tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
+      .focus=${focusCardItself}
       role=${isCardButton ? 'button' : nothing}
       aria-busy=${isLoading ? 'true' : 'false'}
       @keydown=${handlers.keyDown}

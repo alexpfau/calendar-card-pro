@@ -223,10 +223,24 @@ describe('a list under visibility conditions (671)', () => {
       expect($(card, '[data-view="todos"]')).toBeNull();
       const selected = $(card, '.view-switcher-segment[aria-pressed="true"]');
       expect(Boolean(selected)).toBe(switcher);
-      if (!switcher) expect($(card, 'ha-card')?.getAttribute('tabindex')).toBe('-1');
       expect(card.shadowRoot!.activeElement).toBe(switcher ? selected : $(card, 'ha-card'));
+      if (!switcher) {
+        // A tab stop while it holds focus, and none once focus leaves it: a negative tabindex on
+        // ha-card, a shadow host, would take every control in the card out of the Tab order.
+        expect($(card, 'ha-card')?.getAttribute('tabindex')).toBe('0');
+        $(card, 'ha-card')!.blur();
+        expect($(card, 'ha-card')?.hasAttribute('tabindex')).toBe(false);
+      }
     },
   );
+
+  it('keeps every control of a card with lists in the Tab order', async () => {
+    // Chromium and WebKit leave out of the Tab order everything slotted into a shadow host whose
+    // tabindex is negative, and ha-card is one, so the card's own carries none.
+    const card = await mount({ todo_lists: [CHORES] }, home('u-anna'));
+    expect($(card, '.todo-sb-row, .todo-body, .view-switcher-segment')).not.toBeNull();
+    expect($(card, 'ha-card')?.hasAttribute('tabindex')).toBe(false);
+  });
 
   it('hides a card of lists alone whose every list its conditions hide', async () => {
     const at = home('u-anna');
