@@ -89,8 +89,11 @@ function draw(view: Types.EffectiveView, overrides: Partial<Types.Config> = {}):
   return container;
 }
 
+// A named Wide Month date draws its forms narrowest first, so its widest is its last child.
 const secondaries = (container: HTMLElement) =>
-  [...container.querySelectorAll('.secondary-date')].map((each) => each.textContent?.trim());
+  [...container.querySelectorAll('.secondary-date')].map((each) =>
+    (each.lastElementChild ?? each).textContent?.trim(),
+  );
 
 describe('the option', () => {
   it('takes the six calendars, and names none for anything else', () => {
@@ -134,11 +137,34 @@ describe('the text', () => {
   it('writes each form', () => {
     expect(secondaryDate(DAY, 'hebrew', 'en', 'short')).toEqual({ text: '3 Tevet' });
     expect(secondaryDate(DAY, 'hebrew', 'en', 'cell')).toEqual({ text: '3' });
-    expect(secondaryDate(DAY, 'hebrew', 'en', 'cell', true)).toEqual({ text: '3 Tevet' });
-    expect(secondaryDate(FIRST_OF_TEVET, 'hebrew', 'en', 'cell')).toEqual({ text: '1 Tevet' });
+    expect(secondaryDate(DAY, 'hebrew', 'en', 'cell', true)).toEqual({
+      text: '3 Tevet',
+      narrower: ['3'],
+    });
+    expect(secondaryDate(FIRST_OF_TEVET, 'hebrew', 'en', 'cell')).toEqual({
+      text: '1 Tevet',
+      narrower: ['1'],
+    });
     expect(secondaryDate(DAY, 'hebrew', 'en', 'full')).toEqual({ text: '3 Tevet 5787' });
     expect(secondaryDate(DAY, 'islamic-umalqura', 'en', 'short')?.text).toBe('Rajab 4');
     expect(secondaryDate(DAY, 'islamic-civil', 'en', 'short')?.text).toBe('Rajab 3');
+  });
+
+  it('gives a named cell date its month shortened, then its day alone, to fall back on', () => {
+    const page = new Date(2026, 11, 1);
+    expect(secondaryDate(page, 'islamic-umalqura', 'en', 'cell', true)).toEqual({
+      text: 'Jumada II 21',
+      narrower: ['Jum. II 21', '21'],
+    });
+    // A form the short month writes alike is not offered twice; a day alone has nothing narrower.
+    expect(secondaryDate(page, 'chinese', 'en', 'cell', true)?.narrower).toEqual(['23']);
+    expect(secondaryDate(page, 'islamic-umalqura', 'en', 'cell')).toEqual({ text: '21' });
+    expect(secondaryDate(page, 'islamic-umalqura', 'en', 'short')?.narrower).toBeUndefined();
+    expect(secondaryDate(DAY, 'hebrew', 'he', 'cell', true)).toEqual({
+      text: 'ג׳ בטבת',
+      spoken: '3 בטבת',
+      narrower: ['ג׳'],
+    });
   });
 
   it('writes a Hebrew date in letters in a Hebrew card, and reads it in digits', () => {
@@ -238,6 +264,28 @@ describe('a card with the option', () => {
     expect(drawn[1]).toBe('22');
     expect(drawn[10]).toBe('1 Tevet');
     expect(drawn[12]).toBe('3');
+  });
+
+  it('draws a named date’s narrower forms first, so the first that fits shows', () => {
+    const drawn = draw('month', { secondary_calendar: 'islamic-umalqura' });
+    const first = drawn.querySelector<HTMLElement>('.month-date .secondary-date');
+    // Dec 1 is 21 Jumada II, the page's first day: its month is named, so it carries every form.
+    expect(first?.style.flexWrap).toBe('wrap');
+    expect(first?.style.height).toBe('1em');
+    const [narrower, widest] = [...(first?.children ?? [])] as HTMLElement[];
+    expect(widest.textContent).toBe('Jumada II 21');
+    expect(widest.style.flexGrow).toBe('1000000');
+    expect(narrower.style.flexBasis).toBe('0px');
+    expect(narrower.style.flexWrap).toBe('wrap');
+    const [day, short] = [...narrower.children] as HTMLElement[];
+    expect(short.textContent).toBe('Jum. II 21');
+    expect(day.textContent).toBe('21');
+    expect(day.style.textOverflow).toBe('ellipsis');
+    // A day alone draws as it did, one span cut short with an ellipsis.
+    const plain = drawn.querySelectorAll<HTMLElement>('.month-date .secondary-date')[1];
+    expect(plain.children).toHaveLength(0);
+    expect(plain.textContent?.trim()).toBe('22');
+    expect(plain.style.textOverflow).toBe('ellipsis');
   });
 
   it('says the date in full in a Month cell’s name', () => {

@@ -473,9 +473,10 @@ Each layout places it where it has room:
 - **List**: on a line under the date, day and month, `3 Tevet`.
 - **Columns and Grid**: on the weekday's line in each day's header, after the date below it.
 - **Month**: the day alone in the corner opposite the day number, with the month named on the
-  second calendar's 1st and on the page's first day. The Narrow Month leaves its days as they are
-  and shows the full date, `3 Tevet 5787`, under the Day List's title, as the Day Panel does under
-  its own.
+  second calendar's 1st and on the page's first day. Where the month's name leaves no room for the
+  day, it is shortened, `Jum. II 21`, or left out, so the day always shows. The Narrow Month
+  leaves its days as they are and shows the full date, `3 Tevet 5787`, under the Day List's title,
+  as the Day Panel does under its own.
 
 The date is written in the card's [language](/features/event-content#language), by the browser,
 so the option needs no translation. In a card set in Hebrew, a Hebrew date is written in Hebrew

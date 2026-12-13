@@ -901,6 +901,7 @@ export function withCellSecondary(
   labelText: () => string,
 ): TemplateResult[] {
   if (second === null) return parts;
+  const forms = [second.text, ...(second.narrower ?? [])];
   const alternate = html`<span
     class="secondary-date"
     style=${styleMap({
@@ -908,19 +909,65 @@ export function withCellSecondary(
       'padding-inline-end': '4px',
       'min-width': '0',
       overflow: 'hidden',
-      'text-overflow': 'ellipsis',
+      'text-overflow': forms.length > 1 ? undefined : 'ellipsis',
+      ...(forms.length > 1 ? FIT_LINE : {}),
       'font-size': '0.8em',
       'font-weight': '400',
       color: 'var(--secondary-text-color)',
       opacity,
     })}
-    >${second.text}</span
+    >${forms.length > 1 ? firstThatFits(forms) : second.text}</span
   >`;
   const label =
     labelId === undefined
       ? []
       : [html`<span class="label-name" id=${labelId}>${labelText()}</span>`];
   return [alternate, ...parts, ...label];
+}
+
+/**
+ * A line one text high that keeps its first line and hides the rest: a wrapping flex line whose
+ * overflow is clipped below the first.
+ */
+const FIT_LINE = {
+  display: 'flex',
+  'flex-wrap': 'wrap',
+  'align-content': 'flex-start',
+  height: '1em',
+} as const;
+
+/**
+ * Forms of one date, widest first, drawn so that only the first that fits its line shows: a
+ * Wide Month cell's named date, then its month shortened, then its day alone, which always shows.
+ * Done in layout, so nothing is measured and nothing is redrawn as the card's width changes.
+ *
+ * Each level is a {@link FIT_LINE} holding the narrower forms first, at no width of their own,
+ * then the widest form. Where the widest fits, it shares the first line and takes all of its
+ * space, so the narrower forms before it get none and are clipped away. Where it does not, it
+ * wraps to the hidden second line, and the narrower forms take the whole first line and choose
+ * among themselves the same way.
+ *
+ * @param forms - The forms, widest first, at least two
+ * @returns The levels to draw
+ */
+function firstThatFits(forms: string[]): TemplateResult[] {
+  const [widest, ...narrower] = forms;
+  const rest =
+    narrower.length > 1
+      ? html`<span
+          style=${styleMap({ ...FIT_LINE, flex: '1 1 0', 'min-width': '0', overflow: 'hidden' })}
+          >${firstThatFits(narrower)}</span
+        >`
+      : html`<span
+          style=${styleMap({
+            flex: '1 1 0',
+            'min-width': '0',
+            overflow: 'hidden',
+            'text-overflow': 'ellipsis',
+          })}
+          >${narrower[0]}</span
+        >`;
+  return [rest, html`<span style=${styleMap({ flex: '1000000 0 auto' })}>${widest}</span>`];
 }
 
 //-----------------------------------------------------------------------------
