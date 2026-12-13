@@ -1030,7 +1030,7 @@
   "todos.view_in.option.full_size.label": "Tylko w pełnym rozmiarze",
   "todos.view_in.aliases": "mała karta, kompaktowa karta, nakładka, overlay, pozycja zadań",
   "todos.all_min_rows": "Zadania na listę",
-  "todos.all_min_rows.helper": "W widoku „Wszystkie” karta każdej listy pokazuje co najmniej tyle zadań przed „+N więcej”. Lista z tylko jednym więcej pokazuje także je, a karta z własną wysokością pokazuje więcej, jeśli się mieszczą.",
+  "todos.all_min_rows.helper": "W widoku „Wszystkie” karta każdej listy pokazuje co najmniej tyle zadań, zanim pojawi się link „+N więcej”. Jeśli na liście jest tylko o jedno zadanie więcej, ono również jest wyświetlane. Karta o ustalonej wysokości pokazuje więcej zadań, jeśli jest na nie miejsce.",
   "todos.all_min_rows.aliases": "maks. pozycji, limit, ile, kompaktowa",
   "todos.default_sort": "Domyślna kolejność sortowania",
   "todos.default_sort.helper": "Początkowa kolejność nieukończonych zadań na stronie każdej listy. Ustawienie wybrane na tym urządzeniu ma pierwszeństwo. Własna kolejność jest dostępna tylko na listach, które pozwalają zmieniać kolejność zadań.",

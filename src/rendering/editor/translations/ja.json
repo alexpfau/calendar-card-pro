@@ -1038,7 +1038,7 @@
   "todos.view_in.option.full_size.label": "拡大表示のみ",
   "todos.view_in.aliases": "小さいカード, コンパクトなカード, オーバーレイ, overlay, ToDoの項目",
   "todos.all_min_rows": "リストごとのToDo数",
-  "todos.all_min_rows.helper": "「すべて」では、各リストのカードに少なくともこの数のToDoを表示し、残りは「他N件」にまとめます。あと1件だけのリストはその1件も表示し、高さが決まっているカードでは入る分だけ多く表示します。",
+  "todos.all_min_rows.helper": "「すべて」では、各リストのカードに少なくともこの数のToDoを表示し、残りは「他N件」にまとめます。リストのToDo数が設定値より1件だけ多い場合は、その1件も表示します。高さが決まっているカードでは、空きスペースに収まる分だけ多く表示します。",
   "todos.all_min_rows.aliases": "最大件数, 上限, 件数, コンパクト",
   "todos.default_sort": "デフォルトの並べ替え順",
   "todos.default_sort.helper": "各リストのページで未完了のToDoを表示するときの初期順序です。この端末で選んだ順序が優先されます。「カスタム順」は、項目の順番を変更できるリストでのみ使えます。",

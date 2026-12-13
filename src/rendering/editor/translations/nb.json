@@ -1033,7 +1033,7 @@
   "todos.view_in.option.full_size.label": "Bare full størrelse",
   "todos.view_in.aliases": "lite kort, kompakt kort, overlegg, overlay, gjøremålsoppføring",
   "todos.all_min_rows": "Gjøremål per liste",
-  "todos.all_min_rows.helper": "Under «Alle» viser kortet til hver liste minst så mange gjøremål før «+N til». En liste med bare én til viser den også, og et kort med egen høyde viser flere der de får plass.",
+  "todos.all_min_rows.helper": "Under «Alle» viser kortet til hver liste minst så mange gjøremål før «+N til». Har en liste bare ett gjøremål mer, vises det også. Et kort med egen høyde viser flere der de får plass.",
   "todos.all_min_rows.aliases": "maks elementer, grense, hvor mange, kompakt",
   "todos.default_sort": "Standard sorteringsrekkefølge",
   "todos.default_sort.helper": "Startrekkefølgen for åpne gjøremål på siden til hver liste. Et valg på denne enheten overstyrer standarden. «Egendefinert rekkefølge» krever at listen lar deg endre rekkefølgen på gjøremålene.",

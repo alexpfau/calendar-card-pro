@@ -1031,7 +1031,7 @@
   "todos.view_in.option.full_size.label": "Tik visu dydžiu",
   "todos.view_in.aliases": "maža kortelė, kompaktiška kortelė, perdanga, overlay, užduočių įrašas",
   "todos.all_min_rows": "Užduočių sąraše",
-  "todos.all_min_rows.helper": "Skiltyje „Viskas“ kiekvieno sąrašo kortelė rodo bent tiek užduočių prieš „Dar +N“. Jei sąraše yra tik viena daugiau, rodoma ir ji, o savo aukštį turinti kortelė rodo daugiau, kiek telpa.",
+  "todos.all_min_rows.helper": "Skiltyje „Viskas“ kiekvieno sąrašo kortelė rodo bent tiek užduočių prieš rodydama nuorodą „Dar +N“. Jei sąraše yra tik viena užduotimi daugiau, rodoma ir ji. Kortelė, kurios aukštis nustatytas, rodo daugiau užduočių, jei yra vietos.",
   "todos.all_min_rows.aliases": "daugiausia elementų, riba, kiek, kompaktiška",
   "todos.default_sort": "Numatytoji rikiavimo tvarka",
   "todos.default_sort.helper": "Pradinė nebaigtų užduočių tvarka kiekvieno sąrašo puslapyje. Šiame įrenginyje pasirinkta tvarka turi pirmenybę. Pasirinktinę tvarką galima naudoti tik tuose sąrašuose, kurių užduotis galima perrikiuoti.",

@@ -1031,7 +1031,7 @@
   "todos.view_in.option.full_size.label": "Ainult täissuuruses",
   "todos.view_in.aliases": "väike kaart, kompaktne kaart, ülekate, overlay, ülesannete kirje",
   "todos.all_min_rows": "Ülesandeid loendi kohta",
-  "todos.all_min_rows.helper": "Jaotises „Kõik“ näitab iga loendi kaart vähemalt nii palju ülesandeid enne „Veel +N“. Kui loendis on ainult üks rohkem, näidatakse ka seda, ja oma kõrgusega kaart näitab rohkem, kui need mahuvad.",
+  "todos.all_min_rows.helper": "Jaotises „Kõik“ näitab iga loendi kaart vähemalt nii palju ülesandeid, enne kui kuvatakse link „Veel +N“. Kui loendis on vaid üks ülesanne rohkem, kuvatakse ka see. Kindla kõrgusega kaart näitab rohkem ülesandeid, kui ruumi jätkub.",
   "todos.all_min_rows.aliases": "max kirjeid, piirang, mitu, kompaktne",
   "todos.default_sort": "Vaikimisi sortimisalus",
   "todos.default_sort.helper": "Iga loendi lehel kuvatakse lõpetamata ülesanded algul selles järjestuses. Kui valid selles seadmes teise järjestuse, kasutatakse sinu valikut. Kohandatud järjestus on saadaval ainult loendites, mille ülesannete järjekorda saab muuta.",

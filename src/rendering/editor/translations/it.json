@@ -1029,7 +1029,7 @@
   "todos.view_in.option.full_size.label": "Solo dimensione intera",
   "todos.view_in.aliases": "scheda piccola, scheda compatta, overlay, sovrapposizione, voce attività",
   "todos.all_min_rows": "Attività per lista",
-  "todos.all_min_rows.helper": "In «Tutte» la scheda di ogni lista mostra almeno queste attività prima di «+N in più». Se una lista ne ha solo una in più, mostra anche quella, e una scheda con un’altezza propria ne mostra di più dove c’è spazio.",
+  "todos.all_min_rows.helper": "In «Tutte» la scheda di ogni lista mostra almeno questo numero di attività prima di «+N in più». Se una lista ne ha solo una in più, mostra anche quella, e una scheda con un’altezza propria ne mostra di più dove c’è spazio.",
   "todos.all_min_rows.aliases": "massimo elementi, limite, quante, compatta",
   "todos.default_sort": "Ordinamento predefinito",
   "todos.default_sort.helper": "Ordine iniziale delle attività da fare nella pagina di ciascuna lista. La scelta fatta su questo dispositivo ha la precedenza. L’ordine personalizzato è disponibile solo nelle liste che consentono di riordinare le attività.",
