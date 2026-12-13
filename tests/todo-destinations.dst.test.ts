@@ -225,7 +225,13 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
     );
 
     it.each(moments)('heads the sections by their distance from today, at %s', (_, now) => {
-      const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now };
+      const clock: Clock = {
+        language: 'en',
+        hour24: true,
+        twoDigitHours: true,
+        now,
+        separator: ', ',
+      };
       const heading = (days: number) => sectionHeading(`day:${plusDays(date, days)}`, clock);
       expect(heading(0)).toBe('Today');
       expect(heading(1)).toBe('Tomorrow');
@@ -279,7 +285,13 @@ describe(`the To-dos destinations under ${ZONE}`, () => {
 
   it.each(DAYS)('says a due as a row does on %s', (date) => {
     const late = lastMinute(date);
-    const clock: Clock = { language: 'en', hour24: true, twoDigitHours: true, now: late };
+    const clock: Clock = {
+      language: 'en',
+      hour24: true,
+      twoDigitHours: true,
+      now: late,
+      separator: ', ',
+    };
     const words = { overdue: 'Overdue', timePassed: '{when} has passed' };
     const say = (due: Due) => dueText(due, dueState(due, true, late), clock, words);
     expect(say(parseDue(date))).toBe('Today');

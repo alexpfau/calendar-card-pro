@@ -1710,13 +1710,19 @@ export function createView(
     </button>`;
   };
 
+  /** A completion's date and time, joined by the card's separator. */
+  const completedWhen = (at: number) => {
+    const clock = session.clock();
+    return `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${timeText(at, clock)}`;
+  };
+
   /** A completed row's line: when it was completed, where the provider says (spec §7.6). */
   const completedMeta = (row: RowModel) =>
     row.item.completedAt === undefined
       ? ''
       : html`<bdi
           >${session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
-            datetime: `${monthDay({ kind: 'datetime', at: row.item.completedAt }, host.language())}, ${timeText(row.item.completedAt, session.clock())}`,
+            datetime: completedWhen(row.item.completedAt),
           })}</bdi
         >`;
 
@@ -1777,7 +1783,7 @@ export function createView(
         model,
         row,
         html`<bdi
-          >${ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}, ${when}` : when}</bdi
+          >${ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${when}` : when}</bdi
         >`,
       );
     };
