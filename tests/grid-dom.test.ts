@@ -3144,7 +3144,7 @@ describe('the now line (#325)', () => {
       const height = declared('.grid-now-line', 'height');
       const card = 'var(--calendar-card-background-color, var(--card-background-color))';
 
-      expect(color).toBe('var(--calendar-card-grid-now-color, #d93025)');
+      expect(color).toBe('var(--calendar-card-grid-now-ink)');
       expect(height).toBe('2px');
       expect(declared(COPY, 'background-image').replace(/\s+/g, ' ')).toBe(
         `linear-gradient(${color}, ${color}), linear-gradient(${card}, ${card})`,

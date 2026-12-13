@@ -2055,7 +2055,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts a green “Now” before the time of events that are happening right now and are shorter than a full day.',
   now_color: 'Now Color',
   'now_color.helper':
-    "The color of an event that is happening right now. Set here, it also colors grid view's now line, which is red otherwise.",
+    "The color of an event that is happening right now, and of grid view's now line. It is drawn a shade darker on a light theme and lighter on a dark one, so it stays readable.",
   progress_bar_color: 'Progress Bar Color',
   progress_bar_height: 'Progress Bar Height',
   progress_bar_width: 'Progress Bar Width',

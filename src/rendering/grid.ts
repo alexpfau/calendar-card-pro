@@ -2262,9 +2262,7 @@ export function renderGridGroupedEvents(
         gridTemplateColumns: `${axisWidth} repeat(${gridDays.length}, minmax(${dayFloor}, 1fr))`,
         columnGap: gutter,
         '--calendar-card-grid-gap': gutter,
-        ...(showNowLine
-          ? { '--calendar-card-grid-now-color': ViewConfig.resolveGridNowColor(config) }
-          : {}),
+        ...(showNowLine ? { '--calendar-card-grid-now-color': config.now_color } : {}),
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and
         // `calc(3vh + 2px)` survive intact. Under a fixed content height it is a track

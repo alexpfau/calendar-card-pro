@@ -18,7 +18,9 @@
  * Grid's now indicator (backlog item 798) rewords three helpers, Now Line, Now Color and Minimum Day
  * Width, which changes each workspace's hash and those rows' words; the counts are unchanged. Its
  * pill then gave the axis back its labels' width, and Minimum Day Width its words from before, so
- * each workspace's hash moved again and that row reads as it did before the indicator.
+ * each workspace's hash moved again and that row reads as it did before the indicator. Its color
+ * then became the card's now ink, and Now Color's helper says so, which moves each workspace's hash
+ * and that row's words once more; the counts are unchanged.
  *
  * Every name is invented.
  */

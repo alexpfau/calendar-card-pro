@@ -1265,8 +1265,8 @@ now_color: '#ef4444' # Mark it in red instead
 - In [month view](/features/month-view), a day's list marks an event under way as a list row
   does, and a line in the weeks writes its time in `now_color`.
 - Grid view draws no mark: its [now line](/features/grid-view#the-now-line) already runs through
-  the block that is under way. It is red unless `now_color` is set, and takes a top-level
-  `now_color` too; set `now_color` in the `time_grid` block to give grid view a color of its own.
+  the block that is under way, in the same mixed `now_color`; set `now_color` in the `time_grid`
+  block to give grid view a color of its own.
 
 `show_now_indicator` can differ per view, like any other
 [per-view option](/features/layouts#per-view-options). To keep the mark in list view and

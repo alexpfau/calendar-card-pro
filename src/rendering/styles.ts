@@ -3248,13 +3248,23 @@ export const cardStyles = css`
    * ink's, because an event whose text already takes its calendar's accent writes that
    * source inline, and would otherwise turn its "now" the calendar's color.
    *
-   * now_color chooses another color, and the grid's now indicator follows a color the card sets
-   * (resolveGridNowColor); left at the default, Grid draws it red. The reads keep the default
-   * as a fallback for a card that sets no custom properties at all. */
+   * now_color chooses another color. Grid's now indicator is drawn in the same ink, from the
+   * now_color Grid resolves, which the grid writes on its container as
+   * --calendar-card-grid-now-color: so the pill, its line and its dot are the green a list row
+   * writes "Now" in, in every tier below. The reads keep the default as a fallback for a card
+   * that sets no custom properties at all. */
   .event-now {
     --calendar-card-now-ink: color-mix(
       in srgb,
       var(--calendar-card-now-color, #34d399) 30%,
+      var(--primary-text-color)
+    );
+  }
+
+  .grid-container {
+    --calendar-card-grid-now-ink: color-mix(
+      in srgb,
+      var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 30%,
       var(--primary-text-color)
     );
   }
@@ -3266,6 +3276,12 @@ export const cardStyles = css`
     .event-now {
       --calendar-card-now-ink: var(--primary-text-color);
     }
+
+    /* Grid's now indicator likewise goes the theme's text color, its pill time in the card's
+       own color: plain, but it still marks the time and reads. */
+    .grid-container {
+      --calendar-card-grid-now-ink: var(--primary-text-color);
+    }
   }
 
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -3273,6 +3289,14 @@ export const cardStyles = css`
       --calendar-card-now-ink: color-mix(
         in oklab,
         var(--calendar-card-now-color, #34d399) 45%,
+        var(--primary-text-color)
+      );
+    }
+
+    .grid-container {
+      --calendar-card-grid-now-ink: color-mix(
+        in oklab,
+        var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 45%,
         var(--primary-text-color)
       );
     }
@@ -3287,6 +3311,18 @@ export const cardStyles = css`
           color-mix(
             in oklab,
             var(--calendar-card-now-color, #34d399) 45%,
+            var(--primary-text-color)
+          )
+          l calc(a * 2.2) calc(b * 2.2)
+      );
+    }
+
+    .grid-container {
+      --calendar-card-grid-now-ink: oklab(
+        from
+          color-mix(
+            in oklab,
+            var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399)) 45%,
             var(--primary-text-color)
           )
           l calc(a * 2.2) calc(b * 2.2)
@@ -10264,13 +10300,15 @@ export const cardStyles = css`
 
   /* ===== The now indicator =====
 
-     Four parts, all in one color, which the renderer writes as --calendar-card-grid-now-color
-     (resolveGridNowColor): time_grid's now_color, else the card's own, else red. List and Columns
-     keep the emerald, through --calendar-card-now-color.
+     Four parts, all in one color: --calendar-card-grid-now-ink, the now ink a list row writes
+     "Now" in (.event-now, above), mixed from the now_color Grid resolves, which the renderer
+     writes as --calendar-card-grid-now-color: time_grid's now_color, else the card's own. Darker
+     than the stored color on a light card and lighter on a dark one, so the pill's time, written
+     in the card's own color, and both lines stand off the card in either.
 
-       .grid-now-pill   on the hour axis, the current time in white on the color, hiding the
-                        hour labels it covers (.grid-axis-pill .grid-axis-label, below); its end
-                        meets the first day's leading rule, where the lines begin
+       .grid-now-pill   on the hour axis, the current time in the card's color on the ink,
+                        hiding the hour labels it covers (.grid-axis-pill .grid-axis-label,
+                        below); its end meets the first day's leading rule, where the lines begin
        .grid-now-rail   a faint line at the same height across every day of the window, from
                         the pill on, so the pill and today's line read as one line through the week
        .grid-now-line   today's own line, solid, from its dot to the column's end
@@ -10298,7 +10336,7 @@ export const cardStyles = css`
       calc(-1 * var(--calendar-card-grid-now-end, var(--calendar-card-grid-gap, 0px)));
     height: 2px;
     margin-top: -1px;
-    background: var(--calendar-card-grid-now-color, #d93025);
+    background: var(--calendar-card-grid-now-ink);
     pointer-events: none;
   }
 
@@ -10347,7 +10385,7 @@ export const cardStyles = css`
      forced colors draw the line over the blocks instead (below). And .grid-now-line styles only the part between blocks, so the
      line is restyled through its color, not through that class. The copy is centered on the
      time, as the line is, hence the pixel up, and laid on a band of the card's own color a
-     pixel wider each side, so a red line still stands off a dark event's fill. */
+     pixel wider each side, so the line still stands off an event's fill. */
   @supports (background-position: 0 calc(1cqh - clamp(0px, 1cqh, 100cqh))) {
     .grid-day-plane-now .grid-event-now {
       --calendar-card-grid-now-in-block: calc(
@@ -10360,10 +10398,7 @@ export const cardStyles = css`
           )
       );
       background-image:
-        linear-gradient(
-          var(--calendar-card-grid-now-color, #d93025),
-          var(--calendar-card-grid-now-color, #d93025)
-        ),
+        linear-gradient(var(--calendar-card-grid-now-ink), var(--calendar-card-grid-now-ink)),
         linear-gradient(
           var(--calendar-card-background-color, var(--card-background-color)),
           var(--calendar-card-background-color, var(--card-background-color))
@@ -10389,7 +10424,7 @@ export const cardStyles = css`
     height: 9px;
     margin-top: -4.5px;
     border-radius: 50%;
-    background: var(--calendar-card-grid-now-color, #d93025);
+    background: var(--calendar-card-grid-now-ink);
     /* A hairline of the card's own color around it, so the dot stands off the day rule it sits
        on and off an event's fill. */
     box-shadow: 0 0 0 1px var(--calendar-card-background-color, var(--card-background-color));
@@ -10415,13 +10450,14 @@ export const cardStyles = css`
     top: var(--calendar-card-grid-now-top);
     height: 2px;
     margin-top: -1px;
-    background: var(--calendar-card-grid-now-color, #d93025);
+    background: var(--calendar-card-grid-now-ink);
     opacity: 0.1;
     pointer-events: none;
   }
 
-  /* The time, bold at the hour labels' size, in white on the color, as tall as a label's line and
-     a quarter, and fully rounded. Tabular digits, so it holds one width as the minutes change.
+  /* The time, bold at the hour labels' size, in the card's own color on the ink, as tall as a
+     label's line and a quarter, and fully rounded. Tabular digits, so it holds one width as the
+     minutes change.
 
      It keeps the axis where the hour labels put it. Its end meets the first day's leading rule,
      half the gutter past the axis, where the lines begin, and it reaches back past the labels into
@@ -10495,8 +10531,8 @@ export const cardStyles = css`
     inset-inline-end: 0;
     top: clamp(0px, calc(var(--calendar-card-grid-now-top) - 0.63em), calc(100% - 1.26em));
     border-radius: 0.63em;
-    background: var(--calendar-card-grid-now-color, #d93025);
-    color: #fff;
+    background: var(--calendar-card-grid-now-ink);
+    color: var(--calendar-card-background-color, var(--card-background-color));
     text-align: center;
   }
 

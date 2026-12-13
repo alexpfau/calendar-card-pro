@@ -2207,34 +2207,6 @@ export const TIME_GRID_DEFAULT_OVERRIDES: {
 };
 
 /**
- * Grid's now indicator color where nothing sets one: red, as a clock's second hand is. The darkest
- * red that still reads as one, because the pill writes the time on it in white, 4.8:1 in bold at
- * the hour labels' size, and the pill and today's line stand 3.6:1 off a dark card and 4.8:1 off
- * a white one.
- */
-export const GRID_NOW_COLOR = '#d93025';
-
-/**
- * The color Grid draws its now indicator in: `time_grid → now_color`, else a `now_color` the card
- * sets at the top level, else {@link GRID_NOW_COLOR}.
- *
- * Not a divergent default ({@link TIME_GRID_DEFAULT_OVERRIDES}), which would take precedence over
- * the top level: a card that set `now_color` before Grid drew red keeps its color there. Only a
- * card left at the shipped emerald turns red, and List and Columns keep the emerald. A top-level
- * value written as the shipped emerald cannot be told from none and turns red too; written in
- * `time_grid:` it stays.
- *
- * @param config - Configuration as Grid resolves it, its `time_grid:` block applied
- * @returns A CSS color
- */
-export function resolveGridNowColor(config: Types.Config): string {
-  const block = blockValues(config, 'grid') as Record<string, unknown> | undefined;
-  const own = block?.now_color;
-  if (!inheritsInView('now_color', own)) return String(own);
-  return config.now_color !== DEFAULT_CONFIG.now_color ? config.now_color : GRID_NOW_COLOR;
-}
-
-/**
  * Options whose shipped default differs in month view.
  *
  * `show_past_events` is on: a month shows its past days, dimmed, rather than emptying the weeks

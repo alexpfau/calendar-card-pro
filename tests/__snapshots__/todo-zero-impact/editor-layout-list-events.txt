@@ -497,7 +497,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #comment "?lit$#$"
               <p class="hint setting-help" id="help-events_now_color" hidden="">
                 #comment "?lit$#$"
-                #text "The color of an event that is happening right now. Set here, it also colors grid view's now line, which is red otherwise."
+                #text "The color of an event that is happening right now, and of grid view's now line. It is drawn a shade darker on a light theme and lighter on a dark one, so it stays readable."
               #text "\n            "
             #comment ""
             #text " "

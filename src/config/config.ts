@@ -147,10 +147,10 @@ export const DEFAULT_CONFIG: Types.Config = {
   show_time_left: false,
   show_progress_bar: false,
   show_now_indicator: true,
-  // The card's color for "now": a running event's time in list and column view. Emerald, to sit
-  // with the card's own colors rather than with the theme's error red; a view block's own
-  // now_color sets it for that view alone. Grid's now indicator is red unless a now_color is set,
-  // here or in its block (`resolveGridNowColor`), since its pill writes the time in white.
+  // The card's color for "now": a running event's time in list and column view, and Grid's now
+  // indicator. Emerald, to sit with the card's own colors rather than with the theme's error red;
+  // a view block's own now_color sets it for that view alone. Every view draws it mixed toward
+  // the theme's text color (the now ink, `.event-now` in the stylesheet), never raw.
   now_color: '#34d399',
   progress_bar_color: 'var(--secondary-text-color)',
   // Three quarters of the time text: every bar carries the time font size, so `em` follows

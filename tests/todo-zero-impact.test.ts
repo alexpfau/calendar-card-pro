@@ -78,6 +78,10 @@
  * stylesheet fingerprint again, and in `grid`, `detached-and-reattached` and `overlay-open`, whose
  * window opens today: the pill sits in an anchor that places it, the sizer's reading in a span of
  * its own, and today's line, which now starts at the pill, carries a class saying so and no dot.
+ * Its color then became the card's now ink, as a list row's "Now" is drawn, in place of a red of
+ * Grid's own: the card's stylesheet fingerprint changed again, `grid`, `detached-and-reattached`
+ * and `overlay-open` write the card's now_color on the grid container where they wrote the red,
+ * and the Now Color helper changed its words in the editor records. Nothing else moved.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
