@@ -243,28 +243,34 @@ describe('now_color', () => {
     for (const selector of ['.grid-now-line', '.grid-now-dot', '.grid-now-pill']) {
       expect(rule(selector), selector).toContain('background: var(--calendar-card-grid-now-ink);');
     }
-    expect(rule('.grid-now-pill')).toContain(
-      'color: var(--calendar-card-background-color, var(--card-background-color));',
+    // The page's background first, as the filled all-day pill's ink: on a transparent card the
+    // card's color would draw the time in nothing.
+    expect(rule('.grid-now-pill')?.replace(/\s+/g, ' ')).toContain(
+      'color: var( --primary-background-color, var(--calendar-card-background-color, var(--card-background-color)) );',
     );
   });
 
   it("mixes Grid's ink exactly as a list row's, tier for tier, from the grid's own color", () => {
-    // The two inks are declared side by side in the same @supports blocks. Each Grid tier is the
-    // list row's with the source swapped, so the two cannot drift apart: a tier changed on one
+    // The two inks are declared side by side in the same @supports blocks. Each tier that mixes is
+    // the list row's with the source swapped, so the two cannot drift apart: a tier changed on one
     // side only, or added to one side only, fails here.
     const text = Styles.cardStyles.cssText.replace(/\s+/g, ' ');
     const decl = (selector: string, property: string) =>
       [...text.matchAll(new RegExp(`${selector} \\{ ${property}: ([^;]*);`, 'g'))].map((m) => m[1]);
     const list = decl('\\.event-now', '--calendar-card-now-ink');
     const grid = decl('\\.grid-container', '--calendar-card-grid-now-ink');
+    const swap = (value: string) =>
+      value
+        .split('var(--calendar-card-now-color, #34d399)')
+        .join('var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399))');
+    // In order: the srgb mix, the tier without color-mix(), the oklab mix, the relative color.
     expect(list).toHaveLength(4);
-    expect(grid).toEqual(
-      list.map((value) =>
-        value
-          .split('var(--calendar-card-now-color, #34d399)')
-          .join('var(--calendar-card-grid-now-color, var(--calendar-card-now-color, #34d399))'),
-      ),
-    );
+    expect(grid).toHaveLength(4);
+    for (const tier of [0, 2, 3]) expect(grid[tier]).toBe(swap(list[tier]));
+    // Without color-mix() a list row writes "Now" in the theme's text color; Grid draws a color
+    // the card sets as written, and the theme's text color only where none is set.
+    expect(list[1]).toBe('var(--primary-text-color)');
+    expect(grid[1]).toBe('var(--calendar-card-grid-now-own, var(--primary-text-color))');
   });
 
   describe("Grid's now color", () => {
@@ -299,6 +305,18 @@ describe('now_color', () => {
         ).toBe('rgb(1, 2, 3)');
         expect(gridColor({ time_grid: { now_color: blank as never } })).toBe('#34d399');
       }
+    });
+
+    it('is written again as its own color only where the card sets one, for engines without color-mix()', () => {
+      const own = (config: Partial<Types.Config>) =>
+        (
+          renderView('grid', config).querySelector('.grid-container') as HTMLElement
+        ).style.getPropertyValue('--calendar-card-grid-now-own');
+      expect(own({})).toBe('');
+      expect(own({ now_color: '#34D399 ' })).toBe('');
+      expect(own({ now_color: 'rgb(1, 2, 3)' })).toBe('rgb(1, 2, 3)');
+      expect(own({ time_grid: { now_color: 'var(--error-color)' } })).toBe('var(--error-color)');
+      expect(own({ time_grid: { now_color: 'rgb(4, 5, 6)', show_now_line: false } })).toBe('');
     });
 
     it('is not written where the now line is off', () => {

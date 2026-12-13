@@ -326,13 +326,14 @@ time_grid:
 
 - The color is drawn as list view draws "Now": mixed toward your theme's text color, a shade
   darker on a light theme and lighter on a dark one, so the lines stand off the card in both.
-  The pill writes the time in the card's own background color. The default emerald comes out
-  `#007745` on a white card and `#58ecb1` on a dark one, and the time on it reads at 5.6:1 and
-  11.4:1.
+  The pill writes the time in your theme's background color, so it stays readable on a
+  transparent card too. The default emerald comes out `#007745` on a light theme and `#58ecb1` on
+  a dark one, and the time on it reads at 5.4:1 and 12.6:1.
 - Any CSS color works. Quote a hex value, as above: YAML reads an unquoted `#` as the start of a
   comment, and the color would be lost.
-- In a browser without `color-mix()`, before Safari 16.2, the pill and lines take your theme's
-  text color instead.
+- In a browser without `color-mix()`, before Safari 16.2, the color cannot be mixed: a
+  `now_color` other than the default emerald is drawn as written, so pick one the time reads on,
+  and the emerald in your theme's text color.
 
 ::: details High Contrast & Forced Colors
 

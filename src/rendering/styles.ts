@@ -3277,10 +3277,11 @@ export const cardStyles = css`
       --calendar-card-now-ink: var(--primary-text-color);
     }
 
-    /* Grid's now indicator likewise goes the theme's text color, its pill time in the card's
-       own color: plain, but it still marks the time and reads. */
+    /* Grid's now indicator cannot be mixed either: it takes a now_color the card sets as
+       written, which the grid writes as --calendar-card-grid-now-own, and otherwise the theme's
+       text color, since the shipped emerald is too pale to draw raw. */
     .grid-container {
-      --calendar-card-grid-now-ink: var(--primary-text-color);
+      --calendar-card-grid-now-ink: var(--calendar-card-grid-now-own, var(--primary-text-color));
     }
   }
 
@@ -10304,9 +10305,9 @@ export const cardStyles = css`
      "Now" in (.event-now, above), mixed from the now_color Grid resolves, which the renderer
      writes as --calendar-card-grid-now-color: time_grid's now_color, else the card's own. Darker
      than the stored color on a light card and lighter on a dark one, so the pill's time, written
-     in the card's own color, and both lines stand off the card in either.
+     in the page's background color, and both lines stand off the card in either.
 
-       .grid-now-pill   on the hour axis, the current time in the card's color on the ink,
+       .grid-now-pill   on the hour axis, the current time in the page's color on the ink,
                         hiding the hour labels it covers (.grid-axis-pill .grid-axis-label,
                         below); its end meets the first day's leading rule, where the lines begin
        .grid-now-rail   a faint line at the same height across every day of the window, from
@@ -10455,7 +10456,7 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  /* The time, bold at the hour labels' size, in the card's own color on the ink, as tall as a
+  /* The time, bold at the hour labels' size, in the page's color on the ink, as tall as a
      label's line and a quarter, and fully rounded. Tabular digits, so it holds one width as the
      minutes change.
 
@@ -10532,7 +10533,12 @@ export const cardStyles = css`
     top: clamp(0px, calc(var(--calendar-card-grid-now-top) - 0.63em), calc(100% - 1.26em));
     border-radius: 0.63em;
     background: var(--calendar-card-grid-now-ink);
-    color: var(--calendar-card-background-color, var(--card-background-color));
+    /* The page's background rather than the card's, as the filled all-day pill's ink: the card's
+       may be transparent, and the time would be drawn in nothing. */
+    color: var(
+      --primary-background-color,
+      var(--calendar-card-background-color, var(--card-background-color))
+    );
     text-align: center;
   }
 
