@@ -2190,6 +2190,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Lets you change an event in its details, on calendars that support it.',
   allow_event_delete: 'Allow Deleting Events',
   'allow_event_delete.helper': "Offers Delete in an event's details, on calendars that support it.",
+  // How the card answers the pointer, after what a press opens and what it may change. Each names
+  // Home Assistant's own cards, which answer the same way, so turning one off reads as a choice
+  // rather than a repair. The keyboard's focus ring is neither, and always shows.
+  hover_highlight: 'Hover Highlight',
+  'hover_highlight.helper':
+    'Shades events, to-dos, days and buttons under the mouse, as Home Assistant’s own cards do.',
+  press_animation: 'Press Animation',
+  'press_animation.helper':
+    'Shades what you tap or click while it is pressed, as Home Assistant’s own cards do.',
   // Every time field the card draws, an event's start and end and a to-do's due time. The picker's
   // minute column follows it in Firefox, and Chrome and Edge from 156, on a computer; iOS and
   // Android pickers show every minute, which the docs say and the helper leaves to them.

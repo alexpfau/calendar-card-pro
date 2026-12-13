@@ -26,6 +26,7 @@ import { mdiClose, mdiMagnify } from '@mdi/js';
 import { TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import type * as Model from '../interaction/popover-model';
@@ -79,6 +80,8 @@ export interface SearchPanelParams {
   hang: 'left' | 'right';
   /** Whether it is drawn dark, as Home Assistant's dark mode chooses. */
   dark: boolean;
+  /** Which answers to the pointer it draws, the card's (`hover_highlight`, `press_animation`). */
+  feedback?: PointerFeedback;
   /** The card's language, which its results are written in. */
   language: string;
   /** How opaque a past event's row is, as the card draws past events. */
@@ -278,6 +281,10 @@ export class SearchPanel extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   protected _clear(): void {

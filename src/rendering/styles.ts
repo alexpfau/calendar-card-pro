@@ -299,10 +299,12 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
           : 'center',
     '--calendar-card-event-border-radius': 'calc(var(--ha-card-border-radius, 10px) / 2)',
     // The card's own hover color, which the ripple, the wash on an untinted event and the
-    // toolbar's hover and press all draw in.
-    '--ha-ripple-hover-opacity': '0.04',
+    // toolbar's hover and press all draw in. The ripple's strengths are its only reading of
+    // `hover_highlight` and `press_animation`: its rules are in a shadow root of its own, which
+    // the card's copies of its stylesheets do not reach (`pointer-feedback.ts`).
+    '--ha-ripple-hover-opacity': config.hover_highlight === false ? '0' : '0.04',
     '--ha-ripple-hover-color': cardAccentColor(config),
-    '--ha-ripple-pressed-opacity': '0.12',
+    '--ha-ripple-pressed-opacity': config.press_animation === false ? '0' : '0.12',
     '--ha-ripple-pressed-color': cardAccentColor(config),
 
     '--calendar-card-today-indicator-color': config.today_indicator_color,

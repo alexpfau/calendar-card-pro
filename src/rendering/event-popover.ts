@@ -16,6 +16,7 @@ import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { renderPicture } from './picture';
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { fieldStep } from '../config/minute-step';
@@ -235,6 +236,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   protected _clear(): void {
