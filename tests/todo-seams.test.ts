@@ -699,10 +699,9 @@ describe('a card with lists', () => {
       ['month', 'true'],
       ['todos', 'false'],
     ]);
-    // Pictograms, named for assistive technology, and +'s room kept in the calendar.
+    // Pictograms, named for assistive technology; without a toolbar the row holds no + (#1352).
     expect(segments().map((each) => each.getAttribute('aria-label'))).toEqual(['Month', 'To-dos']);
     expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
-      'todos-slot',
       'view-switcher',
     ]);
 
@@ -716,8 +715,10 @@ describe('a card with lists', () => {
     expect($(card, '.todo-view')).not.toBeNull();
     expect(stored()).toEqual([expect.objectContaining({ surface: 'todos' })]);
     expect(segments().map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    // "Add": the card writes a calendar too, so + opens the form shared with an event (spec §10.1).
-    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe('Add');
+    // Nor in the To-dos view: each list adds from its own card and page (#1352).
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'view-switcher',
+    ]);
 
     segments()[0].click();
     await settle([card]);
@@ -792,24 +793,21 @@ describe('a card with lists', () => {
     expect($(reset, '.reset-button')?.classList.contains('alone')).toBe(false);
   });
 
-  it('draws no switcher on a card without the To-dos view, and + alone on a card of lists', async () => {
+  it('draws no switcher on a card without the To-dos view, and no row on a card of lists', async () => {
     const calendarOnly = await mount({
       todo_lists: [CHORES],
       toolbar: { view_switcher_layouts: ['month', 'list'] },
     });
     expect($(calendarOnly, '.todo-title-row')).toBeNull();
     expect($(calendarOnly, '.view-switcher')).toBeNull();
+    // A card of lists alone draws its title as any card without a toolbar does, and no + (#1352).
     const todoOnly = await mount({ entities: [], todo_lists: [CHORES], title: 'Chores' });
-    expect($(todoOnly, '.todo-title-row .view-switcher')).toBeNull();
-    expect(
-      $$(todoOnly, '.todo-title-end > *').map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Add item']);
-    const silent = await mount({
-      entities: [],
-      todo_lists: [CHORES],
-      toolbar: { add_event: false },
-    });
-    expect($(silent, '.todo-title-row')).toBeNull();
+    expect($(todoOnly, '.todo-title-row')).toBeNull();
+    expect($(todoOnly, '.card-header')?.textContent).toBe('Chores');
+    expect($(todoOnly, '.add-event-button')).toBeNull();
+    const untitled = await mount({ entities: [], todo_lists: [CHORES] });
+    expect($(untitled, '.todo-title-row')).toBeNull();
+    expect($(untitled, '.add-event-button')).toBeNull();
   });
 
   it('keeps +’s room where no calendar can be written, for the To-dos view’s +', async () => {

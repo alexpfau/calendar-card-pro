@@ -639,7 +639,12 @@ const APPROVED_MAP: ReadonlyArray<
     'To-dos',
     'To-dos View',
     '',
-    ['card:todos.view_in A', 'card:todos.default_sort A', 'card:todos.show_notes A'],
+    [
+      'card:todos.view_in A',
+      'card:todos.all_min_rows A',
+      'card:todos.default_sort A',
+      'card:todos.show_notes A',
+    ],
   ],
   [
     'To-dos',
@@ -838,8 +843,8 @@ describe('the page registry places every built field exactly once', () => {
     // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
     // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
     // Then the Second Calendar (backlog item 406).
-    expect(BUILT.size).toBe(311);
-    expect(PLACED).toHaveLength(311);
+    expect(BUILT.size).toBe(312);
+    expect(PLACED).toHaveLength(312);
   });
 
   it('has no field built but unplaced', () => {

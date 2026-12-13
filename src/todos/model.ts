@@ -400,7 +400,7 @@ export function completedRows(list: ListModel, kept: Kept): RowModel[] {
 
 /**
  * A board card's rows: as many as its plan gives it (`board-plan.ts`), and how many "+N more"
- * counts. Unplanned, the floor: up to five, six where that is all, else five and "+N more".
+ * counts. Unplanned, the default floor: up to five, six where that is all, else five and "+N more".
  *
  * @param rows - The list's open rows, in order
  * @param count - The rows it draws

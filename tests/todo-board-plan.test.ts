@@ -33,7 +33,19 @@ const SIX = [tile(8, 2), tile(8, 1), tile(4, 4), tile(0, 22), tile(4, 3), tile(3
 
 describe('the floor', () => {
   it('is every row of a list of six or fewer, else five', () => {
-    expect([0, 1, 5, 6, 7, 30].map(boardFloor)).toEqual([0, 1, 5, 6, 5, 5]);
+    expect([0, 1, 5, 6, 7, 30].map((count) => boardFloor(count))).toEqual([0, 1, 5, 6, 5, 5]);
+  });
+
+  it('is todos.all_min_rows where set, keeping a list of one more whole (#1352)', () => {
+    expect([0, 3, 4, 5, 30].map((count) => boardFloor(count, 3))).toEqual([0, 3, 4, 3, 3]);
+    expect([1, 2, 3].map((count) => boardFloor(count, 1))).toEqual([1, 2, 1]);
+  });
+
+  it('draws the set floor where the card has no room of its own, and still fills where it has', () => {
+    expect(planBoard(SIX.slice(0, 2), 1, null, METRICS, Infinity, 3)).toEqual([3, 3]);
+    expect(planBoard(SIX.slice(0, 2), 1, 10_000, METRICS, Infinity, 3)).toEqual(
+      planBoard(SIX.slice(0, 2), 1, 10_000, METRICS),
+    );
   });
 
   it('is drawn where the card has no room of its own', () => {

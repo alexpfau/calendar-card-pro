@@ -1839,21 +1839,21 @@ describe('+ in the To-dos view', () => {
     expect(root.querySelector('textarea.cell.title')).not.toBeNull();
   });
 
-  it('is drawn in the title row without a toolbar, and only while the To-dos view shows', async () => {
+  it('is not drawn without a toolbar, in the To-dos view or the calendar (#1352)', async () => {
     const at = home();
     const card = await mount({ ...LIST_CARD, toolbar: { show: false }, title: 'Family' }, at);
-    expect($(card, '.todo-title-end > .add-event-button')).toBeNull();
+    const end = () => $$(card, '.todo-title-end > *').map((each) => each.className);
+    expect(end()).toEqual(['view-switcher']);
     await press(card, '[data-view="todos"]');
-    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe(
-      'Add item',
-    );
+    expect(end()).toEqual(['view-switcher']);
     expect($(card, '.todo-pane-add')).toBeNull();
-    await press(card, '.todo-title-end > .add-event-button');
-    expect(requests).toHaveLength(1);
+    // Each list still adds from its own card under All.
+    await press(card, '.todo-tile[data-at="all"]');
+    expect($$(card, '.todo-board-card .todo-add-to')).toHaveLength(2);
     await press(card, '[data-view="month"]');
-    expect($(card, '.todo-title-end > .todos-slot')).not.toBeNull();
+    expect(end()).toEqual(['view-switcher']);
 
-    // Neither + nor its room once no list takes a new to-do.
+    // Nor once no list takes a new to-do.
     const states = { ...at.hass.states };
     for (const id of [CHORES, SHOPPING]) {
       states[id] = {
@@ -1976,7 +1976,7 @@ describe('an overlay drawn without a toolbar', () => {
   it.each([
     ['titled', 'Family'],
     ['untitled', undefined],
-  ])('keeps +, the switcher and Close in its title row, %s', async (_name, title) => {
+  ])('keeps the switcher and Close in its title row, and no +, %s', async (_name, title) => {
     const at = home();
     const card = await mount({ ...LIST_CARD, title, overlay: { toolbar: { show: false } } }, at);
     await press(card, '[data-view="todos"]');
@@ -2003,18 +2003,12 @@ describe('an overlay drawn without a toolbar', () => {
     expect(selected(inner)).toBe('today');
     expect($(inner, '.toolbar-actions, .toolbar-heading')).toBeNull();
     expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
-      'toolbar-button add-event-button',
       'view-switcher',
       'toolbar-button close-button',
     ]);
-    const before = requests.length;
-    await press(inner, '.todo-title-end > .add-event-button');
-    expect(requests.length).toBe(before + 1);
-    // Back on the calendar, the overlay's own layout, Grid by default: + keeps its room and Close
-    // stays last.
+    // Back on the calendar, the overlay's own layout, Grid by default: Close stays last.
     await press(inner, '.todo-title-end [data-view="grid"]');
     expect($$(inner, '.todo-title-end > *').map((each) => each.className)).toEqual([
-      'todos-slot',
       'view-switcher',
       'toolbar-button close-button',
     ]);
@@ -3523,6 +3517,72 @@ describe('All on a card with room (backlog item 545)', () => {
     });
     await measure(card, 2000);
     expect(drawn(card)).toEqual([5, 5]);
+  });
+
+  it('draws todos.all_min_rows on a card whose height is its content (#1352)', async () => {
+    const card = await many({
+      entities: [],
+      todo_lists: [CHORES, SHOPPING],
+      todos: { all_min_rows: 3 },
+    });
+    expect(drawn(card)).toEqual([3, 3]);
+    await measure(card, 2000);
+    expect(drawn(card)).toEqual([3, 3]);
+    expect($$(card, '.todo-board-card .todo-more').map(text)).toEqual(['+9 more', '+7 more']);
+  });
+
+  it('draws a list of one more than todos.all_min_rows whole, without "+1 more"', async () => {
+    const at = home();
+    const card = await mount(
+      { entities: [], todo_lists: [CHORES, SHOPPING], todos: { all_min_rows: 3 } },
+      at,
+    );
+    at.fake.push(
+      CHORES,
+      Array.from({ length: 4 }, (_, n) => pushed(`c${n}`, `Chore ${n}`)),
+    );
+    at.fake.push(
+      SHOPPING,
+      Array.from({ length: 5 }, (_, n) => pushed(`s${n}`, `Item ${n}`)),
+    );
+    await settle([card]);
+    await measure(card, 2000);
+    expect(drawn(card)).toEqual([4, 3]);
+    expect($$(card, '.todo-board-card .todo-more').map(text)).toEqual(['+2 more']);
+  });
+
+  it('keeps todos.all_min_rows while the plan is held, drawing what a push adds', async () => {
+    const at = home();
+    const card = await mount(
+      { entities: [], todo_lists: [CHORES, SHOPPING], todos: { all_min_rows: 7 } },
+      at,
+    );
+    const six = Array.from({ length: 6 }, (_, n) => pushed(`c${n}`, `Chore ${n}`));
+    at.fake.push(CHORES, six);
+    at.fake.push(SHOPPING, [pushed('s0', 'Item 0')]);
+    await settle([card]);
+    await measure(card, 2000);
+    expect(drawn(card)).toEqual([6, 1]);
+    $(card, '.todo-board-card .todo-body')!.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, composed: true }),
+    );
+    at.fake.push(CHORES, [...six, pushed('c6', 'Chore 6'), pushed('c7', 'Chore 7')]);
+    await settle([card]);
+    // Eight is one more than seven: all of it, at once, though the plan held six.
+    expect(drawn(card)).toEqual([8, 1]);
+    expect($(card, '.todo-board-card .todo-more')).toBeNull();
+  });
+
+  it('still fills a card of fixed height above todos.all_min_rows', async () => {
+    const card = await many({
+      ...LIST_CARD,
+      view: 'todos',
+      card_height: '700px',
+      todos: { all_min_rows: 3 },
+    });
+    expect(drawn(card)).toEqual([3, 3]);
+    await measure(card);
+    expect(drawn(card)).toEqual([10, 10]);
   });
 
   it('keeps its plan while a pointer is down in the pane and for 5 s after', async () => {

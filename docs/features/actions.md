@@ -24,6 +24,9 @@ toolbar:
 
 The button is `toolbar → add_event`, on by default once the toolbar is shown; set it to `false` for a toolbar without it. It is a plus icon with Home Assistant's own "Add event" as its tooltip and its name for screen readers, and it opens the [event popover](#the-event-popover) on a new, empty event, ready for a title. On a card with [to-do lists](/features/todos#adding-events-to-dos) it adds a to-do too.
 
+- **Without the toolbar** there is no button. To add events from a card without one, set
+  [`day_tap_action: add-event`](#tapping-a-day-to-add-an-event), as before v7.0; a card's
+  [to-do lists](/features/todos#the-to-dos-view) add from their own cards and pages.
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
