@@ -1693,9 +1693,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         : nothing
                     }${
                       stale
-                        ? html`<span class="todo-add-stale todo-error" id=${staleId}
-                            >${laidOut(stale.text)}</span
-                          >`
+                        ? // Drawn laid out, described plain, as what is announced stays.
+                          html`<span class="todo-add-stale todo-error" aria-hidden="true"
+                              >${laidOut(stale.text)}</span
+                            ><span hidden id=${staleId}>${stale.text}</span>`
                         : nothing
                     }
                   </div>

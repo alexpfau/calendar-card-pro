@@ -1409,7 +1409,8 @@ function directionBefore(text: string): 'ltr' | 'rtl' | null {
  * Each reading therefore becomes what a number already is, case by case:
  *
  *   - after a left-to-right letter it is left as it is. A number there turns left-to-right
- *     itself, so the reading is one run with the word before it, as the 24-hour one is.
+ *     itself, so the reading is one run with the word before it, as the 24-hour one is. A reading
+ *     whose day period is a right-to-left letter is the exception, and is isolated.
  *   - anywhere else it is wrapped in FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE, which
  *     keeps it whole and neutral to the text around it, as a number is there.
  *   - after a right-to-left letter the isolate is followed by a RIGHT-TO-LEFT MARK, because a
@@ -1444,7 +1445,10 @@ export function isolateClockReadings(text: string, before = ''): string {
   return text.replace(clockReading12h(), (reading: string, index: number) => {
     const whole = reading.replace(/\s/, '\u00a0');
     const context = directionBefore(before + text.slice(0, index));
-    if (context === 'ltr') return whole;
+    // A reading whose day period is a right-to-left letter (Arabic's ص) is a right-to-left run
+    // of its own, which a left-to-right word before it cannot carry: isolated, it keeps its
+    // period beside its digits.
+    if (context === 'ltr' && !RTL_LETTER.test(reading)) return whole;
     return `\u2068${whole}\u2069${context === 'rtl' ? '\u200f' : ''}`;
   });
 }

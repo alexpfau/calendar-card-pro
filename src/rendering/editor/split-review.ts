@@ -650,7 +650,7 @@ export function reviewParts(
       return row.start.dateTime
         ? interpolate(lookup(language, 'split.review.event_time') ?? '{day} · {time} · {title}', {
             day: date,
-            time: Days.formatTime(new Date(row.start.dateTime), config, hass),
+            time: Days.formatTime(new Date(row.start.dateTime), config, hass, language),
             title,
           })
         : interpolate(lookup(language, 'split.review.event') ?? '{day} · {title}', {

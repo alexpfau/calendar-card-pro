@@ -1203,9 +1203,10 @@ export function itemSession(
         ${
           row.checkable && !gone && !settledMove
             ? html`<label class="cell todo-done-row">
-                <span>${laidOut(doneWords)}</span>
+                <span aria-hidden="true">${laidOut(doneWords)}</span>
                 <input
                   type="checkbox"
+                  aria-label=${doneWords}
                   class="todo-ring"
                   style="--calendar-card-todo-ring:${list.ring}"
                   .checked=${row.done}

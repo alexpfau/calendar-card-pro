@@ -125,6 +125,19 @@ describe('12-hour times in the language of the card', () => {
     );
   });
 
+  it('isolates a right-to-left day period after a left-to-right word', () => {
+    // An Arabic card whose language file has not arrived writes English words around Arabic
+    // readings; after "at" the reading left alone put ص at the far end of a right-to-left line.
+    const end = formatTime(new Date(2026, 10, 10, 0, 30), false, false, 'ar');
+    expect(isolateClockReadings(`until Saturday at ${end}`)).toBe(
+      'until Saturday at \u206812:30\u00a0ص\u2069',
+    );
+    // A reading whose period is a left-to-right letter still joins the word before it.
+    expect(isolateClockReadings('Ends tomorrow at 12:30 AM')).toBe(
+      'Ends tomorrow at 12:30\u00a0AM',
+    );
+  });
+
   it('takes a day period only beside its minutes, and only where no letter follows it', () => {
     formatTime(evening, false, false, 'sv');
     expect(isolateClockReadings('9:05 em')).toBe('\u20689:05\u00a0em\u2069');

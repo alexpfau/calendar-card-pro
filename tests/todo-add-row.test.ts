@@ -2363,7 +2363,10 @@ describe('Today in sections (backlog item 546)', () => {
     // Morning has no full hour left, but the draft keeps its row.
     const note = addRow(card, 'morning')!.querySelector('.todo-add-stale');
     expect(text(note)).toBe('11:00 has passed.');
-    expect(fieldOf(card, 'morning').getAttribute('aria-describedby')).toContain(note!.id);
+    const described = fieldOf(card, 'morning').getAttribute('aria-describedby')!.split(' ');
+    expect(
+      described.map((id) => text(addRow(card, 'morning')!.querySelector(`[id="${id}"]`))),
+    ).toContain('11:00 has passed.');
     const timeChip = addRow(card, 'morning')!.querySelector('[data-picker="time"]')!;
     expect(timeChip.classList.contains('is-error')).toBe(true);
     expect(timeChip.classList.contains('todo-overdue')).toBe(false);
