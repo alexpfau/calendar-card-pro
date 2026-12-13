@@ -10755,6 +10755,7 @@ class CalendarCardPro extends LitElement {
         translations,
         FormatUtils.resolveTimeFormat24h(this.effectiveConfig, hass),
         this.effectiveConfig.time_two_digit_hours,
+        this.effectiveLanguage,
       ),
       { text: translations.undo, action: () => void this._undoMove(move, shown) },
     );

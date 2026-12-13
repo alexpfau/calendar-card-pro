@@ -61,6 +61,7 @@ const kit = (): TodoKit => ({
   linkText: () => [],
   intlLocales,
   formatTime: () => '',
+  isolateClockReadings: (text: string) => text,
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,
@@ -136,6 +137,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   49: ['02b7c5883dbe33de'],
   // The language file carries the strings of editing a to-do in place (backlog item 755).
   50: ['b734fe1d6e867b34'],
+  // The card's clock-reading layout, so a to-do's 12-hour time reads whole beside right-to-left
+  // words as an event's does.
+  51: ['ff6e19f343efa533'],
 };
 
 describe('the kit version', () => {

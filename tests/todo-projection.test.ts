@@ -912,7 +912,8 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
-    expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('6:00 PM');
+    // Isolated, as an event row's reading alone is.
+    expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('\u20686:00 PM\u2069');
   });
 
   it('draws its time row as an event’s: the same elements and classes, its clock included', async () => {
@@ -3891,6 +3892,46 @@ describe('the card’s words among a day’s to-dos', () => {
       isRTL: false,
     });
     expect(raw(card, '.todo-entry-words')).toBe('2 overdue');
+  });
+});
+
+describe('a to-do’s 12-hour time on a right-to-left dashboard', () => {
+  // On a right-to-left line "9:00 AM" after a right-to-left word read "AM 9:00": the digits and
+  // the day period went to opposite sides of the space between them. Each reading is laid out as
+  // an event row's is (`isolateClockReadings`), its space a no-break one, in an isolate. Hebrew
+  // writes AM and PM, the reproduction; Arabic writes its own period, ص and م.
+  const READING = /\d{1,2}:\d{2}[ \u00a0](?:AM|PM|ص|م)/g;
+  /** Every drawn text node in the card's to-dos, a hidden description or label left out. */
+  const drawnTexts = (card: Card) => {
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(card.shadowRoot!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent?.closest('[class*="todo"]')) continue;
+      if (parent.closest('[hidden], .todo-visually-hidden')) continue;
+      texts.push(node.textContent ?? '');
+    }
+    return texts;
+  };
+
+  it.each(['he', 'ar'])('reads whole in %s, in every layout', async (language) => {
+    lists[CHORES] = BUSY;
+    let found = 0;
+    for (const view of ['list', 'column', 'grid', 'month', 'todos']) {
+      const card = await mount({ language, view, time_24h: false, days_to_show: 3 }, 1200, {
+        language,
+        isRTL: true,
+      });
+      for (const text of drawnTexts(card)) {
+        for (const match of text.matchAll(READING)) {
+          expect(match[0], `${language}, ${view}`).toContain('\u00a0');
+          expect(text[match.index! - 1], `${language}, ${view}: ${match[0]}`).toBe('\u2068');
+          found++;
+        }
+      }
+      card.remove();
+    }
+    expect(found).toBeGreaterThanOrEqual(5);
   });
 });
 

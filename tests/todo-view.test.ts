@@ -2276,6 +2276,31 @@ describe('the to-do popover', () => {
     expect(root.querySelector('.todo-status-line')).toBeNull();
   });
 
+  it('names the reopening checkbox plainly, its words drawn laid out', async () => {
+    // An Arabic 12-hour reading after Arabic words is drawn in an isolate; the checkbox's name is
+    // announced, so it holds the words without the isolate.
+    const at = home();
+    const card = await mount({ ...LIST_CARD, language: 'ar', time_24h: false }, at);
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS.filter((item) => item.uid !== 'c1'),
+      pushed('c1', 'Clean the windows', {
+        status: 'completed',
+        completed: '2026-11-19T08:04:00Z',
+      }),
+    ]);
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-rail [data-at="completed"]');
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
+    const root = await popover(card, at);
+    const done = root.querySelector('label.todo-done-row')!;
+    const drawn = done.querySelector('span')!.textContent!;
+    const name = done.querySelector('input')!.getAttribute('aria-label')!;
+    expect(drawn).toMatch(/\u20688:04\u00a0ص\u2069/);
+    expect(name).toMatch(/8:04 ص/);
+    expect(name).not.toMatch(/[\u2066-\u2069\u200e\u200f]/);
+    expect(done.querySelector('span')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('writes a to-do’s time as the layout on screen writes an event’s, on every surface (backlog item 594)', async () => {
     const t1 = CSS.escape(key(CHORES, 't1'));
     /** Bins in, due tomorrow at 8:05, as the sidebar, a Month day, the To-dos view and its details say it. */
@@ -2304,9 +2329,11 @@ describe('the to-do popover', () => {
       card.remove();
       return words;
     };
-    const as = (time: string) => [
+    // A reading drawn alone is isolated, as an event row's is, so it reads whole on a
+    // right-to-left dashboard; one after a word joins that word's run, as a number does.
+    const as = (time: string, alone = time) => [
       [`Tomorrow, ${time}`],
-      time,
+      alone,
       `To-do, Bins in, ${time}, Chores`,
       `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
       `Due date, Tomorrow, ${time}`,
@@ -2317,7 +2344,7 @@ describe('the to-do popover', () => {
     // The layout on screen's own value, which its events follow, whatever another layout says.
     expect(await said({ month: { time_two_digit_hours: true } })).toEqual(as('08:05'));
     expect(await said({ list: { time_two_digit_hours: true } })).toEqual(as('8:05'));
-    expect(await said({ time_24h: false })).toEqual(as('8:05 AM'));
+    expect(await said({ time_24h: false })).toEqual(as('8:05 AM', '\u20688:05 AM\u2069'));
   });
 
   it('sends only the rename when the title alone changed', async () => {

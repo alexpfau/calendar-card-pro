@@ -52,8 +52,8 @@ One column of a Sections dashboard, or a phone.
 <a href="https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view"><b>To-dos</b></a> · every list, ready to check off
 </td>
 <td valign="top" width="50%">
-<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_switcher_narrow.webp" alt="The narrow card in use: it pages two days ahead and back to today, switches from List to Grid and to Month, picks Friday to list its events under the month, and goes back to List" width="396"><br>
-<b>In use</b> · paging, switching and picking a day
+<img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_switcher_narrow.webp" alt="The narrow card in use: List with the day's to-dos on its line among the events, the To-dos view on All and back, a page ahead and back to today, Grid and Month from the Layout menu, Friday picked to list its events and to-dos under the month, then Wednesday again, and back to List" width="396"><br>
+<b>In use</b> · to-dos, paging, layouts and a picked day
 </td>
 </tr>
 </table>
@@ -87,7 +87,7 @@ Two columns, a full-width section or a wall tablet.
 <a href="https://calendar-card-pro.alexpfau.com/features/todos#the-to-dos-view"><b>To-dos</b></a> · the lists, with a rail beside them
 </p>
 
-<a href="https://calendar-card-pro.alexpfau.com/#see-it-move"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" alt="Watch the tour: the same card on a phone and on a wall tablet, paging, switching layouts, opening an event and hiding calendars" width="100%"></a>
+<a href="https://calendar-card-pro.alexpfau.com/#see-it-move"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_tour_poster.jpg" alt="Watch the tour: the same card on a phone and on a wall tablet, with to-dos on the day line, in the To-dos view and in the sidebar beside the week, paging, switching layouts, opening an event and a day's +N more" width="100%"></a>
 
 **▶️ [Watch the 30-second tour](https://calendar-card-pro.alexpfau.com/#see-it-move)** on the documentation site.
 
