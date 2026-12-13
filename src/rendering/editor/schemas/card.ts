@@ -142,6 +142,10 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
             select(ctx.language, 'default_sort', TODO_SORT_ORDERS, 'todos.default_sort'),
             bool('show_notes'),
             {
+              name: 'all_min_rows',
+              selector: { number: { min: 1, max: 10, step: 1, mode: 'box' as const } },
+            },
+            {
               name: 'sidebar_width',
               selector: {
                 number: {

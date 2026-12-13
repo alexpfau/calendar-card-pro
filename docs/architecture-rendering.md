@@ -394,7 +394,7 @@ the card's whole body.
   Lists beside a pane on a card `RAIL_MIN_WIDTH` wide with a body `RAIL_MIN_HEIGHT` tall; elsewhere,
   or with the rail closed, one pane whose title opens the same choices through the card's menu
   controller. Destinations and lists mount `PAGE_ROWS` rows at a time. Each list card on the All
-  board holds at least `BOARD_FLOOR` and a **+N more**, or every row where one more would show them
+  board holds at least `todos.all_min_rows` (`BOARD_FLOOR` unless set) and a **+N more**, or every row where one more would show them
   all; on a card whose height is its own (`TodoHost.fillsHeight`, which the card also writes as the
   view's flex basis `1 1 0`) the cards
   fill it (`board-plan.ts`): one grid row gets the pane's height, several share it max-min fairly

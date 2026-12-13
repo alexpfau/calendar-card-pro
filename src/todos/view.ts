@@ -1473,9 +1473,10 @@ export function createView(
    * @returns The columns, undefined for the stylesheet's, and each tile's rows
    */
   const planAll = (model: Model, orders: ReadonlyArray<readonly RowModel[]>) => {
+    const floor = session.todos().all_min_rows;
     const measured = boardReadings;
     if (!measured) {
-      return { columns: undefined, counts: orders.map((rows) => boardFloor(rows.length)) };
+      return { columns: undefined, counts: orders.map((rows) => boardFloor(rows.length, floor)) };
     }
     const lists = model.lists.map((list) => list.id).join('\n');
     const held = boardPlan;
@@ -1489,7 +1490,7 @@ export function createView(
       return {
         columns: held.columns,
         counts: model.lists.map((list, at) =>
-          Math.max(held.counts.get(list.id) ?? 0, boardFloor(orders[at].length)),
+          Math.max(held.counts.get(list.id) ?? 0, boardFloor(orders[at].length, floor)),
         ),
       };
     }
@@ -1504,6 +1505,7 @@ export function createView(
       fixed ? measured.room : null,
       measured,
       PAGE_ROWS,
+      floor,
     );
     boardPlan = {
       lists,

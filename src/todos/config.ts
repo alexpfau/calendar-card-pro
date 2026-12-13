@@ -32,6 +32,7 @@ export const TODO_DEFAULTS = {
     show_completed: true,
     default_sort: 'due_date',
     show_notes: true,
+    all_min_rows: 5,
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 1,
@@ -371,7 +372,7 @@ function styleValue(key: string, value: unknown): string | undefined {
 /**
  * The `todos:` block, member by member; a value of the wrong kind reads as the default, with a
  * warning, as `resolveToolbar` reads a typo, so a wall card never looks locked when it is not.
- * `sidebar_min_rows` is rounded down into 1 to 10; a style member is any text that is one CSS
+ * `sidebar_min_rows` and `all_min_rows` are rounded down into 1 to 10; a style member is any text that is one CSS
  * value, a length's bare number read as pixels.
  *
  * @param block - `todos` as written
@@ -385,7 +386,7 @@ export function resolveTodos(block: unknown, warn?: Warn): ResolvedTodos {
     const value = written[key];
     if (value === undefined) continue;
     const valid =
-      key === 'sidebar_min_rows'
+      key === 'sidebar_min_rows' || key === 'all_min_rows'
         ? typeof value === 'number' && Number.isFinite(value)
           ? Math.min(10, Math.max(1, Math.floor(value)))
           : undefined
