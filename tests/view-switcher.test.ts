@@ -1037,7 +1037,7 @@ describe('narrow cards', () => {
  * days the card never opens with, their titles cut short and their date headers run together.
  */
 describe('how many days a pick draws', () => {
-  const PHONE = 392;
+  const PHONE = 374;
   const GRID: Partial<Types.Config> = {
     view: 'grid',
     list: { days_to_show: 3 },
@@ -1097,8 +1097,7 @@ describe('how many days a pick draws', () => {
    */
   it('keeps the resize margin, and a switch back draws what a fresh load draws', async () => {
     const config = configFor(GRID);
-    // The axis's 66px, the width the now pill holds it at, and the card's 32px of padding.
-    const enterThree = 98 + 3 * 101 + 16;
+    const enterThree = 80 + 3 * 101 + 16;
     // Pins the arithmetic the widths below are derived from, so a moved default fails here.
     expect(resolveColumnFit('grid', config, enterThree, null).columns).toBe(3);
     expect(resolveColumnFit('grid', config, enterThree - 1, null).columns).toBe(2);

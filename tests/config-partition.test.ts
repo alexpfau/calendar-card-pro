@@ -145,6 +145,13 @@ const CARD_LEVEL_REASONS = {
   'form-field': ['minute_step'],
 
   /**
+   * How the card answers the pointer and a press. Every layout's controls answer the same way as
+   * Home Assistant's own cards, so a card that turns an answer off means it for the whole card: a
+   * highlight that came back with a layout would be the very thing it was turned off to stop.
+   */
+  'pointer-feedback': ['hover_highlight', 'press_animation'],
+
+  /**
    * The date column's ink. Every view draws a date, and none of them has ever offered to
    * draw it differently, so these are shared by agreement rather than by oversight.
    */

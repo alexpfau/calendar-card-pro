@@ -450,7 +450,7 @@ describe('a load the view would not draw', () => {
     card.hass = hass;
     document.body.appendChild(card);
     await settleFor(card, 10);
-    card._handleWidthMeasured(230);
+    card._handleWidthMeasured(200);
     await card.updateComplete;
     expect(card._shownColumnCount).toBe(1);
 
@@ -576,7 +576,7 @@ describe('a page with the same dates home loads', () => {
     card.hass = hass;
     document.body.appendChild(card);
     await settleFor(card, 10);
-    card._handleWidthMeasured(230);
+    card._handleWidthMeasured(200);
     await settleFor(card, 3100);
 
     card._pickDate('2026-06-15');
@@ -613,7 +613,7 @@ describe('days drawn, against days loaded', () => {
     const hass = dailyHass({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 3000 } });
     const card = weekGrid(hass);
     await settleFor(card, 3100);
-    card._handleWidthMeasured(230);
+    card._handleWidthMeasured(200);
     await card.updateComplete;
 
     card._pickDate('2026-06-18');
@@ -632,7 +632,7 @@ describe('days drawn, against days loaded', () => {
     const hass = dailyHass({ 'calendar.anna': { after: 100 }, 'calendar.ben': { after: 3000 } });
     const card = weekGrid(hass);
     await settleFor(card, 10);
-    card._handleWidthMeasured(230);
+    card._handleWidthMeasured(200);
     await settleFor(card, 3100);
 
     await settleFor(card, 2 * 60_000 - 3110 + 1300);
@@ -732,7 +732,7 @@ describe('a reload of the days on screen', () => {
     card.hass = hass;
     document.body.appendChild(card);
     await settleFor(card, 10);
-    card._handleWidthMeasured(330);
+    card._handleWidthMeasured(300);
     await settleFor(card, 3100);
     expect(card._shownColumnCount).toBe(2);
     expect(card.shadowRoot!.textContent).toContain('Max gym');

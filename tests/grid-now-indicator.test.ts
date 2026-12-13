@@ -13,7 +13,8 @@ import * as EventUtils from '../src/utils/events';
 /**
  * Grid's now indicator: a pill with the time on the axis, a faint line across every day, and
  * today's line and dot. FROZEN_NOW is 10:00 UTC on Wednesday the 17th, and this file runs under
- * UTC; the `.dst` file beside it reads the pill under zones off UTC.
+ * UTC; the `.dst` file beside it reads the pill under zones off UTC. The fixtures' window opens on
+ * the 17th, so today is the first day unless a test opens it earlier (`TODAY_SECOND`).
  */
 
 beforeEach(() => {
@@ -37,6 +38,9 @@ function renderGrid(overrides: Partial<Types.Config> = {}, now = FROZEN_NOW): HT
   );
   return container;
 }
+
+/** A window that opens the day before, so today is its second day and keeps its dot. */
+const TODAY_SECOND: Partial<Types.Config> = { start_date: '2026-06-16' };
 
 const pillText = (container: HTMLElement) =>
   container
@@ -79,7 +83,10 @@ describe('the pill', () => {
 
 describe('where the parts are', () => {
   it("puts the pill, the faint line and today's line at one height", () => {
-    const container = renderGrid({ time_grid: { start_time: '08:00', end_time: '12:00' } });
+    const container = renderGrid({
+      ...TODAY_SECOND,
+      time_grid: { start_time: '08:00', end_time: '12:00' },
+    });
     // 10:00 is halfway through 08:00 to 12:00.
     expect(nowTop(container.querySelector('.grid-axis'))).toBe('50%');
     expect(nowTop(container.querySelector('.grid-now-rail'))).toBe('50%');
@@ -88,7 +95,7 @@ describe('where the parts are', () => {
   });
 
   it("draws one faint line across every day, and today's line and dot once", () => {
-    const container = renderGrid({ days_to_show: 7 });
+    const container = renderGrid({ ...TODAY_SECOND, days_to_show: 7 });
     expect(container.querySelectorAll('.grid-now-rail')).toHaveLength(1);
     expect(container.querySelectorAll('.grid-now-line')).toHaveLength(1);
     expect(container.querySelectorAll('.grid-now-dot')).toHaveLength(1);
@@ -97,12 +104,40 @@ describe('where the parts are', () => {
 
   it('keeps one line and dot across the lanes of today', () => {
     const container = renderGrid({
+      ...TODAY_SECOND,
       entities: [{ entity: 'calendar.personal' }, { entity: 'calendar.work' }],
       lanes: true,
     });
     expect(container.querySelectorAll('.grid-now-line')).toHaveLength(1);
     expect(container.querySelectorAll('.grid-now-dot')).toHaveLength(1);
     expect(container.querySelectorAll('.grid-now-rail')).toHaveLength(1);
+  });
+
+  it('starts a first day that is today at the pill, with no dot', () => {
+    const first = renderGrid({ days_to_show: 7 });
+    expect((first.querySelector('.grid-day-body.today') as HTMLElement).style.gridColumn).toBe('2');
+    expect(first.querySelector('.grid-now-pill')).not.toBeNull();
+    expect(first.querySelector('.grid-now-line')).not.toBeNull();
+    expect(first.querySelector('.grid-now-dot')).toBeNull();
+    expect(
+      first.querySelector('.grid-now-line')?.classList.contains('grid-now-line-from-pill'),
+    ).toBe(true);
+    // Across lanes too, and in a one-day grid, which is today alone.
+    const lanes = renderGrid({
+      entities: [{ entity: 'calendar.personal' }, { entity: 'calendar.work' }],
+      lanes: true,
+    });
+    expect(lanes.querySelector('.grid-now-dot')).toBeNull();
+    expect(renderGrid({ days_to_show: 1 }).querySelector('.grid-now-dot')).toBeNull();
+  });
+
+  it('keeps the dot on a first day that is today where no pill is drawn', () => {
+    for (const time_grid of [{ show_axis_labels: false }, { axis_width: '40px' }]) {
+      const container = renderGrid({ time_grid });
+      expect(container.querySelector('.grid-now-pill'), JSON.stringify(time_grid)).toBeNull();
+      expect(container.querySelector('.grid-now-dot'), JSON.stringify(time_grid)).not.toBeNull();
+      expect(container.querySelector('.grid-now-line-from-pill')).toBeNull();
+    }
   });
 
   it("ends the last day's line at its edge, where no day rule follows to cover", () => {
@@ -124,7 +159,7 @@ describe('a window without today', () => {
     expect(container.querySelector('.grid-axis')?.classList.contains('grid-axis-pill')).toBe(false);
   });
 
-  it('keeps the axis as wide as it is with the pill, so paging moves no column', () => {
+  it('lays the same pill-wide reading into the axis either way, so paging moves no column', () => {
     for (const start_date of ['2026-06-22', undefined]) {
       const container = renderGrid(start_date ? { start_date } : {});
       expect(
@@ -150,12 +185,14 @@ describe('the axis it needs', () => {
     expect(narrow.querySelector('.grid-now-rail')).not.toBeNull();
     expect(narrow.querySelector('.grid-now-line')).not.toBeNull();
 
-    expect(
-      renderGrid({ time_grid: { axis_width: '66px' } }).querySelector('.grid-now-pill'),
-    ).not.toBeNull();
-    expect(
-      renderGrid({ time_grid: { axis_width: '65px' } }).querySelector('.grid-now-pill'),
-    ).toBeNull();
+    // The whole pill, 44px at the shipped 12px labels, since a fixed track cannot widen for it.
+    const pill = (axis_width: string, time_font_size = '12px') =>
+      renderGrid({ time_font_size, time_grid: { axis_width } }).querySelector('.grid-now-pill');
+    expect(pill('44px')).not.toBeNull();
+    expect(pill('43px')).toBeNull();
+    // It scales whole with the labels' size: 66px at 18px.
+    expect(pill('66px', '18px')).not.toBeNull();
+    expect(pill('65px', '18px')).toBeNull();
   });
 
   it('draws no pill in a pixel axis when the label size only layout can resolve', () => {
@@ -184,6 +221,76 @@ describe('the axis it needs', () => {
   });
 });
 
+describe('where the pill sits', () => {
+  // Geometry only layout can measure, so this pins the stylesheet's shape. `rule` runs together
+  // every rule with exactly this selector: one begins after a brace, or after the comment above it.
+  const rule = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+    const bodies = [
+      ...Styles.cardStyles.cssText.matchAll(
+        new RegExp(`(?:^|[{};/])\\s*${escaped}\\s*\\{([^}]*)\\}`, 'g'),
+      ),
+    ].map((match) => match[1].replace(/\s+/g, ''));
+    expect(bodies.length, selector).toBeGreaterThan(0);
+    return bodies.join('|');
+  };
+
+  it("ends at the first day's leading rule, where the lines begin", () => {
+    // Half the gutter past the axis, as the pill's anchor and the lines both read it.
+    expect(rule('.grid-container')).toContain(
+      '--calendar-card-grid-pill-end:calc(0.5*var(--calendar-card-grid-gap,0px))',
+    );
+    expect(rule('.grid-now-pill-anchor')).toContain(
+      'inset-inline-end:calc(-1*var(--calendar-card-grid-pill-end))',
+    );
+    const start = 'calc(var(--calendar-card-grid-pill-end)-var(--calendar-card-grid-gap,0px))';
+    expect(rule('.grid-now-rail')).toContain(`margin-inline-start:${start}`);
+    expect(rule('.grid-now-line-from-pill')).toContain(`inset-inline-start:${start}`);
+  });
+
+  it("reaches into the card's padding rather than widening the axis", () => {
+    // The sizer counts the pill less its reach, the axis's 12px of padding and its end.
+    expect(rule('.grid-axis-sizer .grid-now-pill-sample')).toContain(
+      'margin-inline-start:calc(-1*(var(--calendar-card-grid-pill-reach)+12px+var(--calendar-card-grid-pill-end)))',
+    );
+    expect(rule('.grid-container')).toContain(
+      '--calendar-card-grid-pill-reach:calc(var(--calendar-card-grid-inset,0px)-3px)',
+    );
+    // A crammed grid's scrolling area clips at the axis, so there it reaches nothing.
+    expect(rule('ha-card.days-scroll .grid-container')).toContain(
+      '--calendar-card-grid-pill-reach:0px',
+    );
+    // The events area keeps that padding unclipped, everywhere but there.
+    expect(rule('.calendar-card-pro.grid-view:not(.days-scroll) .content-container')).toBe(
+      'margin-inline-start:calc(-1*var(--calendar-card-grid-inset));padding-inline-start:var(--calendar-card-grid-inset);',
+    );
+    expect(rule('.grid-axis-pill')).toContain('overflow-x:visible;overflow-y:clip;');
+  });
+
+  it("places it in the axis's font, and draws it in the time's", () => {
+    // The gutter and the padding may be written in em, which must be the grid's, not the time's.
+    // Line height too, which a time size such as 1lh is measured against.
+    expect(rule('.grid-axis-sizer .grid-now-pill-sample')).toContain(
+      'font-size:inherit;line-height:inherit;',
+    );
+    expect(rule('.grid-now-pill-anchor')).not.toContain('font-size');
+    const pill = rule('.grid-now-pill, .grid-now-pill-sample > span');
+    expect(pill).toContain('font-size:var(--calendar-card-font-size-time);');
+    expect(pill).toContain('font-weight:700;');
+  });
+
+  it('keeps pill and lines together where a browser cannot clip one way alone', () => {
+    const fallback = Styles.cardStyles.cssText
+      .match(/@supports not \(overflow-y: clip\) \{([\s\S]*?)\n {2}\}/)?.[1]
+      .replace(/\s+/g, '');
+    expect(fallback).toContain('.grid-axis-pill{overflow:hidden;}');
+    // No reach and no end past the axis: the pill inside it whole, the lines from its end.
+    expect(fallback).toContain(
+      '--calendar-card-grid-pill-reach:0px;--calendar-card-grid-pill-end:0px;',
+    );
+  });
+});
+
 describe('the hour label under the pill', () => {
   // The rule is CSS, since only layout knows an hour's height under a fixed card height, so this
   // pins its shape: the label's center against the pill's, both clamped as they are placed, and a
@@ -197,7 +304,9 @@ describe('the hour label under the pill', () => {
     expect(compact).toContain(
       '--calendar-card-grid-label-at:clamp(0px,calc(var(--calendar-card-grid-axis-label-top)-0.5em),calc(100%-1em))',
     );
-    expect(compact).toContain('clamp(0.71em,var(--calendar-card-grid-now-top),calc(100%-0.71em))');
+    // The pill is a label's line and a quarter tall, at the label's own size: 0.63em either side.
+    expect(compact).toContain('clamp(0.63em,var(--calendar-card-grid-now-top),calc(100%-0.63em))');
+    expect(compact).toContain('(1.03em-max(');
     expect(compact).toContain(
       'max(var(--calendar-card-grid-label-off),-1*var(--calendar-card-grid-label-off))',
     );

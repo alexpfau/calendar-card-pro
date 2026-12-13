@@ -327,6 +327,18 @@ export interface Config {
    * step is kept as it is.
    */
   minute_step: MinuteStep;
+  /**
+   * Whether what is under the pointer is highlighted: a wash on an event, a to-do, a day or a
+   * control while a mouse is over it, as Home Assistant's own cards do (`pointer-feedback.ts`).
+   * Off, nothing answers the pointer until it presses. A To-dos row's (i) still shows under the
+   * pointer, and the keyboard's focus ring is never affected.
+   */
+  hover_highlight: boolean;
+  /**
+   * Whether a press answers with a wash, a ripple or a checkbox that gives under it
+   * (`pointer-feedback.ts`). Off, a press does what it always did without either.
+   */
+  press_animation: boolean;
 
   // Header toolbar
   toolbar?: ToolbarConfig;

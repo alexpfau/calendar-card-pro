@@ -1025,13 +1025,13 @@ describe('the universe', () => {
     // calendar gained Year Pattern, the choice that opens Custom Year Pattern and Read Year
     // From (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
     // 737), a card-wide switch every layout draws. Then every calendar gained Group (backlog
-    // item 735).
+    // item 735). Then every workspace gained Hover Highlight and Press Animation (issue #1347).
     expect(sizes).toEqual({
-      shared: { card: 178, calendar: 42 },
-      list: { card: 209, calendar: 43 },
-      column: { card: 200, calendar: 42 },
-      grid: { card: 197, calendar: 41 },
-      month: { card: 142, calendar: 35 },
+      shared: { card: 180, calendar: 42 },
+      list: { card: 211, calendar: 43 },
+      column: { card: 202, calendar: 42 },
+      grid: { card: 199, calendar: 41 },
+      month: { card: 144, calendar: 35 },
     });
   });
 
