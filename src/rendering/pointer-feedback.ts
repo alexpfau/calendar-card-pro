@@ -11,7 +11,9 @@
  * rules: it adopts a copy of each stylesheet in which that state never matches, in its own shadow
  * root and in every dialog it opens. The copy says exactly what the card draws with the pointer
  * nowhere over it, or with nothing pressed, rule for rule: `.row:hover` never matches, and
- * `.row:not(:hover)` always does.
+ * `.row:not(:hover)` always does. A rule drawn on a press keeps its hovers, as the pointer is on
+ * what it presses: a dense to-do line says by `[data-ring-hover]` whether a press is on its ring,
+ * which washes the ring's disc, or on the line, which washes the line.
  *
  * The state is replaced by an attribute nothing sets, which weighs what a pseudo-class does, so no
  * rule in the copy wins or loses a tie it did not before. A card with both answers on adopts the
@@ -208,7 +210,11 @@ export function withoutPointerStates(text: string, feedback: PointerFeedback): s
       .map((selector) => {
         if (selector === ',') return selector;
         let next = selector;
-        if (!feedback.hover && !KEPT.has(selectorWords(selector))) {
+        if (
+          !feedback.hover &&
+          !KEPT.has(selectorWords(selector)) &&
+          !new RegExp(PRESS_STATES.source).test(selector)
+        ) {
           next = next.replace(HOVER_STATES, NEVER_MATCHES);
         }
         if (!feedback.press) next = next.replace(PRESS_STATES, NEVER_MATCHES);
@@ -226,6 +232,8 @@ const copies = new WeakMap<CSSStyleSheet, Map<string, CSSStyleSheet>>();
 const originals = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
 /** Each `<style>` element's own text, where constructable stylesheets are missing. */
 const styleTexts = new WeakMap<HTMLStyleElement, string>();
+/** The answers each `<style>` element was last drawn with (`keyOf`), so it is rewritten once. */
+const styleKeys = new WeakMap<HTMLStyleElement, string>();
 /** The roots holding a copy, which are the only ones a card with both answers has to look at. */
 const gated = new WeakSet<ShadowRoot>();
 
@@ -309,11 +317,12 @@ export function applyPointerFeedback(root: ShadowRoot, feedback: PointerFeedback
     });
     if (changed) root.adoptedStyleSheets = next;
   }
+  const key = keyOf(feedback);
   for (const style of Array.from(root.children)) {
-    if (!(style instanceof HTMLStyleElement)) continue;
+    if (!(style instanceof HTMLStyleElement) || (styleKeys.get(style) ?? '') === key) continue;
     let text = styleTexts.get(style);
     if (text === undefined) styleTexts.set(style, (text = style.textContent ?? ''));
-    const wanted = withoutPointerStates(text, feedback);
-    if (style.textContent !== wanted) style.textContent = wanted;
+    style.textContent = withoutPointerStates(text, feedback);
+    styleKeys.set(style, key);
   }
 }

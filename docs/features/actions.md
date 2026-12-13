@@ -867,6 +867,7 @@ press_animation: false
 ::: details What Stays
 
 - A To-dos row's (i) still appears under the mouse, since it is how a mouse opens a to-do's details, and so does the events area's scrollbar in Firefox.
+- A hold still shows its circle once the hold has taken, so you know you can let go; with `press_animation: false` it appears at full size and goes at once, rather than growing and fading.
 - Motion that is not an answer to a press stays: the To-dos view sliding in, a panel opening, a checked-off to-do leaving its list, and a dragged row or the sidebar's edge while a finger holds it. The device's reduced-motion setting stills those.
 
 :::

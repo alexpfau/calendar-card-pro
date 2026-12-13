@@ -129,6 +129,15 @@ describe('the hold indicator', () => {
     expect(document.body.contains(indicator)).toBe(false);
   });
 
+  it('appears at full size and goes at once with press_animation off', () => {
+    const indicator = createHoldIndicator(pointer(), buildConfig({ press_animation: false }));
+    expect(indicator.style.transform).toContain('scale(1)');
+    expect(indicator.style.transition).toBe('');
+
+    removeHoldIndicator(indicator);
+    expect(document.body.contains(indicator)).toBe(false);
+  });
+
   it('does not throw when asked to remove an indicator that is already gone', () => {
     const indicator = createHoldIndicator(pointer(), buildConfig());
     indicator.remove();

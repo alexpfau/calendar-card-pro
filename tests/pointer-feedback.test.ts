@@ -31,6 +31,7 @@ import {
   PRESS_STATES,
   type PointerFeedback,
   REVEALS,
+  applyPointerFeedback,
   pointerFeedback,
   rewriteSelectors,
   selectorWords,
@@ -137,6 +138,17 @@ describe('the rewrite', () => {
     `);
   });
 
+  it('keeps telling a press on a ring from one on its line with hover off', () => {
+    const ring = '.todo-checkable[data-ring-hover]:active > .todo-line-ring::after';
+    const line = ".todo-line[role='button']:not([data-ring-hover]):active";
+    const text = `${ring} { background: red } ${line} { box-shadow: none }`;
+    expect(withoutPointerStates(text, NO_HOVER)).toBe(text);
+    const todos = withoutPointerStates(todoStyles(css).cssText, NO_HOVER);
+    const selectors = new Set(declarations(todos).flatMap((d) => d.selectors));
+    expect(selectors.has(ring)).toBe(true);
+    expect(selectors.has(line)).toBe(true);
+  });
+
   it('keeps a reveal however the build has collapsed its whitespace', () => {
     expect(withoutPointerStates('.todo-row:hover>.todo-info{visibility:visible}', NO_HOVER)).toBe(
       '.todo-row:hover>.todo-info{visibility:visible}',
@@ -162,7 +174,10 @@ describe('the rewrite', () => {
         for (const selector of selectors) {
           if (!feedback.press)
             expect(draws(PRESS_STATES, selector), `${name}: ${selector}`).toBe(false);
-          if (!feedback.hover && !reveals(selector)) {
+          // A press keeps its hovers, which then only say where the press is; a selector that
+          // never matches may keep what it likes.
+          const pressed = draws(PRESS_STATES, selector) || selector.includes(NEVER_MATCHES);
+          if (!feedback.hover && !reveals(selector) && !pressed) {
             expect(draws(HOVER_STATES, selector), `${name}: ${selector}`).toBe(false);
           }
         }
@@ -289,6 +304,30 @@ describe('the rewrite', () => {
     expect(sticky).toEqual([]);
   });
 
+  it('rewrites a <style> once per change of answers, where sheets cannot be adopted', () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    const text = '.row:hover { color: red } .row:active { color: blue }';
+    style.textContent = text;
+    root.appendChild(style);
+    const writes = vi.spyOn(style, 'textContent', 'set');
+
+    applyPointerFeedback(root, NO_HOVER);
+    expect(style.textContent).toBe(withoutPointerStates(text, NO_HOVER));
+    // An update that changes nothing neither reads the text back nor rewrites it.
+    const reads = vi.spyOn(style, 'textContent', 'get');
+    applyPointerFeedback(root, NO_HOVER);
+    expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
+    expect(writes).toHaveBeenCalledTimes(1);
+
+    applyPointerFeedback(root, FULL_FEEDBACK);
+    expect(style.textContent).toBe(text);
+    applyPointerFeedback(root, FULL_FEEDBACK);
+    expect(writes).toHaveBeenCalledTimes(2);
+  });
+
   it('reads the options, anything but false keeping an answer', () => {
     expect(pointerFeedback({})).toBe(FULL_FEEDBACK);
     expect(pointerFeedback({ hover_highlight: true, press_animation: undefined })).toBe(
@@ -387,11 +426,20 @@ function drawnText(root: ShadowRoot): string {
   return [...adopted, ...styles].join('\n');
 }
 
-/** Whether a root draws anything on a state, outside the reveals. */
+/**
+ * Whether a root draws anything on a state: a hover outside the reveals and the presses, which keep
+ * theirs, and outside a selector that never matches.
+ */
 function drawsStates(root: ShadowRoot): { hover: boolean; press: boolean } {
   const selectors = declarations(drawnText(root)).flatMap((d) => d.selectors);
   return {
-    hover: selectors.some((selector) => draws(HOVER_STATES, selector) && !reveals(selector)),
+    hover: selectors.some(
+      (selector) =>
+        draws(HOVER_STATES, selector) &&
+        !reveals(selector) &&
+        !draws(PRESS_STATES, selector) &&
+        !selector.includes(NEVER_MATCHES),
+    ),
     press: selectors.some((selector) => draws(PRESS_STATES, selector)),
   };
 }
