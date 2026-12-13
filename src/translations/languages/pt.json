@@ -40,5 +40,6 @@
   "undo": "Desfazer",
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",
+  "groupSources": "De {names}",
   "private": "Privado"
 }

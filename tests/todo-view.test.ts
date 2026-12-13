@@ -240,8 +240,95 @@ describe('the To-dos view', () => {
       'toolbar-month-icon',
     ]);
     expect(menu.parentElement?.className).toBe('todo-pane-heading with-menu');
+    // On All the menu passes on no list's color, so it washes in the card's accent; on a list, the
+    // list's, as the name in it is drawn (backlog item 756).
+    expect(menu.hasAttribute('style')).toBe(false);
     await press(card, `[data-group="board:${CHORES}"] .todo-route`);
     expect(card.shadowRoot!.activeElement?.classList.contains('todo-title-menu')).toBe(true);
+    const listed = $(card, '.todo-title-menu')!;
+    const ring = (el: Element | null) =>
+      (el as HTMLElement).style.getPropertyValue('--calendar-card-todo-ring');
+    expect(ring(listed)).not.toBe('');
+    expect(ring(listed)).toBe(ring(listed.querySelector('.todo-pane-name')));
+  });
+
+  it('remembers each list’s picked sort without changing the board, completed rows, or Home Assistant', async () => {
+    const at = home({ [SHOPPING]: { state: '2', attributes: { supported_features: 7 } } });
+    const config = { ...LIST_CARD, todos: { default_sort: 'custom' } };
+    const chores = `[data-group="list:${CHORES}"]`;
+    const shopping = `[data-group="list:${SHOPPING}"]`;
+    const order = (card: Card, group: string) =>
+      $$(card, `${group} .todo-title`).map((title) => text(title));
+    const card = await mount(config, at);
+    at.fake.push(CHORES, [
+      pushed('z1', 'Task 10'),
+      CHORE_ITEMS[1],
+      pushed('z2', 'Task 2'),
+      CHORE_ITEMS[4],
+      pushed('z3', ''),
+    ]);
+    await press(card, '[data-view="todos"]');
+    const board = `[data-group="board:${CHORES}"]`;
+    const dueOrder = order(card, board);
+    await press(card, `.todo-rail [data-at="list:${CHORES}"]`);
+    expect(order(card, chores).slice(0, 3)).toEqual(['Task 10', 'Bins out', 'Task 2']);
+    const chooseSort = async (label: string) => {
+      await press(card, '.todo-sort');
+      const options = $$(card, '.todo-sort-menu button');
+      options.find((button) => text(button) === label)!.click();
+      await settle([card]);
+    };
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Custom order');
+    await chooseSort('Alphabetical');
+    expect(order(card, chores).slice(0, 3)).toEqual(['Bins out', 'Task 2', 'Task 10']);
+    await press(card, '.todo-fold');
+    expect(order(card, `[data-group="fold:${CHORES}"]`)).toEqual(['Clean the windows']);
+    await press(card, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect($$(card, '.todo-sort-menu button').map(text)).toEqual(['Due date', 'Alphabetical']);
+    expect(order(card, shopping)).toEqual(['Milk', 'Eggs']);
+    await chooseSort('Alphabetical');
+    expect(order(card, shopping)).toEqual(['Eggs', 'Milk']);
+    await press(card, '.todo-rail [data-at="all"]');
+    expect($(card, '.todo-sort')).toBeNull();
+    expect(order(card, board)).toEqual(dueOrder);
+    expect(at.fake.calls.map(({ message }) => message.type)).not.toContain('todo/item/move');
+    card.remove();
+    const again = await mount(config, at);
+    await press(again, `.todo-rail [data-at="list:${CHORES}"]`);
+    expect($(again, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    await press(again, `.todo-rail [data-at="list:${SHOPPING}"]`);
+    expect(order(again, shopping)).toEqual(['Eggs', 'Milk']);
+  });
+
+  it('lists the sort choices as Due date, Alphabetical, Custom order, Custom order only where the list can be reordered', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail [data-at="list:${CHORES}"]`);
+    await press(card, '.todo-sort');
+    expect($$(card, '.todo-sort-menu button').map(text)).toEqual([
+      'Due date',
+      'Alphabetical',
+      'Custom order',
+    ]);
+  });
+
+  it('resets the mounted list sort as well as its stored choice on a card with only lists', async () => {
+    const card = await mount(
+      { ...LIST_CARD, entities: [], view: 'todos', toolbar: { show: true, reset: true } },
+      home(),
+    );
+    await press(card, `[data-group="board:${CHORES}"] .todo-route`);
+    await press(card, '.todo-sort');
+    $$(card, '.todo-sort-menu button')
+      .find((button) => text(button) === 'Alphabetical')!
+      .click();
+    await settle([card]);
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toContain('"listSorts"');
+    await press(card, '.reset-button');
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBeNull();
   });
 
   it('keeps the rail one Tab stop after the arrows moved it and a board card chose a list', async () => {
@@ -264,6 +351,27 @@ describe('the To-dos view', () => {
     expect(stops()).toEqual([`list:${SHOPPING}`]);
     await press(card, '#todo-rail .todo-tile[data-at="completed"]');
     expect(stops()).toEqual(['completed']);
+  });
+
+  it('puts each tile’s color on the tile, which its disc, its hover and its selection read (756)', async () => {
+    const card = await mount(LIST_CARD, home());
+    await press(card, '[data-view="todos"]');
+    const tiles = $$(card, '#todo-rail .todo-tile');
+    expect(
+      Object.fromEntries(
+        tiles.map((tile) => [tile.dataset.at, tile.style.getPropertyValue('--todo-disc')]),
+      ),
+    ).toEqual({
+      today: 'var(--primary-color)',
+      scheduled: 'var(--red-color, #f44336)',
+      // en-us-ignore: Home Assistant theme variable.
+      all: 'var(--blue-grey-color, #607d8b)',
+      // en-us-ignore: Home Assistant theme variable.
+      completed: 'var(--grey-color, #9e9e9e)',
+    });
+    expect(
+      tiles.every((tile) => !tile.querySelector('.todo-tile-disc')!.hasAttribute('style')),
+    ).toBe(true);
   });
 
   it('describes each row by its due and its list, so two of one title can be told apart', async () => {
@@ -351,6 +459,29 @@ describe('the To-dos view', () => {
     ]);
   });
 
+  it('shares one preferred width between the calendar sidebar and the To-dos rail', async () => {
+    const card = await mount(
+      { ...LIST_CARD, todos: { sidebar_width: 340, sidebar: 'open' } },
+      home(),
+    );
+    const separator = () => $(card, '.todo-resize')!;
+    const key = async (name: string) => {
+      separator().dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+      await settle([card]);
+    };
+    expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('340px');
+    await key('End');
+    await press(card, '[data-view="todos"]');
+    expect(separator().getAttribute('aria-controls')).toBe('todo-rail');
+    expect(separator().getAttribute('aria-valuenow')).toBe('440');
+    expect($(card, 'ha-card')?.style.getPropertyValue('--todo-rail-size')).toBe('440px');
+    await key('ArrowLeft');
+    await press(card, '[data-view="month"]');
+    expect($(card, '.todo-sidebar')?.style.inlineSize).toBe('424px');
+    card.remove();
+    localStorage.clear();
+  });
+
   const railTileDeclarations = () =>
     declarations(todoStyles(css).cssText)
       .filter((decl) => !decl.at.length && decl.selectors.includes('.todo-rail .todo-tiles'))
@@ -399,6 +530,11 @@ describe('the To-dos view', () => {
       head.style.getPropertyValue('--calendar-card-todo-ring'),
     );
     expect(head.querySelector('.todo-chevron')?.classList).toContain('todo-list-heading');
+    // The board's "+" passes the same ring on, so its pointer and press wash in the list's color (754).
+    const add = $(card, `[data-group="board:${CHORES}"] .todo-add-to`) as HTMLElement;
+    expect(add.style.getPropertyValue('--calendar-card-todo-ring')).toBe(
+      head.style.getPropertyValue('--calendar-card-todo-ring'),
+    );
     // Its overdue badge, as the sidebar's header draws it, and both counts in its name.
     expect(text(row.querySelector('.todo-counts .todo-badge'))).toBe('⊙ 1');
     expect(row.getAttribute('aria-label')).toBe('Chores, 4, 1 overdue');
@@ -897,7 +1033,7 @@ describe('the To-dos view', () => {
     const other = await mount(CHIPS_CARD, at, 1400);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     const select = () => root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
     const options = () => [...select().options].map((option) => option.value);
@@ -1500,7 +1636,7 @@ describe('a write keeps to the connection and the lock it started under', () => 
     const at = home();
     const card = await mount(LIST_CARD, at);
     await onList(card, CHORES);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Dust the bookshelves';
@@ -1519,7 +1655,7 @@ describe('a write keeps to the connection and the lock it started under', () => 
     const at = home();
     const card = await mount(LIST_CARD, at);
     await onList(card, CHORES);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
     button(root, 'Delete')!.click();
     await settle([card]);
@@ -1759,6 +1895,28 @@ describe('the To-dos view kept for the full-size card (backlog item 464)', () =>
     return inner;
   }
 
+  it('starts Full Size with the opener’s list sort and leaves its saved choice alone', async () => {
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const selectSort = async (target: Card, label: string) => {
+      await press(target, '.todo-sort');
+      $$(target, '.todo-sort-menu button')
+        .find((button) => text(button) === label)!
+        .click();
+      await settle([target]);
+    };
+    await press(card, '[data-view="todos"]');
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    await selectSort(card, 'Alphabetical');
+    const saved = localStorage.getItem(TODO_CHOICE_STORAGE_KEY);
+    const inner = await fullSize(card, at);
+    expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    await selectSort(inner, 'Due date');
+    expect($(inner, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Due date');
+    expect($(card, '.todo-sort')?.getAttribute('aria-label')).toBe('Sort by: Alphabetical');
+    expect(localStorage.getItem(TODO_CHOICE_STORAGE_KEY)).toBe(saved);
+  });
+
   it('offers no To-dos on the card, with a switcher, a minimal one or none, and offers it full size', async () => {
     for (const toolbar of [{ show: true }, { show: true, view_switcher: false }, { show: false }]) {
       const at = home();
@@ -1980,7 +2138,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     expect(requests).toHaveLength(1);
     return { at, card, root: await popover(card, at) };
   }
@@ -2011,7 +2169,7 @@ describe('the to-do popover', () => {
     await settle([card]);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 't1'))}"] .todo-info`);
     const root = await popover(card, at);
     const due = root.querySelector('.todo-due-summary')!;
     expect(due.getAttribute('aria-label')).toBe('Due date, Today · 9:00 has passed.');
@@ -2110,7 +2268,7 @@ describe('the to-do popover', () => {
     ]);
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-rail [data-at="completed"]');
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'c1'))}"] .todo-info`);
     const root = await popover(card, at);
     const done = root.querySelector('label.todo-done-row')!;
     expect(text(done)).toMatch(/^Completed .*19, 8:04$/);
@@ -2140,7 +2298,7 @@ describe('the to-do popover', () => {
       await press(card, '[data-view="todos"]');
       await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
       words.push(text($(card, `.todo-view [data-key="${t1}"]`)));
-      await press(card, `.todo-view [data-key="${t1}"] .todo-body`);
+      await press(card, `.todo-view [data-key="${t1}"] .todo-info`);
       const root = await popover(card, at);
       words.push(root.querySelector('[aria-label^="Due date, "]')?.getAttribute('aria-label'));
       card.remove();
@@ -2199,7 +2357,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2241,7 +2399,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2303,7 +2461,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
     await settle([card]);
@@ -2359,7 +2517,9 @@ describe('the to-do popover', () => {
       await settle([card]);
     };
     await press(button(root, 'Delete')!);
-    expect(root.activeElement).toBe(root.querySelector('.ask .btn'));
+    // Cancel, drawn last as in the event's questions (backlog item 757), keeps the focus.
+    const answers = root.querySelectorAll('.ask .btn');
+    expect(root.activeElement).toBe(answers[answers.length - 1]);
     expect(text(root.activeElement as HTMLElement)).toBe('Cancel');
     await press(root.activeElement as HTMLElement);
     expect(root.activeElement).toBe(button(root, 'Delete'));
@@ -2427,7 +2587,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const element = await shown(card, at);
     element.shadowRoot!.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
     await settle([element, card]);
@@ -2451,7 +2611,7 @@ describe('the to-do popover', () => {
 
     (root.host as HTMLElement).remove();
     await settle([card]);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'v1'))}"] .todo-info`);
     const again = await popover(card, at);
     again.querySelector<HTMLInputElement>('.todo-done-row input.todo-ring')!.click();
     await settle([card]);
@@ -2831,7 +2991,7 @@ describe('the to-do popover', () => {
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
-    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-body`);
+    await press(card, `[data-key="${CSS.escape(key(CHORES, 'b1'))}"] .todo-info`);
     const root = await popover(card, at);
     expect(button(root, 'Save')).toBeUndefined();
     root.querySelector<HTMLButtonElement>('.todo-due-summary')!.click();
@@ -3220,7 +3380,7 @@ describe('Clear, at the end of a Completed heading', () => {
     }
   });
 
-  it('inks the confirming button as an error, past the button’s own color, and gives the count room', () => {
+  it('paints the confirming button as a red pill, past the button’s own color, and gives the count room', () => {
     const sheet = declarations(todoStyles(css).cssText);
     const at = (selector: string, property: string) =>
       sheet
@@ -3229,8 +3389,10 @@ describe('Clear, at the end of a Completed heading', () => {
             each.at.length === 0 && each.selectors.includes(selector) && each.property === property,
         )
         .map((each) => each.value);
-    // Two classes, so it outranks .todo-button's color: inherit wherever the sheet puts either.
-    expect(at('.todo-button.todo-danger', 'color')).toEqual(['var(--todo-error-ink)']);
+    // A solid red pill with white text (backlog item 758), on two classes, so it outranks
+    // .todo-button's color: inherit wherever the sheet puts either.
+    expect(at('.todo-button.todo-danger', 'color')).toEqual(['#fff']);
+    expect(at('.todo-button.todo-danger', 'background')).toEqual(['#c62828']);
     // The pill is inset 4px: 8px before the chevron, 12px after the count.
     expect(at('.todo-fold', 'padding-inline').pop()).toBe('12px 16px');
     expect(at('.todo-fold::before', 'inset-inline').pop()).toBe('4px');
@@ -3293,6 +3455,8 @@ describe('All on a card with room (backlog item 545)', () => {
       ['board-row1', 44],
       ['board-row2', 49.6],
       ['board-row3', 70],
+      ['board-row4', 86],
+      ['board-row5', 102],
       ['board-more', 44],
       ['board-state', 44],
     ] as const) {

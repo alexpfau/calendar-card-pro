@@ -2,6 +2,7 @@
  * Per-calendar entity schema rows.
  */
 
+import { filterUnits } from '../../../config/groups';
 import { isEntityColorSentinel } from '../../../utils/entity-colors';
 import { isEntityIconSentinel } from '../../../utils/entity-icons';
 import { type LabelType, getLabelType, labelParts } from '../../../utils/helpers';
@@ -29,6 +30,7 @@ export const ENTITY_TRISTATE_VALUES: Readonly<Record<string, ReadonlyArray<strin
   days_of_week: [INHERIT, 'weekdays', 'weekends'],
   filter_field: ['title', 'location', 'description'],
   replace_field: ['title', 'location', 'description'],
+  year_field: ['description', 'title'],
 };
 
 /**
@@ -77,6 +79,9 @@ export const ENTITY_TRISTATE_STORED: Readonly<
   // the two are identical today. They answer different questions about the same three
   // fields, and a shared table would make the next divergence a silent one.
   replace_field: { title: undefined, location: 'location', description: 'description' },
+  // Defaults to `description` (where providers like mailbox.org put birth dates and where
+  // `YEAR=` lives), so `description` stores nothing and `title` stores `'title'`.
+  year_field: { description: undefined, title: 'title' },
 };
 
 /**
@@ -101,6 +106,7 @@ export const ENTITY_TRISTATE_STORED: Readonly<
 export const ENTITY_TRISTATE_DEFAULT: Readonly<Record<string, string>> = {
   filter_field: 'title',
   replace_field: 'title',
+  year_field: 'description',
 };
 
 /**
@@ -127,6 +133,8 @@ export const LABEL_ICON_SOURCE = 'label_icon_source';
 
 export const LABEL_IMAGE_SOURCE = 'label_image_source';
 
+export const YEAR_PATTERN_MODE = 'year_pattern_mode';
+
 /**
  * The Label Type entry for a label written as a list, one line per part. Never stored: a list in
  * `label` is what it reads back from, as the sources read back from the value's shape.
@@ -141,6 +149,9 @@ export const SHOW_IN_LEGEND = 'show_in_legend';
 
 /** Whether the calendar filter starts with this calendar hidden. */
 export const HIDDEN_BY_DEFAULT = 'hidden_by_default';
+
+/** The named group this entry shares one row of the calendar filter with. */
+export const GROUP = 'group';
 
 /** A calendar's visibility conditions, in Home Assistant's own shapes. */
 export const VISIBILITY = 'visibility';
@@ -230,6 +241,22 @@ export function accentColorModeOf(accentColor: unknown): string {
   return isEntityColorSentinel(accentColor) ? 'home_assistant' : 'custom';
 }
 
+/** Where a calendar's birth year comes from: the `YEAR=` marker, or a pattern of its own. */
+const YEAR_PATTERN_MODES: ReadonlyArray<string> = ['default', 'custom'];
+
+/**
+ * The mode one calendar's year reading is in, read off whether `year_pattern` is stored.
+ *
+ * An empty string counts as stored: the editor holds it while a pattern is being typed, and
+ * the card ignores it, so it reads the marker exactly as an absent key does.
+ *
+ * @param yearPattern - The calendar's stored `year_pattern`
+ * @returns `custom` when a pattern is stored, otherwise `default`
+ */
+export function yearPatternModeOf(yearPattern: unknown): string {
+  return typeof yearPattern === 'string' ? 'custom' : 'default';
+}
+
 const LABEL_TYPES: ReadonlyArray<LabelType | typeof LABEL_PARTS> = [
   'none',
   'text',
@@ -284,7 +311,23 @@ export function entityConfigKeys(name: string): ReadonlyArray<string> {
   // written, so `accent_color` is the only key that can answer for it.
   if (name === ACCENT_COLOR_MODE) return ['accent_color'];
 
+  // Stores nothing either: the mode is read off `year_pattern`, and choosing Default removes
+  // `year_field` with it, so the pair answers together. `year_pattern` goes last because an
+  // entry field's YAML path in search reads the list reversed, as the label family above does,
+  // and the line the mode names is `year_pattern`.
+  if (name === YEAR_PATTERN_MODE) return ['year_field', 'year_pattern'];
+
   return [name];
+}
+
+/**
+ * The dropdown choosing where a calendar's birth year is read from.
+ *
+ * @param language - Effective language code
+ * @returns The field
+ */
+function yearPatternMode(language: string): SelectorSchema {
+  return select(language, YEAR_PATTERN_MODE, YEAR_PATTERN_MODES, `entity.${YEAR_PATTERN_MODE}`);
 }
 
 /**
@@ -367,6 +410,23 @@ function labelFields(
 }
 
 /**
+ * The Group field: a dropdown of the groups already on the card that also takes a new name, so
+ * entries cannot drift apart by a typo and a first group can still be typed.
+ *
+ * @param ctx - Schema context
+ * @returns The field
+ */
+function groupField(ctx: SchemaCtx): SelectorSchema {
+  const options = filterUnits(ctx.config.entities ?? [])
+    .map((unit) => unit.group)
+    .filter((group): group is string => group !== undefined);
+  return {
+    name: GROUP,
+    selector: { select: { mode: 'dropdown', custom_value: true, options } },
+  };
+}
+
+/**
  * Builds the schema rendered for each configured calendar.
  *
  * Ordered on the same spine as the card-level content group, because the two panels
@@ -405,6 +465,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     // Right after it: the other half of how the filter treats this calendar, whether it starts
     // hidden there.
     bool(HIDDEN_BY_DEFAULT),
+    // Then the third thing the filter does with an entry: which row it shares. An entry's own,
+    // unlike the two above, so one calendar's work entry and its private one can sit in two groups.
+    groupField(ctx),
     // Where this entry's events go while a layout draws lanes, before how they look: an entry's
     // own, unlike the two above, so two entries of one calendar can take a lane each.
     text('lane'),
@@ -483,6 +546,14 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     choice(ctx.language, 'replace_field'),
     text('replace_pattern'),
     text('replace_with'),
+
+    // The year is read from a `YEAR=` marker unless a pattern of the calendar's own says
+    // otherwise. The mode leads so the default is visible; the pattern and the field it
+    // searches are drawn only once the mode is custom, the pattern first because that is
+    // what a user changes, the field after it with its own default folded.
+    yearPatternMode(ctx.language),
+    text('year_pattern'),
+    choice(ctx.language, 'year_field'),
 
     // Both answer how a multi-day event is drawn: across the days of a list or columns, and
     // in the time grid. Split first, as on the card-level Multi-Day section, where the grid's
@@ -609,6 +680,7 @@ function labelIconSource(language: string): SelectorSchema {
  * @param drawsLanes - Whether the layout draws lanes, which this entry's lane is drawn in
  * @param listedInFilter - Whether this calendar's filter setting lists it
  * @param countsDown - Whether this calendar's events show countdowns
+ * @param yearMode - Whether this calendar reads its year with a pattern of its own
  * @returns The schema this calendar renders
  */
 export function entitySchemaFor(
@@ -623,6 +695,7 @@ export function entitySchemaFor(
   drawsLanes: boolean = false,
   listedInFilter: boolean = true,
   countsDown: boolean = true,
+  yearMode: string = 'custom',
 ): HaFormSchema[] {
   const replaced = new Set([
     LABEL_ICON_SOURCE,
@@ -643,6 +716,11 @@ export function entitySchemaFor(
     // The color field only means anything when this calendar names its own color.
     if (node.name === 'accent_color') return accentMode === 'custom' ? [node] : [];
 
+    // The pattern and the field it reads only mean anything once this calendar chooses Custom.
+    if (node.name === 'year_pattern' || node.name === 'year_field') {
+      return yearMode === 'custom' ? [node] : [];
+    }
+
     // Nor does the location icon, when this calendar draws no location row. It replaces the
     // marker on that row, so with the row gone it decorates nothing — the same reason the
     // card-level panel drops its location styling behind `show_location`, and what the
@@ -659,6 +737,10 @@ export function entitySchemaFor(
     // Nor does starting hidden there, and not for a calendar the filter leaves out either: nothing
     // could show its events again.
     if (node.name === HIDDEN_BY_DEFAULT) return hasLegend && listedInFilter ? [node] : [];
+
+    // Nor does the group, on a card whose toolbar shows no calendar filter: a group is a row of
+    // that filter, so there is nothing for it to share.
+    if (node.name === GROUP) return hasLegend ? [node] : [];
 
     // Nor does the weather switch, on a card that draws no weather beside events: there is
     // none for this calendar to leave out. A stored `false` stays in the YAML meanwhile, as

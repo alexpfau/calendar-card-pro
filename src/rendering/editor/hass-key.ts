@@ -109,6 +109,8 @@ export function editorEntityIds(
  * @param next - The new `hass`
  * @param entityIds - The entities whose states the editor draws (`editorEntityIds`)
  * @param lists - Whether the card has a to-do list
+ * @param registry - Whether the card has a calendar, whose page reads the entity registry to
+ *   offer Google's Birthdays calendar as a group
  * @returns True when the key moved and the editor must render
  */
 export function editorHassKey(
@@ -116,10 +118,12 @@ export function editorHassKey(
   next: Types.Hass | undefined,
   entityIds: Iterable<string>,
   lists = false,
+  registry = false,
 ): boolean {
   if (!previous || !next) return previous !== next;
   if (EDITOR_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
   if (lists && TODO_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
+  if (registry && !lists && previous.entities !== next.entities) return true;
   if (previous.states === next.states) return false;
   for (const id of entityIds) {
     if (previous.states?.[id] !== next.states?.[id]) return true;

@@ -32,5 +32,6 @@
   "undo": "Annulla",
   "showAll": "Mostra tutti",
   "hideAll": "Nascondi tutti",
+  "groupSources": "Da {names}",
   "private": "Privato"
 }

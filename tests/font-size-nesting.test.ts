@@ -1278,11 +1278,13 @@ describe('every piece of text is sized by its own option', () => {
         'month.cell_time_font_size',
       ],
       'grid-banner-time in grid-banner-content': ['event_font_size', 'month.cell_time_font_size'],
-      'grid-banner-title in event': ['event_font_size', 'month.cell_event_font_size'],
-      'grid-banner-title in grid-banner-content': ['event_font_size', 'month.cell_event_font_size'],
+      'grid-banner-title in event': ['event_font_size'],
+      'grid-banner-title in grid-banner-content': ['event_font_size'],
       'grid-event-overflow-label in event': ['time_font_size'],
       // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
       'grid-more in grid-allday-band': ['event_font_size'],
+      'grid-now-pill in grid-axis': ['time_font_size'],
+      'grid-now-pill-sample in grid-axis-sizer': ['time_font_size'],
       // The legend's chips and the rows of the menu it folds into: controls, at Home
       // Assistant's control size like the rest of the toolbar. The menu sets its own size, so
       // nothing it sits inside can change it.
@@ -1292,6 +1294,7 @@ describe('every piece of text is sized by its own option', () => {
       'legend-menu-label in legend-menu-row': ['--ha-font-size-m'],
       'month in column-date-content': ['month_font_size'],
       'month in date-column': ['month_font_size'],
+      'month-bar-title in grid-banner-title': ['event_font_size', 'month.cell_event_font_size'],
       // The month named on a month's first day, beside its number, in the month's size.
       'month-date-month in month-date': ['month_font_size'],
       // A month day's list: the day named as the weekday names are, in the form shown and in

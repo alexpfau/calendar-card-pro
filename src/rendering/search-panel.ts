@@ -1038,6 +1038,21 @@ export class SearchPanel extends Shell.PopoverShell {
       padding: 8px 12px 8px 10px;
       cursor: pointer;
     }
+    /* A result answers the pointer in its calendar's or its list's color, the color of its bar
+       (backlog item 756): under a mouse its cell steps in that color rather than the text's, and a
+       press washes in it, mixed with the text color as the card's washes are so a very light or
+       a very dark one still shows. Without color-mix() the panel's own steps stand. */
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .result {
+        --result-ink: color-mix(in srgb, var(--event-color) 72%, var(--text));
+        --cell-hover: color-mix(in srgb, var(--result-ink) 10%, var(--cell));
+        --press-wash: color-mix(in srgb, var(--result-ink) 16%, transparent);
+      }
+      .dark .result {
+        --cell-hover: color-mix(in srgb, var(--result-ink) 14%, var(--cell));
+        --press-wash: color-mix(in srgb, var(--result-ink) 22%, transparent);
+      }
+    }
     .result[aria-selected='true'] {
       background: color-mix(in srgb, var(--accent) 18%, var(--cell));
     }

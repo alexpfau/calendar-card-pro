@@ -138,8 +138,9 @@ across them, as Grid's all-day band draws it.
   has one, and every calendar's label on an event
   [`filter_duplicates`](/features/filtering#filtering-duplicate-events) merged. An event that runs past midnight but less than a day has a line on each day it
   touches, the later one reading "until 01:30".
-- **A bar** is an all-day or multi-day event, in its calendar's color, with its calendar's label
-  before its title, as a line has. One all-day day is a short bar of its own; a longer event
+- **A bar** is an all-day or multi-day event, in its calendar's color. Bars and lines put the
+  calendar's label on the same side, even when the title reads in a different direction. One
+  all-day day is a short bar of its own; a longer event
   spans its days and starts again, with its title, at the start of each row it continues on. Its
   title is set in the lines' weight, a step lighter than Grid's banners and the titles of other
   layouts, as every title in the month's days is.
@@ -323,7 +324,8 @@ while the sidebar is open, and the wide form once it closes.
   opens with.
 - **The selected day's mark:** its number sits on a mark in your theme's text color. Today,
   selected, fills its date tile instead. The mark has the tile's corners, so the two read as one
-  shape. Without the tile, a selected today takes the same mark as any other day.
+  shape. Without the tile, a selected today takes the same mark as any other day. Under a mouse,
+  and while pressed, another day's number shows a faint gray tile of the same shape.
 - **Adding an event:** the toolbar's [add button](/features/actions#add-event-button) dates a new
   event on the selected day, and with `day_tap_action: add-event`, so does a press on the day's
   name over its list. A press between or under the list's rows runs nothing, so a tap that just

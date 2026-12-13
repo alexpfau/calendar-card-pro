@@ -196,9 +196,11 @@ function contrast(a: Rgb, b: Rgb): number {
  * The surfaces a ring is drawn on, in one theme with one text color: its own ground, the
  * sidebar's tint (3% of the text color) or Grid's and Month's weekend shading (4%, `view.ts` ›
  * `weekend_background_color`), each bare and under Grid's marker wash (14% of the secondary
- * text), and each at rest and under a row's hover and press washes (8% and 16% of the primary
- * color, `styles.ts` › `EVENT_WASH_HOVER`), since a control keeps its contrast in every state;
- * and the Day Panel's glass, a sheet's included, whose rows take no washes. The to-do popover's
+ * text), and each at rest and under the hover and press washes rows took before backlog item 732
+ * (8% and 16% of the primary color), kept so every ring keeps the color it had; and the Day
+ * Panel's glass, a sheet's included, whose rows take no washes. A row now washes in its own
+ * list's color, and a ring's disc grows in that color behind it: under those a ring holds 2:1,
+ * since 3:1 there would take washes too faint to read as the list's (`tests/todo-colors.test.ts`). The to-do popover's
  * Completed row, on a cell of that glass, asks no more of a color than these do, which
  * `tests/todo-colors.test.ts` holds it to. A ring on glass is backed by the glass as it shows over
  * the card (`styles.ts` › `dialog.light .todo-ring`), so what shows through it does not count.

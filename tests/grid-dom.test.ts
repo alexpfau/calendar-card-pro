@@ -2852,6 +2852,7 @@ describe('the head pinned over the hours (D54)', () => {
       'grid-axis',
       'grid-boundary',
       'grid-day-body',
+      'grid-now-rail',
       'grid-rules',
       'grid-separator',
       'grid-today',
@@ -3134,12 +3135,20 @@ describe('the now line (#325)', () => {
       // A background, because that is what puts it over the block's fill and under
       // everything the block draws on top; and the same color and height as `.grid-now-line`.
       // The stylesheet states both twice, so this checks the two copies against each other.
+      // Over a band of the card's own color a pixel wider each side, so the line stands off a
+      // dark event's fill.
       const color = declared('.grid-now-line', 'background');
       const height = declared('.grid-now-line', 'height');
+      const card = 'var(--calendar-card-background-color, var(--card-background-color))';
 
-      expect(color).toBe('var(--calendar-card-now-color, #34d399)');
-      expect(declared(COPY, 'background-image')).toBe(`linear-gradient(${color}, ${color})`);
-      expect(declared(COPY, 'background-size')).toBe(`100% ${height}`);
+      expect(color).toBe('var(--calendar-card-grid-now-color, #d93025)');
+      expect(height).toBe('2px');
+      expect(declared(COPY, 'background-image').replace(/\s+/g, ' ')).toBe(
+        `linear-gradient(${color}, ${color}), linear-gradient(${card}, ${card})`,
+      );
+      expect(declared(COPY, 'background-size').replace(/\s+/g, ' ')).toBe(
+        `100% ${height}, 100% 4px`,
+      );
       expect(declared(COPY, 'background-repeat')).toBe('no-repeat');
     });
 
@@ -3156,8 +3165,13 @@ describe('the now line (#325)', () => {
       // every block edge. So the block's top is restated in container units, and this
       // reconciles the two expressions term for term: a change to the block's placement that
       // is not carried over to the copy fails here.
-      const position = declared(COPY, 'background-position');
-      const prefix = '0 calc(var(--calendar-card-grid-now-y) - ';
+      // Both layers are placed from one property, centered on the time as the line is.
+      expect(declared(COPY, 'background-position').replace(/\s+/g, ' ')).toBe(
+        '0 calc(var(--calendar-card-grid-now-in-block) - 1px), ' +
+          '0 calc(var(--calendar-card-grid-now-in-block) - 2px)',
+      );
+      const position = declared(COPY, '--calendar-card-grid-now-in-block').replace(/\s+/g, ' ');
+      const prefix = 'calc(var(--calendar-card-grid-now-y) - ';
       expect(position.startsWith(prefix), position).toBe(true);
       expect(position.endsWith(')')).toBe(true);
       const copied = position.slice(prefix.length, -1).trim();
@@ -3378,7 +3392,7 @@ describe('the axis', () => {
         );
 
       expect(raw('.grid-axis-label'), use24h ? '24-hour' : '12-hour').toEqual(expected);
-      expect(raw('.grid-axis-sizer span')).toEqual(expected);
+      expect(raw('.grid-axis-sizer span:not(.grid-now-pill-sample)')).toEqual(expected);
     }
   });
 
@@ -3456,7 +3470,9 @@ describe('the axis', () => {
     expect(labels, 'no labels rendered').toEqual(['10 PM', '11 PM', '12 AM']);
     expect(
       Array.from(
-        requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll('span'),
+        requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll(
+          'span:not(.grid-now-pill-sample)',
+        ),
       ).map((span) => axisText(span)),
     ).toEqual(labels);
   });
@@ -3864,7 +3880,9 @@ describe('how often the axis is labeled', () => {
     expect(labels, 'no labels rendered').toEqual(['10:00 AM', '10:30 AM', '11:00 AM']);
     expect(
       Array.from(
-        requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll('span'),
+        requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll(
+          'span:not(.grid-now-pill-sample)',
+        ),
       ).map((span) => axisText(span)),
     ).toEqual(labels);
   });

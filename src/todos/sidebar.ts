@@ -39,6 +39,7 @@ import {
   todayFloors,
 } from './fill';
 import { ICON_CHEVRON, ICON_PLUS } from './icons';
+import { intlLocales } from './intl-locales';
 import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
@@ -1189,7 +1190,15 @@ export function createSidebar(
     if (anchor && more > 0) anchor.count = more;
     const count = more > 0 ? more : (anchor?.count ?? 0);
     if (count <= 0) return html`<div class="todo-sb-more" aria-hidden="true"></div>`;
-    const text = session.inDirection(fill(session.t().moreEvents, { count }));
+    const language = host.language();
+    const pattern = session.t().moreEvents;
+    const text = session.inDirection(
+      language === 'he'
+        ? fill(pattern.replace('+{count}', '{count}'), {
+            count: count.toLocaleString(intlLocales(language), { signDisplay: 'always' }),
+          })
+        : fill(pattern, { count }),
+    );
     return html`<button
       type="button"
       class="todo-sb-more"
@@ -1293,7 +1302,7 @@ export function createSidebar(
         dir="auto"
         >${list.name}</span
       >${tag ? html`<span class="todo-tag">· ${tag}</span>` : nothing}`;
-    return html`<div class="todo-sb-head">
+    return html`<div class="todo-sb-head" data-list-head ?data-can-add=${list.can.add}>
       <h3 class="todo-sb-heading">
         ${
           reachable
@@ -1314,6 +1323,7 @@ export function createSidebar(
           ? html`<button
               type="button"
               class="todo-add-to"
+              style=${ring}
               aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
               @click=${(ev: Event) => openAdd(list.id, ev.currentTarget as Element)}
             >
@@ -1366,7 +1376,7 @@ export function createSidebar(
           reachable
             ? html`<button
                 type="button"
-                class="todo-route"
+                class=${key === 'overdue' ? 'todo-route todo-route-overdue' : 'todo-route'}
                 aria-label=${session.inDirection(name)}
                 @click=${() => route(sectionRoute(key), key)}
               >
@@ -1510,7 +1520,7 @@ export function createSidebar(
    *
    * @returns The probes
    */
-  const probes = (model: Model) => {
+  const probes = (model: Model, mode: SidebarMode) => {
     // A list with a label draws it in its header and, in Today's two-line rows, before each title,
     // so those probes carry one where any list has one: a picture may stand taller than its text.
     const labeled = model.lists.find((list) => session.label(list) !== nothing);
@@ -1519,7 +1529,7 @@ export function createSidebar(
     return html`<div class="todo-sb-probes" aria-hidden="true" inert>
       <div class="todo-sb-measure" data-measure="head">
         <section class="todo-sb-block">
-          <div class="todo-sb-head">
+          <div class="todo-sb-head" ?data-list-head=${mode === 'lists'}>
             <h3 class="todo-sb-heading">
               <button type="button" class="todo-route">${head}M</button>${countsOf(0, 1)}
             </h3>
@@ -1795,7 +1805,7 @@ export function createSidebar(
             : html`<h2 class="todo-sb-title">${s.lists}</h2>`
         }
         <div class="todo-sb-scroll">
-          ${probes(model)}
+          ${probes(model, mode)}
           ${
             lists.length
               ? repeat(

@@ -4,10 +4,10 @@ layout: home
 hero:
   name: Calendar Card Pro
   text: A calendar card for Home Assistant
-  tagline: Four layouts, from a few lines on a phone to the whole family's week on a wall tablet, set up in the visual editor.
+  tagline: Four layouts and your to-do lists, from a few lines on a phone to the whole family's week on a wall tablet, set up in the visual editor.
   image:
     src: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing.png
-    alt: "Calendar Card Pro for Home Assistant: a family's week in grid view, under a toolbar with a layout switcher and a chip for each calendar"
+    alt: "Calendar Card Pro for Home Assistant: a family's week in grid view with the to-do sidebar docked beside it, each person's list under their face, under a toolbar whose switcher offers List, Columns, Grid, Month and To-dos"
   actions:
     - theme: brand
       text: Get started
@@ -31,8 +31,8 @@ const size = ref('narrow')
 
 ## 🗓️ Every Layout, One Card
 
-The same calendars in every layout. Pick one, or let the [toolbar](/features/header-toolbar) switch
-between them: on a narrow card, in one column of a Sections dashboard or on a phone, and on a wide
+The same calendars and [to-do lists](/features/todos) in every layout. Pick one, or let the
+[toolbar](/features/header-toolbar) switch between them and the To-dos view: on a narrow card, in one column of a Sections dashboard or on a phone, and on a wide
 one, from two columns to a wall tablet.
 
 <div class="showcase">
@@ -42,40 +42,40 @@ one, from two columns to a wall tablet.
 </div>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21, with a count of 11 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to order Leo's winter jacket with a circle to check it off, Anna at the office now and Leo's nap at 12:30, each person's plans with their face, and a small switcher between List and To-dos" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21, with a count of 11 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to order Leo's winter jacket with a circle to check it off, Anna at the office now and Leo's nap at 12:30, each person's plans with their face, and a small switcher between List and To-dos" width="380">
 <figcaption><b>List</b> · what is next, in a few lines</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow.png" alt="The same card with its toolbar: a layout switcher, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow_dark.png" alt="The same card with its toolbar: a layout switcher, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as collecting the parcel at 17:00 and defrosting the freezer among the events" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow_dark.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as collecting the parcel at 17:00 and defrosting the freezer among the events" width="380">
 <figcaption><b>List with the toolbar</b> · page through the days</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans above them, each event as long as it runs and a line at the current time" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow_dark.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans above them, each event as long as it runs and a line at the current time" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans and the to-do to defrost the freezer above them, the to-do to sign the daycare form at 8:00, each event as long as it runs and a line at the current time" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow_dark.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans and the to-do to defrost the freezer above them, the to-do to sign the daycare form at 8:00, each event as long as it runs and a line at the current time" width="380">
 <figcaption><b>Grid</b> · the day on an hour axis</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow.png" alt="The same narrow card as a month: six weeks with a colored stripe for each calendar on every day, today highlighted, and Wednesday's six events listed beneath" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_dark.png" alt="The same narrow card as a month: six weeks with a colored stripe for each calendar on every day, today highlighted, and Wednesday's six events listed beneath" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_v7.png" alt="The same narrow card as a month: six weeks with colored segments under each day for its events and to-dos, today highlighted, and Wednesday's events and to-dos listed beneath" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_v7_dark.png" alt="The same narrow card as a month: six weeks with colored segments under each day for its events and to-dos, today highlighted, and Wednesday's events and to-dos listed beneath" width="380">
 <figcaption><b>Month</b> · the month, and the day beneath</figcaption>
 </figure>
 </div>
 <div v-show="size === 'wide'" class="showcase-grid wide">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side under the toolbar, each day's events in a column under its date and forecast" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium_dark.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side under the toolbar, each day's events in a column under its date and forecast" width="1100">
-<figcaption><b>Columns</b> · the days side by side</figcaption>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium.png" alt="Columns on a card two sections wide: the to-do sidebar with Anna's, Ben's, the household's and the shopping lists beside Wednesday to Friday, each day's events and to-dos in a column under its date and forecast" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium_dark.png" alt="Columns on a card two sections wide: the to-do sidebar with Anna's, Ben's, the household's and the shopping lists beside Wednesday to Friday, each day's events and to-dos in a column under its date and forecast" width="1100">
+<figcaption><b>Columns</b> · the days side by side, the to-do sidebar beside them</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide.png" alt="A wide grid: the family's week from Wednesday to Tuesday on an hour axis, a chip for each calendar in the toolbar, all-day plans such as Tom's birthday above the hours, and shared plans in gold with every face on them" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide_dark.png" alt="A wide grid: the family's week from Wednesday to Tuesday on an hour axis, a chip for each calendar in the toolbar, all-day plans such as Tom's birthday above the hours, and shared plans in gold with every face on them" width="1100">
-<figcaption><b>Grid</b> · a family's week, hour by hour</figcaption>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as fixing the garden gate above the hours, and shared plans in gold with every face on them" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide_dark.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as fixing the garden gate above the hours, and shared plans in gold with every face on them" width="1100">
+<figcaption><b>Grid</b> · a family's week and to-dos, hour by hour</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide.png" alt="A wide month: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines with their time, and +N more where a day is full" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_dark.png" alt="A wide month: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines with their time, and +N more where a day is full" width="1100">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7_dark.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
 <figcaption><b>Month</b> · six weeks at a glance</figcaption>
 </figure>
 </div>
@@ -83,7 +83,8 @@ one, from two columns to a wall tablet.
 
 Each layout has a page of its own: [List](/features/list-view), [Columns](/features/column-view),
 [Grid](/features/grid-view) and [Month](/features/month-view), with its
-[narrow form](/features/month-view#the-narrow-month).
+[narrow form](/features/month-view#the-narrow-month). [To-dos](/features/todos) covers the lists, the
+sidebar and the To-dos view.
 
 ## 🎬 See It Move
 
@@ -118,7 +119,7 @@ opening an event, a day's "+N more" and hiding calendars, in 30 seconds.
 
 ## 🔍 About
 
-**Calendar Card Pro** is a calendar card for Home Assistant that you can work with right on the dashboard. It shows your events in **four layouts**, has a **toolbar** to page through the dates and switch between them, and lets you **open, add and edit events** in a popover of its own.
+**Calendar Card Pro** is a calendar card for Home Assistant that you can work with right on the dashboard. It shows your events in **four layouts**, puts your **to-do lists** beside them, has a **toolbar** to page through the dates and switch between them, and lets you **open, add and edit events** in a popover of its own.
 
 **Calendar Card Pro** was inspired by a beautiful [calendar design using button-card and Hass calendar add-on](https://community.home-assistant.io/t/calendar-add-on-some-calendar-designs/385790) shared in the Home Assistant community. While the original design was visually stunning, implementing it with **button-card** and **card-mod** led to **performance issues**.
 
@@ -126,8 +127,9 @@ This motivated me to create a **dedicated calendar card**.
 
 ## ✨ Features
 
-- 🗓️ **[Four Layouts](/features/layouts)** – Stack the days as an agenda, lay them [side by side](/features/column-view), draw them [hour by hour](/features/grid-view), each event sized by how long it runs, or show [the whole month](/features/month-view).
-- 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts, show or hide each calendar and refresh](/features/header-toolbar), each device remembering its layout and which calendars it shows.
+- 🗓️ **[Four Layouts & a To-dos View](/features/layouts)** – Stack the days as an agenda, lay them [side by side](/features/column-view), draw them [hour by hour](/features/grid-view), each event sized by how long it runs, show [the whole month](/features/month-view), or work through [your to-do lists](/features/todos#the-to-dos-view).
+- ☑️ **To-do Lists Beside Your Events** – Put Home Assistant's [to-do lists](/features/todos) on the card, each dated to-do [on its day](/features/todos#on-calendar-days) and in [a sidebar](/features/todos#the-sidebar), to add, check off, edit and move as each list allows, with [a list linked to a person's calendar](/features/todos#linking-a-list-to-a-calendar) taking their face and color.
+- 🧰 **A Toolbar on the Card** – [Page through the dates, switch layouts, show or hide each calendar and list, and refresh](/features/header-toolbar), each device remembering its layout and which calendars it shows.
 - ✏️ **Add & Edit Events** – Open, add, edit and delete events from the card in [its own popover](/features/actions#the-event-popover), as far as each calendar allows.
 - ✅ **Many Calendars, One Card** – Give each calendar its own color, label or [a person's photo](/features/core-settings#showing-a-persons-picture) and its own filters; an event on several calendars [can be merged into one](/features/filtering#labeling-coloring-shared-events).
 - ⚙️ **Visual Editor** – Set the card up in the UI, with a [search box](/features/editor#search) that finds any setting by name or YAML key.
@@ -138,4 +140,6 @@ This motivated me to create a **dedicated calendar card**.
 
 ## 🔗 Requirements
 
-**Calendar Card Pro** needs at least one **calendar entity** in Home Assistant, from any integration that creates `calendar.*` entities, such as Local Calendar, Google Calendar or CalDAV. Whether you can add, edit and delete events from the card depends on the calendar's integration and on the event itself; [Editing & Deleting Events](/features/actions#editing-deleting-events) has the details.
+**Calendar Card Pro** needs at least one **calendar entity** or **to-do list** in Home Assistant. Calendars come from any integration that creates `calendar.*` entities, such as Local Calendar, Google Calendar or CalDAV. Whether you can add, edit and delete events from the card depends on the calendar's integration and on the event itself; [Editing & Deleting Events](/features/actions#editing-deleting-events) has the details.
+
+**To-do lists** come from any integration that creates `todo.*` entities, such as Local To-do or Shopping List, and show beside the calendars or on a card of their own from Home Assistant 2023.12. From 2024.1 you can change them from the card, as far as each list's integration allows. [To-dos](/features/todos) has the details.

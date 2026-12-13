@@ -85,7 +85,7 @@
   "location_color": "Location Colour",
   "description_color": "Description Colour",
   "now_color": "Now Colour",
-  "now_color.helper": "The colour of an event that is happening right now, and of the now line in grid view.",
+  "now_color.helper": "The colour of an event that is happening right now. Set here, it also colours grid view's now line, which is red otherwise.",
   "progress_bar_color": "Progress Bar Colour",
   "day_separator_color": "Day Rule Colour",
   "week_separator_color": "Week Rule Colour",

@@ -45,5 +45,6 @@
   "undo": "เลิกทำ",
   "showAll": "แสดงทั้งหมด",
   "hideAll": "ซ่อนทั้งหมด",
+  "groupSources": "จาก {names}",
   "private": "ส่วนตัว"
 }

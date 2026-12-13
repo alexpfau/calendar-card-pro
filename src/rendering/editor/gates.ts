@@ -565,6 +565,18 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
     requires: [oneOf('calendar:accent_color_mode', 'custom')],
     kind: 'mode-value',
   },
+  year_pattern: {
+    fields: ['calendar:year_pattern'],
+    requires: [oneOf('calendar:year_pattern_mode', 'custom')],
+    kind: 'mode-value',
+  },
+  year_field: {
+    fields: ['calendar:year_field'],
+    requires: [
+      phrased(oneOf('calendar:year_pattern_mode', 'custom'), undefined, 'gate.when.year_custom'),
+    ],
+    kind: 'gate',
+  },
   label_icon_source: {
     fields: ['calendar:label_icon_source'],
     requires: [oneOf('calendar:label_type', 'icon')],
@@ -633,6 +645,14 @@ export const ENTRY_GATES: Readonly<Record<string, Gate>> = {
   },
   show_in_legend: {
     fields: ['calendar:show_in_legend'],
+    requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
+    kind: 'gate',
+    needsKey: 'gate.needs.calendar_filter',
+    whenKey: 'gate.when.calendar_filter',
+  },
+  // Naming a group only means something while the toolbar shows a filter to list it in.
+  group: {
+    fields: ['calendar:group'],
     requires: [on('card:toolbar.show'), noneOf('card:toolbar.legend', 'menu', LEGEND_OFF)],
     kind: 'gate',
     needsKey: 'gate.needs.calendar_filter',

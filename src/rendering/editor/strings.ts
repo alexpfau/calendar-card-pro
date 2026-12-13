@@ -149,6 +149,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.end_of_day': 'End of Day',
   'value.none': 'None',
   'value.own_lane': 'Its Own',
+  'value.no_group': 'No Group',
   // An action set to `null`, worded before Home Assistant has named its `none`. "Nothing" is the
   // word Home Assistant's action editor uses for it, and each translation takes Home Assistant's
   // own word, so the editor says it one way in every language.
@@ -395,6 +396,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'color.custom.description':
     'Any color the card can draw: #e91e63, a CSS name, or a theme variable',
   'color.custom_field': 'Custom {setting}',
+  'color.template': 'Template',
   'color.invalid': 'Not a color the card can draw',
   // A size typed in a unit the card cannot use is held, not written, and the stored one stays.
   'value.size_held': 'Not a size the card can use, so it stays {value}.',
@@ -467,6 +469,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'gate.when.weather_entity': 'a Weather Entity is chosen',
   'gate.when.label_icon': 'the label is an icon or has several parts',
   'gate.when.label_image': 'the label is an image or has several parts',
+  'gate.when.year_custom': 'a custom year pattern is chosen',
   'gate.when.location_shown': 'this calendar shows locations',
   'gate.when.countdown_shown': 'this calendar shows countdowns',
   // What a card with to-do lists and no calendar withholds waits on (`gates.ts` › `HAS_CALENDAR`).
@@ -939,6 +942,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'chip.time_left': 'Time Left',
   'chip.progress_bar': 'Progress Bar',
   'chip.duration': 'Duration',
+  'chip.labels': 'Calendar Labels',
   'chip.now': 'Now',
   'chip.hint':
     "Each event shows the parts that are pressed. A pressed part's settings follow below.",
@@ -1139,6 +1143,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.hidden_by_default': 'Hidden by Default',
   'entity.hidden_by_default.helper':
     'On hides its events until someone shows them in the calendar filter. Every entry for it shares this.',
+  'entity.group': 'Group',
+  'entity.group.helper':
+    'Entries with the same group share one row in the calendar filter. Use it for a birthdays group across calendars, or Business and Private.',
+  'entity.group.aliases': 'category, combine',
+  'entity.group.birthdays_offer': 'Group as {group}',
+  'entity.show_in_legend.helper.group':
+    'Off leaves the group {group} out of the calendar filter, so its events always show. Every entry in the group shares this.',
+  'entity.hidden_by_default.helper.group':
+    'On hides the events of the group {group} until someone shows them in the calendar filter. Every entry in the group shares this.',
   'entity.label_type': 'Label Type',
   'entity.label_type.helper':
     'An image label is a path the browser can reach, such as /local/work.png.',
@@ -1289,6 +1302,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   heading_between_lanes: 'Between Lanes',
   heading_across_the_grid: 'Across the Grid',
   heading_replace: 'Text Replacement',
+  heading_age: 'Ages & Anniversaries',
   heading_multiday: 'Multi-Day Events',
   // Which Events' heading over how multi-day events are split and drawn, and how many rows of
   // all-day events Grid's band holds. A calendar's page keeps `heading_multiday`.
@@ -1374,12 +1388,28 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.replace_with': 'Replace With',
   'entity.replace_with.helper': 'Left empty, the match is removed.',
 
+  // --- Ages & anniversaries -------------------------------------------------
+  'entity.year_pattern_mode': 'Year Pattern',
+  'entity.year_pattern_mode.option.default.label': 'Default (YEAR=…)',
+  'entity.year_pattern_mode.option.custom.label': 'Custom',
+  'entity.year_pattern_mode.helper':
+    'Default reads the year from a YEAR= marker in the description, such as YEAR=1990. Custom reads it with a pattern of your own.',
+  'entity.year_pattern': 'Custom Year Pattern',
+  'entity.year_pattern.helper':
+    'A regular expression with a capturing group around the four-digit year, such as \\((\\d{4})\\). Left empty, only a YEAR= marker is read.',
+  'entity.year_field': 'Read Year From',
+  'entity.year_field.option.description.label': 'Description',
+  'entity.year_field.option.title.label': 'Event title',
+  'entity.year_field.helper':
+    'Where the custom pattern looks for the year. The built-in YEAR= marker always reads the description.',
+  'entity.year_pattern.aliases': 'birthday, birth year',
+
   // --- The time grid's own block ----------------------------------------------
   //
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
   // `blockScope`).
   'time_grid.min_day_width': 'Minimum Day Width',
-  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
+  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 401px.',
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',
@@ -1415,7 +1445,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_grid.axis_label_minutes.option.120.label': '2 hours',
   'time_grid.axis_label_minutes.option.180.label': '3 hours',
   'time_grid.show_now_line': 'Now Line',
-  'time_grid.show_now_line.helper': 'Hidden when now falls outside the hours shown.',
+  'time_grid.show_now_line.helper':
+    'The time on the hour axis, a faint line across the days and a solid one across today. Hidden when the days shown do not include today, or now falls outside the hours shown.',
   'time_grid.allday_band_max_rows': 'Most All-Day Rows',
   'time_grid.allday_band_max_rows.helper':
     'Where not all banners fit, the last row shows “+N more”.',
@@ -1731,6 +1762,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.sidebar_min_rows.helper':
     'Each list in Lists mode, and each section in Today mode, keeps at least this many rows before the sidebar scrolls.',
   'todos.sidebar_min_rows.aliases': 'rows, items per list, how many',
+  'todos.sidebar_width': 'Sidebar Width',
+  'todos.sidebar_width.helper':
+    'Automatic scales the sidebar from 256 to 320 pixels. Enter a width to set the card’s default. Resizing on the dashboard applies only in that browser.',
   'todos.view_in': 'Offered On',
   'todos.view_in.helper':
     'Full Size Only keeps the To-dos view, and To-dos in the switcher, for the card opened full size. The card itself then shows its to-dos on its days and in the sidebar.',
@@ -1768,6 +1802,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.show_completed': 'Show Completed To-dos',
   'todos.show_completed.helper': 'Done to-dos stay dimmed on their day.',
   'todos.show_completed.aliases': 'done, checked, finished',
+  'todos.default_sort': 'Default Sort Order',
+  'todos.default_sort.helper':
+    'Starting order for open items on each list’s page. A choice on this device overrides it. Custom Order needs a list that supports reordering.',
+  'todos.default_sort.option.due_date.label': 'Due Date',
+  'todos.default_sort.option.alphabetical.label': 'Alphabetical',
+  'todos.default_sort.option.custom.label': 'Custom Order',
   'todos.show_notes': 'Show Notes',
   'todos.show_notes.helper':
     'A to-do’s notes show under its title in the To-dos view, up to eight lines.',
@@ -1936,6 +1976,9 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts the time on the title’s line, without its clock. Title Line Limit 1 or Scroll Long Titles keeps both on one line, which needs a wide event row.',
   'time_position.option.below.label': 'Below the title',
   'time_position.option.title.label': 'Beside the title',
+  show_labels: 'Show Calendar Labels',
+  'show_labels.helper':
+    'Off hides the label each calendar draws beside its events. The calendar’s name stays in the Calendar Filter, the search and Event Details.',
   show_end_time: 'Show End Time',
   show_duration: 'Show Duration',
   'show_duration.helper':
@@ -2001,7 +2044,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Puts a green “Now” before the time of events that are happening right now and are shorter than a full day.',
   now_color: 'Now Color',
   'now_color.helper':
-    'The color of an event that is happening right now, and of the now line in grid view.',
+    "The color of an event that is happening right now. Set here, it also colors grid view's now line, which is red otherwise.",
   progress_bar_color: 'Progress Bar Color',
   progress_bar_height: 'Progress Bar Height',
   progress_bar_width: 'Progress Bar Width',

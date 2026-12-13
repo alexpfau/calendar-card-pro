@@ -8,14 +8,19 @@
  * growing and then shrinking past each threshold, and compares what each draws at every step.
  */
 
+import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import * as TodoConfig from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
+import { HOLD_MS } from '../src/todos/drag';
+import { todoStyles } from '../src/todos/styles';
+import { readSidebarWidth } from '../src/utils/todo-choice';
 import * as Loader from '../src/utils/todos-loader';
 import { configFingerprint, writeViewChoice } from '../src/utils/view-choice';
 
@@ -41,6 +46,13 @@ type PagingCard = Card & { _goToPage(day: Date): void; _pageRequested: string | 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const CHORES = 'todo.chores';
+const WIDTH_CARD = {
+  type: 'custom:calendar-card-pro',
+  entities: [ANNA],
+  view: 'list',
+  todo_lists: [CHORES],
+  toolbar: { show: true, reset: true },
+};
 
 let recorder: Recorder;
 
@@ -107,6 +119,247 @@ function drawn(card: Card): { view: string; days: number; docked: boolean } {
   };
 }
 
+function divider(card: Card) {
+  return card.shadowRoot!.querySelector<HTMLElement>('.todo-resize');
+}
+
+function displayedWidth(card: Card) {
+  return card.shadowRoot!.querySelector<HTMLElement>('.todo-sidebar')?.style.inlineSize;
+}
+
+async function resizeKey(card: Card, key: string, shiftKey = false) {
+  divider(card)!.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      shiftKey,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  );
+  await settle([card]);
+}
+
+describe('the sidebar width', () => {
+  it('does not activate storage or render a divider on a card without lists', async () => {
+    const card = await mount({ view: 'list', todos: { sidebar_width: 340 } }, home());
+    await widen([card], 1040);
+    expect(divider(card)).toBeNull();
+    expect(recorder.storageCalls).not.toContain('getItem calendar_card_pro_sidebar_width');
+  });
+
+  it('uses the YAML default, previews mouse moves, snaps to the baseline, and resets', async () => {
+    const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
+    const key = JSON.stringify([location.pathname, configFingerprint(config)]);
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    expect(displayedWidth(card)).toBe('301px');
+    const separator = divider(card)!;
+    expect(separator.getAttribute('role')).toBe('separator');
+    expect(separator.getAttribute('aria-controls')).toBe('todo-sidebar');
+    expect(separator.getAttribute('aria-valuetext')).toBe('Card default · 301 px');
+    const pointer = (type: string, clientX: number, pointerType = 'mouse') =>
+      separator.dispatchEvent(
+        new PointerEvent(type, { clientX, pointerId: 8, pointerType, button: 0, cancelable: true }),
+      );
+    const move = async (x: number) => {
+      pointer('pointermove', x);
+      vi.advanceTimersToNextFrame();
+      await settle([card]);
+    };
+    pointer('pointerdown', 300);
+    await move(305);
+    expect(displayedWidth(card)).toBe('301px');
+    await move(355);
+    expect(displayedWidth(card)).toBe('356px');
+    expect(readSidebarWidth(key)).toBeUndefined();
+    await resizeKey(card, 'Escape');
+    expect(displayedWidth(card)).toBe('301px');
+    pointer('pointerdown', 300);
+    pointer('pointerup', 420);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('421px');
+    expect(readSidebarWidth(key)).toBe(421);
+    expect(separator.hasAttribute('data-custom')).toBe(true);
+    expect(separator.querySelector('.todo-resize-tick')).toBeNull();
+    pointer('pointerdown', 420);
+    pointer('pointerup', 421);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('421px');
+    separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('421px');
+    pointer('pointerdown', 420);
+    pointer('pointerup', 420);
+    separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('301px');
+    expect(readSidebarWidth(key)).toBeUndefined();
+  });
+
+  it('uses logical arrow directions in RTL, batches keyboard changes, and returns to Automatic', async () => {
+    const config = { ...WIDTH_CARD, language: 'he' };
+    const key = JSON.stringify([location.pathname, configFingerprint(config)]);
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    divider(card)!.style.direction = 'rtl';
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('349px');
+    expect(readSidebarWidth(key)).toBeUndefined();
+    vi.advanceTimersByTime(400);
+    expect(readSidebarWidth(key)).toBe(349);
+    await resizeKey(card, 'Home');
+    expect(displayedWidth(card)).toBe('180px');
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('228px');
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('276px');
+    await resizeKey(card, 'ArrowLeft', true);
+    expect(displayedWidth(card)).toBe('301px');
+    expect(divider(card)!.hasAttribute('data-custom')).toBe(false);
+    await resizeKey(card, 'End');
+    expect(displayedWidth(card)).toBe('440px');
+    await resizeKey(card, 'Enter');
+    expect(displayedWidth(card)).toBe('301px');
+    vi.advanceTimersByTime(400);
+    expect(readSidebarWidth(key)).toBeUndefined();
+  });
+
+  it('can narrow from Automatic at 760 px and restores that same 256 px default', async () => {
+    const card = await mount(WIDTH_CARD, home());
+    await widen([card], 760);
+    expect(displayedWidth(card)).toBe('256px');
+    await resizeKey(card, 'Home');
+    expect(displayedWidth(card)).toBe('180px');
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')?.hasAttribute('data-narrow')).toBe(true);
+    await resizeKey(card, 'Enter');
+    expect(displayedWidth(card)).toBe('256px');
+    expect(card.shadowRoot!.querySelector('.todo-sidebar')?.hasAttribute('data-narrow')).toBe(
+      false,
+    );
+  });
+
+  it('leaves modified browser shortcuts alone when the divider has focus', async () => {
+    const card = await mount(WIDTH_CARD, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    separator.focus();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect(
+        separator.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowLeft', [modifier]: true, cancelable: true }),
+        ),
+      ).toBe(true);
+    }
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('301px');
+  });
+
+  it('scopes the saved width to the view path and YAML, ignoring it in preview', async () => {
+    const config = { ...WIDTH_CARD, todos: { sidebar_width: 310 } };
+    const path = location.pathname;
+    try {
+      const card = await mount(config, home());
+      await widen([card], 1040);
+      await resizeKey(card, 'End');
+      card.remove(); // Flush a keyboard change even when leaving before the idle timer.
+      const same = await mount(config, home());
+      const changed = await mount({ ...config, title: 'Household' }, home());
+      await widen([same, changed], 1040);
+      expect(displayedWidth(same)).toBe('440px');
+      expect(displayedWidth(changed)).toBe('310px');
+      same.preview = true;
+      await settle([same]);
+      expect(displayedWidth(same)).toBe('310px');
+      expect(divider(same)).toBeNull();
+      same.preview = false;
+      await settle([same]);
+      expect(displayedWidth(same)).toBe('440px');
+      await widen([same], 760);
+      expect(displayedWidth(same)).toBe('320px');
+      await widen([same], 1040);
+      expect(displayedWidth(same)).toBe('440px');
+      history.replaceState(null, '', `${path.replace(/\/$/, '')}/other-view`);
+      const other = await mount(config, home());
+      await widen([other], 1040);
+      expect(displayedWidth(other)).toBe('310px');
+      history.replaceState(null, '', path);
+      await widen([same], 600);
+      expect(divider(same)).toBeNull();
+      same.shadowRoot!.querySelector<HTMLElement>('.reset-button')!.click();
+      await settle([same]);
+      await widen([same], 1040);
+      expect(displayedWidth(same)).toBe('310px');
+      expect(readSidebarWidth(JSON.stringify([path, configFingerprint(config)]))).toBeUndefined();
+    } finally {
+      history.replaceState(null, '', path);
+    }
+  });
+
+  it.each([
+    ['column', 'column'],
+    ['grid', 'time_grid'],
+  ])('keeps %s docked and Automatic open at the card baseline', async (view, sizing) => {
+    const config = { ...WIDTH_CARD, view, days_to_show: 7, [sizing]: { min_day_width: '175px' } };
+    const card = await mount(config, home());
+    const control = await mount(config, home());
+    await widen([card], 1040);
+    await resizeKey(card, 'End');
+    expect(displayedWidth(card)).toBe('440px');
+    await widen([card, control], 960);
+    expect(drawn(control)).toMatchObject({ view, docked: true });
+    expect(drawn(control).days).toBeGreaterThanOrEqual(3);
+    expect(drawn(card)).toMatchObject({ view, docked: true });
+    expect(drawn(card).days).toBeLessThan(3);
+    expect(displayedWidth(card)).toBe('432px');
+  });
+
+  it.each([
+    ['column', 'column', 'list'],
+    ['grid', 'time_grid', 'cramp'],
+  ])('caps %s before the minimum days would fall back or cramp', async (view, sizing, fallback) => {
+    const card = await mount(
+      {
+        ...WIDTH_CARD,
+        view,
+        days_to_show: 7,
+        [sizing]: { min_day_width: '175px', min_days_to_show: 3, min_days_fallback: fallback },
+      },
+      home(),
+    );
+    await widen([card], 1400);
+    await resizeKey(card, 'End');
+    expect(displayedWidth(card)).toBe('440px');
+    await widen([card], 1040);
+    expect(drawn(card)).toEqual({ view, docked: true, days: 3 });
+    expect(Number.parseInt(displayedWidth(card)!, 10)).toBeLessThan(440);
+    expect(Number.parseInt(displayedWidth(card)!, 10)).toBeGreaterThan(301);
+  });
+
+  it.each([
+    ['column', 'column', 'list'],
+    ['grid', 'time_grid', 'cramp'],
+  ])(
+    'docks %s on first load even when the authored width needs clamping',
+    async (view, sizing, fallback) => {
+      const card = await mount(
+        {
+          ...WIDTH_CARD,
+          view,
+          days_to_show: 7,
+          todos: { sidebar: 'open', sidebar_width: 440 },
+          [sizing]: { min_day_width: '175px', min_days_to_show: 3, min_days_fallback: fallback },
+        },
+        home(),
+      );
+      await widen([card], 1040);
+      expect(drawn(card)).toEqual({ view, docked: true, days: 3 });
+      expect(Number.parseInt(displayedWidth(card)!, 10)).toBeLessThan(440);
+      expect(Number.parseInt(displayedWidth(card)!, 10)).toBeGreaterThan(301);
+    },
+  );
+});
+
 /** Widths from `from` to `to` and back, in steps. */
 function sweep(from: number, to: number, step: number): number[] {
   const up: number[] = [];
@@ -126,6 +379,353 @@ const CASES: ReadonlyArray<[string, Record<string, unknown>, number, number]> = 
 function line(width: number, lists: ReturnType<typeof drawn>, plain: ReturnType<typeof drawn>) {
   return `${width}: ${lists.view}/${lists.days}${lists.docked ? ' docked' : ''} vs ${plain.view}/${plain.days}`;
 }
+
+describe('the sidebar’s own edge', () => {
+  type Press = { pointerType?: string; y?: number; isPrimary?: boolean };
+  const press = (target: Element, type: string, x: number, options: Press = {}) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        clientX: x,
+        clientY: options.y ?? 200,
+        pointerId: 12,
+        pointerType: options.pointerType ?? 'touch',
+        isPrimary: options.isPrimary ?? true,
+        button: 0,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  const prevented = (target: Element, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const step = async (card: Card) => {
+    vi.advanceTimersToNextFrame();
+    await settle([card]);
+  };
+  const config = { ...WIDTH_CARD, todos: { sidebar_width: 301 } };
+  const key = () => JSON.stringify([location.pathname, configFingerprint(config)]);
+
+  it('sits on the sidebar’s edge in both reading directions', () => {
+    const rules = declarations(todoStyles(css).cssText).filter((decl) =>
+      decl.selectors.some((selector) => /\.todo-resize(-tick)?\b/.test(selector)),
+    );
+    const value = (selector: string, property: string, at = '') =>
+      rules.find(
+        (decl) =>
+          decl.selectors.includes(selector) && decl.property === property && decl.at.join() === at,
+      )?.value;
+    // Placed by logical properties alone, so a reading direction mirrors it with the sidebar.
+    expect(
+      rules.filter((decl) =>
+        /^(left|right|margin-(left|right)|padding-(left|right))$/.test(decl.property),
+      ),
+    ).toEqual([]);
+    expect(value('.todo-resize', 'inset-inline-start')).toBe(
+      'calc(var(--todo-separator-offset) - var(--todo-resize-inside))',
+    );
+    expect(value('.todo-resize', 'inline-size')).toBe(
+      'calc(var(--todo-resize-inside) + var(--todo-resize-outside))',
+    );
+    // Both sides of the edge, for a mouse and where a finger may press.
+    expect([
+      value('.todo-resize', '--todo-resize-inside'),
+      value('.todo-resize', '--todo-resize-outside'),
+    ]).toEqual(['4px', '4px']);
+    expect([
+      value('.todo-resize', '--todo-resize-inside', '@media (any-pointer: coarse)'),
+      value('.todo-resize', '--todo-resize-outside', '@media (any-pointer: coarse)'),
+    ]).toEqual(['6px', 'var(--todo-resize-gap)']);
+    // The mouse's grip, and the keyboard's ring, sit 4px either side of the edge for any pointer.
+    expect(value('.todo-resize-grip', 'inset-inline-start')).toBe(
+      'calc(var(--todo-resize-inside) - 4px)',
+    );
+    expect(value('.todo-resize-grip', 'inline-size')).toBe('8px');
+    expect(value('.todo-resize-grip', 'cursor')).toBe('col-resize');
+    expect(value('.todo-resize', 'cursor')).toBeUndefined();
+    // No guide line in the gap, at rest or on hover: the cursor alone marks the edge, and the
+    // edge's line shows only while a finger holds it or a drag is under way.
+    expect(rules.filter((decl) => decl.selectors.some((s) => s.includes(':hover')))).toEqual([]);
+    expect(
+      rules
+        .filter((decl) => decl.property === 'opacity' && !decl.at.length)
+        .map((decl) => [decl.selectors.join(), decl.value]),
+    ).toEqual([
+      ['.todo-resize::before', '0'],
+      ['.todo-resize.holding::before', '1'],
+      ['.todo-resize.resizing::before', '1'],
+    ]);
+  });
+
+  it.each([
+    ['ltr', 1],
+    ['rtl', -1],
+  ])('drags the edge with a mouse in %s', async (direction, sign) => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    separator.style.direction = direction;
+    press(separator, 'pointerdown', 300, { pointerType: 'mouse' });
+    press(separator, 'pointermove', 300 + sign * 50, { pointerType: 'mouse' });
+    await step(card);
+    expect(displayedWidth(card)).toBe('351px');
+    press(separator, 'pointerup', 300 + sign * 50, { pointerType: 'mouse' });
+    await settle([card]);
+    expect(readSidebarWidth(key())).toBe(351);
+  });
+
+  it.each([
+    ['touch', 'ltr', 1],
+    ['touch', 'rtl', -1],
+    ['pen', 'ltr', 1],
+  ])('drags the edge with %s after a hold, in %s', async (pointerType, direction, sign) => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    separator.style.direction = direction;
+    const haCard = card.shadowRoot!.querySelector('ha-card')!;
+    let reached = 0;
+    haCard.addEventListener('pointerdown', () => reached++);
+    press(separator, 'pointerdown', 300, { pointerType });
+    // The edge's own press: the calendar's swipe and hold never arm for it.
+    expect(reached).toBe(0);
+    expect(separator.classList.contains('holding')).toBe(true);
+    // Until the hold takes, the page may scroll, and the finger has nothing yet.
+    expect(prevented(separator, 'touchmove')).toBe(false);
+    vi.advanceTimersByTime(HOLD_MS - 50);
+    press(separator, 'pointermove', 300 + sign * 3, { pointerType });
+    await settle([card]);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(displayedWidth(card)).toBe('301px');
+    vi.advanceTimersByTime(50);
+    expect(separator.classList.contains('holding')).toBe(false);
+    expect(separator.classList.contains('resizing')).toBe(true);
+    // Once it has, the page and the sidebar’s swipe stay still, and no callout opens.
+    expect(prevented(separator, 'touchmove')).toBe(true);
+    expect(prevented(separator, 'contextmenu')).toBe(true);
+    press(separator, 'pointermove', 300 + sign * 63, { pointerType });
+    await step(card);
+    expect(displayedWidth(card)).toBe('361px');
+    press(separator, 'pointerup', 300 + sign * 63, { pointerType });
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('361px');
+    expect(readSidebarWidth(key())).toBe(361);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(prevented(separator, 'touchmove')).toBe(false);
+  });
+
+  it('never resizes for a short press, a swipe, a scroll or a second finger', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    const still = async () => {
+      vi.advanceTimersByTime(HOLD_MS * 2);
+      await step(card);
+      expect(separator.classList.contains('resizing')).toBe(false);
+      expect(separator.classList.contains('holding')).toBe(false);
+      expect(displayedWidth(card)).toBe('301px');
+    };
+    // A tap.
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(HOLD_MS / 2);
+    press(separator, 'pointerup', 300);
+    await still();
+    // A sideways swipe that sets off before the hold takes.
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(50);
+    press(separator, 'pointermove', 312);
+    await still();
+    press(separator, 'pointermove', 380);
+    press(separator, 'pointerup', 380);
+    await still();
+    // A scroll, which the browser takes over.
+    press(separator, 'pointerdown', 300);
+    press(separator, 'pointermove', 300, { y: 212 });
+    press(separator, 'pointercancel', 300, { y: 212 });
+    await still();
+    press(separator, 'pointerdown', 300);
+    press(separator, 'pointercancel', 300);
+    await still();
+    // A second finger.
+    press(separator, 'pointerdown', 300, { isPrimary: false });
+    await still();
+    expect(readSidebarWidth(key())).toBeUndefined();
+  });
+
+  it('does not reset on a double-tap, but shows the way back when the hold takes', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    await resizeKey(card, 'End');
+    expect(displayedWidth(card)).toBe('440px');
+    const separator = divider(card)!;
+    const tap = () => {
+      press(separator, 'pointerdown', 300);
+      vi.advanceTimersByTime(80);
+      press(separator, 'pointerup', 300);
+    };
+    tap();
+    vi.advanceTimersByTime(100);
+    tap();
+    separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('440px');
+    press(separator, 'pointerdown', 300);
+    expect(separator.classList.contains('touch')).toBe(false);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(separator.classList.contains('touch')).toBe(true);
+    expect(separator.querySelector('.todo-resize-arrow')?.textContent).toBe('←');
+    expect(separator.querySelector('.todo-resize-touch-hint')?.textContent).toContain(
+      'Card default',
+    );
+    press(separator, 'pointerup', 162);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('301px');
+    expect(separator.hasAttribute('data-custom')).toBe(false);
+    expect(readSidebarWidth(key())).toBeUndefined();
+  });
+
+  it('offers the mouse reset hint only after resting on the grip and removes it on leaving', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    await resizeKey(card, 'End');
+    const separator = divider(card)!;
+    const grip = separator.querySelector('.todo-resize-grip')!;
+    const inspecting = () => separator.classList.contains('inspect');
+    grip.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    vi.advanceTimersByTime(350);
+    expect(inspecting()).toBe(false);
+    grip.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    vi.advanceTimersByTime(349);
+    expect(inspecting()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(inspecting()).toBe(true);
+    expect(separator.querySelector('.todo-resize-mouse-hint')?.textContent).toContain(
+      'Double-click',
+    );
+    grip.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    expect(inspecting()).toBe(false);
+  });
+
+  it('gives a mouse only the grip where a finger’s strip is wider', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    const grip = separator.querySelector<HTMLElement>('.todo-resize-grip')!;
+    grip.getBoundingClientRect = () => ({ left: 297, right: 305, width: 8 }) as DOMRect;
+    const haCard = card.shadowRoot!.querySelector('ha-card')!;
+    let reached = 0;
+    haCard.addEventListener('pointerdown', () => reached++);
+    // Beside the grip, in the gap a finger may hold, a mouse press is the card's as before.
+    press(separator, 'pointerdown', 315, { pointerType: 'mouse' });
+    expect(reached).toBe(1);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    press(separator, 'pointerup', 315, { pointerType: 'mouse' });
+    press(separator, 'pointerdown', 301, { pointerType: 'mouse' });
+    expect(reached).toBe(1);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    press(separator, 'pointerup', 341, { pointerType: 'mouse' });
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('341px');
+  });
+
+  it('lets a second contact end a hold or a drag', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    const other = (pointerType = 'touch') =>
+      card.shadowRoot!.querySelector('ha-card')!.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          pointerId: 40,
+          pointerType,
+          isPrimary: pointerType !== 'touch',
+          button: 0,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(HOLD_MS / 2);
+    other();
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    press(separator, 'pointerup', 300);
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(HOLD_MS);
+    press(separator, 'pointermove', 360);
+    await step(card);
+    expect(displayedWidth(card)).toBe('361px');
+    other('mouse');
+    await settle([card]);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(displayedWidth(card)).toBe('301px');
+    press(separator, 'pointerup', 360);
+    await settle([card]);
+    expect(displayedWidth(card)).toBe('301px');
+    expect(readSidebarWidth(key())).toBeUndefined();
+  });
+
+  it('keeps a drag through a child’s lost capture, and follows one whose capture failed', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    press(separator, 'pointerdown', 300);
+    vi.advanceTimersByTime(HOLD_MS);
+    separator
+      .querySelector('.todo-resize-grip')!
+      .dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 12, bubbles: true }));
+    press(separator, 'pointermove', 340);
+    await step(card);
+    expect(displayedWidth(card)).toBe('341px');
+    press(separator, 'pointerup', 340);
+    await settle([card]);
+    separator.setPointerCapture = () => {
+      throw new Error('no such pointer');
+    };
+    press(separator, 'pointerdown', 340, { pointerType: 'mouse' });
+    // Released off the strip, where only the window hears it.
+    document.body.dispatchEvent(
+      new PointerEvent('pointerup', { clientX: 380, pointerId: 12, bubbles: true }),
+    );
+    await settle([card]);
+    expect(separator.classList.contains('resizing')).toBe(false);
+    expect(displayedWidth(card)).toBe('381px');
+  });
+
+  it('scrolls the sidebar beneath it for a wheel, not the page', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    const root = card.shadowRoot!;
+    const scroller = root.querySelector<HTMLElement>('.todo-sb-scroll')!;
+    scroller.style.overflowY = 'auto';
+    Object.defineProperty(scroller, 'scrollHeight', { value: 900 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 300 });
+    root.elementsFromPoint = () => [separator, scroller];
+    const wheel = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
+    separator.dispatchEvent(wheel);
+    expect([scroller.scrollTop, wheel.defaultPrevented]).toEqual([40, true]);
+    // Over the gap, nothing beneath scrolls, and the page takes the wheel.
+    root.elementsFromPoint = () => [separator, separator.parentElement!];
+    const gap = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
+    separator.dispatchEvent(gap);
+    expect([scroller.scrollTop, gap.defaultPrevented]).toEqual([40, false]);
+  });
+
+  it('keeps the keyboard on the separator and describes the Enter shortcut', async () => {
+    const card = await mount(config, home());
+    await widen([card], 1040);
+    const separator = divider(card)!;
+    expect(separator.getAttribute('tabindex')).toBe('0');
+    await resizeKey(card, 'ArrowRight', true);
+    expect(displayedWidth(card)).toBe('349px');
+    const description = separator.getAttribute('aria-describedby');
+    expect(separator.querySelector(`#${description}`)?.textContent).toBe('Enter to reset');
+    await resizeKey(card, 'Enter');
+    expect(displayedWidth(card)).toBe('301px');
+  });
+});
 
 describe('the sidebar’s fit check against Columns and Grid', () => {
   it.each(CASES)(

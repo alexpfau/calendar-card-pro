@@ -2023,7 +2023,7 @@ describe('Notes, in every to-do form (backlog item 505)', () => {
   it('names a to-do’s notes Notes in its details', async () => {
     const at = home();
     const card = await onList(CHORES, at);
-    $(card, '.todo-rows .todo-row .todo-body')!.click();
+    $(card, '.todo-rows .todo-row .todo-info')!.click();
     await settle([card]);
     const request = requests[requests.length - 1];
     const element = document.createElement(request.dialogTag) as Card & {

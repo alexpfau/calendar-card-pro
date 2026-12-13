@@ -32,5 +32,6 @@
   "undo": "Razveljavi",
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",
+  "groupSources": "Koledarji: {names}",
   "private": "Zasebno"
 }

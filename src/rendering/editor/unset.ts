@@ -110,10 +110,14 @@ export function unsetWord(
       case 'blocklist':
       case 'replace_pattern':
       case 'replace_with':
+      case 'year_pattern':
         return t('value.none');
       // The entry's calendar's own lane.
       case 'lane':
         return t('value.own_lane');
+      // Without a group, the calendar keeps a row of its own in the calendar filter.
+      case 'group':
+        return t('value.no_group');
       // An icon label without a color of its own is drawn in the text around it, and in a lane's
       // header in the lane's color, which is the calendar's.
       case 'label_icon_color':
@@ -159,6 +163,8 @@ export function unsetWord(
       return t('value.no_limit');
     case 'skip_first_events':
       return t('value.none');
+    case 'sidebar_width':
+      return t('todos.sidebar.option.auto.label');
     // The sidebar's sizes, left empty, are the density's (backlog item 605).
     case 'sidebar_list_name_font_size':
     case 'sidebar_todo_font_size':

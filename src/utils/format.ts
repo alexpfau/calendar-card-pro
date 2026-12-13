@@ -557,6 +557,29 @@ type ListFormatConstructor = new (
 const durationFormatters = intlCache<string, ((parts: DurationParts) => string) | null>();
 
 /**
+ * Names joined as a sentence by the browser's list rules for the card's language: "Anna, Ben,
+ * and Mia" in American English, "Anna, Ben and Mia" in British English. Where the browser has no
+ * `Intl.ListFormat`, or cannot make one for the language, they are joined by commas.
+ *
+ * @param names The names, in the order they read
+ * @param language Language code
+ * @returns The joined names
+ */
+export function formatNameList(names: readonly string[], language: string): string {
+  const ListFormat = (Intl as unknown as { ListFormat?: ListFormatConstructor }).ListFormat;
+  try {
+    if (ListFormat) {
+      return new ListFormat(intlLocales(language), { type: 'conjunction', style: 'long' }).format([
+        ...names,
+      ]);
+    }
+  } catch {
+    // The polyfill without the data it needs, as `durationFormatter` guards too.
+  }
+  return names.join(', ');
+}
+
+/**
  * A duration in the card's language, in the browser's own words: short units with days written
  * out, "1 day, 8 hr". Null where the browser cannot write it, or cannot yet: a duration is left
  * out rather than the row it belongs to.

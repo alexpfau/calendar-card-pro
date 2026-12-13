@@ -22,6 +22,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
 import * as Weather from '../utils/weather';
@@ -677,11 +678,13 @@ export const PICTURE_FAILED = 'data-label-failed';
  *
  * @param parts - The event's shared content
  * @param matched - Its calendar's entry, for the label's icon color and shape
+ * @param hass - Connection whose template values are drawn
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
+  hass?: Types.Hass | null,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   if (parts.mergedLabels) {
     const drawn = parts.mergedLabels
@@ -691,10 +694,40 @@ export function renderLabelRun(
   }
   return renderLabel(
     parts.entityLabel,
-    matched?.label_icon_color,
+    TemplateValues.colorOf(matched?.label_icon_color, hass),
     matched?.label_type,
     parts.entityLabelAlt,
   );
+}
+
+/**
+ * The calendar names a row keeps for a screen reader while `show_labels: false` hides its label,
+ * drawn as text nothing shows, ahead of the title as the label is, and worded as Grid's accessible
+ * names are: each name isolated for direction, joined by a comma.
+ *
+ * @param names - The names, from `hiddenLabelNames`
+ * @returns The hidden text, or `nothing` where there is none
+ */
+export function renderHiddenLabelNames(names?: string[]): TemplateResult | typeof nothing {
+  if (!names?.length) return nothing;
+  const words = `${names.map((name) => `\u2068${name}\u2069`).join(', ')}, `;
+  return html`<span class="label-name">${words}</span>`;
+}
+
+/**
+ * Content with the hidden calendar names ahead of it, or the content itself where there are none,
+ * so a row that hides no label keeps the very markup it had: a binding of its own would add a
+ * node to every row, labels on or off.
+ *
+ * @param names - The names, from `hiddenLabelNames`
+ * @param content - What the names go ahead of
+ * @returns The content, with the names ahead of it where there are any
+ */
+export function withHiddenLabelNames<T>(
+  names: string[] | undefined,
+  content: T,
+): T | TemplateResult {
+  return names?.length ? html`${renderHiddenLabelNames(names)}${content}` : content;
 }
 
 /**
@@ -756,6 +789,7 @@ function renderEventTitle(
   mergedLabels?: Types.ResolvedLabel[],
   titleWords = false,
   entityLabelAlt = '',
+  hass?: Types.Hass | null,
   aside?: TemplateResult,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
@@ -779,7 +813,7 @@ function renderEventTitle(
   const ownTitleColor = !isEmptyDay && Boolean(event._matchedConfig?.color);
   const titleInk = isEmptyDay || ownTitleColor ? entityColor : inlineCardValue(entityColor);
 
-  const labelIconColor = event._matchedConfig?.label_icon_color;
+  const labelIconColor = TemplateValues.colorOf(event._matchedConfig?.label_icon_color, hass);
   const labelType = event._matchedConfig?.label_type;
 
   const titleString = showEmptyDayCheckmark ? `✓ ${event.summary}` : event.summary;
@@ -1275,6 +1309,13 @@ export interface EventContentParts {
    */
   mergedLabels?: Types.ResolvedLabel[];
 
+  /**
+   * The names of the calendars whose label `show_labels: false` left out, for a screen reader
+   * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
+   * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
+   */
+  hiddenLabelNames?: string[];
+
   shouldShowTime: boolean;
 
   countdownStr: string | null;
@@ -1448,6 +1489,7 @@ export function renderEventContent(
     entityLabel,
     entityLabelAlt,
     mergedLabels,
+    hiddenLabelNames,
     nowLabel,
     languageMark = '',
   } = parts;
@@ -1631,8 +1673,10 @@ export function renderEventContent(
           mergedLabels,
           titleWords,
           entityLabelAlt,
+          hass,
           aside,
         ),
+      hiddenLabelNames,
       shouldShowTime,
       allDayBadgeEl,
       timeContent,
@@ -1654,7 +1698,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt)}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime
@@ -1730,6 +1774,8 @@ export function renderEventContent(
 interface TimeBesideTitlePieces {
   /** The title line, drawn with the given time row after the title. */
   title: (aside: TemplateResult) => TemplateResult;
+  /** The calendar names kept for assistive technology while `show_labels: false` hides the label. */
+  hiddenLabelNames?: string[];
   shouldShowTime: boolean;
   allDayBadgeEl: TemplateResult | typeof nothing;
   timeContent: TemplateResult | typeof nothing;
@@ -1778,7 +1824,7 @@ function renderTimeBesideTitle(pieces: TimeBesideTitlePieces): TemplateResult {
 
   return html`
     <div class="event-content time-beside-title">
-      ${pieces.title(timeRow)}
+      ${withHiddenLabelNames(pieces.hiddenLabelNames, pieces.title(timeRow))}
       <div class="time-location">
         ${pieces.progressRow} ${pieces.weatherRow}
         ${

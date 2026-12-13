@@ -218,6 +218,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await goPage(editor, 'todos');
     const fields = drawn(group(editor, 'heading.todos_text_spacing'));
     expect(fields).toEqual([
+      'card:todos.sidebar_width',
       'card:todos.sidebar_density',
       'card:todos.sidebar_list_name_font_size',
       'card:todos.sidebar_list_name_color',
@@ -233,6 +234,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
         .shadowRoot!.querySelector(`[data-setting="${id}"] .setting-value`)
         ?.textContent?.trim();
     expect(fields.map(folded)).toEqual([
+      'Automatic',
       'Default',
       'Depends on Density',
       "Each List's Color",
@@ -242,6 +244,10 @@ describe('the To-dos page on a card with a list and a calendar', () => {
       'Secondary Text',
       'Depends on Density',
     ]);
+    await changeField(editor, 'card:todos.sidebar_width', 180);
+    expect(lastConfig(editor)?.todos).toEqual({ sidebar_width: 180 });
+    await pressReset(editor, 'card:todos.sidebar_width');
+    expect(lastConfig(editor)).not.toHaveProperty('todos');
     await changeField(editor, 'card:todos.sidebar_density', 'compact');
     await changeField(editor, 'card:todos.sidebar_list_name_font_size', '1.1em');
     await changeField(editor, 'card:todos.sidebar_todo_color', 'var(--primary-color)');
@@ -266,6 +272,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await unfoldAll(editor);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
       'card:todos.view_in',
+      'card:todos.default_sort',
       'card:todos.show_notes',
     ]);
     expect(valueOf(editor, 'card:todos.view_in')).toBe('card');
@@ -279,6 +286,17 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     const editor = await mountEditor(todoOnly());
     await goPage(editor, 'todos');
     expect(editor.shadowRoot!.querySelector('[data-setting="card:todos.view_in"]')).toBeNull();
+  });
+
+  it('sets and resets the starting list order on a card of lists alone', async () => {
+    const editor = await mountEditor(todoOnly());
+    await goPage(editor, 'todos');
+    await unfoldAll(editor);
+    expect(valueOf(editor, 'card:todos.default_sort')).toBe('due_date');
+    await changeField(editor, 'card:todos.default_sort', 'alphabetical');
+    expect(lastConfig(editor)?.todos).toEqual({ default_sort: 'alphabetical' });
+    await pressReset(editor, 'card:todos.default_sort');
+    expect(lastConfig(editor)).not.toHaveProperty('todos');
   });
 });
 
@@ -354,6 +372,7 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_row_height: Row Height. Appears once the card has a calendar.',
     ]);
     expect(drawn(group(editor, 'heading.todos_text_spacing'))).toEqual([
+      'card:todos.sidebar_width',
       'card:todos.sidebar_density',
       'card:todos.sidebar_list_name_font_size',
       'card:todos.sidebar_list_name_color',
@@ -361,6 +380,7 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_secondary_color',
     ]);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
+      'card:todos.default_sort',
       'card:todos.show_notes',
       '→ card:toolbar.todos',
     ]);
@@ -827,6 +847,14 @@ describe('what each surface offers to start on and to switch to', () => {
     expect(values(nodeOf(shown, 'actions:overlay.toolbar.view_switcher_layouts'))).toEqual(
       alone ? [] : expected,
     );
+  });
+
+  it('offers the starting list order as Due Date, Alphabetical, Custom Order', () => {
+    expect(values(nodeOf(todoOnly(), 'card:todos.default_sort'))).toEqual([
+      'due_date',
+      'alphabetical',
+      'custom',
+    ]);
   });
 
   it('names To-dos as the start in search where the card starts on it, and List without lists', () => {

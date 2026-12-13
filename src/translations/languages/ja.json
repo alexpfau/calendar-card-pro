@@ -32,5 +32,6 @@
   "undo": "元に戻す",
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",
+  "groupSources": "{names}から",
   "private": "非公開"
 }

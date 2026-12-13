@@ -16,6 +16,7 @@ import type { repeat } from 'lit/directives/repeat.js';
 import type { styleMap } from 'lit/directives/style-map.js';
 
 import type { CompactBudget } from './project';
+import type { SidebarResize } from './resize';
 import type { TodoStore } from './store';
 import type { TodoStrings } from './strings';
 import type { OverlayTodos, TodoSetup } from '../config/todo-config';
@@ -36,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 44;
+export const KIT_VERSION = 50;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -166,6 +167,10 @@ export interface TodoHost {
   config(): Config;
   /** The overlay's frame for its card: the opener's to-do state, which it takes whole. */
   frame(): OverlayTodos | undefined;
+  /** The color the card resolves, or undefined while a template has no usable result. */
+  templateColor?(value?: string): string | undefined;
+  /** Moves when rendered template values change, even without a new `hass`. */
+  templateVersion?(): number;
   language(): string;
   /** Whether the card writes times in 24 hours. */
   hour24(): boolean;
@@ -360,9 +365,11 @@ export interface TodoSurfaceHandle {
    * @param heading - The toolbar's heading row, the card's title, which the To-dos view draws
    * over its pane; the sidebar takes none
    */
-  render(heading?: TemplateResult): TemplateResult;
+  render(heading?: TemplateResult, separator?: TemplateResult): TemplateResult;
   /** After the card's every update: its measurements, observers and focus. */
   updated?(): void;
+  /** Forgets list-page sort overrides held by a mounted To-dos view. */
+  resetSorts?(): void;
   /** Releases its leases, observers, timers and listeners. */
   dispose(): void;
 }
@@ -390,6 +397,8 @@ export interface TodoChrome {
    * which lights Reset (spec §6.3). An author's Today that no list can offer draws Lists either way.
    */
   sidebarDiffers?: boolean;
+  /** Whether a list page's chosen sort differs from its starting order. */
+  sortDiffers?: boolean;
   /**
    * Every list on the card as its surfaces name and color it, the automatic palette included,
    * which the filter's list rows take (spec §9.4), and its label as it draws it: its members and
@@ -454,6 +463,8 @@ export interface TodoRuntime {
   strings(language: string): TodoStrings;
   /** The page's one store: every card's lists, their snapshots and the write coordinator. */
   readonly store: TodoStore;
+  /** The shared resize control for a card's dock and rail. */
+  sidebarResize?(host: TodoHost, change: SidebarResize['change']): SidebarResize;
   /** A surface for a host, from the landing that draws it; absent until then. */
   createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
   /** The counts the card's own controls show, from the landing that counts them. */

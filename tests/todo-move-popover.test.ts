@@ -133,7 +133,7 @@ describe('before Save', () => {
     expect([time()!.value, time()!.getAttribute('step')]).toEqual(['18:30', '300']);
     time()!.dispatchEvent(new Event('focus'));
     // The next to-do opened in the same popover ends this one's session; the field had no blur.
-    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-body`)!.click();
+    $(card, `[data-key="${CSS.escape(key(CHORES, 'w9'))}"] .todo-info`)!.click();
     await draw();
     (element as unknown as { showDialog(params: unknown): void }).showDialog(lastPopoverParams());
     await draw();

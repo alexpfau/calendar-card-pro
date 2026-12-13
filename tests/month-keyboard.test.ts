@@ -1334,15 +1334,23 @@ describe('a month read right to left', () => {
       "--calendar-card-banner-carry-after: '\\00A0\\25C2'",
     ]);
     // Every mark the banner draws reads them, its own left-to-right glyph the fallback.
+    const carryBefore = "content: var(--calendar-card-banner-carry-before, '\\25C2\\00A0')";
+    expect(declared('.grid-banner.continues-before .month-bar-start-label::before')).toEqual([
+      carryBefore,
+    ]);
+    expect(declared('.grid-banner.continues-before .month-bar-labeled-title::before')).toEqual([
+      'content: none',
+    ]);
     const marks = RULES.flatMap(({ declarations }) =>
       declarations.filter((declaration) => /^content: .*25(C2|B8)/.test(declaration)),
     );
     expect(marks).toEqual([
-      "content: var(--calendar-card-banner-carry-before, '\\25C2\\00A0')",
+      carryBefore,
       ...Array.from(
         { length: 5 },
         () => "content: var(--calendar-card-banner-carry-after, '\\00A0\\25B8')",
       ),
+      carryBefore,
     ]);
   });
 });

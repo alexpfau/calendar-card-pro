@@ -199,7 +199,7 @@ describe('a to-do’s notes', () => {
     expect(gate.querySelector('.todo-ring')!.getAttribute('aria-describedby')).toMatch(/-about$/);
   });
 
-  it('show on a list’s page, trimmed, and not on the board', async () => {
+  it('show on a list’s page, trimmed, and on the board in a line or two (backlog item 755)', async () => {
     const at = home();
     const card = await mount(at, `list:${CHORES}`);
     expect(text(row(card, CHORES, 'd1')!.querySelector('.todo-notes'))).toBe('Top shelf first');
@@ -208,7 +208,14 @@ describe('a to-do’s notes', () => {
     );
     await press(card, '.todo-rail [data-at="all"]');
     expect($$(card, '.todo-board-card [data-key]').length).toBeGreaterThan(0);
-    expect($(card, '.todo-notes')).toBeNull();
+    const notes = $$(card, '.todo-board-card .todo-notes');
+    expect(notes.length).toBeGreaterThan(0);
+    for (const each of notes) {
+      expect(each.classList.contains('todo-note-lines')).toBe(true);
+      const lines = each.querySelectorAll('.todo-note-line');
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.length).toBeLessThanOrEqual(2);
+    }
   });
 
   it('show nowhere under `show_notes: false`, nor in the sidebar', async () => {

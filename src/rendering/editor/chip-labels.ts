@@ -10,6 +10,7 @@
  * Time"). Time, Location and Description are their headings' words, so they cost no string.
  */
 export const CHIP_LABELS: Readonly<Record<string, string>> = {
+  'events:show_labels': 'chip.labels',
   'events:show_time': 'time',
   'events:show_end_time': 'chip.end_time',
   'events:show_location': 'location',

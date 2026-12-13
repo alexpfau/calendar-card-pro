@@ -553,6 +553,18 @@ describe('the sidebar', () => {
     expect(choices()).toEqual([]);
   });
 
+  it('uses the Hebrew signed number in the hidden count and its accessible name', async () => {
+    const at = home();
+    at.hass.language = 'he';
+    at.hass.locale = { language: 'he', time_format: '24' };
+    const card = await mount({ ...CARD, language: 'he' }, at);
+    await measure(card, { height: 400 });
+    const line = $(card, `[data-block-key="list:${SHOPPING}"] > .todo-sb-more`);
+    const count = new Intl.NumberFormat('he', { signDisplay: 'always' }).format(3);
+    expect(text(line)).toBe(`עוד ${count}`);
+    expect(line?.getAttribute('aria-label')).toBe(`Shopping: עוד ${count}`);
+  });
+
   it('shares Today mode’s room out to Overdue and Coming Up once Today is whole (559, 595)', async () => {
     // Five overdue to-dos, two today, two coming up: 600 px less three 45 px headers leaves seven
     // two-line rows of 60 px. Today keeps its two, Coming Up its two, Overdue takes the three left,
@@ -1309,6 +1321,40 @@ describe('the sidebar', () => {
     expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();
   });
 
+  it('marks a list header so the narrow rules can tell a name with counts from one without', async () => {
+    // The narrow stylesheet keeps a name clear of the + only where no counts follow it, by
+    // :not(:has(~ .todo-counts)); an unreachable view puts a hidden span after the name, which is
+    // why :last-child would have missed it. Pin the markup that selector reads.
+    const card = await mount(
+      { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
+      home(),
+      1200,
+      { chores: [] },
+    );
+    await measure(card);
+    const heading = $(card, `[data-block-key="list:${CHORES}"] .todo-sb-heading`)!;
+    const name = heading.querySelector('.todo-route')!;
+    expect(name.classList.contains('todo-sb-plain')).toBe(true);
+    expect(heading.querySelector('.todo-counts')).toBeNull();
+    expect(name.nextElementSibling).not.toBeNull();
+    const followers = (el: Element) => {
+      const out: Element[] = [];
+      for (let n = el.nextElementSibling; n; n = n.nextElementSibling) out.push(n);
+      return out;
+    };
+    expect(followers(name).some((n) => n.classList.contains('todo-counts'))).toBe(false);
+    expect($(card, `[data-block-key="list:${CHORES}"] .todo-add-to`)).not.toBeNull();
+
+    // With open tasks the counts follow the name, so the rule must not match it.
+    const busy = await mount(
+      { ...CARD, toolbar: { show: true, view_switcher_layouts: ['month', 'list'] } },
+      home(),
+    );
+    await measure(busy);
+    const busyName = $(busy, `[data-block-key="list:${CHORES}"] .todo-sb-heading .todo-route`)!;
+    expect(followers(busyName).some((n) => n.classList.contains('todo-counts'))).toBe(true);
+  });
+
   it('says every list is hidden, and Show Lists brings them back, calendars staying hidden', async () => {
     const card = await mount({ ...CARD, entities: [ANNA, 'calendar.ben'] }, home());
     await measure(card);
@@ -1597,6 +1643,20 @@ describe('◧ and the sidebar’s life', () => {
     // Another card starts unmeasured: what one measured is its own.
     const other = await mount(CARD, home());
     expect($(other, '.todo-sb.unmeasured')).not.toBeNull();
+  });
+
+  it('marks the Overdue heading’s route alone, which washes in the overdue color (backlog item 756)', async () => {
+    const card = await mount({ ...CARD, view: 'list', days_to_show: 7 }, home());
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    const routes = $$(card, '.todo-sb-head button.todo-route');
+    expect(routes.length).toBeGreaterThan(1);
+    expect(
+      routes
+        .filter((route) => route.classList.contains('todo-route-overdue'))
+        .map((route) =>
+          route.querySelector('.todo-list-name')!.classList.contains('todo-sb-section-overdue'),
+        ),
+    ).toEqual([true]);
   });
 
   it('takes its own first reading over the one it was made with, though keyboard focus holds it', async () => {
@@ -2274,7 +2334,9 @@ describe('the sidebar’s slots and geometry', () => {
       ),
     ).toBe(true);
     // The fold starts at its pane's edge: its pill sits 4 px in, so the ring outside it shows.
-    const fold = rules.filter((rule) => rule.selector === '.todo-fold::before');
+    const fold = rules.filter(
+      (rule) => rule.selector === '.todo-fold::before' && /inset-inline/.test(rule.body),
+    );
     expect(fold[fold.length - 1]?.body).toMatch(/inset-inline:\s*4px/);
     // Forced colors keep a pressed state, which the fills lose there.
     expect(
@@ -2360,6 +2422,10 @@ describe('the sidebar’s slots and geometry', () => {
     expect(chevron.previousElementSibling?.classList.contains('todo-list-name')).toBe(true);
     expect(chevron.classList.contains('todo-list-heading')).toBe(true);
     expect(route.getAttribute('style')).toContain('--calendar-card-todo-ring:');
+    // Its "+" passes the same ring on, so its pointer and press wash in the list's color (754).
+    const add = $(card, `${head} .todo-add-to`)!;
+    expect(add.getAttribute('style')).toContain('--calendar-card-todo-ring:');
+    expect(add.getAttribute('style')).toBe(route.getAttribute('style'));
     const declared = (element: Element, property: string) =>
       styleRules()
         .filter((rule) => element.matches(rule.selector))
@@ -2698,7 +2764,15 @@ describe('a to-do’s row in the sidebar and the To-dos view', () => {
     const card = await mount(CARD, home());
     const { sidebar, view } = await rowsIn(card);
     const rules = rulesIn();
-    const reading = (selector: string) => rules.filter((rule) => rule.selector === selector);
+    // The paint only: how fast a wash fades and what forced colors draw in its place are the
+    // hover system's (backlog item 732).
+    const reading = (selector: string) =>
+      rules.filter(
+        (rule) =>
+          rule.selector === selector &&
+          !rule.media.includes('forced-colors') &&
+          !/^(\s*transition[\w-]*:[^;]*;)+\s*$/.test(rule.body),
+      );
     const has = '@supports selector(:has(*))';
     const fill = (rule: { body: string }) => rule.body.replace(/\s+/g, ' ').trim();
     const at = (selector: string) =>
@@ -2807,8 +2881,9 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     ]) {
       expect(of(words), words).toContain('align-self: baseline');
     }
-    // A row: the cell and the text on one baseline, the text filling the row.
-    expect(of('.todo-row')).toEqual([
+    // A row: the cell and the text on one baseline, the text filling the row. Its washes' color
+    // and their motion are pinned with the hover system's (backlog item 732).
+    expect(of('.todo-row').filter((decl) => !/^(--|transition)/.test(decl))).toEqual([
       'position: relative',
       'display: grid',
       'grid-template-columns: auto minmax(0, 1fr)',
@@ -2819,7 +2894,10 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
       'border-radius: 10px',
     ]);
     // The text in its own column, even where a narrow row hides the check cell.
-    expect(of('.todo-row > .todo-body')).toEqual(['grid-column: 2', 'min-block-size: 100%']);
+    expect(of('.todo-row > .todo-body').filter((decl) => !decl.startsWith('transition'))).toEqual([
+      'grid-column: 2',
+      'min-block-size: 100%',
+    ]);
     // The dot lies over the ring, so the ring holds nothing to take a baseline from.
     expect(of('.todo-ring::before').slice(0, 4)).toEqual([
       "content: ''",

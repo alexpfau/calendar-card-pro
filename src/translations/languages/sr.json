@@ -32,5 +32,6 @@
   "undo": "Опозови",
   "showAll": "Прикажи све",
   "hideAll": "Сакриј све",
+  "groupSources": "Из календара: {names}",
   "private": "Приватно"
 }

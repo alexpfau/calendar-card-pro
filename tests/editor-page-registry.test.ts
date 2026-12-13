@@ -371,6 +371,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Visible Event Parts',
     '',
     [
+      'events:show_labels P',
       'events:show_time P',
       'events:show_end_time P',
       'events:show_location P',
@@ -629,12 +630,18 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
-  ['To-dos', 'To-dos View', '', ['card:todos.view_in A', 'card:todos.show_notes A']],
+  [
+    'To-dos',
+    'To-dos View',
+    '',
+    ['card:todos.view_in A', 'card:todos.default_sort A', 'card:todos.show_notes A'],
+  ],
   [
     'To-dos',
     'Text & Spacing',
     '',
     [
+      'card:todos.sidebar_width A',
       'card:todos.sidebar_density A',
       'card:todos.sidebar_list_name_font_size A',
       'card:todos.sidebar_list_name_color A',
@@ -703,6 +710,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:name E',
       'calendar:show_in_legend A',
       'calendar:hidden_by_default A',
+      'calendar:group A',
       'calendar:lane A SLCG',
       'calendar:label_type E',
       'calendar:label_icon_source W',
@@ -736,6 +744,12 @@ const APPROVED_MAP: ReadonlyArray<
     'Text Replacement',
     'replace',
     ['calendar:replace_field F', 'calendar:replace_pattern F', 'calendar:replace_with F'],
+  ],
+  [
+    'Calendar Entry',
+    'Ages & Anniversaries',
+    '',
+    ['calendar:year_pattern_mode E', 'calendar:year_pattern W', 'calendar:year_field A'],
   ],
   [
     'Calendar Entry',
@@ -814,8 +828,9 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(301);
-    expect(PLACED).toHaveLength(301);
+    // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
+    expect(BUILT.size).toBe(308);
+    expect(PLACED).toHaveLength(308);
   });
 
   it('has no field built but unplaced', () => {
@@ -1031,7 +1046,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(27);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

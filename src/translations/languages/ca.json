@@ -40,5 +40,6 @@
   "undo": "Desfés",
   "showAll": "Mostra-ho tot",
   "hideAll": "Amaga-ho tot",
+  "groupSources": "Calendaris: {names}",
   "private": "Privat"
 }

@@ -146,11 +146,10 @@ export const DEFAULT_CONFIG: Types.Config = {
   show_time_left: false,
   show_progress_bar: false,
   show_now_indicator: true,
-  // The card's color for "now": a running event's time in list and column view, and the
-  // grid's now line, so the two always agree; a view block's own now_color sets it for that
-  // view alone. Emerald, to sit with the card's own colors rather than with the theme's error
-  // red. It is a quiet line on a white card, about 1.9:1, and a bright one on a dark card;
-  // `var(--error-color)` brings the red back for anyone who wants the line to stand out.
+  // The card's color for "now": a running event's time in list and column view. Emerald, to sit
+  // with the card's own colors rather than with the theme's error red; a view block's own
+  // now_color sets it for that view alone. Grid's now indicator is red unless a now_color is set,
+  // here or in its block (`resolveGridNowColor`), since its pill writes the time in white.
   now_color: '#34d399',
   progress_bar_color: 'var(--secondary-text-color)',
   // Three quarters of the time text: every bar carries the time font size, so `em` follows
@@ -164,6 +163,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   event_color: 'var(--primary-text-color)',
   empty_day_color: 'var(--primary-text-color)',
   show_time: true,
+  show_labels: true,
   time_position: 'below',
   show_single_allday_time: true,
   show_multiday_allday_time: true,
@@ -1732,6 +1732,12 @@ export function normalizeEntities(
           // Trimmed, and blank or not a string is no lane: the entry draws into its calendar's.
           lane:
             typeof item.lane === 'string' && item.lane.trim() !== '' ? item.lane.trim() : undefined,
+          // Trimmed, and blank or not a string is no group; the key is read case-insensitively
+          // (`groupKey` in `config/groups.ts`), the spelling kept for display.
+          group:
+            typeof item.group === 'string' && item.group.trim() !== ''
+              ? item.group.trim()
+              : undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,
@@ -1775,6 +1781,8 @@ export function normalizeEntities(
           replace_field: item.replace_field,
           replace_pattern: item.replace_pattern,
           replace_with: item.replace_with,
+          year_field: item.year_field,
+          year_pattern: item.year_pattern,
           split_multiday_events: item.split_multiday_events,
           multiday_banners: item.multiday_banners,
           event_type: item.event_type,

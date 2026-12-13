@@ -518,10 +518,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
     headings: [
       {
         key: 'heading_details',
-        // The nine parts each event shows, in the order an event shows them (D08). Time left
+        // The ten parts each event shows, in the order an event shows them (D08). The calendar's
+        // label is drawn before the time, so it comes first. Time left
         // follows the countdown, whose place it takes while an event runs, and comes before the bar
         // that follows it there.
         fields: [
+          ['events:show_labels', PART],
           ['events:show_time', PART],
           ['events:show_end_time', PART],
           ['events:show_location', PART],
@@ -844,6 +846,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Then what the view draws of a to-do, its notes (backlog item 720), which most cards keep.
         fields: [
           ['card:todos.view_in', A],
+          ['card:todos.default_sort', A],
           ['card:todos.show_notes', A],
         ],
       },
@@ -855,6 +858,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // it styles as well as the sidebar.
         key: 'heading.todos_text_spacing',
         fields: [
+          ['card:todos.sidebar_width', A],
           ['card:todos.sidebar_density', A],
           ['card:todos.sidebar_list_name_font_size', A],
           ['card:todos.sidebar_list_name_color', A],
@@ -993,6 +997,8 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:show_in_legend', A],
       // Beside it: both say how the calendar filter treats this calendar.
       ['calendar:hidden_by_default', A],
+      // Beside both: it decides which row of the calendar filter the entry belongs to.
+      ['calendar:group', A],
       // Where the entry's events go while a layout draws lanes, before how they look.
       ['calendar:lane', A],
       ['calendar:label_type', E],
@@ -1038,6 +1044,14 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:replace_field', member('replace')],
       ['calendar:replace_pattern', member('replace')],
       ['calendar:replace_with', member('replace')],
+    ],
+  },
+  {
+    key: 'heading_age',
+    fields: [
+      ['calendar:year_pattern_mode', E],
+      ['calendar:year_pattern', withMode('calendar:year_pattern_mode')],
+      ['calendar:year_field', A],
     ],
   },
   {

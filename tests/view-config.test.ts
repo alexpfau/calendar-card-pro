@@ -143,6 +143,29 @@ describe('resolveViewOption — inheritance', () => {
   });
 });
 
+describe('resolveViewOption — show_labels', () => {
+  it('defaults to on in every layout, Month included', () => {
+    const config = buildConfig({});
+    for (const view of ['list', 'column', 'grid', 'month'] as const) {
+      expect(resolveViewOption(config, 'show_labels', view)).toBe(true);
+    }
+  });
+
+  it('is switched off in one layout without touching the others', () => {
+    const config = buildConfig({ month: { show_labels: false } });
+    expect(resolveViewOption(config, 'show_labels', 'month')).toBe(false);
+    expect(resolveViewOption(config, 'show_labels', 'list')).toBe(true);
+    expect(resolveViewOption(config, 'show_labels', 'column')).toBe(true);
+    expect(resolveViewOption(config, 'show_labels', 'grid')).toBe(true);
+  });
+
+  it('can be switched off card-wide and back on in one layout', () => {
+    const config = buildConfig({ show_labels: false, column: { show_labels: true } });
+    expect(resolveViewOption(config, 'show_labels', 'list')).toBe(false);
+    expect(resolveViewOption(config, 'show_labels', 'column')).toBe(true);
+  });
+});
+
 describe('resolveViewOption — falsy values are values', () => {
   // Each of these is falsy, so any `||`, `??`-on-falsy or truthiness check would
   // discard it and inherit the top-level value instead.
@@ -1015,6 +1038,104 @@ describe('column view config surface', () => {
     }
   });
 
+  // Pinned by value so a key leaving the table, or joining it unannounced, fails here: a loop
+  // over the table's own keys cannot see an entry go.
+  it('pins the whole override table by value', () => {
+    expect([...COLUMN_OVERRIDE_KEYS].sort()).toEqual([
+      'additional_card_spacing',
+      'allday_badge',
+      'allday_badge_color',
+      'allday_badge_style',
+      'card_height',
+      'card_max_height',
+      'countdown_exact_days',
+      'countdown_max_days',
+      'day_font_size',
+      'day_line',
+      'day_separator_color',
+      'day_separator_width',
+      'day_spacing',
+      'days_to_show',
+      'description_color',
+      'description_font_size',
+      'description_icon_size',
+      'description_max_lines',
+      'duplicate_accent_color',
+      'empty_day_color',
+      'empty_day_text',
+      'event_background_opacity',
+      'event_color',
+      'event_font_size',
+      'event_gap',
+      'event_icon_vertical_alignment',
+      'event_spacing',
+      'filter_duplicates',
+      'height',
+      'lane_separator_color',
+      'lane_separator_width',
+      'lanes',
+      'location_color',
+      'location_font_size',
+      'location_icon_size',
+      'location_max_lines',
+      'max_height',
+      'month_font_size',
+      'month_separator_color',
+      'month_separator_width',
+      'now_color',
+      'past_date_font_weight',
+      'past_date_opacity',
+      'past_date_scale',
+      'past_event_opacity',
+      'progress_bar_color',
+      'progress_bar_height',
+      'progress_bar_width',
+      'remove_location_country',
+      'scroll_long_titles',
+      'show_countdown',
+      'show_countdown_allday',
+      'show_current_week_number',
+      'show_description',
+      'show_description_allday',
+      'show_duration',
+      'show_empty_days',
+      'show_empty_today',
+      'show_end_time',
+      'show_labels',
+      'show_location',
+      'show_location_allday',
+      'show_month',
+      'show_multiday_allday_time',
+      'show_now_indicator',
+      'show_past_events',
+      'show_progress_bar',
+      'show_single_allday_time',
+      'show_time',
+      'show_time_left',
+      'show_week_numbers',
+      'split_multiday_events',
+      'time_color',
+      'time_font_size',
+      'time_icon_size',
+      'time_max_lines',
+      'time_position',
+      'time_two_digit_hours',
+      'title_max_lines',
+      'today_date_font_weight',
+      'today_date_scale',
+      'today_indicator',
+      'today_indicator_color',
+      'today_indicator_size',
+      'vertical_line_width',
+      'week_number_background_color',
+      'week_number_color',
+      'week_number_font_size',
+      'week_separator_color',
+      'week_separator_width',
+      'weekday_font_size',
+    ]);
+  });
+
   /**
    * The same exclusion one table over, and for a reason the fetch-time note does not cover.
    *
@@ -1776,11 +1897,11 @@ describe('resolveColumnFit — grid reduction', () => {
     config.column = { min_day_width: 300, min_days_to_show: 5, min_days_fallback: 'cramp' };
 
     // 3 x 100 + 32 of card padding + 3 gutters (two between days, one before the axis)
-    // + a 48px max-content axis. The gutter is grid's own 1px, not the card-level 10px:
-    // the threshold has to reserve the space the grid renderer actually draws, or it
-    // sheds a column the card had room for.
+    // + a 66px max-content axis, the width the now pill holds it at. The gutter is grid's
+    // own 1px, not the card-level 10px: the threshold has to reserve the space the grid
+    // renderer actually draws, or it sheds a column the card had room for.
     expect(resolveMinDaysToShow(config, 'grid')).toBe(1);
-    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(383);
+    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(401);
     expect(resolveColumnFit('grid', config, 426, null)).toEqual({ view: 'grid', columns: 3 });
   });
 
@@ -1841,14 +1962,14 @@ describe('resolveColumnFit — grid reduction', () => {
     const cardLevel = build();
     cardLevel.day_spacing = '40px';
 
-    expect(computeColumnThresholdPxFor(cardLevel, 3, 'grid')).toBe(383);
-    expect(computeColumnThresholdPxFor(build({ day_spacing: '40px' }), 3, 'grid')).toBe(500);
+    expect(computeColumnThresholdPxFor(cardLevel, 3, 'grid')).toBe(401);
+    expect(computeColumnThresholdPxFor(build({ day_spacing: '40px' }), 3, 'grid')).toBe(518);
   });
 
   it('lets grid override its own minimum day width', () => {
     const config = build({ min_day_width: 120 });
 
-    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(443);
+    expect(computeColumnThresholdPxFor(config, 3, 'grid')).toBe(461);
   });
 
   it('reserves a fixed time axis and every gap before accepting day tracks', () => {
@@ -1886,15 +2007,23 @@ describe('resolveColumnFit — grid reduction', () => {
   // fit and whether the grid falls back to another view at all, would carry on reserving
   // the hour-label width. The card renders plausibly and fits one column too many.
   it('reserves a wider axis once the cadence puts minutes on every label', () => {
-    const hourly = computeColumnThresholdPxFor(build({ axis_label_minutes: 60 }), 3, 'grid');
+    // The labels alone, without the now pill, which is wider than an hourly label.
+    const labels = (axis_label_minutes: 30 | 60) =>
+      computeColumnThresholdPxFor(build({ axis_label_minutes, show_now_line: false }), 3, 'grid');
+    const hourly = labels(60);
 
     expect(hourly).toBe(383);
     // 72 rather than 48: measured at 63.14px painted in 12-hour format, and the
     // reservation cannot read the clock convention because it runs before a `hass` is in
     // hand.
-    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 30 }), 3, 'grid')).toBe(
-      hourly + 24,
-    );
+    expect(labels(30)).toBe(hourly + 24);
+  });
+
+  it('reserves room for the now pill, and the wider minute labels where they are wider', () => {
+    // The pill sizes the axis whether or not today is shown, so the reservation holds it
+    // too: 66 against the hourly labels' 48. Minute labels need 72, more than the pill.
+    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 60 }), 3, 'grid')).toBe(401);
+    expect(computeColumnThresholdPxFor(build({ axis_label_minutes: 30 }), 3, 'grid')).toBe(407);
   });
 
   it('reserves the hour-label width at every cadence that stays on the hour', () => {
@@ -1903,7 +2032,11 @@ describe('resolveColumnFit — grid reduction', () => {
     // is the direction that overflows. Same figure, deliberately.
     for (const cadence of [60, 120, 180] as const) {
       expect(
-        computeColumnThresholdPxFor(build({ axis_label_minutes: cadence }), 3, 'grid'),
+        computeColumnThresholdPxFor(
+          build({ axis_label_minutes: cadence, show_now_line: false }),
+          3,
+          'grid',
+        ),
         `cadence ${cadence}`,
       ).toBe(383);
     }
@@ -1939,8 +2072,8 @@ describe('resolveColumnFit — grid reduction', () => {
   it('falls back to list below one grid day by default', () => {
     const config = build();
 
-    expect(resolveColumnFit('grid', config, 196, null)).toEqual({ view: 'list', columns: 0 });
-    expect(resolveColumnFit('grid', config, 197, null)).toEqual({ view: 'grid', columns: 1 });
+    expect(resolveColumnFit('grid', config, 214, null)).toEqual({ view: 'list', columns: 0 });
+    expect(resolveColumnFit('grid', config, 215, null)).toEqual({ view: 'grid', columns: 1 });
   });
 
   it('holds a one-day grid when asked to cramp', () => {

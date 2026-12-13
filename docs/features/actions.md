@@ -108,7 +108,7 @@ all-day event on that day. A timed one lasts an hour. That is only a starting po
 lets you change the start, the end and All day before you add it.
 
 The calendar is the one [the add button](#add-event-button) would preselect: the first in
-`entities` that accepts new events and that the calendar filter shows. With
+`entities` that accepts new events and that the calendar filter shows through an entry its visibility conditions leave visible. With
 [calendar lanes](/features/lanes#adding-moving-events) on, a tap in a lane preselects that
 lane's calendar instead.
 
@@ -671,7 +671,9 @@ Because these are forwarded, the parameters are Home Assistant's own — see the
 ::: details Ripple, Wash & Haptics
 
 - A tap or hold on the card shows Home Assistant's own ripple, in the card's `accent_color`, or your theme's primary color where that is `home-assistant`.
-- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens. The wash is the same accent, unless events have a background tint under `event_background_opacity`; there it is a faint layer of the event's text color, which lightens or deepens the tint without changing its hue.
+- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens.
+- Everything washes under the pointer and a press in its own color: an event in its calendar's, a to-do in its list's, and a day, a "+N more" or a toolbar control in the card's accent. A narrow month's day draws a faint gray tile in the shape of today's tile instead, at once. The color is mixed a little toward the theme's text color, so a very light or very dark calendar still shows, and is a step stronger on an event with a background tint under `event_background_opacity` and on a dark theme. A press on a wide Month's day, a Grid hour or a lane's part of a day washes under the to-dos on it, so it stays as faint as it always was, and their circles still stand out.
+- A wash comes and goes in 15 ms, the time Home Assistant's own hover takes, so it stays on whatever is under the pointer however fast it moves, and at once where the device asks for reduced motion. In forced colors, such as Windows' high contrast, where no wash is drawn, the pointer draws a dashed outline and a press a double one.
 - Haptic feedback comes from Home Assistant, which adds it for some of the actions it runs, such as `toggle` and `perform-action`, on devices that support it; `expand`, `refresh`, `reset`, `back` and `details` have none.
 
 :::

@@ -25,6 +25,7 @@
  */
 
 import * as EventDetails from './event-details';
+import * as Groups from '../config/groups';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
 import type { TodoSearch } from '../todos/kit';
@@ -63,6 +64,8 @@ export interface SearchHost {
   held: ReadonlyArray<Types.CalendarEventData>;
   /** Home Assistant's word for today, or undefined where it has none. */
   today: string | undefined;
+  /** Changes when the results used to paint a calendar color change. */
+  templateVersion?: number;
   /**
    * An event's calendar color as the card draws it, for use outside the card: a merged row's
    * accent where the card sets one.
@@ -192,6 +195,11 @@ export class SearchSession implements SearchSource {
    * without the entries it now hides and with those it now shows, the term kept.
    */
   visibilityChanged(): void {
+    this._panel?.changed();
+  }
+
+  /** Read an open panel's rows again after a template updates their colors. */
+  colorsChanged(): void {
     this._panel?.changed();
   }
 
@@ -391,6 +399,7 @@ export class SearchSession implements SearchSource {
       host.visibility,
       host.today,
       host.hass?.locale,
+      host.templateVersion,
       today,
       // The months and days the rows are dated with come from `Intl`, which can learn the card's
       // language while the page is open (`intl-locale-data.ts`).
@@ -407,7 +416,8 @@ export class SearchSession implements SearchSource {
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
     ].filter(
       (event) =>
-        !host.hidden.has(event._entityId ?? '') && !Visibility.entryHidden(event, host.visibility),
+        !host.hidden.has(Groups.filterUnit(event._matchedConfig) || (event._entityId ?? '')) &&
+        !Visibility.entryHidden(event, host.visibility),
     );
 
     let rows: Search.SearchRow[] = [];

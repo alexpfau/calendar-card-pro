@@ -17,6 +17,7 @@ import {
   type TodoRuntime,
 } from './kit';
 import { type RowModel, railCounts } from './model';
+import { createSidebarResize } from './resize';
 import { searchTodos, stillThere } from './search';
 import { Session } from './session';
 import { type SidebarSurface, createSidebar } from './sidebar';
@@ -194,6 +195,7 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     strings: todoStrings,
     store,
+    sidebarResize: (host, change) => createSidebarResize(kit, host, change),
     createSurface(host, form) {
       if (form === 'sidebar') {
         const sidebar = createSidebar(sessionOf(host), (destination, anchor) =>
@@ -218,8 +220,9 @@ export function install(kit: TodoKit): TodoRuntime {
       const pick = searchPicks.get(host);
       if (pick?.surface === 'view') view.reveal(pick.row);
       return {
-        render: (heading) => view.render(heading),
+        render: (heading, separator) => view.render(heading, separator),
         updated: () => view.updated?.(),
+        resetSorts: () => view.resetSorts?.(),
         dispose: () => {
           view.dispose();
           if (views.get(host) === view) views.delete(host);
@@ -259,6 +262,7 @@ export function install(kit: TodoKit): TodoRuntime {
         })),
         ...(view && {
           rail: { fits: view.railFits(), open: view.railOpen(), toggle: () => view.toggleRail() },
+          sortDiffers: view.sortDiffers(),
         }),
       };
     },
@@ -422,6 +426,7 @@ export function install(kit: TodoKit): TodoRuntime {
         destination: view?.destination() ?? stored.destination,
         sidebarMode: sidebars.get(host)?.mode() ?? stored.sidebarMode,
         addMode: stored.add,
+        listSorts: view?.sortChoices() ?? stored.listSorts,
         lists: session.everyList(),
         todos: session.todos(),
       };

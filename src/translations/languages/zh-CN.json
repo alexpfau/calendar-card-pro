@@ -45,5 +45,6 @@
   "undo": "撤销",
   "showAll": "全部显示",
   "hideAll": "全部隐藏",
+  "groupSources": "来自 {names}",
   "private": "私人"
 }

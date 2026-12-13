@@ -93,6 +93,12 @@ interface BaseSchema {
    * both descriptions without putting a collapsible around the fields to earn the prefix.
    */
   titleKey?: string;
+  /**
+   * The group a calendar entry belongs to, stamped on the two settings the group shares (Show in
+   * Calendar Filter and Hidden by Default) so that their helpers say they apply to the group.
+   * Read by the editor's helper lookup alone; `ha-form` ignores it.
+   */
+  groupName?: string;
 }
 
 /**

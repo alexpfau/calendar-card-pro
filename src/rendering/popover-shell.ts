@@ -566,6 +566,9 @@ export const shellStyles = css`
     color-scheme: light;
   }
   .dark {
+    /* A to-do's checkbox disc in a dark popover takes the shares it takes on a dark card. */
+    --calendar-card-disc-hover-share: 24%;
+    --calendar-card-disc-pressed-share: 34%;
     --pop-bg: rgba(44, 44, 46, 0.78);
     --pop-edge: rgba(255, 255, 255, 0.14);
     --pop-outline: rgba(255, 255, 255, 0.2);
