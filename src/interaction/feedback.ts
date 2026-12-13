@@ -4,6 +4,7 @@
 
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
+import { cardAccentColor } from '../rendering/styles';
 import { PINNED_HEAD_HEIGHT_PROPERTY } from '../utils/head-pin';
 import * as Logger from '../utils/logger';
 
@@ -28,7 +29,8 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
   holdIndicator.style.position = 'fixed';
   holdIndicator.style.pointerEvents = 'none';
   holdIndicator.style.borderRadius = '50%';
-  holdIndicator.style.backgroundColor = config.accent_color;
+  // The card's accent as a color: `home-assistant` names none, and drew no circle at all.
+  holdIndicator.style.backgroundColor = cardAccentColor(config);
   holdIndicator.style.opacity = `${Constants.UI.HOLD_INDICATOR_OPACITY}`;
   const still = config.press_animation === false;
   if (still) holdIndicator.dataset.still = '';
@@ -49,6 +51,7 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
   holdIndicator.style.height = `${size}px`;
 
   document.body.appendChild(holdIndicator);
+  showOnTop(holdIndicator);
 
   if (!still) {
     setTimeout(() => {
@@ -58,6 +61,33 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
 
   Logger.debug('Created hold indicator');
   return holdIndicator;
+}
+
+/**
+ * Lifts the hold circle above everything on the page, a modal dialog included: the card opened
+ * full size is one, and drawn on the page, under it, the circle of a hold there never showed. A
+ * popover shown now goes on top of the page's top layer. Its own box and inset, which a browser
+ * gives a popover, are taken back, so it sits where the press is as it would on the page. Where
+ * the browser has no popovers, as Safari before 17, it stays on the page.
+ *
+ * @param indicator - The hold circle, on the page
+ */
+function showOnTop(indicator: HTMLElement): void {
+  if (typeof indicator.showPopover !== 'function') return;
+  indicator.popover = 'manual';
+  Object.assign(indicator.style, {
+    right: 'auto',
+    bottom: 'auto',
+    margin: '0',
+    padding: '0',
+    border: '0',
+    overflow: 'visible',
+  });
+  try {
+    indicator.showPopover();
+  } catch {
+    // Left on the page, where it was drawn before popovers.
+  }
 }
 
 /**

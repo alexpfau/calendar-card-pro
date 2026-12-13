@@ -42,7 +42,7 @@ function gridTitleLineRung(configured: number, ladderMaximum: number): string {
  * @returns `accent_color`, or the shipped accent where that is the `home-assistant`
  *   sentinel or empty.
  */
-function cardAccentColor(config: Types.Config): string {
+export function cardAccentColor(config: Types.Config): string {
   return config.accent_color && !EntityColors.isEntityColorSentinel(config.accent_color)
     ? config.accent_color
     : String(Config.DEFAULT_CONFIG.accent_color);

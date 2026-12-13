@@ -129,6 +129,41 @@ describe('the hold indicator', () => {
     expect(document.body.contains(indicator)).toBe(false);
   });
 
+  it("draws in the card's shipped accent where accent_color is home-assistant", () => {
+    const indicator = createHoldIndicator(
+      pointer(),
+      buildConfig({ accent_color: 'home-assistant' }),
+    );
+    const shipped = createHoldIndicator(pointer(), buildConfig());
+    expect(indicator.style.backgroundColor).not.toBe('');
+    expect(indicator.style.backgroundColor).toBe(shipped.style.backgroundColor);
+  });
+
+  it('goes on top of the page, a modal included, where the browser has popovers', () => {
+    const showPopover = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      value: showPopover,
+      configurable: true,
+    });
+    try {
+      const indicator = createHoldIndicator(pointer(), buildConfig());
+      expect(showPopover).toHaveBeenCalledTimes(1);
+      expect(indicator.getAttribute('popover')).toBe('manual');
+      // The box and inset a popover is given are taken back, so it stays where the press is.
+      expect(indicator.style.margin).toBe('0px');
+      expect(indicator.style.left).toBe(`${pointer().clientX}px`);
+      expect(indicator.style.right).toBe('auto');
+    } finally {
+      delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+    }
+  });
+
+  it('stays on the page where the browser has no popovers', () => {
+    const indicator = createHoldIndicator(pointer(), buildConfig());
+    expect(indicator.hasAttribute('popover')).toBe(false);
+    expect(indicator.parentElement).toBe(document.body);
+  });
+
   it('appears at full size and goes at once with press_animation off', () => {
     const indicator = createHoldIndicator(pointer(), buildConfig({ press_animation: false }));
     expect(indicator.style.transform).toContain('scale(1)');
