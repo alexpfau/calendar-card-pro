@@ -55,7 +55,7 @@ let runtime: TodoRuntime | undefined;
 export function install(kit: TodoKit): TodoRuntime {
   if (runtime) return runtime;
   useIntlLocales(kit.intlLocales);
-  useCardTime(kit.formatTime);
+  useCardTime(kit.formatTime, kit.isolateClockReadings);
   useTodoLanguages({
     table: kit.todoLanguage,
     fingerprint: kit.keyFingerprint,

@@ -345,6 +345,7 @@ export class Session {
       hour24: host.hour24(),
       twoDigitHours: host.twoDigitHours(),
       now: Date.now(),
+      separator: this.t().separator,
     };
   }
 

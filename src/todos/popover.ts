@@ -29,7 +29,7 @@ import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedText, dueLong, fill, relativeDay, timePassedText } from './text';
+import { completedText, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
 import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -1185,13 +1185,17 @@ export function itemSession(
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}</span
                         >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
+                          >${laidOut(dueWords)}</span
+                        >
                       </button>`
                     : html`<div class="cell todo-due-summary">
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
                         >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
+                          >${laidOut(dueWords)}</span
+                        >
                       </div>`
             }
           </div>
@@ -1199,9 +1203,10 @@ export function itemSession(
         ${
           row.checkable && !gone && !settledMove
             ? html`<label class="cell todo-done-row">
-                <span>${doneWords}</span>
+                <span aria-hidden="true">${laidOut(doneWords)}</span>
                 <input
                   type="checkbox"
+                  aria-label=${doneWords}
                   class="todo-ring"
                   style="--calendar-card-todo-ring:${list.ring}"
                   .checked=${row.done}
@@ -1211,7 +1216,7 @@ export function itemSession(
               </label>`
             : row.done
               ? html`<div class="cell todo-done-row">
-                  <span>${doneWords}</span>
+                  <span>${laidOut(doneWords)}</span>
                   <span
                     class="todo-ring thin done"
                     style="--calendar-card-todo-ring:${list.ring}"

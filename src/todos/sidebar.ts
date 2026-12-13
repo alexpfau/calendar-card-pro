@@ -58,7 +58,7 @@ import {
   todayBlocks,
   todayCount,
 } from './sidebar-model';
-import { countText, fill, relativeDay, shortDue } from './text';
+import { countText, fill, laidOut, relativeDay, shortDue } from './text';
 import { WRITES_FROM, atLeast, parseVersion } from './version';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -1399,7 +1399,7 @@ export function createSidebar(
     const word = dueWord(row, withDate);
     if (!word) return '';
     return html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
-      >${word}</bdi
+      >${laidOut(word)}</bdi
     >`;
   };
 
@@ -1565,13 +1565,17 @@ export function createSidebar(
       ${repeat(
         dues,
         (word) => word,
-        (word) => html`<span class="todo-meta todo-sb-due" data-measure="due">${word}</span>`,
+        // Laid out as drawn (`listDue`), so each is measured as it is drawn.
+        (word) =>
+          html`<span class="todo-meta todo-sb-due" data-measure="due">${laidOut(word)}</span>`,
       )}
       ${repeat(
         duesLong,
         (word) => word,
         (word) =>
-          html`<span class="todo-meta todo-sb-due-long" data-measure="due-long">${word}</span>`,
+          html`<span class="todo-meta todo-sb-due-long" data-measure="due-long"
+            >${laidOut(word)}</span
+          >`,
       )}
     </div>`;
   };
