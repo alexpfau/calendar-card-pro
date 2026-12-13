@@ -647,7 +647,8 @@ view: todos
 - A to-do's [notes](#notes-under-the-title) show under its title, and on All in a line or two.
 - Press a to-do to [edit it where it is](#editing-in-place), and its **ⓘ** for its details.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
-  and **+N more** opens the list for the rest. Where the card has a height of its own, such as a
+  and **+N more** opens the list for the rest; [`all_min_rows`](#to-dos-per-list-in-all) sets
+  how many. Where the card has a height of its own, such as a
   `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
   it, and sit side by side wherever each keeps 240 px. While you work in the view nothing moves;
   the cards are laid out again 5 s after.
@@ -669,8 +670,9 @@ view: todos
 - **+** adds a to-do to the list you are on, or else to the first list the
   [filter](#hiding-lists-with-the-filter) shows that takes one, due today from Today and tomorrow
   from Scheduled. Its form opens on To-do, with
-  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. Without a toolbar it sits
-  beside the small switcher, while the To-dos view shows.
+  [Event | To-do](#adding-events-to-dos) where a calendar takes new events. It is the toolbar's:
+  without a toolbar there is no **+** at the top, and each list adds from the **+** on its card
+  under All, the field on its page and Today's **Add item**.
 - With a toolbar, the calendar filter is here too, as its button, and it
   [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
   `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
@@ -744,6 +746,34 @@ previous 7 days, the previous 30 days, each month and each year.
 - **Remove completed items** at the top of Completed opens one line per list, with how many it
   holds and its **Clear**. Clear removes every completed to-do of that list, whatever section each
   is in, after you confirm.
+
+### To-dos Per List in All
+
+`all_min_rows` sets how many to-dos each list's card shows under **All** before **+N more**, so
+the view can be a short "next tasks" tile beside other cards.
+
+```yaml
+type: custom:calendar-card-pro
+todo_lists:
+  - todo.chores
+  - todo.groceries
+view: todos
+todos:
+  all_min_rows: 3
+```
+
+| Option                 | Type   | Default | Description                                                                          |
+| ---------------------- | ------ | ------- | ------------------------------------------------------------------------------------ |
+| `todos → all_min_rows` | number | `5`     | The fewest to-dos each list's card shows under All, from 1 to 10, before **+N more** |
+
+- A list that holds just one more than that shows it too, rather than **+1 more**: with `3`, a
+  list of four shows all four.
+- It is a minimum. Where the card has a height of its own, such as a `card_height`, a Sections
+  dashboard's or the card opened full size, the lists' cards still grow to fill it. On a card whose
+  height is its content, each card shows exactly that many.
+- **+N more** opens the list's own page, with every to-do. Today, Scheduled, a list's page and the
+  sidebar are not affected; the sidebar has `sidebar_min_rows` of its own.
+- In the visual editor it is **To-dos Per List**, under **To-dos → To-dos View**.
 
 ### Sorting a List
 
@@ -1361,7 +1391,8 @@ todo_lists:
     name: Groceries
 ```
 
-Without a toolbar, **+** at the end of the title's line adds an item. With one, its magnifier
-[searches the lists](#searching-to-dos).
+Without a toolbar, each list adds from the **+** on its card and the field on its page, and the
+card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
+magnifier [searches the lists](#searching-to-dos).
 
 **→ [To-dos in the configuration reference](/reference/configuration#to-dos)** — every to-do option.

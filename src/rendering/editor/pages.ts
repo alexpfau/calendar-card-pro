@@ -848,6 +848,8 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Then what the view draws of a to-do, its notes (backlog item 720), which most cards keep.
         fields: [
           ['card:todos.view_in', A],
+          // How many to-dos each list shows under All (#1352), before how a list's own page sorts.
+          ['card:todos.all_min_rows', A],
           ['card:todos.default_sort', A],
           ['card:todos.show_notes', A],
         ],
