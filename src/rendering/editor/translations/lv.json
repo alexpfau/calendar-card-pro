@@ -796,7 +796,7 @@
   "entity.year_field.helper": "Kur meklē pielāgotais paraugs. Iebūvētā atzīme YEAR= vienmēr lasa aprakstu.",
   "entity.year_pattern.aliases": "dzimšanas diena, dzimšanas gads",
   "time_grid.min_day_width": "Minimālais dienas platums",
-  "time_grid.min_day_width.helper": "Ar noklusējuma vērtību 100px trīs dienas ietilpst 401px platā kartē.",
+  "time_grid.min_day_width.helper": "Ar noklusējuma vērtību 100px trīs dienas ietilpst 383px platā kartē.",
   "time_grid.min_days_to_show": "Vismaz",
   "time_grid.min_days_to_show.helper": "Mazākais blakus rādāmo dienu skaits; ja nav iestatīts – 1.",
   "time_grid.start_time": "Pirmā stunda",

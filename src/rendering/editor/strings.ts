@@ -1409,7 +1409,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Options stored in `time_grid:`, labeled under its prefix (`schemas/common.ts` ›
   // `blockScope`).
   'time_grid.min_day_width': 'Minimum Day Width',
-  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 401px.',
+  'time_grid.min_day_width.helper': 'The default, 100px, fits three days at 383px.',
   'time_grid.min_days_to_show': 'Down To',
   'time_grid.min_days_to_show.helper': 'The fewest days side by side; 1 while unset.',
   'time_grid.start_time': 'First Hour',

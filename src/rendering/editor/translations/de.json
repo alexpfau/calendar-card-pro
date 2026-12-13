@@ -798,7 +798,7 @@
   "entity.year_field.helper": "Wo das eigene Muster sucht. Die eingebaute Markierung YEAR= liest immer die Beschreibung.",
   "entity.year_pattern.aliases": "Geburtstag, Geburtsjahr",
   "time_grid.min_day_width": "Minimale Tagesbreite",
-  "time_grid.min_day_width.helper": "Mit dem Standard 100px passen bei 401px drei Tage hinein.",
+  "time_grid.min_day_width.helper": "Mit dem Standard 100px passen bei 383px drei Tage hinein.",
   "time_grid.min_days_to_show": "Mindestens",
   "time_grid.min_days_to_show.helper": "Wie viele Tage mindestens nebeneinander stehen; ohne Wert 1.",
   "time_grid.start_time": "Erste Stunde",

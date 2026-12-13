@@ -534,8 +534,9 @@
         #text "\n        "
         #comment "?lit$#$"
         <span class="grid-now-pill-sample">
-          #comment "?lit$#$"
-          #text "22:58"
+          <span>
+            #comment "?lit$#$"
+            #text "22:58"
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
@@ -653,10 +654,13 @@
       #comment ""
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-pill" aria-hidden="true">
+      <div class="grid-now-pill-anchor">
         #text "\n              "
-        #comment "?lit$#$"
-        #text "10:00"
+        <div class="grid-now-pill" aria-hidden="true">
+          #text "\n                "
+          #comment "?lit$#$"
+          #text "10:00"
+          #text "\n              "
         #text "\n            "
       #text "\n    "
     #text "\n  "
@@ -680,7 +684,7 @@
     <div class=" grid-day-body today " style="grid-column:2;grid-row:4;">
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-line" aria-hidden="true" style="top:20%;">
+      <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top:20%;">
       #text "\n      "
       <div class=" grid-day-plane grid-day-plane-now " style="--calendar-card-grid-now-y:20cqh;">
         #text "\n        "
@@ -930,7 +934,6 @@
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-dot" aria-hidden="true" style="top:20%;">
       #text "\n    "
     #text "\n  "
     #comment ""
@@ -2251,8 +2254,9 @@
         #text "\n        "
         #comment "?lit$#$"
         <span class="grid-now-pill-sample">
-          #comment "?lit$#$"
-          #text "22:58"
+          <span>
+            #comment "?lit$#$"
+            #text "22:58"
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
@@ -2370,10 +2374,13 @@
       #comment ""
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-pill" aria-hidden="true">
+      <div class="grid-now-pill-anchor">
         #text "\n              "
-        #comment "?lit$#$"
-        #text "10:00"
+        <div class="grid-now-pill" aria-hidden="true">
+          #text "\n                "
+          #comment "?lit$#$"
+          #text "10:00"
+          #text "\n              "
         #text "\n            "
       #text "\n    "
     #text "\n  "
@@ -2397,7 +2404,7 @@
     <div class=" grid-day-body today " style="grid-column: 2; grid-row: 4">
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-line" aria-hidden="true" style="top: 20%">
+      <div aria-hidden="true" class="grid-now-line grid-now-line-from-pill" style="top: 20%">
       #text "\n      "
       <div class=" grid-day-plane grid-day-plane-now " style="--calendar-card-grid-now-y: 20cqh">
         #text "\n        "
@@ -2647,7 +2654,6 @@
         #text "\n      "
       #text "\n      "
       #comment "?lit$#$"
-      <div class="grid-now-dot" aria-hidden="true" style="top: 20%">
       #text "\n    "
     #text "\n  "
     #comment ""

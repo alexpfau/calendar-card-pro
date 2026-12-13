@@ -16,7 +16,9 @@
  * (backlog item 736, issue #1275), adding four rows per workspace on this two-calendar card and
  * updating each workspace's count and hash; every prior row is unchanged.
  * Grid's now indicator (backlog item 798) rewords three helpers, Now Line, Now Color and Minimum Day
- * Width, which changes each workspace's hash and those rows' words; the counts are unchanged.
+ * Width, which changes each workspace's hash and those rows' words; the counts are unchanged. Its
+ * pill then gave the axis back its labels' width, and Minimum Day Width its words from before, so
+ * each workspace's hash moved again and that row reads as it did before the indicator.
  *
  * Every name is invented.
  */
