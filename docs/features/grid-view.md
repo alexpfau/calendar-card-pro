@@ -283,9 +283,9 @@ time_grid:
 
 :::
 
-## 🔴 The Now Line
+## 🟢 The Now Line
 
-A red pill on the hour axis shows the current time, and a line runs from it at that height:
+A green pill on the hour axis shows the current time, and a line runs from it at that height:
 faintly across every day, and solid across today, with a dot where today's column begins. Where
 today is the first day and the pill is drawn, its line starts at the pill, with no dot. So you see
 the time and how far through the day you are from across the room. `show_now_line` turns it on
@@ -294,7 +294,7 @@ and off; it is on by default.
 ```yaml
 time_grid:
   show_now_line: true
-  now_color: 'var(--error-color)' # Your theme's red instead of the card's
+  now_color: 'var(--error-color)' # Your theme's red instead of the card's green
 ```
 
 - The pill reads the time as the card writes it, `14:50`, or `2:50` with a 12-hour clock, where
@@ -315,9 +315,8 @@ time_grid:
 
 ### Coloring the Now Line
 
-The pill, both lines and the dot are red unless a `now_color` is set. Set in `time_grid:`, it
-colors grid view alone; set at the top level, it is also the color list and column view give an
-event under way, emerald by default, and grid view takes it too.
+The pill, both lines and the dot take `now_color`, the green list and column view give an event
+under way. Set at the top level, it colors every layout; set in `time_grid:`, grid view alone.
 
 ```yaml
 now_color: '#0b8043' # Grid view and the other layouts
@@ -325,13 +324,16 @@ time_grid:
   now_color: 'var(--error-color)' # Or grid view alone
 ```
 
-- The pill writes the time in white, so pick a color dark enough for white text. The red is
-  `#d93025`, which white reads on at 4.8:1. A light color such as a pale yellow leaves the
-  time hard to read; use a darker shade of it.
+- The color is drawn as list view draws "Now": mixed toward your theme's text color, a shade
+  darker on a light theme and lighter on a dark one, so the lines stand off the card in both.
+  The pill writes the time in your theme's background color, so it stays readable on a
+  transparent card too. The default emerald comes out `#007745` on a light theme and `#58ecb1` on
+  a dark one, and the time on it reads at 5.4:1 and 12.6:1.
 - Any CSS color works. Quote a hex value, as above: YAML reads an unquoted `#` as the start of a
   comment, and the color would be lost.
-- `now_color: '#34d399'` at the top level, the emerald itself, reads as no color set, and grid
-  view draws red. Set it in `time_grid:` to keep grid view emerald.
+- In a browser without `color-mix()`, before Safari 16.2, the color cannot be mixed: a
+  `now_color` other than the default emerald is drawn as written, so pick one the time reads on,
+  and the emerald in your theme's text color.
 
 ::: details High Contrast & Forced Colors
 

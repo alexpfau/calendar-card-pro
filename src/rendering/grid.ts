@@ -30,6 +30,7 @@ import * as PrivateLock from './private-lock';
 import * as TextScale from './text-scale';
 import { type TodoGridInput, todoLeavesOf } from './todo-seam';
 import { stopCardGesture } from './toolbar';
+import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
@@ -2263,7 +2264,18 @@ export function renderGridGroupedEvents(
         columnGap: gutter,
         '--calendar-card-grid-gap': gutter,
         ...(showNowLine
-          ? { '--calendar-card-grid-now-color': ViewConfig.resolveGridNowColor(config) }
+          ? {
+              '--calendar-card-grid-now-color': config.now_color,
+              // Where color-mix() is unknown the stylesheet cannot mix the ink, so it draws a
+              // color the card sets as written, and the shipped emerald, too pale to draw raw,
+              // in the theme's text color instead (.grid-container in the stylesheet). A blank
+              // YAML value arrives as null and counts as none.
+              ...(typeof config.now_color === 'string' &&
+              config.now_color.trim() !== '' &&
+              config.now_color.trim().toLowerCase() !== Config.DEFAULT_CONFIG.now_color
+                ? { '--calendar-card-grid-now-own': config.now_color }
+                : {}),
+            }
           : {}),
         // The time band's height is the one place a configured length becomes the scale.
         // It is handed to CSS as a calc() rather than multiplied here, so `4em` and

@@ -176,6 +176,7 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.event-interactive { --calendar-card-wash-pressed }',
       '.event-now { --calendar-card-now-ink }',
       '.grid-banner-title.own-color { --calendar-card-title-ink }',
+      '.grid-container { --calendar-card-grid-now-ink }',
       '.grid-event-raised > .grid-event-accessible::before { border }',
       '.lane-matrix { --calendar-card-lane-band }',
       '.lane-matrix { --calendar-card-lane-head-rule }',

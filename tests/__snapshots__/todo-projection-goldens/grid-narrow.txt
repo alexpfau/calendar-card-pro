@@ -4,7 +4,7 @@
 <div class="content-container">
   #comment "?lit$#$"
   #text "\n    "
-  <div class="grid-container" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-gap: 1px; --calendar-card-grid-now-color: #d93025; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
+  <div class="grid-container" style="grid-template-columns: max-content repeat(3, minmax(0, 1fr)); column-gap: 1px; --calendar-card-grid-gap: 1px; --calendar-card-grid-now-color: #34d399; --calendar-card-grid-body-height: calc(48px * 15); --calendar-card-column-header-gap: 8px; --calendar-card-grid-band-top-width: 1px; --calendar-card-grid-band-bottom-width: 2px; --calendar-card-grid-rule-width: 1px; --calendar-card-grid-rule-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-grid-slot-color: transparent; --calendar-card-grid-slot-pct: 6.666666666666667%; --calendar-card-grid-hour-pct: 6.666666666666667%; --calendar-card-grid-slot-offset: 0%; --calendar-card-grid-hour-offset: 0%; --calendar-card-grid-weekend: color-mix(in srgb, var(--primary-text-color) 4%, transparent);">
     #text "\n      "
     #comment "?lit$#$"
     #text "\n      "
