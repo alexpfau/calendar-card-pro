@@ -1707,7 +1707,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* ===== Today in sections (spec 7.4, backlog item 546) ===== */
 
-    /* One column; from a pane about 1,000 px wide, Overdue and Any Time share the first column and
+    /* One column; from a pane about 960 px wide, Overdue and Any Time share the first column and
        each period has one, the columns sharing the width. A browser without container queries
        keeps one column. */
     .todo-today {
@@ -1725,7 +1725,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-overdue, var(--todo-overdue-ink));
     }
 
-    @container todo-today (width >= 62.5rem) {
+    @container todo-today (width >= 60rem) {
       .todo-today-columns {
         display: grid;
         grid-auto-flow: column;
@@ -3024,6 +3024,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* The scroller fills what the mode control leaves; its gutter is kept, so a scrollbar coming
        never narrows the rows. */
+    .todo-sb-scroll-frame {
+      position: relative;
+      flex: 1 1 0;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
     .todo-sb-scroll {
       position: relative;
       flex: 1 1 0;
@@ -3031,6 +3039,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-gutter: stable;
+    }
+
+    .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
+      scroll-padding-block-end: 48px;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
     }
 
     .todo-sb.swipe-modes,
@@ -3466,6 +3480,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: var(--todo-sb-status);
       padding-inline: var(--todo-edge);
       color: var(--secondary-text-color);
+    }
+
+    /* The same theme color as the calendar's .fetch-error. */
+    .todo-load-error {
+      color: var(--error-color);
+      overflow-wrap: anywhere;
     }
 
     /*
@@ -5770,6 +5790,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-route > .todo-chevron.todo-list-heading,
       .todo-sb-head .todo-chevron.todo-sb-section-overdue {
         color: inherit;
+      }
+      .todo-sb-scroll-frame[data-more-below] > .todo-sb-scroll {
+        scroll-padding-block-end: 0;
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
+      .todo-sb-scroll-frame[data-more-below]::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        border-block-end: 2px dashed CanvasText;
+        pointer-events: none;
       }
       .todo-ring::before,
       .todo-line-ring.done::before,

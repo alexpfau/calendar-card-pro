@@ -1037,8 +1037,17 @@ export function createView(
    */
   const renderToday = (model: Model): TemplateResult => {
     const s = strings();
-    if (!offersDates(model)) return html`<p class="todo-empty">${s.noDueDates}</p>`;
-    if (!settled(model)) return spinner();
+    const failures = model.lists.filter((list) => list.status === 'failed');
+    const notices = failures.map(
+      (list) =>
+        html`<p class="todo-empty todo-load-error" role="status">
+          ${session.t().loadFailed} ${list.name}
+        </p>`,
+    );
+    if (!offersDates(model)) {
+      return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.noDueDates}</p>`;
+    }
+    if (!settled(model)) return failures.length ? html`${notices}${spinner()}` : spinner();
     const now = model.now;
     const sections = todaySections(model, kept);
     const clock = session.clock();
@@ -1082,7 +1091,7 @@ export function createView(
       !anyTimeAdd &&
       periods.every((period) => !period.rows.length && !period.add)
     ) {
-      return html`<p class="todo-empty">${s.nothingToday}</p>`;
+      return failures.length ? html`${notices}` : html`<p class="todo-empty">${s.nothingToday}</p>`;
     }
     // Under Overdue's heading a row says its day alone; in a period, an earlier time says Overdue.
     const overdueMeta = (row: RowModel) => overdueDayMeta(model, row);
@@ -1204,6 +1213,7 @@ export function createView(
     // Keyed by section, so a section coming or going leaves the others, their rows and the list
     // pictures those draw, where they are (backlog items 459, 547).
     return html`<div class="todo-today">
+      ${notices}
       <div class="todo-today-columns">
         ${repeat(
           columns,
@@ -2191,14 +2201,17 @@ export function createView(
         const ring = `--calendar-card-todo-ring:${list.color}`;
         // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
         // its overdue badge and its count (backlog items 559, 573).
-        const overdue = list.available ? list.overdueCount : 0;
-        const label = [
-          list.name,
-          list.available ? String(list.openCount) : s.unavailable,
-          overdue ? countText(s.overdueCount, language, overdue) : '',
-        ]
-          .filter(Boolean)
-          .join(', ');
+        const failed = list.status === 'failed';
+        const overdue = list.available && !failed ? list.overdueCount : 0;
+        const label = failed
+          ? `${session.t().loadFailed} ${list.name}`
+          : [
+              list.name,
+              list.available ? String(list.openCount) : s.unavailable,
+              overdue ? countText(s.overdueCount, language, overdue) : '',
+            ]
+              .filter(Boolean)
+              .join(', ');
         return html`<button
           type="button"
           class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
@@ -2212,12 +2225,16 @@ export function createView(
         >
           ${session.mark(list)}
           <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
-          <span class="todo-counts" aria-hidden="true"
-            >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
-              class="todo-count"
-              >${list.available ? list.openCount : s.unavailable}</span
-            ></span
-          >
+          ${
+            failed
+              ? nothing
+              : html`<span class="todo-counts" aria-hidden="true"
+                  >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                    class="todo-count"
+                    >${list.available ? list.openCount : s.unavailable}</span
+                  ></span
+                >`
+          }
         </button>`;
       })}`;
   };

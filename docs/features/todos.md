@@ -506,7 +506,8 @@ toolbar adds the sidebar button, so each viewer can change it, and their device 
   growing if the label needs more room. Only the label and its padding are tappable. Where a
   **+1 more** would hide only one to-do, the to-do shows instead wherever it fits.
 - The sidebar scrolls only where those minimums, and all of Today, don't fit. Overdue stays first,
-  so on a short card Today may then sit below it, a scroll away.
+  so on a short card Today may then sit below it, a scroll away. The sidebar's bottom edge fades
+  while more rows are below and clears when you reach the end.
 - **+N more** opens a panel beside the sidebar with every to-do the list or section holds, as a
   day's **+N more** opens its day: check one off there, or press it for its details. A to-do
   checked off there leaves the panel and the sidebar together once Home Assistant has saved it,
@@ -700,11 +701,13 @@ but Overdue ends with **Add item**, so a to-do lands in the part of the day you 
   It counts as overdue only from the start of the next local day, just like a date-only to-do.
   Under Overdue, a to-do shows its day alone, such as **Mon 23**, or its month and day from another
   month, such as **Nov 25**.
-- With about 1,000 px of room beside the rail at the default text size, Overdue and Any Time
+- With about 960 px (60rem) of room beside the rail at the default text size, Overdue and Any Time
   share the first column and each part of the day gets one. Narrower, the sections sit in one
   column. Any Time and every part of the day show on every width, empty or not, each with its
   **Add item**, wherever a list can add to it, so nothing comes or goes as the clock passes
   12:00 and 17:00.
+- If a list can't load, Today names it in both the sidebar and the To-dos view, even when other
+  lists still have to-dos to show. The rail leaves the failed list's count blank.
 - Morning starts a to-do at 9:00, Afternoon at 12:00 and Tonight at 17:00, and once that time has
   passed, at the next full hour, so a new to-do is never overdue as it lands. A screen reader hears
   the list and the time on **Add item** before it opens. Once a part of the day has no full hour

@@ -377,6 +377,44 @@ function rulesIn(): Array<{ media: string; selector: string; body: string }> {
 }
 
 describe('the sidebar', () => {
+  it.each([false, true])('names failed lists in Today with healthy rows: %s', async (hasRows) => {
+    const at = home({ refuse: { [SHOPPING]: 'home_assistant_error' } });
+    const card = await mount(
+      { ...CARD, todos: { sidebar: 'open', sidebar_mode: 'today' } },
+      at,
+      1200,
+      { chores: hasRows ? CHORE_ITEMS : [] },
+    );
+    const today = $(card, '[data-block-key="today"]')!;
+    expect(text(today.querySelector('.todo-load-error'))).toBe("Couldn't load: Shopping");
+    expect(today.textContent).not.toContain('Nothing due today');
+    expect(today.textContent?.includes('Bins out')).toBe(hasRows);
+  });
+
+  it('shows the bottom cue only while the sidebar has room to scroll down', async () => {
+    const card = await mount({ ...CARD, todos: { sidebar: 'open' } }, home());
+    const scroll = $(card, '.todo-sb-scroll')!;
+    const frame = scroll.parentElement!;
+    let height = 200;
+    Object.defineProperties(scroll, {
+      clientHeight: { get: () => height },
+      scrollHeight: { get: () => 300 },
+    });
+    const scrolled = () => scroll.dispatchEvent(new Event('scroll'));
+    expect(frame.hasAttribute('data-more-below')).toBe(false);
+    deliverWidth(scroll, 300, height);
+    expect(frame.hasAttribute('data-more-below')).toBe(true);
+    scroll.scrollTop = 99.5;
+    scrolled();
+    expect(frame.hasAttribute('data-more-below')).toBe(false);
+    scroll.scrollTop = 40;
+    scrolled();
+    expect(frame.hasAttribute('data-more-below')).toBe(true);
+    height = 300;
+    deliverWidth(scroll, 300, height);
+    expect(frame.hasAttribute('data-more-below')).toBe(false);
+  });
+
   it('draws a block per list in Lists mode, each list’s open to-dos in due order', async () => {
     const card = await mount(CARD, home());
     await measure(card, { height: 600 });

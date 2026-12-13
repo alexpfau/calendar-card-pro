@@ -60,8 +60,11 @@ const CHORE_ITEMS = [
 const SHOPPING_ITEMS = [pushed('m1', 'Milk'), pushed('e1', 'Eggs')];
 
 /** Home Assistant with two lists and one calendar, which records every event fetch. */
-function home(extra: NonNullable<Parameters<typeof fakeTodoHass>[0]>['lists'] = {}) {
-  const fake = fakeTodoHass({ lists: { ...LISTS, ...extra } });
+function home(
+  extra: NonNullable<Parameters<typeof fakeTodoHass>[0]>['lists'] = {},
+  refuse?: NonNullable<Parameters<typeof fakeTodoHass>[0]>['refuse'],
+) {
+  const fake = fakeTodoHass({ lists: { ...LISTS, ...extra }, refuse });
   const fetched: string[] = [];
   const hass = {
     ...fake.hass,
@@ -201,6 +204,31 @@ function following(element: Element): string[] {
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('the To-dos view', () => {
+  it('switches Today to columns at 60rem of pane width, not of card width', () => {
+    const rules = declarations(todoStyles(css).cssText).filter(
+      (rule) => rule.selectors.includes('.todo-today-columns') && rule.property === 'display',
+    );
+    expect(rules.map(({ at, value }) => [at, value])).toEqual([
+      [[], 'flex'],
+      [['@container todo-today (width >= 60rem)'], 'grid'],
+    ]);
+  });
+
+  it('shows a failed list above healthy Today sections and omits its rail count', async () => {
+    const card = await mount(
+      { view: 'todos', todo_lists: [CHORES, SHOPPING] },
+      home({}, { [SHOPPING]: 'home_assistant_error' }),
+    );
+    await press(card, '.todo-tile[data-at="today"]');
+    const notice = $(card, '.todo-today > .todo-load-error');
+    expect(text(notice)).toBe("Couldn't load: Shopping");
+    expect(notice?.nextElementSibling?.textContent).toContain('Bins out');
+    const failed = $(card, `[data-at="list:${SHOPPING}"]`)!;
+    expect(failed.querySelector('.todo-count')).toBeNull();
+    expect(failed.getAttribute('aria-label')).toContain("Couldn't load: Shopping");
+    expect($(card, `[data-at="list:${CHORES}"] .todo-count`)?.textContent?.trim()).toBe('4');
+  });
+
   it('opens on All the first time, then where this card was last on this device', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

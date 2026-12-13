@@ -27,6 +27,8 @@ export interface SidebarBlock {
   readonly count: number;
   /** Its status row, where it draws one. */
   readonly status?: BlockStatus;
+  /** Lists that could not load, shown alongside Today's rows. */
+  readonly failures?: readonly ListModel[];
   /** Coming Up's heading reads Tomorrow: every to-do in it is due tomorrow (R2-12). */
   readonly tomorrow?: boolean;
 }
@@ -120,8 +122,9 @@ export function listBlocks(lists: readonly ListModel[]): SidebarBlock[] {
  */
 export function todayBlocks(lists: readonly ListModel[], now: number): SidebarBlock[] {
   const counted = lists.filter((list) => list.available);
+  const failures = lists.filter((list) => list.status === 'failed');
   if (counted.some((list) => list.status === 'loading')) {
-    return [{ key: 'today', rows: [], count: 0, status: 'loading' }];
+    return [{ key: 'today', rows: [], count: 0, status: 'loading', failures }];
   }
   const open = counted
     .flatMap((list) => list.rows)
@@ -133,8 +136,8 @@ export function todayBlocks(lists: readonly ListModel[], now: number): SidebarBl
   const blocks: SidebarBlock[] = [];
   if (overdue.length) blocks.push({ key: 'overdue', rows: overdue, count: overdue.length });
   blocks.push(
-    today.length
-      ? { key: 'today', rows: today, count: today.length }
+    today.length || failures.length
+      ? { key: 'today', rows: today, count: today.length, failures }
       : { key: 'today', rows: [], count: 0, status: 'nothingToday' },
   );
   if (coming.length) {
