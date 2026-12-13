@@ -210,7 +210,16 @@ describe('relative times are written in the script of their language', () => {
   //
   // The oracle is the language's own day names, which come from its translation file rather
   // than from either library.
-  const SCRIPTS = ['Latin', 'Cyrillic', 'Greek', 'Hebrew', 'Thai', 'Han', 'Hangul'] as const;
+  const SCRIPTS = [
+    'Latin',
+    'Cyrillic',
+    'Greek',
+    'Arabic',
+    'Hebrew',
+    'Thai',
+    'Han',
+    'Hangul',
+  ] as const;
   const scriptsOf = (text: string): string[] =>
     SCRIPTS.filter((script) => new RegExp(`\\p{Script=${script}}`, 'u').test(text));
 

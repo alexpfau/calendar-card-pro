@@ -41,6 +41,7 @@ afterEach(() => {
 describe('the languages Intl words', () => {
   it('names exactly the languages whose Day.js words are wrong', () => {
     expect(INTL_WORDED).toEqual({
+      ar: 'every',
       hr: 'every',
       lt: 'every',
       'zh-cn': 'every',
@@ -54,6 +55,10 @@ describe('the languages Intl words', () => {
   });
 
   it.each([
+    // Arabic: Day.js wrote "بعد 2 أيام" and "بعد 11 أيام", one form for every count.
+    ['ar', 'in 2 days', 2 * DAY, 'خلال يومين'],
+    ['ar', 'in 11 days', 11 * DAY, 'خلال 11 يومًا'],
+    ['ar', '3 hours ago', -3 * HOUR, 'قبل 3 ساعات'],
     // Croatian: Day.js wrote "za 21 dana", "za 2 mjeseci", "za godina" and "prije sat".
     ['hr', 'in 21 days', 21 * DAY, 'za 21 dan'],
     ['hr', 'in 2 days', 2 * DAY, 'za 2 dana'],

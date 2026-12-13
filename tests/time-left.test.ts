@@ -102,7 +102,7 @@ describe('formatTimeLeft', () => {
   });
 
   it('has a phrase holding the duration once in every card language, and substitutes it', () => {
-    expect(CARD_LANGUAGES.length).toBe(39);
+    expect(CARD_LANGUAGES.length).toBe(40);
     for (const language of CARD_LANGUAGES) {
       const phrase = getTranslations(language).timeLeft;
       expect([language, phrase.split('{duration}').length - 1]).toEqual([language, 1]);

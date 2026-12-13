@@ -13,6 +13,7 @@
 import * as Types from '../config/types';
 import { type CardLanguage } from './language-codes';
 
+import arTranslations from './languages/ar.json';
 import bgTranslations from './languages/bg.json';
 import caTranslations from './languages/ca.json';
 import csTranslations from './languages/cs.json';
@@ -60,6 +61,7 @@ import zhTWTranslations from './languages/zh-TW.json';
  * fails `tsc`.
  */
 export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, Types.Translations>> = {
+  ar: arTranslations,
   bg: bgTranslations,
   cs: csTranslations,
   ca: caTranslations,
