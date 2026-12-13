@@ -139,22 +139,77 @@ describe('the hold indicator', () => {
     expect(indicator.style.backgroundColor).toBe(shipped.style.backgroundColor);
   });
 
-  it('goes on top of the page, a modal included, where the browser has popovers', () => {
-    const showPopover = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
-      value: showPopover,
-      configurable: true,
+  /**
+   * Gives elements popovers as a browser does, as far as the hold circle reads them: showing one
+   * opens it, unless `opens` says it does not, as a canceled `beforetoggle` leaves it.
+   */
+  function withPopovers(opens: boolean, run: (show: ReturnType<typeof vi.fn>) => void): void {
+    const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+    const matches = Element.prototype.matches;
+    const open = new WeakSet<Element>();
+    const show = vi.fn(function (this: Element) {
+      if (opens) open.add(this);
     });
+    Object.defineProperty(proto, 'showPopover', { value: show, configurable: true });
+    Element.prototype.matches = function (this: Element, selector: string) {
+      return selector === ':popover-open' ? open.has(this) : matches.call(this, selector);
+    } as Element['matches'];
     try {
+      run(show);
+    } finally {
+      delete proto.showPopover;
+      Element.prototype.matches = matches;
+    }
+  }
+
+  it('goes on top of the page, a modal included, where the browser has popovers', () => {
+    withPopovers(true, (show) => {
       const indicator = createHoldIndicator(pointer(), buildConfig());
-      expect(showPopover).toHaveBeenCalledTimes(1);
+      expect(show).toHaveBeenCalledTimes(1);
       expect(indicator.getAttribute('popover')).toBe('manual');
       // The box and inset a popover is given are taken back, so it stays where the press is.
       expect(indicator.style.margin).toBe('0px');
       expect(indicator.style.left).toBe(`${pointer().clientX}px`);
       expect(indicator.style.right).toBe('auto');
+    });
+  });
+
+  it('is no popover where showing it did not open it, which would draw nothing', () => {
+    withPopovers(false, () => {
+      const indicator = createHoldIndicator(pointer(), buildConfig());
+      expect(indicator.hasAttribute('popover')).toBe(false);
+    });
+  });
+
+  it('is drawn in the dialog the card is in, where the browser has no popovers', () => {
+    const dialog = document.createElement('dialog');
+    const host = document.createElement('div');
+    const card = document.createElement('ha-card');
+    host.attachShadow({ mode: 'open' }).appendChild(card);
+    dialog.appendChild(host);
+    document.body.appendChild(dialog);
+    dialog.setAttribute('open', '');
+    try {
+      const indicator = createHoldIndicator(pointer(), buildConfig(), card);
+      expect(indicator.parentElement).toBe(dialog);
     } finally {
-      delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+      dialog.remove();
+    }
+  });
+
+  it("takes the card's accent as the card resolves it, in its own theme", () => {
+    const card = document.createElement('ha-card');
+    card.style.setProperty('--ha-ripple-hover-color', 'rgb(76, 175, 80)');
+    document.body.appendChild(card);
+    try {
+      const indicator = createHoldIndicator(
+        pointer(),
+        buildConfig({ accent_color: 'home-assistant' }),
+        card,
+      );
+      expect(indicator.style.backgroundColor).toBe('rgb(76, 175, 80)');
+    } finally {
+      card.remove();
     }
   });
 

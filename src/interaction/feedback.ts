@@ -21,16 +21,21 @@ import * as Logger from '../utils/logger';
  *
  * @param event - Pointer event that triggered the hold
  * @param config - Card configuration to use for styling
+ * @param card - The card's `ha-card`, whose theme its accent is resolved in and whose dialog, if
+ *   it is drawn in one, the circle is drawn in
  * @returns The created hold indicator element
  */
-export function createHoldIndicator(event: PointerEvent, config: Types.Config): HTMLElement {
+export function createHoldIndicator(
+  event: PointerEvent,
+  config: Types.Config,
+  card?: Element | null,
+): HTMLElement {
   const holdIndicator = document.createElement('div');
 
   holdIndicator.style.position = 'fixed';
   holdIndicator.style.pointerEvents = 'none';
   holdIndicator.style.borderRadius = '50%';
-  // The card's accent as a color: `home-assistant` names none, and drew no circle at all.
-  holdIndicator.style.backgroundColor = cardAccentColor(config);
+  holdIndicator.style.backgroundColor = accentOf(card, config);
   holdIndicator.style.opacity = `${Constants.UI.HOLD_INDICATOR_OPACITY}`;
   const still = config.press_animation === false;
   if (still) holdIndicator.dataset.still = '';
@@ -50,8 +55,9 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
   holdIndicator.style.width = `${size}px`;
   holdIndicator.style.height = `${size}px`;
 
-  document.body.appendChild(holdIndicator);
+  (dialogAround(card) ?? document.body).appendChild(holdIndicator);
   showOnTop(holdIndicator);
+  keepAtPress(holdIndicator, event);
 
   if (!still) {
     setTimeout(() => {
@@ -64,11 +70,64 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
 }
 
 /**
+ * The card's accent as a color, resolved where the card is drawn: `home-assistant` names none and
+ * drew no circle at all, and a theme a dashboard view sets reaches the card but not the page the
+ * circle is drawn on. The card writes its accent as `--ha-ripple-hover-color` on `ha-card`, read
+ * there resolved; without the card, the accent as the card resolves it (`cardAccentColor`).
+ *
+ * @param card - The card's `ha-card`
+ * @param config - Card configuration
+ * @returns The color
+ */
+function accentOf(card: Element | null | undefined, config: Types.Config): string {
+  const resolved = card
+    ? getComputedStyle(card).getPropertyValue('--ha-ripple-hover-color').trim()
+    : '';
+  return resolved || cardAccentColor(config);
+}
+
+/**
+ * The open dialog the card is drawn in, if any, across shadow roots: the card opened full size, or
+ * one of Home Assistant's dialogs. Drawn on the page, the circle sat under it where the browser has
+ * no popovers to lift it, as Safari before 17.
+ *
+ * @param card - The card's `ha-card`
+ * @returns The dialog
+ */
+function dialogAround(card: Element | null | undefined): HTMLDialogElement | undefined {
+  let at: Node | null = card ?? null;
+  while (at) {
+    if (at instanceof HTMLDialogElement && at.open) return at;
+    at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null);
+  }
+  return undefined;
+}
+
+/**
+ * Moves the circle by what its containing block shifts it, so its middle is on the press wherever
+ * it is drawn: a dialog that is transformed contains it as the screen does not. Measured once,
+ * where the browser has laid it out.
+ *
+ * @param indicator - The circle, drawn
+ * @param event - The press
+ */
+function keepAtPress(indicator: HTMLElement, event: PointerEvent): void {
+  const box = indicator.getBoundingClientRect();
+  if (!box.width && !box.height && !box.x && !box.y) return;
+  const dx = event.clientX - (box.x + box.width / 2);
+  const dy = event.clientY - (box.y + box.height / 2);
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  indicator.style.left = `${event.clientX + dx}px`;
+  indicator.style.top = `${event.clientY + dy}px`;
+}
+
+/**
  * Lifts the hold circle above everything on the page, a modal dialog included: the card opened
  * full size is one, and drawn on the page, under it, the circle of a hold there never showed. A
  * popover shown now goes on top of the page's top layer. Its own box and inset, which a browser
  * gives a popover, are taken back, so it sits where the press is as it would on the page. Where
- * the browser has no popovers, as Safari before 17, it stays on the page.
+ * the browser has no popovers, as Safari before 17, or the popover does not open, it stays where
+ * it was drawn: in the card's dialog, if any (`dialogAround`), or on the page.
  *
  * @param indicator - The hold circle, on the page
  */
@@ -83,11 +142,15 @@ function showOnTop(indicator: HTMLElement): void {
     border: '0',
     overflow: 'visible',
   });
+  let open = false;
   try {
     indicator.showPopover();
+    open = indicator.matches(':popover-open');
   } catch {
-    // Left on the page, where it was drawn before popovers.
+    // Not lifted; drawn where it is.
   }
+  // A popover that did not open is not drawn at all, so it is drawn where it is instead.
+  if (!open) indicator.removeAttribute('popover');
 }
 
 /**
