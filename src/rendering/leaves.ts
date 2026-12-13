@@ -22,6 +22,7 @@ import * as EventUtils from '../utils/events';
 import * as FormatUtils from '../utils/format';
 import * as Helpers from '../utils/helpers';
 import * as Links from '../utils/links';
+import * as Secondary from '../utils/secondary-date';
 import * as TemplateValues from '../utils/template-values';
 import * as TextDirection from '../utils/text-direction';
 import { keepEmojiWithWord, splitTitleWords, titleDirection } from '../utils/title-words';
@@ -270,7 +271,7 @@ export function renderSharedDayHeader(
         aria-level=${heading ? '2' : nothing}
       >
         ${todayIndicator}
-        ${renderDateContent(date, config, language, isToday, weatherContent, hass)}
+        ${renderDateContent(date, config, language, isToday, weatherContent, hass, 'header')}
       </div>
     </div>
     ${after === nothing ? headerSeparator : html`${headerSeparator}${after}`}
@@ -490,6 +491,7 @@ export function datePartStyle(declarations: Record<string, string | undefined>) 
  * @param weatherContent Already-rendered weather badge, or `nothing`
  * @param hass Home Assistant instance, whose country decides which days are the weekend,
  *   or its language when no country is set
+ * @param place Where the block is drawn: the List's date column, or a Columns or Grid header
  * @returns Rendered date block contents
  */
 export function renderDateContent(
@@ -499,6 +501,7 @@ export function renderDateContent(
   isToday: boolean,
   weatherContent: TemplateResult | typeof nothing = nothing,
   hass?: Types.Hass | null,
+  place: 'list' | 'header' = 'list',
 ): TemplateResult {
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
   const { isPast } = classifyDay(date.getTime());
@@ -570,8 +573,93 @@ export function renderDateContent(
           </div>
         `
       : nothing}
-    ${weatherContent}
+    ${withSecondaryDate(weatherContent, date, config, language, mark, place, opacity, () => size(config.month_font_size))}
   `;
+}
+
+/**
+ * A second date's text: drawn as written, and where assistive technology reads it otherwise (a
+ * Hebrew date drawn in letters, read in digits), drawn hidden from it with the spoken form beside,
+ * in the card's visually hidden `label-name`.
+ *
+ * @param secondary - The date as `Secondary.secondaryDate` writes it
+ * @param mark - The card language's direction mark, where the dashboard runs the other way
+ * @returns The text
+ */
+export function secondaryDateText(
+  secondary: Secondary.SecondaryText,
+  mark: TextDirection.LanguageMark,
+): TemplateResult | string {
+  const text = TextDirection.inLanguageDirection(secondary.text, mark);
+  return secondary.spoken === undefined
+    ? text
+    : html`<span aria-hidden="true">${text}</span
+        ><span class="label-name">${secondary.spoken}</span>`;
+}
+
+/**
+ * The weather badge, after it the second date under the List's date or on the weekday's line of a
+ * Columns or Grid header, for a card that sets `secondary_calendar`. For any other card it is the
+ * badge it was handed, the very value the binding had before the option existed, so the date's
+ * markup is the same node for node, Lit's own markers included. Its styles are its own, so the
+ * card's stylesheet is the same with the option set or not.
+ *
+ * Under the List's date it may wrap onto a second line rather than run into the events. In a
+ * header it starts the weekday's line's third track, above the weather badge, so it stays with its
+ * own date rather than drift against the next column's weekday, and is cut short with an ellipsis
+ * rather than wrap, so the header keeps its height.
+ *
+ * @param weatherContent - The date's weather badge, or `nothing`
+ * @param date - The day
+ * @param config - Card configuration
+ * @param language - Card language
+ * @param mark - The card language's direction mark
+ * @param place - The List's date column, or a header
+ * @param opacity - The date's own fade, a past day's
+ * @param fontSize - The month name's size where this day draws it at a scale of its own, asked only
+ *   once a second date is drawn
+ * @returns What the date's last binding draws
+ */
+export function withSecondaryDate(
+  weatherContent: TemplateResult | typeof nothing,
+  date: Date,
+  config: Types.Config,
+  language: string,
+  mark: TextDirection.LanguageMark,
+  place: 'list' | 'header',
+  opacity: string | undefined,
+  fontSize: () => string | undefined,
+): TemplateResult | typeof nothing {
+  const calendar = Secondary.secondaryCalendarOf(config);
+  if (calendar === null) return weatherContent;
+  const secondary = Secondary.secondaryDate(date, calendar, language, 'short');
+  if (secondary === null) return weatherContent;
+  const shared = {
+    color: 'var(--secondary-text-color)',
+    'font-size': fontSize() ?? 'var(--calendar-card-font-size-month)',
+    'font-weight': '400',
+    opacity,
+  };
+  const style =
+    place === 'list'
+      ? { ...shared, 'line-height': '1.2', 'overflow-wrap': 'anywhere' }
+      : {
+          ...shared,
+          'grid-row': '1',
+          'grid-column': '3',
+          'justify-self': 'start',
+          'align-self': 'baseline',
+          'min-width': '0',
+          'max-width': '100%',
+          overflow: 'hidden',
+          'text-overflow': 'ellipsis',
+          'white-space': 'nowrap',
+          'line-height': '1',
+        };
+  return html`<div class="secondary-date" style=${styleMap(style)}>
+      ${secondaryDateText(secondary, mark)}
+    </div>
+    ${weatherContent}`;
 }
 
 //-----------------------------------------------------------------------------

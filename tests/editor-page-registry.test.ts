@@ -274,7 +274,12 @@ const APPROVED_MAP: ReadonlyArray<
     'Events, Weather & Language',
     'Format & Language',
     '',
-    ['content:first_day_of_week E', 'content:time_format E', 'content:language_mode A'],
+    [
+      'content:first_day_of_week E',
+      'content:time_format E',
+      'content:secondary_calendar_mode A',
+      'content:language_mode A',
+    ],
   ],
   [
     'Days',
@@ -832,8 +837,9 @@ describe('the page registry places every built field exactly once', () => {
     expect(WORKSPACES).toHaveLength(5);
     // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
     // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
-    expect(BUILT.size).toBe(310);
-    expect(PLACED).toHaveLength(310);
+    // Then the Second Calendar (backlog item 406).
+    expect(BUILT.size).toBe(311);
+    expect(PLACED).toHaveLength(311);
   });
 
   it('has no field built but unplaced', () => {
@@ -950,6 +956,7 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Card & Header › To-do Text: events:event_font_size copy',
   'Card & Header › To-do Text: events:time_font_size copy',
   'Card & Header › To-do Text: events:time_two_digit_hours copy',
+  'Days › Date: content:secondary_calendar_mode reference',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
   'Weather › Forecast: weather:weather_entity copy',

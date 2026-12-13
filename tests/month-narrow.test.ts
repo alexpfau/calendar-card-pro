@@ -1725,6 +1725,26 @@ describe('the day panel', () => {
     return { card, panel: manager.panel() };
   }
 
+  it('draws a second calendar’s date on a line of its own under its title', async () => {
+    const { panel } = await open({ secondary_calendar: 'hebrew' });
+    const title = panel!.shadowRoot!.querySelector('.day-panel-title')!;
+    expect(text(title.querySelector('#day-panel-day'))).toBe('Tuesday, November 10, 2026');
+    expect(text(title.querySelector('.day-panel-secondary'))).toBe('30 Heshvan 5787');
+  });
+
+  it('draws a Hebrew card’s Hebrew date in letters, and has it read in digits', async () => {
+    const manager = playDialogManager();
+    const card = await mount({ secondary_calendar: 'hebrew', language: 'he' });
+    // The Hebrew card names its "+N more" in Hebrew; November 10 is the page's first.
+    root(card).querySelector<HTMLButtonElement>('.month-more')!.click();
+    await settle(card);
+    const panel = manager.panel()!;
+    await panel.updateComplete;
+    const line = panel.shadowRoot!.querySelector('.day-panel-secondary')!;
+    expect(text(line.querySelector('[aria-hidden="true"]'))).toBe('ל׳ בחשוון תשפ״ז');
+    expect(text(line.querySelector('span:not([aria-hidden])'))).toBe('30 בחשוון 5787');
+  });
+
   it('opens from "+N more" on the day, listing what the day hides and what it shows', async () => {
     const { card, panel } = await open();
     expect(dialogs.map(({ dialogTag }) => dialogTag)).toEqual([DAY_PANEL_TAG]);

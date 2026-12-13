@@ -1026,12 +1026,13 @@ describe('the universe', () => {
     // From (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
     // 737), a card-wide switch every layout draws. Then every calendar gained Group (backlog
     // item 735). Then every workspace gained Hover Highlight and Press Animation (issue #1347).
+    // Then every workspace gained the Second Calendar (backlog item 406).
     expect(sizes).toEqual({
-      shared: { card: 180, calendar: 42 },
-      list: { card: 211, calendar: 43 },
-      column: { card: 202, calendar: 42 },
-      grid: { card: 199, calendar: 41 },
-      month: { card: 144, calendar: 35 },
+      shared: { card: 181, calendar: 42 },
+      list: { card: 212, calendar: 43 },
+      column: { card: 203, calendar: 42 },
+      grid: { card: 200, calendar: 41 },
+      month: { card: 145, calendar: 35 },
     });
   });
 

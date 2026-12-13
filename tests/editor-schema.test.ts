@@ -828,6 +828,7 @@ describe('editor: change detection', () => {
       'location_country_pattern',
       'maximum_height',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_fixed',
       'start_date_mode',
       'start_date_offset',
@@ -2010,6 +2011,7 @@ describe('editor: the panel set', () => {
       card_max_height: 'height_mode',
       filter_duplicates: 'filter_duplicates_mode',
       day_line: 'day_line_mode',
+      secondary_calendar: 'secondary_calendar_mode',
     };
 
     // `weather` and every registered view block are containers offered as their members
@@ -5322,6 +5324,21 @@ describe('editor: every enumerated synthetic option is selectable', () => {
    * into the user's YAML. Covered explicitly here, both directions, so the gate exists even
    * though the discovery cannot reach it.
    */
+  it('clears a second calendar with None, a value it does not take included', () => {
+    for (const stored of ['hebrew', 'hebrwe']) {
+      const config = { ...DEFAULT_CONFIG, secondary_calendar: stored } as Types.Config;
+      expect(deriveSyntheticData(config, {}).secondary_calendar_mode).toBe(stored);
+      const cleared = pick(config, {}, 'secondary_calendar_mode', 'none').config;
+      expect(cleared.secondary_calendar).toBeUndefined();
+      expect(cleared).not.toHaveProperty('secondary_calendar_mode');
+      // Nothing else is written.
+      expect({ ...cleared, secondary_calendar: stored }).toEqual(config);
+    }
+    const chosen = pick(DEFAULT_CONFIG, {}, 'secondary_calendar_mode', 'persian').config;
+    expect(chosen.secondary_calendar).toBe('persian');
+    expect(deriveSyntheticData(DEFAULT_CONFIG, {}).secondary_calendar_mode).toBe('none');
+  });
+
   it('round-trips the badge color mode, which no discovery reaches', () => {
     const on = { ...DEFAULT_CONFIG, allday_badge: 'time' } as Types.Config;
 
@@ -5373,6 +5390,7 @@ describe('editor: every enumerated synthetic option is selectable', () => {
       'language_mode',
       'location_country_mode',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_mode',
       'time_format',
       'today_indicator_style',

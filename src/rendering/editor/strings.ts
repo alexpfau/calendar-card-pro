@@ -1634,6 +1634,17 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'time_format.option.system.label': 'Follow Home Assistant',
   'time_format.option.24.label': '24 Hour',
   'time_format.option.12.label': '12 Hour',
+  secondary_calendar_mode: 'Second Calendar',
+  'secondary_calendar_mode.helper':
+    'Shows each date in a second calendar too, small and gray beside it, in the card’s language.',
+  'secondary_calendar_mode.aliases': 'alternate calendar, Jewish, Islamic, lunar',
+  'secondary_calendar_mode.option.none.label': 'None',
+  'secondary_calendar_mode.option.hebrew.label': 'Hebrew',
+  'secondary_calendar_mode.option.islamic-umalqura.label': 'Hijri (Umm al-Qura)',
+  'secondary_calendar_mode.option.islamic-civil.label': 'Hijri (Tabular)',
+  'secondary_calendar_mode.option.persian.label': 'Persian',
+  'secondary_calendar_mode.option.chinese.label': 'Chinese Lunar',
+  'secondary_calendar_mode.option.dangi.label': 'Korean Lunar',
 
   // --- Card & Header --------------------------------------------------------
   'panel.card': 'Card & Header',

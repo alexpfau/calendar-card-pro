@@ -184,6 +184,8 @@ export interface Config {
   show_month: boolean;
   month_font_size: string;
   month_color: string;
+  /** A second calendar each date is also drawn in (`SECONDARY_CALENDARS`); unset draws none. */
+  secondary_calendar?: string;
   weekend_weekday_color?: string;
   weekend_day_color?: string;
   weekend_month_color?: string;

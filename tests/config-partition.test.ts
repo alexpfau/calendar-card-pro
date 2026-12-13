@@ -104,9 +104,10 @@ const CARD_LEVEL_REASONS = {
 
   /**
    * What the card *is* and how it speaks, which no view may disagree with. `view` is the
-   * strongest case: it selects the block, so routing it into one would be circular.
+   * strongest case: it selects the block, so routing it into one would be circular. The second
+   * calendar its dates are read in is part of how it speaks, as its language is.
    */
-  identity: ['view', 'language', 'time_24h'],
+  identity: ['view', 'language', 'time_24h', 'secondary_calendar'],
 
   /** Editor-maintained marker for the persisted configuration shape. */
   metadata: ['config_version'],

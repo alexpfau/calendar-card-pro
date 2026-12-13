@@ -144,8 +144,8 @@ describe('field ids', () => {
     // calendar's Read Year From and Year Pattern (issue #1275). Then a calendar's Year Pattern
     // choice (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
     // 737). Then a calendar's Group (backlog item 735). Then Taps & Refresh's Hover Highlight and
-    // Press Animation (issue #1347).
-    expect(EVERY_FIELD.size).toBe(298);
+    // Press Animation (issue #1347). Then the Second Calendar (backlog item 406).
+    expect(EVERY_FIELD.size).toBe(299);
   });
 
   it('do not depend on the editor language', () => {
