@@ -795,7 +795,7 @@
   "entity.year_field.helper": "Gdzie szuka własny wzorzec. Wbudowany znacznik YEAR= zawsze odczytuje opis.",
   "entity.year_pattern.aliases": "urodziny, rok urodzenia",
   "time_grid.min_day_width": "Minimalna szerokość dnia",
-  "time_grid.min_day_width.helper": "Domyślne 100px mieści trzy dni przy 401px.",
+  "time_grid.min_day_width.helper": "Domyślne 100px mieści trzy dni przy 383px.",
   "time_grid.min_days_to_show": "Co najmniej",
   "time_grid.min_days_to_show.helper": "Najmniejsza liczba dni obok siebie; 1, gdy nie ustawiono.",
   "time_grid.start_time": "Pierwsza godzina",

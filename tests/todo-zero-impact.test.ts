@@ -74,7 +74,10 @@
  * and the time's place on it, the pill and the sizer's pill-wide reading inside the axis, the faint
  * line before the day bodies, and the now line's timer, a timeout armed to the next minute where
  * an interval ran. The Now Color and Now Line helpers changed their words in the editor records.
- * Nothing else moved.
+ * Nothing else moved. Its pill then moved into the card's padding, which changed the card's
+ * stylesheet fingerprint again, and in `grid`, `detached-and-reattached` and `overlay-open`, whose
+ * window opens today: the pill sits in an anchor that places it, the sizer's reading in a span of
+ * its own, and today's line, which now starts at the pill, carries a class saying so and no dot.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

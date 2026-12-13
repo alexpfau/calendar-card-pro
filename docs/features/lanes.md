@@ -272,8 +272,8 @@ time_grid:
 - **Grid view**, `40` by default: a day drawing lanes needs `min_lane_width` for each of them, or
   its own [`min_day_width`](/features/grid-view#fitting-narrow-cards) where that is wider. A card
   too narrow for every day shows fewer days, as grid view always does on a narrow card. At the
-  default 40px, four lanes make a day 160px, and seven days need 1,225px at the default spacing,
-  or 1,241px for a card that opens at that width.
+  default 40px, four lanes make a day 160px, and seven days need 1,207px at the default spacing,
+  or 1,223px for a card that opens at that width.
 - A `min_lane_width` at the top level sets list view's; grid view keeps its own 40px unless
   `time_grid:` sets another.
 - The calendar filter never changes this: hiding a lane leaves the card's width as it was, and
