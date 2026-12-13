@@ -6,9 +6,9 @@ import type * as Types from '../src/config/types';
 import * as ViewConfig from '../src/config/view';
 import * as Grid from '../src/rendering/grid';
 import * as Render from '../src/rendering/render';
-import * as EventUtils from '../src/utils/events';
-import { CARD_LANGUAGES } from '../src/translations/language-codes';
 import { forgetIntlFormats } from '../src/translations/intl-locales';
+import { CARD_LANGUAGES } from '../src/translations/language-codes';
+import * as EventUtils from '../src/utils/events';
 import { formatEventTime, formatTime, isolateClockReadings } from '../src/utils/format';
 
 /**

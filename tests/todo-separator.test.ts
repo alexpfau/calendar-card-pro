@@ -9,13 +9,13 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { formatTime, isolateClockReadings } from '../src/utils/format';
-import { intlLocales } from '../src/translations/intl-locales';
-import { getTranslations } from '../src/translations/localize';
 import { useCardTime } from '../src/todos/card-time';
 import { dueState, parseDue } from '../src/todos/due';
 import { useIntlLocales } from '../src/todos/intl-locales';
 import { type Clock, completedText, dueLong, dueText, shortDue } from '../src/todos/text';
+import { intlLocales } from '../src/translations/intl-locales';
+import { getTranslations } from '../src/translations/localize';
+import { formatTime, isolateClockReadings } from '../src/utils/format';
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
