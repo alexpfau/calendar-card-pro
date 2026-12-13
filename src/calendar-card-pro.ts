@@ -190,6 +190,25 @@ export function adoptEditorComponent(module: unknown, tagName: string): void {
   }
 }
 
+/** What Tab can reach in the events area (`holdsFocusable`). */
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), ' +
+  'select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex^="-"])';
+
+/**
+ * Whether anything drawn in `area` takes focus from Tab: an event, a day's add button, a "+N more",
+ * a link or a month's cell. One inside an inert subtree, or drawn with no box, does not count.
+ *
+ * @param area - The events area
+ * @returns True where it holds such an element
+ */
+function holdsFocusable(area: Element): boolean {
+  for (const element of area.querySelectorAll(FOCUSABLE)) {
+    if (!element.closest('[inert]') && element.getClientRects().length > 0) return true;
+  }
+  return false;
+}
+
 /** Observe inherited typography, language, and direction changes across shadow boundaries. */
 function observeTypographyAncestors(observer: MutationObserver, host: HTMLElement): void {
   for (let ancestor: Element | null = host; ancestor;) {
@@ -922,6 +941,11 @@ class CalendarCardPro extends LitElement {
    * redraw of the same keeps the user's own scroll.
    */
   private _daysScrollDrawn: { view: string; page: string } | null = null;
+  /**
+   * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
+   * a tab stop of its own (`_syncAreaScrollStop`, backlog item 759).
+   */
+  private _areaScrollsAlone = false;
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -5506,6 +5530,8 @@ class CalendarCardPro extends LitElement {
       // And whether more of a list's scrolling lanes lie past the events area's edge.
       this._markLanesBeyond();
       this._pinLaneNotice();
+      // And whether the events area still scrolls up and down.
+      this._syncAreaScrollStop();
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_watchMonthList`).
@@ -8529,6 +8555,7 @@ class CalendarCardPro extends LitElement {
       this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._listLaneMode : null;
     this._measureListDateColumn();
     this._syncLaneScroll();
+    this._syncAreaScrollStop();
     if (gridChanged && calendarShown) {
       this._syncCascadeThreshold();
       this._syncOverflowStrip();
@@ -11568,6 +11595,26 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Gives the events area a tab stop of its own where it scrolls up and down and holds nothing that
+   * takes focus (backlog item 759), as a list or a grid at a height of its own whose events run no
+   * action does. Chromium makes such a scroller a stop by itself and WebKit does not, so in Safari
+   * a keyboard could neither reach the area nor scroll it. Where anything in it takes focus, Tab
+   * reaches that, and the arrows and Page Down scroll the area from there, so it takes no stop.
+   *
+   * Read after every update, which covers what the area draws and its events gaining or losing a
+   * tap, and as the card resizes. Only a change redraws, and the stop moves nothing the reading
+   * depends on.
+   */
+  private _syncAreaScrollStop(): void {
+    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
+    const alone =
+      area !== null && !holdsFocusable(area) && area.scrollHeight - area.clientHeight > 1;
+    if (alone === this._areaScrollsAlone) return;
+    this._areaScrollsAlone = alone;
+    this.requestUpdate();
+  }
+
+  /**
    * Slides in the page a swipe or a step asked for once its days are drawn: at once for a page
    * already loaded, after its events arrive for one that is not.
    * A page asked for any other way since, by the arrows, the picker, home or another swipe,
@@ -13230,6 +13277,11 @@ class CalendarCardPro extends LitElement {
       this._listLanesScroll,
       this._todoStructure(),
       this._daysScroll,
+      this._areaScrollsAlone,
+      this.effectiveTitle ||
+        Localize.getTranslations(this.effectiveLanguage)[
+          Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
+        ],
     );
   }
 
