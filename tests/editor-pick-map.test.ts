@@ -256,6 +256,9 @@ describe('Pick From Preview part map', () => {
           time_grid: { ...(config('grid').time_grid as object), allday_band_max_rows: 1 },
         },
       },
+      // Grid again opening the day before, so today is not its first day and keeps the dot that
+      // the now pill stands for on a first day.
+      { view: 'grid', overrides: { start_date: 'today-1' } },
       { view: 'month' },
       { view: 'month', width: 375 },
     ];
@@ -280,7 +283,7 @@ describe('Pick From Preview part map', () => {
       }
       card.remove();
     }
-    // The denominator: nine renders of four layouts drew a card worth checking.
+    // The denominator: eleven renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
     // Each selector of a group on its own, so one gone stale beside a live one still fails.
     expect(
@@ -317,7 +320,6 @@ describe('Pick From Preview part map', () => {
       '.event-weather ⊃ span',
       '.grid-axis ⊃ div.grid-axis-label',
       '.grid-axis ⊃ span',
-      '.grid-axis ⊃ span.grid-now-pill-sample',
       '.grid-banner ⊃ div.grid-event-accessible',
       '.grid-container ⊃ div.grid-boundary.grid-boundary-band-bottom',
       '.grid-container ⊃ div.grid-boundary.grid-boundary-band-top',

@@ -119,7 +119,7 @@ describe('a date in an end phrase', () => {
     // which after "do" is the genitive CLDR writes inside a date anyway: "15. listopadu".
     expect(ends('cs')).toEqual([
       '9:00 do pátku 23. října v 17:00',
-      'Do neděle 15. listopadu v 5:00 PM',
+      'Do neděle 15. listopadu v 5:00 odp.',
       'Celý den, do neděle 15. listopadu',
     ]);
   });
@@ -127,7 +127,7 @@ describe('a date in an end phrase', () => {
   it('writes a Finnish date in the partitive after the essive weekday', () => {
     expect(ends('fi')).toEqual([
       '9:00, päättyy perjantaina 23. lokakuuta klo 17:00',
-      'Päättyy sunnuntaina 15. marraskuuta klo 5:00 PM',
+      'Päättyy sunnuntaina 15. marraskuuta klo 5:00 ip.',
       'Koko päivä, päättyy sunnuntaina 15. marraskuuta',
     ]);
   });
@@ -137,7 +137,7 @@ describe('a date in an end phrase', () => {
     // {date}"), so the date after it stands in the nominative.
     expect(ends('hu')).toEqual([
       '9:00 eddig: okt. 23., péntek 17:00-kor',
-      'Eddig: nov. 15., vasárnap 5:00 PM-kor',
+      'Eddig: nov. 15., vasárnap du. 5:00-kor',
       'Egész napos, eddig: nov. 15., vasárnap',
     ]);
   });
@@ -153,7 +153,7 @@ describe('a date in an end phrase', () => {
   it('writes a Turkish date after the label "bitiş:", day first', () => {
     expect(ends('tr')).toEqual([
       '9:00, bitiş: 23 Eki Cuma saat 17:00',
-      'Bitiş: 15 Kas Pazar saat 5:00 PM',
+      'Bitiş: 15 Kas Pazar saat ÖS 5:00',
       'Tüm gün, bitiş: 15 Kas Pazar',
     ]);
   });

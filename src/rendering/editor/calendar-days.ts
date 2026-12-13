@@ -10,6 +10,7 @@
  * DOM-free. `tests/editor-split-review.test.ts` pins `formatTime` against the card's own.
  */
 
+import { intlCache, intlLocales } from '../../translations/intl-locales';
 import { getTimeFormat24h } from '../../utils/helpers';
 import { type WeekHome, getFirstDayOfWeek, isWeekendDate } from '../../utils/week';
 
@@ -36,27 +37,73 @@ export function firstDayOfWeek(configured: unknown, locale?: Home['locale']): nu
 /** The card's weekend (`week.ts` › `isWeekendDate`): the home's country, else its language. */
 export const isWeekend = isWeekendDate;
 
+const periods = intlCache<string, { period: string; before: boolean; gap: string } | null>();
+
+/**
+ * A language's own 12-hour day period at an hour, as the card takes it from `Intl`
+ * (`format.ts` › `nativeDayPeriod`), or null where the card writes AM and PM.
+ *
+ * @param language - A language tag
+ * @param hour - 0 to 23
+ * @returns The period and its side, or null
+ */
+function dayPeriod(language: string, hour: number) {
+  const key = `${language.toLowerCase()} ${hour}`;
+  const cached = periods.get(key);
+  if (cached !== undefined) return cached;
+  let found: { period: string; before: boolean; gap: string } | null = null;
+  try {
+    const parts = new Intl.DateTimeFormat(intlLocales(language.toLowerCase()), {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).formatToParts(new Date(2000, 0, 1, hour, 5));
+    const at = parts.findIndex((part) => part.type === 'dayPeriod');
+    const hourAt = parts.findIndex((part) => part.type === 'hour');
+    const period = parts[at]?.value.trim();
+    if (period && hourAt !== -1 && !/^[ap]m$/i.test(period.replace(/[\s.]/g, ''))) {
+      const between = parts.slice(Math.min(at, hourAt) + 1, Math.max(at, hourAt));
+      found = {
+        period,
+        before: at < hourAt,
+        gap: between.some((part) => /\s/.test(part.value)) ? ' ' : '',
+      };
+    }
+  } catch {
+    // A tag `Intl` rejects writes AM and PM.
+  }
+  periods.set(key, found);
+  return found;
+}
+
 /**
  * A time as the card writes one (`format.ts` › `formatTime`), on the clock it resolves
- * (`resolveTimeFormat24h`): `time_24h` where set, else Home Assistant's, else 12 hours.
+ * (`resolveTimeFormat24h`): `time_24h` where set, else Home Assistant's, else 12 hours. A 12-hour
+ * time takes its language's own day period where `Intl` writes one, "4:00 م", as the card's does.
  *
  * @param date - The time
  * @param config - `time_24h` and `time_two_digit_hours`
  * @param home - Home Assistant
+ * @param language - The language the time is written in; AM and PM without one
  * @returns "16:00", "4:00 PM"
  */
 export function formatTime(
   date: Date,
   config: { readonly time_24h?: unknown; readonly time_two_digit_hours?: unknown },
   home?: Home | null,
+  language?: string,
 ): string {
   const use24h =
     config.time_24h === true ||
     (config.time_24h !== false && getTimeFormat24h(home?.locale, false));
   const pad = (n: number): string => String(n).padStart(2, '0');
-  let hours = date.getHours();
+  const hour = date.getHours();
   const minutes = pad(date.getMinutes());
-  const meridiem = use24h ? '' : hours >= 12 ? ' PM' : ' AM';
-  if (!use24h) hours = hours % 12 || 12;
-  return `${config.time_two_digit_hours ? pad(hours) : hours}:${minutes}${meridiem}`;
+  if (use24h) return `${config.time_two_digit_hours ? pad(hour) : hour}:${minutes}`;
+  const digits = `${config.time_two_digit_hours ? pad(hour % 12 || 12) : hour % 12 || 12}:${minutes}`;
+  const native = language ? dayPeriod(language, hour) : null;
+  if (!native) return `${digits} ${hour >= 12 ? 'PM' : 'AM'}`;
+  return native.before
+    ? `${native.period}${native.gap}${digits}`
+    : `${digits}${native.gap}${native.period}`;
 }

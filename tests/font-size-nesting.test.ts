@@ -1283,8 +1283,8 @@ describe('every piece of text is sized by its own option', () => {
       'grid-event-overflow-label in event': ['time_font_size'],
       // A day's "+N more" in Grid's all-day band, in the size of the titles it stands for.
       'grid-more in grid-allday-band': ['event_font_size'],
-      'grid-now-pill in grid-axis': ['time_font_size'],
-      'grid-now-pill-sample in grid-axis-sizer': ['time_font_size'],
+      'grid-now-pill in grid-now-pill-anchor': ['time_font_size'],
+      'span in grid-now-pill-sample': ['time_font_size'],
       // The legend's chips and the rows of the menu it folds into: controls, at Home
       // Assistant's control size like the rest of the toolbar. The menu sets its own size, so
       // nothing it sits inside can change it.

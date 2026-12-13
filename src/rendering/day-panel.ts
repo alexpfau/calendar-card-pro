@@ -34,6 +34,7 @@ import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Activation from './activation';
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import {
   EVENT_WASH_HOVER,
@@ -236,6 +237,8 @@ export interface DayPanelParams {
   anchor?: Model.PopoverAnchor;
   /** Whether it is drawn dark, as Home Assistant's dark mode chooses. */
   dark: boolean;
+  /** Which answers to the pointer it draws, the card's (`hover_highlight`, `press_animation`). */
+  feedback?: PointerFeedback;
   /** The card's language, which its title and rows are written in, as the panel opens. */
   language: string;
   /** Whether this panel needs a live region for to-do outcomes. */
@@ -434,6 +437,10 @@ export class DayPanel extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   /** Drops what the panel showed, and runs the action of the row pressed, after it has gone. */

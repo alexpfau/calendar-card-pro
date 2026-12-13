@@ -466,6 +466,25 @@ describe('theming.md card-mod selectors', () => {
       expect(container.querySelector('.grid-more')).not.toBeNull();
       collect(container);
     }
+    // Grid once more opening the day before, so today is its second day and keeps the dot its
+    // now line starts at: a first day that is today starts its line at the now pill instead.
+    {
+      const config = buildConfig({ ...base, view: 'grid', start_date: '2026-06-16' });
+      const container = document.createElement('div');
+      litRender(
+        Grid.renderGridGroupedEvents(
+          EventUtils.groupEventsByDay(EVENTS, config, false, 'en', 'grid'),
+          ViewConfig.resolveEffectiveConfig(config, 'grid'),
+          'en',
+          undefined,
+          null,
+          FROZEN_NOW,
+        ),
+        container,
+      );
+      expect(container.querySelector('.grid-now-dot')).not.toBeNull();
+      collect(container);
+    }
     // `time_position: title` marks each event body whose time it puts on the title's line, and
     // draws the box that holds it, the same way in both agenda views, so one list render per
     // layout is enough to draw the classes: a wrapping title, and one capped at two lines.

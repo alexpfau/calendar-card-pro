@@ -165,6 +165,7 @@ export function moveWrite(entry: DetailEntry, times: EventTimes): EventWrite {
  * @param translations - The card's strings, in its language
  * @param use24h - Whether the card writes times on a 24-hour clock
  * @param twoDigitHours - `time_two_digit_hours`
+ * @param language - The card's language, for a 12-hour day period
  * @returns The message
  */
 export function movedMessage(
@@ -173,8 +174,9 @@ export function movedMessage(
   translations: Translations,
   use24h: boolean,
   twoDigitHours = false,
+  language?: string,
 ): string {
-  const time = formatTime(to.start, use24h, twoDigitHours);
+  const time = formatTime(to.start, use24h, twoDigitHours, language);
   const otherDay = getLocalDateKey(to.start) !== getLocalDateKey(from.start);
   const when = otherDay ? `${translations.daysOfWeek[to.start.getDay()]} ${time}` : time;
   return translations.movedTo.replace('{time}', when);

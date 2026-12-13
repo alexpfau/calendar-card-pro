@@ -291,6 +291,9 @@ describe("the review's day helpers are the card's own", () => {
     expect({ languages: languages.length, mismatches }).toEqual({ languages: 684, mismatches: [] });
   });
 
+  // Languages whose 12-hour clock has a day period of its own, before or after the time.
+  const NATIVE_PERIODS = ['ja', 'ko', 'ar', 'hu', 'tr', 'sv', 'el', 'vi'];
+
   it('writes a time as the card does', () => {
     const mismatches: string[] = [];
     const times = [
@@ -301,7 +304,7 @@ describe("the review's day helpers are the card's own", () => {
     ];
     for (const time_24h of [true, false, undefined]) {
       for (const time_format of [undefined, '12', '24', 'language', 'system']) {
-        for (const language of ['en', 'de', 'en-gb', 'ja']) {
+        for (const language of ['en', 'de', 'en-gb', ...NATIVE_PERIODS]) {
           for (const time_two_digit_hours of [true, false]) {
             const config = { ...buildConfig(), time_24h, time_two_digit_hours } as Types.Config;
             const home = { locale: { language, time_format } } as unknown as Types.Hass;
@@ -310,8 +313,9 @@ describe("the review's day helpers are the card's own", () => {
                 time,
                 FormatUtils.resolveTimeFormat24h(config, home),
                 time_two_digit_hours,
+                language,
               );
-              if (Days.formatTime(time, config, home) !== card)
+              if (Days.formatTime(time, config, home, language) !== card)
                 mismatches.push(`${card} ${time_24h} ${time_format} ${language}`);
             }
           }

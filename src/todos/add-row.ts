@@ -72,6 +72,7 @@ import {
   daysFrom,
   dueText,
   fill,
+  laidOut,
   relativeDay,
   shortDate,
   timeText,
@@ -1165,7 +1166,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             value === chosen,
             clockIcon(hour),
             word,
-            timeWords(value),
+            laidOut(timeWords(value)),
             (ev) => pick(ev, rowKey, 'time', set(value)),
             session.inDirection(`${word}, ${timeWords(value)}`),
           ),
@@ -1173,7 +1174,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           own,
           svg(ICON_DOTS),
           s.pickTime,
-          own ? timeWords(chosen) : '',
+          own ? laidOut(timeWords(chosen)) : '',
           (ev) =>
             pick(ev, rowKey, 'time', () => {
               const state = stateOf(rowKey);
@@ -1385,7 +1386,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 ? 'todo-picker is-error'
                 : 'todo-picker',
             ICON_CLOCK,
-            time ? timeWords(time) : s.addTime,
+            time ? laidOut(timeWords(time)) : s.addTime,
             {
               ...(time && { label: session.inDirection(`${s.time}, ${timeWords(time)}`) }),
               invalid: error,
@@ -1540,7 +1541,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
           ? s.notConfirmed
           : s.adding;
     return {
-      text: said ? session.inDirection(`${said.text} · ${status}`) : status,
+      text: said ? session.inDirection(laidOut(`${said.text} · ${status}`)) : status,
       overdue: !!said?.overdue,
     };
   };
@@ -1692,9 +1693,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         : nothing
                     }${
                       stale
-                        ? html`<span class="todo-add-stale todo-error" id=${staleId}
-                            >${stale.text}</span
-                          >`
+                        ? // Drawn laid out, described plain, as what is announced stays.
+                          html`<span class="todo-add-stale todo-error" aria-hidden="true"
+                              >${laidOut(stale.text)}</span
+                            ><span hidden id=${staleId}>${stale.text}</span>`
                         : nothing
                     }
                   </div>

@@ -236,9 +236,9 @@ Which events and forecasts the card loads:
 
 `entities` · `start_date` · `first_day_of_week` · `weather_entity` · `refresh_interval` · `refresh_on_navigate`
 
-Its actions, its toolbar and how it opens full size:
+Its actions, how it answers the pointer, its toolbar and how it opens full size:
 
-`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `minute_step` · `toolbar` · `overlay`
+`tap_action` · `hold_action` · `day_tap_action` · `event_tap_action` · `event_hold_action` · `open_links` · `allow_event_edit` · `allow_event_delete` · `hover_highlight` · `press_animation` · `minute_step` · `toolbar` · `overlay`
 
 Its title, its colors and how it writes dates and times:
 

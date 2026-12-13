@@ -672,6 +672,8 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:open_links A SLCM',
       'actions:allow_event_edit E',
       'actions:allow_event_delete E',
+      'actions:hover_highlight A',
+      'actions:press_animation A',
       'actions:minute_step A',
     ],
   ],
@@ -834,9 +836,10 @@ describe('the page registry places every built field exactly once', () => {
     );
     expect(WORKSPACES).toHaveLength(5);
     // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
+    // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
     // Then the Second Calendar (backlog item 406).
-    expect(BUILT.size).toBe(309);
-    expect(PLACED).toHaveLength(309);
+    expect(BUILT.size).toBe(311);
+    expect(PLACED).toHaveLength(311);
   });
 
   it('has no field built but unplaced', () => {

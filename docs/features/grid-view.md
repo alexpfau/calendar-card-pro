@@ -286,9 +286,10 @@ time_grid:
 ## 🔴 The Now Line
 
 A red pill on the hour axis shows the current time, and a line runs from it at that height:
-faintly across every day, and solid across today, with a dot where today's column begins. So
-you see the time and how far through the day you are from across the room. `show_now_line` turns
-it on and off; it is on by default.
+faintly across every day, and solid across today, with a dot where today's column begins. Where
+today is the first day and the pill is drawn, its line starts at the pill, with no dot. So you see
+the time and how far through the day you are from across the room. `show_now_line` turns it on
+and off; it is on by default.
 
 ```yaml
 time_grid:
@@ -303,10 +304,13 @@ time_grid:
   across the event under way, over its color and under everything drawn on it, so it never
   strikes through an event's text.
 - Nothing is drawn while the days shown do not include today, or the current time falls outside
-  the hours shown. The axis keeps its width either way, so paging never moves the days.
-- The axis is as wide as the pill needs, wider than its hour labels alone. A fixed
-  [`axis_width`](#ruling-the-axis) too narrow for the pill, or `show_axis_labels: false`, keeps
-  the lines and draws no pill.
+  the hours shown.
+- The pill takes no room of its own: it sits in the card's padding beside the hour labels, and
+  the days stay where the labels put them. Only where that padding is too narrow, under a larger
+  `time_font_size` or with the days scrolling sideways, does the axis widen for it, the same with
+  or without today shown, so paging never moves the days.
+- A fixed [`axis_width`](#ruling-the-axis) too narrow for the whole pill, 44px at the default
+  label size, or `show_axis_labels: false`, keeps the lines and draws no pill.
 - The line moves on as each minute begins.
 
 ### Coloring the Now Line
@@ -930,8 +934,8 @@ time_grid:
 
 ::: details Which Days Stay & How Wide a Card Must Be
 
-- At the default spacing and content-sized axis, three grid days need 401px before hysteresis, or 417px when the card opens on the grid, is switched to it or is reset to it.
-  A grid already drawing three keeps them while the card narrows to 385px.
+- At the default spacing and content-sized axis, three grid days need 383px before hysteresis, or 399px when the card opens on the grid, is switched to it or is reset to it.
+  A grid already drawing three keeps them while the card narrows to 367px.
 - The days that stay start at today and run forward, reaching back to earlier days only when
   the range ends before the columns are full. A `start_of_week` grid two columns wide on a
   Wednesday shows Wednesday and Thursday, not Monday and Tuesday.

@@ -279,7 +279,10 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(321_000);
+    expect(saved).toBeLessThan(324_000);
+    // The notes on the now pill reaching into the card's padding rather than widening the axis, and
+    // on today's first day starting its line at the pill, move it to 324,000 (backlog item 798).
+    // The reading went to 323,125, taken with stripComments after the last comment was written.
     // The notes on Grid's now indicator, its pill, faint line, today's line and dot and what forced
     // colors draw of each, move it to 321,000 (backlog item 798). The reading went to 320,464,
     // taken with stripComments after the last comment was written.

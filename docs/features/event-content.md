@@ -431,9 +431,10 @@ location_icon_size: '14px'
 - An event that starts and ends in the same minute, such as a reminder, shows its time once:
   `9:41` rather than `9:41 - 9:41`, whatever `show_end_time` says. An event that runs into a
   later minute keeps its range.
-- With a 12-hour clock, Japanese, Korean and Chinese write the day period in their own words and
-  before the time, as in `午前11:00` and `오전 11:00`. Every other language writes AM and PM, and
-  so does grid view's hour axis in every language.
+- With a 12-hour clock, a language with a day period of its own writes it as your browser
+  does, on whichever side of the time it goes: `11:00 ص` in Arabic, `9:05 em` in Swedish,
+  `du. 9:05` in Hungarian, `午前11:00` in Japanese. A language that writes AM and PM keeps them,
+  and so does grid view's hour axis in every language.
 - `show_location_allday: false` hides locations on all-day events only. Timed events keep
   theirs as long as `show_location` is on.
 - The font and icon sizes take the forms described under

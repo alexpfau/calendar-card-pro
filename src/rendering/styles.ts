@@ -299,10 +299,12 @@ export function generateCustomPropertiesObject(config: Types.Config): Record<str
           : 'center',
     '--calendar-card-event-border-radius': 'calc(var(--ha-card-border-radius, 10px) / 2)',
     // The card's own hover color, which the ripple, the wash on an untinted event and the
-    // toolbar's hover and press all draw in.
-    '--ha-ripple-hover-opacity': '0.04',
+    // toolbar's hover and press all draw in. The ripple's strengths are its only reading of
+    // `hover_highlight` and `press_animation`: its rules are in a shadow root of its own, which
+    // the card's copies of its stylesheets do not reach (`pointer-feedback.ts`).
+    '--ha-ripple-hover-opacity': config.hover_highlight === false ? '0' : '0.04',
     '--ha-ripple-hover-color': cardAccentColor(config),
-    '--ha-ripple-pressed-opacity': '0.12',
+    '--ha-ripple-pressed-opacity': config.press_animation === false ? '0' : '0.12',
     '--ha-ripple-pressed-color': cardAccentColor(config),
 
     '--calendar-card-today-indicator-color': config.today_indicator_color,
@@ -7886,6 +7888,15 @@ export const cardStyles = css`
     margin-inline-start: 0;
   }
 
+  /* The events area's clip, out at the card's inline start, so the now pill can reach into the
+     card's padding beside the hour axis (.grid-now-pill). Its own padding stands for the card's,
+     so nothing inside it moves, and nothing else in the grid draws there. Not while a crammed
+     grid scrolls its days in the area, which would then scroll them under the padding. */
+  .calendar-card-pro.grid-view:not(.days-scroll) .content-container {
+    margin-inline-start: calc(-1 * var(--calendar-card-grid-inset));
+    padding-inline-start: var(--calendar-card-grid-inset);
+  }
+
   /* As in column view: the toolbar's 8px stands for the title's margin, gone here. */
   .calendar-card-pro.grid-view .card-toolbar {
     padding-inline-start: 0;
@@ -10258,12 +10269,13 @@ export const cardStyles = css`
      keep the emerald, through --calendar-card-now-color.
 
        .grid-now-pill   on the hour axis, the current time in white on the color, hiding the
-                        hour labels it covers (.grid-axis-pill .grid-axis-label, below)
-       .grid-now-rail   a faint line at the same height across every day of the window, and
-       .grid-axis-pill  its piece from the pill to the days, so the pill and today's line
-                        read as one line running through the week
+                        hour labels it covers (.grid-axis-pill .grid-axis-label, below); its end
+                        meets the first day's leading rule, where the lines begin
+       .grid-now-rail   a faint line at the same height across every day of the window, from
+                        the pill on, so the pill and today's line read as one line through the week
        .grid-now-line   today's own line, solid, from its dot to the column's end
-       .grid-now-dot    centered on today's leading day rule
+       .grid-now-dot    centered on today's leading day rule; left out where today is the first
+                        day and the pill is drawn, since the line then starts at the pill
 
      Drawn only while the window holds today and the time is inside the band; elsewhere none of
      it is. Every part is centered on the time: 2px lines one pixel up, the dot and pill half
@@ -10273,7 +10285,7 @@ export const cardStyles = css`
      body, so every block paints after it. Above the weekend tint and the hour rules, which are
      not positioned, and below the vertical day rules at z-index 1, which it meets at the
      column's leading edge under the dot. It starts at the dot's center, half the gutter before
-     the column, and runs past the column's end across the gutter to the next day's rule, which
+     the column, which on the first day is the pill's end, and runs past the column's end across the gutter to the next day's rule, which
      its cap then covers: the solid line is one stroke from the dot to the next day. The last day
      has no rule after it, and the renderer sets --calendar-card-grid-now-end to 0px there, so it
      ends at its own edge with no cap.
@@ -10385,20 +10397,18 @@ export const cardStyles = css`
     z-index: 2;
   }
 
-  /* The faint line across every day, one element over all of them, the gutter before the first
-     included so it meets the axis's piece. Beneath the blocks and the day rules as today's line
-     is, so an event's fill covers it: it marks the hour, not the events. A tenth of the color,
-     the same on past and future days. */
+  /* The faint line across every day, one element over all of them, from where the pill ends, the
+     first day's leading rule (below). Beneath the blocks and the day rules as today's line is, so
+     an event's fill covers it: it marks the hour, not the events. A tenth of the color, the same
+     on past and future days. */
   .grid-now-rail {
     grid-column: 2 / -1;
     grid-row: 4;
     position: relative;
-    margin-inline-start: calc(-1 * var(--calendar-card-grid-gap, 0px));
     pointer-events: none;
   }
 
-  .grid-now-rail::before,
-  .grid-axis-pill::before {
+  .grid-now-rail::before {
     content: '';
     position: absolute;
     inset-inline: 0;
@@ -10410,52 +10420,123 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  /* The axis's piece runs from the pill's trailing edge to the axis's, and nothing of it shows
-     before the pill: the pill is where the line begins. */
-  .grid-axis-pill::before {
-    inset-inline-start: auto;
-    width: ${GRID_AXIS_PADDING_END_PX - 1.5}px;
-  }
+  /* The time, bold at the hour labels' size, in white on the color, as tall as a label's line and
+     a quarter, and fully rounded. Tabular digits, so it holds one width as the minutes change.
 
-  /* The time, an eighth larger than the hour labels and bold, in white on the color, as tall as a
-     label's line and a half, and fully rounded. Its trailing edge sits just past the labels', and
-     the axis is wide enough for it whatever the time (.grid-now-pill-sample). Kept inside the axis
-     at the band's ends, where it would otherwise be clipped. Tabular digits, so the pill holds one
-     width as the minutes change. */
+     It keeps the axis where the hour labels put it. Its end meets the first day's leading rule,
+     half the gutter past the axis, where the lines begin, and it reaches back past the labels into
+     the card's inline padding, which the events area keeps unclipped in Grid for it
+     (.grid-view:not(.days-scroll) .content-container). Kept inside the axis vertically at the
+     band's ends.
+
+     Its place across is set on .grid-now-pill-anchor around it, a zero-width strip down the axis,
+     and its room in the sizer on .grid-now-pill-sample around its copy there, both in the axis's
+     own font: the gutter and the card's padding may be written in em, which on the pill itself
+     would be the time's em, not the grid's. */
   .grid-now-pill,
-  .grid-axis-sizer .grid-now-pill-sample {
-    font-size: calc(var(--calendar-card-font-size-time) * 1.125);
+  .grid-now-pill-sample > span {
+    font-size: var(--calendar-card-font-size-time);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.26em;
-    padding-inline: 0.45em;
+    padding-inline: 0.33em;
     white-space: nowrap;
   }
 
+  /* The axis clips only top and bottom while it holds the pill, which reaches past it, so the
+     labels the pill hides still go out of sight (below). */
+  .grid-axis-pill {
+    overflow-x: visible;
+    overflow-y: clip;
+  }
+
+  /* How far the pill may reach before the axis, into the card's padding: all of it but 3px, so it
+     stands clear of the card's edge. A crammed grid's events area scrolls, which clips at its own
+     edge where the axis starts, so there it may reach none. And how far past the axis it ends: at
+     the first day's leading rule, half the gutter on, where the faint line and today's line
+     begin. */
+  .grid-container {
+    --calendar-card-grid-pill-reach: calc(var(--calendar-card-grid-inset, 0px) - 3px);
+    --calendar-card-grid-pill-end: calc(0.5 * var(--calendar-card-grid-gap, 0px));
+  }
+
+  ha-card.days-scroll .grid-container {
+    --calendar-card-grid-pill-reach: 0px;
+  }
+
+  /* The pill-wide reading (22:58) in the axis's hidden sizer, less what the pill takes from beyond
+     the axis: its reach, the axis's own padding and its end past the axis. At the shipped sizes
+     that is about the width of an hour label, so the axis keeps the labels' width. Where it is
+     not, a larger time font or a padding a theme took away, the axis widens just enough for the
+     pill, whether or not today is shown, so paging never moves the days. */
   .grid-axis-sizer .grid-now-pill-sample {
+    font-size: inherit;
+    line-height: inherit;
     height: 0;
+    margin-inline-start: calc(
+      -1 *
+        (
+          var(--calendar-card-grid-pill-reach) +
+            ${GRID_AXIS_PADDING_START_PX + GRID_AXIS_PADDING_END_PX}px +
+            var(--calendar-card-grid-pill-end)
+        )
+    );
+  }
+
+  .grid-now-pill-anchor {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(-1 * var(--calendar-card-grid-pill-end));
+    pointer-events: none;
   }
 
   .grid-now-pill {
     position: absolute;
-    inset-inline-end: ${GRID_AXIS_PADDING_END_PX - 1.5}px;
+    inset-inline-end: 0;
     top: clamp(0px, calc(var(--calendar-card-grid-now-top) - 0.63em), calc(100% - 1.26em));
     border-radius: 0.63em;
     background: var(--calendar-card-grid-now-color, #d93025);
     color: #fff;
     text-align: center;
-    pointer-events: none;
+  }
+
+  /* The faint line, and the line of a first day that is today, start where the pill ends. */
+  .grid-now-rail {
+    margin-inline-start: calc(
+      var(--calendar-card-grid-pill-end) - var(--calendar-card-grid-gap, 0px)
+    );
+  }
+
+  .grid-now-line-from-pill {
+    inset-inline-start: calc(
+      var(--calendar-card-grid-pill-end) - var(--calendar-card-grid-gap, 0px)
+    );
+  }
+
+  /* A browser that cannot clip one way alone clips the axis both ways, so the pill stays inside
+     it, end and all, and reaches nothing past it: the sizer widens the axis for the whole pill,
+     and the lines start at the axis's end, where the pill then ends. */
+  @supports not (overflow-y: clip) {
+    .grid-axis-pill {
+      overflow: hidden;
+    }
+
+    ha-card .grid-container,
+    ha-card.days-scroll .grid-container {
+      --calendar-card-grid-pill-reach: 0px;
+      --calendar-card-grid-pill-end: 0px;
+    }
   }
 
   /* An hour label the pill covers is not drawn, as a label under a badge would be: it moves a
      whole axis down, where the axis clips it. Measured in pixels from the label's center to the
-     pill's, both as placed, clamps included, so it holds at any hour height, under a fixed
-     height that compresses the hours and at any label cadence; the two meet once that distance
-     is under the pill's half height and a label's ink. In the label's own em: the pill is
-     1.125 x 1.26 = 1.4175 of them tall. max(d, -d) is the distance's size, which needs no abs().
-     The overlap is scaled by a hundred thousand, so the move is a step: a label overlapping by a
-     thousandth of a pixel already goes the whole axis. Scaled by a thousand, one a few hundredths
-     of a pixel inside the cutoff moved by only some of the axis, and stood beside the wrong hour. */
+     pill's, both as placed, clamps included, so it holds at any hour height, under a fixed height
+     that compresses the hours and at any label cadence; the two meet once that distance is under
+     the pill's half height, 0.63 of a label's em, and a label's ink, 0.4 of it. max(d, -d) is the
+     distance's size, which needs no abs(). The overlap is scaled by a hundred thousand, so the
+     move is a step: a label overlapping by a thousandth of a pixel already goes the whole axis.
+     Scaled by a thousand, one a few hundredths of a pixel inside the cutoff moved by only some of
+     the axis, and stood beside the wrong hour. */
   .grid-axis-pill .grid-axis-label {
     --calendar-card-grid-label-at: clamp(
       0px,
@@ -10464,7 +10545,7 @@ export const cardStyles = css`
     );
     --calendar-card-grid-label-off: calc(
       var(--calendar-card-grid-label-at) +
-        0.5em - clamp(0.71em, var(--calendar-card-grid-now-top), calc(100% - 0.71em))
+        0.5em - clamp(0.63em, var(--calendar-card-grid-now-top), calc(100% - 0.63em))
     );
     top: calc(
       var(--calendar-card-grid-label-at) +
@@ -10472,7 +10553,7 @@ export const cardStyles = css`
           0px,
           calc(
             (
-                1.11em - max(
+                1.03em - max(
                     var(--calendar-card-grid-label-off),
                     -1 * var(--calendar-card-grid-label-off)
                   )
@@ -10508,8 +10589,7 @@ export const cardStyles = css`
       z-index: 2;
     }
 
-    .grid-now-rail,
-    .grid-axis-pill::before {
+    .grid-now-rail {
       display: none;
     }
   }

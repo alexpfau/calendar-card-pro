@@ -221,6 +221,10 @@ const actionsSchema = Helpers.memoizeLast(
           ...(opensDetails ? [bool('allow_event_edit'), bool('allow_event_delete')] : []),
         ]
       : []),
+    // How the card answers the pointer: every card has something under it to answer, a card with
+    // lists alone included, so neither is gated.
+    bool('hover_highlight'),
+    bool('press_animation'),
     // Every time field the card draws steps by it, an event's and a to-do's alike, so a card with
     // lists alone has it too. Not gated on what opens a form: a day's tap, the toolbar's add button,
     // an event's details and a to-do's row each open one.

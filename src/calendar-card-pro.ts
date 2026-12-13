@@ -68,13 +68,14 @@ import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
 import * as Overlay from './rendering/overlay';
+import * as PointerFeedback from './rendering/pointer-feedback';
 import * as Presentation from './rendering/presentation';
 import * as Render from './rendering/render';
 import * as SearchPanel from './rendering/search-panel';
 import * as Styles from './rendering/styles';
 import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
-import { adoptTodoSeams, releaseTodoSeams } from './rendering/todo-styles';
+import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
 import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
 import type { SidebarResize } from './todos/resize';
@@ -1558,6 +1559,7 @@ class CalendarCardPro extends LitElement {
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
+      ...this._panelFeedback,
     };
     this._refuseLiftingTouch();
     this._showDialog(EventPopover.EVENT_POPOVER_TAG, dialogParams);
@@ -4459,6 +4461,9 @@ class CalendarCardPro extends LitElement {
     this._todoCold = false;
     this._todoStatus = '';
     if (this.shadowRoot) {
+      // Each is taken off by its own identity, so the root holds the sheets as written meanwhile;
+      // the next update draws the card's answers again (`_drawPointerFeedback`).
+      PointerFeedback.applyPointerFeedback(this.shadowRoot, PointerFeedback.FULL_FEEDBACK);
       releaseTodoSeams(this.shadowRoot);
       this._todos?.detachStyles(this.shadowRoot);
     }
@@ -5145,6 +5150,7 @@ class CalendarCardPro extends LitElement {
         settled();
         this._todos = runtime;
         setTodoLeaves(runtime.leaves);
+        PointerFeedback.noteSources(runtime.styles);
         // The configuration may have lost its lists while the file loaded. A card removed
         // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
         if (this._todoSetup.kind === 'none' || !this.isConnected) return;
@@ -7423,6 +7429,7 @@ class CalendarCardPro extends LitElement {
       title: MonthRender.monthDayTitle(day, language),
       anchor: at && { ...at, rect: at.rect ?? anchor.getBoundingClientRect() },
       dark: this._panelsDark(),
+      ...this._panelFeedback,
       language,
       focusRinged,
     };
@@ -7485,6 +7492,7 @@ class CalendarCardPro extends LitElement {
         rect: aside ? new DOMRect(aside.left, line.top, aside.width, line.height) : line,
       },
       dark: this._panelsDark(),
+      ...this._panelFeedback,
       language: this.effectiveLanguage,
     };
     this._showDialog(DayPanel.DAY_PANEL_TAG, params);
@@ -8386,7 +8394,37 @@ class CalendarCardPro extends LitElement {
     });
   }
 
+  /** The card's answers to the pointer (`hover_highlight`, `press_animation`). */
+  private get _pointerFeedback(): PointerFeedback.PointerFeedback {
+    return PointerFeedback.pointerFeedback(this.config ?? {});
+  }
+
+  /**
+   * The card's answers as a panel it opens takes them, only where one is off: a card with both
+   * hands its panels what it always did, and a panel without them draws both.
+   */
+  private get _panelFeedback(): { feedback?: PointerFeedback.PointerFeedback } {
+    const feedback = this._pointerFeedback;
+    return feedback === PointerFeedback.FULL_FEEDBACK ? {} : { feedback };
+  }
+
+  /**
+   * Draws the card's stylesheets with its answers to the pointer, every sheet its root holds by
+   * now: its own, and the to-do seams' and `todos.js`'s once a card with lists takes them. A card
+   * with both answers on, as every card is unless told otherwise, holds its sheets as written and
+   * is not touched.
+   */
+  private _drawPointerFeedback(): void {
+    if (!this.shadowRoot) return;
+    const feedback = this._pointerFeedback;
+    if (feedback !== PointerFeedback.FULL_FEEDBACK) {
+      PointerFeedback.noteSources([Styles.cardStyles, todoSeamStyles]);
+    }
+    PointerFeedback.applyPointerFeedback(this.shadowRoot, feedback);
+  }
+
   updated(changedProps: PropertyValues) {
+    this._drawPointerFeedback();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
@@ -10718,6 +10756,7 @@ class CalendarCardPro extends LitElement {
         translations,
         FormatUtils.resolveTimeFormat24h(this.effectiveConfig, hass),
         this.effectiveConfig.time_two_digit_hours,
+        this.effectiveLanguage,
       ),
       { text: translations.undo, action: () => void this._undoMove(move, shown) },
     );
@@ -14469,6 +14508,7 @@ class CalendarCardPro extends LitElement {
       // Over the card: the magnifier ends the row, so the panel hangs back across it.
       hang: getComputedStyle(button).direction === 'rtl' ? 'right' : 'left',
       dark: this._panelsDark(),
+      ...this._panelFeedback,
       language: this.effectiveLanguage,
       pastOpacity: this.effectiveConfig.past_event_opacity / 100,
     };

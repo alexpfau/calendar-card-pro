@@ -212,7 +212,10 @@ arrives, takes the renderer's own path, untouched.
   the lanes holds only the events of calendars in no lane. A to-do row
   takes an event row's metrics, and its time the day's time options (`TodoCalendar.time`), written
   by the card's own `formatTime` (`TodoKit.formatTime`) into the event's own time row, `.time` and
-  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. The Day
+  `.time-actual` around Home Assistant's clock icon, so the card's time rules lay it out. Every
+  drawn to-do time, here and on the other surfaces, also goes through the card's
+  `isolateClockReadings` (`TodoKit.isolateClockReadings`, `todos/text.ts` › `laidOut`), so a
+  12-hour reading reads whole beside right-to-left words; what is announced stays plain. The Day
   Panel's and the Day List's rows (`renderMonthDayRows`, the leaves' `day-rows`) are the same rows in
   `.month-day-table`, their time options those rows' own (`TodoRows.time`), the time beside the
   title.

@@ -240,6 +240,8 @@ export const DEFAULT_CONFIG: Types.Config = {
   // Five minutes, as `minute-step.ts` › `DEFAULT_MINUTE_STEP`: written out, since `check:docs` reads
   // this table as text.
   minute_step: 5,
+  hover_highlight: true,
+  press_animation: true,
 
   // The toolbar ships hidden; shown, it draws what anyone looking at a calendar needs: every
   // control on except `reset`, which is for a screen several people share, and `overlay`. Elsewhere

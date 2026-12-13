@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 324 rows, 0a3787c2d39ff969, difference 1
-shared · todo_lists: []: 324 rows, 0a3787c2d39ff969, difference 1
-shared · todo_lists: null: 324 rows, 0a3787c2d39ff969, difference 1
-shared · todo_lists: [calendar.family]: 324 rows, 0a3787c2d39ff969, difference 1
-shared · todo_lists: [{ name }]: 324 rows, 0a3787c2d39ff969, difference 1
-shared · todos: block: 324 rows, 0a3787c2d39ff969, difference 1
-shared · toolbar.todos: 324 rows, 0a3787c2d39ff969, difference 1
-shared · overlay.todo_lists: 324 rows, 0a3787c2d39ff969, difference 1
-shared · overlay.todos: 324 rows, 0a3787c2d39ff969, difference 1
-shared · overlay.toolbar.todos: 324 rows, 0a3787c2d39ff969, difference 1
-shared · view: todos: 324 rows, 0a3787c2d39ff969, difference 1
-shared · switcher names todos: 324 rows, fb95dab85099dd8a, difference 2
-shared · todos: policy and lock: 324 rows, 0a3787c2d39ff969, difference 1
-list · no key: 326 rows, 50cd80cbad813c7f, difference 1
-list · todo_lists: []: 326 rows, 50cd80cbad813c7f, difference 1
-list · todo_lists: null: 326 rows, 50cd80cbad813c7f, difference 1
-list · todo_lists: [calendar.family]: 326 rows, 50cd80cbad813c7f, difference 1
-list · todo_lists: [{ name }]: 326 rows, 50cd80cbad813c7f, difference 1
-list · todos: block: 326 rows, 50cd80cbad813c7f, difference 1
-list · toolbar.todos: 326 rows, 50cd80cbad813c7f, difference 1
-list · overlay.todo_lists: 326 rows, 50cd80cbad813c7f, difference 1
-list · overlay.todos: 326 rows, 50cd80cbad813c7f, difference 1
-list · overlay.toolbar.todos: 326 rows, 50cd80cbad813c7f, difference 1
-list · view: todos: 326 rows, 50cd80cbad813c7f, difference 1
-list · switcher names todos: 326 rows, ccd9d109a45c1bc1, difference 2
-list · todos: policy and lock: 326 rows, 50cd80cbad813c7f, difference 1
-column · no key: 326 rows, d028e8a5ba407f6f, difference 1
-column · todo_lists: []: 326 rows, d028e8a5ba407f6f, difference 1
-column · todo_lists: null: 326 rows, d028e8a5ba407f6f, difference 1
-column · todo_lists: [calendar.family]: 326 rows, d028e8a5ba407f6f, difference 1
-column · todo_lists: [{ name }]: 326 rows, d028e8a5ba407f6f, difference 1
-column · todos: block: 326 rows, d028e8a5ba407f6f, difference 1
-column · toolbar.todos: 326 rows, d028e8a5ba407f6f, difference 1
-column · overlay.todo_lists: 326 rows, d028e8a5ba407f6f, difference 1
-column · overlay.todos: 326 rows, d028e8a5ba407f6f, difference 1
-column · overlay.toolbar.todos: 326 rows, d028e8a5ba407f6f, difference 1
-column · view: todos: 326 rows, d028e8a5ba407f6f, difference 1
-column · switcher names todos: 326 rows, a6cc5bf974d0f82b, difference 2
-column · todos: policy and lock: 326 rows, d028e8a5ba407f6f, difference 1
-grid · no key: 324 rows, 2ac085505d5c18fd, difference 1
-grid · todo_lists: []: 324 rows, 2ac085505d5c18fd, difference 1
-grid · todo_lists: null: 324 rows, 2ac085505d5c18fd, difference 1
-grid · todo_lists: [calendar.family]: 324 rows, 2ac085505d5c18fd, difference 1
-grid · todo_lists: [{ name }]: 324 rows, 2ac085505d5c18fd, difference 1
-grid · todos: block: 324 rows, 2ac085505d5c18fd, difference 1
-grid · toolbar.todos: 324 rows, 2ac085505d5c18fd, difference 1
-grid · overlay.todo_lists: 324 rows, 2ac085505d5c18fd, difference 1
-grid · overlay.todos: 324 rows, 2ac085505d5c18fd, difference 1
-grid · overlay.toolbar.todos: 324 rows, 2ac085505d5c18fd, difference 1
-grid · view: todos: 324 rows, 2ac085505d5c18fd, difference 1
-grid · switcher names todos: 324 rows, a1c0ad4ad787376e, difference 2
-grid · todos: policy and lock: 324 rows, 2ac085505d5c18fd, difference 1
-month · no key: 318 rows, 5f3262ddd2474282, difference 1
-month · todo_lists: []: 318 rows, 5f3262ddd2474282, difference 1
-month · todo_lists: null: 318 rows, 5f3262ddd2474282, difference 1
-month · todo_lists: [calendar.family]: 318 rows, 5f3262ddd2474282, difference 1
-month · todo_lists: [{ name }]: 318 rows, 5f3262ddd2474282, difference 1
-month · todos: block: 318 rows, 5f3262ddd2474282, difference 1
-month · toolbar.todos: 318 rows, 5f3262ddd2474282, difference 1
-month · overlay.todo_lists: 318 rows, 5f3262ddd2474282, difference 1
-month · overlay.todos: 318 rows, 5f3262ddd2474282, difference 1
-month · overlay.toolbar.todos: 318 rows, 5f3262ddd2474282, difference 1
-month · view: todos: 318 rows, 5f3262ddd2474282, difference 1
-month · switcher names todos: 318 rows, f11cf023ebaef65e, difference 2
-month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
+shared · no key: 326 rows, d6fc53c71e3bd044, difference 1
+shared · todo_lists: []: 326 rows, d6fc53c71e3bd044, difference 1
+shared · todo_lists: null: 326 rows, d6fc53c71e3bd044, difference 1
+shared · todo_lists: [calendar.family]: 326 rows, d6fc53c71e3bd044, difference 1
+shared · todo_lists: [{ name }]: 326 rows, d6fc53c71e3bd044, difference 1
+shared · todos: block: 326 rows, d6fc53c71e3bd044, difference 1
+shared · toolbar.todos: 326 rows, d6fc53c71e3bd044, difference 1
+shared · overlay.todo_lists: 326 rows, d6fc53c71e3bd044, difference 1
+shared · overlay.todos: 326 rows, d6fc53c71e3bd044, difference 1
+shared · overlay.toolbar.todos: 326 rows, d6fc53c71e3bd044, difference 1
+shared · view: todos: 326 rows, d6fc53c71e3bd044, difference 1
+shared · switcher names todos: 326 rows, 634e147ef6e42965, difference 2
+shared · todos: policy and lock: 326 rows, d6fc53c71e3bd044, difference 1
+list · no key: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · todo_lists: []: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · todo_lists: null: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · todo_lists: [calendar.family]: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · todo_lists: [{ name }]: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · todos: block: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · toolbar.todos: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · overlay.todo_lists: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · overlay.todos: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · overlay.toolbar.todos: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · view: todos: 328 rows, 91b15dfdfff4e1a5, difference 1
+list · switcher names todos: 328 rows, ebfafae5ba37302f, difference 2
+list · todos: policy and lock: 328 rows, 91b15dfdfff4e1a5, difference 1
+column · no key: 328 rows, d7b6c7e73d3b782b, difference 1
+column · todo_lists: []: 328 rows, d7b6c7e73d3b782b, difference 1
+column · todo_lists: null: 328 rows, d7b6c7e73d3b782b, difference 1
+column · todo_lists: [calendar.family]: 328 rows, d7b6c7e73d3b782b, difference 1
+column · todo_lists: [{ name }]: 328 rows, d7b6c7e73d3b782b, difference 1
+column · todos: block: 328 rows, d7b6c7e73d3b782b, difference 1
+column · toolbar.todos: 328 rows, d7b6c7e73d3b782b, difference 1
+column · overlay.todo_lists: 328 rows, d7b6c7e73d3b782b, difference 1
+column · overlay.todos: 328 rows, d7b6c7e73d3b782b, difference 1
+column · overlay.toolbar.todos: 328 rows, d7b6c7e73d3b782b, difference 1
+column · view: todos: 328 rows, d7b6c7e73d3b782b, difference 1
+column · switcher names todos: 328 rows, c3b69cf00e95f8f2, difference 2
+column · todos: policy and lock: 328 rows, d7b6c7e73d3b782b, difference 1
+grid · no key: 326 rows, 5fa832eef296135f, difference 1
+grid · todo_lists: []: 326 rows, 5fa832eef296135f, difference 1
+grid · todo_lists: null: 326 rows, 5fa832eef296135f, difference 1
+grid · todo_lists: [calendar.family]: 326 rows, 5fa832eef296135f, difference 1
+grid · todo_lists: [{ name }]: 326 rows, 5fa832eef296135f, difference 1
+grid · todos: block: 326 rows, 5fa832eef296135f, difference 1
+grid · toolbar.todos: 326 rows, 5fa832eef296135f, difference 1
+grid · overlay.todo_lists: 326 rows, 5fa832eef296135f, difference 1
+grid · overlay.todos: 326 rows, 5fa832eef296135f, difference 1
+grid · overlay.toolbar.todos: 326 rows, 5fa832eef296135f, difference 1
+grid · view: todos: 326 rows, 5fa832eef296135f, difference 1
+grid · switcher names todos: 326 rows, 5226416e482e87bf, difference 2
+grid · todos: policy and lock: 326 rows, 5fa832eef296135f, difference 1
+month · no key: 320 rows, 21d42c54036b3103, difference 1
+month · todo_lists: []: 320 rows, 21d42c54036b3103, difference 1
+month · todo_lists: null: 320 rows, 21d42c54036b3103, difference 1
+month · todo_lists: [calendar.family]: 320 rows, 21d42c54036b3103, difference 1
+month · todo_lists: [{ name }]: 320 rows, 21d42c54036b3103, difference 1
+month · todos: block: 320 rows, 21d42c54036b3103, difference 1
+month · toolbar.todos: 320 rows, 21d42c54036b3103, difference 1
+month · overlay.todo_lists: 320 rows, 21d42c54036b3103, difference 1
+month · overlay.todos: 320 rows, 21d42c54036b3103, difference 1
+month · overlay.toolbar.todos: 320 rows, 21d42c54036b3103, difference 1
+month · view: todos: 320 rows, 21d42c54036b3103, difference 1
+month · switcher names todos: 320 rows, 1d3eb340eb3addc5, difference 2
+month · todos: policy and lock: 320 rows, 21d42c54036b3103, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"3e06a814416b"}
 {"target":{"kind":"overview","block":"starting_layout"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Overview"],"value":"List","text":"e74e030c5c1c"}
@@ -235,7 +235,7 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"layout:column.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Down To","yamlPath":"column.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Columns","text":"d868ad7d8e5a"}
 {"target":{"kind":"field","id":"layout:time_grid.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Down To","yamlPath":"time_grid.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Grid","text":"e62ea37867b1"}
 {"target":{"kind":"field","id":"layout:column.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Minimum Day Width","yamlPath":"column.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"140px","tag":"Only in Columns","text":"5ed8c7c60d19"}
-{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"3d6673afbbc4"}
+{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"049325977d24"}
 {"target":{"kind":"field","id":"layout:min_lane_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:lanes"},"label":"Minimum Lane Width","yamlPath":"min_lane_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"112px","tag":"Needs Calendar Lanes","needs":"Calendar Lanes","text":"1a7862382a33"}
 {"target":{"kind":"field","id":"layout:lanes_fallback","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"When Lanes Don’t Fit","yamlPath":"list.lanes_fallback","crumbs":["Size & Spacing","Narrow Cards"],"value":"Scroll them sideways","tag":"Only in List","text":"859d571e8784"}
 {"target":{"kind":"field","id":"layout:month.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Minimum Day Width","yamlPath":"month.min_day_width","crumbs":["Size & Spacing","Wide or Narrow Month"],"value":"80px","tag":"Only in Month","text":"415f79a233a2"}
@@ -285,6 +285,8 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
+{"target":{"kind":"field","id":"actions:hover_highlight","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Hover Highlight","yamlPath":"hover_highlight","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"1ac39d7c80b6"}
+{"target":{"kind":"field","id":"actions:press_animation","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Press Animation","yamlPath":"press_animation","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"4768f9e6d063"}
 {"target":{"kind":"field","id":"actions:minute_step","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minute Steps","yamlPath":"minute_step","crumbs":["Taps & Refresh","Taps"],"value":"5 minutes","text":"37c079e8f955"}
 {"target":{"kind":"field","id":"actions:refresh_interval","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh Interval","yamlPath":"refresh_interval","crumbs":["Taps & Refresh","Refresh"],"value":"30 min","text":"99b699aeb3f4"}
 {"target":{"kind":"field","id":"actions:refresh_on_navigate","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh On Navigation","yamlPath":"refresh_on_navigate","crumbs":["Taps & Refresh","Refresh"],"value":"On","text":"441c8ce7eb7a"}
@@ -560,7 +562,7 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"layout:column.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Down To","yamlPath":"column.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Columns","text":"d868ad7d8e5a"}
 {"target":{"kind":"field","id":"layout:time_grid.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Down To","yamlPath":"time_grid.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Grid","text":"e62ea37867b1"}
 {"target":{"kind":"field","id":"layout:column.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Minimum Day Width","yamlPath":"column.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"140px","tag":"Only in Columns","text":"5ed8c7c60d19"}
-{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"3d6673afbbc4"}
+{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"049325977d24"}
 {"target":{"kind":"field","id":"layout:min_lane_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:lanes"},"label":"Minimum Lane Width","yamlPath":"list.min_lane_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"112px","tag":"Needs Calendar Lanes","needs":"Calendar Lanes","text":"e1a58672f9da"}
 {"target":{"kind":"field","id":"layout:lanes_fallback","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:lanes"},"label":"When Lanes Don’t Fit","yamlPath":"list.lanes_fallback","crumbs":["Size & Spacing","Narrow Cards"],"value":"Scroll them sideways","tag":"Needs Calendar Lanes","needs":"Calendar Lanes","text":"859d571e8784"}
 {"target":{"kind":"field","id":"layout:month.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Minimum Day Width","yamlPath":"month.min_day_width","crumbs":["Size & Spacing","Wide or Narrow Month"],"value":"80px","tag":"Only in Month","text":"415f79a233a2"}
@@ -610,6 +612,8 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
+{"target":{"kind":"field","id":"actions:hover_highlight","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Hover Highlight","yamlPath":"hover_highlight","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"1ac39d7c80b6"}
+{"target":{"kind":"field","id":"actions:press_animation","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Press Animation","yamlPath":"press_animation","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"4768f9e6d063"}
 {"target":{"kind":"field","id":"actions:minute_step","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minute Steps","yamlPath":"minute_step","crumbs":["Taps & Refresh","Taps"],"value":"5 minutes","text":"37c079e8f955"}
 {"target":{"kind":"field","id":"actions:refresh_interval","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh Interval","yamlPath":"refresh_interval","crumbs":["Taps & Refresh","Refresh"],"value":"30 min","text":"99b699aeb3f4"}
 {"target":{"kind":"field","id":"actions:refresh_on_navigate","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh On Navigation","yamlPath":"refresh_on_navigate","crumbs":["Taps & Refresh","Refresh"],"value":"On","text":"441c8ce7eb7a"}
@@ -887,7 +891,7 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"layout:column.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Down To","yamlPath":"column.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","text":"d868ad7d8e5a"}
 {"target":{"kind":"field","id":"layout:time_grid.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Down To","yamlPath":"time_grid.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Grid","text":"e62ea37867b1"}
 {"target":{"kind":"field","id":"layout:column.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minimum Day Width","yamlPath":"column.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"140px","text":"5ed8c7c60d19"}
-{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"3d6673afbbc4"}
+{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"049325977d24"}
 {"target":{"kind":"field","id":"layout:min_lane_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","grid"]},"label":"Minimum Lane Width","yamlPath":"list.min_lane_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"112px","tag":"Only in List and Grid","text":"20f6cbd8c880"}
 {"target":{"kind":"field","id":"layout:lanes_fallback","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"When Lanes Don’t Fit","yamlPath":"list.lanes_fallback","crumbs":["Size & Spacing","Narrow Cards"],"value":"Scroll them sideways","tag":"Only in List","text":"3dbfaa94645f"}
 {"target":{"kind":"field","id":"layout:month.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Minimum Day Width","yamlPath":"month.min_day_width","crumbs":["Size & Spacing","Wide or Narrow Month"],"value":"80px","tag":"Only in Month","text":"415f79a233a2"}
@@ -937,6 +941,8 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
+{"target":{"kind":"field","id":"actions:hover_highlight","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Hover Highlight","yamlPath":"hover_highlight","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"1ac39d7c80b6"}
+{"target":{"kind":"field","id":"actions:press_animation","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Press Animation","yamlPath":"press_animation","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"4768f9e6d063"}
 {"target":{"kind":"field","id":"actions:minute_step","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minute Steps","yamlPath":"minute_step","crumbs":["Taps & Refresh","Taps"],"value":"5 minutes","text":"37c079e8f955"}
 {"target":{"kind":"field","id":"actions:refresh_interval","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh Interval","yamlPath":"refresh_interval","crumbs":["Taps & Refresh","Refresh"],"value":"30 min","text":"99b699aeb3f4"}
 {"target":{"kind":"field","id":"actions:refresh_on_navigate","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh On Navigation","yamlPath":"refresh_on_navigate","crumbs":["Taps & Refresh","Refresh"],"value":"On","text":"441c8ce7eb7a"}
@@ -1214,7 +1220,7 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"layout:column.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Down To","yamlPath":"column.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Columns","text":"d868ad7d8e5a"}
 {"target":{"kind":"field","id":"layout:time_grid.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"live"},"label":"Down To","yamlPath":"time_grid.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","text":"e62ea37867b1"}
 {"target":{"kind":"field","id":"layout:column.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Minimum Day Width","yamlPath":"column.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"140px","tag":"Only in Columns","text":"5ed8c7c60d19"}
-{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","text":"3d6673afbbc4"}
+{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","text":"049325977d24"}
 {"target":{"kind":"field","id":"layout:min_lane_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"gated","by":"layout:lanes"},"label":"Minimum Lane Width","yamlPath":"time_grid.min_lane_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"40px","tag":"Needs Calendar Lanes","needs":"Calendar Lanes","text":"e1ee71a1364e"}
 {"target":{"kind":"field","id":"layout:lanes_fallback","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"When Lanes Don’t Fit","yamlPath":"list.lanes_fallback","crumbs":["Size & Spacing","Narrow Cards"],"value":"Scroll them sideways","tag":"Only in List","text":"3dbfaa94645f"}
 {"target":{"kind":"field","id":"layout:month.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["month"]},"label":"Minimum Day Width","yamlPath":"month.min_day_width","crumbs":["Size & Spacing","Wide or Narrow Month"],"value":"80px","tag":"Only in Month","text":"415f79a233a2"}
@@ -1264,6 +1270,8 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","column","month"]},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Only in List, Columns, and Month","text":"d25c55160aea"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
+{"target":{"kind":"field","id":"actions:hover_highlight","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Hover Highlight","yamlPath":"hover_highlight","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"1ac39d7c80b6"}
+{"target":{"kind":"field","id":"actions:press_animation","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Press Animation","yamlPath":"press_animation","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"4768f9e6d063"}
 {"target":{"kind":"field","id":"actions:minute_step","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minute Steps","yamlPath":"minute_step","crumbs":["Taps & Refresh","Taps"],"value":"5 minutes","text":"37c079e8f955"}
 {"target":{"kind":"field","id":"actions:refresh_interval","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh Interval","yamlPath":"refresh_interval","crumbs":["Taps & Refresh","Refresh"],"value":"30 min","text":"99b699aeb3f4"}
 {"target":{"kind":"field","id":"actions:refresh_on_navigate","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh On Navigation","yamlPath":"refresh_on_navigate","crumbs":["Taps & Refresh","Refresh"],"value":"On","text":"441c8ce7eb7a"}
@@ -1538,7 +1546,7 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"layout:column.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Down To","yamlPath":"column.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Columns","text":"d868ad7d8e5a"}
 {"target":{"kind":"field","id":"layout:time_grid.min_days_to_show","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Down To","yamlPath":"time_grid.min_days_to_show","crumbs":["Size & Spacing","Narrow Cards"],"value":"1","tag":"Only in Grid","text":"e62ea37867b1"}
 {"target":{"kind":"field","id":"layout:column.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["column"]},"label":"Minimum Day Width","yamlPath":"column.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"140px","tag":"Only in Columns","text":"5ed8c7c60d19"}
-{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"3d6673afbbc4"}
+{"target":{"kind":"field","id":"layout:time_grid.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["grid"]},"label":"Minimum Day Width","yamlPath":"time_grid.min_day_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"100px","tag":"Only in Grid","text":"049325977d24"}
 {"target":{"kind":"field","id":"layout:min_lane_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list","grid"]},"label":"Minimum Lane Width","yamlPath":"list.min_lane_width","crumbs":["Size & Spacing","Narrow Cards"],"value":"112px","tag":"Only in List and Grid","text":"20f6cbd8c880"}
 {"target":{"kind":"field","id":"layout:lanes_fallback","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"When Lanes Don’t Fit","yamlPath":"list.lanes_fallback","crumbs":["Size & Spacing","Narrow Cards"],"value":"Scroll them sideways","tag":"Only in List","text":"3dbfaa94645f"}
 {"target":{"kind":"field","id":"layout:month.min_day_width","page":"size_spacing"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minimum Day Width","yamlPath":"month.min_day_width","crumbs":["Size & Spacing","Wide or Narrow Month"],"value":"80px","text":"415f79a233a2"}
@@ -1589,6 +1597,8 @@ month · todos: policy and lock: 318 rows, 5f3262ddd2474282, difference 1
 {"target":{"kind":"field","id":"actions:open_links","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"gated","by":"actions:event_tap_action"},"label":"Open Links in Events","yamlPath":"open_links","crumbs":["Taps & Refresh","Taps"],"value":"Off","tag":"Needs both event actions set to Nothing","needs":"both event actions set to Nothing","text":"65ed0062d6dc"}
 {"target":{"kind":"field","id":"actions:allow_event_edit","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Editing Events","yamlPath":"allow_event_edit","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"cd9cf581cdd3"}
 {"target":{"kind":"field","id":"actions:allow_event_delete","page":"taps_refresh"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Allow Deleting Events","yamlPath":"allow_event_delete","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"ed8af1f377b1"}
+{"target":{"kind":"field","id":"actions:hover_highlight","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Hover Highlight","yamlPath":"hover_highlight","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"1ac39d7c80b6"}
+{"target":{"kind":"field","id":"actions:press_animation","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Press Animation","yamlPath":"press_animation","crumbs":["Taps & Refresh","Taps"],"value":"On","text":"4768f9e6d063"}
 {"target":{"kind":"field","id":"actions:minute_step","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Minute Steps","yamlPath":"minute_step","crumbs":["Taps & Refresh","Taps"],"value":"5 minutes","text":"37c079e8f955"}
 {"target":{"kind":"field","id":"actions:refresh_interval","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh Interval","yamlPath":"refresh_interval","crumbs":["Taps & Refresh","Refresh"],"value":"30 min","text":"99b699aeb3f4"}
 {"target":{"kind":"field","id":"actions:refresh_on_navigate","page":"taps_refresh"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Refresh On Navigation","yamlPath":"refresh_on_navigate","crumbs":["Taps & Refresh","Refresh"],"value":"On","text":"441c8ce7eb7a"}

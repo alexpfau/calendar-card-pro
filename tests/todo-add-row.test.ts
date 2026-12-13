@@ -1142,7 +1142,12 @@ describe('sending', () => {
     await choose(card, 'date', 'Tomorrow');
     expect(
       [...menu(card, 'time')!.querySelectorAll('.todo-add-hint')].map((hint) => text(hint)),
-    ).toEqual(['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', '']);
+    ).toEqual(
+      // Each drawn alone, so isolated as an event row's reading is.
+      ['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', ''].map((time) =>
+        time ? `\u2068${time}\u2069` : time,
+      ),
+    );
   });
 
   it('opens the time a list needs with its date, and asks for it at Add', async () => {
@@ -2358,7 +2363,10 @@ describe('Today in sections (backlog item 546)', () => {
     // Morning has no full hour left, but the draft keeps its row.
     const note = addRow(card, 'morning')!.querySelector('.todo-add-stale');
     expect(text(note)).toBe('11:00 has passed.');
-    expect(fieldOf(card, 'morning').getAttribute('aria-describedby')).toContain(note!.id);
+    const described = fieldOf(card, 'morning').getAttribute('aria-describedby')!.split(' ');
+    expect(
+      described.map((id) => text(addRow(card, 'morning')!.querySelector(`[id="${id}"]`))),
+    ).toContain('11:00 has passed.');
     const timeChip = addRow(card, 'morning')!.querySelector('[data-picker="time"]')!;
     expect(timeChip.classList.contains('is-error')).toBe(true);
     expect(timeChip.classList.contains('todo-overdue')).toBe(false);
