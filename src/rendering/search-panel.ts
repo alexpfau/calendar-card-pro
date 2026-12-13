@@ -746,7 +746,7 @@ export class SearchPanel extends Shell.PopoverShell {
         >
         <span class="result-detail"
           >${row.dayText} ·
-          ${row.timeText}${
+          ${isolateClockReadings(row.timeText, `${row.dayText} · `)}${
             row.location ? html` · ${marked(row.location, hit.location)}` : nothing
           }</span
         >

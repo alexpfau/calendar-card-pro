@@ -879,7 +879,8 @@ function dayLabelText(
  * free. For a card that draws none (`second` is `null`) they are the parts it was handed, the
  * very value the binding had before the option existed, so the cell's markup is the same node for
  * node. Its styles are its own, so the card's stylesheet is the same with the option set or not,
- * and it gives way to the number, cut short with an ellipsis, rather than push it.
+ * and it gives way to the number rather than push it: it draws the widest of its forms that fits
+ * ({@link firstThatFits}), and where even its day does not fit, nothing, never a cut-off digit.
  *
  * A tappable event names its day's date as its description, by the id the date carries. With a
  * second date drawn, that id moves from the date to a hidden label after the parts, which says
@@ -901,26 +902,67 @@ export function withCellSecondary(
   labelText: () => string,
 ): TemplateResult[] {
   if (second === null) return parts;
+  const forms = [second.text, ...(second.narrower ?? []), ''];
   const alternate = html`<span
     class="secondary-date"
     style=${styleMap({
       'margin-inline-end': 'auto',
       'padding-inline-end': '4px',
       'min-width': '0',
-      overflow: 'hidden',
-      'text-overflow': 'ellipsis',
+      ...FIT_LINE,
       'font-size': '0.8em',
       'font-weight': '400',
       color: 'var(--secondary-text-color)',
       opacity,
     })}
-    >${second.text}</span
+    >${firstThatFits(forms)}</span
   >`;
   const label =
     labelId === undefined
       ? []
       : [html`<span class="label-name" id=${labelId}>${labelText()}</span>`];
   return [alternate, ...parts, ...label];
+}
+
+/**
+ * A line one text high that keeps its first line and hides the rest: a wrapping flex line whose
+ * overflow is clipped below the first. The lines it hides start a line further down, so a tall
+ * mark on one of them (Thai's, above its letters) cannot reach into the line drawn. Clipped
+ * without scrolling where the browser can, so finding a hidden form in the page cannot scroll it
+ * into view and leave it there.
+ */
+const FIT_LINE = {
+  display: 'flex',
+  'flex-wrap': 'wrap',
+  'align-content': 'flex-start',
+  'row-gap': '1em',
+  height: '1em',
+  overflow: typeof CSS !== 'undefined' && CSS.supports?.('overflow', 'clip') ? 'clip' : 'hidden',
+} as const;
+
+/**
+ * Forms of one date, widest first, drawn so that only the first that fits its line shows: a
+ * Wide Month cell's named date, then its month shortened, then its day alone, then nothing.
+ * Done in layout, so nothing is measured and nothing is redrawn as the card's width changes.
+ *
+ * Each level is a {@link FIT_LINE} holding the narrower forms first, at no width of their own,
+ * then the widest form. Where the widest fits, it shares the first line and takes all of its
+ * space, so the narrower forms before it get none and are clipped away. Where it does not, it
+ * wraps to the hidden second line, and the narrower forms take the whole first line and choose
+ * among themselves the same way.
+ *
+ * @param forms - The forms, widest first, at least two, the last one empty
+ * @returns The levels to draw
+ */
+function firstThatFits(forms: string[]): TemplateResult[] {
+  const [widest, ...narrower] = forms;
+  const rest =
+    narrower.length > 1
+      ? html`<span style=${styleMap({ ...FIT_LINE, flex: '1 1 0', 'min-width': '0' })}
+          >${firstThatFits(narrower)}</span
+        >`
+      : html`<span style=${styleMap({ flex: '1 1 0', 'min-width': '0' })}>${narrower[0]}</span>`;
+  return [rest, html`<span style=${styleMap({ flex: '1000000 0 auto' })}>${widest}</span>`];
 }
 
 //-----------------------------------------------------------------------------

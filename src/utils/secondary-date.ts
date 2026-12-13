@@ -25,6 +25,11 @@ export interface SecondaryText {
   text: string;
   /** What is read, where it is not `text`: digits for a date drawn in Hebrew letters. */
   spoken?: string;
+  /**
+   * Narrower forms of `text`, widest first, for a place that draws the first that fits: a Wide
+   * Month cell's named date, its month shortened, then its day alone. Absent where there is none.
+   */
+  narrower?: string[];
 }
 
 /**
@@ -119,17 +124,15 @@ export function hebrewNumeral(value: number): string {
 
 /** The options a form asks `Intl` for. */
 function optionsFor(
-  form: SecondaryForm | 'day',
+  form: SecondaryForm | 'day' | 'brief',
   language: string,
   calendar: SecondaryCalendar,
 ): Intl.DateTimeFormatOptions {
   if (form === 'day') return { day: 'numeric' };
   const numericMonth =
     (calendar === 'chinese' || calendar === 'dangi') && !readsLunarMonthNames(language);
-  const month = numericMonth ? 'numeric' : 'long';
-  return form === 'full'
-    ? { day: 'numeric', month, year: 'numeric' }
-    : { day: 'numeric', month: numericMonth ? 'numeric' : 'long' };
+  const month = numericMonth ? 'numeric' : form === 'brief' ? 'short' : 'long';
+  return form === 'full' ? { day: 'numeric', month, year: 'numeric' } : { day: 'numeric', month };
 }
 
 /**
@@ -137,7 +140,9 @@ function optionsFor(
  *
  * A Wide Month cell (`cell`) draws the day alone, its month named where `named`: on the
  * calendar's 1st, and on the page's first day, so the month in progress is never left unnamed.
- * In a card set in Hebrew a Hebrew date is drawn in letters, and read in digits.
+ * A named cell date carries its narrower forms too, the month shortened and then the day alone,
+ * so a cell too narrow for the month's name still draws the day. In a card set in Hebrew a Hebrew
+ * date is drawn in letters, and read in digits.
  *
  * @param date - The local day
  * @param calendar - The calendar
@@ -156,6 +161,23 @@ export function secondaryDate(
   const day = secondaryDayNumber(date, calendar);
   if (day === null) return null;
   const shape = form === 'cell' ? (named || day === 1 ? 'short' : 'day') : form;
+  const written = writeDate(date, calendar, language, shape);
+  if (written === null || form !== 'cell' || shape === 'day') return written;
+  const narrower: string[] = [];
+  for (const each of ['brief', 'day'] as const) {
+    const text = writeDate(date, calendar, language, each)?.text;
+    if (text && text !== written.text && !narrower.includes(text)) narrower.push(text);
+  }
+  return narrower.length === 0 ? written : { ...written, narrower };
+}
+
+/** A date written in one shape, as {@link secondaryDate} returns it. */
+function writeDate(
+  date: Date,
+  calendar: SecondaryCalendar,
+  language: string,
+  shape: Exclude<SecondaryForm, 'cell'> | 'day' | 'brief',
+): SecondaryText | null {
   const format = formatFor(language, calendar, optionsFor(shape, language, calendar));
   if (!format) return null;
   const parts = format.formatToParts(utcCalendarDay(date));
