@@ -144,11 +144,16 @@ interface PlannedBlock {
   /** Every row it held when planned, drawn or not: the rows that may take a slot under a peek. */
   readonly holds: readonly string[];
   readonly status?: BlockStatus;
+  readonly failureCount: number;
   readonly list?: ListModel;
   readonly tomorrow?: boolean;
   /** Whether it draws a "+N more" line, held with the plan so the line never comes or goes. */
   readonly more: boolean;
 }
+
+/** The status lines that take vertical room in the plan. */
+const statusCount = (blocks: readonly SidebarBlock[]) =>
+  blocks.reduce((sum, block) => sum + Number(!!block.status) + (block.failures?.length ?? 0), 0);
 
 /** The plan the sidebar last drew. */
 interface Plan {
@@ -284,6 +289,15 @@ export function createSidebar(
   const root = () => host.root()?.querySelector<HTMLElement>('.todo-sb') ?? null;
   /** The scroller, whose rows leave and arrive in place once a hold ends (backlog item 459). */
   const scroller = () => root()?.querySelector<HTMLElement>('.todo-sb-scroll') ?? null;
+  const syncScrollCue = () => {
+    const scroll = scroller();
+    if (!scroll) return;
+    // scrollTop can be fractional even though both heights are rounded to whole pixels.
+    scroll.parentElement?.toggleAttribute(
+      'data-more-below',
+      scroll.scrollHeight - scroll.clientHeight - Math.max(0, scroll.scrollTop) > 1,
+    );
+  };
   const motion = createRowMotion(() => host.inert());
 
   // Lists mode's rows drag (backlog item 551): each list's block is somewhere to drop a row.
@@ -714,7 +728,7 @@ export function createSidebar(
     if (!readings) return floors;
     const measured = readings;
     const rowPx = mode === 'today' || twoLine ? measured.row2 : measured.row;
-    const statuses = blocks.filter((block) => block.status).length;
+    const statuses = statusCount(blocks);
     const fit = (taken: number): number[] => {
       const space = room(
         measured.height - taken,
@@ -758,7 +772,7 @@ export function createSidebar(
     const used =
       blocks.length * readings.header +
       rows * rowPx +
-      blocks.filter((block) => block.status).length * readings.status +
+      statusCount(blocks) * readings.status +
       counts.filter((count, at) => count < blocks[at].rows.length).length * readings.more;
     return fitRoom(readings.height, used, blocks.length, rows, {
       row: todos.sidebar_row_height ? 0 : one ? growth.row : growth.row2,
@@ -815,7 +829,8 @@ export function createSidebar(
         fresh.some(
           (block, at) =>
             block.key !== previous.blocks[at].key ||
-            block.rows.length !== previous.blocks[at].holds.length,
+            block.rows.length !== previous.blocks[at].holds.length ||
+            (block.failures?.length ?? 0) !== previous.blocks[at].failureCount,
         ));
     const addGrew =
       !!savedAdd &&
@@ -859,6 +874,7 @@ export function createSidebar(
             slots,
             holds: block.rows.map((row) => row.key),
             status: block.status,
+            failureCount: block.failures?.length ?? 0,
             list: block.list,
             tomorrow: block.tomorrow,
             more: slots.length < block.rows.length,
@@ -890,7 +906,9 @@ export function createSidebar(
         count: now?.count ?? 0,
         total: now?.rows.length ?? 0,
         list: now?.list ?? planned.list,
-        status: planned.status,
+        status:
+          planned.status === 'nothingToday' && now?.failures?.length ? undefined : planned.status,
+        failures: now?.failures,
         tomorrow: now ? now.tomorrow : planned.tomorrow,
         more: planned.more,
         // What its "+N more" counts: the block's rows now that no slot draws, so a row checked
@@ -1225,9 +1243,14 @@ export function createSidebar(
    *
    * @param status - Why it draws one
    * @param list - Its list, in Lists mode
+   * @param todayFailure - Whether Today is reporting a failed list
    * @returns The row
    */
-  const statusRow = (status: BlockStatus, list?: ListModel): TemplateResult => {
+  const statusRow = (
+    status: BlockStatus,
+    list?: ListModel,
+    todayFailure = false,
+  ): TemplateResult => {
     const s = strings();
     if (status === 'loading') {
       return html`<div class="todo-sb-status" role="status">
@@ -1247,7 +1270,9 @@ export function createSidebar(
               : status === 'failed'
                 ? `${session.t().loadFailed} ${list?.name ?? ''}`
                 : s.unavailable;
-    return html`<div class="todo-sb-status">${text}</div>`;
+    return todayFailure
+      ? html`<div class="todo-sb-status todo-load-error" role="status">${text}</div>`
+      : html`<div class="todo-sb-status">${text}</div>`;
   };
 
   /**
@@ -1808,65 +1833,68 @@ export function createSidebar(
               </div>`
             : html`<h2 class="todo-sb-title">${s.lists}</h2>`
         }
-        <div class="todo-sb-scroll">
-          ${probes(model, mode)}
-          ${
-            lists.length
-              ? repeat(
-                  blocks,
-                  (block) => block.key,
-                  (block) => {
-                    const rows = block.slots;
-                    return html`<section class="todo-sb-block" data-block-key=${block.key}>
-                      ${
-                        mode === 'lists'
-                          ? listHeader(block.list!, rows.length, block.total, reachable)
-                          : sectionHeader(
-                              block.key,
-                              block.count,
-                              rows.length,
-                              !!block.tomorrow,
-                              reachable,
-                            )
-                      }
-                      ${block.status ? statusRow(block.status, block.list) : nothing}
-                      ${
-                        rows.length
-                          ? renderRows(
-                              model,
-                              block.key,
-                              rows,
-                              (row) =>
+        <div class="todo-sb-scroll-frame">
+          <div class="todo-sb-scroll" @scroll=${syncScrollCue}>
+            ${probes(model, mode)}
+            ${
+              lists.length
+                ? repeat(
+                    blocks,
+                    (block) => block.key,
+                    (block) => {
+                      const rows = block.slots;
+                      return html`<section class="todo-sb-block" data-block-key=${block.key}>
+                        ${
+                          mode === 'lists'
+                            ? listHeader(block.list!, rows.length, block.total, reachable)
+                            : sectionHeader(
+                                block.key,
+                                block.count,
+                                rows.length,
+                                !!block.tomorrow,
+                                reachable,
+                              )
+                        }
+                        ${block.failures?.map((list) => statusRow('failed', list, true)) ?? nothing}
+                        ${block.status ? statusRow(block.status, block.list) : nothing}
+                        ${
+                          rows.length
+                            ? renderRows(
+                                model,
+                                block.key,
+                                rows,
+                                (row) =>
+                                  mode === 'lists'
+                                    ? listDue(row, datesShown)
+                                    : todayMeta(model, row, block.key, !!block.tomorrow),
+                                rowPx,
+                                mode !== 'lists',
+                                mode === 'lists' ? block.list : undefined,
+                              )
+                            : nothing
+                        }
+                        ${
+                          block.more
+                            ? moreLine(
+                                block.hidden,
                                 mode === 'lists'
-                                  ? listDue(row, datesShown)
-                                  : todayMeta(model, row, block.key, !!block.tomorrow),
-                              rowPx,
-                              mode !== 'lists',
-                              mode === 'lists' ? block.list : undefined,
-                            )
-                          : nothing
-                      }
-                      ${
-                        block.more
-                          ? moreLine(
-                              block.hidden,
-                              mode === 'lists'
-                                ? block.list!.name
-                                : sectionWord(block.key, !!block.tomorrow),
-                              block.key,
-                            )
-                          : nothing
-                      }
-                    </section>`;
-                  },
-                )
-              : html`<div class="todo-sb-hidden">
-                  <p>${s.listsHidden}</p>
-                  <button type="button" class="todo-button" @click=${() => host.showLists()}>
-                    ${s.showLists}
-                  </button>
-                </div>`
-          }
+                                  ? block.list!.name
+                                  : sectionWord(block.key, !!block.tomorrow),
+                                block.key,
+                              )
+                            : nothing
+                        }
+                      </section>`;
+                    },
+                  )
+                : html`<div class="todo-sb-hidden">
+                    <p>${s.listsHidden}</p>
+                    <button type="button" class="todo-button" @click=${() => host.showLists()}>
+                      ${s.showLists}
+                    </button>
+                  </div>`
+            }
+          </div>
         </div>
         ${old ? html`<p class="todo-notice">${fill(s.needsVersion, { version: '2024.1' })}</p>` : nothing}
         ${rowDrag.notice() !== undefined ? html`<p class="todo-notice todo-drop-notice">${rowDrag.notice()}</p>` : nothing}
@@ -1878,6 +1906,7 @@ export function createSidebar(
       const surface = root();
       motion.after(scroller());
       if (!surface) return;
+      syncScrollCue();
       if (modeArrival !== undefined) {
         const side = modeArrival;
         modeArrival = undefined;
@@ -1886,10 +1915,20 @@ export function createSidebar(
         modeMotion = scroll && !host.inert() ? kit.arriveFrom(scroll, side) : undefined;
       }
       // What the observer watches: the sidebar, its scroller and every probe.
-      const watched = [surface, ...surface.querySelectorAll('.todo-sb-scroll, [data-measure]')];
+      const watched = [
+        surface,
+        ...surface.querySelectorAll(
+          '.todo-sb-scroll, .todo-sb-block, .todo-sb-hidden, [data-measure]',
+        ),
+      ];
       if (!observer && typeof ResizeObserver === 'function') {
         observer = new ResizeObserver((entries) => {
+          syncScrollCue();
+          if (entries.every(({ target }) => target.matches('.todo-sb-block, .todo-sb-hidden'))) {
+            return;
+          }
           for (const entry of entries) {
+            if (entry.target.matches('.todo-sb-block, .todo-sb-hidden')) continue;
             const box = entry.borderBoxSize?.[0];
             sizes.set(entry.target, {
               inline: entry.target.classList.contains('todo-sb-scroll')
