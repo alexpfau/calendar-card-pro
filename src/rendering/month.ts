@@ -927,13 +927,18 @@ export function withCellSecondary(
 
 /**
  * A line one text high that keeps its first line and hides the rest: a wrapping flex line whose
- * overflow is clipped below the first.
+ * overflow is clipped below the first. The lines it hides start a line further down, so a tall
+ * mark on one of them (Thai's, above its letters) cannot reach into the line drawn. Clipped
+ * without scrolling where the browser can, so finding a hidden form in the page cannot scroll it
+ * into view and leave it there.
  */
 const FIT_LINE = {
   display: 'flex',
   'flex-wrap': 'wrap',
   'align-content': 'flex-start',
+  'row-gap': '1em',
   height: '1em',
+  overflow: typeof CSS !== 'undefined' && CSS.supports?.('overflow', 'clip') ? 'clip' : 'hidden',
 } as const;
 
 /**
@@ -954,8 +959,7 @@ function firstThatFits(forms: string[]): TemplateResult[] {
   const [widest, ...narrower] = forms;
   const rest =
     narrower.length > 1
-      ? html`<span
-          style=${styleMap({ ...FIT_LINE, flex: '1 1 0', 'min-width': '0', overflow: 'hidden' })}
+      ? html`<span style=${styleMap({ ...FIT_LINE, flex: '1 1 0', 'min-width': '0' })}
           >${firstThatFits(narrower)}</span
         >`
       : html`<span

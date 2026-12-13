@@ -272,11 +272,14 @@ describe('a card with the option', () => {
     // Dec 1 is 21 Jumada II, the page's first day: its month is named, so it carries every form.
     expect(first?.style.flexWrap).toBe('wrap');
     expect(first?.style.height).toBe('1em');
+    // The hidden lines start a line down, so no tall mark on them reaches the line drawn.
+    expect(first?.style.rowGap).toBe('1em');
     const [narrower, widest] = [...(first?.children ?? [])] as HTMLElement[];
     expect(widest.textContent).toBe('Jumada II 21');
     expect(widest.style.flexGrow).toBe('1000000');
     expect(narrower.style.flexBasis).toBe('0px');
     expect(narrower.style.flexWrap).toBe('wrap');
+    expect(narrower.style.rowGap).toBe('1em');
     const [day, short] = [...narrower.children] as HTMLElement[];
     expect(short.textContent).toBe('Jum. II 21');
     expect(day.textContent).toBe('21');
