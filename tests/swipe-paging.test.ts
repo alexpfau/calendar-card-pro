@@ -105,20 +105,43 @@ class RecordingResizeObserver {
 
 const originalResizeObserver = globalThis.ResizeObserver;
 
-/** One event a day at 09:00, named for its day, from May through July. */
+/**
+ * Whether the fixture's events last all day rather than half an hour from 09:00
+ * (`answerAllDay`). Reset after every case.
+ */
+let allDayEvents = false;
+
+/**
+ * Answers with all-day events from here on, for a case that reads no event. A grid draws an
+ * all-day event in its band and a timed one as a block, and fits every block by reading computed
+ * styles (`_applyGridDisclosureSafety`), which happy-dom answers by parsing the card's whole
+ * stylesheet. That pass was most of a crammed grid's cost: about 300 ms a draw locally and over a
+ * second on CI, where a case drawing the grid three times ran out its 5 s (backlog item 808).
+ * Where the days scroll and which page a gesture turns to are the same either way.
+ */
+function answerAllDay(): void {
+  allDayEvents = true;
+}
+
+/** One event a day at 09:00, or all day (`answerAllDay`), named for its day, May to July. */
 function eventsBetween(start: Date, end: Date): Types.CalendarEventData[] {
   const events: Types.CalendarEventData[] = [];
   for (let day = new Date(2026, 4, 1); day < new Date(2026, 7, 1);) {
     const key = day.toISOString().slice(0, 10);
+    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
     const at = new Date(`${key}T09:00:00.000Z`);
     if (at >= start && at < end) {
       events.push({
         summary: `Event ${key}`,
-        start: { dateTime: `${key}T09:00:00.000Z` },
-        end: { dateTime: `${key}T09:30:00.000Z` },
+        ...(allDayEvents
+          ? { start: { date: key }, end: { date: next.toISOString().slice(0, 10) } }
+          : {
+              start: { dateTime: `${key}T09:00:00.000Z` },
+              end: { dateTime: `${key}T09:30:00.000Z` },
+            }),
       });
     }
-    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+    day = next;
   }
   return events;
 }
@@ -318,6 +341,7 @@ beforeEach(() => {
 afterEach(async () => {
   held.forEach((release) => release());
   held = [];
+  allDayEvents = false;
   await new Promise((resolve) => setImmediate(resolve));
   document.removeEventListener('hass-action', recordHassAction);
   document.body.innerHTML = '';
@@ -722,6 +746,8 @@ describe("the card's ripple after a swipe", () => {
 });
 
 describe('where a swipe pages nothing at all', () => {
+  beforeEach(answerAllDay);
+
   /** A plain touch on the days: did the card start a gesture for it? */
   function armsFor(card: CardUnderTest): boolean {
     pointer(content(card), 'pointerdown', 600, 300);
@@ -809,9 +835,7 @@ describe('where a swipe pages nothing at all', () => {
     swipe(content(column), ...LEFT);
     await settle(column);
     expect(range(column)).toBe(NEXT);
-    // Over a second in a full local run; the limit is set for CI's slower runner under load
-    // rather than for a hang.
-  }, 30_000);
+  });
 
   it('swipes a grid configured to cramp while it sheds days instead', async () => {
     const card = await mount({ view: 'grid', time_grid: { min_days_fallback: 'cramp' } });
@@ -1455,6 +1479,7 @@ describe('the motion of a swipe', () => {
   });
 
   it('slides a page the arrows turned to in on a grid without CSS swipe paging', async () => {
+    answerAllDay();
     const crammed = { min_days_fallback: 'cramp', min_days_to_show: 7 } as const;
     const card = await mount({ view: 'grid', time_grid: crammed });
     await measure(card, 300);
@@ -1467,7 +1492,7 @@ describe('the motion of a swipe', () => {
       transform: `translateX(${Constants.UI.STEP_ARRIVAL_OFFSET}px)`,
       opacity: Constants.UI.ARRIVAL_OPACITY,
     });
-  }, 30_000);
+  });
 
   it('lets a page asked for since take the arrival with it', async () => {
     const card = await mount();
@@ -1512,6 +1537,8 @@ describe('the motion of a swipe', () => {
 });
 
 describe('a crammed page turned any way (backlog item 725)', () => {
+  beforeEach(answerAllDay);
+
   /** Columns and Grid, each crammed below `min_day_width` so their days scroll sideways. */
   const CRAMMED = [
     ['column', 'column'],
