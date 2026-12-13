@@ -88,16 +88,21 @@ export function ringHover(ev: PointerEvent): void {
 
 /**
  * Notes where a press on a line went down: on its ring with a mouse's main button, or anything
- * else. Read at `pointerdown`, the one event that says what the pointer is; a touch's emulated
- * mouse events come after it and change nothing.
+ * else, and marks the ring's hover from it, so the press washes what its click acts on. Read at
+ * `pointerdown`, the one event that says what the pointer is; a touch's emulated mouse events come
+ * after it and change nothing.
  *
  * @param ev - The press
  */
 export function ringDown(ev: PointerEvent): void {
   const line = ev.currentTarget as Element | null;
   if (!line) return;
-  if (ev.pointerType !== 'mouse') line.removeAttribute('data-ring-hover');
-  downOnRing.set(line, ev.pointerType === 'mouse' && ev.button === 0 && onRing(line, ev.clientX));
+  const ring = ev.pointerType === 'mouse' && onRing(line, ev.clientX);
+  // Where the press is now, not where the mouse last moved: a line drawn under a resting mouse, as
+  // when a list arrives or a page turns, has heard no move, and its press would wash the whole line
+  // while its click checks the to-do off.
+  line.toggleAttribute('data-ring-hover', ring && line.classList.contains('todo-checkable'));
+  downOnRing.set(line, ring && ev.button === 0);
 }
 
 /**
