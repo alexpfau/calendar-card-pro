@@ -236,6 +236,7 @@ describe('the rewrite', () => {
       'data-lanes-beyond',
       'data-list-head',
       'data-month',
+      'data-more-below',
       'data-move-origin',
       'data-narrow',
       // Mutes the card's ripple under a press that answers with a wash of its own.
