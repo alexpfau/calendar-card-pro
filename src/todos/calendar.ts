@@ -43,7 +43,15 @@ import {
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
-import { countNumber, countText, dayName, relativeDay, timePassedText, timeText } from './text';
+import {
+  countNumber,
+  countText,
+  dayName,
+  laidOut,
+  relativeDay,
+  timePassedText,
+  timeText,
+} from './text';
 import type { CalendarEventData, EventsByDay } from '../config/types';
 import type {
   TodoLeaves,
@@ -494,9 +502,9 @@ export function createCalendar(
     if (!time) {
       if (!overdue) {
         const words = timePassedText(due, row.due, clock, session.strings().timePassed) || at;
-        return words ? session.inDirection(words) : '';
+        return words ? session.inDirection(laidOut(words)) : '';
       }
-      return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(at)}</bdi>` : ''}`;
+      return html`${overdueMark()}${at ? html`<bdi>${session.inDirection(laidOut(at))}</bdi>` : ''}`;
     }
     const words = time.show
       ? timePassedText(due, row.due, clock, session.strings().timePassed) || at
@@ -510,7 +518,7 @@ export function createCalendar(
     // One line: whitespace between the row's boxes draws nothing in a flex row, but would join the
     // meta's text, which is its time and that time's direction marks alone.
     // prettier-ignore
-    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(words)}</span></div></div>`;
+    return html`<div class="time"><div class="time-actual">${icon}<span>${session.inDirection(laidOut(words))}</span></div></div>`;
   };
 
   /**
@@ -1107,7 +1115,9 @@ export function createCalendar(
             session,
             todo,
           )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
-            time ? html`<span class="month-line-time">${session.inDirection(time)}</span>` : nothing
+            time
+              ? html`<span class="month-line-time">${session.inDirection(laidOut(time))}</span>`
+              : nothing
           }
         </div>`,
       );

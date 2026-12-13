@@ -1142,7 +1142,12 @@ describe('sending', () => {
     await choose(card, 'date', 'Tomorrow');
     expect(
       [...menu(card, 'time')!.querySelectorAll('.todo-add-hint')].map((hint) => text(hint)),
-    ).toEqual(['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', '']);
+    ).toEqual(
+      // Each drawn alone, so isolated as an event row's reading is.
+      ['', '9:00 AM', '12:00 PM', '3:00 PM', '6:00 PM', '9:00 PM', ''].map((time) =>
+        time ? `\u2068${time}\u2069` : time,
+      ),
+    );
   });
 
   it('opens the time a list needs with its date, and asks for it at Add', async () => {

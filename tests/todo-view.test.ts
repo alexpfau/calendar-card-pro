@@ -2304,9 +2304,11 @@ describe('the to-do popover', () => {
       card.remove();
       return words;
     };
-    const as = (time: string) => [
+    // A reading drawn alone is isolated, as an event row's is, so it reads whole on a
+    // right-to-left dashboard; one after a word joins that word's run, as a number does.
+    const as = (time: string, alone = time) => [
       [`Tomorrow, ${time}`],
-      time,
+      alone,
       `To-do, Bins in, ${time}, Chores`,
       `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
       `Due date, Tomorrow, ${time}`,
@@ -2317,7 +2319,7 @@ describe('the to-do popover', () => {
     // The layout on screen's own value, which its events follow, whatever another layout says.
     expect(await said({ month: { time_two_digit_hours: true } })).toEqual(as('08:05'));
     expect(await said({ list: { time_two_digit_hours: true } })).toEqual(as('8:05'));
-    expect(await said({ time_24h: false })).toEqual(as('8:05 AM'));
+    expect(await said({ time_24h: false })).toEqual(as('8:05 AM', '\u20688:05 AM\u2069'));
   });
 
   it('sends only the rename when the title alone changed', async () => {

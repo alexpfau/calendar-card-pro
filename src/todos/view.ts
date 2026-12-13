@@ -78,6 +78,7 @@ import {
   dueText,
   fill,
   headingDate,
+  laidOut,
   monthDay,
   relativeDay,
   scheduledSection,
@@ -999,7 +1000,7 @@ export function createView(
     row.item.due.kind === 'none'
       ? ''
       : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : ''}
-          >${dueText(row.item.due, row.due, session.clock(), strings())}</bdi
+          >${laidOut(dueText(row.item.due, row.due, session.clock(), strings()))}</bdi
         >`;
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
@@ -1092,7 +1093,7 @@ export function createView(
         row.due.timePassed || row.due.overdue
           ? dueMeta(row)
           : row.item.due.kind === 'datetime'
-            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            ? html`<bdi>${laidOut(timeText(row.item.due.at, clock))}</bdi>`
             : '',
       );
     const section = (
@@ -1320,7 +1321,7 @@ export function createView(
         row.due.timePassed || row.due.overdue
           ? dueMeta(row)
           : row.item.due.kind === 'datetime'
-            ? html`<bdi>${timeText(row.item.due.at, clock)}</bdi>`
+            ? html`<bdi>${laidOut(timeText(row.item.due.at, clock))}</bdi>`
             : '',
       );
     // Keyed by section, and each section's days by day, so one coming or going leaves the others,
@@ -1721,9 +1722,11 @@ export function createView(
     row.item.completedAt === undefined
       ? ''
       : html`<bdi
-          >${session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
-            datetime: completedWhen(row.item.completedAt),
-          })}</bdi
+          >${laidOut(
+            session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
+              datetime: completedWhen(row.item.completedAt),
+            }),
+          )}</bdi
         >`;
 
   /**
@@ -1783,7 +1786,7 @@ export function createView(
         model,
         row,
         html`<bdi
-          >${ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${when}` : when}</bdi
+          >${laidOut(ahead ? `${monthDay({ kind: 'datetime', at }, host.language())}${clock.separator}${when}` : when)}</bdi
         >`,
       );
     };

@@ -29,6 +29,7 @@ import { state } from 'lit/decorators.js';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import type * as Model from '../interaction/popover-model';
+import { isolateClockReadings } from '../utils/format';
 import type * as Search from '../utils/search';
 
 //-----------------------------------------------------------------------------
@@ -781,7 +782,7 @@ export class SearchPanel extends Shell.PopoverShell {
       <span class="lines">
         <span class="result-title">${marked(row.title, hit.title)}</span>
         <span class="result-detail"
-          >${row.dayText ? html`<span class="due">${row.dayText}</span> · ` : nothing}${row.location}</span
+          >${row.dayText ? html`<span class="due">${isolateClockReadings(row.dayText)}</span> · ` : nothing}${row.location}</span
         >
       </span>
     </div>`;

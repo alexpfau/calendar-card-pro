@@ -1426,7 +1426,8 @@ function directionBefore(text: string): 'ltr' | 'rtl' | null {
  * engines. The text a reader copies carries them, as the grid's accessible names already do
  * (grid-accessibility.ts).
  *
- * For the time row and the grid axis only. The formatter's own strings stay plain, so every
+ * For drawn text only: the time row, the grid axis, and every to-do time drawn (`todos.js` has it
+ * through its kit, `todos/text.ts` › `laidOut`). The formatter's own strings stay plain, so every
  * caller that compares or announces them is unaffected.
  *
  * The space inside each reading also becomes a NO-BREAK SPACE, so a reading never wraps between

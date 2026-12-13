@@ -18,7 +18,7 @@ import { offersToday, todayBlocks } from '../src/todos/sidebar-model';
 import type { TodoItem } from '../src/todos/store';
 import { type Clock, shortDue, weekdayDay } from '../src/todos/text';
 import { intlLocales } from '../src/translations/intl-locales';
-import { formatTime } from '../src/utils/format';
+import { formatTime, isolateClockReadings } from '../src/utils/format';
 
 const WORDS = { overdue: 'Overdue', timePassed: '{when} has passed' };
 
@@ -93,7 +93,7 @@ const list = (rows: RowModel[]) =>
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
-  useCardTime(formatTime);
+  useCardTime(formatTime, isolateClockReadings);
 });
 
 describe(`the sidebar's Today mode under ${ZONE}`, () => {

@@ -6,7 +6,7 @@
  * card: the kit's translator and Home Assistant's strings reach the surfaces another way.
  */
 
-import { cardTime } from './card-time';
+import { cardReadings, cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
 import type { TodoStrings } from './strings';
@@ -192,6 +192,19 @@ export function relativeDay(language: string, days: -1 | 0 | 1): string {
  */
 export function timeText(at: number, clock: Clock): string {
   return cardTime(new Date(at), clock.hour24, clock.twoDigitHours, clock.language);
+}
+
+/**
+ * Drawn text with its 12-hour readings laid out as an event row's are (`isolateClockReadings` in
+ * the card's `utils/format.ts`): each reads as one unit, "9:00 AM" or "9:00 م", where beside
+ * right-to-left words it read "AM 9:00". For what is drawn only, as the card's own rule is; what
+ * is announced or compared stays as the functions here write it.
+ *
+ * @param text - A line as drawn, whole, since where a reading stands decides its layout
+ * @returns The line, unchanged where it holds no 12-hour reading
+ */
+export function laidOut(text: string): string {
+  return cardReadings(text);
 }
 
 /**

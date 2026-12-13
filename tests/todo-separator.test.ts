@@ -9,7 +9,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { formatTime } from '../src/utils/format';
+import { formatTime, isolateClockReadings } from '../src/utils/format';
 import { intlLocales } from '../src/translations/intl-locales';
 import { getTranslations } from '../src/translations/localize';
 import { useCardTime } from '../src/todos/card-time';
@@ -19,7 +19,7 @@ import { type Clock, completedText, dueLong, dueText, shortDue } from '../src/to
 
 beforeAll(() => {
   useIntlLocales(intlLocales);
-  useCardTime(formatTime);
+  useCardTime(formatTime, isolateClockReadings);
 });
 
 /** Wednesday 11 November 2026, 10:00. */
