@@ -13607,7 +13607,8 @@ class CalendarCardPro extends LitElement {
    *
    * The one place that answers it, so every control that makes the card a host joins here:
    * the toolbar's controls, the events while they are targets, the days while each is a
-   * button that runs `day_tap_action`, and the links in event rows (`open_links`). Answered from what
+   * button that runs `day_tap_action`, the links in event rows (`open_links`), and the events area
+   * while it takes a tab stop of its own (`_syncAreaScrollStop`). Answered from what
    * this render draws rather than from the configuration: `event_tap_action: details` on a
    * card showing only "No events", an error or the loading line hosts nothing, and stays a
    * button. A card that hosts controls hands its tap action to a control of its own
@@ -13631,6 +13632,11 @@ class CalendarCardPro extends LitElement {
       toolbar.overlay !== undefined ||
       toolbar.close !== undefined ||
       drawsEventTarget ||
+      // The events area's own tab stop, where days or lanes scroll sideways or it scrolls with
+      // nothing in it to focus (backlog items 663 and 759).
+      this._daysScroll ||
+      this._listLanesScroll ||
+      this._areaScrollsAlone ||
       // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
       this._todoSetup.kind !== 'none'
     );

@@ -760,6 +760,22 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     expect(stop(card)).toEqual(['0', 'group', 'List']);
   });
 
+  it("moves the card's tap to a control of its own once the area takes a stop", async () => {
+    // A focusable group inside a card that is itself a button is a control inside a control.
+    const card = await mountList({
+      event_tap_action: { action: 'none' },
+      tap_action: { action: 'more-info' },
+    });
+    const haCard = () => card.shadowRoot!.querySelector('ha-card')!;
+    expect(haCard().getAttribute('role')).toBe('button');
+
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(haCard().hasAttribute('role')).toBe(false);
+    expect(card.shadowRoot!.querySelector('.card-tap-control')).not.toBeNull();
+  });
+
   it('keeps a stop that holds focus until focus leaves it', async () => {
     // Taken away under the keyboard, the stop would drop focus to the page mid-scroll.
     const card = await mountList({ event_tap_action: { action: 'none' } });

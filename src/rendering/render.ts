@@ -241,10 +241,15 @@ function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
   cardsFocusedItself.add(this);
   HTMLElement.prototype.focus.call(this, options);
   if ((this.getRootNode() as Document | ShadowRoot).activeElement === this) {
-    this.addEventListener('blur', () => releaseCardItself(this), { once: true });
+    this.addEventListener('blur', releaseOnBlur);
   } else {
     releaseCardItself(this);
   }
+}
+
+/** Gives up the card's stop as focus leaves it (`focusCardItself`). */
+function releaseOnBlur(this: HTMLElement): void {
+  releaseCardItself(this);
 }
 
 /**
@@ -254,6 +259,7 @@ function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
  */
 export function releaseCardItself(card: HTMLElement | null): void {
   if (!card || !cardsFocusedItself.delete(card)) return;
+  card.removeEventListener('blur', releaseOnBlur);
   if (card.getAttribute('role') !== 'button') card.removeAttribute('tabindex');
 }
 
