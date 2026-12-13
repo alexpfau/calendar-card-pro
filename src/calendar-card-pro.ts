@@ -190,21 +190,31 @@ export function adoptEditorComponent(module: unknown, tagName: string): void {
   }
 }
 
-/** What Tab can reach in the events area (`holdsFocusable`). */
+/**
+ * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
+ * an event, a day's add button and a month's cell have, and a button or a form field. Not a link:
+ * Safari's Tab passes over links unless an option of its own is on, even with the Mac's keyboard
+ * navigation on, which its Tab needs to reach a button at all.
+ */
 const FOCUSABLE =
-  'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), ' +
-  'select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex^="-"])';
+  '[tabindex]:not([tabindex^="-"]), ' +
+  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
 
 /**
- * Whether anything drawn in `area` takes focus from Tab: an event, a day's add button, a "+N more",
- * a link or a month's cell. One inside an inert subtree, or drawn with no box, does not count.
+ * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
+ * or not drawn, does not count.
  *
  * @param area - The events area
  * @returns True where it holds such an element
  */
 function holdsFocusable(area: Element): boolean {
   for (const element of area.querySelectorAll(FOCUSABLE)) {
-    if (!element.closest('[inert]') && element.getClientRects().length > 0) return true;
+    if (element.closest('[inert]')) continue;
+    const shown =
+      typeof element.checkVisibility === 'function'
+        ? element.checkVisibility({ checkVisibilityCSS: true })
+        : element.getClientRects().length > 0;
+    if (shown) return true;
   }
   return false;
 }
@@ -946,6 +956,9 @@ class CalendarCardPro extends LitElement {
    * a tab stop of its own (`_syncAreaScrollStop`, backlog item 759).
    */
   private _areaScrollsAlone = false;
+  /** What `_watchArea` observes: the events area and the elements it draws directly. */
+  private _areaWatch: ResizeObserver | null = null;
+  private _areaWatched: Element[] = [];
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -5399,6 +5412,10 @@ class CalendarCardPro extends LitElement {
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
+    // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
+    // focus gave it is given up here (`focusCardItself`).
+    Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
+    this._stopAreaWatch();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
@@ -11602,16 +11619,59 @@ class CalendarCardPro extends LitElement {
    * reaches that, and the arrows and Page Down scroll the area from there, so it takes no stop.
    *
    * Read after every update, which covers what the area draws and its events gaining or losing a
-   * tap, and as the card resizes. Only a change redraws, and the stop moves nothing the reading
-   * depends on.
+   * tap, as the card resizes, and, while the area holds nothing to focus, as it or anything it draws
+   * changes size without either, as a font arriving late does (`_watchArea`). Only a change redraws,
+   * and the stop moves nothing the reading depends on. A stop that holds focus stays until focus
+   * leaves it, so a keyboard scrolling the area is never dropped to the page.
    */
   private _syncAreaScrollStop(): void {
-    const area = this.renderRoot.querySelector<HTMLElement>('.content-container');
-    const alone =
-      area !== null && !holdsFocusable(area) && area.scrollHeight - area.clientHeight > 1;
+    const area = this.isConnected
+      ? this.renderRoot.querySelector<HTMLElement>('.content-container')
+      : null;
+    // The loading and error notices are a line each and never scroll, so a card still loading
+    // watches nothing.
+    const candidate =
+      area !== null && !area.querySelector(':scope > .calendar-card') && !holdsFocusable(area);
+    this._watchArea(candidate ? area : null);
+    const alone = candidate && area.scrollHeight - area.clientHeight > 1;
     if (alone === this._areaScrollsAlone) return;
+    if (!alone && area !== null && this.shadowRoot?.activeElement === area) {
+      area.addEventListener('blur', this._onAreaBlur, { once: true });
+      return;
+    }
     this._areaScrollsAlone = alone;
     this.requestUpdate();
+  }
+
+  /** Reads the events area again once focus leaves the stop it kept (`_syncAreaScrollStop`). */
+  private readonly _onAreaBlur = (): void => this._syncAreaScrollStop();
+
+  /**
+   * Watches the events area and each element it draws directly, while it holds nothing to focus,
+   * so a change of size that no update or resize of the card brings is read too. Bound again only
+   * when what it draws is replaced; a card whose events take focus watches nothing.
+   *
+   * @param area - The area to watch, or null to watch nothing
+   */
+  private _watchArea(area: HTMLElement | null): void {
+    const targets = area ? [area, ...area.children] : [];
+    const watched = this._areaWatched;
+    if (targets.length === watched.length && targets.every((each, at) => each === watched[at])) {
+      return;
+    }
+    this._areaWatch?.disconnect();
+    this._areaWatched = [];
+    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
+    this._areaWatch ??= new ResizeObserver(() => this._syncAreaScrollStop());
+    for (const target of targets) this._areaWatch.observe(target);
+    this._areaWatched = targets;
+  }
+
+  /** Stops watching the events area (`_watchArea`). */
+  private _stopAreaWatch(): void {
+    this._areaWatch?.disconnect();
+    this._areaWatch = null;
+    this._areaWatched = [];
   }
 
   /**

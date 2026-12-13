@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import * as Constants from '../src/config/constants';
+import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -636,12 +637,17 @@ describe("the events area's own tab stop (backlog item 759)", () => {
       this.observed.push(target);
     }
     unobserve(): void {}
-    disconnect(): void {}
+    disconnect(): void {
+      this.observed.length = 0;
+    }
   }
   const originalResizeObserver = globalThis.ResizeObserver;
 
   beforeEach(() => {
     document.body.innerHTML = '';
+    // Each case answers its own events, so none may come from an earlier case's cache.
+    localStorage.clear();
+    EventUtils.clearPageStore();
     RecordingResizeObserver.instances = [];
     globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
   });
@@ -652,7 +658,10 @@ describe("the events area's own tab stop (backlog item 759)", () => {
   });
 
   /** A list card answering one event tomorrow, drawn and settled. */
-  async function mountList(overrides: Record<string, unknown> = {}): Promise<CardUnderTest> {
+  async function mountList(
+    overrides: Record<string, unknown> = {},
+    event: Record<string, unknown> = {},
+  ): Promise<CardUnderTest> {
     const day = new Date();
     const at = (hour: number) =>
       new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, hour).toISOString();
@@ -662,7 +671,7 @@ describe("the events area's own tab stop (backlog item 759)", () => {
       states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
       locale: { language: 'en' },
       callApi: async () => [
-        { summary: 'Dentist', start: { dateTime: at(9) }, end: { dateTime: at(10) } },
+        { summary: 'Dentist', start: { dateTime: at(9) }, end: { dateTime: at(10) }, ...event },
       ],
     };
     document.body.appendChild(card);
@@ -751,6 +760,35 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     expect(stop(card)).toEqual(['0', 'group', 'List']);
   });
 
+  it('keeps a stop that holds focus until focus leaves it', async () => {
+    // Taken away under the keyboard, the stop would drop focus to the page mid-scroll.
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    layOut(card, 600, 200);
+    await redraw(card);
+    area(card).focus();
+    expect(card.shadowRoot!.activeElement).toBe(area(card));
+
+    layOut(card, 200, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(card.shadowRoot!.activeElement).toBe(area(card));
+
+    area(card).blur();
+    await settle(card);
+    expect(stop(card)).toEqual([null, null, null]);
+  });
+
+  it('takes a stop where the area holds only links, which Safari tabs past', async () => {
+    const card = await mountList(
+      { event_tap_action: { action: 'none' }, show_description: true, open_links: true },
+      { description: 'Directions: https://example.com/clinic' },
+    );
+    expect(area(card).querySelector('a[href]')).not.toBeNull();
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+  });
+
   it('reads the area again as the card resizes, with nothing else redrawing it', async () => {
     const card = await mountList({ event_tap_action: { action: 'none' } });
     const observer = RecordingResizeObserver.instances.find(({ observed }) =>
@@ -766,6 +804,27 @@ describe("the events area's own tab stop (backlog item 759)", () => {
     observer.callback([{ contentRect: { width: 400 } }]);
     await settle(card);
     expect(stop(card)).toEqual([null, null, null]);
+  });
+
+  it('reads the area again as what it draws grows, as a late font makes it', async () => {
+    // No update and no resize of the card: only the area's own observer sees this.
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    const watch = RecordingResizeObserver.instances.find(({ observed }) =>
+      observed.includes(area(card)),
+    )!;
+    expect(watch.observed.slice(1)).toEqual([...area(card).children]);
+
+    layOut(card, 600, 200);
+    watch.callback([]);
+    await settle(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+  });
+
+  it('watches nothing where the events take focus', async () => {
+    const card = await mountList();
+    expect(
+      RecordingResizeObserver.instances.some(({ observed }) => observed.includes(area(card))),
+    ).toBe(false);
   });
 });
 

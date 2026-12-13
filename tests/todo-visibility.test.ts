@@ -230,6 +230,15 @@ describe('a list under visibility conditions (671)', () => {
         expect($(card, 'ha-card')?.getAttribute('tabindex')).toBe('0');
         $(card, 'ha-card')!.blur();
         expect($(card, 'ha-card')?.hasAttribute('tabindex')).toBe(false);
+
+        // Taken off the page while it holds focus, where WebKit fires no blur, it gives the stop
+        // up too, so the card is not a stop of its own once it is back.
+        $(card, 'ha-card')!.focus();
+        expect($(card, 'ha-card')?.getAttribute('tabindex')).toBe('0');
+        const blur = vi.spyOn($(card, 'ha-card')!, 'dispatchEvent').mockReturnValue(true);
+        card.remove();
+        blur.mockRestore();
+        expect($(card, 'ha-card')?.hasAttribute('tabindex')).toBe(false);
       }
     },
   );

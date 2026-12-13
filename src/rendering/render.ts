@@ -216,6 +216,9 @@ export interface TapControl {
   activate: (control: HTMLElement) => void;
 }
 
+/** The cards holding a tab stop only for the focus `focusCardItself` gave them. */
+const cardsFocusedItself = new WeakSet<HTMLElement>();
+
 /**
  * Focuses a card with lists as its focus of last resort (spec §13.3) without leaving it a tab stop.
  *
@@ -223,7 +226,8 @@ export interface TapControl {
  * takes everything slotted into it out of the Tab order: bound as `tabindex="-1"` for this, it left
  * no control of a card with lists reachable by Tab, and a card focused that way still sends WebKit's
  * next Tab past all of them. So the card takes `tabindex="0"` for this focus alone, and gives it up
- * once focus leaves it, or at once where it did not take focus; the card's own button keeps its.
+ * once focus leaves it, at once where it did not take focus, and as the card is taken off the page,
+ * where WebKit fires no blur (`releaseCardItself`). The card's own button keeps its.
  * Bound as the card's `focus`, so everything that focuses the card goes through it.
  *
  * @param options - As for `HTMLElement.focus`
@@ -233,16 +237,24 @@ function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
     HTMLElement.prototype.focus.call(this, options);
     return;
   }
-  const release = () => {
-    if (this.getAttribute('role') !== 'button') this.removeAttribute('tabindex');
-  };
   this.setAttribute('tabindex', '0');
+  cardsFocusedItself.add(this);
   HTMLElement.prototype.focus.call(this, options);
   if ((this.getRootNode() as Document | ShadowRoot).activeElement === this) {
-    this.addEventListener('blur', release, { once: true });
+    this.addEventListener('blur', () => releaseCardItself(this), { once: true });
   } else {
-    release();
+    releaseCardItself(this);
   }
+}
+
+/**
+ * Gives up the tab stop `focusCardItself` gave a card, if it still holds one.
+ *
+ * @param card - The card's `ha-card`
+ */
+export function releaseCardItself(card: HTMLElement | null): void {
+  if (!card || !cardsFocusedItself.delete(card)) return;
+  if (card.getAttribute('role') !== 'button') card.removeAttribute('tabindex');
 }
 
 /**

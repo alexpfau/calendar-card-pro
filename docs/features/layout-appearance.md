@@ -45,7 +45,7 @@ card_height: 600px
 Scrollbars are thin and show only while the pointer is over the events.
 
 The keyboard scrolls them too: Tab to an event, and the arrow keys and Page Down scroll the events
-from there. Where nothing among them takes Tab, as with
+from there. Where nothing among them but a link takes Tab, as with
 [`event_tap_action: none`](/features/actions#tapping-an-event), the events area takes a Tab stop of
 its own while it scrolls, which screen readers name by the card's title, or its layout's name.
 
