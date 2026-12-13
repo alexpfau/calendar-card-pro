@@ -9768,7 +9768,11 @@ class CalendarCardPro extends LitElement {
             this._holdIndicator = null;
           }
 
-          this._holdIndicator = Feedback.createHoldIndicator(ev, this.config);
+          this._holdIndicator = Feedback.createHoldIndicator(
+            ev,
+            this.config,
+            this.renderRoot.querySelector('ha-card'),
+          );
         }
       }, Constants.TIMING.HOLD_THRESHOLD);
     }

@@ -2148,6 +2148,21 @@ describe('a press on a wide month line', () => {
     expect(sent()).toEqual([]);
   });
 
+  it('marks the ring from where a mouse presses, drawn under it with no move heard', async () => {
+    // As when the line is drawn under a resting mouse: a list arriving, a page turning.
+    const { line } = await setUp();
+    const target = line();
+    const down = (clientX: number) =>
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerType: 'mouse', clientX, bubbles: true }),
+      );
+
+    down(ON_RING.x);
+    expect(target.hasAttribute('data-ring-hover')).toBe(true);
+    down(ON_TITLE.x);
+    expect(target.hasAttribute('data-ring-hover')).toBe(false);
+  });
+
   it('checks it off from a mouse on its ring, sent once the cancel window ends', async () => {
     const { card, line, sent, shown } = await setUp();
     expect(line().classList.contains('todo-checkable')).toBe(true);
