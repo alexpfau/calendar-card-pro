@@ -106,6 +106,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['week start'],
   },
   'time_format.aliases': { field: 'time_format', scope: 'card', queries: ['12h', 'AM/PM'] },
+  // The issue's own words for it (#155), and the calendars its label does not name.
+  'secondary_calendar_mode.aliases': {
+    field: 'secondary_calendar_mode',
+    scope: 'card',
+    queries: ['alternate calendar', 'Jewish', 'Islamic', 'lunar'],
+  },
   'event_type.aliases': { field: 'event_type', scope: 'card', queries: ['all-day events'] },
   'lanes.aliases': { field: 'lanes', scope: 'card', queries: ['column per person', 'swimlanes'] },
   'minute_step.aliases': {

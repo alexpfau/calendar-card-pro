@@ -123,6 +123,7 @@ export const DEFAULT_CONFIG: Types.Config = {
   show_month: true,
   month_font_size: '12px',
   month_color: 'var(--primary-text-color)',
+  secondary_calendar: undefined, // No second date
   weekend_weekday_color: undefined, // Inherit from weekday_color
   weekend_day_color: undefined, // Inherit from day_color
   weekend_month_color: undefined, // Inherit from month_color

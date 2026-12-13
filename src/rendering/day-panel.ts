@@ -48,6 +48,7 @@ import * as Feedback from '../interaction/feedback';
 import type * as Model from '../interaction/popover-model';
 import { reserveScrollingLabelWidths } from '../utils/grid-title-fit';
 import { type RingTarget, isRingTarget, ringTargetOf } from '../utils/search';
+import type { SecondaryText } from '../utils/secondary-date';
 import * as TitleFit from '../utils/title-fit';
 
 //-----------------------------------------------------------------------------
@@ -115,6 +116,11 @@ export interface DayPanelSource {
    * panel is open renames it with its rows; the panel keeps `DayPanelParams.title` without it.
    */
   title?(): string;
+  /**
+   * The day in the card's second calendar, in full, for a line under the title; `null` or absent
+   * for a card that sets no `secondary_calendar`.
+   */
+  secondary?(): SecondaryText | null;
   /** The card's language as it is now, which the title and the rows are marked with. */
   language?(): string;
   /**
@@ -1053,6 +1059,55 @@ export class DayPanel extends Shell.PopoverShell {
     return value && value !== key ? value : fallback;
   }
 
+  /**
+   * The panel's title, under it the day in the card's second calendar on a line of its own, for a
+   * card that sets `secondary_calendar`. For any other card it is the title it was handed, the very
+   * value the binding had before the option existed. Its styles are its own, so the panel's
+   * stylesheet is the same with the option set or not. A Hebrew date drawn in letters is read in
+   * digits.
+   *
+   * @param title - The day, or the add button around it
+   * @param params - What the card handed the panel
+   * @param language - The card's language
+   * @returns What the title draws
+   */
+  private _withSecondaryLine(
+    title: TemplateResult,
+    params: DayPanelParams,
+    language: string,
+  ): TemplateResult {
+    const secondary = params.source.secondary?.();
+    if (!secondary) return title;
+    const hidden = {
+      position: 'absolute',
+      width: '1px',
+      height: '1px',
+      margin: '-1px',
+      padding: '0',
+      overflow: 'hidden',
+      'clip-path': 'inset(50%)',
+      'white-space': 'nowrap',
+      border: '0',
+    };
+    return html`${title}<span
+        class="day-panel-secondary"
+        lang=${language}
+        style=${styleMap({
+          display: 'block',
+          'margin-top': '2px',
+          'font-size': '0.8em',
+          'font-weight': '400',
+          color: 'var(--secondary-text-color)',
+        })}
+        >${
+          secondary.spoken === undefined
+            ? secondary.text
+            : html`<span aria-hidden="true">${secondary.text}</span
+                ><span style=${styleMap(hidden)}>${secondary.spoken}</span>`
+        }</span
+      >`;
+  }
+
   protected render(): TemplateResult {
     const params = this._params;
     if (!params) return html`<dialog></dialog>`;
@@ -1133,7 +1188,7 @@ export class DayPanel extends Shell.PopoverShell {
               id="day-panel-title"
               style=${styleMap({ color: params.source.titleColor?.() })}
             >
-              ${
+              ${this._withSecondaryLine(
                 dayButton
                   ? html`<button
                       type="button"
@@ -1144,8 +1199,10 @@ export class DayPanel extends Shell.PopoverShell {
                     >
                       ${day}
                     </button>`
-                  : day
-              }
+                  : day,
+                params,
+                language,
+              )}
             </h2>
             <button
               type="button"

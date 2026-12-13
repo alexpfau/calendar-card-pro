@@ -412,6 +412,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['content:first_day_of_week', E],
           ['content:time_format', E],
+          ['content:secondary_calendar_mode', A],
           ['content:language_mode', A],
         ],
       },
@@ -434,6 +435,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['day_header:show_month', E],
           ['day_header:month_font_size', A],
           ['day_header:month_color', A],
+          ['content:secondary_calendar_mode', 'reference'],
         ],
       },
       {

@@ -7381,6 +7381,7 @@ class CalendarCardPro extends LitElement {
             : properties;
         },
         title: () => MonthRender.monthDayTitle(day, this.effectiveLanguage),
+        secondary: () => MonthRender.monthDaySecondary(day, this.effectiveLanguage, this.config),
         language: () => this.effectiveLanguage,
         axis: () => this._todoAxis,
         dayLine: () => this._monthDayLine,

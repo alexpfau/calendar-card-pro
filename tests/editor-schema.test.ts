@@ -828,6 +828,7 @@ describe('editor: change detection', () => {
       'location_country_pattern',
       'maximum_height',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_fixed',
       'start_date_mode',
       'start_date_offset',
@@ -2010,6 +2011,7 @@ describe('editor: the panel set', () => {
       card_max_height: 'height_mode',
       filter_duplicates: 'filter_duplicates_mode',
       day_line: 'day_line_mode',
+      secondary_calendar: 'secondary_calendar_mode',
     };
 
     // `weather` and every registered view block are containers offered as their members
@@ -5365,6 +5367,7 @@ describe('editor: every enumerated synthetic option is selectable', () => {
       'language_mode',
       'location_country_mode',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_mode',
       'time_format',
       'today_indicator_style',
