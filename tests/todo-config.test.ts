@@ -126,6 +126,7 @@ describe('resolveTodos', () => {
       show_completed: true,
       default_sort: 'due_date',
       show_notes: true,
+      all_min_rows: 5,
       sidebar: 'auto',
       sidebar_mode: 'lists',
       sidebar_min_rows: 1,
@@ -150,6 +151,7 @@ describe('resolveTodos', () => {
       show_completed: false,
       default_sort: 'custom',
       show_notes: false,
+      all_min_rows: 3,
       sidebar: 'closed',
       sidebar_mode: 'today',
       sidebar_min_rows: 5,
@@ -213,6 +215,17 @@ describe('resolveTodos', () => {
     [Number.NaN, 1],
   ])('reads sidebar_min_rows %s as %s, with a warning where it changes', (value, read) => {
     expect(resolveTodos({ sidebar_min_rows: value }, warn).sidebar_min_rows).toBe(read);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [3.7, 3],
+    [0, 1],
+    [14, 10],
+    ['3', 5],
+    [Number.NaN, 5],
+  ])('reads all_min_rows %s as %s, with a warning where it changes (#1352)', (value, read) => {
+    expect(resolveTodos({ all_min_rows: value }, warn).all_min_rows).toBe(read);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 

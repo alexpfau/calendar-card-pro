@@ -1547,6 +1547,12 @@ export interface TodosConfig {
   default_sort?: TodoSortOrder;
   /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
   show_notes?: boolean;
+  /**
+   * The fewest to-dos each list's card draws under the To-dos view's All, 1 to 10, before
+   * "+N more"; one more where that is all the list holds, and more where the card's height leaves
+   * room.
+   */
+  all_min_rows?: number;
   /** How the sidebar starts where it fits, the same with or without a toolbar. */
   sidebar?: TodoSidebarPolicy;
   /** The mode the sidebar starts in. */

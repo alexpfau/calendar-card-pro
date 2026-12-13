@@ -272,6 +272,7 @@ describe('the To-dos page on a card with a list and a calendar', () => {
     await unfoldAll(editor);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
       'card:todos.view_in',
+      'card:todos.all_min_rows',
       'card:todos.default_sort',
       'card:todos.show_notes',
     ]);
@@ -380,6 +381,7 @@ describe('the To-dos page on a card with lists alone', () => {
       'card:todos.sidebar_secondary_color',
     ]);
     expect(drawn(group(editor, 'heading.todos_view'))).toEqual([
+      'card:todos.all_min_rows',
       'card:todos.default_sort',
       'card:todos.show_notes',
       '→ card:toolbar.todos',

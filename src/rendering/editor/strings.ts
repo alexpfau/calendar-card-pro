@@ -1782,6 +1782,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todos.view_in.option.card.label': 'Card & Full Size',
   'todos.view_in.option.full_size.label': 'Full Size Only',
   'todos.view_in.aliases': 'small card, compact card, overlay, to-dos entry',
+  'todos.all_min_rows': 'To-dos Per List',
+  'todos.all_min_rows.helper':
+    'Each list’s card under All shows at least this many to-dos before +N more. A list with just one more shows it too, and a card with a height of its own shows more where they fit.',
+  'todos.all_min_rows.aliases': 'max items, limit, how many, compact',
   'todos.sidebar_density': 'Density',
   'todos.sidebar_density.helper':
     'Default fits the room around your lists; Compact fits more to-dos with smaller text. Both set the sidebar and the To-dos view’s list rail.',

@@ -3942,33 +3942,22 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What the title row of a card with lists drawn without a toolbar holds at its end: + and the
-   * minimal switcher on a mixed card, or + alone on a to-do-only card, and the overlay's Close
-   * last, which then makes no toolbar of its own. + adds a to-do while the To-dos view shows, where
-   * a list can take one; the calendar keeps its room, so a switch moves nothing and never rewraps
-   * the title.
+   * What the title row of a card with lists drawn without a toolbar holds at its end: the minimal
+   * switcher on a mixed card, and the overlay's Close last, which then makes no toolbar of its own.
+   * It holds no +: without a toolbar the card adds as it did before it had lists, through
+   * `day_tap_action: add-event`, and every list adds from its own card, page and Today's sections
+   * (#1352).
    *
    * @returns Its controls, or undefined where no title row is drawn
    */
   private _titleRowParts():
-    | {
-        add: Toolbar.AddEventButton | null | undefined;
-        switcher?: Toolbar.ViewSwitcher;
-        close?: Toolbar.CloseButton;
-      }
-    | undefined {
+    { switcher?: Toolbar.ViewSwitcher; close?: Toolbar.CloseButton } | undefined {
     if (this._todoSetup.kind === 'none') return undefined;
     if (Config.resolveToolbar(this.config).show) return undefined;
     const switcher = this._minimalSwitcher();
-    if (!switcher && this._todoSetup.kind !== 'todo-only') return undefined;
-    const chrome = this._todos?.chrome?.(this._todoHost);
-    const adds = Config.resolveToolbar(this.config).addEvent && chrome?.canAdd !== false;
-    // + adds to a list the filter shows (backlog item 670); its room stays while none can.
-    const shownAdds = (chrome?.shownCanAdd ?? chrome?.canAdd) !== false;
-    const add = !adds ? undefined : this._showsTodos && shownAdds ? this._todoAddButton() : null;
     const close = this._closeButton();
-    if (!switcher && !add && !close) return undefined;
-    return { add, switcher, close };
+    if (!switcher && !close) return undefined;
+    return { switcher, close };
   }
 
   /**
@@ -3979,7 +3968,7 @@ class CalendarCardPro extends LitElement {
   private _titleRow(): ((title: TemplateResult) => TemplateResult) | undefined {
     const parts = this._titleRowParts();
     if (!parts) return undefined;
-    return (title) => Toolbar.renderTitleRow(title, parts.add, parts.switcher, parts.close);
+    return (title) => Toolbar.renderTitleRow(title, parts.switcher, parts.close);
   }
 
   /**

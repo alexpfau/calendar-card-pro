@@ -198,6 +198,12 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     queries: ['items per list', 'how many'],
     todos: true,
   },
+  'todos.all_min_rows.aliases': {
+    field: 'all_min_rows',
+    scope: 'card',
+    queries: ['max items', 'limit'],
+    todos: true,
+  },
   'todos.view_in.aliases': {
     field: 'view_in',
     scope: 'card',
