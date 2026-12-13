@@ -190,6 +190,35 @@ export function adoptEditorComponent(module: unknown, tagName: string): void {
   }
 }
 
+/**
+ * What Tab reaches in the events area (`holdsFocusable`): an element with a tabindex of its own, as
+ * an event, a day's add button and a month's cell have, and a button or a form field. Not a link:
+ * Safari's Tab passes over links unless an option of its own is on, even with the Mac's keyboard
+ * navigation on, which its Tab needs to reach a button at all.
+ */
+const FOCUSABLE =
+  '[tabindex]:not([tabindex^="-"]), ' +
+  ':is(button, input:not([type="hidden"]), select, textarea):not(:disabled):not([tabindex^="-"])';
+
+/**
+ * Whether anything drawn in `area` takes focus from Tab (`FOCUSABLE`). One inside an inert subtree,
+ * or not drawn, does not count.
+ *
+ * @param area - The events area
+ * @returns True where it holds such an element
+ */
+function holdsFocusable(area: Element): boolean {
+  for (const element of area.querySelectorAll(FOCUSABLE)) {
+    if (element.closest('[inert]')) continue;
+    const shown =
+      typeof element.checkVisibility === 'function'
+        ? element.checkVisibility({ checkVisibilityCSS: true })
+        : element.getClientRects().length > 0;
+    if (shown) return true;
+  }
+  return false;
+}
+
 /** Observe inherited typography, language, and direction changes across shadow boundaries. */
 function observeTypographyAncestors(observer: MutationObserver, host: HTMLElement): void {
   for (let ancestor: Element | null = host; ancestor;) {
@@ -922,6 +951,14 @@ class CalendarCardPro extends LitElement {
    * redraw of the same keeps the user's own scroll.
    */
   private _daysScrollDrawn: { view: string; page: string } | null = null;
+  /**
+   * Whether the events area scrolls up and down and holds nothing that takes focus, which gives it
+   * a tab stop of its own (`_syncAreaScrollStop`, backlog item 759).
+   */
+  private _areaScrollsAlone = false;
+  /** What `_watchArea` observes: the events area and the elements it draws directly. */
+  private _areaWatch: ResizeObserver | null = null;
+  private _areaWatched: Element[] = [];
   private _bodyArrival?: { side?: SwitchSide; dockWas?: boolean };
   /**
    * Whether the next update fades in the form a month just took as the sidebar beside it opened or
@@ -5375,6 +5412,10 @@ class CalendarCardPro extends LitElement {
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
+    // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
+    // focus gave it is given up here (`focusCardItself`).
+    Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
+    this._stopAreaWatch();
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     this.renderRoot.removeEventListener('focusout', this._forgetFoldedChip as EventListener);
 
@@ -5506,6 +5547,8 @@ class CalendarCardPro extends LitElement {
       // And whether more of a list's scrolling lanes lie past the events area's edge.
       this._markLanesBeyond();
       this._pinLaneNotice();
+      // And whether the events area still scrolls up and down.
+      this._syncAreaScrollStop();
 
       // A narrow month's list growing under a cap watches no box of its own room, so a cap that
       // moves is heard here, where it clamps the card or lets it grow again (`_watchMonthList`).
@@ -8529,6 +8572,7 @@ class CalendarCardPro extends LitElement {
       this._measuredWidthPx !== null && this._measuredWidthPx > 0 ? this._listLaneMode : null;
     this._measureListDateColumn();
     this._syncLaneScroll();
+    this._syncAreaScrollStop();
     if (gridChanged && calendarShown) {
       this._syncCascadeThreshold();
       this._syncOverflowStrip();
@@ -11568,6 +11612,69 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Gives the events area a tab stop of its own where it scrolls up and down and holds nothing that
+   * takes focus (backlog item 759), as a list or a grid at a height of its own whose events run no
+   * action does. Chromium makes such a scroller a stop by itself and WebKit does not, so in Safari
+   * a keyboard could neither reach the area nor scroll it. Where anything in it takes focus, Tab
+   * reaches that, and the arrows and Page Down scroll the area from there, so it takes no stop.
+   *
+   * Read after every update, which covers what the area draws and its events gaining or losing a
+   * tap, as the card resizes, and, while the area holds nothing to focus, as it or anything it draws
+   * changes size without either, as a font arriving late does (`_watchArea`). Only a change redraws,
+   * and the stop moves nothing the reading depends on. A stop that holds focus stays until focus
+   * leaves it, so a keyboard scrolling the area is never dropped to the page.
+   */
+  private _syncAreaScrollStop(): void {
+    const area = this.isConnected
+      ? this.renderRoot.querySelector<HTMLElement>('.content-container')
+      : null;
+    // The loading and error notices are a line each and never scroll, so a card still loading
+    // watches nothing.
+    const candidate =
+      area !== null && !area.querySelector(':scope > .calendar-card') && !holdsFocusable(area);
+    this._watchArea(candidate ? area : null);
+    const alone = candidate && area.scrollHeight - area.clientHeight > 1;
+    if (alone === this._areaScrollsAlone) return;
+    if (!alone && area !== null && this.shadowRoot?.activeElement === area) {
+      area.addEventListener('blur', this._onAreaBlur, { once: true });
+      return;
+    }
+    this._areaScrollsAlone = alone;
+    this.requestUpdate();
+  }
+
+  /** Reads the events area again once focus leaves the stop it kept (`_syncAreaScrollStop`). */
+  private readonly _onAreaBlur = (): void => this._syncAreaScrollStop();
+
+  /**
+   * Watches the events area and each element it draws directly, while it holds nothing to focus,
+   * so a change of size that no update or resize of the card brings is read too. Bound again only
+   * when what it draws is replaced; a card whose events take focus watches nothing.
+   *
+   * @param area - The area to watch, or null to watch nothing
+   */
+  private _watchArea(area: HTMLElement | null): void {
+    const targets = area ? [area, ...area.children] : [];
+    const watched = this._areaWatched;
+    if (targets.length === watched.length && targets.every((each, at) => each === watched[at])) {
+      return;
+    }
+    this._areaWatch?.disconnect();
+    this._areaWatched = [];
+    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return;
+    this._areaWatch ??= new ResizeObserver(() => this._syncAreaScrollStop());
+    for (const target of targets) this._areaWatch.observe(target);
+    this._areaWatched = targets;
+  }
+
+  /** Stops watching the events area (`_watchArea`). */
+  private _stopAreaWatch(): void {
+    this._areaWatch?.disconnect();
+    this._areaWatch = null;
+    this._areaWatched = [];
+  }
+
+  /**
    * Slides in the page a swipe or a step asked for once its days are drawn: at once for a page
    * already loaded, after its events arrive for one that is not.
    * A page asked for any other way since, by the arrows, the picker, home or another swipe,
@@ -13230,6 +13337,11 @@ class CalendarCardPro extends LitElement {
       this._listLanesScroll,
       this._todoStructure(),
       this._daysScroll,
+      this._areaScrollsAlone,
+      this.effectiveTitle ||
+        Localize.getTranslations(this.effectiveLanguage)[
+          Toolbar.VIEW_LABEL_KEYS[this.effectiveView]
+        ],
     );
   }
 
@@ -13495,7 +13607,8 @@ class CalendarCardPro extends LitElement {
    *
    * The one place that answers it, so every control that makes the card a host joins here:
    * the toolbar's controls, the events while they are targets, the days while each is a
-   * button that runs `day_tap_action`, and the links in event rows (`open_links`). Answered from what
+   * button that runs `day_tap_action`, the links in event rows (`open_links`), and the events area
+   * while it takes a tab stop of its own (`_syncAreaScrollStop`). Answered from what
    * this render draws rather than from the configuration: `event_tap_action: details` on a
    * card showing only "No events", an error or the loading line hosts nothing, and stays a
    * button. A card that hosts controls hands its tap action to a control of its own
@@ -13519,6 +13632,11 @@ class CalendarCardPro extends LitElement {
       toolbar.overlay !== undefined ||
       toolbar.close !== undefined ||
       drawsEventTarget ||
+      // The events area's own tab stop, where days or lanes scroll sideways or it scrolls with
+      // nothing in it to focus (backlog items 663 and 759).
+      this._daysScroll ||
+      this._listLanesScroll ||
+      this._areaScrollsAlone ||
       // Checkboxes and fields, from the first paint, on any card with lists (spec §4.1).
       this._todoSetup.kind !== 'none'
     );

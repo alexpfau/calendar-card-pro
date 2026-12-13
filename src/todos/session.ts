@@ -420,8 +420,8 @@ export class Session {
 
   /**
    * Where focus goes when every nearer place is gone (spec §13.3): the action row's first control,
-   * the title row's, the card's tap control, then `ha-card`, which a card with lists makes focusable
-   * for this, and at last the card itself.
+   * the title row's, the card's tap control, then `ha-card`, whose focus on a card with lists takes
+   * it for this alone (`render.ts` › `focusCardItself`), and at last the card itself.
    *
    * @returns The target
    */
