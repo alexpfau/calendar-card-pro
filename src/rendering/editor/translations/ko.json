@@ -758,7 +758,7 @@
   "entity.year_field.helper": "사용자 지정 패턴으로 연도를 검색할 위치입니다. 기본 YEAR= 표시는 항상 설명에서 읽습니다.",
   "entity.year_pattern.aliases": "생일, 출생 연도",
   "time_grid.min_day_width": "최소 일자 열 너비",
-  "time_grid.min_day_width.helper": "기본값인 100px이면 401px 너비에 3일이 들어갑니다.",
+  "time_grid.min_day_width.helper": "기본값인 100px이면 383px 너비에 3일이 들어갑니다.",
   "time_grid.min_days_to_show": "최소 일수",
   "time_grid.min_days_to_show.helper": "나란히 표시할 최소 일수입니다. 설정하지 않으면 1입니다.",
   "days_to_show": "표시할 일수",

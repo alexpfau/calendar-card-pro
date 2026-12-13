@@ -474,8 +474,8 @@ function renderDayTints(
  * @param config - Card configuration
  * @param hass - Home Assistant instance, for locale-aware hour formatting
  * @param nowLine - Where the now pill goes, or `null` where none is drawn
- * @param showNowLine - Whether the now indicator is on, which sizes the axis for its pill even
- *   where none is drawn
+ * @param showNowLine - Whether the now indicator is on, which lays the pill's widest reading into
+ *   the axis's sizer even where none is drawn
  * @returns Rendered axis labels
  */
 function renderAxis(
@@ -511,7 +511,7 @@ function renderAxis(
         ${labels.map(({ text }) => html`<span>${text}</span>`)}
         ${
           showNowLine && pill
-            ? html`<span class="grid-now-pill-sample">${NOW_PILL_SAMPLE}</span>`
+            ? html`<span class="grid-now-pill-sample"><span>${NOW_PILL_SAMPLE}</span></span>`
             : nothing
         }
       </div>
@@ -528,8 +528,10 @@ function renderAxis(
       )}
       ${
         nowLine && pill
-          ? html`<div class="grid-now-pill" aria-hidden="true">
-              ${nowPillReading(nowLine.at, use24h, config.time_two_digit_hours)}
+          ? html`<div class="grid-now-pill-anchor">
+              <div class="grid-now-pill" aria-hidden="true">
+                ${nowPillReading(nowLine.at, use24h, config.time_two_digit_hours)}
+              </div>
             </div>`
           : nothing
       }
@@ -550,11 +552,12 @@ interface NowLine {
 /**
  * The widest reading the now pill can show, laid into the axis's hidden sizer.
  *
- * The axis is as wide as its widest content, and the pill is wider than any hour label. Sized
- * from the pill shown, the axis would widen at ten o'clock and narrow again on a page without
- * today, moving every day column as it did. Sized from this, it holds one width whatever the
- * time and whichever days are shown. The pill's digits are tabular, so any two-digit hour is the
- * widest.
+ * The axis is as wide as its widest content. The pill reaches past it into the card's padding,
+ * so the sizer counts the pill less that reach (`.grid-now-pill-sample`), which at the shipped
+ * sizes leaves the hour labels the widest and the axis at their width. Where the reach falls short,
+ * the pill widens the axis, and sized from this rather than from the pill shown, the axis holds one
+ * width whatever the time and whichever days are shown. The pill's digits are tabular, so any
+ * two-digit hour is the widest.
  */
 const NOW_PILL_SAMPLE = '22:58';
 
@@ -562,7 +565,7 @@ const NOW_PILL_SAMPLE = '22:58';
  * The time the now pill reads: hours and minutes, `14:50` or `2:50`.
  *
  * A 12-hour reading leaves out its day period. The hour labels beside it already say AM or PM, and
- * the period would make the pill, and with it the axis, half again as wide.
+ * the period would make the pill half again as wide.
  *
  * @param at - The minute to read
  * @param use24h - Whether the card writes 24-hour times
@@ -2248,6 +2251,9 @@ export function renderGridGroupedEvents(
   const nowPct = showNowLine && holdsToday ? Grid.computeNowLinePct(nowMinute, band) : null;
   const nowLine: NowLine | null = nowPct === null ? null : { at: nowMinute, pct: nowPct };
   const axis = showAxisLabels ? renderAxis(band, config, hass, nowLine, showNowLine) : nothing;
+  // The pill ends at the first day's leading rule, where today's line then starts, so a first
+  // day that is today needs no dot to say where its line begins.
+  const pillShown = showAxisLabels && nowLine !== null && ViewConfig.axisHoldsNowPill(config);
 
   return html`
     <div
@@ -2406,6 +2412,7 @@ export function renderGridGroupedEvents(
           dayLabelIds[index],
           lanes,
           index === gridDays.length - 1,
+          index === 0 && pillShown,
         ),
       )}
       ${withTodoPart(separators(bodyRows), todos?.plane)}
@@ -2685,6 +2692,8 @@ function layoutDayBlocks(
  * @param dayLabelId - The id of the day's header, which describes each tappable block
  * @param lanes - The lanes the day is divided among, in order, or none
  * @param lastDay - Whether the column is the grid's last, which has no day rule after it
+ * @param fromPill - Whether the now pill ends at the column's leading rule, so today's line starts
+ *   at the pill and draws no dot
  * @returns Rendered column
  */
 function renderDayBody(
@@ -2704,6 +2713,7 @@ function renderDayBody(
   dayLabelId?: string,
   lanes: ReadonlyArray<LaneRender.LaneHead> = [],
   lastDay = false,
+  fromPill = false,
 ): TemplateResult {
   const dayDate = new Date(day.timestamp);
   const { isToday, isPast } = Leaves.classifyDay(day.timestamp);
@@ -2769,7 +2779,11 @@ function renderDayBody(
       ${
         nowPct === null
           ? nothing
-          : html`<div class="grid-now-line" aria-hidden="true" style=${lineStyle}></div>`
+          : html`<div
+              class=${fromPill ? 'grid-now-line grid-now-line-from-pill' : 'grid-now-line'}
+              aria-hidden="true"
+              style=${lineStyle}
+            ></div>`
       }
       <div
         class=${classMap({ 'grid-day-plane': true, 'grid-day-plane-now': nowPct !== null })}
@@ -2814,7 +2828,7 @@ function renderDayBody(
         })}
       </div>
       ${
-        nowPct === null
+        nowPct === null || fromPill
           ? nothing
           : html`<div class="grid-now-dot" aria-hidden="true" style=${nowTop}></div>`
       }

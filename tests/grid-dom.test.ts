@@ -2961,8 +2961,9 @@ describe('the now line (#325)', () => {
     // Chromium, against 1 each once rounded. That count needs a real browser — happy-dom
     // records a mutation for every style write, changed or not, and Lit's styleMap writes
     // every property on each render — so this pins what decides it: the value written, and
-    // that the card keeps the same two nodes rather than replacing them.
-    const config = buildConfig({ view: 'grid', days_to_show: 3 });
+    // that the card keeps the same two nodes rather than replacing them. The window opens the day
+    // before, since today first starts its line at the now pill and draws no dot.
+    const config = buildConfig({ view: 'grid', days_to_show: 3, start_date: '2026-06-16' });
     const effective = ViewConfig.resolveEffectiveConfig(config, 'grid');
     const days = EventUtils.groupEventsByDay([], config, false, 'en', 'grid');
     const container = document.createElement('div');
@@ -2994,10 +2995,12 @@ describe('the now line (#325)', () => {
   it('puts the line before the blocks and the dot after them', () => {
     // Paint order is document order for positioned boxes without a z-index, so this order is
     // what puts the line beneath the blocks — a line over a block at text height read as a
-    // strikethrough — while the dot, which carries a z-index of its own, stays above.
-    const body = renderGrid([timed(17, '09:30', '11:00', 'Quarterly review')]).querySelector(
-      '.grid-day-body.today',
-    )!;
+    // strikethrough — while the dot, which carries a z-index of its own, stays above. Today is
+    // the second day, since a first day that is today starts its line at the pill, dotless.
+    const body = renderGrid(
+      [timed(17, '09:30', '11:00', 'Quarterly review')],
+      buildConfig({ view: 'grid', days_to_show: 3, start_date: '2026-06-16' }),
+    ).querySelector('.grid-day-body.today')!;
     const children = [...body.children].map((child) => [...child.classList].join(' '));
 
     expect(children).toEqual([
@@ -3392,7 +3395,7 @@ describe('the axis', () => {
         );
 
       expect(raw('.grid-axis-label'), use24h ? '24-hour' : '12-hour').toEqual(expected);
-      expect(raw('.grid-axis-sizer span:not(.grid-now-pill-sample)')).toEqual(expected);
+      expect(raw('.grid-axis-sizer > span:not(.grid-now-pill-sample)')).toEqual(expected);
     }
   });
 
@@ -3471,7 +3474,7 @@ describe('the axis', () => {
     expect(
       Array.from(
         requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll(
-          'span:not(.grid-now-pill-sample)',
+          ':scope > span:not(.grid-now-pill-sample)',
         ),
       ).map((span) => axisText(span)),
     ).toEqual(labels);
@@ -3881,7 +3884,7 @@ describe('how often the axis is labeled', () => {
     expect(
       Array.from(
         requireElement<HTMLElement>(container, '.grid-axis-sizer').querySelectorAll(
-          'span:not(.grid-now-pill-sample)',
+          ':scope > span:not(.grid-now-pill-sample)',
         ),
       ).map((span) => axisText(span)),
     ).toEqual(labels);

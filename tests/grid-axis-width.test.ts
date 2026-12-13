@@ -142,8 +142,8 @@ describe('axis_width normalization contract', () => {
 });
 
 describe('the reservation moves with the value that is painted', () => {
-  // 401 is the `max-content` answer for three columns at the shipped hourly cadence, the axis
-  // holding the now pill, and 463 is that answer with a 128px axis. Both figures matter: without the second, a
+  // 383 is the `max-content` answer for three columns at the shipped hourly cadence, and
+  // 463 is that answer with a 128px axis. Both figures matter: without the second, a
   // normalizer that folded *everything* would pass the first. 48px and 72px are
   // deliberately absent from this file — they are the reservation's own constants, so a
   // broken implementation and a working one agree on them and neither can falsify.
@@ -155,7 +155,7 @@ describe('the reservation moves with the value that is painted', () => {
 
   it('reserves the default for a folded value, which is now also what is painted', () => {
     const fallback = computeColumnThresholdPxFor(build(), 3, 'grid');
-    expect(fallback).toBe(401);
+    expect(fallback).toBe(383);
 
     for (const axis_width of ['3.5em', '4rem', '50%', 'calc(48px + 1em)']) {
       expect(computeColumnThresholdPxFor(build({ axis_width }), 3, 'grid')).toBe(fallback);

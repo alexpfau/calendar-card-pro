@@ -16,8 +16,11 @@
  *
  * Grid's now indicator (backlog item 798) changes every grid record: the grid container's two new
  * properties, the axis's class and the time's place on it, the pill and the sizer's pill-wide
- * reading inside the axis, and the faint line before the day bodies. `grid-narrow` is measured at
- * 420px rather than 400px, so it keeps the three days the wider axis would otherwise shed.
+ * reading inside the axis, and the faint line before the day bodies. Its pill then moved into the
+ * card's padding and gave the axis back its labels' width, so `grid-narrow` is measured at 400px
+ * again and keeps its three days there. Today is each record's first day, whose line now starts at
+ * the pill, with a class saying so and no dot; the pill sits in an anchor that places it, and the
+ * sizer's reading in a span of its own.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
@@ -276,8 +279,7 @@ const CASES: ReadonlyArray<Case> = [
   {
     name: 'grid-narrow',
     config: { view: 'grid', days_to_show: 7 },
-    // Three days, as before the now pill widened the axis by 18px (backlog item 798).
-    width: 420,
+    width: 400,
     events: GRID_EVENTS,
   },
   {
