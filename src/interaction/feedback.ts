@@ -14,7 +14,9 @@ import * as Logger from '../utils/logger';
 /**
  * Create a visual hold indicator at pointer position.
  *
- * Fixed positioning and client coordinates use the same viewport coordinate space.
+ * Fixed positioning and client coordinates use the same viewport coordinate space. With
+ * `press_animation: false` the circle still says the hold has taken, but at its full size at once,
+ * and it goes at once (`removeHoldIndicator`), as nothing else answering a press moves then.
  *
  * @param event - Pointer event that triggered the hold
  * @param config - Card configuration to use for styling
@@ -28,8 +30,12 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
   holdIndicator.style.borderRadius = '50%';
   holdIndicator.style.backgroundColor = config.accent_color;
   holdIndicator.style.opacity = `${Constants.UI.HOLD_INDICATOR_OPACITY}`;
-  holdIndicator.style.transform = 'translate(-50%, -50%) scale(0)';
-  holdIndicator.style.transition = `transform ${Constants.TIMING.HOLD_INDICATOR_TRANSITION}ms ease-out`;
+  const still = config.press_animation === false;
+  if (still) holdIndicator.dataset.still = '';
+  holdIndicator.style.transform = `translate(-50%, -50%) scale(${still ? 1 : 0})`;
+  if (!still) {
+    holdIndicator.style.transition = `transform ${Constants.TIMING.HOLD_INDICATOR_TRANSITION}ms ease-out`;
+  }
 
   holdIndicator.style.left = event.clientX + 'px';
   holdIndicator.style.top = event.clientY + 'px';
@@ -44,20 +50,27 @@ export function createHoldIndicator(event: PointerEvent, config: Types.Config): 
 
   document.body.appendChild(holdIndicator);
 
-  setTimeout(() => {
-    holdIndicator.style.transform = 'translate(-50%, -50%) scale(1)';
-  }, 10);
+  if (!still) {
+    setTimeout(() => {
+      holdIndicator.style.transform = 'translate(-50%, -50%) scale(1)';
+    }, 10);
+  }
 
   Logger.debug('Created hold indicator');
   return holdIndicator;
 }
 
 /**
- * Remove a hold indicator with animation
+ * Remove a hold indicator with animation, or at once where it was drawn still
  *
  * @param indicator - Hold indicator element to remove
  */
 export function removeHoldIndicator(indicator: HTMLElement): void {
+  if (indicator.dataset.still !== undefined) {
+    indicator.remove();
+    Logger.debug('Removed hold indicator');
+    return;
+  }
   indicator.style.opacity = '0';
   indicator.style.transition = `opacity ${Constants.TIMING.HOLD_INDICATOR_FADEOUT}ms ease-out`;
 
