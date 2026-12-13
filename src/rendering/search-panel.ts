@@ -1080,8 +1080,12 @@ export class SearchPanel extends Shell.PopoverShell {
       background: transparent;
       box-shadow: inset 0 0 0 1px var(--pop-edge);
     }
-    .past .result:not([aria-selected='true']):hover {
-      background: var(--cell-hover);
+    /* Under a real pointer only, as every cell's hover, so a tap's hover does not stay on a touch
+       screen. */
+    @media (hover: hover) {
+      .past .result:not([aria-selected='true']):hover {
+        background: var(--cell-hover);
+      }
     }
     .past .result:not([aria-selected='true']):active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));
