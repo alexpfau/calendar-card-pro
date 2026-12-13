@@ -5,7 +5,7 @@
  * its own interface language, and the card mirrors its layout with it. The card's words are
  * written in the card's language, which can run the other way: `language: en` on a Hebrew
  * dashboard, a Home Assistant language the card does not speak and so draws in English, such as
- * Arabic or Persian, or a Hebrew card on an English dashboard.
+ * Persian, or a Hebrew card on an English dashboard.
  *
  * A word ordered by its letters reads right either way. Text with digits or punctuation at its
  * edges does not, because the bidi algorithm orders those by the direction of the line they sit

@@ -6,8 +6,9 @@ hero:
   text: A calendar card for Home Assistant
   tagline: Four layouts and your to-do lists, from a few lines on a phone to the whole family's week on a wall tablet, set up in the visual editor.
   image:
-    src: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing.png
-    alt: "Calendar Card Pro for Home Assistant: a family's week in grid view with the to-do sidebar docked beside it, each person's list under their face, under a toolbar whose switcher offers List, Columns, Grid, Month and To-dos"
+    light: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing.png
+    dark: https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/header_landing_dark.png
+    alt: "Calendar Card Pro, events and to-dos for Home Assistant: three days of a family's week in grid view beside the to-do sidebar's Today view, with what is overdue, due today and coming up, dated to-dos such as posting the parcel among the events, under a toolbar whose switcher offers List, Columns, Grid, Month and To-dos"
   actions:
     - theme: brand
       text: Get started
@@ -42,18 +43,18 @@ one, from two columns to a wall tablet.
 </div>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21, with a count of 11 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to order Leo's winter jacket with a circle to check it off, Anna at the office now and Leo's nap at 12:30, each person's plans with their face, and a small switcher between List and To-dos" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21, with a count of 11 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to order Leo's winter jacket with a circle to check it off, Anna at the office now and Leo's nap at 12:30, each person's plans with their face, and a small switcher between List and To-dos" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21, with a count of 2 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to reply to Jana and Ben's to call the landlord, each with a circle to check it off, and Anna at the office now, each person's plans with their face, and a small switcher between List and To-dos" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21, with a count of 2 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to reply to Jana and Ben's to call the landlord, each with a circle to check it off, and Anna at the office now, each person's plans with their face, and a small switcher between List and To-dos" width="380">
 <figcaption><b>List</b> · what is next, in a few lines</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as collecting the parcel at 17:00 and defrosting the freezer among the events" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow_dark.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as collecting the parcel at 17:00 and defrosting the freezer among the events" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as changing the bed linen at 16:00 and watering the plants on a line among the events" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_toolbar_narrow_dark.png" alt="The same card with its toolbar: a layout switcher with To-dos beside it, then October 2026 with arrows and a home button, and Wednesday and Thursday listed beneath, each date with its forecast, with to-dos such as changing the bed linen at 16:00 and watering the plants on a line among the events" width="380">
 <figcaption><b>List with the toolbar</b> · page through the days</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans and the to-do to defrost the freezer above them, the to-do to sign the daycare form at 8:00, each event as long as it runs and a line at the current time" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow_dark.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, all-day plans and the to-do to defrost the freezer above them, the to-do to sign the daycare form at 8:00, each event as long as it runs and a line at the current time" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, the business trip and the bin collections above them and +3 more for the rest of each day's plans and to-dos, each event as long as it runs and a line at the current time" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_narrow_dark.png" alt="The same narrow card as a grid: Wednesday and Thursday against the hours from 7 to 22, the business trip and the bin collections above them and +3 more for the rest of each day's plans and to-dos, each event as long as it runs and a line at the current time" width="380">
 <figcaption><b>Grid</b> · the day on an hour axis</figcaption>
 </figure>
 <figure>
@@ -61,22 +62,37 @@ one, from two columns to a wall tablet.
 <img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_narrow_v7_dark.png" alt="The same narrow card as a month: six weeks with colored segments under each day for its events and to-dos, today highlighted, and Wednesday's events and to-dos listed beneath" width="380">
 <figcaption><b>Month</b> · the month, and the day beneath</figcaption>
 </figure>
+<figure>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow.png" alt="The same narrow card in the To-dos view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_narrow_dark.png" alt="The same narrow card in the To-dos view: All, with a card for each list, Anna's with her face and an overdue invoice, Ben's, the household's and the shopping list, each to-do with a circle to check it off and its due day where it has one" width="380">
+<figcaption><b>To-dos</b> · every list, ready to check off</figcaption>
+</figure>
 </div>
 <div v-show="size === 'wide'" class="showcase-grid wide">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium.png" alt="Columns on a card two sections wide: the to-do sidebar with Anna's, Ben's, the household's and the shopping lists beside Wednesday to Friday, each day's events and to-dos in a column under its date and forecast" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium_dark.png" alt="Columns on a card two sections wide: the to-do sidebar with Anna's, Ben's, the household's and the shopping lists beside Wednesday to Friday, each day's events and to-dos in a column under its date and forecast" width="1100">
-<figcaption><b>Columns</b> · the days side by side, the to-do sidebar beside them</figcaption>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side, each day's events and to-dos on a line down its column under its date and forecast, with a count of 2 overdue to-dos on Wednesday" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_medium_dark.png" alt="Columns on a card two sections wide: Wednesday to Saturday side by side, each day's events and to-dos on a line down its column under its date and forecast, with a count of 2 overdue to-dos on Wednesday" width="1100">
+<figcaption><b>Columns</b> · the days side by side, a line through each</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as fixing the garden gate above the hours, and shared plans in gold with every face on them" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide_dark.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as fixing the garden gate above the hours, and shared plans in gold with every face on them" width="1100">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide.png" alt="A wide card with the to-do sidebar open beside Columns: Anna's, Ben's, the household's and the shopping list's next to-dos on the left, and Wednesday to Friday beside them, each day's to-dos among its events on the line down its column" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_columns_sidebar_wide_dark.png" alt="A wide card with the to-do sidebar open beside Columns: Anna's, Ben's, the household's and the shopping list's next to-dos on the left, and Wednesday to Friday beside them, each day's to-dos among its events on the line down its column" width="1100">
+<figcaption><b>The to-do sidebar</b> · each list's next to-dos beside the days</figcaption>
+</figure>
+<figure>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as wrapping Tom's present above the hours, and shared plans in gold with the faces of everyone in them" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_grid_wide_dark.png" alt="A wide grid: the to-do sidebar with each person's list beside the family's week from Wednesday to Monday on an hour axis, a switcher offering List, Columns, Grid, Month and To-dos, all-day plans and dated to-dos such as wrapping Tom's present above the hours, and shared plans in gold with the faces of everyone in them" width="1100">
 <figcaption><b>Grid</b> · a family's week and to-dos, hour by hour</figcaption>
 </figure>
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7_dark.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, a count of 2 overdue to-dos on today, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_month_wide_v7_dark.png" alt="A wide month beside the to-do sidebar: October 2026 in six weeks, a count of 2 overdue to-dos on today, multi-day plans such as a business trip and a weekend at the lake as bars across the days, the rest as lines, and +N more where a day is full" width="1100">
 <figcaption><b>Month</b> · six weeks at a glance</figcaption>
+</figure>
+<figure>
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide.png" alt="The To-dos view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_todos_wide_dark.png" alt="The To-dos view on a wide card: a rail with the Today, Scheduled, All and Completed tiles above My Lists, and a card for each list, Anna's with an overdue invoice, Ben's, the household's and the shopping list" width="1100">
+<figcaption><b>To-dos</b> · the lists, with a rail beside them</figcaption>
 </figure>
 </div>
 </div>
@@ -136,7 +152,7 @@ This motivated me to create a **dedicated calendar card**.
 - 🌦️ **Weather** – [Forecasts](/features/weather) in the date column or beside each event.
 - 🎨 **Fits Your Theme** – Follows your Home Assistant theme and its primary color, with [custom properties](/features/theming) for finer styling.
 - ⚡ **Optimized Performance** – Cached events on screen the moment a dashboard opens, every calendar loaded in parallel, and the visual editor downloaded only when you open it.
-- 🌍 **Multi-Language Support** – [Available in 39 languages](/contributing#adding-translations), with the visual editor in 13. Community contributions welcome!
+- 🌍 **Multi-Language Support** – [Available in 40 languages](/contributing#adding-translations), with the visual editor in 13. Community contributions welcome!
 
 ## 🔗 Requirements
 
