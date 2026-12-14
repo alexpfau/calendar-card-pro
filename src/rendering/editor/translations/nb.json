@@ -1394,6 +1394,8 @@
   "todo_list.color.helper": "Fargen på listens ringer, prikker og overskrift. «Automatisk» velger en som skiller seg fra kalenderne.",
   "todo_list.label_icon_source": "Ikonkilde",
   "todo_list.label_icon_source.helper": "Følger ikonet under Innstillinger, Enheter og tjenester, Entiteter. Lister uten ikon beholder prikken sin.",
+  "todo_list.hide_when_empty": "Skjul når den er tom",
+  "todo_list.hide_when_empty.helper": "Tar listen bort fra kortet så lenge den ikke har åpne gjøremål, også de fullførte. Den blir værende i filteret, + tilbyr den fortsatt, og det første nye gjøremålet henter den tilbake.",
   "todo_list.show_in_calendar": "Vis på kalenderdager",
   "todo_list.show_in_calendar.no_dates": "{list} kan ikke angi forfallsdatoer her. Datoer som integrasjonen sender, vises likevel på kalenderdagene.",
   "todo_list.lane": "Banens navn",

@@ -451,24 +451,60 @@ export function railCounts(model: Model): RailCounts {
   };
 }
 
+/** No list taken off the display. */
+const NONE_VEILED: ReadonlySet<string> = new Set();
+
 /**
  * The list + adds to from a destination (spec §7.10): that list on a list's own where it can add;
  * otherwise the first list in configuration order that can, preferring on Today and Scheduled one
- * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670).
+ * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670). A list
+ * `hide_when_empty` takes off the display is chosen only where no list on show would do as well
+ * (#1365): on Today and Scheduled one that keeps dates still comes first, and where every list
+ * that can add is hidden empty, the first of them is chosen as before.
  *
  * @param model - The model
  * @param destination - The pane's destination
+ * @param veiled - The lists `hide_when_empty` takes off the display now
  * @returns The list, or undefined where none can add
  */
-export function defaultList(model: Model, destination: Destination): ListModel | undefined {
+export function defaultList(
+  model: Model,
+  destination: Destination,
+  veiled: ReadonlySet<string> = NONE_VEILED,
+): ListModel | undefined {
   const adds = model.lists.filter((list) => list.can.add);
+  const shown = veiled.size ? adds.filter((list) => !veiled.has(list.id)) : adds;
   if (destination.startsWith('list:')) {
-    return adds.find((list) => `list:${list.id}` === destination) ?? adds[0];
+    return adds.find((list) => `list:${list.id}` === destination) ?? shown[0] ?? adds[0];
   }
   if (destination === 'today' || destination === 'scheduled') {
-    return adds.find((list) => list.keeps.date) ?? adds[0];
+    return (
+      shown.find((list) => list.keeps.date) ??
+      adds.find((list) => list.keeps.date) ??
+      shown[0] ??
+      adds[0]
+    );
   }
-  return adds[0];
+  return shown[0] ?? adds[0];
+}
+
+/**
+ * Whether a list holds no open to-do in its loaded snapshot (#1365): Home Assistant sent it, the
+ * list is available, and every item is completed in the snapshot and in what a check-off in
+ * progress lays over it. A list loading, failed or unavailable is never empty, and neither is one
+ * whose last open to-do a check-off is only holding or sending, which an undo or a failure brings
+ * back: only Home Assistant's snapshot empties a list, and only its next one with an open to-do,
+ * a first add's or another's, fills it again.
+ *
+ * @param list - The list
+ * @returns Whether it is empty
+ */
+export function emptyOfOpen(list: ListModel): boolean {
+  return (
+    list.status === 'ready' &&
+    list.available &&
+    list.rows.every((row) => row.done && row.item.state === 'completed')
+  );
 }
 
 /**

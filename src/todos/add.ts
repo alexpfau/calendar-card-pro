@@ -23,38 +23,58 @@ export interface AddPress extends CalendarPress {
   readonly due?: Due;
 }
 
+/** No list. */
+const NO_LISTS: ReadonlySet<string> = new Set();
+
 /**
  * The list a press on the calendar adds to (spec §10.3): the first that can take a to-do, is shown
  * by the filter and keeps dates, else the first shown that can take a to-do. Never a list the
- * filter hides (backlog item 670).
+ * filter hides (backlog item 670). A list `hide_when_empty` takes off the display comes after those
+ * on show that would do as well (#1365), as `defaultList` orders them: one keeping dates first,
+ * and the first of them where every one is hidden empty.
  *
  * @param model - The host's lists
  * @param hidden - The lists the filter hides
+ * @param veiled - The lists `hide_when_empty` takes off the display now
  * @returns The list's id, or undefined where no shown list can take a to-do
  */
-export function calendarList(model: Model, hidden: ReadonlySet<string>): string | undefined {
+export function calendarList(
+  model: Model,
+  hidden: ReadonlySet<string>,
+  veiled: ReadonlySet<string> = NO_LISTS,
+): string | undefined {
   const adds = model.lists.filter((list) => list.can.add && !hidden.has(list.id));
-  return (adds.find((list) => list.keeps.date) ?? adds[0])?.id;
+  const shown = veiled.size ? adds.filter((list) => !veiled.has(list.id)) : adds;
+  return (
+    shown.find((list) => list.keeps.date) ??
+    adds.find((list) => list.keeps.date) ??
+    shown[0] ??
+    adds[0]
+  )?.id;
 }
 
 /**
  * The list a press in a list's own lane adds to (backlog item 503): the first of the lane's lists
- * that can take a to-do and the filter shows (backlog item 670). Never a list outside the lane, so
- * a lane none of whose shown lists can take a to-do adds none.
+ * that can take a to-do and the filter shows (backlog item 670), one on show before one
+ * `hide_when_empty` takes off the display (#1365). Never a list outside the lane, so a lane none of
+ * whose shown lists can take a to-do adds none.
  *
  * @param model - The host's lists
  * @param lane - The lane's lists, in its order
  * @param hidden - The lists the filter hides
+ * @param veiled - The lists `hide_when_empty` takes off the display now
  * @returns The list's id, or undefined where none of the lane's shown lists can take a to-do
  */
 export function laneList(
   model: Model,
   lane: ReadonlyArray<string>,
   hidden: ReadonlySet<string>,
+  veiled: ReadonlySet<string> = NO_LISTS,
 ): string | undefined {
-  return lane.find(
+  const adds = lane.filter(
     (id) => !hidden.has(id) && model.lists.some((list) => list.id === id && list.can.add),
   );
+  return adds.find((id) => !veiled.has(id)) ?? adds[0];
 }
 
 /**
@@ -89,9 +109,12 @@ export function sharedAdd(
   const host = session.host;
   const model = session.model();
   const hidden = new Set(host.hiddenLists());
+  const veiled = session.veiled();
   const listId =
     press.list ??
-    (press.lists ? laneList(model, press.lists, hidden) : calendarList(model, hidden));
+    (press.lists
+      ? laneList(model, press.lists, hidden, veiled)
+      : calendarList(model, hidden, veiled));
   if (!listId) return undefined;
   const frame = host.frame();
   const given = press.mode ?? (frame ? (frame.addMode ?? 'event') : undefined);

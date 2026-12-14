@@ -1096,8 +1096,9 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
  * where no layout draws lanes (spec §5); then its color, drawn on every list's page since every list
  * has one, then its label as a calendar's page offers one, the fields its shape calls for
  * (`schemas/todo-list.ts` › `todoListSchemaFor`); then who sees it (backlog item 671), as a
- * calendar's page asks right after its look; then whether its dated to-dos appear on calendar
- * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * calendar's page asks right after its look; then whether it leaves the card while it holds no
+ * open to-do (#1365), and whether its dated to-dos appear on calendar days, which a card with
+ * lists alone withholds; then what the list can do, which no setting here
  * changes, so it holds facts rather than fields.
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
@@ -1129,7 +1130,12 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   },
   {
     key: 'heading.where_it_appears',
-    fields: [['todo_list:show_in_calendar', E]],
+    // Whether the list shows at all while empty before where its dated to-dos show (#1365): the
+    // wider question first, as the page orders its headings. Added, as most lists never set it.
+    fields: [
+      ['todo_list:hide_when_empty', A],
+      ['todo_list:show_in_calendar', E],
+    ],
   },
   { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
 ];

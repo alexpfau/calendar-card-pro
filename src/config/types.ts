@@ -1420,6 +1420,7 @@ export interface TodoListEntry {
   name?: unknown;
   color?: unknown;
   show_in_calendar?: unknown;
+  hide_when_empty?: unknown;
   lane?: unknown;
   label?: unknown;
   label_type?: unknown;
@@ -1463,6 +1464,12 @@ export interface TodoListConfig {
   color?: string;
   /** Whether the list's dated to-dos appear on calendar days. */
   show_in_calendar: boolean;
+  /**
+   * Whether the list leaves every display while its loaded snapshot holds no open to-do (#1365):
+   * the sidebar, the To-dos view, search and calendar days, its own lane among them. It stays in
+   * the add form's list picker and in the filter. Absent, it shows empty as every list does.
+   */
+  hide_when_empty?: boolean;
   /**
    * The lane its to-dos are drawn in where a layout draws lanes: a lane's own name, as a calendar's
    * `lane` writes it, or a calendar's entity id, meaning the lane that calendar draws in. Absent,

@@ -112,7 +112,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
   for (const item of items as unknown[]) {
     const entry: Types.TodoListEntry =
       typeof item === 'string' ? { entity: item } : isBlock(item) ? item : {};
-    const { entity, name, color, show_in_calendar: onDays, lane } = entry;
+    const { entity, name, color, show_in_calendar: onDays, hide_when_empty: veils, lane } = entry;
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
@@ -125,6 +125,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (name != null && !text(name)) ||
       (color != null && !text(color)) ||
       (onDays !== undefined && typeof onDays !== 'boolean') ||
+      (veils !== undefined && typeof veils !== 'boolean') ||
       (lane != null && !text(lane)) ||
       (label != null && label !== '' && labelOf(label) === undefined) ||
       (labelType != null && !LABEL_TYPES.includes(labelType)) ||
@@ -138,6 +139,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       name: text(name),
       color: text(color),
       show_in_calendar: onDays !== false,
+      hide_when_empty: veils === true || undefined,
       lane: text(lane)?.trim(),
       label: labelOf(label),
       label_type: LABEL_TYPES.includes(labelType) ? (labelType as LabelType) : undefined,

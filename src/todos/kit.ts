@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 51;
+export const KIT_VERSION = 52;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -474,6 +474,13 @@ export interface TodoRuntime {
   createSurface?(host: TodoHost, form: 'sidebar' | 'view'): TodoSurfaceHandle;
   /** The counts the card's own controls show, from the landing that counts them. */
   chrome?(host: TodoHost): TodoChrome;
+  /**
+   * The lists `hide_when_empty` takes off the display now (#1365): those that set it and hold no
+   * open to-do in their loaded snapshot. A lane of a list's own draws only while one of its lists
+   * is neither these nor hidden by the filter; the filter's rows keep them. The same set while
+   * nothing moved, and an empty one on a card where no list sets it.
+   */
+  veiledLists?(host: TodoHost): ReadonlySet<string>;
   /**
    * Reconciles a host's leases with its lists and `hass` (spec §3.1): on connecting, on each
    * change of its lists or `hass`, and once `todos.js` is here.

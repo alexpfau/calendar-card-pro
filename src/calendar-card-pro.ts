@@ -2347,6 +2347,13 @@ class CalendarCardPro extends LitElement {
     fitted: Types.Config;
   } | null = null;
 
+  /** The legend's hidden set with the lists taken off empty (`_laneHiddenIds`), and its parts. */
+  private _laneHiddenCache: {
+    hidden: ReadonlySet<string>;
+    veiled: ReadonlySet<string>;
+    ids: ReadonlySet<string>;
+  } | null = null;
+
   /** The lanes the layout on screen draws (`_shownLanes`), and what they were found from. */
   private _shownLanesCache: {
     config: Types.Config;
@@ -3336,7 +3343,7 @@ class CalendarCardPro extends LitElement {
     if (!Lanes.lanesOn(config, view)) return NO_LANES;
 
     const visibility = this._visibility;
-    const hidden = this._activeHiddenCalendars;
+    const hidden = this._laneHiddenIds;
     const cache = this._shownLanesCache;
     if (
       cache &&
@@ -3365,6 +3372,23 @@ class CalendarCardPro extends LitElement {
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
     return lanes;
+  }
+
+  /**
+   * What the lanes drawn leave out: the calendars and lists the legend hides, and the lists
+   * `hide_when_empty` takes off while they hold no open to-do (#1365), so a lane of an empty
+   * list's own takes no room. The legend's own set where no list is taken off, which a card
+   * without lists always is, and the same set while neither moved.
+   */
+  private get _laneHiddenIds(): ReadonlySet<string> {
+    const hidden = this._activeHiddenCalendars;
+    const veiled = this._todos?.veiledLists?.(this._todoHost);
+    if (!veiled?.size) return hidden;
+    const cache = this._laneHiddenCache;
+    if (cache?.hidden === hidden && cache.veiled === veiled) return cache.ids;
+    const ids = new Set([...hidden, ...veiled]);
+    this._laneHiddenCache = { hidden, veiled, ids };
+    return ids;
   }
 
   /**

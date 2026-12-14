@@ -34,6 +34,9 @@ import { type ViewSurface, createView } from './view';
  */
 const STAGED = '.month-day-list-probe';
 
+/** No list taken off the display. */
+const NO_VEILED: ReadonlySet<string> = new Set();
+
 /** Rewritten to the package version by the build, as `constants.ts` is. */
 const STAMP = { CURRENT: 'vPLACEHOLDER' };
 
@@ -266,6 +269,9 @@ export function install(kit: TodoKit): TodoRuntime {
         }),
       };
     },
+    veiledLists(host) {
+      return onPage(host) ? sessionOf(host).veiled() : NO_VEILED;
+    },
     sync(host) {
       if (onPage(host)) sessionOf(host).sync();
     },
@@ -310,8 +316,9 @@ export function install(kit: TodoKit): TodoRuntime {
       const { row, list } = found;
       const setup = host.setup();
       const until = Date.now() + 5000;
-      // A list the filter hides is hidden in either body (backlog item 670).
-      if (host.hiddenLists().includes(list.id)) {
+      // A list the filter hides is hidden in either body (backlog item 670), and so is one
+      // `hide_when_empty` takes off (#1365).
+      if (session.screened().includes(list.id)) {
         return;
       }
       // What the pick opens moves focus as it draws, which is the reveal's own doing.

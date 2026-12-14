@@ -1393,6 +1393,8 @@
   "todo_list.color.helper": "Loendi rõngaste, täppide ja pealkirja värv. „Automaatne“ valib värvi, mis kalendritest eristub.",
   "todo_list.label_icon_source": "Ikooni allikas",
   "todo_list.label_icon_source.helper": "Järgib ikooni jaotises Seaded, Seadmed ja teenused, Olemite register. Loendid, millel ikooni pole, säilitavad oma täpi.",
+  "todo_list.hide_when_empty": "Peida, kui tühi",
+  "todo_list.hide_when_empty.helper": "Eemaldab loendi kaardilt, kuni sellel pole avatud ülesandeid, koos tehtud ülesannetega. Filtris jääb see alles, + pakub seda endiselt ja selle esimene uus ülesanne toob selle tagasi.",
   "todo_list.show_in_calendar": "Näita kalendri päevadel",
   "todo_list.show_in_calendar.no_dates": "Loendile {list} ei saa siin tähtaegu määrata. Kuupäevad, mida selle sidumine saadab, ilmuvad siiski kalendri päevadele.",
   "todo_list.lane": "Raja nimi",

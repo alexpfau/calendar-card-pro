@@ -32,6 +32,8 @@ todo_lists:
   always something to show. The visual editor holds that switch back on such a card.
 - `show_in_calendar: false` keeps a list's dated to-dos off [calendar days](#on-calendar-days),
   for a list such as groceries that has no dates worth showing there.
+- `hide_when_empty: true` takes a list off the card while it has no open to-dos, and **+** still
+  adds to it. See [Hiding an Empty List](#hiding-an-empty-list).
 - A list without `color` takes one from the card's own palette, chosen to stand apart from the
   calendars' colors and from the other lists' colors.
 - A list's circles stay at least 3:1 against what they are drawn on in Home Assistant's default
@@ -201,7 +203,8 @@ todo_lists:
 - A list linked to a calendar follows it only where every entry of that calendar is hidden, as the
   card does for the calendar itself.
 - A condition that names no entity, such as `state`, reads the list: its state is its number of
-  open to-dos.
+  open to-dos. A list hidden that way is off **+** as well; to hide an empty list and still add
+  to it, use [`hide_when_empty`](#hiding-an-empty-list).
 - **Where every list is hidden**, the card has no sidebar, sidebar button or To-dos view for that
   viewer, and a [card of lists alone](#a-card-of-to-do-lists-alone) hides. If keyboard focus was
   in the To-dos view, it moves to the selected layout in the switcher, or to the card itself if
@@ -213,6 +216,53 @@ todo_lists:
 - Conditions tidy a shared card and keep nothing private, as
   [for a calendar](/features/core-settings#showing-a-calendar-under-conditions): the card still
   loads the list, so it comes back the moment a condition changes.
+
+### Hiding an Empty List
+
+`hide_when_empty` takes a list off the card while it has no open to-dos, so lists that are often
+empty, such as groceries, take no room until there is something on them. **+** still offers the
+list, and its first new to-do brings it back.
+
+```yaml
+type: custom:calendar-card-pro
+entities:
+  - calendar.family
+todo_lists:
+  - todo.chores
+  - entity: todo.groceries
+    hide_when_empty: true
+```
+
+| Option                         | Type    | Default | Description                                                                                       |
+| ------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `todo_lists → hide_when_empty` | boolean | `false` | Whether the list leaves the card while it has no open to-dos. **+** and the filter still offer it |
+
+- **Empty means no open to-dos.** Its completed ones go with it: off the
+  [To-dos view's](#the-to-dos-view) Completed, off calendar days under `show_completed`, and out of
+  [search](#searching-to-dos).
+- **Off the card** means the sidebar, the To-dos view's All and its list of lists, calendar days,
+  and a [lane](#in-a-calendars-lane) of the list's own. Today and every count have nothing of it to
+  show anyway.
+- **The first add brings it back.** Pick it in **+**, add a to-do, and the list returns as soon as
+  Home Assistant sends the to-do back. **+** starts on a list the card shows, so pick the empty one
+  by name; where every list **+** offers is hidden empty, it starts on the first of them.
+- **The [filter](#hiding-lists-with-the-filter) keeps it**, so a list you hid there by hand stays
+  hidden and can be shown again, whether or not it is empty.
+- **Still loading, failed or unavailable is not empty.** Such a list shows what it always shows
+  until Home Assistant sends its to-dos.
+- **[Conditions](#showing-a-list-under-conditions) win.** A list its `visibility` hides stays off
+  the card for that viewer, **+** included, and an add is checked against them again as it is sent.
+- In the [visual editor](/features/editor#to-do-lists) it is **Hide When Empty** under **Where It
+  Appears** on the list's page.
+
+::: details When the Last To-do Is Checked Off
+
+Checking off a list's last to-do does not take the list away under your finger. It stays while the
+check-off can still be undone, and in the To-dos view until the checked row folds away, then leaves
+once Home Assistant says the to-do is done. Where every list on the card hides while empty and is
+empty, the sidebar and the To-dos view say **All done**.
+
+:::
 
 ## 📅 On Calendar Days
 
@@ -1338,6 +1388,7 @@ toolbar:
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
 - With every list hidden, the sidebar and the To-dos view say so, and **Show Lists** brings them
   all back while hidden calendars stay hidden.
+- A list that [hides while empty](#hiding-an-empty-list) keeps its place here, empty or not.
 - **Show all**, **Hide all** and the toolbar's reset cover the lists as well.
 
 ::: details When a List Keeps a Chip of Its Own
