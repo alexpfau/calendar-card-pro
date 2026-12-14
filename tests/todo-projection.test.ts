@@ -1027,6 +1027,8 @@ describe('a timed to-do’s time on a List or Columns day', () => {
 });
 
 describe('the Day Panel’s and the Day List’s to-do rows', () => {
+  const thursdayReview = timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00');
+
   /**
    * The Day Panel opened from a month's first "+N more", or on Thursday through the card's own
    * opener from List and Columns, which draw no "+N more" (backlog item 524).
@@ -1122,13 +1124,14 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
   ] as const)(
     'draws the Day Panel’s line as List resolves it, from %s (553)',
     async (_, config, lined) => {
-      // A to-do is enough to draw the axis. Timed events would exercise Grid's block fitting.
-      calendarEvents = [];
+      // Keep a timed event beside the to-do without fitting a full set of Grid blocks.
+      calendarEvents = [thursdayReview];
       lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
       const card = await mount({ days_to_show: 3, todos: { sidebar: 'closed' }, ...config }, 800);
       expect(card.effectiveView).toBe(config.view);
       const rows = (await panelOf(card)).querySelector('.day-panel-rows')!;
       expect(cellOf(rows, 'Pack the swim bag')).toBeDefined();
+      expect(text(rows.querySelector('td.event:not(.todo-cell) .event-title'))).toBe('Review');
       expect([...rows.classList]).toEqual(
         lined
           ? ['day-panel-rows', 'day-axis', 'day-line', 'day-stems']
@@ -1147,15 +1150,23 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
   ] as const)(
     'draws the Day Panel’s stems and event tint with %s (539, 553)',
     async (_, config, lined, tinted) => {
-      calendarEvents = [timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00')];
+      calendarEvents = [thursdayReview, timed(BEN, 'Swimming', '2026-06-18', '16:00', '17:00')];
       lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
-      // A literal color gives happy-dom an rgba() it keeps, unlike a theme color-mix().
-      const entities = [{ entity: ANNA, accent_color: '#3f51b5' }];
+      // Literal colors give happy-dom rgba() values it keeps, unlike a theme color-mix().
+      const entities = [
+        { entity: ANNA, accent_color: '#3f51b5' },
+        { entity: BEN, accent_color: '#e91e63' },
+      ];
       const card = await mount({ view: 'list', days_to_show: 3, entities, ...config });
       const rows = (await panelOf(card)).querySelector<HTMLElement>('.day-panel-rows')!;
-      const event = rows.querySelector<HTMLElement>('td.event:not(.todo-cell)');
-      expect(event).not.toBeNull();
-      if (tinted !== null) expect(event!.style.backgroundColor !== '').toBe(tinted);
+      const events = [...rows.querySelectorAll<HTMLElement>('td.event:not(.todo-cell)')];
+      expect(events.map((event) => text(event.querySelector('.event-title')))).toEqual([
+        'Review',
+        'Swimming',
+      ]);
+      if (tinted !== null) {
+        expect(events.map((event) => event.style.backgroundColor !== '')).toEqual([tinted, tinted]);
+      }
       expect([...rows.classList]).toEqual([
         'day-panel-rows',
         'day-axis',

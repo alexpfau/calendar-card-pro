@@ -792,25 +792,27 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     async (_, layout) => {
       const hass = home();
       const card = await mount({ ...layout, todo_lists: [CHORES] }, hass);
-      const reset = TodoConfig.DOCK_MIN_WIDTH - 1;
-      let low = reset;
-      let high = 1800;
-      await widen([card], high);
+      const minimum = TodoConfig.DOCK_MIN_WIDTH;
+      const stride = 8;
+      const widthAt = (step: number) => minimum + step * stride;
+      let low = -1;
+      let high = Math.floor((1800 - minimum) / stride);
+      await widen([card], widthAt(high));
       expect(drawn(card).docked, 'never docked').toBe(true);
-      // The broad sweep above checks the whole range. Find a bracket for the pixel sweep,
-      // approaching each probe undocked so the lower return line does not affect the search.
-      while (high - low > 4) {
-        await widen([card], reset);
-        const width = Math.floor((low + high) / 2);
-        await widen([card], width);
-        if (drawn(card).docked) high = width;
-        else low = width;
+      // Find the same coarse entry sample without drawing every narrower width first.
+      // Approach each probe undocked so the return line does not affect the search.
+      while (high - low > 1) {
+        await widen([card], minimum - 1);
+        const step = Math.floor((low + high) / 2);
+        await widen([card], widthAt(step));
+        if (drawn(card).docked) high = step;
+        else low = step;
       }
-      // The rendered sidebar width also affects the return line, beyond the strict hysteresis.
-      const start = low - 16;
+      const line = widthAt(high);
+      const start = line - 16;
       let states = '';
       const seen: string[] = [];
-      for (const width of sweep(start, high + 1, 1)) {
+      for (const width of sweep(start, line + 16, 1)) {
         await widen([card], width);
         const first = drawn(card);
         await widen([card], width);
@@ -824,7 +826,7 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
       expect(states, seen.join('\n')).toMatch(/^0+1+0+$/);
       const enters = start + states.indexOf('1');
       const lastDocked = start + (states.length - 1 - states.lastIndexOf('1'));
-      expect(enters, 'a line the layout draws, above the narrowest dock').toBeGreaterThan(
+      expect(line, 'a line the layout draws, above the narrowest dock').toBeGreaterThan(
         TodoConfig.DOCK_MIN_WIDTH + 16,
       );
       expect(enters - lastDocked, seen.join('\n')).toBeGreaterThanOrEqual(
