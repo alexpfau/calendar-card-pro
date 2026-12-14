@@ -792,15 +792,25 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
     async (_, layout) => {
       const hass = home();
       const card = await mount({ ...layout, todo_lists: [CHORES] }, hass);
-      let line = 0;
-      for (let width = 720; width <= 1800 && !line; width += 8) {
+      const reset = TodoConfig.DOCK_MIN_WIDTH - 1;
+      let low = reset;
+      let high = 1800;
+      await widen([card], high);
+      expect(drawn(card).docked, 'never docked').toBe(true);
+      // The broad sweep above checks the whole range. Find a bracket for the pixel sweep,
+      // approaching each probe undocked so the lower return line does not affect the search.
+      while (high - low > 4) {
+        await widen([card], reset);
+        const width = Math.floor((low + high) / 2);
         await widen([card], width);
-        if (drawn(card).docked) line = width;
+        if (drawn(card).docked) high = width;
+        else low = width;
       }
-      expect(line, 'never docked').toBeGreaterThan(0);
+      // The rendered sidebar width also affects the return line, beyond the strict hysteresis.
+      const start = low - 16;
       let states = '';
       const seen: string[] = [];
-      for (const width of sweep(line - 16, line + 16, 1)) {
+      for (const width of sweep(start, high + 1, 1)) {
         await widen([card], width);
         const first = drawn(card);
         await widen([card], width);
@@ -812,9 +822,9 @@ describe('the sidebar’s fit check against Columns and Grid', () => {
       // It enters on the way up and leaves on the way down, the widest it leaves at narrower than
       // where it entered by the hysteresis at least.
       expect(states, seen.join('\n')).toMatch(/^0+1+0+$/);
-      const enters = line - 16 + states.indexOf('1');
-      const lastDocked = line - 16 + (states.length - 1 - states.lastIndexOf('1'));
-      expect(line, 'a line the layout draws, above the narrowest dock').toBeGreaterThan(
+      const enters = start + states.indexOf('1');
+      const lastDocked = start + (states.length - 1 - states.lastIndexOf('1'));
+      expect(enters, 'a line the layout draws, above the narrowest dock').toBeGreaterThan(
         TodoConfig.DOCK_MIN_WIDTH + 16,
       );
       expect(enters - lastDocked, seen.join('\n')).toBeGreaterThanOrEqual(

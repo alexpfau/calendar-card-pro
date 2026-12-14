@@ -57,6 +57,7 @@ type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   requestUpdate(): void;
+  readonly effectiveView: string;
   readonly updateComplete: Promise<boolean>;
 };
 
@@ -102,6 +103,7 @@ const SHOPPING_ITEMS = [
 ];
 
 let lists: Record<string, unknown[]> = {};
+let calendarEvents: ReadonlyArray<(typeof EVENTS)[number]> = EVENTS;
 /** Events deleted since the test began, by title, which Home Assistant no longer returns. */
 let deletedEvents = new Set<string>();
 /** How long Home Assistant takes to answer a calendar fetch, in milliseconds; at once where 0. */
@@ -161,13 +163,15 @@ function fakeHass(): Types.Hass {
       const to = Date.parse(params.get('end')!);
       const at = (when: { dateTime?: string; date?: string }) =>
         Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
-      const found = EVENTS.filter(
-        (event) =>
-          event.calendar === id &&
-          at(event.start) < to &&
-          at(event.end) > from &&
-          !deletedEvents.has(event.summary),
-      ).map(({ calendar: _calendar, ...event }) => structuredClone(event));
+      const found = calendarEvents
+        .filter(
+          (event) =>
+            event.calendar === id &&
+            at(event.start) < to &&
+            at(event.end) > from &&
+            !deletedEvents.has(event.summary),
+        )
+        .map(({ calendar: _calendar, ...event }) => structuredClone(event));
       return fetchDelay
         ? new Promise((resolve) => setTimeout(() => resolve(found), fetchDelay))
         : Promise.resolve(found);
@@ -277,6 +281,7 @@ beforeEach(() => {
   stopDialogs = dialogManager();
   unlayOut = layOutMonthList({ room: 400 });
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
+  calendarEvents = EVENTS;
   subscribers = new Map();
   deletedEvents = new Set();
   fetchDelay = 0;
@@ -1106,68 +1111,59 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     }
   });
 
-  it('draws the day line through the Day Panel as List resolves day_line, whichever layout opened it (553)', async () => {
-    /** The classes of the rows of the panel a card opens on Thursday. */
-    const rowsOf = async (config: Record<string, unknown>) => {
-      const card = await mount({ days_to_show: 3, ...config });
-      const classes = [...(await panelOf(card)).querySelector('.day-panel-rows')!.classList];
-      card.remove();
-      document.body.replaceChildren();
-      return classes;
-    };
-    const stems = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
-    expect(await rowsOf({ view: 'list' })).toEqual(stems);
-    expect(await rowsOf({ view: 'column' })).toEqual(stems);
-    expect(await rowsOf({ view: 'grid' })).toEqual(stems);
+  it.each([
+    ['List', { view: 'list' }, true],
+    ['Columns', { view: 'column' }, true],
+    ['Grid', { view: 'grid' }, true],
     // Columns' own block is not read: the rows are Month's, which List's line decides.
-    expect(await rowsOf({ view: 'column', column: { day_line: false } })).toEqual(stems);
-    // Without the line, the axis stays.
-    const bare = ['day-panel-rows', 'day-axis'];
-    expect(await rowsOf({ view: 'column', list: { day_line: false } })).toEqual(bare);
-    expect(await rowsOf({ view: 'list', day_line: false })).toEqual(bare);
-  });
+    ['Columns with its own line off', { view: 'column', column: { day_line: false } }, true],
+    ['Columns with List’s line off', { view: 'column', list: { day_line: false } }, false],
+    ['List with the card’s line off', { view: 'list', day_line: false }, false],
+  ] as const)(
+    'draws the Day Panel’s line as List resolves it, from %s (553)',
+    async (_, config, lined) => {
+      // A to-do is enough to draw the axis. Timed events would exercise Grid's block fitting.
+      calendarEvents = [];
+      lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
+      const card = await mount({ days_to_show: 3, todos: { sidebar: 'closed' }, ...config }, 800);
+      expect(card.effectiveView).toBe(config.view);
+      const rows = (await panelOf(card)).querySelector('.day-panel-rows')!;
+      expect(cellOf(rows, 'Pack the swim bag')).toBeDefined();
+      expect([...rows.classList]).toEqual(
+        lined
+          ? ['day-panel-rows', 'day-axis', 'day-line', 'day-stems']
+          : ['day-panel-rows', 'day-axis'],
+      );
+    },
+  );
 
-  it('draws the Day Panel’s line as stems, tinted or not, events-tinted marking a tint (539, 553)', async () => {
-    /** The classes of the rows the panel opens with, from List, and whether its events are tinted. */
-    const rowsOf = async (config: Record<string, unknown>) => {
-      // Colors of their own, so a tint is an rgba() the test's DOM keeps, not a color-mix() of the
-      // theme's color, which it drops.
-      const entities = [
-        { entity: ANNA, accent_color: '#3f51b5' },
-        { entity: BEN, accent_color: '#e91e63' },
-      ];
+  it.each([
+    ['card tint', { event_background_opacity: 20 }, true, true],
+    // The rows are Month's, so their tint is Month's: month: and the top level, never list:.
+    ['Month tint', { month: { event_background_opacity: 20 } }, true, true],
+    ['List tint', { list: { event_background_opacity: 20 } }, true, false],
+    ['no tint', {}, true, false],
+    ['no line', { day_line: false, event_background_opacity: 20 }, false, null],
+  ] as const)(
+    'draws the Day Panel’s stems and event tint with %s (539, 553)',
+    async (_, config, lined, tinted) => {
+      calendarEvents = [timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00')];
+      lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
+      // A literal color gives happy-dom an rgba() it keeps, unlike a theme color-mix().
+      const entities = [{ entity: ANNA, accent_color: '#3f51b5' }];
       const card = await mount({ view: 'list', days_to_show: 3, entities, ...config });
       const rows = (await panelOf(card)).querySelector<HTMLElement>('.day-panel-rows')!;
-      const events = [...rows.querySelectorAll<HTMLElement>('td.event:not(.todo-cell)')];
-      expect(events.length).toBeGreaterThan(0);
-      const tinted = events.some((each) => each.style.backgroundColor !== '');
-      const classes = [...rows.classList];
-      card.remove();
-      document.body.replaceChildren();
-      return { classes, tinted };
-    };
-    const line = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
-    expect(await rowsOf({ event_background_opacity: 20 })).toEqual({
-      classes: [...line, 'events-tinted'],
-      tinted: true,
-    });
-    // The rows are Month's, so their tint is Month's: month: and the top level, never list:,
-    // whichever layout the panel opened from.
-    expect(await rowsOf({ month: { event_background_opacity: 20 } })).toEqual({
-      classes: [...line, 'events-tinted'],
-      tinted: true,
-    });
-    expect(await rowsOf({ list: { event_background_opacity: 20 } })).toEqual({
-      classes: line,
-      tinted: false,
-    });
-    expect(await rowsOf({})).toEqual({ classes: line, tinted: false });
-    // No line, nothing to draw in its tinted form; the axis stays.
-    expect((await rowsOf({ day_line: false, event_background_opacity: 20 })).classes).toEqual([
-      'day-panel-rows',
-      'day-axis',
-    ]);
-  });
+      const event = rows.querySelector<HTMLElement>('td.event:not(.todo-cell)');
+      expect(event).not.toBeNull();
+      if (tinted !== null) expect(event!.style.backgroundColor !== '').toBe(tinted);
+      expect([...rows.classList]).toEqual([
+        'day-panel-rows',
+        'day-axis',
+        ...(lined ? ['day-line', 'day-stems'] : []),
+        ...(lined && tinted ? ['events-tinted'] : []),
+      ]);
+    },
+  );
 
   it('draws the Day List’s line as the Day Panel’s, its staged copy too, and none in Month’s weeks (553)', async () => {
     /** What stands on the to-do axis in a narrow month, and its classes. */
