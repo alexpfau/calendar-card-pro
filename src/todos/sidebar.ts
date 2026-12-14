@@ -507,7 +507,7 @@ export function createSidebar(
    */
   const listOrders = (): ReadonlyMap<string, string[]> => {
     const model = rowDrag.project(session.model());
-    const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(host.hiddenLists())));
+    const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(session.screened())));
     return new Map(fresh.map((block) => [block.key, block.rows.map((row) => row.key)]));
   };
 
@@ -1016,7 +1016,7 @@ export function createSidebar(
     const block = freshBlocks(
       model,
       modeOf(model),
-      shownLists(model, new Set(host.hiddenLists())),
+      shownLists(model, new Set(session.screened())),
     ).find((each) => each.key === key);
     if (!block) return;
     const peek = createPeek(session, {
@@ -1715,7 +1715,7 @@ export function createSidebar(
       // A row a drop here is moving draws in its new list from the drop (backlog item 606).
       const model = rowDrag.project(session.model());
       const language = host.language();
-      const lists = shownLists(model, new Set(host.hiddenLists()));
+      const lists = shownLists(model, new Set(session.screened()));
       const today = offersToday(model);
       const mode = modeOf(model);
       const reachable = host.setup().reachable;
@@ -1887,12 +1887,14 @@ export function createSidebar(
                       </section>`;
                     },
                   )
-                : html`<div class="todo-sb-hidden">
-                    <p>${s.listsHidden}</p>
-                    <button type="button" class="todo-button" @click=${() => host.showLists()}>
-                      ${s.showLists}
-                    </button>
-                  </div>`
+                : session.allVeiled(lists.length)
+                  ? html`<div class="todo-sb-hidden"><p>${s.allDone}</p></div>`
+                  : html`<div class="todo-sb-hidden">
+                      <p>${s.listsHidden}</p>
+                      <button type="button" class="todo-button" @click=${() => host.showLists()}>
+                        ${s.showLists}
+                      </button>
+                    </div>`
             }
           </div>
         </div>

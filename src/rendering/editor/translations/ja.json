@@ -1396,6 +1396,8 @@
   "todo_list.color.helper": "リストのリング、ドット、見出しの色です。「自動」ではカレンダーと区別しやすい色が選ばれます。",
   "todo_list.label_icon_source": "アイコンの取得元",
   "todo_list.label_icon_source.helper": "「設定 › デバイスとサービス › エンティティ」のアイコンを使います。アイコンのないリストはドットのままです。",
+  "todo_list.hide_when_empty": "空のときは非表示",
+  "todo_list.hide_when_empty.helper": "未完了のToDoがない間は、完了したToDoも含めてリストをカードに表示しません。フィルターには残り、+でも引き続き選べます。新しいToDoを追加すると再び表示されます。",
   "todo_list.show_in_calendar": "カレンダーの日付に表示",
   "todo_list.show_in_calendar.no_dates": "{list}ではここで期日を設定できません。統合から送られる日付は、引き続きカレンダーの日付に表示されます。",
   "todo_list.lane": "レーン名",

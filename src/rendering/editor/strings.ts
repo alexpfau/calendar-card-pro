@@ -841,6 +841,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'todo_list.label_icon_source': 'Icon Source',
   'todo_list.label_icon_source.helper':
     'Follows the icon under Settings, Devices & Services, Entities. Lists without one keep their dot.',
+  // Display only (#1365): the list leaves the card while empty but stays in the filter and in +.
+  'todo_list.hide_when_empty': 'Hide When Empty',
+  'todo_list.hide_when_empty.helper':
+    'Takes the list off the card while it has no open to-dos, its completed ones included. It stays in the filter, + still offers it, and its first new to-do brings it back.',
   'todo_list.show_in_calendar': 'Show on Calendar Days',
   'todo_list.show_in_calendar.helper':
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',

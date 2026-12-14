@@ -92,8 +92,9 @@ export function todoListConfigKeys(name: string): ReadonlyArray<string> {
 /**
  * A list's fields: its name, then whom it belongs to, a calendar it follows or a lane of its own,
  * and that calendar or the lane's name; its color, then its label as a calendar's page offers one,
- * then whether its dated to-dos appear on calendar days, then who sees it. The color is drawn as
- * the editor's own color control (`schemas/common.ts` › `color`).
+ * then whether it leaves the card while it holds no open to-do and whether its dated to-dos
+ * appear on calendar days, then who sees it. The color is drawn as the editor's own color control
+ * (`schemas/common.ts` › `color`).
  *
  * @param language - Effective language code, which names the dropdowns' options
  * @returns The schema, the label's value as plain text and both of Belongs To's fields until
@@ -109,6 +110,7 @@ export function buildTodoListSchema(language = 'en'): HaFormSchema[] {
     text('lane'),
     color('color'),
     ...titled(labelFamily(language)),
+    bool('hide_when_empty'),
     bool('show_in_calendar'),
     { name: VISIBILITY, selector: { object: {} } },
   ];

@@ -1393,6 +1393,8 @@
   "todo_list.color.helper": "Farba krúžkov, bodiek a nadpisu zoznamu. „Automatická“ vyberie farbu, ktorá sa odlišuje od kalendárov.",
   "todo_list.label_icon_source": "Zdroj ikony",
   "todo_list.label_icon_source.helper": "Sleduje ikonu v časti Nastavenia, Zariadenia a služby, Entity. Zoznamy bez ikony si ponechajú svoju bodku.",
+  "todo_list.hide_when_empty": "Skryť, keď je prázdny",
+  "todo_list.hide_when_empty.helper": "Kým zoznam nemá otvorené úlohy, karta ho nezobrazuje, ani jeho dokončené úlohy. Vo filtri zostane, + ho stále ponúka a prvá nová úloha ho vráti späť.",
   "todo_list.show_in_calendar": "Zobraziť v dňoch kalendára",
   "todo_list.show_in_calendar.no_dates": "{list} tu nemôže nastavovať dátumy splatnosti. Dátumy, ktoré posiela jeho integrácia, sa v dňoch kalendára zobrazia aj tak.",
   "todo_list.lane": "Názov pruhu",

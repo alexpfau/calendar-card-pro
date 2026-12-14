@@ -140,6 +140,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The card's clock-reading layout, so a to-do's 12-hour time reads whole beside right-to-left
   // words as an event's does.
   51: ['ff6e19f343efa533'],
+  // A list may hide while empty, and the card asks which lists do for its lanes (#1365).
+  52: ['fc16e2221178df9e'],
 };
 
 describe('the kit version', () => {

@@ -106,6 +106,25 @@ describe('normalizeTodoLists', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('reads hide_when_empty as true alone, anything but a boolean with a warning (#1365)', () => {
+    const read = normalizeTodoLists(
+      [
+        { entity: 'todo.a', hide_when_empty: true },
+        { entity: 'todo.b', hide_when_empty: false },
+        { entity: 'todo.c', hide_when_empty: 'yes' },
+        'todo.d',
+      ],
+      warn,
+    );
+    expect(read.map((list) => list.hide_when_empty)).toEqual([
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it('warns about an entry it drops, or a value that is no list, and is silent when asked', () => {
     normalizeTodoLists(['calendar.family', { entity: 'todo.anna' }], warn);
     normalizeTodoLists({ entity: 'todo.anna' }, warn);

@@ -68,7 +68,14 @@ export interface ListRow {
 }
 
 /** The fields a list's page edits, each a member of its entry. */
-export const LIST_FIELDS = ['name', 'color', 'show_in_calendar', 'lane', 'link_calendar'] as const;
+export const LIST_FIELDS = [
+  'name',
+  'color',
+  'hide_when_empty',
+  'show_in_calendar',
+  'lane',
+  'link_calendar',
+] as const;
 
 export { isListId };
 
@@ -361,6 +368,7 @@ export function listFormData(
   return {
     name: text(own.name),
     color: text(own.color),
+    hide_when_empty: own.hide_when_empty === true,
     show_in_calendar: own.show_in_calendar !== false,
     lane: text(own.lane) ?? (mode === 'calendar' && held?.keepsLane ? '' : undefined),
     [LANE_MODE_NAME]: mode,
@@ -486,6 +494,9 @@ export function writeList(
     const value = data[key];
     if (key === 'show_in_calendar') {
       if (value === false) own[key] = false;
+      else delete own[key];
+    } else if (key === 'hide_when_empty') {
+      if (value === true) own[key] = true;
       else delete own[key];
     } else if (typeof value === 'string' && value.trim() !== '') own[key] = value;
     else delete own[key];

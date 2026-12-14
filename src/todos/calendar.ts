@@ -334,7 +334,7 @@ export function createCalendar(
       calendar.days,
       calendar.collapsed,
       (calendar.lanes ?? []).join(','),
-      host.hiddenLists().join(','),
+      session.screened().join(','),
       list?.calendarCardDaySlot?.timestamp ?? '',
       ready,
     ].join('|');
@@ -372,7 +372,8 @@ export function createCalendar(
   /** A session's to-dos by day, built once per model, filter and day. */
   const projectOnce = (session: Session): Projection => {
     const model = session.model();
-    const hidden = session.host.hiddenLists();
+    // The filter's lists and those `hide_when_empty` takes off (#1365): neither takes a day's room.
+    const hidden = session.screened();
     const today = dayKey(new Date());
     const memo = projected.get(model);
     const hiddenKey = hidden.join('\n');
@@ -701,7 +702,7 @@ export function createCalendar(
     const { session } = day;
     const { host } = session;
     if (host.inert()) return;
-    const rows = overdueRows({ model: session.model(), hidden: new Set(host.hiddenLists()) });
+    const rows = overdueRows({ model: session.model(), hidden: new Set(session.screened()) });
     if (!rows.length) return;
     const hold = { count: day.overdue };
     entryHolds.set(session, hold);

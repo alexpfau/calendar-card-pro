@@ -1392,6 +1392,8 @@
   "todo_list.color.helper": "Kolor pierścieni, kropek i nagłówka listy. „Automatyczny” wybiera kolor wyraźnie inny niż kolory kalendarzy.",
   "todo_list.label_icon_source": "Źródło ikony",
   "todo_list.label_icon_source.helper": "Używa ikony z sekcji Ustawienia, Urządzenia oraz usługi, Rejestr encji. Listy bez ikony zachowują swoją kropkę.",
+  "todo_list.hide_when_empty": "Ukryj, gdy pusta",
+  "todo_list.hide_when_empty.helper": "Usuwa listę z karty, dopóki nie ma otwartych zadań, razem z ukończonymi. Zostaje w filtrze, + nadal ją proponuje, a pierwsze nowe zadanie przywraca ją na kartę.",
   "todo_list.show_in_calendar": "Pokaż w dniach kalendarza",
   "todo_list.show_in_calendar.no_dates": "{list} nie pozwala tu ustawiać terminów. Daty przesyłane przez jej integrację nadal pojawiają się w dniach kalendarza.",
   "todo_list.lane": "Nazwa pasa",

@@ -808,7 +808,12 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   ['To-do List', 'Who Sees It', '', ['todo_list:visibility A']],
-  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
+  [
+    'To-do List',
+    'Where It Appears',
+    '',
+    ['todo_list:hide_when_empty A', 'todo_list:show_in_calendar E'],
+  ],
 ];
 
 /** Every heading in the registry, entry groups and a to-do list's included. */
@@ -843,8 +848,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
     // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
     // Then the Second Calendar (backlog item 406).
-    expect(BUILT.size).toBe(312);
-    expect(PLACED).toHaveLength(312);
+    // Then a list's Hide When Empty (#1365).
+    expect(BUILT.size).toBe(313);
+    expect(PLACED).toHaveLength(313);
   });
 
   it('has no field built but unplaced', () => {

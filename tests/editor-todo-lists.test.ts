@@ -553,6 +553,7 @@ describe('a list’s page', () => {
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:visibility',
+      'todo_list:hide_when_empty',
       'todo_list:show_in_calendar',
     ]);
     // The color the card picks, named until one is chosen.
@@ -624,6 +625,21 @@ describe('a list’s page', () => {
     expect(written(editor)).toEqual([7, 'todo.chores', 'todo.groceries']);
   });
 
+  it('writes Hide When Empty on the list’s own entry, and takes it off again (#1365)', async () => {
+    const editor = await mountEditor(card({ todo_lists: ['todo.chores', 'todo.groceries'] }), {
+      hass: hass(),
+    });
+    await press(editor, 'todo-row:1');
+    // A switch, drawn in its head row as the page's other switches are.
+    await changeList(editor, 'hide_when_empty', true);
+    expect(written(editor)).toEqual([
+      'todo.chores',
+      { entity: 'todo.groceries', hide_when_empty: true },
+    ]);
+    await changeList(editor, 'hide_when_empty', false);
+    expect(written(editor)).toEqual(['todo.chores', 'todo.groceries']);
+  });
+
   it('resets a member whatever the entry holds, each Reset one undo step', async () => {
     // Values no list reads, and Show on Calendar Days written as its default: a write of the
     // default would change none of them.
@@ -681,10 +697,21 @@ describe('a list’s page', () => {
       { hass: hass() },
     );
     await press(editor, 'todo-row:0');
-    expect(headings(editor)).toEqual(['Name & Look', 'Who Sees It', 'What This List Can Do']);
-    expect(
-      editor.shadowRoot!.querySelector('.withheld-group')?.textContent?.replace(/\s+/g, ' '),
-    ).toContain('Appears once the card has a calendar: Where It Appears.');
+    // Hide When Empty keeps Where It Appears on a card of lists alone (#1365); Show on Calendar
+    // Days, withheld, says why in its place.
+    expect(headings(editor)).toEqual([
+      'Name & Look',
+      'Who Sees It',
+      'Where It Appears',
+      'What This List Can Do',
+    ]);
+    const where = [...editor.shadowRoot!.querySelectorAll('.page-group')].find((group) =>
+      group.querySelector('.heading')?.textContent?.includes('Where It Appears'),
+    );
+    expect(where?.querySelector('[data-setting="todo_list:hide_when_empty"]')).not.toBeNull();
+    expect(where?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Show on Calendar Days Appears once the card has a calendar.',
+    );
   });
 
   it('offers a lane of its own once a layout draws lanes, and writes it to the list’s own entry', async () => {
@@ -713,6 +740,7 @@ describe('a list’s page', () => {
       'todo_list:color',
       'todo_list:label_type',
       'todo_list:visibility',
+      'todo_list:hide_when_empty',
       'todo_list:show_in_calendar',
     ]);
     await changeList(laned, 'lane', 'Household');
@@ -1572,6 +1600,7 @@ describe('a list’s label (backlog item 481)', () => {
       'todo_list:label_icon_source',
       'todo_list:label_icon_color',
       'todo_list:visibility',
+      'todo_list:hide_when_empty',
       'todo_list:show_in_calendar',
     ]);
     const help = editor.shadowRoot!.querySelector(
