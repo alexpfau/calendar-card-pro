@@ -220,7 +220,7 @@ todo_lists:
 ### Hiding an Empty List
 
 `hide_when_empty` takes a list off the card while it has no open to-dos, so lists that are often
-empty, such as groceries, take no room until there is something on them. **+** still offers the
+empty, such as groceries, take no room until there is something on them. **+** and the To-dos view's Completed still offer the
 list, and its first new to-do brings it back.
 
 ```yaml
@@ -233,13 +233,13 @@ todo_lists:
     hide_when_empty: true
 ```
 
-| Option                         | Type    | Default | Description                                                                                       |
-| ------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `todo_lists → hide_when_empty` | boolean | `false` | Whether the list leaves the card while it has no open to-dos. **+** and the filter still offer it |
+| Option                         | Type    | Default | Description                                                                                                  |
+| ------------------------------ | ------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `todo_lists → hide_when_empty` | boolean | `false` | Whether the list leaves the card while it has no open to-dos. **+**, the filter and Completed still offer it |
 
-- **Empty means no open to-dos.** Its completed ones go with it: off the
-  [To-dos view's](#the-to-dos-view) Completed, off calendar days under `show_completed`, and out of
-  [search](#searching-to-dos).
+- **Empty means no open to-dos.** Its completed ones stay in the
+  [To-dos view's](#the-to-dos-view) Completed, where you can still find or remove them. They leave
+  calendar days under `show_completed` and [search](#searching-to-dos).
 - **Off the card** means the sidebar, the To-dos view's All and its list of lists, calendar days,
   and a [lane](#in-a-calendars-lane) of the list's own. Today and every count have nothing of it to
   show anyway.
