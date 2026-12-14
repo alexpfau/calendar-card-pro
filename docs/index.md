@@ -43,8 +43,8 @@ one, from two columns to a wall tablet.
 </div>
 <div v-show="size === 'narrow'" class="showcase-grid narrow">
 <figure>
-<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21, with a count of 2 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to reply to Jana and Ben's to call the landlord, each with a circle to check it off, and Anna at the office now, each person's plans with their face, and a small switcher between List and To-dos" width="380">
-<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21, with a count of 2 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to reply to Jana and Ben's to call the landlord, each with a circle to check it off, and Anna at the office now, each person's plans with their face, and a small switcher between List and To-dos" width="380">
+<img class="light-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
+<img class="dark-only" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380">
 <figcaption><b>List</b> · what is next, in a few lines</figcaption>
 </figure>
 <figure>
