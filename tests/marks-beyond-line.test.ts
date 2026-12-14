@@ -412,7 +412,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   [CONDITION]: [CONDITION],
   '.grid-axis': 'its own padding is its room (pinned below)',
   '.grid-axis-sizer': 'invisible copies of the labels, which size the axis',
-  '.grid-axis-pill': 'the axis again, cut only where a browser cannot cut it top and bottom alone',
+  '.grid-now-pill-track': 'the now pill, whose own padding is its room',
   '.progress-bar': 'no text',
   '.allday-badge, .allday-title-pill': 'a pill, whose own padding is its room',
   '.grid-event, .grid-event-backdrop': 'a block, whose own padding is its room',

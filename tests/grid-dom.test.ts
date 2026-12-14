@@ -2852,6 +2852,7 @@ describe('the head pinned over the hours (D54)', () => {
       'grid-axis',
       'grid-boundary',
       'grid-day-body',
+      'grid-now-pill-track',
       'grid-now-rail',
       'grid-rules',
       'grid-separator',
@@ -2860,7 +2861,9 @@ describe('the head pinned over the hours (D54)', () => {
     ]);
     for (const box of [head, band]) {
       expect(
-        box.querySelector('.grid-day-body, .grid-axis, .grid-rules, .grid-now-line'),
+        box.querySelector(
+          '.grid-day-body, .grid-axis, .grid-rules, .grid-now-line, .grid-now-pill-track',
+        ),
       ).toBeNull();
     }
   });

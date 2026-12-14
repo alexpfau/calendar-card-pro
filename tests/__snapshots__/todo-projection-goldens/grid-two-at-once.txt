@@ -652,8 +652,11 @@
         #text "22"
         #text "\n          "
       #comment ""
-      #text "\n      "
-      #comment "?lit$#$"
+      #text "\n    "
+    #text "\n    "
+    #comment "?lit$#$"
+    <div class="grid-now-pill-track" style="grid-column:1;grid-row:4;--calendar-card-grid-now-top:20%;">
+      #text "\n            "
       <div class="grid-now-pill-anchor">
         #text "\n              "
         <div class="grid-now-pill" aria-hidden="true">
@@ -662,7 +665,7 @@
           #text "10:00"
           #text "\n              "
         #text "\n            "
-      #text "\n    "
+      #text "\n          "
     #text "\n  "
     #text " "
     #comment "?lit$#$"
@@ -2264,8 +2267,11 @@
         #text "22"
         #text "\n          "
       #comment ""
-      #text "\n      "
-      #comment "?lit$#$"
+      #text "\n    "
+    #text "\n    "
+    #comment "?lit$#$"
+    <div class="grid-now-pill-track" style="--calendar-card-grid-now-top: 20%; grid-column: 1; grid-row: 4">
+      #text "\n            "
       <div class="grid-now-pill-anchor">
         #text "\n              "
         <div class="grid-now-pill" aria-hidden="true">
@@ -2274,7 +2280,7 @@
           #text "10:00"
           #text "\n              "
         #text "\n            "
-      #text "\n    "
+      #text "\n          "
     #text "\n  "
     #text " "
     #comment "?lit$#$"
