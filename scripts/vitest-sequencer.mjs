@@ -51,6 +51,10 @@ import { relative, sep } from 'node:path';
  * `todo-dock-month` from one run, 46877334999 (Dec 2): 92.5 s on a runner whose corpus files took
  * 70.5 s, scaled to an 80 s runner as above.
  *
+ * `todo-projection`, `todo-dock-fit` and `month-narrow` refreshed for backlog item 812: passing
+ * shards from 49290206150, 49285956354 and 49154858003, normalized by their corpus files and
+ * adjusted by the locally measured fixture savings.
+ *
  * A file missing here still runs: it counts as `DEFAULT_WEIGHT`. A stale entry costs only balance,
  * and `tests/vitest-sequencer.test.ts` fails on one naming a file that is gone. To refresh the
  * table, read the files from the summary of CI's `lint-build` job, which lists every one that took
@@ -72,12 +76,14 @@ export const WEIGHTS = {
   'tests/editor-warm-up-corpus-7.test.ts': 80,
   'tests/editor-warm-up-corpus-8.test.ts': 80,
   'tests/editor-warm-up-corpus-9.test.ts': 80,
+  'tests/todo-projection.test.ts': 75,
   'tests/editor-routing.test.ts': 60,
   'tests/editor-grid-reconciliation.test.ts': 59,
   'tests/todo-zero-impact.test.ts': 59,
   'tests/todo-grid.test.ts': 51,
   'tests/compact-payloads-emitted.dst.test.ts': 47,
   'tests/editor-config-migration.test.ts': 43,
+  'tests/todo-dock-fit.test.ts': 38,
   'tests/editor-field-index-walk-1.test.ts': 38,
   'tests/editor-field-index-walk-4.test.ts': 35,
   'tests/editor-form-wiring.test.ts': 35,
@@ -85,7 +91,6 @@ export const WEIGHTS = {
   'tests/editor-field-index-walk-3.test.ts': 34,
   'tests/editor-view-withholding.test.ts': 32,
   'tests/editor-search-aliases.test.ts': 30,
-  'tests/todo-projection.test.ts': 29,
   'tests/editor-hass-read-set.test.ts': 28,
   'tests/editor-schema.test.ts': 27,
   'tests/compact-payloads-emitted.test.ts': 25,
@@ -94,7 +99,7 @@ export const WEIGHTS = {
   'tests/editor-field-index-walk-5.test.ts': 23,
   'tests/editor-search-config-keys.test.ts': 23,
   'tests/todo-view.test.ts': 23,
-  'tests/todo-dock-fit.test.ts': 22,
+  'tests/month-narrow.test.ts': 21,
   'tests/editor-warm-up.test.ts': 21,
   'tests/font-size-nesting.test.ts': 19,
   'tests/editor-shown-set.test.ts': 17,
@@ -113,7 +118,6 @@ export const WEIGHTS = {
   'tests/editor-pick-todos.test.ts': 12,
   'tests/editor-split-review.test.ts': 12,
   'tests/editor-visibility.test.ts': 12,
-  'tests/month-narrow.test.ts': 12,
   'tests/editor-hass-feeds.test.ts': 11,
   'tests/editor-keeps-authored-defaults.test.ts': 11,
   'tests/editor-quick-setup.test.ts': 11,

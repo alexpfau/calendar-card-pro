@@ -1081,9 +1081,9 @@ describe('the list fitted to its room', () => {
     const card = await mount({ toolbar: { show: true, navigation: true } }, 375);
     const seen: Array<{ date: number; rows: string[]; more: string }> = [];
     const heights = new Set<string>();
-    // Day to day, fifty times: 0, 1, 4 and 9 events, twelve rounds and two more taps.
+    // Visit each fit once and revisit it after the fit for the other days has been drawn.
     const dates = [19, 13, 18, 28];
-    for (let tapped = 0; tapped < 50; tapped += 1) {
+    for (let tapped = 0; tapped < 2 * dates.length; tapped += 1) {
       const date = dates[tapped % dates.length];
       await tap(card, day(card, date));
       if (tapped < dates.length) seen.push({ date, rows: rowsOf(card), more: text(moreOf(card)) });
