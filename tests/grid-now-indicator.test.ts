@@ -240,9 +240,8 @@ describe('where the pill sits', () => {
     expect(rule('.grid-container')).toContain(
       '--calendar-card-grid-pill-end:calc(0.5*var(--calendar-card-grid-gap,0px))',
     );
-    expect(rule('.grid-now-pill-anchor')).toContain(
-      'inset-inline-end:calc(-1*var(--calendar-card-grid-pill-end))',
-    );
+    // The anchor ends its track, which reaches that far past the axis (below).
+    expect(rule('.grid-now-pill-anchor')).toContain('inset-inline-end:0;');
     const start = 'calc(var(--calendar-card-grid-pill-end)-var(--calendar-card-grid-gap,0px))';
     expect(rule('.grid-now-rail')).toContain(`margin-inline-start:${start}`);
     expect(rule('.grid-now-line-from-pill')).toContain(`inset-inline-start:${start}`);
@@ -266,7 +265,7 @@ describe('where the pill sits', () => {
     );
   });
 
-  it('lies over the axis in a track of its own, which nothing clips', () => {
+  it('lies over the axis in a track of its own, clipped both ways', () => {
     // Safari cuts a box clipping one axis alone in both once it is composited, which cut the pill
     // at the axis's start, so the pill is not inside the axis, and no rule clips the axis one way.
     const container = renderGrid();
@@ -279,7 +278,11 @@ describe('where the pill sits', () => {
     expect(track?.previousElementSibling).toBe(container.querySelector('.grid-axis'));
     expect([track?.style.gridColumn, track?.style.gridRow]).toEqual(['1', '4']);
     expect(nowTop(track)).toBe(nowTop(container.querySelector('.grid-axis')));
-    expect(rule('.grid-now-pill-track')).toBe('position:relative;pointer-events:none;');
+    // As wide as the pill may reach and clipped both ways, which Safari keeps when composited, so
+    // the pill stays inside a band shorter than itself instead of growing the area's scroll.
+    expect(rule('.grid-now-pill-track')).toBe(
+      'position:relative;margin-inline:calc(-1*var(--calendar-card-grid-pill-reach))calc(-1*var(--calendar-card-grid-pill-end));overflow:hidden;pointer-events:none;',
+    );
     expect(Styles.cardStyles.cssText).not.toMatch(/\.grid-axis-pill\s*\{/);
     expect(Styles.cardStyles.cssText).not.toContain('@supports not (overflow-y: clip)');
     // A crammed grid's pinned axis takes its track with it, drawn over it.

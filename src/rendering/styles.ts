@@ -10487,10 +10487,13 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  /* The axis's cell again, over the axis: nothing clips the pill here. Inside the axis, which
-     clipped top and bottom alone, Safari cut it at the axis's start once the axis was composited. */
+  /* The axis's cell over the axis, widened by the pill's reach and end, so a clip both ways keeps
+     it in the band. Inside the axis, which clipped top and bottom alone, Safari cut its start. */
   .grid-now-pill-track {
     position: relative;
+    margin-inline: calc(-1 * var(--calendar-card-grid-pill-reach))
+      calc(-1 * var(--calendar-card-grid-pill-end));
+    overflow: hidden;
     pointer-events: none;
   }
 
@@ -10530,7 +10533,7 @@ export const cardStyles = css`
   .grid-now-pill-anchor {
     position: absolute;
     inset-block: 0;
-    inset-inline-end: calc(-1 * var(--calendar-card-grid-pill-end));
+    inset-inline-end: 0;
     pointer-events: none;
   }
 
