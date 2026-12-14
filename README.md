@@ -28,7 +28,7 @@ One column of a Sections dashboard, or a phone.
 <table>
 <tr>
 <td valign="top" width="50%">
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21, with a count of 2 overdue to-dos under the date: Ben's business trip and the compost collection all day, Anna's to-do to reply to Jana and Ben's to call the landlord, each with a circle to check it off, and Anna at the office now, each person's plans with their face, and a small switcher between List and To-dos" width="380"></picture><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow_dark.png"><img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/showcase_list_narrow.png" alt="A narrow list card for Wednesday, October 21: Ben's business trip and the compost collection all day, Anna at the office now, Leo's nap at 12:30 and coffee with Jana at 16:00, each with the face of whose it is" width="380"></picture><br>
 <a href="https://calendar-card-pro.alexpfau.com/features/list-view"><b>List</b></a> · what is next, in a few lines
 </td>
 <td valign="top" width="50%">
