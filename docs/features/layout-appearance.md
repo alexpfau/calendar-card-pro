@@ -475,7 +475,9 @@ secondary_calendar: hebrew
 
 Each layout places it where it has room:
 
-- **List**: on a line under the date, day and month, `3 Tevet`.
+- **List**: beside the Gregorian day number, `13 · 3`, in both expanded and compact List. If
+  the two numbers don't fit, only the Gregorian day is shown. The full second date is still
+  available to assistive technology and appears on hover where the second day is visible.
 - **Columns and Grid**: on the weekday's line in each day's header, after the date below it.
 - **Month**: the day alone in the corner opposite the day number, with the month named on the
   second calendar's 1st and on the page's first day. Where the month's name leaves no room for the
@@ -486,9 +488,9 @@ Each layout places it where it has room:
 
 The date is written in the card's [language](/features/event-content#language), by the browser,
 so the option needs no translation. In a card set in Hebrew, a Hebrew date is written in Hebrew
-letters, `ג׳ בטבת`. The option is card-wide: it cannot be set in a layout's block. In the editor it
-is **Second Calendar**, under Events, Weather & Language › Format & Language, and the Days page
-links to it.
+letters: `ג׳` in List and `ג׳ בטבת` where the month is shown. The option is card-wide: it cannot
+be set in a layout's block. In the editor it is **Second Calendar**, under Events, Weather &
+Language › Format & Language, and the Days page links to it.
 
 ::: details Which Day Is Shown
 
