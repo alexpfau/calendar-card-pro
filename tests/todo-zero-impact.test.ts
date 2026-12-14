@@ -82,6 +82,10 @@
  * Grid's own: the card's stylesheet fingerprint changed again, `grid`, `detached-and-reattached`
  * and `overlay-open` write the card's now_color on the grid container where they wrote the red,
  * and the Now Color helper changed its words in the editor records. Nothing else moved.
+ * The pill then left the axis for a track of its own over the axis's cell, since Safari cut it at
+ * the axis's start once the axis took a layer: the card's stylesheet fingerprint changed again, and
+ * in `grid`, `detached-and-reattached` and `overlay-open` the pill's anchor moved, unchanged, from
+ * the end of the axis into that track, the grid container's next child. Nothing else moved.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

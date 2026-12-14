@@ -8036,6 +8036,13 @@ export const cardStyles = css`
     grid-row: 3;
   }
 
+  /* The pill's track sticks with the axis, drawn over it on the same rung. */
+  ha-card.days-scroll .grid-container > .grid-now-pill-track {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 4;
+  }
+
   ha-card.days-scroll .grid-container > .grid-allday-row[data-pinned] {
     z-index: 5;
   }
@@ -10480,11 +10487,11 @@ export const cardStyles = css`
     white-space: nowrap;
   }
 
-  /* The axis clips only top and bottom while it holds the pill, which reaches past it, so the
-     labels the pill hides still go out of sight (below). */
-  .grid-axis-pill {
-    overflow-x: visible;
-    overflow-y: clip;
+  /* The axis's cell again, over the axis: nothing clips the pill here. Inside the axis, which
+     clipped top and bottom alone, Safari cut it at the axis's start once the axis was composited. */
+  .grid-now-pill-track {
+    position: relative;
+    pointer-events: none;
   }
 
   /* How far the pill may reach before the axis, into the card's padding: all of it but 3px, so it
@@ -10553,21 +10560,6 @@ export const cardStyles = css`
     inset-inline-start: calc(
       var(--calendar-card-grid-pill-end) - var(--calendar-card-grid-gap, 0px)
     );
-  }
-
-  /* A browser that cannot clip one way alone clips the axis both ways, so the pill stays inside
-     it, end and all, and reaches nothing past it: the sizer widens the axis for the whole pill,
-     and the lines start at the axis's end, where the pill then ends. */
-  @supports not (overflow-y: clip) {
-    .grid-axis-pill {
-      overflow: hidden;
-    }
-
-    ha-card .grid-container,
-    ha-card.days-scroll .grid-container {
-      --calendar-card-grid-pill-reach: 0px;
-      --calendar-card-grid-pill-end: 0px;
-    }
   }
 
   /* An hour label the pill covers is not drawn, as a label under a badge would be: it moves a

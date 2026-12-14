@@ -471,13 +471,18 @@ function renderDayTints(
  * ruling draws `12:30` with no line beside it, which reads as a landmark in the gutter
  * rather than as a missing rule.
  *
+ * The now pill is drawn in a track of its own laid over the axis's cell, not inside the axis: it
+ * reaches past the axis into the card's padding, and a box that clips one axis and shows the other
+ * does not hold in Safari. Once WebKit gives the axis a layer of its own, its clip cuts both ways,
+ * and the pill was cut at the axis's start.
+ *
  * @param band - The visible band
  * @param config - Card configuration
  * @param hass - Home Assistant instance, for locale-aware hour formatting
  * @param nowLine - Where the now pill goes, or `null` where none is drawn
  * @param showNowLine - Whether the now indicator is on, which lays the pill's widest reading into
  *   the axis's sizer even where none is drawn
- * @returns Rendered axis labels
+ * @returns Rendered axis labels, and the now pill's track after them
  */
 function renderAxis(
   band: Grid.GridBand,
@@ -527,16 +532,25 @@ function renderAxis(
             ${text}
           </div>`,
       )}
-      ${
-        nowLine && pill
-          ? html`<div class="grid-now-pill-anchor">
+    </div>
+    ${
+      nowLine && pill
+        ? html`<div
+            class="grid-now-pill-track"
+            style=${styleMap({
+              gridColumn: '1',
+              gridRow: '4',
+              '--calendar-card-grid-now-top': `${nowLine.pct}%`,
+            })}
+          >
+            <div class="grid-now-pill-anchor">
               <div class="grid-now-pill" aria-hidden="true">
                 ${nowPillReading(nowLine.at, use24h, config.time_two_digit_hours)}
               </div>
-            </div>`
-          : nothing
-      }
-    </div>
+            </div>
+          </div>`
+        : nothing
+    }
   `;
 }
 

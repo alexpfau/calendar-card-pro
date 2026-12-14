@@ -264,7 +264,28 @@ describe('where the pill sits', () => {
     expect(rule('.calendar-card-pro.grid-view:not(.days-scroll) .content-container')).toBe(
       'margin-inline-start:calc(-1*var(--calendar-card-grid-inset));padding-inline-start:var(--calendar-card-grid-inset);',
     );
-    expect(rule('.grid-axis-pill')).toContain('overflow-x:visible;overflow-y:clip;');
+  });
+
+  it('lies over the axis in a track of its own, which nothing clips', () => {
+    // Safari cuts a box clipping one axis alone in both once it is composited, which cut the pill
+    // at the axis's start, so the pill is not inside the axis, and no rule clips the axis one way.
+    const container = renderGrid();
+    const pill = container.querySelector('.grid-now-pill');
+    const track = container.querySelector('.grid-now-pill-track') as HTMLElement | null;
+    expect(pill?.closest('.grid-axis')).toBeNull();
+    expect(pill?.closest('.grid-now-pill-track')).toBe(track);
+    expect(track?.parentElement).toBe(container.querySelector('.grid-container'));
+    // The axis's own cell, after the axis, at the pill's height.
+    expect(track?.previousElementSibling).toBe(container.querySelector('.grid-axis'));
+    expect([track?.style.gridColumn, track?.style.gridRow]).toEqual(['1', '4']);
+    expect(nowTop(track)).toBe(nowTop(container.querySelector('.grid-axis')));
+    expect(rule('.grid-now-pill-track')).toBe('position:relative;pointer-events:none;');
+    expect(Styles.cardStyles.cssText).not.toMatch(/\.grid-axis-pill\s*\{/);
+    expect(Styles.cardStyles.cssText).not.toContain('@supports not (overflow-y: clip)');
+    // A crammed grid's pinned axis takes its track with it, drawn over it.
+    expect(rule('ha-card.days-scroll .grid-container > .grid-now-pill-track')).toBe(
+      'position:sticky;inset-inline-start:0;z-index:4;',
+    );
   });
 
   it("places it in the axis's font, and draws it in the time's", () => {
@@ -277,17 +298,6 @@ describe('where the pill sits', () => {
     const pill = rule('.grid-now-pill, .grid-now-pill-sample > span');
     expect(pill).toContain('font-size:var(--calendar-card-font-size-time);');
     expect(pill).toContain('font-weight:700;');
-  });
-
-  it('keeps pill and lines together where a browser cannot clip one way alone', () => {
-    const fallback = Styles.cardStyles.cssText
-      .match(/@supports not \(overflow-y: clip\) \{([\s\S]*?)\n {2}\}/)?.[1]
-      .replace(/\s+/g, '');
-    expect(fallback).toContain('.grid-axis-pill{overflow:hidden;}');
-    // No reach and no end past the axis: the pill inside it whole, the lines from its end.
-    expect(fallback).toContain(
-      '--calendar-card-grid-pill-reach:0px;--calendar-card-grid-pill-end:0px;',
-    );
   });
 });
 
