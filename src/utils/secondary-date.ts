@@ -13,11 +13,12 @@ import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-loc
 /**
  * How much of the date a place draws.
  *
- * - `short`: day and month, as the List's date column and the Columns and Grid headers draw it
+ * - `short`: day and month, as the Columns and Grid headers draw it
+ * - `day`: just the day, as List draws it even on the first of a month
  * - `cell`: the day alone, as a Wide Month cell draws it, with its month where `named`
  * - `full`: day, month and year, as a title or an accessible name says it
  */
-export type SecondaryForm = 'short' | 'cell' | 'full';
+export type SecondaryForm = 'short' | 'day' | 'cell' | 'full';
 
 /** The second date as drawn, and as assistive technology reads it where the two differ. */
 export interface SecondaryText {
@@ -124,7 +125,7 @@ export function hebrewNumeral(value: number): string {
 
 /** The options a form asks `Intl` for. */
 function optionsFor(
-  form: SecondaryForm | 'day' | 'brief',
+  form: SecondaryForm | 'brief',
   language: string,
   calendar: SecondaryCalendar,
 ): Intl.DateTimeFormatOptions {
@@ -158,6 +159,7 @@ export function secondaryDate(
   form: SecondaryForm,
   named = false,
 ): SecondaryText | null {
+  if (form === 'day') return writeDate(date, calendar, language, form);
   const day = secondaryDayNumber(date, calendar);
   if (day === null) return null;
   const shape = form === 'cell' ? (named || day === 1 ? 'short' : 'day') : form;
@@ -176,7 +178,7 @@ function writeDate(
   date: Date,
   calendar: SecondaryCalendar,
   language: string,
-  shape: Exclude<SecondaryForm, 'cell'> | 'day' | 'brief',
+  shape: Exclude<SecondaryForm, 'cell'> | 'brief',
 ): SecondaryText | null {
   const format = formatFor(language, calendar, optionsFor(shape, language, calendar));
   if (!format) return null;

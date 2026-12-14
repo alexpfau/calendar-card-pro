@@ -530,6 +530,19 @@ export function renderDateContent(
   const weekday = TextDirection.inLanguageDirection(translations.daysOfWeek[date.getDay()], mark);
   const day = date.getDate();
   const month = TextDirection.inLanguageDirection(translations.months[date.getMonth()], mark);
+  const dayClass = todayTile ? 'day today-tile' : 'day';
+  const dayStyle = {
+    'font-size': size(config.day_font_size),
+    color: dayColor,
+    'font-weight': weight,
+    opacity,
+  };
+  const calendar = Secondary.secondaryCalendarOf(config);
+  const alternate =
+    place === 'list' && calendar ? Secondary.secondaryDate(date, calendar, language, 'day') : null;
+  const full =
+    alternate && calendar ? Secondary.secondaryDate(date, calendar, language, 'full') : null;
+  const inline = alternate && full ? { day: alternate.text, full } : null;
 
   // Prettier 3.9 would put the `${…}` below on lines of its own and re-indent the month
   // template inside it, which moves the whitespace beside its text node and with it the
@@ -548,15 +561,12 @@ export function renderDateContent(
       ${weekday}
     </div>
     <div
-      class=${todayTile ? 'day today-tile' : 'day'}
-      style=${datePartStyle({
-        'font-size': size(config.day_font_size),
-        color: dayColor,
-        'font-weight': weight,
-        opacity,
-      })}
+      class=${inline ? 'list-date-line' : dayClass}
+      style=${inline ? 'position:relative' : datePartStyle(dayStyle)}
     >
-      ${day}
+      ${inline
+        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size))
+        : day}
     </div>
     ${config.show_month
       ? html`
@@ -573,8 +583,91 @@ export function renderDateContent(
           </div>
         `
       : nothing}
-    ${withSecondaryDate(weatherContent, date, config, language, mark, place, opacity, () => size(config.month_font_size))}
+    ${inline
+      ? html`<span class="label-name">${inline.full.spoken ?? inline.full.text}</span>${weatherContent}`
+      : place === 'header'
+        ? withSecondaryDate(weatherContent, date, calendar, language, mark, opacity, () => size(config.month_font_size))
+        : weatherContent}
   `;
+}
+
+function renderListDay(
+  day: number,
+  dayClass: string,
+  dayStyle: Record<string, string | undefined>,
+  todayTile: boolean,
+  alternate: string,
+  title: string,
+  fontSize: string | undefined,
+): TemplateResult {
+  // The strut sizes the block from the Gregorian day, so the flex line's two font sizes
+  // resolve independently. An alternate that wraps is clipped a line below the visible one.
+  return html`<div
+      style=${styleMap({
+        position: 'absolute',
+        inset: '0',
+        // Use a little of the cell's inline padding for the pair, without moving the date
+        // column or taking the gap beside the event accent.
+        'inset-inline': '-3px',
+        display: 'flex',
+        'flex-wrap': 'wrap',
+        'align-items': 'baseline',
+        'align-content': 'flex-start',
+        'justify-content': 'center',
+        'white-space': 'nowrap',
+        'column-gap': '2px',
+        'row-gap': '1em',
+        overflow:
+          typeof CSS !== 'undefined' && CSS.supports?.('overflow', 'visible clip')
+            ? 'visible clip'
+            : 'hidden',
+      })}
+    >
+      <div
+        class=${dayClass}
+        style=${styleMap({
+          ...dayStyle,
+          // Start at the tile's ink width, growing back to its normal width where there is room.
+          ...(todayTile
+            ? {
+                'margin-inline': '0',
+                'inline-size': 'max-content',
+                'min-inline-size': '1.1em',
+                'max-inline-size': '1.45em',
+                'padding-inline': '0.025em',
+                flex: '1 0 auto',
+              }
+            : { flex: 'none' }),
+        })}
+      >
+        <bdi>${day}</bdi>
+      </div>
+      <span
+        class="secondary-date"
+        aria-hidden="true"
+        title=${title}
+        style=${styleMap({
+          flex: 'none',
+          color: 'var(--secondary-text-color)',
+          'font-size': fontSize ?? 'var(--calendar-card-font-size-month)',
+          'font-weight': '400',
+          'line-height': '1',
+          opacity: dayStyle.opacity,
+        })}
+        >· <bdi>${alternate}</bdi></span
+      >
+    </div>
+    <div
+      aria-hidden="true"
+      class="day"
+      style=${styleMap({
+        'font-size': dayStyle['font-size'],
+        'line-height': todayTile ? '1.5' : '1',
+        visibility: 'hidden',
+      })}
+    >
+      &#8203;
+    </div>`;
 }
 
 /**
@@ -598,23 +691,21 @@ export function secondaryDateText(
 }
 
 /**
- * The weather badge, after it the second date under the List's date or on the weekday's line of a
- * Columns or Grid header, for a card that sets `secondary_calendar`. For any other card it is the
+ * The second date on the weekday's line of a Columns or Grid header, followed by its weather badge.
+ * For a card that does not draw a second date, this returns the
  * badge it was handed, the very value the binding had before the option existed, so the date's
  * markup is the same node for node, Lit's own markers included. Its styles are its own, so the
  * card's stylesheet is the same with the option set or not.
  *
- * Under the List's date it may wrap onto a second line rather than run into the events. In a
- * header it starts the weekday's line's third track, above the weather badge, so it stays with its
+ * It starts the weekday's line's third track, above the weather badge, so it stays with its
  * own date rather than drift against the next column's weekday, and is cut short with an ellipsis
  * rather than wrap, so the header keeps its height.
  *
  * @param weatherContent - The date's weather badge, or `nothing`
  * @param date - The day
- * @param config - Card configuration
+ * @param calendar - The second calendar, or `null` for none
  * @param language - Card language
  * @param mark - The card language's direction mark
- * @param place - The List's date column, or a header
  * @param opacity - The date's own fade, a past day's
  * @param fontSize - The month name's size where this day draws it at a scale of its own, asked only
  *   once a second date is drawn
@@ -623,39 +714,31 @@ export function secondaryDateText(
 export function withSecondaryDate(
   weatherContent: TemplateResult | typeof nothing,
   date: Date,
-  config: Types.Config,
+  calendar: ReturnType<typeof Secondary.secondaryCalendarOf>,
   language: string,
   mark: TextDirection.LanguageMark,
-  place: 'list' | 'header',
   opacity: string | undefined,
   fontSize: () => string | undefined,
 ): TemplateResult | typeof nothing {
-  const calendar = Secondary.secondaryCalendarOf(config);
   if (calendar === null) return weatherContent;
   const secondary = Secondary.secondaryDate(date, calendar, language, 'short');
   if (secondary === null) return weatherContent;
-  const shared = {
+  const style = {
     color: 'var(--secondary-text-color)',
     'font-size': fontSize() ?? 'var(--calendar-card-font-size-month)',
     'font-weight': '400',
     opacity,
+    'grid-row': '1',
+    'grid-column': '3',
+    'justify-self': 'start',
+    'align-self': 'baseline',
+    'min-width': '0',
+    'max-width': '100%',
+    overflow: 'hidden',
+    'text-overflow': 'ellipsis',
+    'white-space': 'nowrap',
+    'line-height': '1',
   };
-  const style =
-    place === 'list'
-      ? { ...shared, 'line-height': '1.2', 'overflow-wrap': 'anywhere' }
-      : {
-          ...shared,
-          'grid-row': '1',
-          'grid-column': '3',
-          'justify-self': 'start',
-          'align-self': 'baseline',
-          'min-width': '0',
-          'max-width': '100%',
-          overflow: 'hidden',
-          'text-overflow': 'ellipsis',
-          'white-space': 'nowrap',
-          'line-height': '1',
-        };
   return html`<div class="secondary-date" style=${styleMap(style)}>
       ${secondaryDateText(secondary, mark)}
     </div>
