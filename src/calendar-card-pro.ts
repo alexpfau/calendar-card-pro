@@ -3399,10 +3399,18 @@ class CalendarCardPro extends LitElement {
    * @returns Their heads
    */
   private _laneHeads(lanes: ReadonlyArray<Lanes.Lane>): LaneRender.LaneHead[] {
-    const lists = lanes.some((lane) => lane.lists)
+    const listed = lanes.some((lane) => lane.lists);
+    const lists = listed
       ? new Map((this._todos?.chrome?.(this._todoHost).lists ?? []).map((list) => [list.id, list]))
       : undefined;
-    return LaneRender.laneHeads(lanes, this.effectiveConfig, this.safeHass, lists);
+    // A list `hide_when_empty` takes off (#1365) names and colors no lane it shares with another.
+    const veiled = listed ? this._todos?.veiledLists?.(this._todoHost) : undefined;
+    const heads = veiled?.size
+      ? lanes.map((lane) =>
+          lane.lists ? { ...lane, lists: lane.lists.filter((id) => !veiled.has(id)) } : lane,
+        )
+      : lanes;
+    return LaneRender.laneHeads(heads, this.effectiveConfig, this.safeHass, lists);
   }
 
   /**

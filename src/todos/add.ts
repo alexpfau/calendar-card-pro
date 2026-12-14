@@ -29,9 +29,9 @@ const NO_LISTS: ReadonlySet<string> = new Set();
 /**
  * The list a press on the calendar adds to (spec §10.3): the first that can take a to-do, is shown
  * by the filter and keeps dates, else the first shown that can take a to-do. Never a list the
- * filter hides (backlog item 670). A list `hide_when_empty` takes off the display comes after those
- * on show that would do as well (#1365), as `defaultList` orders them: one keeping dates first,
- * and the first of them where every one is hidden empty.
+ * filter hides (backlog item 670). A list `hide_when_empty` takes off the display comes after every
+ * list on show (#1365), as `defaultList` orders them: one keeping dates first among each, and the
+ * first hidden one only where every list that can take the to-do is hidden empty.
  *
  * @param model - The host's lists
  * @param hidden - The lists the filter hides
@@ -47,8 +47,8 @@ export function calendarList(
   const shown = veiled.size ? adds.filter((list) => !veiled.has(list.id)) : adds;
   return (
     shown.find((list) => list.keeps.date) ??
-    adds.find((list) => list.keeps.date) ??
     shown[0] ??
+    adds.find((list) => list.keeps.date) ??
     adds[0]
   )?.id;
 }

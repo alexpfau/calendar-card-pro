@@ -431,6 +431,61 @@ describe('a list that hides while empty (#1365)', () => {
     expect(select.value).toBe(CHORES);
   });
 
+  it('is not where + starts while an undated list on show can take the to-do', async () => {
+    // Groceries keeps dates and Chores does not: a list on show still comes first.
+    const undated = (name: string, state: string) => ({
+      state,
+      attributes: { supported_features: 15, friendly_name: name },
+    });
+    const at = home({ [CHORES]: undated('Chores', '2'), [SHOPPING]: undated('Shopping', '0') });
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const select = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
+    expect(select.value).toBe(CHORES);
+  });
+
+  it('gives a lane it shares no name, label or color while empty', async () => {
+    const at = home();
+    const card = await mount(
+      {
+        ...LIST_CARD,
+        view: 'column',
+        days_to_show: 3,
+        lanes: true,
+        todo_lists: [
+          { ...HIDING, lane: 'Errands', label: '🛒', color: 'teal' },
+          { entity: CHORES, lane: 'Errands' },
+          SHOPPING,
+        ],
+      },
+      at,
+    );
+    const head = () => $(card, '.lane-header[data-lane="Errands"]');
+    expect(head()).not.toBeNull();
+    expect(text(head())).not.toContain('🛒');
+    at.fake.push(GROCERIES, [...BOUGHT, pushed('g2', 'Bread', { due: '2026-11-21' })]);
+    await settle([card]);
+    expect(text(head())).toContain('🛒');
+  });
+
+  it('makes no to-do session again for its lanes once the lists are taken off', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, view: 'column', days_to_show: 3, lanes: true }, at);
+    const consume = vi.spyOn(runtime(card).todos.store, 'consume');
+    card.setConfig({
+      type: 'custom:calendar-card-pro',
+      entities: [ANNA],
+      view: 'column',
+      days_to_show: 3,
+      lanes: true,
+    });
+    await settle([card]);
+    card.hass = { ...at.hass } as Types.Hass;
+    await settle([card]);
+    // The card let go of its to-do session; drawing its lanes makes none again.
+    expect(consume).not.toHaveBeenCalled();
+  });
+
   it('stays off the card, + included, while its visibility conditions hide it', async () => {
     const at = home({
       [GROCERIES]: {

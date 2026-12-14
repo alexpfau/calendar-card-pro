@@ -458,9 +458,9 @@ const NONE_VEILED: ReadonlySet<string> = new Set();
  * The list + adds to from a destination (spec §7.10): that list on a list's own where it can add;
  * otherwise the first list in configuration order that can, preferring on Today and Scheduled one
  * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670). A list
- * `hide_when_empty` takes off the display is chosen only where no list on show would do as well
- * (#1365): on Today and Scheduled one that keeps dates still comes first, and where every list
- * that can add is hidden empty, the first of them is chosen as before.
+ * `hide_when_empty` takes off the display is chosen only where no list on show can add (#1365):
+ * a list on show comes first, one keeping dates first among them on Today and Scheduled, and
+ * where every list that can add is hidden empty, the first of them is chosen as before.
  *
  * @param model - The model
  * @param destination - The pane's destination
@@ -480,8 +480,8 @@ export function defaultList(
   if (destination === 'today' || destination === 'scheduled') {
     return (
       shown.find((list) => list.keeps.date) ??
-      adds.find((list) => list.keeps.date) ??
       shown[0] ??
+      adds.find((list) => list.keeps.date) ??
       adds[0]
     );
   }
