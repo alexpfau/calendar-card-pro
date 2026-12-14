@@ -213,7 +213,7 @@ function runtime(card: Card): { todos: TodoRuntime; host: TodoHost } {
 }
 
 describe('a list that hides while empty (#1365)', () => {
-  it('leaves All, the rail and Completed, while an empty list without it stays', async () => {
+  it('leaves All and the rail but stays in Completed, while an empty list without it stays', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
     await press(card, '[data-view="todos"]');
@@ -223,7 +223,7 @@ describe('a list that hides while empty (#1365)', () => {
     await press(card, '.todo-tile[data-at="completed"]');
     const pane = text($(card, '.todo-pane-body'));
     expect(pane).toContain('Clean the windows');
-    expect(pane).not.toContain('Milk');
+    expect(pane).toContain('Milk');
   });
 
   it('stays in + and in the filter, + preferring a list on show, and its first to-do brings it back', async () => {
@@ -284,6 +284,10 @@ describe('a list that hides while empty (#1365)', () => {
     await press(card, '[data-view="todos"]');
     expect(text($(card, '.todo-pane-body .todo-sb-hidden'))).toBe('All done');
     expect($(card, '.todo-pane-body .todo-sb-hidden button')).toBeNull();
+    // Completed is still on the rail and still lists what was checked off.
+    await press(card, '.todo-tile[data-at="completed"]');
+    expect(text($(card, '.todo-pane-body'))).toContain('Milk');
+    expect($(card, '.todo-pane-body .todo-sb-hidden')).toBeNull();
     await press(card, '.add-event-button');
     const select = (await popover(card, at)).querySelector<HTMLSelectElement>('select')!;
     expect(select.value).toBe(GROCERIES);

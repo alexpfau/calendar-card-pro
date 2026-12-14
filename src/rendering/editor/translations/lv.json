@@ -1394,7 +1394,7 @@
   "todo_list.label_icon_source": "Ikonas avots",
   "todo_list.label_icon_source.helper": "Seko ikonai sadaļā Konfigurācija › Ierīces un pakalpojumi › Vienības. Saraksti, kuriem ikonas nav, saglabā savu punktu.",
   "todo_list.hide_when_empty": "Paslēpt, kad tukšs",
-  "todo_list.hide_when_empty.helper": "Kamēr sarakstā nav atvērtu uzdevumu, tas netiek rādīts kartē, arī paveiktie uzdevumi. Filtrā tas paliek, + to joprojām piedāvā, un pirmais jaunais uzdevums to atgriež.",
+  "todo_list.hide_when_empty.helper": "Kamēr sarakstā nav atvērtu uzdevumu, tas netiek rādīts kartē. Filtrā tas paliek, + to joprojām piedāvā, un pirmais jaunais uzdevums to atgriež.",
   "todo_list.show_in_calendar": "Rādīt kalendāra dienās",
   "todo_list.show_in_calendar.no_dates": "Sarakstā „{list}“ šeit nevar iestatīt izpildes termiņus. Datumi, ko sūta tā integrācija, joprojām parādās kalendāra dienās.",
   "todo_list.lane": "Joslas nosaukums",

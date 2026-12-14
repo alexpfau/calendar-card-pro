@@ -1394,7 +1394,7 @@
   "todo_list.label_icon_source": "Piktogramos šaltinis",
   "todo_list.label_icon_source.helper": "Naudoja piktogramą iš skilties Nustatymai, Prietaisai ir paslaugos, Subjektų registras. Sąrašai, kuriems piktogramos nėra, išlaiko savo tašką.",
   "todo_list.hide_when_empty": "Slėpti, kai tuščias",
-  "todo_list.hide_when_empty.helper": "Kol sąraše nėra neatliktų užduočių, jis nerodomas kortelėje, kartu ir atliktos užduotys. Filtre jis lieka, + jį vis tiek siūlo, o pirmoji nauja užduotis jį grąžina.",
+  "todo_list.hide_when_empty.helper": "Kol sąraše nėra neatliktų užduočių, jis nerodomas kortelėje. Filtre jis lieka, + jį vis tiek siūlo, o pirmoji nauja užduotis jį grąžina.",
   "todo_list.show_in_calendar": "Rodyti kalendoriaus dienose",
   "todo_list.show_in_calendar.no_dates": "Sąrašui „{list}“ čia negalima nustatyti terminų. Datos, kurias siunčia jo integracija, vis tiek rodomos kalendoriaus dienose.",
   "todo_list.lane": "Juostos pavadinimas",

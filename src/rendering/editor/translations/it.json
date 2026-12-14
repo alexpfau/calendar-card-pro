@@ -1392,7 +1392,7 @@
   "todo_list.label_icon_source": "Origine dell’icona",
   "todo_list.label_icon_source.helper": "Segue l’icona in Impostazioni, Dispositivi e servizi, Entità. Le liste che non ne hanno una mantengono il loro punto.",
   "todo_list.hide_when_empty": "Nascondi se vuota",
-  "todo_list.hide_when_empty.helper": "Toglie la lista dalla scheda finché non ha attività aperte, comprese quelle completate. Resta nel filtro, + continua a offrirla e la sua prima nuova attività la fa tornare.",
+  "todo_list.hide_when_empty.helper": "Toglie la lista dalla scheda finché non ha attività aperte. Resta nel filtro, + continua a offrirla e la sua prima nuova attività la fa tornare.",
   "todo_list.show_in_calendar": "Mostra nei giorni del calendario",
   "todo_list.show_in_calendar.no_dates": "{list} non può impostare scadenze qui. Le date inviate dalla sua integrazione compaiono comunque nei giorni del calendario.",
   "todo_list.lane": "Nome della corsia",
