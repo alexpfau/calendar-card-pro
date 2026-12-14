@@ -145,6 +145,7 @@ describe('the text', () => {
       text: '1 Tevet',
       narrower: ['1'],
     });
+    expect(secondaryDate(FIRST_OF_TEVET, 'hebrew', 'en', 'day')).toEqual({ text: '1' });
     expect(secondaryDate(DAY, 'hebrew', 'en', 'full')).toEqual({ text: '3 Tevet 5787' });
     expect(secondaryDate(DAY, 'islamic-umalqura', 'en', 'short')?.text).toBe('Rajab 4');
     expect(secondaryDate(DAY, 'islamic-civil', 'en', 'short')?.text).toBe('Rajab 3');
@@ -219,10 +220,15 @@ describe('a card without the option draws what it always did', () => {
     const label = vi.fn(() => '13');
     for (const content of [weather, nothing] as Array<typeof weather | typeof nothing>) {
       expect(
-        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'list', undefined, fontSize),
-      ).toBe(content);
-      expect(
-        Leaves.withSecondaryDate(content, DAY, set, 'en', '', 'header', undefined, fontSize),
+        Leaves.withSecondaryDate(
+          content,
+          DAY,
+          secondaryCalendarOf(set),
+          'en',
+          '',
+          undefined,
+          fontSize,
+        ),
       ).toBe(content);
     }
     const second = Month.cellSecondary(DAY, set, 'en', true);
@@ -243,10 +249,26 @@ describe('a card without the option draws what it always did', () => {
 });
 
 describe('a card with the option', () => {
-  it('draws the date under the List’s date', () => {
+  it('draws just the alternate day beside the Gregorian day in List', () => {
     const list = draw('list', { secondary_calendar: 'hebrew' });
-    expect(secondaries(list)).toEqual(['3 Tevet', '4 Tevet']);
-    expect(list.querySelector('.date-column .secondary-date')).not.toBeNull();
+    const lines = [...list.querySelectorAll('.date-column .list-date-line')];
+    expect(
+      lines.map((line) => [...line.querySelectorAll('bdi')].map((part) => part.textContent)),
+    ).toEqual([
+      ['13', '3'],
+      ['14', '4'],
+    ]);
+    expect(lines[0].previousElementSibling?.classList.contains('weekday')).toBe(true);
+    expect(lines[0].nextElementSibling?.classList.contains('month')).toBe(true);
+    expect(lines[0].querySelector('.secondary-date')?.getAttribute('title')).toBe('3 Tevet 5787');
+  });
+
+  it('does not add the month name to the inline day on the first of a second month', () => {
+    const config = buildConfig({ view: 'list', secondary_calendar: 'hebrew' });
+    const container = document.createElement('div');
+    litRender(Leaves.renderDateContent(FIRST_OF_TEVET, config, 'en', false), container);
+    expect(container.querySelector('.secondary-date bdi')?.textContent).toBe('1');
+    expect(container.querySelector('.label-name')?.textContent).toBe('1 Tevet 5787');
   });
 
   it.each(['column', 'grid'] as const)('draws it on the header’s first line in %s', (view) => {
@@ -367,12 +389,22 @@ describe('a card with the option', () => {
     expect(secondaries(container)).toEqual(['3 Tevet 5787']);
   });
 
-  it('reads a Hebrew date drawn in letters in digits', () => {
-    const config = buildConfig({ view: 'list', secondary_calendar: 'hebrew' });
+  it('keeps the full Hebrew date available without reading the short label twice', () => {
+    const config = buildConfig({
+      view: 'list',
+      secondary_calendar: 'hebrew',
+      today_indicator: 'tile',
+    });
     const container = document.createElement('div');
-    litRender(Leaves.renderDateContent(DAY, config, 'he', true), container);
-    const date = container.querySelector('.secondary-date');
-    expect(date?.querySelector('[aria-hidden="true"]')?.textContent).toBe('ג׳ בטבת');
-    expect(date?.querySelector('.label-name')?.textContent).toBe('3 בטבת');
+    const weather = html`<span class="weather">21°</span>`;
+    litRender(Leaves.renderDateContent(DAY, config, 'he', true, weather), container);
+    const line = container.querySelector('.list-date-line');
+    const alternate = line?.querySelector('.secondary-date[aria-hidden="true"]');
+    expect(alternate?.querySelector('bdi')?.textContent).toBe('ג׳');
+    expect(line?.querySelector('.today-tile bdi')?.textContent).toBe('13');
+    expect(container.querySelector('.label-name')?.textContent).toBe('3 בטבת 5787');
+    expect(container.querySelector('.label-name')?.closest('.list-date-line')).toBeNull();
+    expect(container.querySelector('.weather')?.closest('.list-date-line')).toBeNull();
+    expect(container.querySelector('[role="button"], [tabindex]')).toBeNull();
   });
 });
