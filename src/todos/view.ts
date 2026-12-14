@@ -2497,9 +2497,12 @@ export function createView(
         destination = 'all';
       }
       const two = railFits() && host.leftOpen();
+      // Completed keeps a list `hide_when_empty` takes off: it holds no open to-do, and its checked
+      // ones are still the viewer's to find or remove there.
+      const completedModel = destination === 'completed' ? rowDrag.project(session.shown()) : model;
       const list = model.lists.find((each) => `list:${each.id}` === destination);
-      const name = destinationName(model, destination);
-      const count = paneCount(model, destination);
+      const name = destinationName(completedModel, destination);
+      const count = paneCount(completedModel, destination);
       const tag = list ? listTag(list) : '';
       const version = parseVersion(host.hass()?.config?.version);
       const old = version !== null && !atLeast(version, WRITES_FROM);
@@ -2512,16 +2515,13 @@ export function createView(
       // A confirmation whose list the filter hides asks no longer, every list hidden included.
       if (
         confirming &&
-        !model.lists.some((each) => each.id === confirming!.listId && each.can.delete)
+        !completedModel.lists.some((each) => each.id === confirming!.listId && each.can.delete)
       ) {
         confirming = undefined;
       }
       // Every list hidden by the filter: a line saying so and Show Lists, as the sidebar draws
       // (spec §6.8), never a blank pane (backlog item 670). Every list hidden for being empty
       // (#1365): All done, with nothing to bring back.
-      // Completed keeps a list `hide_when_empty` takes off: it holds no open to-do, and its checked
-      // ones are still the viewer's to find or remove there.
-      const completedModel = destination === 'completed' ? rowDrag.project(session.shown()) : model;
       const content = !completedModel.lists.length
         ? session.allVeiled(completedModel.lists.length)
           ? html`<div class="todo-sb-hidden"><p>${s.allDone}</p></div>`

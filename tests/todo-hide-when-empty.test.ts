@@ -224,6 +224,10 @@ describe('a list that hides while empty (#1365)', () => {
     const pane = text($(card, '.todo-pane-body'));
     expect(pane).toContain('Clean the windows');
     expect(pane).toContain('Milk');
+    // Removing a hidden list's completed items still asks first.
+    await press(card, '.todo-clear-menu .todo-fold');
+    await press(card, `.todo-clear[data-list="${GROCERIES}"]`);
+    expect($(card, '.todo-confirm')).not.toBeNull();
   });
 
   it('stays in + and in the filter, + preferring a list on show, and its first to-do brings it back', async () => {
