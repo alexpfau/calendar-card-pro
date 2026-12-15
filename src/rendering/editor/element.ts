@@ -10488,27 +10488,33 @@ export class CalendarCardProEditor extends LitElement {
    * @param fields - The page's fields
    * @param owner - Whom it belongs to, if anyone
    * @param list - Whether the page is a list's
-   * @returns The fields it draws
+   * @returns The ids it leaves out
    */
-  private _withoutResting(
+  private _resting(
     fields: ReadonlyMap<FieldId, IndexedField>,
     owner: Types.Identity | undefined,
     list: boolean,
-  ): ReadonlyMap<FieldId, IndexedField> {
-    if (owner === undefined) return fields;
+  ): ReadonlySet<FieldId> {
+    if (owner === undefined) return new Set();
     const look = Identities.hasLook(owner);
     const resting = new Set<string>([
       ...(list ? [] : People.CHIP_KEYS),
       ...(look ? (list ? People.LIST_LOOK_KEYS : People.LOOK_KEYS) : []),
     ]);
-    if (resting.size === 0) return fields;
-    return new Map(
-      [...fields].filter(
-        ([, field]) =>
-          field.configKeys.length === 0 || !field.configKeys.every((key) => resting.has(key)),
-      ),
+    const universe =
+      list || this._config === undefined
+        ? fields
+        : entityFieldIndex(buildEntitySchema({ ...this._ctx, config: this._config })).fields;
+    return new Set(
+      [...new Map([...universe, ...fields])]
+        .filter(
+          ([, field]) =>
+            field.configKeys.length > 0 && field.configKeys.every((key) => resting.has(key)),
+        )
+        .map(([id]) => id),
     );
   }
+
 
   /**
    * The Calendars block: its heading, the line an applied story left, Filter Calendars above a
@@ -13153,11 +13159,8 @@ export class CalendarCardProEditor extends LitElement {
       occurrence === undefined ? entityId : `${occurrence}${Summary.SUMMARY_SEPARATOR}${entityId}`;
     const notice = this._entryNotice?.key === key ? this._entryNotice : undefined;
     const declared = this._entrySchemas(ctx).find((each) => each.key === key)!;
-    const present = this._withoutResting(
-      entityFieldIndex(declared.schema).fields,
-      People.ownerOfEntry(this._config!, index),
-      false,
-    );
+    const present = entityFieldIndex(declared.schema).fields;
+    const resting = this._resting(present, People.ownerOfEntry(this._config!, index), false);
     const data = this._intern(`entry.${key}`, Entities.toEntityFormData(entry, state.entities));
     const chassis = Subforms.chassisSchemas(ctx.language, this._config);
     const [pickHass, pickFeed] = this._feed(chassis.entryCalendar, ctx.language);
@@ -13167,7 +13170,7 @@ export class CalendarCardProEditor extends LitElement {
       entry: key,
     };
     const groups = this._renderHeadings(
-      Plan.planEntry(entry, key, this._planCtx(ctx), pctx.present),
+      Plan.planEntry(entry, key, { ...this._planCtx(ctx), resting }, pctx.present),
       pctx,
       ctx,
       { kind: 'entry', key },
@@ -13300,11 +13303,8 @@ export class CalendarCardProEditor extends LitElement {
     const name = this._listName(key);
     const owner = { kind: 'todo_list', key } as const;
     const data = this._intern(`todo_list.${key}`, this._listData(key));
-    const present = this._withoutResting(
-      todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields,
-      People.ownerOfList(config, entity)?.identity,
-      true,
-    );
+    const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
+    const resting = this._resting(present, People.ownerOfList(config, entity)?.identity, true);
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const pageOpen = this._openStrip === 'page';
     const actionsName = this._string(ctx, 'calendars.actions', { name });
@@ -13316,7 +13316,11 @@ export class CalendarCardProEditor extends LitElement {
     });
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
-      Plan.planTodoList(config, present, entry),
+      Plan.planTodoList(
+        config,
+        new Map([...present].filter(([id]) => !resting.has(id))),
+        entry,
+      ),
       pctx,
       ctx,
       owner,

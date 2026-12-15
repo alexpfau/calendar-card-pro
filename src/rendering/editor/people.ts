@@ -327,7 +327,9 @@ export function placeOf(raw: Readable, entity: string): Place | undefined {
   const find = (id: string | undefined) => ownership.identities.find((each) => each.id === id);
   if (isListId(entity)) {
     const on = entriesOf(raw.todo_lists).some((entry) => entityOf(entry) === entity);
-    return on ? { kind: 'todo_list', entries: [], owner: find(ownership.lists.get(entity)) } : undefined;
+    return on
+      ? { kind: 'todo_list', entries: [], owner: find(ownership.lists.get(entity)) }
+      : undefined;
   }
   const entities = Array.isArray(raw.entities) ? (raw.entities as Entry[]) : [];
   const entries = entities.flatMap((entry, index) => (entityIdOf(entry) === entity ? [index] : []));
