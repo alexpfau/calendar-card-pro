@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 56;
+export const KIT_VERSION = 57;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -141,6 +141,25 @@ export interface TodoKit {
     fold(text: string, language: string): FoldedText;
     monthHeading(date: Date, language: string): string;
   };
+}
+
+/**
+ * Whom a card's to-dos can be assigned to (backlog item 817): its people, and which of its lists
+ * take assignees. Resolved by the card from its people and shared spaces.
+ */
+export interface TodoRoster {
+  /**
+   * The people, in the card's order, each with the token a to-do's notes store for them: the Home
+   * Assistant person it links (`person.anna`), else the person's id on the card.
+   */
+  readonly people: ReadonlyArray<{ readonly token: string; readonly identity: string }>;
+  /**
+   * Whether a list takes assignees: one in a shared space, written or not. A person's own list
+   * never does; it is hers alone.
+   *
+   * @param listId - The list
+   */
+  takesAssignees(listId: string): boolean;
 }
 
 /** What a list's label is read from: its entry's three label members. */
@@ -261,6 +280,12 @@ export interface TodoHost {
    * while the card is edited, and none where a host does not say.
    */
   goneLists?(): ReadonlySet<string>;
+  /**
+   * Whom the card's to-dos can be assigned to, as the card resolves its people and shared spaces
+   * (backlog item 817): the same object while it stays the same, as the model is built again
+   * whenever it changes. No one where a host does not say, which leaves assigning off.
+   */
+  roster?(): TodoRoster;
   /**
    * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.

@@ -36,6 +36,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { notesLimit } from './assignees';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -48,7 +49,7 @@ import {
   ICON_INFO,
   ICON_MENU,
 } from './icons';
-import type { ListModel, RowModel } from './model';
+import { type ListModel, type RowModel, notesOf } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
 import type { AddOperation, Operation } from './ops';
 import {
@@ -78,7 +79,7 @@ import {
   timeText,
   weekdayDay,
 } from './text';
-import { addData, editWrite } from './writes';
+import { addData, editWrite, editedNotes, notesWith } from './writes';
 import type { MenuParts } from '../rendering/menu';
 
 /** A send from an add row, drawn under its field until it lands (spec §3.5). */
@@ -824,7 +825,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
     if (sectionLists.has(rowKey)) book().remembered = list.id;
     const notes = list.keeps.notes ? draft.notes.trim() : '';
-    const { data, bits } = addData(due, notes || null);
+    // On a card that reads the notes line, a line typed into new notes stays notes (backlog item 817).
+    const { data, bits } = addData(
+      due,
+      session.model().notesLine && notes ? notesWith(notes, null) : notes || null,
+    );
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -1904,7 +1909,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     commitEdit();
     const opened: EditValues = {
       title: row.item.summary,
-      notes: row.item.description ?? '',
+      notes: notesOf(row) ?? '',
       due: draftOf(row.item.due, new Date()),
     };
     // A refused edit opens on what was sent, and says nothing more once it does.
@@ -2020,7 +2025,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       values: draft,
       shown: {
         summary: change.summary ?? row.item.summary,
-        description: change.description !== undefined ? change.description : row.item.description,
+        description: change.description !== undefined ? change.description : notesOf(row),
         due: change.due ?? row.item.due,
       },
     };
@@ -2031,7 +2036,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }, SAVING_SHOW_MS);
     savingTimers.add(timer);
     ops.start({
-      ...editWrite(list.id, edit.uid, change, list.mask, session.gate(list.id, 'allow_edit')),
+      ...editWrite(
+        list.id,
+        edit.uid,
+        editedNotes(change, edit.opened.notes || null, !!row.meta),
+        list.mask,
+        session.gate(list.id, 'allow_edit'),
+        notesLimit(session.host.hass(), list.id),
+      ),
       onChange: (op) => settleEdit(row.key, entry, op, change.summary ?? row.item.summary),
     });
   }
@@ -2053,6 +2065,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if (title && title !== edit.opened.title.trim()) seed.summary = title;
     if (list.keeps.notes && draft.notes.trim() !== edit.opened.notes.trim()) {
       seed.description = draft.notes.trim() || null;
+      seed.notesFrom = edit.opened.notes || null;
     }
     if (!sameDraft(draft.due, edit.opened.due)) seed.due = draft.due;
     closeEdit(rowKey);

@@ -8,13 +8,15 @@
  * acknowledged is done at once, in its counts too, and a cancel or failure restores it.
  */
 
+import { NO_ROSTER, assigns } from './assignees';
 import { boardFloor } from './board-plan';
 import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
 import { intlLocales } from './intl-locales';
-import type { TodoListLabel } from './kit';
+import type { TodoListLabel, TodoRoster } from './kit';
+import { type Priority, assigneesOf, parseNotes, priorityOf } from './notes-line';
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
@@ -65,6 +67,31 @@ export interface ListModel {
   readonly overdueCount: number;
   /** Whether its first snapshot has arrived: before that it is loading, never empty. */
   readonly fresh: boolean;
+  /**
+   * Whether its to-dos are assigned here: the card assigns, the list takes assignees and keeps
+   * notes (backlog item 817). Absent on a card that reads no notes line.
+   */
+  readonly assigns?: boolean;
+  /** Whether its to-dos take a priority here: `todos.priority`, on a list that keeps notes. */
+  readonly prioritizes?: boolean;
+}
+
+/**
+ * What a card reads off a to-do's notes line (`notes-line.ts`, backlog item 817), on a card that
+ * reads it: one that assigns, or has `todos.priority` on.
+ */
+export interface RowMeta {
+  /** The notes without the line, as the card shows them; null where nothing is left. */
+  readonly notes: string | null;
+  /**
+   * Who it is assigned to, as the line stores them, whether or not its list takes assignees here:
+   * an assignment made on another card is kept, and drawn only where `ListModel.assigns` says.
+   */
+  readonly assignees: readonly string[];
+  /** Its priority, where the line names one. */
+  readonly priority?: Priority;
+  /** A newer version's line stands in its notes: neither is written here. */
+  readonly newer: boolean;
 }
 
 /** One item as rows draw it. */
@@ -85,12 +112,23 @@ export interface RowModel {
    * move ends (backlog item 606): busy, and nothing in it can be pressed.
    */
   readonly moving?: boolean;
+  /** Its notes line, read; absent on a card that reads none, where its notes are drawn as stored. */
+  readonly meta?: RowMeta;
 }
 
 /** Everything a card's to-do surfaces draw. */
 export interface Model {
   readonly lists: readonly ListModel[];
   readonly now: number;
+  /**
+   * How the card reads its to-dos' notes line (backlog item 817): whether it assigns, whether it
+   * takes priorities, and whom it can assign. Absent where it reads none: both switches off.
+   */
+  readonly notesLine?: {
+    readonly assigning: boolean;
+    readonly priority: boolean;
+    readonly roster: TodoRoster;
+  };
 }
 
 /** What {@link buildModel} reads. */
@@ -114,6 +152,35 @@ export interface ModelInput {
    * A list still draws its own color as it reads now, an identity's look through its link included.
    */
   readonly palette?: ReadonlyArray<string | undefined>;
+  /** Whom the card can assign to-dos to; no one where it does not say. */
+  readonly roster?: TodoRoster;
+}
+
+/**
+ * A to-do's notes as the card shows them: without the notes line where the card reads it.
+ *
+ * @param row - The row
+ * @returns Its notes; null for none
+ */
+export function notesOf(row: RowModel): string | null {
+  return row.meta ? row.meta.notes : row.item.description;
+}
+
+/**
+ * What a card reads off a to-do's notes.
+ *
+ * @param description - Its notes as stored
+ * @returns The notes line, read
+ */
+export function metaOf(description: string | null): RowMeta {
+  const { body, line, newer } = parseNotes(description);
+  const priority = priorityOf(line);
+  return {
+    notes: body,
+    assignees: assigneesOf(line),
+    ...(priority !== undefined && { priority }),
+    newer,
+  };
 }
 
 /**
@@ -129,6 +196,16 @@ export function buildModel(input: ModelInput): Model {
   const own = input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry));
   const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
+  const roster = input.roster ?? NO_ROSTER;
+  const keepsNotes = (id: string) =>
+    (Number(hass?.states?.[id]?.attributes?.supported_features) & FEATURE.notes) !== 0;
+  const assigning = assigns(
+    todos,
+    roster,
+    input.lists.map((list) => ({ id: list.entity, notes: keepsNotes(list.entity) })),
+  );
+  // Off, the card neither reads nor hides the line: it is notes like any other (backlog item 817).
+  const reads = assigning || todos.priority === true;
   const lists = input.lists.map((config, order): ListModel => {
     const id = config.entity;
     const state = hass?.states?.[id];
@@ -157,6 +234,7 @@ export function buildModel(input: ModelInput): Model {
         due: dueState(item.due, !done, now),
         intent,
         checkable: item.identity && writable && has(FEATURE.update),
+        ...(reads && { meta: metaOf(item.description) }),
       };
     });
     const open = rows.filter((row) => !row.done);
@@ -193,9 +271,17 @@ export function buildModel(input: ModelInput): Model {
       openCount: available ? open.length : 0,
       overdueCount: available ? open.filter((row) => row.due.overdue).length : 0,
       fresh: list?.fresh ?? false,
+      ...(reads && {
+        assigns: assigning && has(FEATURE.notes) && roster.takesAssignees(id),
+        prioritizes: todos.priority === true && has(FEATURE.notes),
+      }),
     };
   });
-  return { lists, now };
+  return {
+    lists,
+    now,
+    ...(reads && { notesLine: { assigning, priority: todos.priority === true, roster } }),
+  };
 }
 
 //-----------------------------------------------------------------------------

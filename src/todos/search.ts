@@ -6,7 +6,7 @@
  */
 
 import type { TodoSearch } from './kit';
-import type { ListModel, Model, RowModel } from './model';
+import { type ListModel, type Model, type RowModel, notesOf } from './model';
 import type { Session } from './session';
 import type { TodoStrings } from './strings';
 import { type Clock, dueText } from './text';
@@ -178,7 +178,7 @@ function rowOf(
     folded: {
       title: fold(row.item.summary, language),
       location: UNSEARCHED,
-      unmarked: fold(row.item.description ?? '', language).text,
+      unmarked: fold(notesOf(row) ?? '', language).text,
     },
     start,
     end: start,
