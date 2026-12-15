@@ -335,8 +335,11 @@ export interface ChipStripPlan {
  * @returns The strip's room for its chips
  */
 export function stripRoom(fitRoomPx: number): number {
-  const { UI } = Constants;
-  return fitRoomPx - 2 * (UI.LEGEND_STRIP_GAP - UI.LEGEND_ROW_GAP) - UI.LEGEND_STRIP_GUTTER;
+  return (
+    fitRoomPx -
+    2 * (Constants.UI.LEGEND_STRIP_GAP - Constants.UI.LEGEND_ROW_GAP) -
+    Constants.UI.LEGEND_STRIP_GUTTER
+  );
 }
 
 /**
