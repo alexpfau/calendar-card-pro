@@ -2065,6 +2065,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     if (title && title !== edit.opened.title.trim()) seed.summary = title;
     if (list.keeps.notes && draft.notes.trim() !== edit.opened.notes.trim()) {
       seed.description = draft.notes.trim() || null;
+      seed.notesFrom = edit.opened.notes || null;
     }
     if (!sameDraft(draft.due, edit.opened.due)) seed.due = draft.due;
     closeEdit(rowKey);

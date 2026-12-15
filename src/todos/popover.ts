@@ -577,6 +577,11 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
 export interface ItemSeed {
   readonly summary?: string;
   readonly description?: string | null;
+  /**
+   * The notes as shown when the row's edit opened, beside `description` on a card that reads the
+   * notes line: what a save checks they still are (backlog item 817).
+   */
+  readonly notesFrom?: string | null;
   readonly due?: DueDraft;
 }
 
@@ -625,18 +630,20 @@ export function itemSession(
   };
   let phase: Phase = 'edit';
   let error = '';
+  const { notesFrom: seededFrom, ...seeded }: ItemSeed = seed ?? {};
   let draft: {
     summary?: string;
     description?: string | null;
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
-  } = { ...seed, ...(moveTo !== undefined && { list: moveTo }) };
+  } = { ...seeded, ...(moveTo !== undefined && { list: moveTo }) };
   /**
    * The notes as shown when typing in them began, on a card that reads the notes line: what a save
    * checks they still are before it sends the new ones (backlog item 817).
    */
-  let draftedFrom: string | null | undefined;
+  let draftedFrom: string | null | undefined =
+    seeded.description !== undefined ? seededFrom : undefined;
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */

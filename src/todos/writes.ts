@@ -66,7 +66,7 @@ export interface NotesChange {
  * A to-do's notes with a change laid over the latest snapshot of them: what an edit sends. Stops
  * where a part it changes moved since it opened (`changed`), where a newer version's line holds
  * the assignees and priority (`newer`), and where the notes would outgrow what the list keeps
- * (`tooLong`), rather than having the integration cut them short.
+ * (`too_long`), rather than having the integration cut them short.
  *
  * @param description - The notes as the latest snapshot holds them
  * @param change - What changes
@@ -93,7 +93,7 @@ export function composeChange(
   if (change.assignees) next = withAssignees(next, change.assignees.to);
   if (change.priority) next = withPriority(next, change.priority.to);
   const written = composeNotes(change.body ? change.body.to : body, next);
-  if (limit !== undefined && written !== null && [...written].length > limit) return 'tooLong';
+  if (limit !== undefined && written !== null && [...written].length > limit) return 'too_long';
   return { description: written };
 }
 

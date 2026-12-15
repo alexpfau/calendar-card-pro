@@ -90,7 +90,7 @@ export type Reason =
   // A newer version's notes line holds the to-do's assignees and priority.
   | 'newer'
   // The notes would outgrow what the list's integration keeps.
-  | 'tooLong'
+  | 'too_long'
   | (string & {});
 
 /**

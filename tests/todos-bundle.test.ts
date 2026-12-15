@@ -148,7 +148,7 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
   // The card hands over whom its to-dos can be assigned to (backlog item 817).
-  55: ['7f96255391ffaf0f'],
+  55: ['54f996201fd9418f'],
 };
 
 describe('the kit version', () => {

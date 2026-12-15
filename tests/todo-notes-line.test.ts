@@ -245,8 +245,8 @@ describe('a change of the notes', () => {
     expect(composeChange(long, change, 8192)).toEqual({
       description: `${long}\nCCP-META/1: assignee=person.anna`,
     });
-    expect(composeChange('🍅'.repeat(8170), change, 8192)).toBe('tooLong');
-    expect(composeChange('🍅'.repeat(8170), change)).not.toBe('tooLong');
+    expect(composeChange('🍅'.repeat(8170), change, 8192)).toBe('too_long');
+    expect(composeChange('🍅'.repeat(8170), change)).not.toBe('too_long');
   });
 
   it('goes as new notes from those opened on a card that reads the line, and as written elsewhere', () => {
@@ -494,7 +494,7 @@ describe('a write of the line', () => {
     const op = at.ops.start(
       assignWrite(HOUSEHOLD, 'h1', [], ['person.anna'], 127, undefined, 8192),
     );
-    expect([op.outcome, op.reason]).toEqual(['blocked', 'tooLong']);
+    expect([op.outcome, op.reason]).toEqual(['blocked', 'too_long']);
     expect(at.fake.calls).toEqual([]);
   });
 

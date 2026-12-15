@@ -19,6 +19,7 @@ import {
   details,
   home,
   key,
+  lastPopoverParams,
   mount,
   text,
   useMoveCard,
@@ -142,6 +143,34 @@ describe('a card that reads the line', () => {
     ]);
     await draw();
     await press('Save');
+    expect(updates(at)).toEqual([]);
+    expect(text(root.querySelector('[role="alert"], .error'))).toContain('Not saved');
+  });
+
+  it('stops where the notes changed elsewhere after a row’s edit of them was handed to its details', async () => {
+    const { at, card } = await onChores(READS);
+    await editPlumber(card);
+    const box = $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes')!;
+    box.value = 'Bathroom';
+    box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await settle([card]);
+    $(card, '.todo-edit-row .todo-add-info')!.click();
+    await settle([card]);
+    const element = document.createElement('calendar-card-pro-dev-event-popover') as Card & {
+      showDialog(params: unknown): void;
+    };
+    element.hass = at.hass;
+    element.showDialog(lastPopoverParams());
+    document.body.appendChild(element);
+    await settle([element, card]);
+    const root = element.shadowRoot!;
+    expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('Bathroom');
+    at.fake.push(CHORES, [...CHORE_ITEMS, { ...PLUMBER, description: `Kitchen and tap\n${LINE}` }]);
+    await settle([element, card]);
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((each) => text(each) === 'Save')!
+      .click();
+    await settle([element, card]);
     expect(updates(at)).toEqual([]);
     expect(text(root.querySelector('[role="alert"], .error'))).toContain('Not saved');
   });
