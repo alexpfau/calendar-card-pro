@@ -6208,5 +6208,274 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         outline-offset: -3px;
       }
     }
+
+    /* Who a to-do is for (backlog item 817, people.ts): round faces, a picture or an initial on a
+       neutral disc, overlapping where there are several, a fourth place saying "+N". Where a to-do
+       lives stays its list's mark, color and name; a face only ever says who does it. */
+    .todo-faces {
+      --todo-face: 1.25em;
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      vertical-align: middle;
+      white-space: nowrap;
+      text-indent: 0;
+      line-height: 1;
+      isolation: isolate;
+    }
+
+    .todo-face {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      box-sizing: border-box;
+      inline-size: var(--todo-face);
+      block-size: var(--todo-face);
+      overflow: hidden;
+      border-radius: 50%;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, #e5e5e5);
+      font-size: calc(var(--todo-face) * 0.48);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-face {
+        background: color-mix(
+          in srgb,
+          var(--primary-text-color) 14%,
+          var(--ha-card-background, var(--card-background-color, #fff))
+        );
+      }
+    }
+
+    .todo-face > img {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+
+    /* Several faces overlap, each kept apart from the one under it by a rim of the card. */
+    .todo-face + .todo-face {
+      margin-inline-start: calc(var(--todo-face) * -0.23);
+      box-shadow: 0 0 0 1.5px var(--ha-card-background, var(--card-background-color, #fff));
+    }
+
+    .todo-face-more {
+      inline-size: auto;
+      min-inline-size: var(--todo-face);
+      padding-inline: 2px;
+      border-radius: calc(var(--todo-face) / 2);
+      font-size: calc(var(--todo-face) * 0.42);
+    }
+
+    /* At a row's end, centered across its lines, where rows of several lists meet and on a shared
+       list's assigned rows: 28px at the sidebar's and the view's title size. */
+    .todo-row > .todo-faces-hold {
+      display: inline-flex;
+      align-self: center;
+      margin-inline: 4px 8px;
+      cursor: pointer;
+    }
+
+    .todo-faces-end {
+      --todo-face: 1.75em;
+    }
+
+    /* Before the due beside a one-line row's title, so every due keeps its column. */
+    .todo-faces-due {
+      --todo-face: 1.25em;
+      align-self: center;
+    }
+
+    /* After a lane's title. */
+    .todo-faces-after {
+      margin-inline-start: 0.35em;
+    }
+
+    /* In a shared list's mark's place on a calendar day: outlined in the to-do's ring color, which
+       tells an assigned shared to-do from a person's own, whose square mark it would otherwise
+       resemble; a stack takes a thinner outline, its overlap already saying it. */
+    .todo-faces-mark,
+    .todo-faces-month {
+      margin-inline-end: 4px;
+    }
+
+    .todo-faces-mark > .todo-face,
+    .todo-faces-month > .todo-face {
+      box-shadow: 0 0 0 1.5px var(--calendar-card-todo-ring, var(--secondary-text-color));
+    }
+
+    .todo-faces-mark.todo-faces-stack > .todo-face,
+    .todo-faces-month.todo-faces-stack > .todo-face {
+      box-shadow: 0 0 0 1px var(--calendar-card-todo-ring, var(--secondary-text-color));
+    }
+
+    .todo-faces-mark > .todo-face + .todo-face {
+      margin-inline-start: calc(var(--todo-face) * -0.15);
+    }
+
+    .todo-faces-month {
+      --todo-face: 1em;
+      margin-inline-start: 2px;
+    }
+
+    .todo-grid-label > .todo-faces-mark {
+      --todo-face: 1.05em;
+    }
+
+    @supports (block-size: 1lh) {
+      .todo-title > .todo-faces-mark {
+        display: inline-flex;
+        block-size: 1lh;
+        vertical-align: top;
+      }
+    }
+
+    /* The details' Assigned to and Priority (popover.ts, pickers): labeled tiles, 44px or more
+       where a finger presses them, a person's face over her name, a check on each one picked,
+       the priority's marks over its word; the one picked outlined in the accent's ink. */
+    .todo-pick {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-block: 8px;
+    }
+
+    .todo-pick > .key {
+      color: var(--secondary-text-color);
+    }
+
+    .todo-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+      gap: 4px;
+    }
+
+    .todo-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-block-size: 56px;
+      min-inline-size: 44px;
+      padding: 6px 4px;
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      background: none;
+      color: var(--text, var(--primary-text-color));
+      font: inherit;
+      font-size: 0.9em;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .todo-tile:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+
+    .todo-tile[aria-pressed='true'],
+    .todo-tile[aria-checked='true'] {
+      border-color: var(--accent-ink, var(--primary-color));
+      background: var(--ha-card-background, var(--card-background-color, Canvas));
+    }
+
+    .todo-tile-name {
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-tile-face {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .todo-faces-tile {
+      --todo-face: 28px;
+    }
+
+    .todo-tile-icon {
+      inline-size: 28px;
+      block-size: 28px;
+      fill: var(--secondary-text-color);
+    }
+
+    .todo-tile-check {
+      display: none;
+      position: absolute;
+      inset-inline-end: -4px;
+      inset-block-end: -2px;
+      inline-size: 14px;
+      block-size: 14px;
+      padding: 1px;
+      border-radius: 50%;
+      fill: var(--text-primary-color, #fff);
+      background: var(--accent-ink, var(--primary-color));
+    }
+
+    .todo-tile[aria-pressed='true'] .todo-tile-check {
+      display: block;
+    }
+
+    .todo-tile > .todo-priority {
+      margin: 0;
+      font-size: 1.1em;
+      line-height: 28px;
+    }
+
+    .todo-priority-none {
+      color: var(--secondary-text-color);
+    }
+
+    @media (forced-colors: active) {
+      .todo-tile[aria-pressed='true'],
+      .todo-tile[aria-checked='true'] {
+        border-color: Highlight;
+      }
+
+      .todo-tile-check {
+        fill: HighlightText;
+        background: Highlight;
+      }
+    }
+
+    /* Priority: one to three marks before the title, in a blue that reads on the card's light and
+       dark themes alike (backlog item 817): the theme's text color pulls it darker on a light card
+       and lighter on a dark one. A theme sets --calendar-card-todo-priority-color. */
+    .todo-priority {
+      margin-inline-end: 0.25em;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--calendar-card-todo-priority-color, #1155a6);
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .todo-priority {
+        color: var(
+          --calendar-card-todo-priority-color,
+          color-mix(in oklab, #1e88e5 70%, var(--primary-text-color, #212121))
+        );
+      }
+    }
+
+    @media (forced-colors: active) {
+      .todo-priority {
+        color: CanvasText;
+      }
+
+      /* A face's round rim still tells it from a list's square mark where no color shows. */
+      .todo-face {
+        border: 1px solid CanvasText;
+        color: CanvasText;
+        background: Canvas;
+      }
+    }
   `;
 }

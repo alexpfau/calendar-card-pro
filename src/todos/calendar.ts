@@ -41,6 +41,15 @@ import {
   splitByLane,
 } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
+import {
+  type RowPeople,
+  assigneesShown,
+  drawsPeople,
+  faces,
+  priorityMarks,
+  priorityShown,
+  whoWords,
+} from './people';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
@@ -742,6 +751,7 @@ export function createCalendar(
     inPanel: boolean,
     label: unknown,
     time?: CalendarDay['time'],
+    people?: RowPeople,
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
       press: (ev) => press(day.session, ev, todo.row),
@@ -751,7 +761,19 @@ export function createCalendar(
       prefix,
       label,
       calendarRow: true,
+      people,
     });
+
+  /**
+   * The people an assigned shared to-do on a calendar day is drawn with (backlog item 817): its
+   * faces in its list's mark's place on a day without lanes (decision D11), after its title in a
+   * lane, whose header already says where it lives.
+   */
+  const dayPeople = (session: Session, todo: DayTodo, laned: boolean): RowPeople | undefined => {
+    if (!drawsPeople(session.model())) return undefined;
+    const tokens = assigneesShown(todo.list, todo.row);
+    return tokens.length ? { tokens, at: laned ? 'after' : 'mark' } : undefined;
+  };
 
   /**
    * Today's overdue entry: "⊙ N" on its warning tint, its words kept for assistive technology
@@ -867,7 +889,8 @@ export function createCalendar(
           });
         }
         const label = rows.showLabels ? day.session.label(item.todo.list, omit) : nothing;
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time)}${at === firstTodo ? edit : nothing}`;
+        const people = dayPeople(day.session, item.todo, !!rows.lane);
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people)}${at === firstTodo ? edit : nothing}`;
         const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
@@ -943,11 +966,22 @@ export function createCalendar(
     return nothing;
   };
 
-  /** The status and list label that lead a wide month's line after its ring. */
+  /**
+   * The status and list label that lead a wide month's line after its ring: an assigned shared
+   * to-do's first face, then "+N", in the label's place (decision D11), and its priority's marks.
+   */
   const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
     const mark = rowMark(todo.row);
-    const label = showLabels ? session.label(todo.list) : nothing;
-    return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
+    const who = dayPeople(session, todo, false)?.tokens;
+    const label = who
+      ? faces(session, who, 'month', 1)
+      : showLabels
+        ? session.label(todo.list)
+        : nothing;
+    const priority = priorityShown(todo.list, todo.row);
+    const lead =
+      label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
+    return priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`;
   };
 
   /** The tracks a day's events hold, a line set larger holding each of its own. */
@@ -1001,8 +1035,14 @@ export function createCalendar(
     const passed = timePassedText(due, row.due, clock, s.timePassed);
     const time = !passed && due.kind === 'datetime' ? timeText(due.at, clock) : '';
     const state = row.done ? s.completed : row.due.overdue ? s.overdue : '';
+    // Its people and priority, which its faces and marks show (backlog item 817).
+    const who = whoWords(
+      session,
+      dayPeople(session, todo, false)?.tokens ?? [],
+      priorityShown(todo.list, row),
+    );
     return session.inDirection(
-      [s.todo, row.item.summary, time, todo.list.name, state, denseStatus(session, todo), passed]
+      [s.todo, `${row.item.summary}${who}`, time, todo.list.name, state, denseStatus(session, todo), passed]
         .filter(Boolean)
         .join(separator(session)),
     );

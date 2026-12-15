@@ -4,7 +4,8 @@
  * notes and nothing else of the kind, so this card keeps both there, as text other apps show.
  *
  * Read: the last line of the notes that matches the whole grammar, wherever it stands, so a note
- * another app adds below it never hides it. Every other line is the notes as the person wrote
+ * another app adds below it never hides it; a later line naming a priority this card does not know
+ * gives way to an earlier one that names a known priority or none. Every other line is the notes as the person wrote
  * them, an earlier line of the same shape included, and comes back exactly as it was. A line of a
  * newer version (`/2`), or one that does not match, stays notes. Keys this card does not know are
  * kept, in their order, and written back untouched.
@@ -123,6 +124,10 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
   let at = -1;
   let line: NotesLine | null = null;
   let newer = false;
+  // The last line whose priority this card knows, or that names none: a later line naming one it
+  // does not know never hides an earlier valid one, which stays the line, the later one notes.
+  let valid = -1;
+  let validLine: NotesLine | null = null;
   for (let index = 0; index < parts.length; index += 2) {
     const version = ANY_VERSION.exec(parts[index]);
     if (!version) continue;
@@ -131,7 +136,15 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
     if (read) {
       at = index;
       line = read;
+      if (valueOf(read, PRIORITY) === undefined || priorityOf(read) !== undefined) {
+        valid = index;
+        validLine = read;
+      }
     }
+  }
+  if (valid >= 0 && valid !== at) {
+    at = valid;
+    line = validLine;
   }
   if (at < 0) return { body: raw, line: null, newer };
   const kept = at > 0 ? [...parts.slice(0, at - 1), ...parts.slice(at + 1)] : parts.slice(2);

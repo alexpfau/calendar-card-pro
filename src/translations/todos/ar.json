@@ -122,5 +122,20 @@
   "widthAutomatic": "تلقائي",
   "widthCardDefault": "العرض الافتراضي للبطاقة",
   "widthResetHint": "انقر نقرًا مزدوجًا لإعادة التعيين",
-  "widthEnterHint": "اضغط Enter لإعادة التعيين"
+  "widthEnterHint": "اضغط Enter لإعادة التعيين",
+  "reasonChanged": "تم تغييرها في مكان آخر في هذه الأثناء.",
+  "reasonNewer": "إصدار أحدث من البطاقة يحفظ أشخاصها وأولويتها.",
+  "reasonTooLong": "ستصبح ملاحظاتها أطول مما تسمح به هذه القائمة.",
+  "assignedTo": "مُسندة إلى",
+  "nobody": "لا أحد",
+  "assignedToNames": "مُسندة إلى {names}",
+  "unknownPerson": "غير معروف",
+  "priority": "الأولوية",
+  "priorityNone": "بلا",
+  "priorityLow": "منخفضة",
+  "priorityMedium": "متوسطة",
+  "priorityHigh": "عالية",
+  "lowPriority": "أولوية منخفضة",
+  "mediumPriority": "أولوية متوسطة",
+  "highPriority": "أولوية عالية"
 }

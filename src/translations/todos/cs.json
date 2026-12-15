@@ -110,5 +110,20 @@
   "widthAutomatic": "Automaticky",
   "widthCardDefault": "Výchozí šířka karty",
   "widthResetHint": "Dvojklikem obnovíte výchozí šířku",
-  "widthEnterHint": "Stisknutím Enter obnovíte výchozí šířku"
+  "widthEnterHint": "Stisknutím Enter obnovíte výchozí šířku",
+  "reasonChanged": "Mezitím byl změněn jinde.",
+  "reasonNewer": "Novější verze karty uchovává jeho osoby a prioritu.",
+  "reasonTooLong": "Poznámky by byly pro tento seznam příliš dlouhé.",
+  "assignedTo": "Přiřazeno",
+  "nobody": "Nikdo",
+  "assignedToNames": "přiřazeno: {names}",
+  "unknownPerson": "Neznámý",
+  "priority": "Priorita",
+  "priorityNone": "Žádná",
+  "priorityLow": "Nízká",
+  "priorityMedium": "Střední",
+  "priorityHigh": "Vysoká",
+  "lowPriority": "nízká priorita",
+  "mediumPriority": "střední priorita",
+  "highPriority": "vysoká priorita"
 }

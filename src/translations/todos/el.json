@@ -106,5 +106,20 @@
   "widthAutomatic": "Αυτόματα",
   "widthCardDefault": "Προεπιλογή κάρτας",
   "widthResetHint": "Κάντε διπλό κλικ για επαναφορά",
-  "widthEnterHint": "Πατήστε Enter για επαναφορά"
+  "widthEnterHint": "Πατήστε Enter για επαναφορά",
+  "reasonChanged": "Στο μεταξύ άλλαξε κάπου αλλού.",
+  "reasonNewer": "Μια νεότερη έκδοση της κάρτας κρατά τα άτομα και την προτεραιότητά της.",
+  "reasonTooLong": "Οι σημειώσεις θα ήταν πολύ μεγάλες για αυτή τη λίστα.",
+  "assignedTo": "Ανατέθηκε σε",
+  "nobody": "Κανείς",
+  "assignedToNames": "ανατέθηκε σε {names}",
+  "unknownPerson": "Άγνωστο",
+  "priority": "Προτεραιότητα",
+  "priorityNone": "Καμία",
+  "priorityLow": "Χαμηλή",
+  "priorityMedium": "Μεσαία",
+  "priorityHigh": "Υψηλή",
+  "lowPriority": "χαμηλή προτεραιότητα",
+  "mediumPriority": "μεσαία προτεραιότητα",
+  "highPriority": "υψηλή προτεραιότητα"
 }

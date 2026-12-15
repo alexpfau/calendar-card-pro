@@ -9,6 +9,7 @@ import type { TemplateResult } from 'lit';
 
 import { ICON_INFO } from './icons';
 import { type ListModel, type RowModel, notesOf } from './model';
+import { type RowPeople, faces, priorityMarks, priorityShown, whoWords } from './people';
 import { checkoffText } from './popover';
 import type { Session } from './session';
 import { dueText } from './text';
@@ -68,6 +69,11 @@ export interface RowOptions {
   readonly details?: (anchor: Element, ev: MouseEvent) => void;
   /** How an edit sent from it stands, said under its title as a check-off's state is. */
   readonly edit?: { readonly text: string; readonly error: boolean };
+  /**
+   * Who it is for, and where its faces go (backlog item 817, `people.ts`); absent, or with no one,
+   * where it draws no people. Its name says them either way.
+   */
+  readonly people?: RowPeople;
 }
 
 /**
@@ -112,18 +118,25 @@ export function rowTemplate(
   const notes = options.notes ? (notesOf(row)?.trim() ?? '') : '';
   const notesId = notes ? `${id}-notes` : undefined;
   const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
-  const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;
+  // Who it is for and its priority, in words, its faces and marks being hidden (backlog item 817).
+  const who = options.people?.tokens ?? [];
+  const at = who.length ? options.people!.at : undefined;
+  const priority = priorityShown(list, row);
+  const words = whoWords(session, who, priority);
+  const name = `${overdue ? `${item.summary}, ${s.overdue}` : item.summary}${words}`;
   const classes = [
     'todo-row',
     row.done ? 'todo-completed' : '',
     overdue ? 'todo-overdue' : '',
     busy ? 'todo-busy' : '',
+    at ? 'todo-faced' : '',
   ]
     .filter(Boolean)
     .join(' ');
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
-  const label = options.label ?? nothing;
+  // On a calendar day an assigned shared to-do's faces take its list's mark (decision D11).
+  const label = at === 'mark' ? faces(session, who, 'mark') : (options.label ?? nothing);
   const info = options.info
     ? html`<button
         type="button"
@@ -140,12 +153,28 @@ export function rowTemplate(
         </svg>
       </button>`
     : nothing;
+  // Faces at the row's end take a column of their own, before the (i); a press on them opens the
+  // row as its body does.
+  const end =
+    at === 'end'
+      ? html`<span
+          class="todo-faces-hold"
+          @click=${(ev: MouseEvent) => {
+            const body = (ev.currentTarget as Element).parentElement?.querySelector('.todo-body');
+            if (body) open(body, ev);
+          }}
+          >${faces(session, who, 'end')}</span
+        >`
+      : nothing;
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
-  const tail = info === nothing ? about : html`${info}${about}`;
+  const tail =
+    info === nothing && end === nothing ? about : html`${end}${info}${about}`;
   const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
-  const line = meta
+  const metaLine = meta
     ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`
     : nothing;
+  // Before the due beside a one-line row's title, so the dues stay in their column.
+  const line = at === 'due' ? html`${faces(session, who, 'due')}${metaLine}` : metaLine;
   // The notes join the line's one binding rather than taking one of their own, so a row without
   // them keeps the markup it always had.
   // Keep the label at the row's start even when the title reads the other way.
@@ -155,9 +184,15 @@ export function rowTemplate(
     options.calendarRow &&
     (session.kit.dashboardDirection(session.host.hass()) === 'rtl' ||
       session.kit.titleDirection(item.summary) === 'rtl');
-  const title = isolateTitle
+  const titleText = isolateTitle
     ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
     : item.summary;
+  // Its priority's marks lead the title, and a lane's faces follow it; a row with neither keeps
+  // the markup it always had.
+  const title =
+    priority !== undefined || at === 'after'
+      ? html`${priority !== undefined ? priorityMarks(session, priority) : nothing}${titleText}${at === 'after' ? faces(session, who, 'after') : nothing}`
+      : titleText;
   const body = html`<span
       class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
       dir=${isolateTitle ? nothing : 'auto'}
@@ -178,7 +213,7 @@ export function rowTemplate(
       <button
         type="button"
         class="todo-body todo-body-whole"
-        aria-label=${`${item.summary}, ${state}, ${s.readOnly}`}
+        aria-label=${`${item.summary}${words}, ${state}, ${s.readOnly}`}
         aria-describedby=${described}
         aria-keyshortcuts=${options.keys ?? nothing}
         @click=${(ev: MouseEvent) => open(ev.currentTarget as Element, ev)}

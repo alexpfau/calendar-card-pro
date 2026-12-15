@@ -106,5 +106,20 @@
   "widthAutomatic": "Automaatne",
   "widthCardDefault": "Kaardi vaikeväärtus",
   "widthResetHint": "Lähtestamiseks tee topeltklõps",
-  "widthEnterHint": "Lähtestamiseks vajuta Enterit"
+  "widthEnterHint": "Lähtestamiseks vajuta Enterit",
+  "reasonChanged": "Vahepeal muudeti seda mujal.",
+  "reasonNewer": "Kaardi uuem versioon hoiab selle inimesi ja prioriteeti.",
+  "reasonTooLong": "Märkmed oleksid selle loendi jaoks liiga pikad.",
+  "assignedTo": "Määratud",
+  "nobody": "Mitte keegi",
+  "assignedToNames": "määratud: {names}",
+  "unknownPerson": "Tundmatu",
+  "priority": "Prioriteet",
+  "priorityNone": "Puudub",
+  "priorityLow": "Madal",
+  "priorityMedium": "Keskmine",
+  "priorityHigh": "Kõrge",
+  "lowPriority": "madal prioriteet",
+  "mediumPriority": "keskmine prioriteet",
+  "highPriority": "kõrge prioriteet"
 }

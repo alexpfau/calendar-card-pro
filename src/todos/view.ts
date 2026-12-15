@@ -65,6 +65,7 @@ import {
   itemSession,
   reasonText,
 } from './popover';
+import { assigneesShown, drawsPeople, whoseRow } from './people';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -898,6 +899,17 @@ export function createView(
       if (open) return open;
     }
     const status = inPlace ? addRows.editStatus(row.key) : undefined;
+    // Today, Scheduled and Completed by date gather every list's rows; a list's own page, a card on
+    // the board and Completed's groups by list are one list's.
+    const gathered =
+      destination === 'today' ||
+      destination === 'scheduled' ||
+      (destination === 'completed' && completedByDate);
+    // Who each row is for (backlog item 817), as the sidebar draws them: where lists meet, whose it
+    // is, the line under the title then naming the list alone; on one list's, a shared list's
+    // assigned rows only.
+    const people = drawsPeople(model);
+    const who = people ? (gathered ? whoseRow(model, list, row) : assigneesShown(list, row)) : [];
     return rowTemplate(session, list, shownRow(model, row, side), meta, {
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {
@@ -918,16 +930,11 @@ export function createView(
       prefix: 'todo',
       info: true,
       keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
-      // Today, Scheduled and Completed by date gather every list's rows, so each names its list,
-      // its label beside its name under the title; a list's own page, a card on the board and
-      // Completed's groups by list are one list's.
-      label:
-        destination === 'today' ||
-        destination === 'scheduled' ||
-        (destination === 'completed' && completedByDate)
-          ? session.label(list)
-          : undefined,
+      // Rows gathered from several lists each name their list, its label beside its name under the
+      // title.
+      label: gathered && !people ? session.label(list) : undefined,
       labelInMeta: true,
+      people: who.length ? { tokens: who, at: 'end' } : undefined,
       notes,
       noteLines: destination === 'all' ? BOARD_NOTE_LINES : undefined,
       edit: status?.text ? status : undefined,

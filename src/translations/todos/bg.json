@@ -106,5 +106,20 @@
   "widthAutomatic": "Автоматично",
   "widthCardDefault": "По подразбиране за картата",
   "widthResetHint": "Щракнете двукратно за нулиране",
-  "widthEnterHint": "Натиснете Enter за нулиране"
+  "widthEnterHint": "Натиснете Enter за нулиране",
+  "reasonChanged": "Междувременно е променена другаде.",
+  "reasonNewer": "По-нова версия на картата пази хората и приоритета ѝ.",
+  "reasonTooLong": "Бележките ѝ биха станали твърде дълги за този списък.",
+  "assignedTo": "Възложена на",
+  "nobody": "Никой",
+  "assignedToNames": "възложена на {names}",
+  "unknownPerson": "Неизвестен",
+  "priority": "Приоритет",
+  "priorityNone": "Без",
+  "priorityLow": "Нисък",
+  "priorityMedium": "Среден",
+  "priorityHigh": "Висок",
+  "lowPriority": "нисък приоритет",
+  "mediumPriority": "среден приоритет",
+  "highPriority": "висок приоритет"
 }

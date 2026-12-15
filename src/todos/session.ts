@@ -7,7 +7,7 @@
  * overlay's card makes none of its own, so its release flushes nothing.
  */
 
-import { rosterOf } from './assignees';
+import { limitedGate, rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors, linkedColor } from './colors';
@@ -638,7 +638,8 @@ export class Session {
     const gates = [
       this.gate(source, 'allow_edit'),
       this.gate(source, 'allow_delete'),
-      this.gate(target),
+      // The notes go whole, so a list that keeps fewer characters refuses them (backlog item 817).
+      limitedGate(hass, target, draft.description, this.gate(target)),
     ];
     const cardId = this.host.cardId;
     const move = startMove({

@@ -110,5 +110,20 @@
   "widthAutomatic": "Аутоматски",
   "widthCardDefault": "Подразумевана ширина картице",
   "widthResetHint": "Кликните двапут за враћање подразумеване ширине",
-  "widthEnterHint": "Притисните Enter за враћање подразумеване ширине"
+  "widthEnterHint": "Притисните Enter за враћање подразумеване ширине",
+  "reasonChanged": "У међувремену је измењен негде другде.",
+  "reasonNewer": "Новија верзија картице чува његове особе и приоритет.",
+  "reasonTooLong": "Белешке би биле предугачке за ову листу.",
+  "assignedTo": "Додељено",
+  "nobody": "Нико",
+  "assignedToNames": "додељено: {names}",
+  "unknownPerson": "Непознато",
+  "priority": "Приоритет",
+  "priorityNone": "Без",
+  "priorityLow": "Низак",
+  "priorityMedium": "Средњи",
+  "priorityHigh": "Висок",
+  "lowPriority": "низак приоритет",
+  "mediumPriority": "средњи приоритет",
+  "highPriority": "висок приоритет"
 }

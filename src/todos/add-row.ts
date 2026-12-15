@@ -36,7 +36,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { notesLimit } from './assignees';
+import { limitedGate, notesLimit } from './assignees';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -845,7 +845,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
       title,
       data,
       bits,
-      gate: session.gate(list.id),
+      gate: limitedGate(
+        session.host.hass(),
+        list.id,
+        data.description as string | null | undefined,
+        session.gate(list.id),
+      ),
       onChange: (add) => {
         const left = (pending.get(rowKey) ?? []).filter((each) => each !== entry);
         if (add.uid !== undefined || add.outcome === 'confirmed') {
