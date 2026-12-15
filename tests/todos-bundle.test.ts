@@ -148,7 +148,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
   // Lists take the look of the identity they belong to, and the card hands over its identities.
-  55: ['7ed41cb3e0157951'],
+  // 55 is v7.1's and 56 another v7.2 change's.
+  57: ['7ed41cb3e0157951'],
 };
 
 describe('the kit version', () => {
