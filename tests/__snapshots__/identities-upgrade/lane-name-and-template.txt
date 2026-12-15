@@ -1,0 +1,74 @@
+{
+  "chips": [
+    {
+      "id": "calendar.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.anna",
+    "calendar.ben"
+  ],
+  "lanes": [
+    {
+      "key": "Work",
+      "name": "Work",
+      "accent": "#e91e63",
+      "marks": [
+        "/api/image/person.anna.png"
+      ]
+    },
+    {
+      "key": "calendar.ben",
+      "name": "Ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [
+        "/api/image/person.ben.png"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [
+        [
+          "/api/image/person.anna.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "Work",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.ben",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

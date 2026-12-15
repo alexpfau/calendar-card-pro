@@ -1,0 +1,34 @@
+{
+  "chips": [
+    {
+      "id": "calendar.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.anna"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [
+        [
+          "/api/image/person.anna.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.anna",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

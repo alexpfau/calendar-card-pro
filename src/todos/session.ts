@@ -18,6 +18,7 @@ import {
   resolveLinks,
   resolveTodos,
   scaledFor,
+  withIdentityLooks,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit } from './kit';
 import type { ListModel } from './model';
@@ -156,11 +157,14 @@ export class Session {
     // the opener read them, link and all, but at the scale of the calendars it draws itself.
     const lists = (
       (frame?.lists && scaledFor(frame.lists, config.entities)) ??
-      resolveLinks(
-        normalizeTodoLists(config.todo_lists, warn),
-        config.entities,
-        warn,
-        config.accent_color,
+      withIdentityLooks(
+        resolveLinks(
+          normalizeTodoLists(config.todo_lists, warn),
+          config.entities,
+          warn,
+          config.accent_color,
+        ),
+        config._identities?.lists,
       )
     ).filter((list) => ids.includes(list.entity));
     // The overlay receives the opener's raw settings in its config even before the opener
@@ -271,7 +275,11 @@ export class Session {
       consumer: this.consumer,
       hass,
       now,
-      calendarColors: calendarColors(config),
+      // As written, under identities too, so putting a calendar under one never recolors a list
+      // (rule P, `config/identities.ts`).
+      calendarColors: calendarColors(
+        config._identities ? { ...config, entities: config._identities.entities } : config,
+      ),
       mixes: this.kit.supportsColorMix(),
       registry,
     });

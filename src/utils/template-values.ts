@@ -36,10 +36,16 @@ export function collect(
       if (isTemplate(value)) wanted.add(value);
     }
   }
-  for (const { linked } of lists ?? []) {
+  // An identity's, which a chip, a lane or a list draws even with no calendar under it.
+  for (const identity of config._identities?.identities ?? []) {
     for (const key of TEMPLATABLE_ENTITY_OPTIONS) {
-      const value = linked?.[key];
+      const value = identity[key];
       if (isTemplate(value)) wanted.add(value);
+    }
+  }
+  for (const { linked, look } of lists ?? []) {
+    for (const key of TEMPLATABLE_ENTITY_OPTIONS) {
+      for (const value of [linked?.[key], look?.[key]]) if (isTemplate(value)) wanted.add(value);
     }
   }
   return wanted;

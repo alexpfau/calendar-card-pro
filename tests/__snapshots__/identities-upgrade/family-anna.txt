@@ -1,0 +1,229 @@
+{
+  "chips": [
+    {
+      "id": "calendar.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.anna_work",
+      "name": "Anna · Work",
+      "color": "#757575",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.family",
+      "name": "Family",
+      "color": "#43a047",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.maya",
+      "name": "Maya",
+      "color": "#ff9800",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "todo.household",
+      "name": "Household",
+      "color": "#8d6e63",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [
+    {
+      "id": "calendar.anna",
+      "label": "Anna",
+      "color": "#e91e63"
+    },
+    {
+      "id": "calendar.anna_work",
+      "label": "Anna · Work",
+      "color": "#757575"
+    },
+    {
+      "id": "calendar.family",
+      "label": "Family",
+      "color": "#43a047"
+    },
+    {
+      "id": "calendar.maya",
+      "label": "Maya",
+      "color": "#ff9800"
+    },
+    {
+      "id": "todo.household",
+      "label": "Household",
+      "color": "#8d6e63"
+    }
+  ],
+  "filter": [
+    "calendar.anna",
+    "calendar.anna_work",
+    "calendar.ben",
+    "calendar.family",
+    "calendar.maya",
+    "todo.anna",
+    "todo.ben",
+    "todo.maya",
+    "todo.household"
+  ],
+  "lanes": [
+    {
+      "key": "Anna",
+      "name": "Anna",
+      "accent": "#e91e63",
+      "marks": [
+        "/api/image/person.anna.png"
+      ]
+    },
+    {
+      "key": "Leo",
+      "name": "Leo",
+      "accent": "#43a047",
+      "marks": []
+    },
+    {
+      "key": "Home",
+      "name": "Home",
+      "accent": "#8d6e63",
+      "marks": [
+        "mdi:home"
+      ]
+    },
+    {
+      "key": "calendar.maya",
+      "name": "Maya",
+      "accent": "#ff9800",
+      "marks": [
+        "/api/image/person.maya.png"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "entity": "calendar.anna",
+      "accent": "#e91e63",
+      "marks": [
+        [
+          "/api/image/person.anna.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "Anna",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.anna_work",
+      "accent": "#757575",
+      "marks": [
+        [
+          "/api/image/person.anna.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "Anna",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.family",
+      "accent": "#43a047",
+      "marks": [],
+      "lane": "Leo",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.family",
+      "accent": "#8d6e63",
+      "marks": [
+        [
+          "mdi:home",
+          null,
+          null
+        ]
+      ],
+      "lane": "Home",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.maya",
+      "accent": "#ff9800",
+      "marks": [
+        [
+          "/api/image/person.maya.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.maya",
+      "size": null,
+      "scale": 1.2
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.anna",
+      "name": "Anna",
+      "color": "#e91e63",
+      "label": {
+        "members": {
+          "label": "person.anna"
+        },
+        "entity": "calendar.anna"
+      }
+    },
+    {
+      "id": "todo.maya",
+      "name": "Maya",
+      "color": "#ff9800",
+      "label": {
+        "members": {
+          "label": "person.maya"
+        },
+        "entity": "calendar.maya"
+      }
+    },
+    {
+      "id": "todo.household",
+      "name": "Household",
+      "color": "#8d6e63",
+      "label": {
+        "members": {
+          "label": "mdi:home"
+        },
+        "entity": "todo.household"
+      }
+    }
+  ]
+}

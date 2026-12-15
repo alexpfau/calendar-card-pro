@@ -3,6 +3,7 @@
  */
 
 import * as Constants from './constants';
+import * as Identities from './identities';
 import { toMinuteStep } from './minute-step';
 import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
@@ -1735,12 +1736,14 @@ export function normalizeEntities(
           // Trimmed, and blank or not a string is no lane: the entry draws into its calendar's.
           lane:
             typeof item.lane === 'string' && item.lane.trim() !== '' ? item.lane.trim() : undefined,
-          // Trimmed, and blank or not a string is no group; the key is read case-insensitively
-          // (`groupKey` in `config/groups.ts`), the spelling kept for display.
-          group:
-            typeof item.group === 'string' && item.group.trim() !== ''
-              ? item.group.trim()
+          // Trimmed, and blank or not a string is no identity. Which identity it names, if any,
+          // is read with the rest (`applyIdentities`), which stamps the two after it.
+          belongs_to:
+            typeof item.belongs_to === 'string' && item.belongs_to.trim() !== ''
+              ? item.belongs_to.trim()
               : undefined,
+          _ownerId: undefined,
+          _lookFrom: undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,
@@ -1802,6 +1805,29 @@ export function normalizeEntities(
       return null;
     })
     .filter(Boolean) as Array<Types.EntityConfig>;
+}
+
+/**
+ * Reads the card's identities into its configuration (`config/identities.ts`): each calendar entry
+ * under one stamped with it and, under one with a look, drawn in that look; each list under one
+ * with a look drawn in its lane; and `_identities` for everything else that reads them, `todos.js`
+ * among them. A configuration with no identity, `identities: []` and a list of invalid ones
+ * included, is left exactly as it was, so a card without them reads as it always did.
+ *
+ * Call it once, after `normalizeEntities` and before anything resolves the configuration.
+ *
+ * @param config - The card's configuration, its entries normalized; changed in place
+ */
+export function applyIdentities(config: Types.Config): void {
+  const identities = Identities.normalizeIdentities(config.identities, toValidRowHeight);
+  if (identities.length === 0) return;
+  // Every entry is an object once normalized.
+  const entities = config.entities as Types.EntityConfig[];
+  const ownership = Identities.readOwnership(identities, entities, config.todo_lists);
+  const lists = Identities.listLooks(ownership);
+  config.entities = Identities.projectEntities(entities, ownership);
+  config.todo_lists = Identities.projectListLanes(config.todo_lists, lists);
+  Object.assign(config, { _identities: { identities, entities, lists } });
 }
 
 /**

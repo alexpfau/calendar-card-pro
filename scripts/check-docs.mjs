@@ -121,6 +121,9 @@ function readDefaults() {
   for (const [key, raw] of readTodoDefaults().top) {
     if (key !== 'toolbar') out.set(key, { raw, comment: '' });
   }
+  // `identities` is kept out of DEFAULT_CONFIG for the same reason: merged into every card, it
+  // would add a key to the configuration of every card without people (`config/identities.ts`).
+  out.set('identities', { raw: 'undefined', comment: '' });
   return out;
 }
 
@@ -344,6 +347,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // todos/config.ts `normalizeTodoLists` — absent is no list, and a card without one is the
   // card it always was; there is nothing to fall back to.
   ['todo_lists', '-'],
+  // config/config.ts `applyIdentities` — absent, empty or holding no valid identity, every calendar
+  // and list reads as it always did; there is nothing to fall back to.
+  ['identities', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an
   // entity as written before v6, means no layout draws weather; there is nothing to fall back to.
   ['weather_entity', '-'],

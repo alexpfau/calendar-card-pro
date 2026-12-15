@@ -3109,20 +3109,23 @@ export function getEntityAccentColorWithOpacity(
 
 /**
  * The accent color of one entry of the configuration, resolved from that entry rather than from
- * the first one written for its calendar (a group's row takes its first entry's color).
+ * the first one written for its calendar: a chip that stands for an identity takes one of its
+ * entries' colors.
  *
  * @param entry - An entry under `entities`
  * @param config - Current card configuration
  * @param registryColors - Colors Home Assistant holds, keyed by entity ID
+ * @param hass - Connection whose template values are drawn
  * @returns The solid color to draw
  */
 export function getEntryAccentColor(
   entry: string | Types.EntityConfig,
   config: Types.Config,
   registryColors?: ReadonlyMap<string, string>,
+  hass?: Types.Hass | null,
 ): string {
   const entityId = typeof entry === 'string' ? entry : entry.entity;
-  return resolveAccentColor(entityId, config, entry, registryColors);
+  return resolveAccentColor(entityId, config, entry, registryColors, hass);
 }
 
 /**
@@ -3142,7 +3145,10 @@ function resolveAccentColor(
   registryColors?: ReadonlyMap<string, string>,
   hass?: Types.Hass | null,
 ): string {
-  const fromHomeAssistant = registryColors?.get(entityId);
+  // Under an identity's look, `home-assistant` reads the identity's first source.
+  const fromHomeAssistant = registryColors?.get(
+    (typeof entityConfig === 'object' ? entityConfig._lookFrom : undefined) ?? entityId,
+  );
 
   const perCalendar = TemplateValues.colorOf(
     typeof entityConfig === 'string' ? undefined : entityConfig?.accent_color,
@@ -3279,7 +3285,10 @@ function resolveLabelPart(
   // doing nothing rather than like a mix-up.
   return followsPerson
     ? PersonPictures.personPicture(label, hass)
-    : EntityIcons.entityIcon(entityId, hass);
+    : EntityIcons.entityIcon(
+        getEntitySetting(entityId, '_lookFrom', config, event) ?? entityId,
+        hass,
+      );
 }
 
 /**

@@ -22,7 +22,7 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import * as Menu from './menu';
-import * as Groups from '../config/groups';
+import * as Identities from '../config/identities';
 
 export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
@@ -32,7 +32,7 @@ export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
 /** One calendar the legend lists. */
 export interface LegendCalendar {
-  /** The calendar's entity id, or a group's unit key (`group:<name>`). */
+  /** The calendar's entity id, or a written identity's unit key (`identity:<id>`). */
   id: string;
   /** Its name, as Home Assistant holds it. */
   name: string;
@@ -46,10 +46,21 @@ export interface LegendCalendar {
    */
   parts?: ReadonlyArray<LegendCalendar>;
   /**
-   * For a group, the calendars it joins in words ("From Anna, Ben and Mia"): a second line in the
-   * menu, and the chip's tooltip and description. Undefined for everything else.
+   * For a shared space without a look of its own, what it holds in words ("From Anna, Ben and
+   * Mia"): a second line in the menu, and the chip's tooltip and description. Undefined for
+   * everything else.
    */
   sources?: string;
+  /**
+   * An identity's face, drawn at the start of its chip: its picture, icon or mark, or a person's
+   * initial. Undefined for a calendar, a list and a shared space without a mark.
+   */
+  face?: TemplateResult;
+  /**
+   * True for an identity's chip that holds lists alone: the chip is its lists, and the id hides
+   * nothing of its own.
+   */
+  bare?: boolean;
 }
 
 /** What the card hands the wrapper when it should draw the legend. */
@@ -167,10 +178,9 @@ function legendColor(calendar: LegendCalendar) {
  * @returns Every item, each once
  */
 export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>): LegendCalendar[] {
-  return [
-    ...legend.calendars.flatMap((calendar) => [calendar, ...(calendar.parts ?? [])]),
-    ...(legend.lists ?? []),
-  ];
+  return [...legend.calendars, ...(legend.lists ?? [])].flatMap((calendar) =>
+    calendar.parts ? membersOf(calendar) : [calendar],
+  );
 }
 
 /**
@@ -181,7 +191,10 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
  * @returns True to draw the button
  */
 export function drawsFilterButton(legend: CalendarLegend): boolean {
-  return legend.folded || legend.calendars.some((calendar) => calendar.parts !== undefined);
+  return (
+    legend.folded ||
+    [...legend.calendars, ...(legend.lists ?? [])].some((calendar) => calendar.parts !== undefined)
+  );
 }
 
 /**
@@ -202,7 +215,7 @@ function checkedOf(members: ReadonlyArray<LegendCalendar>): 'true' | 'false' | '
  * @returns The calendar, then its lists
  */
 function membersOf(calendar: LegendCalendar): LegendCalendar[] {
-  return [calendar, ...(calendar.parts ?? [])];
+  return calendar.bare ? [...(calendar.parts ?? [])] : [calendar, ...(calendar.parts ?? [])];
 }
 
 /**
@@ -217,6 +230,7 @@ function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
   return (
     (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
     (legend.lists?.includes(calendar) ? ' todo-list' : '') +
+    (calendar.face ? ' faced' : '') +
     (calendar.parts
       ? calendar.parts.some((part) => part.shown)
         ? ' person'
@@ -259,18 +273,29 @@ function pressChip(legend: CalendarLegend, calendar: LegendCalendar): void {
  */
 export function renderLegendChips(legend: CalendarLegend): TemplateResult {
   const name = legend.name ?? UNLOCALIZED_LEGEND_NAME;
-
-  return html`<div
-    class="toolbar-legend"
-    role="group"
-    aria-label=${name}
-    @pointerdown=${stopCardGesture}
-    @click=${stopCardGesture}
-  >
-    <div class="legend-chips">
-      ${[...legend.calendars, ...(legend.lists ?? [])].map(
-        (calendar) =>
-          html`<button
+  // Two templates, so a chip without a face draws exactly as it always did: a binding for an
+  // absent face would leave a marker of its own in every chip. Kept at the indentation each had
+  // inline, since the whitespace beside their text is drawn.
+  // prettier-ignore
+  const chip = (calendar: LegendCalendar) =>
+    calendar.face
+      ? html`<button
+            type="button"
+            role=${calendar.parts ? 'checkbox' : nothing}
+            class=${chipClass(legend, calendar)}
+            style=${legendColor(calendar)}
+            data-calendar=${calendar.id}
+            data-sources=${calendar.sources ?? nothing}
+            title=${calendar.sources ?? nothing}
+            aria-pressed=${calendar.parts ? nothing : calendar.shown ? 'true' : 'false'}
+            aria-checked=${calendar.parts ? checkedOf(membersOf(calendar)) : nothing}
+            aria-description=${legend.lists?.includes(calendar) ? legend.listsName : (calendar.sources ?? nothing)}
+            @click=${() => pressChip(legend, calendar)}
+          >
+            <span class="legend-chip-face" aria-hidden="true">${calendar.face}</span
+            ><span class="legend-chip-label">${calendar.name}</span>
+          </button>`
+      : html`<button
             type="button"
             role=${calendar.parts ? 'checkbox' : nothing}
             class=${chipClass(legend, calendar)}
@@ -284,16 +309,27 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             @click=${() => pressChip(legend, calendar)}
           >
             <span class="legend-chip-label">${calendar.name}</span>
-          </button>`,
-      )}
+          </button>`;
+
+  // The chips' container keeps its lines, the whitespace either side of the chips included.
+  // prettier-ignore
+  return html`<div
+    class="toolbar-legend"
+    role="group"
+    aria-label=${name}
+    @pointerdown=${stopCardGesture}
+    @click=${stopCardGesture}
+  >
+    <div class="legend-chips">
+      ${[...legend.calendars, ...(legend.lists ?? [])].map(chip)}
     </div>
   </div>`;
 }
 
 /**
- * A group's label in the menu: its name, and under it the calendars it joins.
+ * A shared space's label in the menu: its name, and under it what it holds.
  *
- * @param calendar - The group's row
+ * @param calendar - Its row
  * @returns The label's content
  */
 function groupLabel(calendar: LegendCalendar): TemplateResult {
@@ -397,6 +433,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
     const members = membersOf(calendar);
     const checked = checkedOf(members);
     const open = legend.opened?.get(calendar.id) ?? checked === 'mixed';
+    const headLabel = calendar.sources ? groupLabel(calendar) : calendar.name;
     return html`<div class="legend-menu-person">
       <div class="legend-menu-person-head">
         <label
@@ -419,7 +456,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
               pressChip(legend, calendar);
             }}
           />
-          <span class="legend-menu-label">${calendar.name}</span>
+          <span class="legend-menu-label">${headLabel}</span>
         </label>
         <button
           type="button"
@@ -438,7 +475,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       ${
         open
           ? html`<div class="legend-menu-split" role="group" aria-label=${calendar.name}>
-              ${row(calendar, { label: legend.calendarLabel, person: calendar.id, list: false })}
+              ${calendar.bare ? nothing : row(calendar, { label: legend.calendarLabel, person: calendar.id, list: false })}
               ${calendar.parts.map((part) =>
                 row(part, {
                   label: part.name === calendar.name ? legend.todosLabel : part.name,
@@ -527,7 +564,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
 export function legendCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  return Groups.listedUnits(entities);
+  return Identities.listedUnits(entities);
 }
 
 /**
@@ -541,7 +578,7 @@ export function legendCalendarIds(
 export function startHiddenCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  return Groups.startHiddenUnits(entities);
+  return Identities.startHiddenUnits(entities);
 }
 
 /**

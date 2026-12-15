@@ -154,11 +154,12 @@ export function buildModel(input: ModelInput): Model {
       };
     });
     const open = rows.filter((row) => !row.done);
+    const color = identityColor(config, colors[order], input.registry);
     return {
       id,
       name,
-      color: colors[order],
-      ring: ringColor(colors[order], input.mixes),
+      color,
+      ring: ringColor(color, input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
       scale: config.linked?.text_scale ?? 1,
@@ -515,4 +516,21 @@ export function emptyOfOpen(list: ListModel): boolean {
  */
 export function settled(model: Model): boolean {
   return model.lists.every((list) => list.status !== 'loading');
+}
+
+/**
+ * A list's color under an identity with a look: the identity's, else, while a template or a
+ * registry color it follows has no value yet, the one the list takes without it.
+ *
+ * @param config - The list
+ * @param color - Its color without the identity
+ * @param registry - Each entity's color in Home Assistant's registry
+ * @returns The color
+ */
+function identityColor(
+  config: ResolvedTodoList,
+  color: string,
+  registry: ReadonlyMap<string, string> | undefined,
+): string {
+  return (config.look && linkedColor(config.look, registry)) ?? color;
 }

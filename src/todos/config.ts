@@ -116,6 +116,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
+    const belongsTo = entry.belongs_to;
     if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
       continue;
@@ -130,7 +131,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (label != null && label !== '' && labelOf(label) === undefined) ||
       (labelType != null && !LABEL_TYPES.includes(labelType)) ||
       (iconColor != null && !text(iconColor)) ||
-      (link != null && !(typeof link === 'string' && CALENDAR_ID.test(link.trim())))
+      (link != null && !(typeof link === 'string' && CALENDAR_ID.test(link.trim()))) ||
+      (belongsTo != null && !text(belongsTo))
     ) {
       warn?.('todo_lists entry reads a member as its default:', item);
     }
@@ -155,6 +157,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
           : ((Array.isArray(visibility)
               ? visibility
               : [visibility]) as Types.TodoListConfig['visibility']),
+      // Which identity it names, if any, the card reads (`Config._identities`).
+      belongs_to: text(belongsTo)?.trim(),
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
@@ -244,18 +248,54 @@ export function resolveLinks(
   });
 }
 
-/** Resolve the linked calendar's colors for painting without changing its stored link. */
+/**
+ * Each list with the look of the identity it is under, where that has one (`Config._identities`,
+ * which the card reads): its color and mark over the list's own and its link's. The link stays,
+ * and with it what the list takes from it beyond its look (rule L). Lists under no identity, or
+ * one without a look, are as they were, and so is the array where no list changes.
+ *
+ * @param lists - The lists, their links resolved
+ * @param looks - The lists under an identity, by entity id
+ * @returns The lists
+ */
+export function withIdentityLooks(
+  lists: Types.ResolvedTodoList[],
+  looks: Types.IdentityProjection['lists'] | undefined,
+): Types.ResolvedTodoList[] {
+  if (looks === undefined) return lists;
+  return lists.map((list) => {
+    const look = looks[list.entity]?.look;
+    return look === undefined ? list : { ...list, look };
+  });
+}
+
+/** Resolve a link's colors for painting without changing what it holds. */
+function paintedLink(
+  linked: Types.LinkedCalendar,
+  colorOf: (value: string | undefined) => string | undefined,
+): Types.LinkedCalendar {
+  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
+  const label_icon_color = colorOf(linked.label_icon_color);
+  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+    ? linked
+    : { ...linked, accent_color, label_icon_color };
+}
+
+/** Resolve the linked calendar's and the identity's colors for painting without changing them. */
 export function resolveLinkColors(
   list: Types.ResolvedTodoList,
   colorOf: (value: string | undefined) => string | undefined,
 ): Types.ResolvedTodoList {
-  const { linked } = list;
-  if (!linked) return list;
-  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
-  const label_icon_color = colorOf(linked.label_icon_color);
-  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+  const { linked, look } = list;
+  const painted = linked && paintedLink(linked, colorOf);
+  const lookPainted = look && paintedLink(look, colorOf);
+  return painted === linked && lookPainted === look
     ? list
-    : { ...list, linked: { ...linked, accent_color, label_icon_color } };
+    : {
+        ...list,
+        ...(painted && { linked: painted }),
+        ...(lookPainted && { look: lookPainted }),
+      };
 }
 
 /**
@@ -305,6 +345,19 @@ export function listLabel(config: Types.ResolvedTodoList):
       readonly from: string;
     }
   | undefined {
+  // Under an identity with a look, its mark alone: the list's own and its link's rest.
+  const look = config.look;
+  if (look !== undefined) {
+    if (look.label === undefined) return undefined;
+    return {
+      label: {
+        label: look.label,
+        label_type: look.label_type,
+        label_icon_color: look.label_icon_color,
+      },
+      from: look.entity,
+    };
+  }
   if (config.label !== undefined) {
     return {
       label: {

@@ -34,7 +34,7 @@ entities:
 | `name`                   | string            | Home Assistant's name    | The calendar's name on this card: in the calendar filter, the event popover, the "Couldn't load" line and the names grid view gives labels for screen readers. Never drawn on event rows. One per calendar, shared by every entry for it; see [Naming a Calendar in the Card](#naming-a-calendar-in-the-card)                                                                                                                                                                                  |
 | `show_in_legend`         | boolean           | `true`                   | Whether the [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) lists this calendar. `false` leaves it out, as a chip and in the menu, and its events always show. One per calendar, shared by every entry for it                                                                                                                                                                                                                                                 |
 | `hidden_by_default`      | boolean           | `false`                  | Whether the [calendar filter](/features/header-toolbar#starting-a-calendar-hidden) starts with this calendar hidden, on a device that has not chosen otherwise. Does nothing where the filter does not list it. One per calendar, shared by every entry for it                                                                                                                                                                                                                                 |
-| `group`                  | string            | `-`                      | The name this entry shares with others in the [calendar filter](/features/header-toolbar#named-groups): entries with the same name, in any case, share one row or chip, and their events show and hide together. Belongs to this entry                                                                                                                                                                                                                                                         |
+| `belongs_to`             | string            | `-`                      | The `id` of the person or shared space under `identities` this entry belongs to. Under one with a look, the entry draws in its color, mark and lane, and its own `accent_color`, `label`, `lane`, `show_in_legend` and `hidden_by_default` rest; see [People & Shared Spaces](#people-shared-spaces). An `id` no identity has is ignored. Belongs to this entry                                                                                                                                |
 | `lane`                   | string            | the calendar's own       | The lane this entry's events are drawn in while a layout draws [lanes](/features/lanes): entries with the same value share one, and an entry without one shares its calendar's. Belongs to this entry, so two entries of one calendar can take a lane each; see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars)                                                                                                                                               |
 | `label`                  | string or list    | `-`                      | Calendar label displayed before event titles. Supports text/emoji, MDI icons (`mdi:icon-name`), or images — any address, whether a file you saved (`/local/image.jpg`) or one Home Assistant serves (`/api/image/serve/…`). Accepts a person entity ID (`person.anna`) to show that person's picture, and `home-assistant` to follow this calendar's Home Assistant icon. A list draws several of these in order; see [Combining a Picture, an Icon & Text](#combining-a-picture-an-icon-text) |
 | `label_type`             | string            | derived from `label`     | Forces how `label` is read, every part of a list alike: `none`, `text`, `icon` or `image`. Only needed when the value alone would be read as the wrong kind                                                                                                                                                                                                                                                                                                                                    |
@@ -671,5 +671,83 @@ as the card's do.
 
 :::
 
+## 👥 People & Shared Spaces
+
+`identities` names the people and shared spaces on a card, and `belongs_to` puts a calendar or a
+to-do list under one. Everything under a person draws in their color and picture, in one lane and
+behind one chip, so Anna's personal and work calendars and her list read as hers at a glance.
+
+```yaml
+type: custom:calendar-card-pro
+lanes: true
+identities:
+  - id: anna
+    kind: person
+    name: Anna
+    person: person.anna
+    color: '#e91e63'
+  - id: household
+    kind: shared
+    name: Household
+    label: mdi:home
+    color: '#8d6e63'
+  - id: bins
+    kind: shared
+    name: Bins
+entities:
+  - entity: calendar.anna
+    belongs_to: anna
+  - entity: calendar.anna_work
+    belongs_to: anna
+  - entity: calendar.family
+    belongs_to: household
+  - entity: calendar.bins_paper
+    belongs_to: bins
+    accent_color: '#2196f3'
+  - entity: calendar.bins_rest
+    belongs_to: bins
+    accent_color: '#795548'
+  - calendar.holidays
+todo_lists:
+  - entity: todo.household
+    belongs_to: household
+```
+
+| Option              | Type   | Default  | Description                                                                                                                                             |
+| ------------------- | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identities`        | list   | -        | The people and shared spaces, each with an `id`, a `kind` and a look; every option is in the [reference](/reference/configuration#people-shared-spaces) |
+| `identities → kind` | string | `shared` | `person` or `shared`                                                                                                                                    |
+| `belongs_to`        | string | -        | On a calendar entry or a list: the `id` of the identity it belongs to                                                                                   |
+
+- **A person always has a look.** Their `color`, else a color fixed by their `id`; their `label`,
+  else the picture of their `person`. Their chip shows the same face, and their initial where
+  there is no picture, as their lane's header does.
+- **A shared space has a look when it sets `color` or `label`,** as Household does: its calendar
+  and its list share its color, its mark, one lane and one chip.
+- **A shared space with neither groups.** Bins is one chip in the calendar filter, without a face,
+  saying **From Paper and Rest**, while each bin calendar keeps its own color, label and lane.
+- **Under a look, a calendar's own `accent_color`, `label` and its modifiers and `lane` rest** until
+  it leaves the identity, and the identity's `show_in_legend` and `hidden_by_default` decide its
+  chip. Its `name`, title `color`, `text_scale`, `visibility`, `private` and every filter stay its
+  own.
+- **A list linked to a calendar comes along** when every entry of that calendar belongs to one
+  identity, and its link keeps its conditions and text size. A list with its own `belongs_to`
+  stays where that puts it.
+- **A calendar or list that belongs to no identity** reads exactly as it did before identities,
+  Holidays here among them. A card without `identities` is unchanged.
+
+::: details Two Entries of One Calendar, Unknown Ids & Full Size
+
+- Two entries of one calendar can belong to two identities, or one to an identity and one to none:
+  each has its own chip then, and the calendar's linked lists stay with its entries that belong to
+  none.
+- A `belongs_to` naming an `id` no identity has is ignored, so a typo never moves a calendar.
+- `identities` written under `overlay:` is ignored; Full Size reads the card's own.
+- Putting a calendar under an identity is a change of the configuration, so every device starts
+  the filter from the configuration again, as after any edit.
+
+:::
+
 **→ [Per-Entity Options in the configuration reference](/reference/configuration#per-entity-options)** — every option a calendar's entry takes.
 **→ [Core Settings in the configuration reference](/reference/configuration#core-settings)** — the full option table for everything on this page.
+**→ [People & Shared Spaces in the configuration reference](/reference/configuration#people-shared-spaces)** — every option of `identities`.
