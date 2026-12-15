@@ -40,5 +40,6 @@
   "undo": "Desegin",
   "showAll": "Erakutsi guztiak",
   "hideAll": "Ezkutatu guztiak",
+  "groupSources": "Egutegiak: {names}",
   "private": "Pribatua"
 }

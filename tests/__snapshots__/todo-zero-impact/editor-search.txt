@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 328 rows, ed7c7515e39cd558, difference 1
-shared · todo_lists: []: 328 rows, ed7c7515e39cd558, difference 1
-shared · todo_lists: null: 328 rows, ed7c7515e39cd558, difference 1
-shared · todo_lists: [calendar.family]: 328 rows, ed7c7515e39cd558, difference 1
-shared · todo_lists: [{ name }]: 328 rows, ed7c7515e39cd558, difference 1
-shared · todos: block: 328 rows, ed7c7515e39cd558, difference 1
-shared · toolbar.todos: 328 rows, ed7c7515e39cd558, difference 1
-shared · overlay.todo_lists: 328 rows, ed7c7515e39cd558, difference 1
-shared · overlay.todos: 328 rows, ed7c7515e39cd558, difference 1
-shared · overlay.toolbar.todos: 328 rows, ed7c7515e39cd558, difference 1
-shared · view: todos: 328 rows, ed7c7515e39cd558, difference 1
-shared · switcher names todos: 328 rows, 437a95a900a34bbf, difference 2
-shared · todos: policy and lock: 328 rows, ed7c7515e39cd558, difference 1
-list · no key: 330 rows, d4557764297abe01, difference 1
-list · todo_lists: []: 330 rows, d4557764297abe01, difference 1
-list · todo_lists: null: 330 rows, d4557764297abe01, difference 1
-list · todo_lists: [calendar.family]: 330 rows, d4557764297abe01, difference 1
-list · todo_lists: [{ name }]: 330 rows, d4557764297abe01, difference 1
-list · todos: block: 330 rows, d4557764297abe01, difference 1
-list · toolbar.todos: 330 rows, d4557764297abe01, difference 1
-list · overlay.todo_lists: 330 rows, d4557764297abe01, difference 1
-list · overlay.todos: 330 rows, d4557764297abe01, difference 1
-list · overlay.toolbar.todos: 330 rows, d4557764297abe01, difference 1
-list · view: todos: 330 rows, d4557764297abe01, difference 1
-list · switcher names todos: 330 rows, 224ae125bedf46f6, difference 2
-list · todos: policy and lock: 330 rows, d4557764297abe01, difference 1
-column · no key: 330 rows, 429b206174bc8570, difference 1
-column · todo_lists: []: 330 rows, 429b206174bc8570, difference 1
-column · todo_lists: null: 330 rows, 429b206174bc8570, difference 1
-column · todo_lists: [calendar.family]: 330 rows, 429b206174bc8570, difference 1
-column · todo_lists: [{ name }]: 330 rows, 429b206174bc8570, difference 1
-column · todos: block: 330 rows, 429b206174bc8570, difference 1
-column · toolbar.todos: 330 rows, 429b206174bc8570, difference 1
-column · overlay.todo_lists: 330 rows, 429b206174bc8570, difference 1
-column · overlay.todos: 330 rows, 429b206174bc8570, difference 1
-column · overlay.toolbar.todos: 330 rows, 429b206174bc8570, difference 1
-column · view: todos: 330 rows, 429b206174bc8570, difference 1
-column · switcher names todos: 330 rows, 4e2aa3fbadc29551, difference 2
-column · todos: policy and lock: 330 rows, 429b206174bc8570, difference 1
-grid · no key: 328 rows, 9cfff1f61a82c469, difference 1
-grid · todo_lists: []: 328 rows, 9cfff1f61a82c469, difference 1
-grid · todo_lists: null: 328 rows, 9cfff1f61a82c469, difference 1
-grid · todo_lists: [calendar.family]: 328 rows, 9cfff1f61a82c469, difference 1
-grid · todo_lists: [{ name }]: 328 rows, 9cfff1f61a82c469, difference 1
-grid · todos: block: 328 rows, 9cfff1f61a82c469, difference 1
-grid · toolbar.todos: 328 rows, 9cfff1f61a82c469, difference 1
-grid · overlay.todo_lists: 328 rows, 9cfff1f61a82c469, difference 1
-grid · overlay.todos: 328 rows, 9cfff1f61a82c469, difference 1
-grid · overlay.toolbar.todos: 328 rows, 9cfff1f61a82c469, difference 1
-grid · view: todos: 328 rows, 9cfff1f61a82c469, difference 1
-grid · switcher names todos: 328 rows, b8fac1ee694f3774, difference 2
-grid · todos: policy and lock: 328 rows, 9cfff1f61a82c469, difference 1
-month · no key: 322 rows, aa2d1e94f72bad20, difference 1
-month · todo_lists: []: 322 rows, aa2d1e94f72bad20, difference 1
-month · todo_lists: null: 322 rows, aa2d1e94f72bad20, difference 1
-month · todo_lists: [calendar.family]: 322 rows, aa2d1e94f72bad20, difference 1
-month · todo_lists: [{ name }]: 322 rows, aa2d1e94f72bad20, difference 1
-month · todos: block: 322 rows, aa2d1e94f72bad20, difference 1
-month · toolbar.todos: 322 rows, aa2d1e94f72bad20, difference 1
-month · overlay.todo_lists: 322 rows, aa2d1e94f72bad20, difference 1
-month · overlay.todos: 322 rows, aa2d1e94f72bad20, difference 1
-month · overlay.toolbar.todos: 322 rows, aa2d1e94f72bad20, difference 1
-month · view: todos: 322 rows, aa2d1e94f72bad20, difference 1
-month · switcher names todos: 322 rows, cbc2ac4a1c455e2d, difference 2
-month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
+shared · no key: 328 rows, 408755a84320c353, difference 1
+shared · todo_lists: []: 328 rows, 408755a84320c353, difference 1
+shared · todo_lists: null: 328 rows, 408755a84320c353, difference 1
+shared · todo_lists: [calendar.family]: 328 rows, 408755a84320c353, difference 1
+shared · todo_lists: [{ name }]: 328 rows, 408755a84320c353, difference 1
+shared · todos: block: 328 rows, 408755a84320c353, difference 1
+shared · toolbar.todos: 328 rows, 408755a84320c353, difference 1
+shared · overlay.todo_lists: 328 rows, 408755a84320c353, difference 1
+shared · overlay.todos: 328 rows, 408755a84320c353, difference 1
+shared · overlay.toolbar.todos: 328 rows, 408755a84320c353, difference 1
+shared · view: todos: 328 rows, 408755a84320c353, difference 1
+shared · switcher names todos: 328 rows, 366bc09febf6a891, difference 2
+shared · todos: policy and lock: 328 rows, 408755a84320c353, difference 1
+list · no key: 330 rows, 8f9382b5bab6926b, difference 1
+list · todo_lists: []: 330 rows, 8f9382b5bab6926b, difference 1
+list · todo_lists: null: 330 rows, 8f9382b5bab6926b, difference 1
+list · todo_lists: [calendar.family]: 330 rows, 8f9382b5bab6926b, difference 1
+list · todo_lists: [{ name }]: 330 rows, 8f9382b5bab6926b, difference 1
+list · todos: block: 330 rows, 8f9382b5bab6926b, difference 1
+list · toolbar.todos: 330 rows, 8f9382b5bab6926b, difference 1
+list · overlay.todo_lists: 330 rows, 8f9382b5bab6926b, difference 1
+list · overlay.todos: 330 rows, 8f9382b5bab6926b, difference 1
+list · overlay.toolbar.todos: 330 rows, 8f9382b5bab6926b, difference 1
+list · view: todos: 330 rows, 8f9382b5bab6926b, difference 1
+list · switcher names todos: 330 rows, 20095688abaedd1f, difference 2
+list · todos: policy and lock: 330 rows, 8f9382b5bab6926b, difference 1
+column · no key: 330 rows, abb4c88f1bb4a72d, difference 1
+column · todo_lists: []: 330 rows, abb4c88f1bb4a72d, difference 1
+column · todo_lists: null: 330 rows, abb4c88f1bb4a72d, difference 1
+column · todo_lists: [calendar.family]: 330 rows, abb4c88f1bb4a72d, difference 1
+column · todo_lists: [{ name }]: 330 rows, abb4c88f1bb4a72d, difference 1
+column · todos: block: 330 rows, abb4c88f1bb4a72d, difference 1
+column · toolbar.todos: 330 rows, abb4c88f1bb4a72d, difference 1
+column · overlay.todo_lists: 330 rows, abb4c88f1bb4a72d, difference 1
+column · overlay.todos: 330 rows, abb4c88f1bb4a72d, difference 1
+column · overlay.toolbar.todos: 330 rows, abb4c88f1bb4a72d, difference 1
+column · view: todos: 330 rows, abb4c88f1bb4a72d, difference 1
+column · switcher names todos: 330 rows, 9431183713e72e6d, difference 2
+column · todos: policy and lock: 330 rows, abb4c88f1bb4a72d, difference 1
+grid · no key: 328 rows, 0cdfc10029afd28b, difference 1
+grid · todo_lists: []: 328 rows, 0cdfc10029afd28b, difference 1
+grid · todo_lists: null: 328 rows, 0cdfc10029afd28b, difference 1
+grid · todo_lists: [calendar.family]: 328 rows, 0cdfc10029afd28b, difference 1
+grid · todo_lists: [{ name }]: 328 rows, 0cdfc10029afd28b, difference 1
+grid · todos: block: 328 rows, 0cdfc10029afd28b, difference 1
+grid · toolbar.todos: 328 rows, 0cdfc10029afd28b, difference 1
+grid · overlay.todo_lists: 328 rows, 0cdfc10029afd28b, difference 1
+grid · overlay.todos: 328 rows, 0cdfc10029afd28b, difference 1
+grid · overlay.toolbar.todos: 328 rows, 0cdfc10029afd28b, difference 1
+grid · view: todos: 328 rows, 0cdfc10029afd28b, difference 1
+grid · switcher names todos: 328 rows, fa79a60165fad724, difference 2
+grid · todos: policy and lock: 328 rows, 0cdfc10029afd28b, difference 1
+month · no key: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · todo_lists: []: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · todo_lists: null: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · todo_lists: [calendar.family]: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · todo_lists: [{ name }]: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · todos: block: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · toolbar.todos: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · overlay.todo_lists: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · overlay.todos: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · overlay.toolbar.todos: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · view: todos: 322 rows, 5210ad9c3bcab2f2, difference 1
+month · switcher names todos: 322 rows, cd1a8e6a1d57fa1f, difference 2
+month · todos: policy and lock: 322 rows, 5210ad9c3bcab2f2, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"3e06a814416b"}
 {"target":{"kind":"overview","block":"starting_layout"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Overview"],"value":"List","text":"e74e030c5c1c"}
@@ -115,7 +115,7 @@ month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
 {"target":{"kind":"field","id":"content:first_day_of_week","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Day Of Week","yamlPath":"first_day_of_week","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"35863ecf57de"}
 {"target":{"kind":"field","id":"content:time_format","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Time Format","yamlPath":"time_24h","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"63aaabcc9015"}
 {"target":{"kind":"field","id":"content:secondary_calendar_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Second Calendar","yamlPath":"secondary_calendar","crumbs":["Events, Weather & Language","Format & Language"],"value":"None","text":"cf6cee565905"}
-{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"f350da347120"}
+{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"cc87743f68c1"}
 {"target":{"kind":"page","page":"day_header"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Days","yamlPath":"","crumbs":["Settings"],"text":"9a7564f0d923"}
 {"target":{"kind":"field","id":"day_header:date_vertical_alignment","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Vertical Alignment","yamlPath":"list.date_vertical_alignment","crumbs":["Days","Date"],"value":"Middle","tag":"Only in List","text":"b35ab377435f"}
 {"target":{"kind":"field","id":"day_header:weekday_font_size","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Weekday Font Size","yamlPath":"weekday_font_size","crumbs":["Days","Date"],"value":"14px","text":"7134967c612c"}
@@ -444,7 +444,7 @@ month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
 {"target":{"kind":"field","id":"content:first_day_of_week","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Day Of Week","yamlPath":"first_day_of_week","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"35863ecf57de"}
 {"target":{"kind":"field","id":"content:time_format","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Time Format","yamlPath":"time_24h","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"63aaabcc9015"}
 {"target":{"kind":"field","id":"content:secondary_calendar_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Second Calendar","yamlPath":"secondary_calendar","crumbs":["Events, Weather & Language","Format & Language"],"value":"None","text":"cf6cee565905"}
-{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"f350da347120"}
+{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"cc87743f68c1"}
 {"target":{"kind":"page","page":"day_header"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Days","yamlPath":"","crumbs":["Settings"],"text":"9a7564f0d923"}
 {"target":{"kind":"field","id":"day_header:date_vertical_alignment","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Vertical Alignment","yamlPath":"list.date_vertical_alignment","crumbs":["Days","Date"],"value":"Middle","text":"b35ab377435f"}
 {"target":{"kind":"field","id":"day_header:weekday_font_size","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Weekday Font Size","yamlPath":"list.weekday_font_size","crumbs":["Days","Date"],"value":"14px","text":"63d4f3406539"}
@@ -775,7 +775,7 @@ month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
 {"target":{"kind":"field","id":"content:first_day_of_week","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Day Of Week","yamlPath":"first_day_of_week","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"35863ecf57de"}
 {"target":{"kind":"field","id":"content:time_format","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Time Format","yamlPath":"time_24h","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"63aaabcc9015"}
 {"target":{"kind":"field","id":"content:secondary_calendar_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Second Calendar","yamlPath":"secondary_calendar","crumbs":["Events, Weather & Language","Format & Language"],"value":"None","text":"cf6cee565905"}
-{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"f350da347120"}
+{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"cc87743f68c1"}
 {"target":{"kind":"page","page":"day_header"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Days","yamlPath":"","crumbs":["Settings"],"text":"9a7564f0d923"}
 {"target":{"kind":"field","id":"day_header:date_vertical_alignment","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Vertical Alignment","yamlPath":"list.date_vertical_alignment","crumbs":["Days","Date"],"value":"Middle","tag":"Only in List","text":"d67a843fc6df"}
 {"target":{"kind":"field","id":"day_header:weekday_font_size","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Weekday Font Size","yamlPath":"column.weekday_font_size","crumbs":["Days","Date"],"value":"14px","text":"115fac29a776"}
@@ -1106,7 +1106,7 @@ month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
 {"target":{"kind":"field","id":"content:first_day_of_week","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Day Of Week","yamlPath":"first_day_of_week","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"35863ecf57de"}
 {"target":{"kind":"field","id":"content:time_format","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Time Format","yamlPath":"time_24h","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"63aaabcc9015"}
 {"target":{"kind":"field","id":"content:secondary_calendar_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Second Calendar","yamlPath":"secondary_calendar","crumbs":["Events, Weather & Language","Format & Language"],"value":"None","text":"cf6cee565905"}
-{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"f350da347120"}
+{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"cc87743f68c1"}
 {"target":{"kind":"page","page":"day_header"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Days","yamlPath":"","crumbs":["Settings"],"text":"9a7564f0d923"}
 {"target":{"kind":"field","id":"day_header:date_vertical_alignment","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Vertical Alignment","yamlPath":"list.date_vertical_alignment","crumbs":["Days","Date"],"value":"Middle","tag":"Only in List","text":"d67a843fc6df"}
 {"target":{"kind":"field","id":"day_header:weekday_font_size","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Weekday Font Size","yamlPath":"time_grid.weekday_font_size","crumbs":["Days","Date"],"value":"14px","text":"6dd59230dab1"}
@@ -1435,7 +1435,7 @@ month · todos: policy and lock: 322 rows, aa2d1e94f72bad20, difference 1
 {"target":{"kind":"field","id":"content:first_day_of_week","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"First Day Of Week","yamlPath":"first_day_of_week","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"35863ecf57de"}
 {"target":{"kind":"field","id":"content:time_format","page":"events_weather_language"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Time Format","yamlPath":"time_24h","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"63aaabcc9015"}
 {"target":{"kind":"field","id":"content:secondary_calendar_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Second Calendar","yamlPath":"secondary_calendar","crumbs":["Events, Weather & Language","Format & Language"],"value":"None","text":"cf6cee565905"}
-{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"f350da347120"}
+{"target":{"kind":"field","id":"content:language_mode","page":"events_weather_language"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Language","yamlPath":"language","crumbs":["Events, Weather & Language","Format & Language"],"value":"Follow Home Assistant","text":"cc87743f68c1"}
 {"target":{"kind":"page","page":"day_header"},"tier":0,"essential":true,"status":{"kind":"info"},"label":"Days","yamlPath":"","crumbs":["Settings"],"text":"9a7564f0d923"}
 {"target":{"kind":"field","id":"day_header:date_vertical_alignment","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"other-layout","views":["list"]},"label":"Vertical Alignment","yamlPath":"list.date_vertical_alignment","crumbs":["Days","Date"],"value":"Middle","tag":"Only in List","text":"d67a843fc6df"}
 {"target":{"kind":"field","id":"day_header:weekday_font_size","page":"day_header"},"tier":0,"essential":false,"status":{"kind":"add"},"label":"Weekday Font Size","yamlPath":"month.weekday_font_size","crumbs":["Days","Date"],"value":"16px","text":"ae845ef2f5e5"}
