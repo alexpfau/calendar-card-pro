@@ -61,11 +61,10 @@ describe('the filter switch', () => {
     // After the accent color, which leads the page, and before Hidden by Default and the lane,
     // the last things said about the calendar rather than about how its events look.
     const at = names.indexOf('name');
-    expect(names.slice(at, at + 5)).toEqual([
+    expect(names.slice(at, at + 4)).toEqual([
       'name',
       'show_in_legend',
       'hidden_by_default',
-      'group',
       'lane',
     ]);
     expect(schema.find((node) => node.name === 'show_in_legend')).toEqual({
@@ -80,11 +79,11 @@ describe('the filter switch', () => {
         entitySchemaFor(entitySchema(), 'text', 'custom', 'custom', true, 'custom', hasLegend),
       );
 
-    const filterOnly = new Set(['show_in_legend', 'hidden_by_default', 'group']);
+    const filterOnly = new Set(['show_in_legend', 'hidden_by_default']);
     expect(offered(true)).toContain('show_in_legend');
     expect(offered(false)).not.toContain('show_in_legend');
-    // The control: nothing else on the panel comes or goes with it but Hidden by Default and
-    // Group, which need the filter too.
+    // The control: nothing else on the panel comes or goes with it but Hidden by Default, which
+    // needs the filter too.
     expect(offered(true).filter((name) => !filterOnly.has(name))).toEqual(offered(false));
   });
 
@@ -344,6 +343,17 @@ describe('the filter switch in the rendered editor', () => {
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
   }, 30_000);
+
+  it('does not expose the beta group key but keeps it when saving a calendar edit', async () => {
+    const anna = { entity: ANNA, group: 'Family' };
+    const editor = await render([anna, BEN], { show: true, legend: 'chips' });
+    const fields = formsOf(editor.element, entry(0)).flatMap((form) => fieldNames(form.schema));
+    expect(fields).not.toContain('group');
+
+    await changeField(editor.element, 'calendar:show_in_legend', false, entry(0));
+    expect(editor.emitted).toHaveLength(1);
+    expect(editor.emitted[0].entities).toEqual([{ ...anna, show_in_legend: false }, BEN]);
+  });
 
   it("heads a calendar's row with its name", async () => {
     // The name heads the row in place of Home Assistant's; the row names the events the entry
