@@ -360,6 +360,19 @@ export interface Config {
   /** Card-wide to-do options; does nothing on a card without a to-do list. */
   todos?: TodosConfig | null;
 
+  /**
+   * The people and shared spaces the card's calendars and lists belong to (`belongs_to`), each with
+   * a name, a look and one chip in the calendar filter (`config/identities.ts`). As written; the
+   * card reads them normalized, from `_identities`.
+   */
+  identities?: IdentityConfig[] | null;
+  /**
+   * The identities as the card reads them, and what each calendar and list was before taking an
+   * identity's look: stamped by `applyIdentities` in `config/config.ts` on a card that has one,
+   * and read by `todos.js` as well. Absent on every other card.
+   */
+  readonly _identities?: IdentityProjection;
+
   // Cache and refresh settings
   refresh_interval: number;
   refresh_on_navigate: boolean;
@@ -1086,13 +1099,25 @@ export interface EntityConfig {
    */
   lane?: string;
   /**
-   * The named group this entry belongs to in the calendar filter: entries with the same group
-   * (trimmed, normalized, case-insensitive) share one row there, whichever calendars they name,
-   * and the row is spelled as the first of them spells it. Unset, the entry is filtered with its
-   * calendar. Like `lane`, it belongs to this entry, not to the calendar, so a calendar listed
-   * twice can have one entry in a group and one outside it. See `config/groups.ts`.
+   * The identity this entry belongs to: the `id` of a person or shared space under `identities`.
+   * Under one with a look of its own (a person, or a shared space with a `color` or `label`), the
+   * entry draws in its color, mark and lane and is shown and hidden with its chip, and its own
+   * `accent_color`, `label` and its modifiers, `lane`, `show_in_legend` and `hidden_by_default`
+   * rest until it leaves. Under one without, it keeps its own look and lane and shares the
+   * identity's chip. An id no identity has is read as none (`config/identities.ts`). Like `lane`,
+   * it belongs to this entry, not to the calendar.
    */
-  group?: string;
+  belongs_to?: string;
+  /**
+   * The identity the entry is under, where `belongs_to` names one: stamped by `applyIdentities`
+   * in `config/config.ts`, never written. Undefined everywhere else.
+   */
+  _ownerId?: string;
+  /**
+   * The entity whose Home Assistant color and icon a `home-assistant` color or label reads, where
+   * the entry draws an identity's look: that identity's first source. Stamped with `_ownerId`.
+   */
+  _lookFrom?: string;
   /**
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
@@ -1431,6 +1456,72 @@ export interface ToolbarConfig {
   todos?: boolean;
 }
 
+/** One `identities` entry as written. */
+export interface IdentityConfig {
+  id?: unknown;
+  kind?: unknown;
+  name?: unknown;
+  person?: unknown;
+  color?: unknown;
+  label?: unknown;
+  label_type?: unknown;
+  label_icon_color?: unknown;
+  label_image_size?: unknown;
+  show_in_legend?: unknown;
+  hidden_by_default?: unknown;
+}
+
+/** What an identity is: someone who can be given a to-do, or a space the household shares. */
+export type IdentityKind = 'person' | 'shared';
+
+/** One identity, normalized (`config/identities.ts` › `normalizeIdentities`). */
+export interface Identity {
+  /** `[a-z][a-z0-9_]*`, as `belongs_to` names it. */
+  readonly id: string;
+  /** Read as `shared` where it is not written, so no list becomes someone's by accident. */
+  readonly kind: IdentityKind;
+  /**
+   * Its name as written; unset, it goes by its Home Assistant person's name, else its id
+   * (`config/identities.ts` › `identityName`).
+   */
+  readonly name?: string;
+  /** A `person.*` id, whose name and picture it takes. */
+  readonly person?: string;
+  readonly color?: string;
+  readonly label?: string | string[];
+  readonly label_type?: LabelType;
+  readonly label_icon_color?: string;
+  readonly label_image_size?: string;
+  readonly show_in_legend?: boolean;
+  readonly hidden_by_default?: boolean;
+}
+
+/** What one to-do list takes from the identity it is under. */
+export interface IdentityListLook {
+  /** The identity's id. */
+  readonly owner: string;
+  /**
+   * The identity's look, where it has one, shaped as a link's so the lists draw it as they draw
+   * a linked calendar's: `entity` is the identity's first source, which `home-assistant` reads.
+   */
+  readonly look?: LinkedCalendar;
+}
+
+/** The identities as the card reads them (`Config._identities`). */
+export interface IdentityProjection {
+  /** Every identity, normalized, in the order written. */
+  readonly identities: ReadonlyArray<Identity>;
+  /** The calendar entries as they were before taking an identity's look (rule P). */
+  readonly entities: ReadonlyArray<EntityConfig>;
+  /** Each list under an identity, by entity id. */
+  readonly lists: Readonly<Record<string, IdentityListLook>>;
+  /**
+   * Each identity's first source, by id: the calendar or list whose Home Assistant color and icon
+   * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
+   */
+  readonly firstSource: Readonly<Record<string, string>>;
+}
+
 /** One `todo_lists` entry as written: the object form beside the bare entity id. */
 export interface TodoListEntry {
   entity?: unknown;
@@ -1444,6 +1535,7 @@ export interface TodoListEntry {
   label_icon_color?: unknown;
   link_calendar?: unknown;
   visibility?: unknown;
+  belongs_to?: unknown;
 }
 
 /**
@@ -1464,6 +1556,11 @@ export interface LinkedCalendar {
   readonly accent_color?: string;
   /** The opener's registry-color fallback while its accent template is unset. */
   readonly fallbackAccent?: 'home-assistant';
+  /**
+   * The entity whose Home Assistant color and icon `home-assistant` reads here, where it is not
+   * `entity`: the first source of the identity whose look the calendar's first entry draws.
+   */
+  readonly lookFrom?: string;
   /**
    * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
    * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
@@ -1518,12 +1615,23 @@ export interface TodoListConfig {
    * (backlog item 671).
    */
   visibility?: VisibilityCondition[];
+  /**
+   * The identity the list belongs to, as written; the card reads what it means
+   * (`Config._identities`). Under a person it is theirs alone; under a shared space it takes
+   * assignees.
+   */
+  belongs_to?: string;
 }
 
 /** A to-do list as the card that holds it reads it: with what its `link_calendar` resolved to. */
 export interface ResolvedTodoList extends TodoListConfig {
   /** Absent where the list links no calendar the card shows. */
   readonly linked?: LinkedCalendar;
+  /**
+   * The look of the identity the list is under, where it has one: its color and mark, over the
+   * list's own and its link's (`todos/config.ts` › `withIdentityLooks`).
+   */
+  readonly look?: LinkedCalendar;
 }
 
 /** How the sidebar starts where it fits. */
@@ -2053,16 +2161,10 @@ export interface Hass {
       area_id?: string | null;
       labels?: string[];
       /**
-       * The integration it belongs to. Read by a card with to-do lists, whose completions confirm
-       * by the item vanishing on integrations that drop completed items (`todos.js`), and by the
-       * editor, which tells Google's Birthdays calendar with it.
+       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
+       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
        */
       platform?: string;
-      /**
-       * The registry's translation key: what a platform's entity is, apart from its name. The
-       * editor reads it, with `platform`, to tell Google's Birthdays calendar.
-       */
-      translation_key?: string;
     }
   >;
   devices?: Record<
@@ -2406,8 +2508,9 @@ export interface Translations {
   showAll: string;
   hideAll: string;
   /**
-   * The second line of a group's row in that menu, naming the calendars it holds, with `{names}`
-   * where the list goes ("From Anna, Ben and Mia").
+   * The second line of a shared space's row in that menu when it has no look of its own, naming
+   * the calendars and lists it holds, with `{names}` where the list goes ("From Anna, Ben and
+   * Mia").
    */
   groupSources: string;
   /**

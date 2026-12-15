@@ -1,0 +1,44 @@
+{
+  "chips": [
+    {
+      "id": "calendar.ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "todo.shopping",
+      "name": "Shopping",
+      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.ben",
+    "todo.shopping"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "lane": "calendar.ben",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.shopping",
+      "name": "Shopping",
+      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+      "label": null
+    }
+  ]
+}

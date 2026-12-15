@@ -1,0 +1,34 @@
+{
+  "chips": [
+    {
+      "id": "calendar.leo",
+      "name": "Leo",
+      "color": "#009ac7",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.leo"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.leo",
+      "accent": "#009ac7",
+      "marks": [
+        [
+          "/api/image/person.leo.png",
+          null,
+          "#ffffff"
+        ]
+      ],
+      "lane": "calendar.leo",
+      "size": "28px",
+      "scale": null
+    }
+  ],
+  "lists": []
+}

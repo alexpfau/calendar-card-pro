@@ -12,6 +12,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
 import * as Leaves from './leaves';
+import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { TodoChrome } from '../todos/kit';
@@ -62,6 +63,23 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
+ * The name of an identity's lane: the identity's (`config/identities.ts`).
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @param hass - Home Assistant, for a person's name
+ * @returns The name, or undefined for a lane that is no identity's
+ */
+function identityLaneName(
+  key: string,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+): string | undefined {
+  const identity = Identities.identityOfKey(key, config);
+  return identity && Identities.identityName(identity, hass);
+}
+
+/**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
  * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
@@ -92,7 +110,7 @@ export function laneHeads(
       return {
         key: lane.key,
         entityIds: lane.entityIds,
-        name: lane.key,
+        name: identityLaneName(lane.key, config, hass) ?? lane.key,
         labels,
         accent: drawn[0]?.color ?? LIST_LANE_ACCENT,
       };
@@ -110,7 +128,9 @@ export function laneHeads(
     return {
       key: lane.key,
       entityIds: lane.entityIds,
-      name: named ? lane.key : calendarName(first.entity, config, hass),
+      name:
+        identityLaneName(lane.key, config, hass) ??
+        (named ? lane.key : calendarName(first.entity, config, hass)),
       labels,
       accent: EventUtils.getEntityAccentColorWithOpacity(
         first.entity,

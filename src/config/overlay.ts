@@ -219,6 +219,9 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
   }
 
   const own = Helpers.isConfigBlock(raw.overlay) ? withoutOptions(raw.overlay, SIZE_OPTIONS) : {};
+  // The card's people and shared spaces are the card's: an `overlay:` block's own entries take
+  // theirs, and the block cannot write a list of its own over them.
+  delete own.identities;
   const merged = Config.mergeConfig(
     Config.mergeConfig(Config.mergeConfig(OVERLAY_ASSUMES, base), OVERLAY_DEFAULTS),
     own,
