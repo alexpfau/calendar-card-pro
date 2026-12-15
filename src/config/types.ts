@@ -479,6 +479,17 @@ export type DaysOfWeekFilter = 'weekdays' | 'weekends';
 export type FilterField = 'title' | 'location' | 'description';
 
 /**
+ * How `blocklist` and `allowlist` match the field `filter_field` names: anywhere in it, as whole
+ * words, or as whole words at its start (`utils/word-match.ts` holds the rule).
+ *
+ * Out of band for `filter_field`'s reason: a word boundary written into the pattern itself would
+ * take a token the RegExp grammar already gives a meaning to. `anywhere` stands for the absent
+ * state and stores nothing, as `title` does there, so every card that sets nothing matches as it
+ * always has.
+ */
+export type FilterMatch = 'anywhere' | 'whole_words' | 'start';
+
+/**
  * Which field `replace_pattern` and `replace_with` rewrite.
  *
  * The same three fields {@link FilterField} names, and deliberately the same spelling —
@@ -1189,6 +1200,12 @@ export interface EntityConfig {
    * both.
    */
   filter_field?: FilterField;
+  /**
+   * How `blocklist` and `allowlist` match. Unset means anywhere, even inside a word.
+   *
+   * One mode for both lists, as `filter_field` is one field for both.
+   */
+  filter_match?: FilterMatch;
   /**
    * Which field {@link EntityConfig.replace_pattern} and {@link EntityConfig.replace_with}
    * rewrite. Unset means `title`.

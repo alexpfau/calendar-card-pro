@@ -68,6 +68,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
   },
   'entity.blocklist.aliases': { field: 'blocklist', scope: 'calendar', queries: ['exclude'] },
   'entity.allowlist.aliases': { field: 'allowlist', scope: 'calendar', queries: ['include only'] },
+  'entity.filter_match.aliases': {
+    field: 'filter_match',
+    scope: 'calendar',
+    queries: ['whole word', 'starts with'],
+  },
   'entity.year_pattern.aliases': {
     field: 'year_pattern',
     scope: 'calendar',

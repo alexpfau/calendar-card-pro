@@ -163,10 +163,15 @@ function beforeAndAfter(
 }
 
 const TYPE: SplitHow = { kind: 'type' };
-const words = (terms: string[], field: Types.FilterField = 'title'): SplitHow => ({
+const words = (
+  terms: string[],
+  field: Types.FilterField = 'title',
+  match: Types.FilterMatch = 'anywhere',
+): SplitHow => ({
   kind: 'words',
   terms,
   field,
+  match,
 });
 
 /** Every split Split allows, with the entry it starts from. */
@@ -187,6 +192,13 @@ const SPLITS: ReadonlyArray<
   ['by a title word, any case', { entity: CALENDAR }, words(['school'])],
   ['by metacharacters', { entity: CALENDAR }, words(['Piano (2.5h)', 'C++'])],
   ['by a location word', { entity: CALENDAR }, words(['field'], 'location')],
+  ['by whole words', { entity: CALENDAR }, words(['school', 'C++'], 'title', 'whole_words')],
+  ['by whole words at the start', { entity: CALENDAR }, words(['school'], 'title', 'start')],
+  [
+    'by whole words over its own blocklist matched at the start',
+    { entity: CALENDAR, blocklist: 'Soccer', filter_match: 'start' },
+    words(['school'], 'title', 'start'),
+  ],
   ['by a description word', { entity: CALENDAR }, words(['SCHOOL'], 'description')],
   [
     'by words over a blocklist of one space',

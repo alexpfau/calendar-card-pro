@@ -1027,6 +1027,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.field.location': 'location',
   'split.field.description': 'description',
   'split.locked': 'Locked to {field}, where this entry’s Hide Events Containing looks.',
+  'split.locked_match': 'Locked to {match}, as this entry’s Hide Events Containing matches.',
   'split.refused.all_day':
     'Can’t split {name} into all-day and timed events: it already shows only all-day events. ' +
     'Duplicate it to add an entry for events with a time.',
@@ -1083,9 +1084,12 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'split.rule.words.title': 'Event title contains {words}',
   'split.rule.words.location': 'Location contains {words}',
   'split.rule.words.description': 'Description contains {words}',
+  'split.rule.whole_words': '{rule}, as whole words',
+  'split.rule.start': '{rule}, as whole words at the start',
   'split.rule.other': 'Every other event',
   'split.writes.allowlist': 'Writes Only Show Events Containing: {words}, matching the {field}',
   'split.writes.blocklist': 'Writes Hide Events Containing: {words}, matching the {field}',
+  'split.writes.match': '{writes}, Match Words: {match}',
   'split.apply': 'Split',
   'split.done': 'Split {name} into 2 entries. This page now edits the first.',
   'split.done_button': 'Done',
@@ -1345,6 +1349,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.filter_field.option.description.label': 'Description',
   'entity.filter_field.helper':
     'One at a time: list the same calendar twice to filter on a second.',
+  'entity.filter_match': 'Match Words',
+  'entity.filter_match.aliases': 'whole word, word boundary, starts with, prefix, exact word',
+  'entity.filter_match.option.anywhere.label': 'Anywhere, even inside a word',
+  'entity.filter_match.option.whole_words.label': 'As whole words',
+  'entity.filter_match.option.start.label': 'As whole words at the start',
+  'entity.filter_match.helper':
+    'As whole words, T matches “T: Dentist” and “Lunch with T” but not “Tennis”. At the start, only “T: Dentist”.',
   'entity.starts_after': 'Starts At or After',
   'entity.starts_after.helper':
     'All-day events always show, and an event over several days follows its start.',

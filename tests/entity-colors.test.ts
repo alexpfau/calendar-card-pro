@@ -861,6 +861,7 @@ describe('entity colors: every per-calendar dropdown round-trips', () => {
       'days_of_week',
       'event_type',
       'filter_field',
+      'filter_match',
       'label_icon_source',
       'label_image_source',
       'label_type',

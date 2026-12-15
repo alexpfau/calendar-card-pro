@@ -1,69 +1,69 @@
 # editor: search index
-shared · no key: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · todo_lists: []: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · todo_lists: null: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · todo_lists: [calendar.family]: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · todo_lists: [{ name }]: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · todos: block: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · toolbar.todos: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · overlay.todo_lists: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · overlay.todos: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · overlay.toolbar.todos: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · view: todos: 324 rows, 47c89f6c7fd2ca64, difference 1
-shared · switcher names todos: 324 rows, 8a49aaa8523fdd85, difference 2
-shared · todos: policy and lock: 324 rows, 47c89f6c7fd2ca64, difference 1
-list · no key: 326 rows, 2e3b9013afbdb48b, difference 1
-list · todo_lists: []: 326 rows, 2e3b9013afbdb48b, difference 1
-list · todo_lists: null: 326 rows, 2e3b9013afbdb48b, difference 1
-list · todo_lists: [calendar.family]: 326 rows, 2e3b9013afbdb48b, difference 1
-list · todo_lists: [{ name }]: 326 rows, 2e3b9013afbdb48b, difference 1
-list · todos: block: 326 rows, 2e3b9013afbdb48b, difference 1
-list · toolbar.todos: 326 rows, 2e3b9013afbdb48b, difference 1
-list · overlay.todo_lists: 326 rows, 2e3b9013afbdb48b, difference 1
-list · overlay.todos: 326 rows, 2e3b9013afbdb48b, difference 1
-list · overlay.toolbar.todos: 326 rows, 2e3b9013afbdb48b, difference 1
-list · view: todos: 326 rows, 2e3b9013afbdb48b, difference 1
-list · switcher names todos: 326 rows, 799b2e7bc66f35b4, difference 2
-list · todos: policy and lock: 326 rows, 2e3b9013afbdb48b, difference 1
-column · no key: 326 rows, 7c3b88beb38c5485, difference 1
-column · todo_lists: []: 326 rows, 7c3b88beb38c5485, difference 1
-column · todo_lists: null: 326 rows, 7c3b88beb38c5485, difference 1
-column · todo_lists: [calendar.family]: 326 rows, 7c3b88beb38c5485, difference 1
-column · todo_lists: [{ name }]: 326 rows, 7c3b88beb38c5485, difference 1
-column · todos: block: 326 rows, 7c3b88beb38c5485, difference 1
-column · toolbar.todos: 326 rows, 7c3b88beb38c5485, difference 1
-column · overlay.todo_lists: 326 rows, 7c3b88beb38c5485, difference 1
-column · overlay.todos: 326 rows, 7c3b88beb38c5485, difference 1
-column · overlay.toolbar.todos: 326 rows, 7c3b88beb38c5485, difference 1
-column · view: todos: 326 rows, 7c3b88beb38c5485, difference 1
-column · switcher names todos: 326 rows, 903c7ee76e55960e, difference 2
-column · todos: policy and lock: 326 rows, 7c3b88beb38c5485, difference 1
-grid · no key: 324 rows, f0d45a90dcd480ae, difference 1
-grid · todo_lists: []: 324 rows, f0d45a90dcd480ae, difference 1
-grid · todo_lists: null: 324 rows, f0d45a90dcd480ae, difference 1
-grid · todo_lists: [calendar.family]: 324 rows, f0d45a90dcd480ae, difference 1
-grid · todo_lists: [{ name }]: 324 rows, f0d45a90dcd480ae, difference 1
-grid · todos: block: 324 rows, f0d45a90dcd480ae, difference 1
-grid · toolbar.todos: 324 rows, f0d45a90dcd480ae, difference 1
-grid · overlay.todo_lists: 324 rows, f0d45a90dcd480ae, difference 1
-grid · overlay.todos: 324 rows, f0d45a90dcd480ae, difference 1
-grid · overlay.toolbar.todos: 324 rows, f0d45a90dcd480ae, difference 1
-grid · view: todos: 324 rows, f0d45a90dcd480ae, difference 1
-grid · switcher names todos: 324 rows, 19b31189f192e265, difference 2
-grid · todos: policy and lock: 324 rows, f0d45a90dcd480ae, difference 1
-month · no key: 318 rows, 6c44f67a9621e377, difference 1
-month · todo_lists: []: 318 rows, 6c44f67a9621e377, difference 1
-month · todo_lists: null: 318 rows, 6c44f67a9621e377, difference 1
-month · todo_lists: [calendar.family]: 318 rows, 6c44f67a9621e377, difference 1
-month · todo_lists: [{ name }]: 318 rows, 6c44f67a9621e377, difference 1
-month · todos: block: 318 rows, 6c44f67a9621e377, difference 1
-month · toolbar.todos: 318 rows, 6c44f67a9621e377, difference 1
-month · overlay.todo_lists: 318 rows, 6c44f67a9621e377, difference 1
-month · overlay.todos: 318 rows, 6c44f67a9621e377, difference 1
-month · overlay.toolbar.todos: 318 rows, 6c44f67a9621e377, difference 1
-month · view: todos: 318 rows, 6c44f67a9621e377, difference 1
-month · switcher names todos: 318 rows, 2740b1bc86778a6e, difference 2
-month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
+shared · no key: 326 rows, 4ed785e738baa33d, difference 1
+shared · todo_lists: []: 326 rows, 4ed785e738baa33d, difference 1
+shared · todo_lists: null: 326 rows, 4ed785e738baa33d, difference 1
+shared · todo_lists: [calendar.family]: 326 rows, 4ed785e738baa33d, difference 1
+shared · todo_lists: [{ name }]: 326 rows, 4ed785e738baa33d, difference 1
+shared · todos: block: 326 rows, 4ed785e738baa33d, difference 1
+shared · toolbar.todos: 326 rows, 4ed785e738baa33d, difference 1
+shared · overlay.todo_lists: 326 rows, 4ed785e738baa33d, difference 1
+shared · overlay.todos: 326 rows, 4ed785e738baa33d, difference 1
+shared · overlay.toolbar.todos: 326 rows, 4ed785e738baa33d, difference 1
+shared · view: todos: 326 rows, 4ed785e738baa33d, difference 1
+shared · switcher names todos: 326 rows, eefdfdd846e1da95, difference 2
+shared · todos: policy and lock: 326 rows, 4ed785e738baa33d, difference 1
+list · no key: 328 rows, 070e645cdeb47289, difference 1
+list · todo_lists: []: 328 rows, 070e645cdeb47289, difference 1
+list · todo_lists: null: 328 rows, 070e645cdeb47289, difference 1
+list · todo_lists: [calendar.family]: 328 rows, 070e645cdeb47289, difference 1
+list · todo_lists: [{ name }]: 328 rows, 070e645cdeb47289, difference 1
+list · todos: block: 328 rows, 070e645cdeb47289, difference 1
+list · toolbar.todos: 328 rows, 070e645cdeb47289, difference 1
+list · overlay.todo_lists: 328 rows, 070e645cdeb47289, difference 1
+list · overlay.todos: 328 rows, 070e645cdeb47289, difference 1
+list · overlay.toolbar.todos: 328 rows, 070e645cdeb47289, difference 1
+list · view: todos: 328 rows, 070e645cdeb47289, difference 1
+list · switcher names todos: 328 rows, ce889b178abe6951, difference 2
+list · todos: policy and lock: 328 rows, 070e645cdeb47289, difference 1
+column · no key: 328 rows, 313620bd60a8ef57, difference 1
+column · todo_lists: []: 328 rows, 313620bd60a8ef57, difference 1
+column · todo_lists: null: 328 rows, 313620bd60a8ef57, difference 1
+column · todo_lists: [calendar.family]: 328 rows, 313620bd60a8ef57, difference 1
+column · todo_lists: [{ name }]: 328 rows, 313620bd60a8ef57, difference 1
+column · todos: block: 328 rows, 313620bd60a8ef57, difference 1
+column · toolbar.todos: 328 rows, 313620bd60a8ef57, difference 1
+column · overlay.todo_lists: 328 rows, 313620bd60a8ef57, difference 1
+column · overlay.todos: 328 rows, 313620bd60a8ef57, difference 1
+column · overlay.toolbar.todos: 328 rows, 313620bd60a8ef57, difference 1
+column · view: todos: 328 rows, 313620bd60a8ef57, difference 1
+column · switcher names todos: 328 rows, 321e26c64b91922e, difference 2
+column · todos: policy and lock: 328 rows, 313620bd60a8ef57, difference 1
+grid · no key: 326 rows, 79d5da3b305826fb, difference 1
+grid · todo_lists: []: 326 rows, 79d5da3b305826fb, difference 1
+grid · todo_lists: null: 326 rows, 79d5da3b305826fb, difference 1
+grid · todo_lists: [calendar.family]: 326 rows, 79d5da3b305826fb, difference 1
+grid · todo_lists: [{ name }]: 326 rows, 79d5da3b305826fb, difference 1
+grid · todos: block: 326 rows, 79d5da3b305826fb, difference 1
+grid · toolbar.todos: 326 rows, 79d5da3b305826fb, difference 1
+grid · overlay.todo_lists: 326 rows, 79d5da3b305826fb, difference 1
+grid · overlay.todos: 326 rows, 79d5da3b305826fb, difference 1
+grid · overlay.toolbar.todos: 326 rows, 79d5da3b305826fb, difference 1
+grid · view: todos: 326 rows, 79d5da3b305826fb, difference 1
+grid · switcher names todos: 326 rows, bd70d8b46ebc3d79, difference 2
+grid · todos: policy and lock: 326 rows, 79d5da3b305826fb, difference 1
+month · no key: 320 rows, 46dd546f08948595, difference 1
+month · todo_lists: []: 320 rows, 46dd546f08948595, difference 1
+month · todo_lists: null: 320 rows, 46dd546f08948595, difference 1
+month · todo_lists: [calendar.family]: 320 rows, 46dd546f08948595, difference 1
+month · todo_lists: [{ name }]: 320 rows, 46dd546f08948595, difference 1
+month · todos: block: 320 rows, 46dd546f08948595, difference 1
+month · toolbar.todos: 320 rows, 46dd546f08948595, difference 1
+month · overlay.todo_lists: 320 rows, 46dd546f08948595, difference 1
+month · overlay.todos: 320 rows, 46dd546f08948595, difference 1
+month · overlay.toolbar.todos: 320 rows, 46dd546f08948595, difference 1
+month · view: todos: 320 rows, 46dd546f08948595, difference 1
+month · switcher names todos: 320 rows, 0f9e8c6aa96c4981, difference 2
+month · todos: policy and lock: 320 rows, 46dd546f08948595, difference 1
 ## rows: shared · no key
 {"target":{"kind":"overview","block":"calendars"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Calendars","yamlPath":"entities","crumbs":["Overview"],"value":"Entries: 2","text":"3e06a814416b"}
 {"target":{"kind":"overview","block":"starting_layout"},"tier":0,"essential":true,"status":{"kind":"live"},"label":"Starting Layout","yamlPath":"view","crumbs":["Overview"],"value":"List","text":"e74e030c5c1c"}
@@ -324,6 +324,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[0].starts_before","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"d2b231643a4e"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[0].allday_expires_at","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"6ac99abcad34"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[0].filter_field","crumbs":["Anna","Which Events"],"value":"Event title","stored":false,"text":"fadb7382a522"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[0].filter_match","crumbs":["Anna","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"cb1cd7656e03"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[0].blocklist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"99371f852816"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[0].allowlist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"f7556d110ebe"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[0].compact_events_to_show","crumbs":["Anna","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"a20836b9190c"}
@@ -366,6 +367,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[1].starts_before","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"279c3d20e29c"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[1].allday_expires_at","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"89d9adb970b7"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[1].filter_field","crumbs":["Ben","Which Events"],"value":"Event title","stored":false,"text":"c450be7b486e"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[1].filter_match","crumbs":["Ben","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"851641eb4024"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[1].blocklist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"f910fb8c1a06"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[1].allowlist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"e672114cbbd4"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[1].compact_events_to_show","crumbs":["Ben","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"d591a8da2a82"}
@@ -649,6 +651,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[0].starts_before","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"d2b231643a4e"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[0].allday_expires_at","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"6ac99abcad34"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[0].filter_field","crumbs":["Anna","Which Events"],"value":"Event title","stored":false,"text":"fadb7382a522"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[0].filter_match","crumbs":["Anna","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"cb1cd7656e03"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[0].blocklist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"99371f852816"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[0].allowlist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"f7556d110ebe"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[0].compact_events_to_show","crumbs":["Anna","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"a20836b9190c"}
@@ -692,6 +695,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[1].starts_before","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"279c3d20e29c"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[1].allday_expires_at","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"89d9adb970b7"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[1].filter_field","crumbs":["Ben","Which Events"],"value":"Event title","stored":false,"text":"c450be7b486e"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[1].filter_match","crumbs":["Ben","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"851641eb4024"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[1].blocklist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"f910fb8c1a06"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[1].allowlist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"e672114cbbd4"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[1].compact_events_to_show","crumbs":["Ben","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"d591a8da2a82"}
@@ -976,6 +980,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[0].starts_before","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"d2b231643a4e"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[0].allday_expires_at","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"6ac99abcad34"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[0].filter_field","crumbs":["Anna","Which Events"],"value":"Event title","stored":false,"text":"fadb7382a522"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[0].filter_match","crumbs":["Anna","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"cb1cd7656e03"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[0].blocklist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"99371f852816"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[0].allowlist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"f7556d110ebe"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[0].compact_events_to_show","crumbs":["Anna","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"96e58cfad6ce"}
@@ -1019,6 +1024,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[1].starts_before","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"279c3d20e29c"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[1].allday_expires_at","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"89d9adb970b7"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[1].filter_field","crumbs":["Ben","Which Events"],"value":"Event title","stored":false,"text":"c450be7b486e"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[1].filter_match","crumbs":["Ben","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"851641eb4024"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[1].blocklist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"f910fb8c1a06"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[1].allowlist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"e672114cbbd4"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[1].compact_events_to_show","crumbs":["Ben","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"db4227a8b684"}
@@ -1303,6 +1309,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[0].starts_before","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"d2b231643a4e"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[0].allday_expires_at","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"6ac99abcad34"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[0].filter_field","crumbs":["Anna","Which Events"],"value":"Event title","stored":false,"text":"fadb7382a522"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[0].filter_match","crumbs":["Anna","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"cb1cd7656e03"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[0].blocklist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"99371f852816"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[0].allowlist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"f7556d110ebe"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[0].compact_events_to_show","crumbs":["Anna","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"96e58cfad6ce"}
@@ -1345,6 +1352,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[1].starts_before","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"279c3d20e29c"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[1].allday_expires_at","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"89d9adb970b7"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[1].filter_field","crumbs":["Ben","Which Events"],"value":"Event title","stored":false,"text":"c450be7b486e"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[1].filter_match","crumbs":["Ben","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"851641eb4024"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[1].blocklist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"f910fb8c1a06"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[1].allowlist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"e672114cbbd4"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[1].compact_events_to_show","crumbs":["Ben","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"db4227a8b684"}
@@ -1627,6 +1635,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[0].starts_before","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"d2b231643a4e"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[0].allday_expires_at","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"6ac99abcad34"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[0].filter_field","crumbs":["Anna","Which Events"],"value":"Event title","stored":false,"text":"fadb7382a522"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":0},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[0].filter_match","crumbs":["Anna","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"cb1cd7656e03"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[0].blocklist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"99371f852816"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[0].allowlist","crumbs":["Anna","Which Events"],"value":"Not Set","stored":false,"text":"f7556d110ebe"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":0},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[0].compact_events_to_show","crumbs":["Anna","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"96e58cfad6ce"}
@@ -1666,6 +1675,7 @@ month · todos: policy and lock: 318 rows, 6c44f67a9621e377, difference 1
 {"target":{"kind":"entry-field","id":"calendar:starts_before","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Starts Before","yamlPath":"entities[1].starts_before","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"279c3d20e29c"}
 {"target":{"kind":"entry-field","id":"calendar:allday_expires_at","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"All-Day Events Expire At","yamlPath":"entities[1].allday_expires_at","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"89d9adb970b7"}
 {"target":{"kind":"entry-field","id":"calendar:filter_field","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Against","yamlPath":"entities[1].filter_field","crumbs":["Ben","Which Events"],"value":"Event title","stored":false,"text":"c450be7b486e"}
+{"target":{"kind":"entry-field","id":"calendar:filter_match","key":1},"tier":1,"essential":false,"status":{"kind":"live"},"label":"Match Words","yamlPath":"entities[1].filter_match","crumbs":["Ben","Which Events"],"value":"Anywhere, even inside a word","stored":false,"text":"851641eb4024"}
 {"target":{"kind":"entry-field","id":"calendar:blocklist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Hide Events Containing","yamlPath":"entities[1].blocklist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"f910fb8c1a06"}
 {"target":{"kind":"entry-field","id":"calendar:allowlist","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Only Show Events Containing","yamlPath":"entities[1].allowlist","crumbs":["Ben","Which Events"],"value":"Not Set","stored":false,"text":"e672114cbbd4"}
 {"target":{"kind":"entry-field","id":"calendar:compact_events_to_show","key":1},"tier":1,"essential":false,"status":{"kind":"add"},"label":"Compact Events to Show","yamlPath":"entities[1].compact_events_to_show","crumbs":["Ben","Which Events"],"value":"Not Set","tag":"Only in List","stored":false,"text":"db4227a8b684"}

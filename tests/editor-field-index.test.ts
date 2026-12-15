@@ -145,8 +145,8 @@ describe('field ids', () => {
     // choice (backlog item 744). Then every workspace gained Show Calendar Labels (backlog item
     // 737). Then Taps & Refresh's Hover Highlight and
     // Press Animation (issue #1347). Then the Second Calendar (backlog item 406). Then the To-dos
-    // page's To-dos Per List (issue #1352).
-    expect(EVERY_FIELD.size).toBe(299);
+    // page's To-dos Per List (issue #1352). Then a calendar's Match Words (backlog item 818).
+    expect(EVERY_FIELD.size).toBe(300);
   });
 
   it('do not depend on the editor language', () => {

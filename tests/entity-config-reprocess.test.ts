@@ -82,6 +82,7 @@ const PER_CALENDAR_OPTIONS: ReadonlyArray<[string, unknown, unknown]> = [
   ['blocklist', 'standup', 'retro'],
   ['allowlist', 'standup', 'retro'],
   ['filter_field', 'location', 'description'],
+  ['filter_match', 'whole_words', 'start'],
   ['replace_field', 'location', 'description'],
   ['replace_pattern', 'standup', 'retro'],
   ['replace_with', 'Busy', 'Elsewhere'],

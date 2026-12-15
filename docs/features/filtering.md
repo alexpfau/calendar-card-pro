@@ -9,7 +9,7 @@ filtering, which works across calendars.
 Calendar Card Pro provides powerful filtering capabilities to control exactly which events appear on your dashboard:
 
 ::: tip Visual Editor
-Each calendar's own filters are on that calendar's page, under **Which Events**: **Hide Events Containing** (`blocklist`) and **Only Show Events Containing** (`allowlist`) among them, each taking one word or phrase at a time, with **Match Against** choosing the field they read. **Filter Duplicates** works across calendars, so it is card-wide: find it on the **Which Events** page.
+Each calendar's own filters are on that calendar's page, under **Which Events**: **Hide Events Containing** (`blocklist`) and **Only Show Events Containing** (`allowlist`) among them, each taking one word or phrase at a time, with **Match Against** choosing the field they read and **Match Words** how they match it. **Filter Duplicates** works across calendars, so it is card-wide: find it on the **Which Events** page.
 :::
 
 ### Filtering by Event Name
@@ -54,6 +54,43 @@ block filters independently.
 
 An event that has no location at all, or no description, counts as not matching: an
 allowlist drops it and a blocklist keeps it, just as for an event with no title.
+
+### Matching Whole Words
+
+`filter_match` decides how a calendar's two lists match: anywhere in the text, the default, as
+whole words, or as whole words at the start. That lets one short tag pick out one person's
+events: `T` keeps "T: Dentist" without catching "Tennis".
+
+```yaml
+entities:
+  - entity: calendar.family
+    allowlist: 'T'
+    filter_match: start # "T: Dentist" and "T Swim", not "Tennis" or "Lunch with T"
+```
+
+| Value                | `T` matches                            |
+| -------------------- | -------------------------------------- |
+| `anywhere` (default) | "T: Dentist", "Lunch with T", "Tennis" |
+| `whole_words`        | "T: Dentist", "Lunch with T"           |
+| `start`              | "T: Dentist"                           |
+
+It applies to both lists of the calendar, in the field `filter_field` names. In the visual
+editor it is **Match Words**, beside **Match Against**, and
+[Split This Calendar](/features/editor#split-this-calendar) **By Words** offers it too.
+
+::: details Letters, Punctuation & Hand-Written Patterns
+
+- A word is letters, in any script and with their accents, and digits: `Café` does not match
+  inside "Cafés", and `2` does not match "Room 20". Spaces and punctuation end a word, so `T`
+  matches "(T) Swim", "T: Dentist" and "Anna, T and Ben".
+- `start` skips any spaces in front of the field.
+- Languages written without spaces between words, such as Chinese or Japanese, give the card no
+  word ends to find; keep `anywhere` for them.
+- A hand-written expression is matched as a whole: under `start`, `T|A` keeps titles that begin
+  with the word T or the word A. Under `whole_words` and `start` a few escapes that `anywhere`
+  accepts, such as `\-`, are not valid, and that list is then ignored as any broken pattern is.
+
+:::
 
 ::: details Case, Broken Patterns, Plain Patterns & HTML in Descriptions
 

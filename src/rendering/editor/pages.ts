@@ -1039,6 +1039,7 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
       ['calendar:starts_before', A],
       ['calendar:allday_expires_at', A],
       ['calendar:filter_field', withMode(['calendar:blocklist', 'calendar:allowlist'])],
+      ['calendar:filter_match', withMode(['calendar:blocklist', 'calendar:allowlist'])],
       ['calendar:blocklist', A],
       ['calendar:allowlist', A],
       ['calendar:compact_events_to_show', A],

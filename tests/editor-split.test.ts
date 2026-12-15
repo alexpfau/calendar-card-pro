@@ -97,6 +97,29 @@ describe('when Split refuses', () => {
       undefined,
     );
   });
+
+  it('holds Match Words to how the entry’s own blocklist matches', () => {
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'T', filter_match: 'start' }, card()).match,
+    ).toBe('start');
+    expect(refusals({ entity: 'calendar.ben', blocklist: 'Soccer' }, card()).match).toBe(
+      'anywhere',
+    );
+    expect(
+      refusals({ entity: 'calendar.ben', filter_match: 'whole_words' }, card()).match,
+    ).toBeUndefined();
+  });
+
+  it('reads a list in the entry’s Match Words, where the `u` flag refuses what `i` alone takes', () => {
+    // `\-` compiles anywhere and not under the flag the whole-word modes add.
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'A\\-B' }, card()).pattern,
+    ).toBeUndefined();
+    expect(
+      refusals({ entity: 'calendar.ben', blocklist: 'A\\-B', filter_match: 'whole_words' }, card())
+        .pattern,
+    ).toBe('split.refused.blocklist');
+  });
 });
 
 describe('what Split writes', () => {
@@ -154,6 +177,27 @@ describe('what Split writes', () => {
       [{}, {}],
     );
     expect(titled).toEqual({ entity: 'calendar.ben', allowlist: 'Training' });
+  });
+
+  it('writes how the words match on both parts, and nothing for anywhere', () => {
+    const [worded, other] = splitEntry(
+      { entity: 'calendar.ben' },
+      { kind: 'words', terms: ['T'], field: 'title', match: 'start' },
+      [{}, {}],
+    );
+    expect(worded).toEqual({ entity: 'calendar.ben', allowlist: 'T', filter_match: 'start' });
+    expect(other).toEqual({ entity: 'calendar.ben', blocklist: 'T', filter_match: 'start' });
+
+    // The split's own choice governs both parts' lists, so an entry's other mode does not stay.
+    const anywhere = splitEntry(
+      { entity: 'calendar.ben', filter_match: 'whole_words' },
+      { kind: 'words', terms: ['T'], field: 'title', match: 'anywhere' },
+      [{}, {}],
+    );
+    expect(anywhere).toEqual([
+      { entity: 'calendar.ben', allowlist: 'T' },
+      { entity: 'calendar.ben', blocklist: 'T' },
+    ]);
   });
 
   it('joins the words to a blocklist the entry has, and keeps it beside the allowlist', () => {
@@ -481,7 +525,7 @@ describe('Split This Calendar on an entry’s page', () => {
     const form = root(editor).querySelector<HTMLElement & { data: Record<string, unknown> }>(
       'ha-form.split-words',
     )!;
-    expect(form.data).toEqual({ filter_field: 'location', words: [''] });
+    expect(form.data).toEqual({ filter_field: 'location', filter_match: 'anywhere', words: [''] });
     // The field is shown as held, not as a choice that is then ignored.
     expect(matchAgainst(form).disabled).toBe(true);
     expect(
@@ -509,6 +553,68 @@ describe('Split This Calendar on an entry’s page', () => {
     expect((lastConfig(editor)!.entities as unknown[]).slice(0, 2)).toEqual([
       { entity: 'calendar.ben', blocklist: 'Field', filter_field: 'location', allowlist: 'Lake' },
       expect.objectContaining({ blocklist: 'Field|Lake', filter_field: 'location' }),
+    ]);
+  });
+
+  it('splits by whole words at the start, and says so before it writes', async () => {
+    const { editor } = await onBensPage();
+    await press(editor, 'split-row');
+    const words = root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:words"]')!;
+    words.checked = true;
+    words.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    const form = root(editor).querySelector<HTMLElement>('ha-form.split-words')!;
+    expect(matchWords(form).disabled).toBe(false);
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { filter_field: 'title', filter_match: 'start', words: ['T'] } },
+      }),
+    );
+    await editor.updateComplete;
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    expect(text(task(editor))).toContain('Event title contains T, as whole words at the start');
+    expect(text(task(editor))).toContain(
+      'Writes Only Show Events Containing: T, matching the event title, Match Words: As whole words at the start',
+    );
+
+    await press(editor, 'split-apply');
+    expect((lastConfig(editor)!.entities as unknown[]).slice(0, 2)).toEqual([
+      expect.objectContaining({ allowlist: 'T', filter_match: 'start' }),
+      expect.objectContaining({ blocklist: 'T', filter_match: 'start' }),
+    ]);
+  });
+
+  it('holds Match Words to the entry’s blocklist, whatever the form sends', async () => {
+    const { editor } = await onBensPage({
+      entity: 'calendar.ben',
+      blocklist: 'Field',
+      filter_match: 'whole_words',
+    });
+    await press(editor, 'split-row');
+    const words = root(editor).querySelector<HTMLInputElement>('[data-focus="split-how:words"]')!;
+    words.checked = true;
+    words.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    const form = root(editor).querySelector<HTMLElement & { data: Record<string, unknown> }>(
+      'ha-form.split-words',
+    )!;
+    expect(form.data.filter_match).toBe('whole_words');
+    expect(matchWords(form).disabled).toBe(true);
+    form.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { filter_field: 'title', filter_match: 'anywhere', words: ['Lake'] } },
+      }),
+    );
+    await editor.updateComplete;
+    await press(editor, 'split-next');
+    await press(editor, 'split-next');
+    await settle(editor);
+    await press(editor, 'split-apply');
+    expect((lastConfig(editor)!.entities as unknown[]).slice(0, 2)).toEqual([
+      expect.objectContaining({ allowlist: 'Lake', filter_match: 'whole_words' }),
+      expect.objectContaining({ blocklist: 'Field|Lake', filter_match: 'whole_words' }),
     ]);
   });
 
@@ -707,6 +813,12 @@ describe('Split This Calendar in Stored Settings', () => {
     expect(history.undo()).toBeUndefined();
   });
 });
+
+/** The Match Words node of a By Words form's schema. */
+function matchWords(form: HTMLElement): { disabled?: boolean } {
+  const schema = (form as unknown as { schema: { name: string; disabled?: boolean }[] }).schema;
+  return schema.find((node) => node.name === 'filter_match')!;
+}
 
 /** The Match Against node of a By Words form's schema. */
 function matchAgainst(form: HTMLElement): { disabled?: boolean } {

@@ -1784,6 +1784,7 @@ export function normalizeEntities(
           blocklist: item.blocklist,
           allowlist: item.allowlist,
           filter_field: item.filter_field,
+          filter_match: item.filter_match,
           replace_field: item.replace_field,
           replace_pattern: item.replace_pattern,
           replace_with: item.replace_with,
