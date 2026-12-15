@@ -119,6 +119,11 @@ describe('right-to-left mirroring', () => {
       'ha-card:dir(rtl) { padding: calc(var(--calendar-card-spacing-additional) + 16px) 8px calc(var(--calendar-card-spacing-additional) + 16px) 16px }',
       // The fallback for a browser without float: inline-start, which follows it.
       '.card-header { float: left }',
+      // The chips' strip in forced colors: a line on each side with more chips, which the card
+      // marks by physical side from the strip's direction (`chip-strip.ts` › `syncStripEdges`),
+      // as the fade's gradient runs left to right.
+      '.toolbar-legend.scrolls[data-left] { border-left: 1px solid CanvasText }',
+      '.toolbar-legend.scrolls[data-right] { border-right: 1px solid CanvasText }',
       // The list's today-indicator box is as wide as its cell, so either side is the same box.
       '.today-indicator-container:not(.inline) { left: 0 }',
       // One line that cannot wrap, sized to its own text, so its alignment moves nothing.

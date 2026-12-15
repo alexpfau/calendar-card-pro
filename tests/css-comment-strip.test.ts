@@ -279,7 +279,11 @@ describe('stripComments', () => {
     const share = saved / body.length;
 
     expect(saved).toBeGreaterThan(26_000);
-    expect(saved).toBeLessThan(324_000);
+    expect(saved).toBeLessThan(327_000);
+    // The notes on the filter's chips scrolling sideways while three of them fit move it to 327,000:
+    // the strip's gaps and gutter, its fade, a drag, and the lines forced colors draw in place of
+    // the fade. The reading went to 325,091, taken with stripComments after the last comment was
+    // written.
     // The notes on the now pill reaching into the card's padding rather than widening the axis, and
     // on today's first day starting its line at the pill, move it to 324,000 (backlog item 798).
     // The reading went to 323,125, taken with stripComments after the last comment was written.

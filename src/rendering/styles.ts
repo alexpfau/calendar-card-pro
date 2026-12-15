@@ -2040,20 +2040,20 @@ export const cardStyles = css`
   }
 
   .toolbar-legend.scrolls[data-left] {
-    --calendar-card-strip-left: transparent;
+    --calendar-card-strip-first: transparent;
   }
 
   .toolbar-legend.scrolls[data-right] {
-    --calendar-card-strip-right: transparent;
+    --calendar-card-strip-last: transparent;
   }
 
   .toolbar-legend.scrolls:is([data-left], [data-right]) {
     --calendar-card-strip-fade: linear-gradient(
       to right,
-      var(--calendar-card-strip-left, black),
+      var(--calendar-card-strip-first, black),
       black 16px,
       black calc(100% - 16px),
-      var(--calendar-card-strip-right, black)
+      var(--calendar-card-strip-last, black)
     );
     -webkit-mask-image: var(--calendar-card-strip-fade);
     mask-image: var(--calendar-card-strip-fade);
@@ -2074,11 +2074,17 @@ export const cardStyles = css`
     background: var(--calendar-card-toolbar-fill);
   }
 
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) {
+      background: rgba(128, 128, 128, 0.24);
+    }
+  }
+
   /* Forced colors drop the chips' washes, so a fade would cut chips with nothing to say why. The
      masks go, and a 1px line in the system's text color stands at each side with more chips,
      30px of the strip's height, as a divider would; the filter's button lists every calendar
-     there too. Each chip is outlined, dashed while hidden, so a cut one still reads as a chip;
-     hover, press and focus keep the outlines every control draws for them. */
+     there too. Physical sides, as the marks and the fade's gradient are; each line's padding
+     gives back its width, so the chips do not move when it appears. */
   @media (forced-colors: active) {
     .toolbar-legend.scrolls:is([data-left], [data-right]) {
       -webkit-mask-image: none;
@@ -2107,20 +2113,6 @@ export const cardStyles = css`
         )
         1;
       padding-right: 3px;
-    }
-
-    .toolbar-legend.scrolls .legend-chip:not(:hover, :active, :focus-visible) {
-      outline: 1px solid ButtonText;
-      outline-offset: -1px;
-    }
-
-    .toolbar-legend.scrolls .legend-chip.hidden-calendar:not(:hover, :active, :focus-visible) {
-      outline-style: dashed;
-      outline-color: GrayText;
-    }
-
-    .toolbar-legend.scrolls .legend-chip.hidden-calendar {
-      color: GrayText;
     }
   }
 
