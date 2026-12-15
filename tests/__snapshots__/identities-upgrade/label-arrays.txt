@@ -1,0 +1,62 @@
+{
+  "chips": [
+    {
+      "id": "calendar.ben",
+      "name": "Ben",
+      "color": "#3f51b5",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.ben_work",
+      "name": "Work",
+      "color": "#757575",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.ben",
+    "calendar.ben_work"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben_work",
+      "accent": "#757575",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ],
+        [
+          "mdi:briefcase",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.ben_work",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

@@ -107,6 +107,13 @@ export interface ModelInput {
   readonly mixes?: boolean;
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
+  /**
+   * Each list's own color as the palette's slots are taken from, where it differs from what the
+   * list draws: on a card with identities, read off the calendars as written, so putting one under
+   * an identity never gives another list another palette color (rule P, `config/identities.ts`).
+   * A list still draws its own color as it reads now, an identity's look through its link included.
+   */
+  readonly palette?: ReadonlyArray<string | undefined>;
 }
 
 /**
@@ -117,11 +124,10 @@ export interface ModelInput {
  */
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
-  const colors = listColors(
-    input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
-    input.calendarColors,
-    input.mixes,
-  );
+  // What each list draws in of its own, and, apart, what the palette's slots are taken from: the
+  // two differ only on a card with identities (`palette`).
+  const own = input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry));
+  const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
   const lists = input.lists.map((config, order): ListModel => {
     const id = config.entity;
@@ -154,11 +160,12 @@ export function buildModel(input: ModelInput): Model {
       };
     });
     const open = rows.filter((row) => !row.done);
+    const color = identityColor(config, own[order] ?? colors[order], input.registry);
     return {
       id,
       name,
-      color: colors[order],
-      ring: ringColor(colors[order], input.mixes),
+      color,
+      ring: ringColor(color, input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
       scale: config.linked?.text_scale ?? 1,
@@ -515,4 +522,21 @@ export function emptyOfOpen(list: ListModel): boolean {
  */
 export function settled(model: Model): boolean {
   return model.lists.every((list) => list.status !== 'loading');
+}
+
+/**
+ * A list's color under an identity with a look: the identity's, else, while a template or a
+ * registry color it follows has no value yet, the one the list takes without it.
+ *
+ * @param config - The list
+ * @param color - Its color without the identity
+ * @param registry - Each entity's color in Home Assistant's registry
+ * @returns The color
+ */
+function identityColor(
+  config: ResolvedTodoList,
+  color: string,
+  registry: ReadonlyMap<string, string> | undefined,
+): string {
+  return (config.look && linkedColor(config.look, registry)) ?? color;
 }

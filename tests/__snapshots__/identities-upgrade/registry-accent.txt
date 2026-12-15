@@ -1,0 +1,57 @@
+{
+  "chips": [
+    {
+      "id": "calendar.ben",
+      "name": "Ben",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "calendar.leo",
+      "name": "Leo",
+      "color": "var(--primary-color, #03a9f4)",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.ben",
+    "calendar.leo"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.ben",
+      "accent": "purple",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.leo",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [
+        [
+          "/api/image/person.leo.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.leo",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

@@ -1,16 +1,22 @@
 /**
- * Named groups on the card: several calendars or entries are one unit in the calendar filter.
+ * Shared spaces without a look of their own: several calendars, or several entries, under one
+ * identity that sets no `color` or `label` are one unit in the calendar filter, a faceless chip
+ * with a From line, while each keeps its own look and lane (`config/identities.ts`).
  *
- * The hidden set holds unit keys (`group:<name>` for a grouped entry, the calendar id for any
- * other), and every reader of it asks the unit of the entry an event came from. These tests hide a
- * group and a calendar that share one id, and read the result through the event list, the stored
- * choice, another tab, the legend, and the calendars an add-event dialog would offer.
+ * The hidden set holds unit keys (`identity:<id>` for an entry under an identity, the calendar id
+ * for any other), and every reader of it asks the unit of the entry an event came from. These
+ * tests hide a shared space and a calendar that share one id, and read the result through the
+ * event list, the stored choice, another tab, the legend, and the calendars an add-event dialog
+ * would offer.
+ *
+ * The fixtures write each entry's space as `space: 'Birthdays'`; {@link shared} turns that into an
+ * `identities:` entry, `kind: shared` with that name and nothing else, and `belongs_to` its id.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import * as Config from '../src/config/config';
-import * as Groups from '../src/config/groups';
+import * as Identities from '../src/config/identities';
 import type * as Types from '../src/config/types';
 import { preselectedCalendarId } from '../src/interaction/add-event';
 import { SearchSession } from '../src/interaction/search-session';
@@ -38,7 +44,7 @@ const NOW = new Date(Date.UTC(2026, 5, 17, 10, 0));
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
 const MIA = 'calendar.mia';
-const BIRTHDAYS = 'group:birthdays';
+const BIRTHDAYS = 'identity:birthdays';
 
 const at = (hour: number, minutes = 0): { dateTime: string } => ({
   dateTime: new Date(Date.UTC(2026, 5, 17, hour, minutes)).toISOString(),
@@ -64,24 +70,24 @@ const TOOLBAR: Types.ToolbarConfig = {
   search: false,
 };
 
-/** Anna and Ben are the birthdays group; Mia stands alone. */
+/** Anna and Ben are the Birthdays space; Mia stands alone. */
 const GROUPED = {
-  entities: [{ entity: ANNA, group: 'Birthdays' }, { entity: BEN, group: ' birthdays ' }, MIA],
+  entities: [{ entity: ANNA, space: 'Birthdays' }, { entity: BEN, space: ' birthdays ' }, MIA],
   days_to_show: 2,
   toolbar: TOOLBAR,
 };
 
-/** Anna's calendar sits in the group through one entry and outside it through another. */
+/** Anna's calendar sits in the shared space through one entry and outside it through another. */
 const SHARED = {
   entities: [
-    { entity: ANNA, group: 'Family', allowlist: 'Dentist' },
+    { entity: ANNA, space: 'Family', allowlist: 'Dentist' },
     { entity: ANNA, blocklist: 'Dentist' },
     BEN,
   ],
   days_to_show: 2,
   toolbar: TOOLBAR,
 };
-const FAMILY = 'group:family';
+const FAMILY = 'identity:family';
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: unknown): void;
@@ -123,9 +129,49 @@ async function settle(card: CardUnderTest): Promise<void> {
   }
 }
 
+/** A space's id: its name in lower case. */
+const spaceId = (name: string): string => name.trim().toLowerCase();
+
+/**
+ * A fixture with each `space` turned into a shared identity without a look and the entry's
+ * `belongs_to`.
+ *
+ * @param config - A fixture
+ * @returns The configuration
+ */
+function shared(config: Record<string, unknown>): Record<string, unknown> {
+  const entities = (config.entities as unknown[] | undefined) ?? [];
+  const names = new Map<string, string>();
+  const converted = entities.map((entry) => {
+    if (typeof entry !== 'object' || entry === null || !('space' in entry)) return entry;
+    const { space, ...rest } = entry as { space: string };
+    if (!names.has(spaceId(space))) names.set(spaceId(space), space.trim());
+    return { ...rest, belongs_to: spaceId(space) };
+  });
+  if (names.size === 0) return config;
+  return {
+    ...config,
+    entities: converted,
+    identities: [...names].map(([id, name]) => ({ id, kind: 'shared', name })),
+  };
+}
+
+/**
+ * The fixture's entries as the card reads them: normalized and stamped with their identities.
+ *
+ * @param entities - The fixture's entries
+ * @returns The entries
+ */
+function entries(entities: unknown[]): Types.EntityConfig[] {
+  const config = shared({ entities }) as unknown as Types.Config;
+  config.entities = Config.normalizeEntities(config.entities);
+  Config.applyIdentities(config);
+  return config.entities as Types.EntityConfig[];
+}
+
 async function mount(config: Record<string, unknown>): Promise<CardUnderTest> {
   const card = document.createElement('calendar-card-pro-dev') as CardUnderTest;
-  card.setConfig(buildConfig(config));
+  card.setConfig(buildConfig(shared(config)));
   card.hass = hass();
   document.body.appendChild(card);
   await settle(card);
@@ -157,7 +203,7 @@ function stored(config: Record<string, unknown>): string[] | null {
   const text = localStorage.getItem(VIEW_CHOICE_STORAGE_KEY);
   if (text === null) return null;
   const choices = (JSON.parse(text) as { choices: Record<string, { hidden?: string[] }> }).choices;
-  return choices[configFingerprint(buildConfig(config))]?.hidden ?? null;
+  return choices[configFingerprint(buildConfig(shared(config)))]?.hidden ?? null;
 }
 
 async function inAnotherTab(card: CardUnderTest, write: () => void): Promise<void> {
@@ -196,57 +242,60 @@ afterEach(() => {
 });
 
 describe('the unit of an entry', () => {
-  it('names a group by its trimmed, NFC-normalized, case-folded text', () => {
-    expect(Groups.groupKey('  Birthdays ')).toBe('birthdays');
-    expect(Groups.groupKey('BIRTHDAYS')).toBe(Groups.groupKey('birthdays'));
-    expect(Groups.groupKey('Caf\u0065\u0301')).toBe(Groups.groupKey('Caf\u00e9'));
-    // Final sigma: lower-casing alone leaves 'ος' and 'οσ' apart.
-    expect(Groups.groupKey('ΟΣ')).toBe(Groups.groupKey('οσ'));
-    expect(Groups.groupKey('ΟΣ')).toBe(Groups.groupKey('ος'));
-    expect(Groups.groupUnitKey('Birthdays')).toBe(BIRTHDAYS);
-  });
-
-  it('treats an empty, blank or non-text group as no group', () => {
-    for (const none of ['', '   ', undefined, null, 4, {}]) {
-      expect(Groups.groupUnitKey(none)).toBe('');
-      expect(
-        Groups.filterUnit({ entity: ANNA, group: none } as unknown as Types.EntityConfig),
-      ).toBe(ANNA);
-    }
-    expect(Groups.filterUnit(ANNA)).toBe(ANNA);
-  });
-
-  it('shows a group in its first entry’s spelling, listing each calendar once', () => {
-    const units = Groups.filterUnits([
-      { entity: BEN, group: 'birthdays' },
-      { entity: ANNA, group: 'Birthdays' },
-      { entity: BEN, group: 'BIRTHDAYS' },
+  it('is its identity’s where its belongs_to names one, else its calendar’s', () => {
+    const [anna, ben, mia, leo] = entries([
+      { entity: ANNA, space: 'Birthdays' },
+      { entity: BEN, belongs_to: 'nobody' },
       MIA,
+      { entity: 'calendar.leo', belongs_to: '  ' },
     ]);
-    expect(units.map((unit) => [unit.key, unit.group])).toEqual([
+    expect([anna, ben, mia, leo].map((entry) => Identities.filterUnit(entry))).toEqual([
+      BIRTHDAYS,
+      BEN,
+      MIA,
+      'calendar.leo',
+    ]);
+    expect(Identities.filterUnit(ANNA)).toBe(ANNA);
+  });
+
+  it('lists each calendar of a shared space once, in the order written', () => {
+    const units = Identities.filterUnits(
+      entries([
+        { entity: BEN, space: 'Birthdays' },
+        { entity: ANNA, space: 'Birthdays' },
+        { entity: BEN, space: 'Birthdays' },
+        MIA,
+      ]),
+    );
+    expect(units.map((unit) => [unit.key, unit.identity])).toEqual([
       [BIRTHDAYS, 'birthdays'],
       [MIA, undefined],
     ]);
     expect(units[0].entityIds).toEqual([BEN, ANNA]);
   });
 
-  it('reads show_in_legend and hidden_by_default of a group from its entries', () => {
-    const entities = [
-      { entity: ANNA, group: 'Birthdays' },
-      { entity: BEN, group: 'Birthdays', hidden_by_default: true },
-      { entity: MIA, show_in_legend: false },
-    ];
-    expect(Groups.listedUnits(entities)).toEqual([BIRTHDAYS]);
-    expect(Groups.startHiddenUnits(entities)).toEqual([BIRTHDAYS]);
+  it('takes show_in_legend and hidden_by_default from the identity, never from its entries', () => {
+    const config = {
+      entities: [
+        { entity: ANNA, belongs_to: 'birthdays', hidden_by_default: false },
+        { entity: BEN, belongs_to: 'birthdays', show_in_legend: false },
+        { entity: MIA, show_in_legend: false },
+      ],
+      identities: [{ id: 'birthdays', kind: 'shared', name: 'Birthdays', hidden_by_default: true }],
+    } as unknown as Types.Config;
+    config.entities = Config.normalizeEntities(config.entities);
+    Config.applyIdentities(config);
+    expect(Identities.listedUnits(config.entities)).toEqual([BIRTHDAYS]);
+    expect(Identities.startHiddenUnits(config.entities)).toEqual([BIRTHDAYS]);
   });
 });
 
-describe('a card without groups', () => {
+describe('a card without identities', () => {
   it('reads the hidden set it was given, object for object', () => {
     const hidden = new Set([BEN, 'todo.shopping']);
-    const entities = [ANNA, { entity: BEN }, { entity: MIA, group: '  ' }];
-    expect(Groups.hiddenEntityIds(entities, hidden)).toBe(hidden);
-    expect(Groups.hiddenEntityIds(undefined, hidden)).toBe(hidden);
+    const read = entries([ANNA, { entity: BEN }, { entity: MIA, belongs_to: 'nobody' }]);
+    expect(Identities.hiddenEntityIds(read, hidden)).toBe(hidden);
+    expect(Identities.hiddenEntityIds(undefined, hidden)).toBe(hidden);
   });
 
   it('keeps the calendar ids as its unit keys', async () => {
@@ -267,20 +316,23 @@ describe('a card without groups', () => {
 
 describe('hiddenEntityIds', () => {
   it('hides a calendar only where every entry of it is hidden', () => {
-    const entities = SHARED.entities;
-    expect([...Groups.hiddenEntityIds(entities, new Set([FAMILY]))]).toEqual([]);
-    expect([...Groups.hiddenEntityIds(entities, new Set([ANNA]))]).toEqual([]);
-    expect([...Groups.hiddenEntityIds(entities, new Set([FAMILY, ANNA]))]).toEqual([ANNA]);
+    const entities = entries(SHARED.entities);
+    expect([...Identities.hiddenEntityIds(entities, new Set([FAMILY]))]).toEqual([]);
+    expect([...Identities.hiddenEntityIds(entities, new Set([ANNA]))]).toEqual([]);
+    expect([...Identities.hiddenEntityIds(entities, new Set([FAMILY, ANNA]))]).toEqual([ANNA]);
   });
 
-  it('hides every calendar of a hidden group and keeps ids it does not know', () => {
-    const hidden = Groups.hiddenEntityIds(GROUPED.entities, new Set([BIRTHDAYS, 'todo.shopping']));
+  it('hides every calendar of a hidden shared space and keeps ids it does not know', () => {
+    const hidden = Identities.hiddenEntityIds(
+      entries(GROUPED.entities),
+      new Set([BIRTHDAYS, 'todo.shopping']),
+    );
     expect([...hidden].sort()).toEqual([ANNA, BEN, 'todo.shopping'].sort());
   });
 });
 
 describe('the legend', () => {
-  it('draws one chip for a group, in the group’s name, ahead of the calendars after it', async () => {
+  it('draws one chip for a shared space, in the shared space’s name, ahead of the calendars after it', async () => {
     const card = await mount(GROUPED);
     expect(chips(card)).toEqual({ [BIRTHDAYS]: 'true', [MIA]: 'true' });
 
@@ -292,10 +344,10 @@ describe('the legend', () => {
     expect(chip.getAttribute('title')).toBe('From Anna and Ben');
   });
 
-  it('says where a group comes from on the second line of its menu row', async () => {
+  it('says where a shared space comes from on the second line of its menu row', async () => {
     const card = await mount({
       ...GROUPED,
-      entities: [...GROUPED.entities.slice(0, 2), { entity: MIA, group: 'Birthdays' }],
+      entities: [...GROUPED.entities.slice(0, 2), { entity: MIA, space: 'Birthdays' }],
       toolbar: { ...TOOLBAR, legend: 'menu' },
     });
     const sources = [...root(card).querySelectorAll('.legend-menu-sources')].map((el) =>
@@ -306,34 +358,35 @@ describe('the legend', () => {
     expect(root(card).querySelectorAll('.legend-menu-row')).toHaveLength(1);
   });
 
-  it('starts a group hidden, and unlisted, by the first entry that says so', async () => {
-    const hiddenStart = await mount({
-      ...GROUPED,
+  it('starts a shared space hidden, and unlisted, by its own switches, never its entries’', async () => {
+    const space = (flags: Record<string, boolean>) => ({
       entities: [
-        { entity: ANNA, group: 'Birthdays' },
-        { entity: BEN, group: 'Birthdays', hidden_by_default: true },
+        { entity: ANNA, belongs_to: 'birthdays', show_in_legend: false },
+        { entity: BEN, belongs_to: 'birthdays', hidden_by_default: true },
         MIA,
       ],
+      identities: [{ id: 'birthdays', kind: 'shared', name: 'Birthdays', ...flags }],
+      days_to_show: 2,
+      toolbar: TOOLBAR,
     });
+    // The entries' own switches rest while they are under the space.
+    const plain = await mount(space({}));
+    expect(chips(plain)).toEqual({ [BIRTHDAYS]: 'true', [MIA]: 'true' });
+    plain.remove();
+
+    const hiddenStart = await mount(space({ hidden_by_default: true }));
     expect(chips(hiddenStart)).toEqual({ [BIRTHDAYS]: 'false', [MIA]: 'true' });
     expect(titles(hiddenStart)).toEqual(['Standup']);
     hiddenStart.remove();
 
-    const unlisted = await mount({
-      ...GROUPED,
-      entities: [
-        { entity: ANNA, group: 'Birthdays', show_in_legend: false },
-        { entity: BEN, group: 'Birthdays' },
-        MIA,
-      ],
-    });
+    const unlisted = await mount(space({ show_in_legend: false }));
     expect(chips(unlisted)).toEqual({ [MIA]: 'true' });
     expect(titles(unlisted)).toEqual(['Dentist', 'Yoga', 'Sprinkler', 'Standup']);
   });
 });
 
-describe('hiding a group', () => {
-  it('hides the events of every calendar in it and stores the group’s key', async () => {
+describe('hiding a shared space', () => {
+  it('hides the events of every calendar in it and stores the shared space’s key', async () => {
     const card = await mount(GROUPED);
     expect(titles(card)).toEqual(['Dentist', 'Yoga', 'Sprinkler', 'Standup']);
 
@@ -348,7 +401,7 @@ describe('hiding a group', () => {
     expect(stored(GROUPED)).toBeNull();
   });
 
-  it('hides the entry’s events, not the calendar’s, where one calendar has entries in and out of a group', async () => {
+  it('hides the entry’s events, not the calendar’s, where one calendar has entries in and out of a shared space', async () => {
     const card = await mount(SHARED);
     expect(titles(card)).toEqual(['Dentist', 'Yoga', 'Sprinkler']);
     expect(chips(card)).toEqual({ [FAMILY]: 'true', [ANNA]: 'true', [BEN]: 'true' });
@@ -364,24 +417,26 @@ describe('hiding a group', () => {
   it('follows another tab, which writes unit keys', async () => {
     const card = await mount(GROUPED);
     await inAnotherTab(card, () => {
-      writeHiddenCalendars(configFingerprint(buildConfig(GROUPED)), [BIRTHDAYS]);
+      writeHiddenCalendars(configFingerprint(buildConfig(shared(GROUPED))), [BIRTHDAYS]);
     });
     expect(chips(card)).toEqual({ [BIRTHDAYS]: 'false', [MIA]: 'true' });
     expect(titles(card)).toEqual(['Standup']);
-    expect(readStoredHiddenCalendars(configFingerprint(buildConfig(GROUPED)))).toEqual([BIRTHDAYS]);
+    expect(readStoredHiddenCalendars(configFingerprint(buildConfig(shared(GROUPED))))).toEqual([
+      BIRTHDAYS,
+    ]);
   });
 
-  it('ignores a stored key for a group the configuration no longer has', async () => {
+  it('ignores a stored key for a shared space the configuration no longer has', async () => {
     const card = await mount(GROUPED);
     await inAnotherTab(card, () => {
-      writeHiddenCalendars(configFingerprint(buildConfig(GROUPED)), ['group:gone']);
+      writeHiddenCalendars(configFingerprint(buildConfig(shared(GROUPED))), ['identity:gone']);
     });
     expect(titles(card)).toEqual(['Dentist', 'Yoga', 'Sprinkler', 'Standup']);
   });
 });
 
 describe('reset', () => {
-  it('shows every group again', async () => {
+  it('shows every shared space again', async () => {
     const card = await mount(GROUPED);
     await press(card, BIRTHDAYS);
     expect(titles(card)).toEqual(['Standup']);
@@ -394,39 +449,39 @@ describe('reset', () => {
   });
 });
 
-describe('a group id changed by editing the entries', () => {
+describe('a shared space id changed by editing the entries', () => {
   it('starts from the configuration’s own state, since the choice is stored per configuration', async () => {
     const card = await mount(GROUPED);
     await press(card, BIRTHDAYS);
     card.remove();
 
-    const regrouped = {
+    const reshared = {
       ...GROUPED,
-      entities: [{ entity: ANNA, group: 'Birthdays' }, { entity: BEN }, MIA],
+      entities: [{ entity: ANNA, space: 'Birthdays' }, { entity: BEN }, MIA],
     };
-    const again = await mount(regrouped);
+    const again = await mount(reshared);
     expect(chips(again)).toEqual({ [BIRTHDAYS]: 'true', [BEN]: 'true', [MIA]: 'true' });
     expect(titles(again)).toEqual(['Dentist', 'Yoga', 'Sprinkler', 'Standup']);
   });
 });
 
-describe('a group that changes while the card stays mounted', () => {
+describe('a shared space that changes while the card stays mounted', () => {
   const unitKeys = (card: CardUnderTest): string[] => Object.keys(chips(card));
 
-  it('is read again when the entries regroup on the same instance', async () => {
+  it('is read again when the entries rearrange on the same instance', async () => {
     const card = await mount({ ...GROUPED, entities: [ANNA, BEN, MIA] });
     expect(unitKeys(card)).toEqual([ANNA, BEN, MIA]);
     await press(card, ANNA);
     expect(titles(card)).not.toContain('Dentist');
 
-    card.setConfig(buildConfig(GROUPED));
+    card.setConfig(buildConfig(shared(GROUPED)));
     await settle(card);
-    // Anna now sits in a group that is shown, so her events are not held back by the old key.
+    // Anna now sits in a shared space that is shown, so her events are not held back by the old key.
     expect(unitKeys(card)).toEqual([BIRTHDAYS, MIA]);
     expect(titles(card)).toContain('Dentist');
   });
 
-  it('reads the ids a condition takes off the card again when the same entry joins a group', async () => {
+  it('reads the ids a condition takes off the card again when the same entry joins a shared space', async () => {
     const hiddenBen = {
       entity: BEN,
       visibility: [{ condition: 'screen', media_query: '(max-width: 1px)' }],
@@ -437,42 +492,44 @@ describe('a group that changes while the card stays mounted', () => {
     expect(gone(card)).toEqual([BEN]);
 
     // The verdicts are unchanged, so only the entries tell the cached ids they are out of date.
-    card.setConfig(buildConfig({ entities: [ANNA, { ...hiddenBen, group: 'Family' }] }));
+    card.setConfig(buildConfig(shared({ entities: [ANNA, { ...hiddenBen, space: 'Family' }] })));
     await settle(card);
-    expect(gone(card)).toEqual([BEN, 'group:family']);
+    expect(gone(card)).toEqual([BEN, 'identity:family']);
   });
 
-  it('draws the group in the accent of its first entry, not of an ungrouped entry of the same calendar', async () => {
+  it('draws the shared space in the accent of its first entry, not of an unshared entry of the same calendar', async () => {
     const card = await mount({
       entities: [
         { entity: ANNA, accent_color: 'red', blocklist: 'Dentist' },
-        { entity: ANNA, accent_color: 'blue', group: 'Teal', allowlist: 'Dentist' },
+        { entity: ANNA, accent_color: 'blue', space: 'Teal', allowlist: 'Dentist' },
         BEN,
       ],
       days_to_show: 2,
       toolbar: TOOLBAR,
     });
-    const chip = root(card).querySelector<HTMLElement>('.legend-chip[data-calendar="group:teal"]')!;
+    const chip = root(card).querySelector<HTMLElement>(
+      '.legend-chip[data-calendar="identity:teal"]',
+    )!;
     expect(chip.getAttribute('style')).toContain('--calendar-card-legend-color: blue');
   });
 
-  it('draws the group in the accent of its first entry that a condition leaves visible', async () => {
+  it('draws the shared space in the accent of its first entry that a condition leaves visible', async () => {
     const card = await mount({
       entities: [
         {
           entity: BEN,
           accent_color: 'red',
-          group: 'Mixed',
+          space: 'Mixed',
           visibility: [{ condition: 'screen', media_query: '(max-width: 1px)' }],
         },
-        { entity: MIA, accent_color: 'blue', group: 'Mixed' },
+        { entity: MIA, accent_color: 'blue', space: 'Mixed' },
         ANNA,
       ],
       days_to_show: 2,
       toolbar: TOOLBAR,
     });
     const chip = root(card).querySelector<HTMLElement>(
-      '.legend-chip[data-calendar="group:mixed"]',
+      '.legend-chip[data-calendar="identity:mixed"]',
     )!;
     expect(chip.getAttribute('style')).toContain('--calendar-card-legend-color: blue');
   });
@@ -480,10 +537,10 @@ describe('a group that changes while the card stays mounted', () => {
   it('names in its second line only the calendars that are not hidden by a condition', async () => {
     const card = await mount({
       entities: [
-        { entity: ANNA, group: 'Birthdays' },
+        { entity: ANNA, space: 'Birthdays' },
         {
           entity: BEN,
-          group: 'Birthdays',
+          space: 'Birthdays',
           visibility: [{ condition: 'screen', media_query: '(max-width: 1px)' }],
         },
         MIA,
@@ -499,7 +556,7 @@ describe('a group that changes while the card stays mounted', () => {
 });
 
 describe('every surface that lists events', () => {
-  // SHARED lists Anna twice: once in the Family group (Dentist only) and once outside it
+  // SHARED lists Anna twice: once in the Family space (Dentist only) and once outside it
   // (everything but Dentist). Hiding one unit must hide that unit's events everywhere and
   // leave the other unit's events showing, although both units read the same calendar.
   const VIEWS = ['list', 'column', 'grid', 'month'] as const;
@@ -546,9 +603,6 @@ describe('every surface that lists events', () => {
 });
 
 describe('the readers that do not draw events', () => {
-  const entries = (items: unknown[]): Types.EntityConfig[] =>
-    Config.normalizeEntities(items as Types.Config['entities']);
-
   it('search finds the events of the units that show, and only those', async () => {
     const card = await mount(SHARED);
     const session = new SearchSession(
@@ -569,18 +623,18 @@ describe('the readers that do not draw events', () => {
   });
 
   it('keeps a lane while any of its entries shows, and drops it once none does', () => {
-    const grouped = entries([
-      { entity: ANNA, group: 'Family', lane: 'Home' },
-      { entity: BEN, group: 'Family', lane: 'Home' },
+    const shared = entries([
+      { entity: ANNA, space: 'Family', lane: 'Home' },
+      { entity: BEN, space: 'Family', lane: 'Home' },
       { entity: MIA, lane: 'Home' },
-      { entity: 'calendar.leo', group: 'Family', lane: 'Away' },
+      { entity: 'calendar.leo', space: 'Family', lane: 'Away' },
     ]);
-    const universe = Lanes.buildLanes(grouped);
+    const universe = Lanes.buildLanes(shared);
     const keys = (hidden: string[]) =>
       Lanes.shownLanes(universe, new Set(hidden)).map((lane) => lane.key);
 
     expect(keys([])).toEqual(['Home', 'Away']);
-    // Mia's entry is outside the group, so Home stays; Away holds only group entries.
+    // Mia's entry is outside the shared space, so Home stays; Away holds only its entries.
     expect(keys([FAMILY])).toEqual(['Home']);
     expect(keys([FAMILY, MIA])).toEqual([]);
   });
@@ -588,7 +642,7 @@ describe('the readers that do not draw events', () => {
   it('draws the lanes of a grid card from the units that show', async () => {
     const lanes = {
       entities: [
-        { entity: ANNA, group: 'Family', lane: 'Home' },
+        { entity: ANNA, space: 'Family', lane: 'Home' },
         { entity: BEN, lane: 'Away' },
       ],
       days_to_show: 2,
@@ -600,40 +654,40 @@ describe('the readers that do not draw events', () => {
     const shown = () =>
       (card as unknown as { _shownLanes: { key: string }[] })._shownLanes.map((l) => l.key);
     expect(shown()).toEqual(['Home', 'Away']);
-    await press(card, 'group:family');
+    await press(card, 'identity:family');
     expect(shown()).toEqual(['Away']);
   });
 
   it('offers a new event only calendars that have a unit showing', () => {
-    const grouped = entries([
-      { entity: ANNA, group: 'Family' },
+    const shared = entries([
+      { entity: ANNA, space: 'Family' },
       { entity: ANNA },
-      { entity: BEN, group: 'Family' },
+      { entity: BEN, space: 'Family' },
       MIA,
     ]);
     const writable = [ANNA, BEN, MIA];
-    const hidden = Groups.hiddenEntityIds(grouped, new Set([FAMILY]));
+    const hidden = Identities.hiddenEntityIds(shared, new Set([FAMILY]));
 
-    // Anna has an entry outside the group, so she stays; Ben's only entry is hidden.
+    // Anna has an entry outside the shared space, so she stays; Ben's only entry is hidden.
     expect(preselectedCalendarId(writable, hidden, [BEN, ANNA])).toBe(ANNA);
     expect(preselectedCalendarId([BEN, MIA], hidden, [BEN])).toBe(MIA);
-    expect(preselectedCalendarId(writable, Groups.hiddenEntityIds(grouped, new Set()), [BEN])).toBe(
-      BEN,
-    );
+    expect(
+      preselectedCalendarId(writable, Identities.hiddenEntityIds(shared, new Set()), [BEN]),
+    ).toBe(BEN);
   });
 
   it('does not count an entry a condition hides as keeping its calendar shown', () => {
-    const grouped = entries([{ entity: BEN, group: 'Family' }, { entity: BEN }, MIA]);
+    const shared = entries([{ entity: BEN, space: 'Family' }, { entity: BEN }, MIA]);
     const byCondition = (entry: unknown): boolean =>
-      (entry as Types.EntityConfig).group === 'Family';
+      (entry as Types.EntityConfig).belongs_to === 'family';
     const filter = new Set([BEN]);
 
-    // The filter hides Ben's loose entry and a condition hides his grouped one: nothing shows.
-    expect(Groups.hiddenEntityIds(grouped, filter, byCondition).has(BEN)).toBe(true);
-    expect(Groups.hiddenEntityIds(grouped, filter).has(BEN)).toBe(false);
+    // The filter hides Ben's loose entry and a condition hides his shared one: nothing shows.
+    expect(Identities.hiddenEntityIds(shared, filter, byCondition).has(BEN)).toBe(true);
+    expect(Identities.hiddenEntityIds(shared, filter).has(BEN)).toBe(false);
     // Without anything hidden by a condition the set is the one the filter alone gave.
-    expect(Groups.hiddenEntityIds(grouped, filter, () => false)).toEqual(
-      Groups.hiddenEntityIds(grouped, filter),
+    expect(Identities.hiddenEntityIds(shared, filter, () => false)).toEqual(
+      Identities.hiddenEntityIds(shared, filter),
     );
   });
 
@@ -642,7 +696,7 @@ describe('the readers that do not draw events', () => {
       entities: [
         {
           entity: BEN,
-          group: 'Family',
+          space: 'Family',
           visibility: [{ condition: 'screen', media_query: '(max-width: 1px)' }],
         },
         BEN,
@@ -657,7 +711,7 @@ describe('the readers that do not draw events', () => {
       )._draftCalendarId();
     expect(draft()).toBe(BEN);
 
-    // Ben's grouped entry is out by its condition and his other one by the filter, so no entry
+    // Ben's shared entry is out by its condition and his other one by the filter, so no entry
     // of his calendar could draw a new event.
     await press(card, BEN);
     expect(draft()).toBe(MIA);

@@ -3862,7 +3862,6 @@ describe('editor: per-calendar settings', () => {
         'days_of_week',
         'filter_field',
         'filter_match',
-        'group',
         'label',
         'label_icon_color',
         'label_icon_source',

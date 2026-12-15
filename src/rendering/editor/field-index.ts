@@ -37,7 +37,6 @@ import {
 import * as Synthetic from './synthetic';
 import * as Workspace from './workspace';
 import * as Config from '../../config/config';
-import * as Groups from '../../config/groups';
 import type * as Types from '../../config/types';
 import {
   VIEWS,
@@ -460,14 +459,7 @@ export function fieldHelper(field: IndexedField, ctx: SchemaCtx): string | undef
   const { scope } = parseFieldId(field.id);
   const { node, labelPath } = field;
   if (scope === 'calendar') {
-    return computeSubformHelper(
-      ctx.language,
-      ctx.view,
-      node,
-      labelPath,
-      entityScopeFor(node.name),
-      node.groupName,
-    );
+    return computeSubformHelper(ctx.language, ctx.view, node, labelPath, entityScopeFor(node.name));
   }
   if (scope === 'button' || scope === 'todo_list') {
     return computeSubformHelper(ctx.language, ctx.view, node, labelPath);
@@ -540,26 +532,12 @@ export function entrySchema(entry: string | Types.EntityConfig, ctx: SchemaCtx):
     destination === undefined
       ? ctx.config.lanes === true
       : Lanes.lanesOn(resolveEffectiveConfig(ctx.config, destination), destination),
-    // The unit's, read across the list: the first entry of the calendar, or of the group where
-    // the entry has one, that sets one decides.
-    Groups.unitFlag(
-      [...(ctx.config.entities ?? []), own],
-      Groups.filterUnit(own),
-      'show_in_legend',
-    ) !== false,
+    // The calendar's, read across the list: the first entry for it that sets one decides.
+    Config.configuredShowInLegend([...(ctx.config.entities ?? []), own], own.entity) !== false,
     Entities.countsDown(entry, ctx.config, destination),
     yearPatternModeOf(own.year_pattern),
   );
-  const group = Groups.groupLabel(own, ctx.config.entities);
-  const stamped =
-    group === undefined
-      ? declared
-      : declared.map((node) =>
-          node.name === 'show_in_legend' || node.name === 'hidden_by_default'
-            ? { ...node, groupName: group }
-            : node,
-        );
-  return Filter.withholdInertFields(stamped, ctx.workspace ?? ctx.view, 'entity');
+  return Filter.withholdInertFields(declared, ctx.workspace ?? ctx.view, 'entity');
 }
 
 /**

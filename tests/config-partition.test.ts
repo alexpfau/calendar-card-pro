@@ -119,6 +119,12 @@ const CARD_LEVEL_REASONS = {
   todos: ['todo_lists'],
 
   /**
+   * The people and shared spaces the calendars and lists belong to: the card's, as `entities` is,
+   * so a calendar keeps one owner and one look whichever layout draws it.
+   */
+  people: ['identities'],
+
+  /**
    * What touching the card does. Stored whole rather than option by option; reconciled
    * against `ATOMIC_KEYS` below. A tap or hold on an event, or a tap on a day, means the same
    * thing whichever view drew what is under the finger, as a tap on the card does.

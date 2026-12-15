@@ -235,16 +235,6 @@ describe('hass-key.ts', () => {
     }
   });
 
-  it('moves its key for the registry only on a card with a calendar, which offers Birthdays as a group', () => {
-    const base = haWith();
-    const moved = { ...base, entities: {} } as Types.Hass;
-    const ids = ['calendar.anna'];
-
-    expect(editorHassKey(base, moved, ids, false, true)).toBe(true);
-    expect(editorHassKey(base, moved, ids, false, false)).toBe(false);
-    expect(editorHassKey(base, base, ids, false, true)).toBe(false);
-  });
-
   it('keeps the steady feed one object until the language, string table, locale or theme moves', () => {
     const base = haWith();
     const steady = steadyHass(base, 'en')!;
@@ -336,9 +326,8 @@ describe('the feeds in the rendered editor', () => {
     // by Default is another steady switch, beside Show in Calendar Filter. Countdowns and Time Left
     // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Year
     // Pattern is one more steady dropdown; its custom pattern and Read Year From stay out until Custom.
-    // Group is one more steady dropdown, beside Hidden by Default. Match Words is one more, beside
-    // Match Against.
-    expect([live.length, steady.length]).toEqual([4, 31]);
+    // Match Words is one more steady dropdown, beside Match Against.
+    expect([live.length, steady.length]).toEqual([4, 30]);
 
     const next = later(hass, 'sensor.porch');
     editor.hass = next;

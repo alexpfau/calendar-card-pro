@@ -1,0 +1,114 @@
+{
+  "chips": [],
+  "menu": [
+    {
+      "id": "calendar.anna_birthdays",
+      "label": "Anna",
+      "color": "#8e24aa"
+    },
+    {
+      "id": "calendar.ben_birthdays",
+      "label": "Ben",
+      "color": "var(--primary-color, #03a9f4)"
+    },
+    {
+      "id": "calendar.ben",
+      "label": "Ben",
+      "color": "#3f51b5"
+    },
+    {
+      "id": "calendar.ben_football",
+      "label": "Football",
+      "color": "#3f51b5"
+    },
+    {
+      "id": "calendar.family",
+      "label": "Family",
+      "color": "var(--primary-color, #03a9f4)"
+    }
+  ],
+  "filter": [
+    "calendar.anna_birthdays",
+    "calendar.ben_birthdays",
+    "calendar.ben",
+    "calendar.ben_football",
+    "calendar.family"
+  ],
+  "lanes": [
+    {
+      "key": "calendar.anna_birthdays",
+      "name": "Anna",
+      "accent": "#8e24aa",
+      "marks": []
+    },
+    {
+      "key": "calendar.ben_birthdays",
+      "name": "Ben",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": []
+    },
+    {
+      "key": "Ben",
+      "name": "Ben",
+      "accent": "#3f51b5",
+      "marks": [
+        "/api/image/person.ben.png"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "entity": "calendar.anna_birthdays",
+      "accent": "#8e24aa",
+      "marks": [],
+      "lane": "calendar.anna_birthdays",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben_birthdays",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "lane": "calendar.ben_birthdays",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben",
+      "accent": "#3f51b5",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "Ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.ben_football",
+      "accent": "#3f51b5",
+      "marks": [
+        [
+          "/api/image/person.ben.png",
+          null,
+          null
+        ]
+      ],
+      "lane": "Ben",
+      "size": null,
+      "scale": null
+    },
+    {
+      "entity": "calendar.family",
+      "accent": "var(--primary-color, #03a9f4)",
+      "marks": [],
+      "lane": "calendar.family",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": []
+}

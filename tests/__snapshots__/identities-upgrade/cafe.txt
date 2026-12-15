@@ -1,0 +1,55 @@
+{
+  "chips": [
+    {
+      "id": "calendar.cafe_shifts",
+      "name": "Shifts",
+      "color": "#6d4c41",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    },
+    {
+      "id": "todo.cafe",
+      "name": "Café",
+      "color": "#6d4c41",
+      "face": false,
+      "sources": null,
+      "state": "true"
+    }
+  ],
+  "menu": [],
+  "filter": [
+    "calendar.cafe_shifts",
+    "todo.cafe"
+  ],
+  "lanes": [],
+  "entries": [
+    {
+      "entity": "calendar.cafe_shifts",
+      "accent": "#6d4c41",
+      "marks": [
+        [
+          "mdi:coffee",
+          null,
+          null
+        ]
+      ],
+      "lane": "calendar.cafe_shifts",
+      "size": null,
+      "scale": null
+    }
+  ],
+  "lists": [
+    {
+      "id": "todo.cafe",
+      "name": "Café",
+      "color": "#6d4c41",
+      "label": {
+        "members": {
+          "label": "mdi:clipboard-check"
+        },
+        "entity": "todo.cafe"
+      }
+    }
+  ]
+}
