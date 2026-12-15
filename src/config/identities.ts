@@ -198,6 +198,8 @@ export function initialOf(name: string): string {
  */
 export function lookLabel(identity: Types.Identity): string | string[] | undefined {
   if (identity.label !== undefined) return identity.label;
+  // `label: none` or `label_type: none`: a look of color alone, no picture.
+  if (identity.label_type === 'none') return undefined;
   return identity.kind === 'person' ? identity.person : undefined;
 }
 

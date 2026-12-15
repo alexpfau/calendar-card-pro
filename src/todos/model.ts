@@ -108,9 +108,10 @@ export interface ModelInput {
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
   /**
-   * Each list's own color for the palette, where it differs from what the list draws: on a card
-   * with identities, read off the calendars as written, so putting one under an identity never
-   * gives another list another palette color (rule P, `config/identities.ts`).
+   * Each list's own color as the palette's slots are taken from, where it differs from what the
+   * list draws: on a card with identities, read off the calendars as written, so putting one under
+   * an identity never gives another list another palette color (rule P, `config/identities.ts`).
+   * A list still draws its own color as it reads now, an identity's look through its link included.
    */
   readonly palette?: ReadonlyArray<string | undefined>;
 }
@@ -123,12 +124,10 @@ export interface ModelInput {
  */
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
-  const colors = listColors(
-    input.palette ??
-      input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
-    input.calendarColors,
-    input.mixes,
-  );
+  // What each list draws in of its own, and, apart, what the palette's slots are taken from: the
+  // two differ only on a card with identities (`palette`).
+  const own = input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry));
+  const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
   const lists = input.lists.map((config, order): ListModel => {
     const id = config.entity;
@@ -161,7 +160,7 @@ export function buildModel(input: ModelInput): Model {
       };
     });
     const open = rows.filter((row) => !row.done);
-    const color = identityColor(config, colors[order], input.registry);
+    const color = identityColor(config, own[order] ?? colors[order], input.registry);
     return {
       id,
       name,

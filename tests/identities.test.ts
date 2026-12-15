@@ -799,3 +799,29 @@ describe('a linked list’s home-assistant look', () => {
     expect(listLabel(list)?.from).toBe(ANNA);
   });
 });
+
+describe('review cases', () => {
+  it('draws no picture for label: none on a person linked to Home Assistant', () => {
+    const config = read({
+      identities: [{ id: 'anna', kind: 'person', person: 'person.anna', label: 'none' }],
+      entities: [{ entity: ANNA, belongs_to: 'anna' }],
+      todo_lists: [{ entity: ANNA_LIST, belongs_to: 'anna' }],
+    });
+    expect(entries(config)[0].label).toBeUndefined();
+    expect(config._identities!.lists[ANNA_LIST].look?.label).toBeUndefined();
+  });
+
+  it('draws a loose linked list in the look its calendar’s first entry draws (rule L′)', async () => {
+    const card = await mount({
+      identities: [{ id: 'anna', kind: 'person', name: 'Anna', color: '#926bc7' }],
+      entities: [
+        { entity: ANNA, belongs_to: 'anna' },
+        { entity: ANNA, allowlist: 'x' },
+      ],
+      todo_lists: [{ entity: ANNA_LIST, link_calendar: ANNA }, SHOPPING],
+    });
+    const internals = card as unknown as CardInternals;
+    const lists = internals._todos?.chrome?.(internals._todoHost).lists ?? [];
+    expect(lists.find((list) => list.id === ANNA_LIST)?.color).toBe('#926bc7');
+  });
+});
