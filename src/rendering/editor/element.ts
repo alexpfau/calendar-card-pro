@@ -10515,7 +10515,6 @@ export class CalendarCardProEditor extends LitElement {
     );
   }
 
-
   /**
    * The Calendars block: its heading, the line an applied story left, Filter Calendars above a
    * long list, the list with the line a removal left where the row was, or the empty state, and
@@ -13316,11 +13315,7 @@ export class CalendarCardProEditor extends LitElement {
     });
     const missing = hass?.states?.[entity] === undefined;
     const groups = this._renderHeadings(
-      Plan.planTodoList(
-        config,
-        new Map([...present].filter(([id]) => !resting.has(id))),
-        entry,
-      ),
+      Plan.planTodoList(config, new Map([...present].filter(([id]) => !resting.has(id))), entry),
       pctx,
       ctx,
       owner,
