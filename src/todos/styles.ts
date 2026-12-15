@@ -4054,6 +4054,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: var(--calendar-card-title-max-lines, none);
       overflow: hidden;
+    }
+
+    /* The outer box keeps the row's spacing even when the inner box owns the clip. */
+    .todo-cell .todo-title,
+    .todo-cell .todo-title-text {
       padding-block: 0.375em 0.2em;
       margin-block: -0.375em -0.2em;
     }

@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 53;
+export const KIT_VERSION = 54;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -80,6 +80,8 @@ export interface TodoKit {
   languageMark(language: string, hass: Hass | undefined): string;
   /** The dashboard's reading direction, independent of the card's language. */
   dashboardDirection(hass: Hass | undefined): 'ltr' | 'rtl' | undefined;
+  /** The direction a title reads in, from its first letter or direction mark. */
+  titleDirection(title: string): 'ltr' | 'rtl' | undefined;
   /** The card's own strings in a language (`translations/localize.ts` › `getTranslations`). */
   translations(language: string): Translations;
   /**

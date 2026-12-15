@@ -492,16 +492,22 @@ describe('a labeled list where it is named', () => {
 //-----------------------------------------------------------------------------
 
 describe('a labeled list’s to-dos on calendar days', () => {
-  it.each(['list', 'column'])(
-    'keeps the list label outside the title’s direction in RTL %s',
-    async (view) => {
-      const card = await mount({ view }, 1400, 'he');
-      const title = titleOf(card.shadowRoot!, 'Call the dentist');
+  it.each([
+    { view: 'list', language: 'he', summary: 'Call the dentist' },
+    { view: 'column', language: 'he', summary: 'Call the dentist' },
+    { view: 'list', language: 'en', summary: 'להשקות את הצמחים' },
+    { view: 'column', language: 'en', summary: 'اسق النباتات' },
+  ])(
+    'keeps the list label outside the title’s direction in $language $view',
+    async ({ view, language, summary }) => {
+      lists[CHORES] = [pushed('c1', summary, { due: '2026-06-19' })];
+      const card = await mount({ view }, 1400, language);
+      const title = titleOf(card.shadowRoot!, summary);
       expect(title.hasAttribute('dir')).toBe(false);
       expect(title.firstElementChild?.matches('.todo-label')).toBe(true);
       const words = title.querySelector('.todo-title-text');
       expect(words?.getAttribute('dir')).toBe('auto');
-      expect(words?.textContent).toBe('Call the dentist');
+      expect(words?.textContent).toBe(summary);
       expect(titleOf(card.shadowRoot!, 'Buy stamps').getAttribute('dir')).toBe('auto');
     },
   );

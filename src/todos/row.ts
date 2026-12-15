@@ -148,10 +148,13 @@ export function rowTemplate(
     : nothing;
   // The notes join the line's one binding rather than taking one of their own, so a row without
   // them keeps the markup it always had.
-  // In RTL, keep the label at the row's start even when its title reads left to right.
+  // Keep the label at the row's start even when the title reads the other way.
   const labeled = label !== nothing && !inMeta;
   const isolateTitle =
-    labeled && options.calendarRow && session.kit.dashboardDirection(session.host.hass()) === 'rtl';
+    labeled &&
+    options.calendarRow &&
+    (session.kit.dashboardDirection(session.host.hass()) === 'rtl' ||
+      session.kit.titleDirection(item.summary) === 'rtl');
   const title = isolateTitle
     ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
     : item.summary;

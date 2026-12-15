@@ -4685,29 +4685,25 @@ describe('what the to-do stylesheet keeps', () => {
 
   it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
     const all = rules();
+    const spacing = ['padding-block: 0.375em 0.2em', 'margin-block: -0.375em -0.2em'];
     for (const selector of [titleClamp, '.todo-cell .todo-title-text']) {
-      expect(all.filter((rule) => rule.selector === selector)).toEqual([
-        {
-          at: '',
-          selector,
-          declarations: [
-            'display: -webkit-box',
-            '-webkit-box-orient: vertical',
-            '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
-            'overflow: hidden',
-            'padding-block: 0.375em 0.2em',
-            'margin-block: -0.375em -0.2em',
-          ],
-        },
+      expect(
+        all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations),
+      ).toEqual([
+        [
+          'display: -webkit-box',
+          '-webkit-box-orient: vertical',
+          '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
+          'overflow: hidden',
+        ],
+        ...(selector === titleClamp ? [] : [spacing]),
       ]);
     }
-    expect(all.filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
-      {
-        at: '',
-        selector: '.todo-cell .todo-title',
-        declarations: ['white-space: normal', 'overflow-wrap: anywhere'],
-      },
-    ]);
+    expect(
+      all
+        .filter((rule) => rule.selector === '.todo-cell .todo-title')
+        .map((rule) => rule.declarations),
+    ).toEqual([spacing, ['white-space: normal', 'overflow-wrap: anywhere']]);
     // The property it reads is the one the card writes from title_max_lines, above its to-dos.
     lists[CHORES] = BUSY;
     const card = await mount({ view: 'list', days_to_show: 3, title_max_lines: 2 });
@@ -4924,7 +4920,7 @@ describe('what the to-do stylesheet keeps', () => {
       '.column-events > .todo-cell',
     ]) {
       // The title keeps 0.2em above its first line, the room above an event's title...
-      const title = [...of(titleClamp), ...of(`${cell} .todo-title`)];
+      const title = [...of('.todo-cell .todo-title'), ...of(`${cell} .todo-title`)];
       const [paddingTop] = ems(title, 'padding-block');
       const [marginTop] = ems(title, 'margin-block-start');
       expect(+(paddingTop + marginTop).toFixed(3)).toBe(0.2);
@@ -5144,7 +5140,7 @@ describe('what the to-do stylesheet keeps', () => {
     // 2.75em. Its thresholds, half an em with anchors and 1.875em without, fall between.
     const ems = (text: string) => [...text.matchAll(/(-?[\d.]+)em/g)].map((m) => +m[1]);
     const cell = '.day-table td.todo-cell';
-    const title = [...of(titleClamp), ...of(`${cell} .todo-title`)];
+    const title = [...of('.todo-cell .todo-title'), ...of(`${cell} .todo-title`)];
     const room =
       ems(title.find((d) => d.startsWith('padding-block:'))!)[0] +
       ems(title.find((d) => d.startsWith('margin-block-start:'))!)[0];
