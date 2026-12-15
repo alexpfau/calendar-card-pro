@@ -38,6 +38,7 @@
   "newEvent": "Nowe wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",
+  "filterTotal": "Filtr kalendarzy, kalendarze: {count}",
   "showAll": "Pokaż wszystkie",
   "hideAll": "Ukryj wszystkie",
   "groupSources": "Kalendarze: {names}",

@@ -234,6 +234,8 @@ describe('the rewrite', () => {
       'data-held',
       'data-label-failed',
       'data-lanes-beyond',
+      // The sides of the chips' strip with more chips beyond them, which it fades.
+      'data-left',
       'data-list-head',
       'data-month',
       'data-more-below',
@@ -246,6 +248,7 @@ describe('the rewrite', () => {
       // Keeps text unselected while a finger holds a row to lift it.
       'data-press',
       'data-probe',
+      'data-right',
       'data-scroll-labels',
       'data-sheet-drag',
       'data-stacked',

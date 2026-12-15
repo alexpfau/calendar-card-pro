@@ -43,6 +43,7 @@
   "newEvent": "新活动",
   "movedTo": "已移至 {time}",
   "undo": "撤销",
+  "filterTotal": "日历筛选，{count} 个日历",
   "showAll": "全部显示",
   "hideAll": "全部隐藏",
   "groupSources": "来自 {names}",

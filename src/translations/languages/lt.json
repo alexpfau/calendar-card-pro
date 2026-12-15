@@ -38,6 +38,7 @@
   "newEvent": "Naujas įvykis",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",
+  "filterTotal": "Kalendorių filtras, kalendorių: {count}",
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",
   "groupSources": "Kalendoriai: {names}",

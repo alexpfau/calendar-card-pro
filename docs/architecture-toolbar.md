@@ -171,11 +171,21 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   `hidden` (the start) from an empty one (every calendar shown). `_hideCalendars` forgets the
   entry whenever the set is the start, so a card that starts nothing hidden never stores an empty
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
-- **Chips fold by measurement.** `_syncLegendFit` folds the chips into the `menu` button after a
-  render, never inside a resize, since either can change the card's height; unfolding needs
-  `UI.LEGEND_UNFOLD_MARGIN` of room so the two cannot alternate. The fold is judged by
-  `Legend.legendItems`, in `_legend()` and `_syncLegendFit` alike: two readings of the chips that
-  disagreed would fold and unfold them on every render.
+- **Chips fit, scroll or fold by measurement.** `_syncLegendFit` reads the chips after a render
+  and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
+  while the first three, their gaps and two 16px fades fit the strip scroll in it (`_legendStrip`,
+  `chip-strip.ts`); below that they fold into the `menu` button, never inside a resize, since a
+  fold can change the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
+  whichever form comes back first, so the two cannot alternate. The plan reasons from the room
+  chips that fit have (`fitRoomFromStrip` converts a strip's), so drawing the strip, with its
+  wider gaps, never changes the answer. The fold and the strip are judged by `Legend.legendItems`,
+  in `_legend()` and `_syncLegendFit` alike: two readings of the chips that disagreed would fold
+  and unfold them on every render.
+- **The strip is the chips' own box.** `.toolbar-legend.scrolls` scrolls, so a card moving between
+  chips that fit and a strip keeps every chip element and its focus. Its listeners (wheel, mouse
+  drag, keyboard focus, fades) are bound only while it scrolls, so chips that fit listen for what
+  they always did; `syncStripEdges` sets `data-left` and `data-right` from its position after
+  every measurement and scroll, and clears them from chips that fit.
 - **A person's chip is a calendar with its lists.** A list whose `link_calendar` names a calendar
   the legend lists is one of its `parts`, not a chip of its own; pressing it, or its menu row, hides
   or shows them together (`_showCalendars`), and each id is stored where it always was. Its split

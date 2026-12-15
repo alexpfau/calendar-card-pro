@@ -30,6 +30,7 @@
   "newEvent": "אירוע חדש",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",
+  "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",
   "showAll": "הצגת הכל",
   "hideAll": "הסתרת הכל",
   "groupSources": "לוחות שנה: {names}",

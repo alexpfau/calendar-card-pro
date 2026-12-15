@@ -30,6 +30,7 @@
   "newEvent": "Eveniment nou",
   "movedTo": "Mutat la {time}",
   "undo": "Anulează",
+  "filterTotal": "Filtru calendare, calendare: {count}",
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",
   "groupSources": "Calendare: {names}",

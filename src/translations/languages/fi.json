@@ -51,6 +51,7 @@
   "newEvent": "Uusi tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",
+  "filterTotal": "Kalenterisuodatin, {count} kalenteria",
   "showAll": "Näytä kaikki",
   "hideAll": "Piilota kaikki",
   "groupSources": "Kalenterit: {names}",

@@ -30,6 +30,7 @@
   "newEvent": "Nov dogodek",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",
+  "filterTotal": "Filter koledarjev, koledarji: {count}",
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",
   "groupSources": "Koledarji: {names}",

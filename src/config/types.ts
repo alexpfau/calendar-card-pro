@@ -2511,6 +2511,13 @@ export interface Translations {
    */
   eventCount: string;
   eventCountOne: string;
+  /**
+   * The calendar filter's button while its chips scroll, with `{count}` where the number of
+   * calendars and lists it lists goes ("Calendar filter, 10 calendars"). Never fewer than four,
+   * since a strip shows three; a language whose numbers need more than one form writes one that
+   * reads for all of them, as Polish does with "kalendarze: {count}".
+   */
+  filterTotal: string;
   /** The calendar filter's menu: the buttons that show every calendar it lists, or hide them. */
   showAll: string;
   hideAll: string;
