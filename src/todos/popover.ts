@@ -12,11 +12,12 @@
 import type { TemplateResult } from 'lit';
 import type { ChildPart } from 'lit/directive.js';
 
+import { notesLimit } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import type { TodoKit } from './kit';
-import type { ListModel, Model, RowModel } from './model';
+import { type ListModel, type Model, type RowModel, notesOf } from './model';
 import {
   type MoveDraft,
   type MoveOffer,
@@ -30,7 +31,16 @@ import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
 import { completedText, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
-import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
+import {
+  type Change,
+  FEATURE,
+  addData,
+  deleteWrite,
+  editWrite,
+  editedNotes,
+  notesWith,
+  sameDue,
+} from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
@@ -823,8 +833,14 @@ export function itemSession(
     // An untouched due goes as the instant it is, which the move shapes for the list: rebuilt from
     // the form's wall time, a time in a clock change's repeated hour could land an hour off.
     const due = draft.due !== undefined ? gated : row.item.due;
+    // Its notes as stored, line and all, where none were drafted; drafted notes take its line along
+    // on a card that reads one (backlog item 817).
     const description =
-      draft.description !== undefined ? draft.description || null : row.item.description;
+      draft.description === undefined
+        ? row.item.description
+        : row.meta
+          ? notesWith(draft.description || null, row.item.description)
+          : draft.description || null;
     submitted = { summary, due, description };
     phase = 'moving';
     error = '';
@@ -862,7 +878,7 @@ export function itemSession(
     if (
       (list.mask & FEATURE.notes) !== 0 &&
       draft.description !== undefined &&
-      (draft.description || null) !== row.item.description
+      (draft.description || null) !== notesOf(row)
     ) {
       change.description = draft.description || null;
     }
@@ -886,7 +902,14 @@ export function itemSession(
     update();
     const later = laterOutcome(session, row.item.summary);
     ops.start({
-      ...editWrite(listId, row.item.uid, change, list.mask, session.gate(listId, 'allow_edit')),
+      ...editWrite(
+        listId,
+        row.item.uid,
+        editedNotes(change, notesOf(row), !!row.meta),
+        list.mask,
+        session.gate(listId, 'allow_edit'),
+        notesLimit(session.host.hass(), listId),
+      ),
       onChange: (write) => settle(write, closeIt, later, false),
     });
   };
@@ -1015,13 +1038,13 @@ export function itemSession(
       const draftedNotes = (shape.mask & FEATURE.notes) !== 0 ? draft.description : undefined;
       const shown = {
         summary: draft.summary ?? item.summary,
-        description: draftedNotes !== undefined ? draftedNotes : item.description,
+        description: draftedNotes !== undefined ? draftedNotes : notesOf(row),
       };
       const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
-        (draftedNotes !== undefined && (draftedNotes || null) !== item.description) ||
+        (draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row)) ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
         !!target ||
         chosenGone;
@@ -1030,8 +1053,10 @@ export function itemSession(
       // What the chosen list cannot keep, then what a move is, and a repeating list's warning.
       const moveLines: string[] = [];
       if (target || chosenGone) {
-        const notes = draft.description !== undefined ? draft.description : item.description;
-        if (target && notes && !target.keeps.notes) {
+        const notes = draft.description !== undefined ? draft.description : notesOf(row);
+        // Assignees and priority are kept in the notes, and lost with them (backlog item 817).
+        const line = !!row.meta && (row.meta.assignees.length > 0 || !!row.meta.priority);
+        if (target && (notes || line) && !target.keeps.notes) {
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
         }
         if (target && dueDraft.on && !target.keeps.date) {
@@ -1506,7 +1531,9 @@ export function addSession(
       update();
       return;
     }
-    const fields = addData(value, list.keeps.notes && notes.trim() ? notes.trim() : null);
+    const kept = list.keeps.notes && notes.trim() ? notes.trim() : null;
+    // On a card that reads the notes line, a line typed into new notes stays notes (backlog item 817).
+    const fields = addData(value, session.model().notesLine && kept ? notesWith(kept, null) : kept);
     phase = 'sending';
     error = '';
     update();

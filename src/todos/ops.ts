@@ -85,6 +85,12 @@ export type Reason =
   | 'timeout'
   | 'canceled'
   | 'busy'
+  // A part of a to-do's notes an edit changes moved underneath it (backlog item 817).
+  | 'changed'
+  // A newer version's notes line holds the to-do's assignees and priority.
+  | 'newer'
+  // The notes would outgrow what the list's integration keeps.
+  | 'tooLong'
   | (string & {});
 
 /**
@@ -99,6 +105,12 @@ export interface WriteRequest {
   readonly service: 'update_item' | 'remove_item' | 'move_item';
   /** The service data beside `item`: only what changed. */
   readonly data?: Readonly<Record<string, unknown>>;
+  /**
+   * More service data, built from the list's latest items at each gate, the last right before the
+   * write goes: a to-do's notes laid over what another device changed meanwhile (backlog item
+   * 817). A reason blocks the write.
+   */
+  readonly compose?: (items: readonly TodoItem[]) => Readonly<Record<string, unknown>> | Reason;
   /** The feature bits the write needs, all of them. */
   readonly bits: number;
   /** Whether a snapshot shows the write done. */
@@ -241,6 +253,8 @@ class Write implements Operation {
   seen = false;
   /** Whether it is its list's one reorder in flight (`TodoOps.reordering`). */
   reorders = false;
+  /** What its `compose` built at its last gate, which goes with its data. */
+  composed?: Readonly<Record<string, unknown>>;
   timer?: ReturnType<typeof setTimeout>;
   readonly settled: Promise<Operation>;
   private resolve!: (operation: Operation) => void;
@@ -1351,8 +1365,13 @@ export class TodoOps {
    * @returns Why it may not be sent, or null
    */
   private gate(write: Write): Reason | null {
-    const { listId, uid, bits, gate } = write.request;
-    return this.itemGate(listId, uid, bits, gate);
+    const { listId, uid, bits, gate, compose } = write.request;
+    const blocked = this.itemGate(listId, uid, bits, gate);
+    if (blocked || !compose) return blocked;
+    const composed = compose(this.host.list(listId)?.items ?? []);
+    if (typeof composed === 'string') return composed;
+    write.composed = composed;
+    return null;
   }
 
   /**
@@ -1392,7 +1411,8 @@ export class TodoOps {
    * @param write - The write
    */
   private send(write: Write): void {
-    const { listId, uid, service, data } = write.request;
+    const { listId, uid, service } = write.request;
+    const data = { ...write.request.data, ...write.composed };
     const list = this.host.list(listId);
     write.seqAtSend = list?.seq ?? 0;
     write.leaseAtSend = list?.lease ?? 0;

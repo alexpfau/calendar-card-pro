@@ -8,7 +8,7 @@
 import type { TemplateResult } from 'lit';
 
 import { ICON_INFO } from './icons';
-import type { ListModel, RowModel } from './model';
+import { type ListModel, type RowModel, notesOf } from './model';
 import { checkoffText } from './popover';
 import type { Session } from './session';
 import { dueText } from './text';
@@ -109,7 +109,7 @@ export function rowTemplate(
   const about = html`<span hidden id=${`${id}-about`}
     >${session.inDirection(due ? `${due}, ${list.name}` : list.name)}</span
   >`;
-  const notes = options.notes ? (item.description?.trim() ?? '') : '';
+  const notes = options.notes ? (notesOf(row)?.trim() ?? '') : '';
   const notesId = notes ? `${id}-notes` : undefined;
   const described = [`${id}-about`, notesId, statusId].filter(Boolean).join(' ');
   const name = overdue ? `${item.summary}, ${s.overdue}` : item.summary;

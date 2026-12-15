@@ -47,6 +47,7 @@ import {
   completedAt,
   completedRows,
   defaultList,
+  notesOf,
   offersDates,
   openRows,
   railCounts,
@@ -589,7 +590,13 @@ export function createView(
     const shown =
       list && editsInPlace(list, row, side) ? addRows.editStatus(row.key)?.shown : undefined;
     return shown
-      ? { ...row, item: { ...row.item, ...shown }, due: dueState(shown.due, !row.done, model.now) }
+      ? {
+          ...row,
+          // Its notes as stored stay, line and all; what it shows is what the edit sent.
+          item: { ...row.item, ...shown, ...(row.meta && { description: row.item.description }) },
+          ...(row.meta && { meta: { ...row.meta, notes: shown.description } }),
+          due: dueState(shown.due, !row.done, model.now),
+        }
       : row;
   };
 
@@ -1471,7 +1478,7 @@ export function createView(
     const notes = session.todos().show_notes
       ? Math.min(
           BOARD_NOTE_LINES,
-          (row.item.description ?? '').split('\n').filter((line) => line.trim()).length,
+          (notesOf(row) ?? '').split('\n').filter((line) => line.trim()).length,
         )
       : 0;
     const lines =

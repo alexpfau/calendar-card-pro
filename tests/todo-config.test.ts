@@ -161,6 +161,8 @@ describe('resolveTodos', () => {
       allow_edit: true,
       allow_delete: true,
       view_in: 'card',
+      assignees: true,
+      priority: false,
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -186,6 +188,8 @@ describe('resolveTodos', () => {
       allow_edit: false,
       allow_delete: false,
       view_in: 'full_size',
+      assignees: false,
+      priority: true,
     };
     expect(resolveTodos(written, warn)).toEqual(written);
     expect(warn).not.toHaveBeenCalled();

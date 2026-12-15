@@ -147,6 +147,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Calendar-day leaves read the layout's label switch and the dashboard's direction.
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
+  // The card hands over whom its to-dos can be assigned to (backlog item 817).
+  55: ['7f96255391ffaf0f'],
 };
 
 describe('the kit version', () => {

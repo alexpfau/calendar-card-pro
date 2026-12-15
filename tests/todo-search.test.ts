@@ -241,6 +241,31 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(opened.params.source.find('shopping').total).toBe(0);
   });
 
+  it('searches a to-do’s notes without its notes line where the card reads it (backlog item 817)', async () => {
+    const line = 'CCP-META/1: assignee=person.ben; priority=high';
+    const total = async (config: Record<string, unknown>, term: string) => {
+      const at = home();
+      const card = await mount(config, at);
+      at.fake.push(CHORES, [
+        ...CHORE_ITEMS,
+        pushed('t1', 'Take out recycling', { description: `Blue bin\n${line}` }),
+      ]);
+      await settle([card]);
+      const opened = await openSearch(card);
+      await settle([card]);
+      const found = opened.params.source.find(term).total;
+      opened.gone();
+      document.body.replaceChildren();
+      return found;
+    };
+    const reads = { ...LIST_CARD, todos: { priority: true } };
+    expect(await total(reads, 'blue bin')).toBe(1);
+    expect(await total(reads, 'ccp-meta')).toBe(0);
+    expect(await total(reads, 'person.ben')).toBe(0);
+    // With both switches off it is notes like any other, and found as such.
+    expect(await total(LIST_CARD, 'ccp-meta')).toBe(1);
+  });
+
   it('names a passed time without giving the result overdue status', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

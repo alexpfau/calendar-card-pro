@@ -1593,6 +1593,13 @@ export interface TodosConfig {
   allow_delete?: boolean;
   /** Where the To-dos view is offered, on a card with a calendar. */
   view_in?: TodoViewPlace;
+  /**
+   * Whether to-dos in shared lists can be assigned to the card's people: on by itself once the
+   * card has a person and a shared list that keeps notes; `false` turns it off.
+   */
+  assignees?: boolean;
+  /** Whether to-dos take a priority, low, medium or high, on every list that keeps notes. */
+  priority?: boolean;
 }
 
 /** One button the configuration adds to the toolbar. */

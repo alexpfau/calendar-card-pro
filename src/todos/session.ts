@@ -7,6 +7,7 @@
  * overlay's card makes none of its own, so its release flushes nothing.
  */
 
+import { rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors } from './colors';
@@ -250,6 +251,7 @@ export class Session {
     // The registry's colors too: a linked list may take its calendar's, and they change with no new
     // `hass` (`utils/entity-colors.ts`), each read handing over a new map.
     const registry = this.kit.entityColors();
+    const roster = rosterOf(this.host);
     const key = [
       this.version,
       hass,
@@ -259,6 +261,7 @@ export class Session {
       registry,
       this.host.templateVersion?.(),
       this.gone(),
+      roster,
     ];
     if (this.built && key.every((part, index) => part === this.built!.key[index])) {
       return this.built.model;
@@ -274,6 +277,7 @@ export class Session {
       calendarColors: calendarColors(config),
       mixes: this.kit.supportsColorMix(),
       registry,
+      roster,
     });
     this.built = { key, model };
     return model;
