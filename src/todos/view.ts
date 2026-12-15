@@ -56,6 +56,7 @@ import {
 } from './model';
 import { createRowMotion, leaving } from './motion';
 import type { AddOperation } from './ops';
+import { assigneesShown, drawsPeople, whoseRow } from './people';
 import {
   type AddSeed,
   type ItemSeed,
@@ -65,7 +66,6 @@ import {
   itemSession,
   reasonText,
 } from './popover';
-import { assigneesShown, drawsPeople, whoseRow } from './people';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';

@@ -16,6 +16,7 @@ import { limitedGate, notesLimit } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
+import { ICON_CHECK, ICON_NOBODY } from './icons';
 import type { TodoKit } from './kit';
 import { type ListModel, type Model, type RowModel, notesOf } from './model';
 import {
@@ -26,10 +27,9 @@ import {
   moveText,
   repeats,
 } from './move';
-import { ICON_CHECK, ICON_NOBODY } from './icons';
 import { type Priority, parseNotes, sameAssignees } from './notes-line';
-import { personTile, priorityMarks } from './people';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
+import { personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
@@ -670,7 +670,8 @@ function pickers(session: Session, row: RowModel, list: ListModel, picks: Picks)
     const at = levels.indexOf(level);
     choose(levels[(at + step + levels.length) % levels.length]);
   };
-  return html`${assigned}<div
+  return html`${assigned}
+    <div
       class="cell todo-pick todo-priority-pick"
       role="radiogroup"
       aria-labelledby="todo-pick-priority"

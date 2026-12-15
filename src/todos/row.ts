@@ -167,8 +167,7 @@ export function rowTemplate(
         >`
       : nothing;
   // The (i) joins the description's one binding, so a row without it keeps the markup it had.
-  const tail =
-    info === nothing && end === nothing ? about : html`${end}${info}${about}`;
+  const tail = info === nothing && end === nothing ? about : html`${end}${info}${about}`;
   const inMeta = !!options.labelInMeta && !!meta && label !== nothing;
   const metaLine = meta
     ? html`<span class="todo-meta">${inMeta ? html`${label}${meta}` : meta}</span>`

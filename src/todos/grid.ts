@@ -29,13 +29,7 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
-import {
-  assigneesShown,
-  drawsPeople,
-  faces,
-  priorityMarks,
-  priorityShown,
-} from './people';
+import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
@@ -246,8 +240,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
   ) => {
     // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11); a
     // collapsed marker, which names its first to-do for several, keeps the label rule.
-    const who =
-      single && drawsPeople(session.model()) ? assigneesShown(todo.list, todo.row) : [];
+    const who = single && drawsPeople(session.model()) ? assigneesShown(todo.list, todo.row) : [];
     const label = who.length
       ? faces(session, who, 'mark')
       : labeled

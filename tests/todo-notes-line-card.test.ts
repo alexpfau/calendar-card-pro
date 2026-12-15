@@ -236,7 +236,10 @@ describe('a café card: people with no calendars, and one shared list', () => {
       { token: 'person.ben', identity: 'ben', name: 'Ben', picture: 'person.ben' },
     ]);
     // A person's own list is hers, which her to-dos are drawn by where lists meet.
-    expect([roster.ownerOf?.(CHORES), roster.ownerOf?.(ERRANDS)]).toEqual([undefined, 'person.ben']);
+    expect([roster.ownerOf?.(CHORES), roster.ownerOf?.(ERRANDS)]).toEqual([
+      undefined,
+      'person.ben',
+    ]);
     expect([roster.takesAssignees(CHORES), roster.takesAssignees(ERRANDS)]).toEqual([true, false]);
     // The same roster while the configuration stays, so the model is not built again for it.
     expect((card as Hosted)._todoHost.roster()).toBe(roster);

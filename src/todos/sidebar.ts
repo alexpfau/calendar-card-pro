@@ -44,8 +44,8 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
-import { addSession, checkoffPress, itemSession } from './popover';
 import { type RowPeople, assigneesShown, drawsPeople, whoseRow } from './people';
+import { addSession, checkoffPress, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -1527,7 +1527,10 @@ export function createSidebar(
                       ? session.label(model.lists.find((list) => list.id === slot.listId)!)
                       : undefined,
                   labelInMeta: true,
-                  people: peopleOf(slot, model.lists.find((list) => list.id === slot.listId)!),
+                  people: peopleOf(
+                    slot,
+                    model.lists.find((list) => list.id === slot.listId)!,
+                  ),
                   press: (ev) => press(ev, slot),
                   open: (anchor, ev) => {
                     if (motion.moving(anchor, ev)) return;

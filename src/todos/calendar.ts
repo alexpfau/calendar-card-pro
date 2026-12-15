@@ -24,6 +24,15 @@ import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
+import {
+  type RowPeople,
+  assigneesShown,
+  drawsPeople,
+  faces,
+  priorityMarks,
+  priorityShown,
+  whoWords,
+} from './people';
 import { checkoffPress, checkoffText, itemSession } from './popover';
 import {
   type DayItem,
@@ -41,15 +50,6 @@ import {
   splitByLane,
 } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
-import {
-  type RowPeople,
-  assigneesShown,
-  drawsPeople,
-  faces,
-  priorityMarks,
-  priorityShown,
-  whoWords,
-} from './people';
 import { encodeId, rowTemplate, whenEnded } from './row';
 import type { Session } from './session';
 import {
@@ -1042,7 +1042,15 @@ export function createCalendar(
       priorityShown(todo.list, row),
     );
     return session.inDirection(
-      [s.todo, `${row.item.summary}${who}`, time, todo.list.name, state, denseStatus(session, todo), passed]
+      [
+        s.todo,
+        `${row.item.summary}${who}`,
+        time,
+        todo.list.name,
+        state,
+        denseStatus(session, todo),
+        passed,
+      ]
         .filter(Boolean)
         .join(separator(session)),
     );
