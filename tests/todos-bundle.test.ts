@@ -147,8 +147,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Calendar-day leaves read the layout's label switch and the dashboard's direction.
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
+  // v7.1's: the calendar filter's named groups removed (taken on feature/v7.1).
+  55: ['432157882c6dffb5'],
   // The card's language file carries the filter button's name while its chips scroll.
-  55: ['83d3aa4fd5e00752'],
+  56: ['83d3aa4fd5e00752'],
 };
 
 describe('the kit version', () => {
