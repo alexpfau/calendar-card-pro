@@ -2450,10 +2450,25 @@ entries, saying so on its page.
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither
 asks for confirmation: the line it leaves where the row was carries Undo, and takes focus.
 
-**Add Calendar adds a calendar only once.** Home Assistant's entity selector is handed the
-calendars already on the card as `exclude_entities`; where a Home Assistant does not honor it,
-choosing one already on the card shows "Anna is already on the card." with Open Anna instead of
-enabling Add. A second entry of one calendar comes only from Duplicate.
+**Add is one panel, and adds a calendar only once** (backlog item 821). Add Calendar, Add To-do
+List and the People & Shared Spaces block's Add all open it in their own place, and those two
+buttons are drawn as they always were, so a card that adopts nothing keeps its overview byte for
+byte. Its picker finds calendars and lists and leaves out only what the panel holds, since one on
+the card can be moved under a person or a shared space. A shared space with exactly one source and
+no name or look writes that source alone through Add Calendar's or Add To-do List's own write; there,
+a source already on the card shows "Anna is already on the card." with Open Anna instead of enabling
+Add. A second entry of one calendar comes only from Duplicate.
+
+**People and shared spaces are written by `people.ts`, never reordered.** It puts an entry or a
+list under an identity with `belongs_to` where it stands and appends what joins, so the calendar
+list's order rules hold; a calendar with several entries moves an entry at a time, from each
+entry's page. An identity's page is routed by its `id` (`{ kind: 'identity', id }`), which the
+editor writes once and keeps through renames, so it needs no keys of its own: an outside change
+that takes the id away closes the page. A calendar's or a list's page under someone leaves out
+the fields its owner gives (`plan.ts` › `PlanCtx.resting`, gated ones too) and keeps their keys
+written. The block, the facts and the owner choice draw nothing on a card without identities, and
+each sits in a binding the page already had, so the zero-impact records move only by the editor's
+stylesheet fingerprint.
 
 **Reordering never moves a row in the DOM until it writes.** A calendar has one drag handle, on its
 own row (`reorder.ts` decides the order; `views/reorder.ts` draws the handle and follows the
