@@ -18,7 +18,6 @@
  * `rendering/lanes.ts`, which only the card imports.
  */
 
-import { entryUnits } from '../config/groups';
 import type * as Types from '../config/types';
 
 /** One lane, with the entries that draw into it. */
@@ -250,8 +249,7 @@ export function laneUniverse(
 /**
  * The lanes a layout draws: the universe less the lanes whose every calendar the calendar filter
  * hides, and a list's own lane where it hides each of its lists. A lane keeps its place while any
- * of its calendars or lists shows. An entry in a named group is shown or hidden with its group
- * (`config/groups.ts`), so a lane whose every entry is in a hidden group goes too.
+ * of its calendars or lists shows.
  *
  * @param universe - The layout's lanes ({@link laneUniverse})
  * @param hiddenCalendars - The calendars the calendar filter hides now
@@ -263,6 +261,6 @@ export function shownLanes(
 ): Lane[] {
   if (hiddenCalendars.size === 0) return [...universe];
   return universe.filter((lane) =>
-    [...entryUnits(lane.entries), ...(lane.lists ?? [])].some((id) => !hiddenCalendars.has(id)),
+    [...lane.entityIds, ...(lane.lists ?? [])].some((id) => !hiddenCalendars.has(id)),
   );
 }

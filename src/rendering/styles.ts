@@ -2283,14 +2283,6 @@ export const cardStyles = css`
     }
   }
 
-  /* A group's second line: the calendars it joins, smaller and quieter than its name. */
-  .legend-menu-sources {
-    display: block;
-    font-size: 0.85em;
-    font-weight: normal;
-    color: var(--secondary-text-color);
-  }
-
   .legend-menu-label,
   .custom-menu-label,
   .layout-menu-label {
