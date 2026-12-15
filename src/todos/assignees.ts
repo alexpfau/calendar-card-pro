@@ -1,0 +1,67 @@
+/**
+ * Assigning to-dos to people, and their priority (backlog item 817): whom a card can assign, when
+ * its switch is on, and how long a list's notes may grow. The card resolves its people and shared
+ * spaces (`TodoHost.roster`); `todos.js` only reads the result, so there is one resolver.
+ */
+
+import type { ResolvedTodos } from './config';
+import type { TodoHost, TodoRoster } from './kit';
+import type { Hass } from '../config/types';
+
+/** No one to assign: what a host that names no people gives. */
+export const NO_ROSTER: TodoRoster = Object.freeze({
+  people: Object.freeze([]),
+  takesAssignees: () => false,
+});
+
+/**
+ * Whom a host's to-dos can be assigned to.
+ *
+ * @param host - The card, or what stands in for it
+ * @returns Its roster; no one where it names none
+ */
+export function rosterOf(host: Pick<TodoHost, 'roster'>): TodoRoster {
+  return host.roster?.() ?? NO_ROSTER;
+}
+
+/**
+ * Whether a card assigns to-dos (decision D12): on by itself once it has a person and a list that
+ * takes assignees and keeps notes; `todos.assignees: false` turns it off.
+ *
+ * @param todos - The `todos:` block
+ * @param roster - Whom the card can assign
+ * @param lists - Each list's id, and whether it keeps notes
+ * @returns Whether it does
+ */
+export function assigns(
+  todos: Pick<ResolvedTodos, 'assignees'>,
+  roster: TodoRoster,
+  lists: ReadonlyArray<{ readonly id: string; readonly notes: boolean }>,
+): boolean {
+  return (
+    todos.assignees !== false &&
+    roster.people.length > 0 &&
+    lists.some((list) => list.notes && roster.takesAssignees(list.id))
+  );
+}
+
+/**
+ * The most characters each integration keeps in a to-do's notes, where it says: a write over it
+ * fails before it is sent rather than having the integration cut the notes, or the line, short.
+ */
+const NOTES_LIMITS: Readonly<Record<string, number>> = {
+  google_tasks: 8192,
+  todoist: 16384,
+  home_tasks: 5000,
+};
+
+/**
+ * How many characters a list's notes may hold, by the integration that provides it.
+ *
+ * @param hass - Home Assistant
+ * @param listId - The list
+ * @returns The limit, or undefined where none is known
+ */
+export function notesLimit(hass: Hass | undefined, listId: string): number | undefined {
+  return NOTES_LIMITS[hass?.entities?.[listId]?.platform ?? ''];
+}

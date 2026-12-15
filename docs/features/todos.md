@@ -1162,6 +1162,40 @@ value other than `true` or `false` reads as `true`, with a warning in the browse
 the visual editor says so.
 :::
 
+## 👥 Assignees & Priority
+
+A to-do on a shared list can be assigned to the card's people, so a household or a small team sees
+who is doing what, and any to-do can take a priority. Assigning turns itself on once the card has a
+person and a shared list that keeps notes; priority is turned on with `priority`.
+
+```yaml
+todos:
+  assignees: false # never assign to-dos on this card
+  priority: true # low, medium or high on every list that keeps notes
+```
+
+| Option              | Type    | Default | Description                                                                                      |
+| ------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `todos → assignees` | boolean | `true`  | Whether to-dos on shared lists can be assigned, once the card has a person; `false` turns it off |
+| `todos → priority`  | boolean | `false` | Whether to-dos take a priority, low, medium or high, on every list that keeps notes              |
+
+- Only a shared list takes assignees. A person's own list is hers alone, so its to-dos are never
+  assigned to someone else.
+- Both are kept as one line at the end of the to-do's notes, such as
+  `CCP-META/1: assignee=person.anna,person.ben; priority=high`. The card hides that line and keeps
+  it whenever the to-do's title, due date or notes change. Other apps that show notes show it as
+  text, and any card with either option on reads the same line.
+- A list that keeps no notes takes neither, and a to-do moved to one loses both.
+- With both off, the card reads no such line: it shows as part of the notes, as in other apps.
+
+::: details When Another App Edits the Notes
+A line of notes added below it in another app is fine: the card reads the last line in that shape
+wherever it stands, and writes it back at the end. Deleting the line there unassigns the to-do and
+clears its priority. Where the part an edit changes was changed elsewhere in the meantime, the card
+stops rather than overwrite it, and says it was not saved. A change that would make the
+notes longer than the list's integration keeps, 8,192 characters for Google Tasks, is not sent.
+:::
+
 ## 🧩 What Each List Can Do
 
 What a list takes is up to its integration: Local To-do takes everything, while a shopping list may

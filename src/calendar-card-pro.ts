@@ -78,7 +78,14 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type {
+  TodoCalendar,
+  TodoHost,
+  TodoPeek,
+  TodoRoster,
+  TodoRuntime,
+  TodoSurfaceHandle,
+} from './todos/kit';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
@@ -2069,6 +2076,7 @@ class CalendarCardPro extends LitElement {
         if (!this.hasUpdated && this.config) this._refreshVisibility();
         return this._visibility.lists;
       },
+      roster: () => this._todoRoster(),
       openTodos: (destination, headline) =>
         this._showTodos(
           true,
@@ -2251,6 +2259,29 @@ class CalendarCardPro extends LitElement {
 
   /** This card as the to-do surfaces reach it. */
   private readonly _todoHost: TodoHost = this._makeTodoHost();
+  /** The roster `_todoRoster` last built, and the configuration it was built for. */
+  private _rosterMemo?: { readonly from: Types.Config | undefined; readonly roster: TodoRoster };
+
+  /**
+   * Whom the card's to-dos can be assigned to (backlog item 817): its people, each once, and which
+   * of its lists take assignees, a person's own never. The same object while the configuration
+   * stays, so `todos.js` builds its model again only when it moves. The full-size card holds the
+   * card's people too (`overlayConfig`), so it assigns as its opener does.
+   *
+   * @returns The roster
+   */
+  private _todoRoster(): TodoRoster {
+    const config = this.config as Types.Config | undefined;
+    const memo = this._rosterMemo;
+    if (memo && memo.from === config) return memo.roster;
+    const projection = config?._identities;
+    const roster: TodoRoster = {
+      people: projection ? Identities.rosterPeople(projection.identities) : [],
+      takesAssignees: (listId) => !!config && Identities.takesAssignees(listId, config),
+    };
+    this._rosterMemo = { from: config, roster };
+    return roster;
+  }
 
   /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
   private _cardWidthPx: number | null = null;
