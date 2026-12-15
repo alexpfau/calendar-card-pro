@@ -188,7 +188,7 @@ src/
 │   ├── card-language-files.ts    # Loads a card language's file, with its to-do strings
 │   ├── language-file.ts          # What the card's and the editor's language files share
 │   ├── registry.ts               # Every card language's table, for the tests and the gates
-│   ├── languages/                # Translation files (40 supported languages)
+│   ├── languages/                # Translation files (41 supported languages)
 │   │   ├── en.json               # English translations
 │   │   ├── de.json               # German translations
 │   │   └── ...                   # Other language files

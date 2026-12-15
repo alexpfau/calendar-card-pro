@@ -14,9 +14,8 @@ import { DEFAULT_LANGUAGE } from './language-codes';
  * Chromium carries no Norwegian Nynorsk for `Intl.DateTimeFormat` or `Intl.RelativeTimeFormat`,
  * the two services the card writes with, so without this a Nynorsk card's "Now", its countdowns
  * and its toolbar dates come out in English; Bokmål is what a Nynorsk reader would choose
- * instead. Measured in Chromium 151 against every card language, Nynorsk and Icelandic are the
- * only two it lacks there, and WebKit and Node carry every one. Icelandic has no neighbor its
- * readers read as their own, so it is not listed and reads in English.
+ * instead. Chromium 151 also lacks these two services for Icelandic and Basque. Neither has a
+ * shared fallback here, so both fall back to English where the browser has no data.
  *
  * Home Assistant set to Nynorsk or Icelandic replaces `Intl` with a polyfill holding that
  * language, and the card then loads its own language into it (`intl-locale-data.ts`), so this
