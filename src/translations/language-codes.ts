@@ -24,6 +24,7 @@ export const CARD_LANGUAGES = [
   'en-gb',
   'es',
   'et',
+  'eu',
   'fi',
   'fr',
   'he',

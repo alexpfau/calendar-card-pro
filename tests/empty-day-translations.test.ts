@@ -16,7 +16,7 @@ import * as Events from '../src/utils/events';
  * The card writes this string onto a day that has nothing on it. It used to say "No
  * upcoming events" and its equivalents, which is a claim about the *future* — correct
  * on a future day, wrong on a past one, and the card draws both. Now that a past
- * notice dims rather than disappearing, the wording has to be date-neutral in all 39
+ * notice dims rather than disappearing, the wording has to be date-neutral in all 40
  * languages, or a dimmed row reads as a statement about a future that has already
  * happened.
  *
@@ -66,6 +66,7 @@ const EXPECTED: Record<string, string> = {
   'en.json': 'No events',
   'es.json': 'No hay eventos',
   'et.json': 'Sündmusi pole',
+  'eu.json': 'Ez dago gertaerarik',
   'fi.json': 'Ei tapahtumia',
   'fr.json': 'Aucun événement',
   'he.json': 'אין אירועים',
@@ -124,9 +125,9 @@ describe('empty-day default wording', () => {
     expect(onDisk()).toEqual(EXPECTED);
   });
 
-  it('covers 39 languages and no more', () => {
-    expect(languageFiles()).toHaveLength(39);
-    expect(Object.keys(EXPECTED)).toHaveLength(39);
+  it('covers 40 languages and no more', () => {
+    expect(languageFiles()).toHaveLength(40);
+    expect(Object.keys(EXPECTED)).toHaveLength(40);
   });
 
   /**

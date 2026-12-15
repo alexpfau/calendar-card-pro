@@ -19,6 +19,7 @@ import enGB from './en-GB.json';
 import en from './en.json';
 import es from './es.json';
 import et from './et.json';
+import eu from './eu.json';
 import fi from './fi.json';
 import fr from './fr.json';
 import he from './he.json';
@@ -62,6 +63,7 @@ export const TODO_LANGUAGE_STRINGS: Readonly<Record<string, TodoStrings>> = {
   en: en,
   es: es,
   et: et,
+  eu: eu,
   fi: fi,
   fr: fr,
   he: he,

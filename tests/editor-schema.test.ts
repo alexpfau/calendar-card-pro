@@ -3358,7 +3358,9 @@ describe('editor: fields that must survive being typed into', () => {
     );
     expect(Object.keys(translated).sort()).toEqual([
       'de',
+      'es',
       'et',
+      'eu',
       'it',
       'ja',
       'ko',

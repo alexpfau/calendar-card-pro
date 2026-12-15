@@ -271,16 +271,38 @@ describe('the end time in a sentence', () => {
     ]);
   });
 
+  it('writes a Basque end time in parentheses, on both clocks', () => {
+    expect(timeOf(events[0], 'eu')).toBe('22:30, amaiera: bihar (0:30)');
+    expect(FormatUtils.formatEventTime(events[0], twelveHour, 'eu')).toBe(
+      '10:30 PM, amaiera: bihar (12:30 AM)',
+    );
+    expect(timeOf(events[1], 'eu')).toMatch(/^9:00, amaiera: .+ \(17:00\)$/);
+    expect(timeOf(events[2], 'eu')).toBe('Amaiera: gaur (12:00)');
+    expect(timeOf(events[3], 'eu')).toBe('Amaiera: bihar (8:00)');
+    expect(timeOf(events[4], 'eu')).toMatch(/^Amaiera: .+ \(17:00\)$/);
+  });
+
+  it('leaves the Basque all-day end without a time', () => {
+    expect(timeOf(allDays[0], 'eu')).toBe('Egun osoa, amaiera: gaur');
+    expect(timeOf(allDays[1], 'eu')).toBe('Egun osoa, amaiera: bihar');
+    // CLDR may include a parenthesized article in the Basque date (25(a)).
+    const end = timeOf(allDays[2], 'eu');
+    expect(end).toMatch(/^Egun osoa, amaiera: [^{}]+$/);
+    expect(end).toContain('25');
+    expect(end).toContain('igandea');
+    expect(end).not.toMatch(/\d{1,2}:\d{2}/);
+  });
+
   /** Whether a language writes any of the three strings as a template. */
   const templated = (language: string) => {
     const t = Localize.getTranslations(language);
     return [t.at, t.endsToday, t.endsTomorrow].some((text) => /\{\w+\}/.test(text));
   };
 
-  it('is a template in Hungarian, Japanese, Korean, Lithuanian and Chinese alone', () => {
+  it('is a template in Basque, Hungarian, Japanese, Korean, Lithuanian and Chinese alone', () => {
     // A language that takes up the template gets a test of its own above or below, rather
     // than passing the one after this by being skipped.
-    expect(LANGUAGES.filter(templated)).toEqual(['hu', 'ja', 'ko', 'lt', 'zh-cn', 'zh-tw']);
+    expect(LANGUAGES.filter(templated)).toEqual(['eu', 'hu', 'ja', 'ko', 'lt', 'zh-cn', 'zh-tw']);
   });
 
   it('ends every other language with `at`, a space and the time', () => {
@@ -296,7 +318,7 @@ describe('the end time in a sentence', () => {
         compared++;
       }
     }
-    expect(compared).toBe((LANGUAGES.length - 6) * shapes.length);
+    expect(compared).toBe((LANGUAGES.length - 7) * shapes.length);
   });
 
   it('leaves no placeholder behind in any language, on either clock', () => {
