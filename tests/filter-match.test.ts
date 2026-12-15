@@ -74,6 +74,19 @@ describe('wordPattern', () => {
     expect(matches('Ä', 'start', 'Ä: Ärztin')).toBe(true);
   });
 
+  it('ends a word at an emoji’s variation selector, a mark that belongs to no word', () => {
+    // U+FE0F asks for the emoji form; `\p{M}` counts it as a mark like an accent.
+    expect(matches('Flight', 'whole_words', '✈\uFE0FFlight to Rome')).toBe(true);
+    expect(matches('Flight', 'whole_words', '✈Flight to Rome')).toBe(true);
+    expect(matches('Training', 'whole_words', '⚽\uFE0FTraining')).toBe(true);
+    expect(matches('❤', 'whole_words', '❤\uFE0F Date')).toBe(true);
+    expect(matches('❤', 'start', '❤\uFE0F Date')).toBe(true);
+    // The supplementary selectors, U+E0100 to U+E01EF, end a word the same way.
+    expect(matches('Anna', 'start', 'Anna\u{E0100} Swim')).toBe(true);
+    // An accent still belongs to its word.
+    expect(matches('Cafe', 'whole_words', 'Cafe\u0301')).toBe(false);
+  });
+
   it('keeps an expression whole, so every alternative takes the boundaries', () => {
     // Ungrouped, the first alternative would carry the leading boundary and the last the
     // trailing one, and “Ten” would match through `^T`.

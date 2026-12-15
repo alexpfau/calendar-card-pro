@@ -9,18 +9,26 @@
  * A word is letters (`\p{L}`), the marks that accent them (`\p{M}`, so a decomposed é still
  * belongs to its word) and digits (`\p{N}`). A whole-word match is one neither side of which
  * touches another such character, which is what `\b` cannot say: without the `u` flag it knows
- * only ASCII, so `Caf\b` matches inside "Café". The boundary before a match is consumed rather
- * than looked behind, since Safari before 16.4 cannot parse a lookbehind; the card only tests
+ * only ASCII, so `Caf\b` matches inside "Café". Variation selectors are marks too, but end a
+ * word: "✈️Flight" holds the word Flight. The boundary before a match is consumed rather than
+ * looked behind, since Safari before 16.4 cannot parse a lookbehind; the card only tests
  * whether a pattern matches, so what it consumes is never read.
  */
 
 import type * as Types from '../config/types';
 
-/** One character of a word: a letter, a mark on one, or a digit. */
-const WORD_CHAR = '[\\p{L}\\p{M}\\p{N}]';
+/**
+ * The variation selectors, which `\p{M}` counts as marks: U+FE0F after ✈ asks for the emoji
+ * form, and belongs to no word. Without the `v` flag a class cannot subtract them, so the word
+ * class looks ahead past them instead.
+ */
+const SELECTOR = '[\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}]';
+
+/** One character of a word: a letter, a mark on one other than a selector, or a digit. */
+const WORD_CHAR = `(?:(?!${SELECTOR})[\\p{L}\\p{M}\\p{N}])`;
 
 /** Anything that is not one, or the text's edge, consumed in front of a whole word. */
-const BEFORE_WORD = '(?:^|[^\\p{L}\\p{M}\\p{N}])';
+const BEFORE_WORD = `(?:^|[^\\p{L}\\p{M}\\p{N}]|${SELECTOR})`;
 
 /**
  * The mode a stored `filter_match` reads as: anything but `whole_words` or `start` matches
