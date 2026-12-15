@@ -746,6 +746,7 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:starts_before A',
       'calendar:allday_expires_at A',
       'calendar:filter_field W',
+      'calendar:filter_match W',
       'calendar:blocklist A',
       'calendar:allowlist A',
       'calendar:compact_events_to_show A L',
@@ -849,8 +850,9 @@ describe('the page registry places every built field exactly once', () => {
     // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
     // Then the Second Calendar (backlog item 406).
     // Then a list's Hide When Empty (#1365).
-    expect(BUILT.size).toBe(313);
-    expect(PLACED).toHaveLength(313);
+    // Then a calendar's Match Words, how its two word lists match (backlog item 818).
+    expect(BUILT.size).toBe(314);
+    expect(PLACED).toHaveLength(314);
   });
 
   it('has no field built but unplaced', () => {
@@ -1067,7 +1069,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(27);
+    expect(modes).toHaveLength(28);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

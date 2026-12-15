@@ -146,6 +146,27 @@ describe("Split's review puts each shown event in the first part that keeps it",
     expect(worded.lines).toEqual(['Fri 16 · 17:00 · Friday training']);
     expect(other.count).toBe(mirrorCount(config, original) - 1);
   });
+
+  it('matches the words as the split says, whole words leaving “training” to “train”', () => {
+    const config = buildConfig({ entities: ['calendar.ben'], days_to_show: 7 });
+    const original = config.entities[0];
+    const window = reviewWindow(config, 'list', hass, reviewNow());
+    const counts = (match: Types.FilterMatch) =>
+      reviewParts(
+        reviewEvents(),
+        original,
+        splitEntry(original, { kind: 'words', terms: ['train'], field: 'title', match }, [{}, {}]),
+        window,
+        'list',
+        hass,
+        'en',
+      ).map((part) => part.count);
+
+    const all = mirrorCount(config, original);
+    expect(counts('anywhere')).toEqual([1, all - 1]);
+    expect(counts('whole_words')).toEqual([0, all]);
+    expect(counts('start')).toEqual([0, all]);
+  });
 });
 
 /**

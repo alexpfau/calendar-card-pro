@@ -243,7 +243,7 @@ the card-wide options for that one calendar:
 `show_time` · `show_location` · `location_icon` · `show_description` · `show_countdown` ·
 `countdown_max_days` · `show_countdown_allday` · `countdown_exact_days` · `show_time_left` ·
 `show_weather` ·
-`compact_events_to_show` · `blocklist` · `allowlist` · `filter_field` ·
+`compact_events_to_show` · `blocklist` · `allowlist` · `filter_field` · `filter_match` ·
 `replace_field` · `replace_pattern` · `replace_with` ·
 `year_field` · `year_pattern` ·
 `split_multiday_events` · `multiday_banners` · `event_type` · `starts_after` · `starts_before` · `allday_expires_at` · `days_of_week` · `visibility` ·

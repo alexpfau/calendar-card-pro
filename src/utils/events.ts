@@ -19,6 +19,7 @@ import { getTimeWindow, startDateFollowsToday } from './start-date';
 import * as StartWindow from './start-window';
 import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
+import { wordPattern } from './word-match';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -2970,6 +2971,7 @@ function filterEventsForEntity(
   }
 
   const field = entityConfig.filter_field;
+  const match = entityConfig.filter_match;
 
   // Both run, in this order, and the blocklist judges what the allowlist left. Until v4.2
   // the second test was an `else if`, so naming an allowlist silently retired the
@@ -2983,7 +2985,7 @@ function filterEventsForEntity(
   // that is the way the pair reads.
   if (entityConfig.allowlist) {
     try {
-      const allowPattern = new RegExp(entityConfig.allowlist, 'i');
+      const allowPattern = wordPattern(entityConfig.allowlist, match);
       matchedEvents = matchedEvents.filter((event) => {
         const subject = filterSubject(event, field);
         return Boolean(subject && allowPattern.test(subject));
@@ -2995,7 +2997,7 @@ function filterEventsForEntity(
 
   if (entityConfig.blocklist) {
     try {
-      const blockPattern = new RegExp(entityConfig.blocklist, 'i');
+      const blockPattern = wordPattern(entityConfig.blocklist, match);
       matchedEvents = matchedEvents.filter((event) => {
         const subject = filterSubject(event, field);
         return !(subject && blockPattern.test(subject));

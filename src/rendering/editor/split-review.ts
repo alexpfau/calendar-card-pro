@@ -5,7 +5,8 @@
  * DOM-free. The window and the per-entry eligibility are the card's own, mirrored from
  * `events.ts` rather than imported, because importing the card's filter would carry most of its
  * event module into the editor. The card's small utilities are reused as they are: the start
- * date grammar, `resolveEffectiveConfig` and the day arithmetic in `utils/dates.ts`. What keeps
+ * date grammar, `resolveEffectiveConfig`, the day arithmetic in `utils/dates.ts` and the word
+ * lists' matching in `utils/word-match.ts`. What keeps
  * the mirror honest is `tests/editor-split-review.dst.test.ts`, which runs the card's
  * `processEvents` and `groupEventsByDay` beside it in four time zones and fails where the two
  * name a different event or a different first day.
@@ -44,6 +45,7 @@ import {
 } from '../../utils/dates';
 import { parseStartDateExpression } from '../../utils/start-date';
 import { readStartWindow, startsInWindow } from '../../utils/start-window';
+import { wordPattern } from '../../utils/word-match';
 
 /** How long the review waits for Home Assistant before showing each part's rule alone. */
 export const READ_TIMEOUT = 15000;
@@ -178,8 +180,8 @@ export function entryKeeps(
     [own.allowlist, true],
     [own.blocklist, false],
   ] as const) {
-    if (!list || !compiles(String(list))) continue;
-    const matches = Boolean(subject && new RegExp(String(list), 'i').test(subject));
+    if (!list || !compiles(String(list), own.filter_match)) continue;
+    const matches = Boolean(subject && wordPattern(String(list), own.filter_match).test(subject));
     if (matches !== keep) return false;
   }
   return true;
