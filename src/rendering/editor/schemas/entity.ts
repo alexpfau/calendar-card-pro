@@ -29,6 +29,7 @@ export const ENTITY_TRISTATE_VALUES: Readonly<Record<string, ReadonlyArray<strin
   event_type: [INHERIT, 'all', 'timed', 'all_day'],
   days_of_week: [INHERIT, 'weekdays', 'weekends'],
   filter_field: ['title', 'location', 'description'],
+  filter_match: ['anywhere', 'whole_words', 'start'],
   replace_field: ['title', 'location', 'description'],
   year_field: ['description', 'title'],
 };
@@ -75,6 +76,9 @@ export const ENTITY_TRISTATE_STORED: Readonly<
   // The absent state is a *named field* here rather than an unfiltered one, so `title`
   // both stands for it and stores nothing — see `ENTITY_TRISTATE_DEFAULT` below.
   filter_field: { title: undefined, location: 'location', description: 'description' },
+  // `anywhere` is how the lists have always matched, so like `title` above it stands for the
+  // absent state and stores nothing.
+  filter_match: { anywhere: undefined, whole_words: 'whole_words', start: 'start' },
   // Its own entry rather than a share of `filter_field`'s, per the note above, even though
   // the two are identical today. They answer different questions about the same three
   // fields, and a shared table would make the next divergence a silent one.
@@ -105,6 +109,7 @@ export const ENTITY_TRISTATE_STORED: Readonly<
  */
 export const ENTITY_TRISTATE_DEFAULT: Readonly<Record<string, string>> = {
   filter_field: 'title',
+  filter_match: 'anywhere',
   replace_field: 'title',
   year_field: 'description',
 };
@@ -522,6 +527,9 @@ export function buildEntitySchema(ctx: SchemaCtx): HaFormSchema[] {
     { name: 'starts_before', selector: { text: { type: 'time' } } },
     { name: 'allday_expires_at', selector: { text: { type: 'time' } } },
     choice(ctx.language, 'filter_field'),
+    // After the field it qualifies, and before the two lists, for `filter_field`'s reason: how
+    // the words match is something a reader has to know before reading them.
+    choice(ctx.language, 'filter_match'),
     text('blocklist'),
     text('allowlist'),
     {

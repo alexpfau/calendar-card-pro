@@ -181,6 +181,7 @@ import * as Helpers from '../../utils/helpers';
 import * as Logger from '../../utils/logger';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
+import { filterMatchOf } from '../../utils/word-match';
 
 /** How many entries the list holds before Filter Calendars appears above it. */
 const CALENDAR_FILTER_ROWS = 8;
@@ -411,6 +412,7 @@ interface SplitSession extends Preview.PreviewSession {
   readonly step: number;
   readonly how?: 'type' | 'words';
   readonly field: Types.FilterField;
+  readonly match: Types.FilterMatch;
   /** The Word fields, as typed. */
   readonly terms: ReadonlyArray<string>;
   readonly parts: readonly [Split.SplitPart, Split.SplitPart];
@@ -10877,7 +10879,7 @@ export class CalendarCardProEditor extends LitElement {
           class="entity-form"
           data-hass=${feed}
           .hass=${hass}
-          .error=${this._patternError(slot, field, own, ctx)}
+          .error=${this._patternError(slot, field, own, ctx, data.filter_match)}
           .data=${own}
           .schema=${schema}
           .computeLabel=${text.label}
@@ -11101,13 +11103,14 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The line under a word list the card cannot read: Blocklist and Allowlist, built
-   * as the card builds them, and Countries To Remove, which the card wraps (`formatLocation`).
-   * Drawn through `ha-form`'s own error map, above the field.
+   * as the card builds them in the entry's Match Words, and Countries To Remove, which the card
+   * wraps (`formatLocation`). Drawn through `ha-form`'s own error map, above the field.
    *
    * @param slot - The form's slot, where the map is kept
    * @param field - The field
    * @param data - Its form's data
    * @param ctx - Schema context
+   * @param match - The entry's `filter_match`, for its two lists
    * @returns The map; undefined where the pattern reads, or the field is no word list
    */
   private _patternError(
@@ -11115,6 +11118,7 @@ export class CalendarCardProEditor extends LitElement {
     field: IndexedField,
     data: Readonly<Record<string, unknown>>,
     ctx: SchemaCtx,
+    match?: unknown,
   ): Record<string, string> | undefined {
     const name = field.node.name;
     const wrapped = field.id === 'events:location_country_pattern';
@@ -11123,7 +11127,9 @@ export class CalendarCardProEditor extends LitElement {
     }
     const value = data[name];
     if (typeof value !== 'string' || value === '') return undefined;
-    if (WordLists.compiles(wrapped ? `(${value})\\s*$` : value)) return undefined;
+    if (WordLists.compiles(wrapped ? `(${value})\\s*$` : value, wrapped ? undefined : match)) {
+      return undefined;
+    }
     return this._intern(`${slot}.error`, { [name]: this._string(ctx, 'word_list.invalid') });
   }
 
@@ -11158,6 +11164,7 @@ export class CalendarCardProEditor extends LitElement {
               ? 'words'
               : undefined,
         field: refused.field ?? 'title',
+        match: refused.match ?? 'anywhere',
         terms: [''],
         parts: [
           { label: own.label, color: own.accent_color },
@@ -11210,7 +11217,7 @@ export class CalendarCardProEditor extends LitElement {
     const how: Split.SplitHow =
       session.how === 'type'
         ? { kind: 'type' }
-        : { kind: 'words', terms: session.terms, field: session.field };
+        : { kind: 'words', terms: session.terms, field: session.field, match: session.match };
     return Split.splitEntry(session.original, how, session.parts);
   }
 
@@ -11591,7 +11598,7 @@ export class CalendarCardProEditor extends LitElement {
           onPick: () => this._splitChange({ how: 'words' }),
         },
       ])}
-      ${session.how === 'words' && wordsRefusal === undefined ? this._renderSplitWords(session, refused.field, ctx) : nothing}`;
+      ${session.how === 'words' && wordsRefusal === undefined ? this._renderSplitWords(session, refused, ctx) : nothing}`;
       next = {
         label: t('quick_setup.next'),
         focus: 'split-next',
@@ -11668,9 +11675,11 @@ export class CalendarCardProEditor extends LitElement {
                 ? t('split.rule.all_day')
                 : t('split.rule.timed')
               : part === 0
-                ? interpolate(wordRules[session.field], {
-                    words: this._splitWords(session),
-                  })
+                ? this._splitMatchRule(
+                    interpolate(wordRules[session.field], { words: this._splitWords(session) }),
+                    session.match,
+                    ctx,
+                  )
                 : t('split.rule.other');
           const result = reviewed?.[part];
           const lines =
@@ -11681,7 +11690,7 @@ export class CalendarCardProEditor extends LitElement {
                 : result.count === 0
                   ? [t('split.review.none')]
                   : result.lines;
-          const writes =
+          const list =
             session.how === 'words'
               ? interpolate(
                   part === 0 ? t('split.writes.allowlist') : t('split.writes.blocklist'),
@@ -11691,6 +11700,13 @@ export class CalendarCardProEditor extends LitElement {
                   },
                 )
               : undefined;
+          const writes =
+            list === undefined || session.match === 'anywhere'
+              ? list
+              : t('split.writes.match', {
+                  writes: list,
+                  match: t(`entity.filter_match.option.${session.match}.label`),
+                });
           return SplitView.partCard(
             head(
               part,
@@ -11737,6 +11753,22 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * A split's word rule, qualified by how the words match: "Event title contains T, as whole
+   * words". Anywhere adds nothing, as it is what "contains" already says.
+   *
+   * @param rule - The rule
+   * @param match - How the words match
+   * @param ctx - Schema context
+   * @returns The rule
+   */
+  private _splitMatchRule(rule: string, match: Types.FilterMatch, ctx: SchemaCtx): string {
+    if (match === 'anywhere') return rule;
+    return match === 'start'
+      ? this._string(ctx, 'split.rule.start', { rule })
+      : this._string(ctx, 'split.rule.whole_words', { rule });
+  }
+
+  /**
    * What each field is called inside a sentence: "event title", "location", "description".
    *
    * @param ctx - Schema context
@@ -11751,35 +11783,47 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * By Words' fields: Match Against, held to the field the entry's Blocklist looks in where it has
-   * one, and the words, one per field, in Home Assistant's own list of text fields.
+   * By Words' fields: Match Against and Match Words, each held to what the entry's Blocklist uses
+   * where it has one, and the words, one per field, in Home Assistant's own list of text fields.
    *
    * @param session - The run
-   * @param locked - The field Match Against is held to
+   * @param refused - The entry's refusals, naming what the two are held to
    * @param ctx - Schema context
    * @returns The fields
    */
   private _renderSplitWords(
     session: SplitSession,
-    locked: Types.FilterField | undefined,
+    refused: Split.SplitRefusals,
     ctx: SchemaCtx,
   ): TemplateResult {
     const t: Translate = (key, values) => this._string(ctx, key, values);
+    const locked = refused.field;
+    const lockedMatch = refused.match;
     const options = (['title', 'location', 'description'] as const).map((value) => ({
       value,
       label: t(`entity.filter_field.option.${value}.label`),
     }));
+    const matches = (['anywhere', 'whole_words', 'start'] as const).map((value) => ({
+      value,
+      label: t(`entity.filter_match.option.${value}.label`),
+    }));
     // A blocklist makes Split ignore the choice, so the field is shown as held rather than as free.
-    const schema = this._keep('split.words.schema', [ctx.language, locked], () => [
+    const schema = this._keep('split.words.schema', [ctx.language, locked, lockedMatch], () => [
       {
         name: 'filter_field',
         selector: { select: { mode: 'dropdown', options } },
         disabled: locked !== undefined,
       },
+      {
+        name: 'filter_match',
+        selector: { select: { mode: 'dropdown', options: matches } },
+        disabled: lockedMatch !== undefined,
+      },
       { name: 'words', selector: { text: { multiple: true } } },
     ]) as unknown as HaFormSchema[];
     const labels: Readonly<Record<string, string>> = {
       filter_field: t('entity.filter_field'),
+      filter_match: t('entity.filter_match'),
       words: t('split.word'),
     };
     const helpers: Readonly<Record<string, string>> = {
@@ -11789,6 +11833,12 @@ export class CalendarCardProEditor extends LitElement {
           : t('split.locked', {
               field: t(`entity.filter_field.option.${locked}.label`),
             }),
+      filter_match:
+        lockedMatch === undefined
+          ? t('entity.filter_match.helper')
+          : t('split.locked_match', {
+              match: t(`entity.filter_match.option.${lockedMatch}.label`),
+            }),
       words: t('split.words_note', {
         field: this._splitFieldWords(ctx)[session.field],
       }),
@@ -11796,7 +11846,11 @@ export class CalendarCardProEditor extends LitElement {
     return html`<ha-form
       class="split-form split-words"
       .hass=${this.hass}
-      .data=${this._intern('split.words.data', { filter_field: locked ?? session.field, words: [...session.terms] })}
+      .data=${this._intern('split.words.data', {
+        filter_field: locked ?? session.field,
+        filter_match: lockedMatch ?? session.match,
+        words: [...session.terms],
+      })}
       .schema=${schema}
       .computeLabel=${this._keep('split.words.label', labels, () => (item: { name: string }) => labels[item.name])}
       .computeHelper=${this._keep('split.words.helper', helpers, () => (item: { name: string }) => helpers[item.name])}
@@ -11804,12 +11858,13 @@ export class CalendarCardProEditor extends LitElement {
         event.stopPropagation();
         if (this._split?.newKey !== session.newKey) return;
         const value = event.detail?.value as
-          { filter_field?: unknown; words?: unknown } | undefined;
+          { filter_field?: unknown; filter_match?: unknown; words?: unknown } | undefined;
         const field = locked ?? Split.filterFieldOf(value?.filter_field);
+        const match = lockedMatch ?? filterMatchOf(value?.filter_match);
         const words = Array.isArray(value?.words)
           ? value.words.map((word) => (typeof word === 'string' ? word : ''))
           : [];
-        this._splitChange({ field, terms: words });
+        this._splitChange({ field, match, terms: words });
       }}
     ></ha-form>`;
   }

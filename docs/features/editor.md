@@ -734,14 +734,15 @@ row under an entry page's **Which Events**, and the first action in its ⋮.
 
 It takes three steps:
 
-| Step       | What it asks                                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **How**    | **All-Day vs. With a Time**, or **By Words**: the words, and whether to look for them in the event's title, location or description |
-| **Colors** | A color and a label for each part; the first keeps the entry's color                                                                |
-| **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                  |
+| Step       | What it asks                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **How**    | **All-Day vs. With a Time**, or **By Words**: the words, whether to look for them in the event's title, location or description, and whether they match anywhere or only as [whole words](/features/filtering#matching-whole-words) |
+| **Colors** | A color and a label for each part; the first keeps the entry's color                                                                                                                                                                |
+| **Review** | Where the entry's upcoming events land, part by part, over the days the card shows                                                                                                                                                  |
 
 Splitting all-day from timed events writes `event_type` on each part. Splitting by words writes
-the words as `allowlist` on the first part and adds them to the second part's `blocklist`. Both
+the words as `allowlist` on the first part and adds them to the second part's `blocklist`, with
+`filter_match` on both where they match as whole words. Both
 parts keep every other setting the entry had, its visibility conditions included.
 
 Every event the entry shows lands in exactly one part, so nothing shows twice and nothing goes
@@ -752,8 +753,8 @@ forward:
   **Duplicate** it and change the copy's Event Type instead;
 - an entry with its own Only Show Events Containing cannot split by words, since one entry holds
   one list;
-- an entry with its own Hide Events Containing can split by words, but **Match Against** is locked
-  to the field that list already reads, since one entry holds one Match Against;
+- an entry with its own Hide Events Containing can split by words, but **Match Against** and
+  **Match Words** are locked to what that list already uses, since one entry holds one of each;
 - an entry whose word list the card cannot read cannot split by words until it is fixed;
 - an entry with its own **Compact Events to Show** clears it first, since two entries would
   double it.

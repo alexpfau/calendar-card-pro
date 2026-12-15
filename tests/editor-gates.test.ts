@@ -1027,13 +1027,14 @@ describe('the universe', () => {
     // 737), a card-wide switch every layout draws. Then every calendar gained Group (backlog
     // item 735). Then every workspace gained Hover Highlight and Press Animation (issue #1347).
     // Then every workspace gained the Second Calendar (backlog item 406). Then every workspace
-    // gained the To-dos page's To-dos Per List (issue #1352).
+    // gained the To-dos page's To-dos Per List (issue #1352). Then every calendar gained Match
+    // Words (backlog item 818).
     expect(sizes).toEqual({
-      shared: { card: 182, calendar: 42 },
-      list: { card: 213, calendar: 43 },
-      column: { card: 204, calendar: 42 },
-      grid: { card: 201, calendar: 41 },
-      month: { card: 146, calendar: 35 },
+      shared: { card: 182, calendar: 43 },
+      list: { card: 213, calendar: 44 },
+      column: { card: 204, calendar: 43 },
+      grid: { card: 201, calendar: 42 },
+      month: { card: 146, calendar: 36 },
     });
   });
 

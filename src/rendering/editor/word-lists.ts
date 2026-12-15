@@ -6,6 +6,8 @@
  * compile is flagged at its field through `compiles`, which builds it exactly as the card does.
  */
 
+import { wordPattern } from '../../utils/word-match';
+
 /** The word lists, drawn as one term at a time while their pattern reads as terms. */
 export const WORD_LIST_FIELDS: ReadonlySet<string> = new Set([
   'calendar:blocklist',
@@ -85,16 +87,17 @@ export function orPatterns(a: string, b: string): string {
 }
 
 /**
- * Whether the card can read a pattern: built exactly as it builds a word list,
- * `new RegExp(pattern, 'i')`. A pattern that throws there is skipped by the card, with only a
- * warning in the browser's console.
+ * Whether the card can read a pattern: built exactly as it builds a word list
+ * (`utils/word-match.ts` › `wordPattern`), in the entry's `filter_match`. A pattern that throws
+ * there is skipped by the card, with only a warning in the browser's console.
  *
  * @param pattern - A stored pattern
+ * @param match - The entry's `filter_match`; unset matches anywhere
  * @returns False where the card ignores it
  */
-export function compiles(pattern: string): boolean {
+export function compiles(pattern: string, match?: unknown): boolean {
   try {
-    new RegExp(pattern, 'i');
+    wordPattern(pattern, match);
     return true;
   } catch {
     return false;

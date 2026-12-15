@@ -3859,6 +3859,7 @@ describe('editor: per-calendar settings', () => {
         'countdown_max_days',
         'days_of_week',
         'filter_field',
+        'filter_match',
         'group',
         'label',
         'label_icon_color',
@@ -4145,6 +4146,7 @@ describe('editor: per-calendar settings', () => {
       event_type: ['inherit', 'all', 'timed', 'all_day'],
       days_of_week: ['inherit', 'weekdays', 'weekends'],
       filter_field: ['title', 'location', 'description'],
+      filter_match: ['anywhere', 'whole_words', 'start'],
       replace_field: ['title', 'location', 'description'],
       year_field: ['description', 'title'],
     });
@@ -4168,6 +4170,7 @@ describe('editor: per-calendar settings', () => {
       event_type: { inherit: undefined, all: 'all', timed: 'timed', all_day: 'all_day' },
       days_of_week: { inherit: undefined, weekdays: 'weekdays', weekends: 'weekends' },
       filter_field: { title: undefined, location: 'location', description: 'description' },
+      filter_match: { anywhere: undefined, whole_words: 'whole_words', start: 'start' },
       replace_field: { title: undefined, location: 'location', description: 'description' },
       year_field: { description: undefined, title: 'title' },
     });
@@ -4179,6 +4182,7 @@ describe('editor: per-calendar settings', () => {
     // same risk. Every other option is absent here deliberately — `inherit` is their fallback.
     expect(ENTITY_TRISTATE_DEFAULT).toEqual({
       filter_field: 'title',
+      filter_match: 'anywhere',
       replace_field: 'title',
       year_field: 'description',
     });
@@ -5190,6 +5194,9 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // `title` stands for it and the dropdown is exactly the union. That is the whole
     // difference from `days_of_week` directly above.
     filter_field: { field: 'entity.filter_field' },
+    // The same shape again: its absent state is `anywhere`, how the lists have always matched,
+    // so the dropdown is exactly the union.
+    filter_match: { field: 'entity.filter_match' },
     // The same shape as `filter_field` and for the same reason — its absent state is the
     // title, a named field rather than an unfiltered one — so it too has no editor-only
     // value and its dropdown is exactly the union.
