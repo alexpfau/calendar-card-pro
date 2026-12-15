@@ -21,7 +21,9 @@ export { keyFingerprint } from '../../../translations/language-file';
 /** Lowercase codes of the languages the editor loads on demand. */
 export const EDITOR_LANGUAGE_FILES: ReadonlyArray<string> = [
   'de',
+  'es',
   'et',
+  'eu',
   'it',
   'ja',
   'ko',

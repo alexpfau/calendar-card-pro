@@ -1594,6 +1594,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'language_mode.option.en-gb.label': 'British English (en-gb)',
   'language_mode.option.es.label': 'Español (es)',
   'language_mode.option.et.label': 'Eesti (et)',
+  'language_mode.option.eu.label': 'Euskara (eu)',
   'language_mode.option.fi.label': 'Suomi (fi)',
   'language_mode.option.fr.label': 'Français (fr)',
   'language_mode.option.he.label': 'עברית (he)',

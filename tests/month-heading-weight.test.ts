@@ -130,8 +130,8 @@ describe("the month heading's runs", () => {
         }
       }
     }
-    expect(CARD_LANGUAGES).toHaveLength(40);
-    expect(checked).toBe(40 * 2 * 12);
+    expect(CARD_LANGUAGES).toHaveLength(41);
+    expect(checked).toBe(41 * 2 * 12);
     expect(wrong).toEqual([]);
     // Which languages write a month unit as a literal of its own, pinned by value, so a unit that
     // stops being absorbed, or a separator that starts to be, cannot pass unnoticed.
@@ -208,7 +208,7 @@ describe('the drawn month heading', () => {
         }
       }
     }
-    expect(checked).toBe(40 * 2 * 2);
+    expect(checked).toBe(41 * 2 * 2);
     expect(wrong).toEqual([]);
   });
 
