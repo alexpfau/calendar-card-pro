@@ -345,9 +345,14 @@ month:
 That card keeps its labels in List, Columns and Grid and drops them from Month. Grid's block is
 `time_grid:`, so `time_grid: { show_labels: false }` hides them there.
 
+The switch also hides the list labels beside to-dos on calendar days, whether the label comes
+from a linked calendar or is set on the list itself. Screen readers still identify the list for
+individual to-dos, and the switch does not change labels in the sidebar or the To-dos view. The
+Day Panel follows Month's setting even when it opens from another layout.
+
 | Option        | Type    | Default | Description                                                                    |
 | ------------- | ------- | ------- | ------------------------------------------------------------------------------ |
-| `show_labels` | boolean | `true`  | Show the label each calendar draws beside its events, in text, icon or picture |
+| `show_labels` | boolean | `true`  | Show calendar and to-do list labels on calendar days, in text, icon or picture |
 
 - It hides the label wherever it is drawn: before a title, inside a
   [title pill](#a-calendars-label-inside-the-pill), on an all-day banner in Grid, and on a

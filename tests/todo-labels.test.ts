@@ -21,6 +21,7 @@ import { pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
+import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { cardStyles } from '../src/rendering/styles';
 import { linkedColor, ringColor } from '../src/todos/colors';
@@ -84,7 +85,7 @@ let choresIcon: string | undefined = 'mdi:broom';
 let registryEntries: unknown[] = [];
 let onRegistryUpdated: (() => void) | undefined;
 
-function fakeHass(): Types.Hass {
+function fakeHass(language = 'en'): Types.Hass {
   const state = (id: string, name: string, value = 'off', extra: Record<string, unknown> = {}) => ({
     entity_id: id,
     state: value,
@@ -101,7 +102,8 @@ function fakeHass(): Types.Hass {
       [PERSON_ANNA]: state(PERSON_ANNA, 'Anna', 'home', { entity_picture: ANNA_PICTURE }),
     },
     locale: { language: 'en', first_weekday: 'monday', time_format: '24' },
-    language: 'en',
+    language,
+    translationMetadata: { translations: { en: { isRTL: false }, he: { isRTL: true } } },
     config: { country: 'DE', time_zone: 'UTC', version: '2026.6.0' },
     themes: { darkMode: false },
     user: { id: 'u-anna', is_admin: true },
@@ -197,7 +199,11 @@ async function play(card: Card | null, ms = 1000): Promise<void> {
 /** Chores labeled with Anna's picture, Shopping without a label. */
 const LABELED = [{ entity: CHORES, label: PERSON_ANNA }, SHOPPING];
 
-async function mount(config: Record<string, unknown> = {}, width = 1400): Promise<Card> {
+async function mount(
+  config: Record<string, unknown> = {},
+  width = 1400,
+  language = 'en',
+): Promise<Card> {
   const card = document.createElement('calendar-card-pro-dev') as Card;
   card.setConfig({
     type: 'custom:calendar-card-pro',
@@ -212,7 +218,7 @@ async function mount(config: Record<string, unknown> = {}, width = 1400): Promis
       ...((config.todos as object | undefined) ?? { sidebar: 'closed' }),
     },
   });
-  card.hass = fakeHass();
+  card.hass = fakeHass(language);
   document.body.appendChild(card);
   await play(card, 0);
   deliverWidth(card, width);
@@ -379,7 +385,7 @@ describe('a labeled list where it is named', () => {
     $$(card.shadowRoot!, '.todo-sb-head').find((each) => text(each).includes(list))!;
 
   it('draws its label in the sidebar header’s dot, and keeps the dot without one', async () => {
-    const card = await mount({ view: 'grid', todos: { sidebar: 'open' } });
+    const card = await mount({ view: 'grid', show_labels: false, todos: { sidebar: 'open' } });
     const chores = head(card, 'Chores');
     expect(parts($(chores, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
     expect($(chores, '.todo-dot')).toBeNull();
@@ -413,7 +419,7 @@ describe('a labeled list where it is named', () => {
   });
 
   it('names it in the To-dos view’s cards, rail, Today, Scheduled and Completed', async () => {
-    const card = await mount({ view: 'todos', todos: { sidebar: 'open' } });
+    const card = await mount({ view: 'todos', show_labels: false, todos: { sidebar: 'open' } });
     const root = card.shadowRoot!;
     const board = $$(root, '.todo-card-head').find((each) => text(each).includes('Chores'))!;
     expect(parts($(board, '.todo-head-label'))).toEqual([`img:${ANNA_PICTURE}`]);
@@ -486,6 +492,93 @@ describe('a labeled list where it is named', () => {
 //-----------------------------------------------------------------------------
 
 describe('a labeled list’s to-dos on calendar days', () => {
+  it.each(['list', 'column'])(
+    'keeps the list label outside the title’s direction in RTL %s',
+    async (view) => {
+      const card = await mount({ view }, 1400, 'he');
+      const title = titleOf(card.shadowRoot!, 'Call the dentist');
+      expect(title.hasAttribute('dir')).toBe(false);
+      expect(title.firstElementChild?.matches('.todo-label')).toBe(true);
+      const words = title.querySelector('.todo-title-text');
+      expect(words?.getAttribute('dir')).toBe('auto');
+      expect(words?.textContent).toBe('Call the dentist');
+      expect(titleOf(card.shadowRoot!, 'Buy stamps').getAttribute('dir')).toBe('auto');
+    },
+  );
+
+  it.each([
+    { view: 'list', block: 'list', selector: '.todo-cell .todo-title' },
+    { view: 'column', block: 'column', selector: '.todo-cell .todo-title' },
+    { view: 'grid', block: 'time_grid', selector: '.todo-grid-pill, .todo-grid-marker' },
+    { view: 'month', block: 'month', selector: '.todo-line' },
+  ])(
+    'hides inherited and custom labels in $view but keeps the list name',
+    async ({ view, block, selector }) => {
+      if (view === 'grid') unlayOut = layOutGrid();
+      const chore = view === 'month' ? 'Pick up the parcel' : 'Call the dentist';
+      if (view === 'month') lists[SHOPPING] = [pushed('s1', 'Buy stamps', { due: '2026-06-19' })];
+      const setup = {
+        view,
+        entities: [{ entity: ANNA, label: PERSON_ANNA }, BEN],
+        todo_lists: [
+          { entity: CHORES, link_calendar: ANNA },
+          { entity: SHOPPING, label: '🛒' },
+        ],
+      };
+      const itemsOf = (root: ShadowRoot) =>
+        $$(root, selector).filter(
+          (row) => text(row).includes(chore) || text(row).includes('Buy stamps'),
+        );
+      const shown = await mount(setup);
+      const visible = itemsOf(shown.shadowRoot!);
+      expect(visible.map((item) => parts($(item, '.todo-label')))).toEqual([
+        [`img:${ANNA_PICTURE}`],
+        ['🛒'],
+      ]);
+      shown.remove();
+      const card = await mount({ ...setup, [block]: { show_labels: false } });
+      const root = card.shadowRoot!;
+      const items = itemsOf(root);
+      expect(items).toHaveLength(2);
+      for (const item of items) {
+        expect($(item, '.todo-label')).toBeNull();
+        const button = item.closest('[aria-label]')!;
+        const described = (button.getAttribute('aria-describedby') ?? '').split(' ');
+        expect(
+          `${button.getAttribute('aria-label')} ${described.map((id) => text(root.getElementById(id))).join(' ')}`,
+        ).toContain(text(item).includes(chore) ? 'Chores' : 'Shopping');
+      }
+      if (view === 'grid') {
+        const group = $$(root, '.todo-grid-group').find((item) =>
+          text(item).includes('Feed the cat'),
+        )!;
+        expect(group).toBeDefined();
+        expect($(group, '.todo-label')).toBeNull();
+      }
+    },
+  );
+
+  it('uses Month’s switch in the Day Panel opened from Grid', async () => {
+    unlayOut = layOutGrid();
+    for (const show of [true, false]) {
+      const card = await mount({
+        view: 'grid',
+        time_grid: { show_labels: !show },
+        month: { show_labels: show },
+      });
+      const group = $$(card.shadowRoot!, '.todo-grid-group').find((item) =>
+        text(item).includes('Feed the cat'),
+      )!;
+      group.click();
+      await play(card);
+      const panel = document.body.querySelector(DAY_PANEL_TAG)!;
+      const title = titleOf(panel.shadowRoot!, 'Feed the cat');
+      expect(!!$(title, '.todo-label')).toBe(show);
+      panel.remove();
+      card.remove();
+    }
+  });
+
   it('lead a List and a Columns row’s title, a list without one drawing none', async () => {
     for (const view of ['list', 'column']) {
       const card = await mount({ view });

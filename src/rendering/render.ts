@@ -961,6 +961,7 @@ export function renderDay(
         leaves
           ? leaves.rows('list', day.todos, {
               events: day.events,
+              showLabels: config.show_labels !== false,
               scaled: TextScale.scalerFor(config),
               event: eventRow,
               date: (rows) =>
@@ -1295,6 +1296,7 @@ function renderListLaneCell(
               todos
                 ? todos.rows('list', day.todos, {
                     events,
+                    showLabels: config.show_labels !== false,
                     scaled: TextScale.scalerFor(config),
                     event: row,
                     gap: eventGap,
