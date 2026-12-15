@@ -15564,6 +15564,10 @@ class CalendarCardPro extends LitElement {
       2 * px(rowStyle.columnGap) -
       px(laneStyle.paddingLeft) -
       px(laneStyle.paddingRight) -
+      // A strip's line in forced colors takes its width from the padding beside it, so the two
+      // together read the same whether it is drawn or not.
+      px(laneStyle.borderLeftWidth) -
+      px(laneStyle.borderRightWidth) -
       px(laneStyle.marginLeft) -
       px(laneStyle.marginRight)
     );
