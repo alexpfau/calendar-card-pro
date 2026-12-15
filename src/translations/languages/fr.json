@@ -30,6 +30,7 @@
   "newEvent": "Nouvel événement",
   "movedTo": "Déplacé : {time}",
   "undo": "Annuler",
+  "filterTotal": "Filtre des calendriers, {count} calendriers",
   "showAll": "Tout afficher",
   "hideAll": "Tout masquer",
   "groupSources": "Calendriers : {names}",

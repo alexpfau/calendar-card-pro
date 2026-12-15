@@ -30,6 +30,7 @@
   "newEvent": "새 일정",
   "movedTo": "이동됨: {time}",
   "undo": "실행 취소",
+  "filterTotal": "캘린더 필터, 캘린더 {count}개",
   "showAll": "모두 표시",
   "hideAll": "모두 숨기기",
   "groupSources": "캘린더: {names}",

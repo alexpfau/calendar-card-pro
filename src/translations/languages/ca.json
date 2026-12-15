@@ -38,6 +38,7 @@
   "newEvent": "Esdeveniment nou",
   "movedTo": "Nova hora: {time}",
   "undo": "Desfés",
+  "filterTotal": "Filtre de calendaris, {count} calendaris",
   "showAll": "Mostra-ho tot",
   "hideAll": "Amaga-ho tot",
   "groupSources": "Calendaris: {names}",

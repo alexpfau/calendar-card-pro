@@ -30,6 +30,7 @@
   "newEvent": "Ny hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",
+  "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
   "groupSources": "Frå {names}",

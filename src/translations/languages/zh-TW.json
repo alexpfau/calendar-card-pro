@@ -43,6 +43,7 @@
   "newEvent": "新活動",
   "movedTo": "已移至 {time}",
   "undo": "復原",
+  "filterTotal": "行事曆篩選，{count} 個行事曆",
   "showAll": "顯示全部",
   "hideAll": "隱藏全部",
   "groupSources": "來自 {names}",

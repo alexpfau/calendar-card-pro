@@ -30,6 +30,7 @@
   "newEvent": "Nuevo evento",
   "movedTo": "Nueva hora: {time}",
   "undo": "Deshacer",
+  "filterTotal": "Filtro de calendarios, {count} calendarios",
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",
   "groupSources": "De {names}",

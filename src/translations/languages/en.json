@@ -30,6 +30,7 @@
   "newEvent": "New event",
   "movedTo": "Moved to {time}",
   "undo": "Undo",
+  "filterTotal": "Calendar filter, {count} calendars",
   "showAll": "Show all",
   "hideAll": "Hide all",
   "groupSources": "From {names}",

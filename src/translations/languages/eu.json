@@ -38,6 +38,7 @@
   "newEvent": "Gertaera berria",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",
+  "filterTotal": "Egutegi-iragazkia, {count} egutegi",
   "showAll": "Erakutsi guztiak",
   "hideAll": "Ezkutatu guztiak",
   "groupSources": "Egutegiak: {names}",

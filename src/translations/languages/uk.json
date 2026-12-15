@@ -30,6 +30,7 @@
   "newEvent": "Нова подія",
   "movedTo": "Перенесено на {time}",
   "undo": "Скасувати",
+  "filterTotal": "Фільтр календарів, календарів: {count}",
   "showAll": "Показати всі",
   "hideAll": "Сховати всі",
   "groupSources": "Календарі: {names}",

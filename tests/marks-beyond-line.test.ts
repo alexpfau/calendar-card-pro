@@ -406,6 +406,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-text': [OUTSIDE_TEXT],
   '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
+  '.toolbar-heading .toolbar-legend.scrolls':
+    "the chips' box as a strip that scrolls, padded as the box always is",
   '.legend-chip-label': [OUTSIDE_TEXT],
   '.legend-menu, .custom-menu, .layout-menu': 'a menu, whose own padding is its room',
   '.column-date-content .weather': [OUTSIDE_TEXT],

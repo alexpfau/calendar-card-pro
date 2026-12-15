@@ -199,6 +199,8 @@ describe('color-mix() where Safari before 16.2 has none', () => {
       '.toolbar-button.refresh-button.refresh-done { background }',
       '.toolbar-button.refresh-button.refresh-failed { background }',
       '.toolbar-button.reset-button.reset-done { background }',
+      // The chip a mouse drags the chips' strip from keeps its tint at rest.
+      '.toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) { background }',
       'ha-card { --calendar-card-day-mark-hover }',
       'ha-card { --calendar-card-day-mark-pressed }',
       'ha-card { --calendar-card-focus-ring-color }',

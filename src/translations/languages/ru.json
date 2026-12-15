@@ -38,6 +38,7 @@
   "newEvent": "Новое событие",
   "movedTo": "Перенесено на {time}",
   "undo": "Отменить",
+  "filterTotal": "Фильтр календарей, календарей: {count}",
   "showAll": "Показать все",
   "hideAll": "Скрыть все",
   "groupSources": "Календари: {names}",

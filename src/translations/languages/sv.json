@@ -30,6 +30,7 @@
   "newEvent": "Ny händelse",
   "movedTo": "Flyttad till {time}",
   "undo": "Ångra",
+  "filterTotal": "Kalenderfilter, {count} kalendrar",
   "showAll": "Visa alla",
   "hideAll": "Göm alla",
   "groupSources": "Från {names}",

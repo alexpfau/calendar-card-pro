@@ -154,6 +154,10 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   56: ['7ed41cb3e0157951'],
   // The card hands over whom its to-dos can be assigned to (backlog item 817).
   57: ['455f6782d4d50782'],
+  // The card's language file carries the filter button's name while its chips scroll.
+  58: ['24ac30d4c3ca4f12'],
+  // The roster names each person and her picture, and whose a person's list is (backlog item 817).
+  59: ['19548b7058c5dcab'],
 };
 
 describe('the kit version', () => {
