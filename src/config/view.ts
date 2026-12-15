@@ -125,6 +125,7 @@ export const COLUMN_OVERRIDE_KEYS = [
   'progress_bar_width',
   'event_icon_vertical_alignment',
   'show_time',
+  'show_labels',
   // Each view sets it on its own: a list row is usually wide enough for the time beside the
   // title, and a column near the default `min_day_width` almost never is.
   'time_position',
@@ -2060,6 +2061,8 @@ export function inheritsInView(key: string, value: unknown): boolean {
     return toFontWeightCss(value) === undefined;
   }
   if (key === 'countdown_max_days') return toValidNumber(value, 0) === undefined;
+  // A cleared color, as the editor leaves one, is the card's color rather than none.
+  if (key === 'now_color') return typeof value !== 'string' || value.trim() === '';
   return false;
 }
 
@@ -3433,6 +3436,18 @@ const GRID_MAX_CONTENT_AXIS_PX = 48;
 const GRID_MAX_CONTENT_AXIS_MINUTES_PX = 72;
 
 /**
+ * The widest the now pill is drawn, at the shipped {@link GRID_AXIS_BASE_FONT_PX}: `22:58` in bold
+ * at the hour labels' size, with its padding. It reserves nothing, since a content-sized axis keeps
+ * the hour labels' width and the pill reaches past it into the card's inline padding; it is only
+ * the width a pixel `axis_width` must hold for the pill to be drawn there ({@link axisHoldsNowPill}).
+ *
+ * Measured at the shipped font, 38.8px in Home Assistant's Roboto in Chromium and WebKit alike,
+ * and 43.8px in WebKit's system font, the widest seen. The whole pill is sized in its own em, so
+ * this scales with `time_font_size` whole.
+ */
+const GRID_NOW_PILL_PX = 44;
+
+/**
  * Width band, in pixels, by which the column-to-list threshold is lowered once
  * column view is already showing.
  *
@@ -3610,12 +3625,52 @@ function dayColumnViewOverheadPx(
 function maxContentAxisPx(config: Types.Config, view: Types.EffectiveView): number {
   const cadence = Number(resolveTimeGridOption(config, 'axis_label_minutes'));
   const base = cadence % 60 === 0 ? GRID_MAX_CONTENT_AXIS_PX : GRID_MAX_CONTENT_AXIS_MINUTES_PX;
-  const fontPx = parsePixelLength(
+  const fontPx = axisFontPx(config, view);
+
+  return (base - GRID_AXIS_PADDING_PX) * (fontPx / GRID_AXIS_BASE_FONT_PX) + GRID_AXIS_PADDING_PX;
+}
+
+/**
+ * The hour labels' size in pixels, the base size where only layout can resolve it.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @param view - Effective view, so a `time_grid:` block override is honored
+ * @returns Pixels
+ */
+function axisFontPx(config: Types.Config, view: Types.EffectiveView): number {
+  return parsePixelLength(
     String(resolveViewOption(config, 'time_font_size', view)),
     GRID_AXIS_BASE_FONT_PX,
   );
+}
 
-  return (base - GRID_AXIS_PADDING_PX) * (fontPx / GRID_AXIS_BASE_FONT_PX) + GRID_AXIS_PADDING_PX;
+/** A font size the reservation reads exactly: a pixel length. */
+const PIXEL_FONT = /^\d+(?:\.\d+)?px$/i;
+
+/**
+ * Whether Grid's axis has room for the now pill. A content-sized axis always does: the pill reaches
+ * past it into the card's inline padding, and where that padding is too narrow, the pill widens
+ * the axis just enough (`.grid-now-pill-sample`). A pixel `axis_width` does when the whole pill fits
+ * inside it, at a pixel `time_font_size`, since a fixed track cannot widen and the padding beside it
+ * is a theme's to remove. A narrower axis, or a font size only layout can resolve, would risk a
+ * clipped time, so it draws no pill and keeps its hour labels, and the faint line and today's line
+ * still mark the time.
+ *
+ * @param config - Merged configuration, defaults already applied
+ * @returns True when the pill is drawn
+ */
+export function axisHoldsNowPill(config: Types.Config): boolean {
+  const match = AXIS_WIDTH_PX.exec(String(resolveTimeGridOption(config, 'axis_width')).trim());
+  if (match === null) return true;
+  // A size only layout can resolve, such as `1.5rem`, cannot be measured against a pixel axis
+  // here, so the pill is left out rather than drawn clipped.
+  const font = String(resolveViewOption(config, 'time_font_size', 'grid'));
+  if (!PIXEL_FONT.test(font.trim())) return false;
+
+  return (
+    Number.parseFloat(match[1]) >=
+    (GRID_NOW_PILL_PX * axisFontPx(config, 'grid')) / GRID_AXIS_BASE_FONT_PX
+  );
 }
 
 // Resolved through `resolveViewOption` rather than by hand, so this cannot disagree with

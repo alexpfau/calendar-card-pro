@@ -56,6 +56,7 @@ const LANGUAGE_DIR = join(__dirname, '..', 'src', 'translations', 'languages');
  * They are **not native-speaker-certified**; see this file's closing note.
  */
 const EXPECTED: Record<string, string> = {
+  'ar.json': 'لا توجد أحداث',
   'bg.json': 'Няма събития',
   'ca.json': 'Cap esdeveniment',
   'cs.json': 'Žádné události',

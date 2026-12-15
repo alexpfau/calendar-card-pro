@@ -203,6 +203,26 @@ describe('a list that belongs to a calendar, in the filter', () => {
     expect(chip(card, ANNA).hasAttribute('aria-description')).toBe(false);
   });
 
+  it('filters calendars independently when beta YAML gives them the same group', async () => {
+    const card = await mount({
+      ...CHIPS,
+      entities: [
+        { entity: ANNA, group: 'Family', event_type: 'timed' },
+        { entity: ANNA, group: 'Other', event_type: 'all_day' },
+        { entity: BEN, group: 'Family' },
+      ],
+      todo_lists: [],
+    });
+
+    expect($$(card, '.legend-chip').map((element) => element.dataset.calendar)).toEqual([
+      ANNA,
+      BEN,
+    ]);
+    await press(card, chip(card, ANNA));
+    expect(chip(card, ANNA).getAttribute('aria-pressed')).toBe('false');
+    expect(chip(card, BEN).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('shows or hides a person with one press: all of them unless all of them show', async () => {
     const card = await mount(CHIPS);
     await press(card, chip(card, ANNA));

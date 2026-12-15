@@ -828,6 +828,7 @@ describe('editor: change detection', () => {
       'location_country_pattern',
       'maximum_height',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_fixed',
       'start_date_mode',
       'start_date_offset',
@@ -2010,6 +2011,7 @@ describe('editor: the panel set', () => {
       card_max_height: 'height_mode',
       filter_duplicates: 'filter_duplicates_mode',
       day_line: 'day_line_mode',
+      secondary_calendar: 'secondary_calendar_mode',
     };
 
     // `weather` and every registered view block are containers offered as their members
@@ -2678,6 +2680,7 @@ describe('editor: the Events panel opening run', () => {
     // because that group is withheld while times are off and the choice still moves a
     // countdown-only row then.
     expect(namesIn(buildConfig())).toEqual([
+      'show_labels',
       'show_time',
       'time_position',
       'show_location',
@@ -2953,6 +2956,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'hover_highlight',
+      'press_animation',
       'minute_step',
       'overlay',
       'view',
@@ -2973,6 +2978,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_tap_action',
       'event_hold_action',
       'open_links',
+      'hover_highlight',
+      'press_animation',
       'minute_step',
       'overlay',
       'view',
@@ -3022,6 +3029,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'hover_highlight',
+      'press_animation',
       'minute_step',
       'overlay',
       'view',
@@ -3047,6 +3056,8 @@ describe('editor: the Actions & Refresh panel', () => {
       'event_hold_action',
       'allow_event_edit',
       'allow_event_delete',
+      'hover_highlight',
+      'press_animation',
       'minute_step',
       'overlay',
       'view',
@@ -3832,7 +3843,7 @@ describe('editor: per-calendar settings', () => {
     // Every member of `EntityConfig` except the entity id itself, which is the business of
     // Add Calendar and the entry page's Calendar rather than a setting of the calendar's — plus
     // `label_type`,
-    // `accent_color_mode`, `label_icon_source` and `label_image_source`, which are not config
+    // `accent_color_mode`, `label_icon_source`, `label_image_source` and `year_pattern_mode`, which are not config
     // keys at all. Each names which of several shapes one value holds, or where it comes
     // from, exactly as `today_indicator_style` does at card level, and none is ever written
     // to the stored configuration.
@@ -3878,6 +3889,9 @@ describe('editor: per-calendar settings', () => {
         'text_scale',
         'multiday_banners',
         'visibility',
+        'year_field',
+        'year_pattern',
+        'year_pattern_mode',
       ].sort(),
     );
   });
@@ -3996,29 +4010,48 @@ describe('editor: per-calendar settings', () => {
     });
   });
 
-  it('keeps a written field of Title until another field is chosen, then Title stores nothing', () => {
+  it('keeps a written field default until another field is chosen, then the default stores nothing', () => {
     const written = {
       entity: 'calendar.a',
       filter_field: 'title',
       replace_field: 'title',
+      year_pattern: 'born (\\d{4})',
+      year_field: 'description',
     } as Types.EntityConfig;
     const data = toEntityFormData(written, [written]);
-    expect([data.filter_field, data.replace_field]).toEqual(['title', 'title']);
+    expect(data.year_pattern_mode).toBe('custom');
+    expect([data.filter_field, data.replace_field, data.year_field]).toEqual([
+      'title',
+      'title',
+      'description',
+    ]);
 
     expect(writeEntity([written], 0, data)[0]).toEqual(written);
 
     const moved = fromEntityFormData(
       'calendar.a',
-      { ...data, filter_field: 'location', replace_field: 'description' },
+      { ...data, filter_field: 'location', replace_field: 'description', year_field: 'title' },
       written,
     );
     expect(moved).toEqual({
       entity: 'calendar.a',
       filter_field: 'location',
       replace_field: 'description',
+      year_pattern: 'born (\\d{4})',
+      year_field: 'title',
     });
+    // Choosing the default Year Pattern drops the custom pattern and its field with it.
     expect(
-      fromEntityFormData('calendar.a', { filter_field: 'title', replace_field: 'title' }, moved),
+      fromEntityFormData(
+        'calendar.a',
+        {
+          filter_field: 'title',
+          replace_field: 'title',
+          year_pattern_mode: 'default',
+          year_field: 'description',
+        },
+        moved,
+      ),
     ).toBe('calendar.a');
   });
 
@@ -4114,6 +4147,7 @@ describe('editor: per-calendar settings', () => {
       days_of_week: ['inherit', 'weekdays', 'weekends'],
       filter_field: ['title', 'location', 'description'],
       replace_field: ['title', 'location', 'description'],
+      year_field: ['description', 'title'],
     });
 
     expect(ENTITY_TRISTATE_STORED).toEqual({
@@ -4136,14 +4170,19 @@ describe('editor: per-calendar settings', () => {
       days_of_week: { inherit: undefined, weekdays: 'weekdays', weekends: 'weekends' },
       filter_field: { title: undefined, location: 'location', description: 'description' },
       replace_field: { title: undefined, location: 'location', description: 'description' },
+      year_field: { description: undefined, title: 'title' },
     });
 
     // Pinned by value for the same reason as the two above, and with the same consequence
     // if it shrinks: `filter_field` losing its entry sends an explicit `filter_field:
     // title` back to `inherit`, which that dropdown does not offer, and the control renders
-    // blank. `replace_field` is here for the same reason and carries the same risk. Every
-    // other option is absent here deliberately — `inherit` is their fallback.
-    expect(ENTITY_TRISTATE_DEFAULT).toEqual({ filter_field: 'title', replace_field: 'title' });
+    // blank. `replace_field` and `year_field` are here for the same reason and carry the
+    // same risk. Every other option is absent here deliberately — `inherit` is their fallback.
+    expect(ENTITY_TRISTATE_DEFAULT).toEqual({
+      filter_field: 'title',
+      replace_field: 'title',
+      year_field: 'description',
+    });
 
     // Every offered value must be storable, and nothing may be storable that is not
     // offered. Two tables describing one control drift apart silently otherwise: an
@@ -5156,6 +5195,8 @@ describe('editor: enumerated options offer their whole vocabulary', () => {
     // title, a named field rather than an unfiltered one — so it too has no editor-only
     // value and its dropdown is exactly the union.
     replace_field: { field: 'entity.replace_field' },
+    // Same shape as `filter_field` and `replace_field`, defaulting to `description`.
+    year_field: { field: 'entity.year_field' },
     // A shared view override with a card-level control of the same name, whose dropdown is
     // exactly the union: `below` is the shipped layout rather than an absent value.
     time_position: { field: 'time_position' },
@@ -5284,6 +5325,21 @@ describe('editor: every enumerated synthetic option is selectable', () => {
    * into the user's YAML. Covered explicitly here, both directions, so the gate exists even
    * though the discovery cannot reach it.
    */
+  it('clears a second calendar with None, a value it does not take included', () => {
+    for (const stored of ['hebrew', 'hebrwe']) {
+      const config = { ...DEFAULT_CONFIG, secondary_calendar: stored } as Types.Config;
+      expect(deriveSyntheticData(config, {}).secondary_calendar_mode).toBe(stored);
+      const cleared = pick(config, {}, 'secondary_calendar_mode', 'none').config;
+      expect(cleared.secondary_calendar).toBeUndefined();
+      expect(cleared).not.toHaveProperty('secondary_calendar_mode');
+      // Nothing else is written.
+      expect({ ...cleared, secondary_calendar: stored }).toEqual(config);
+    }
+    const chosen = pick(DEFAULT_CONFIG, {}, 'secondary_calendar_mode', 'persian').config;
+    expect(chosen.secondary_calendar).toBe('persian');
+    expect(deriveSyntheticData(DEFAULT_CONFIG, {}).secondary_calendar_mode).toBe('none');
+  });
+
   it('round-trips the badge color mode, which no discovery reaches', () => {
     const on = { ...DEFAULT_CONFIG, allday_badge: 'time' } as Types.Config;
 
@@ -5335,6 +5391,7 @@ describe('editor: every enumerated synthetic option is selectable', () => {
       'language_mode',
       'location_country_mode',
       'narrow_fit',
+      'secondary_calendar_mode',
       'start_date_mode',
       'time_format',
       'today_indicator_style',

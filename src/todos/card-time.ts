@@ -16,10 +16,20 @@ export let cardTime: (
 };
 
 /**
- * Takes the card's rule from its kit.
+ * A line with its 12-hour readings laid out as the card lays out an event's
+ * (`utils/format.ts` › `isolateClockReadings`), once {@link useCardTime} ran.
+ */
+export let cardReadings: (text: string) => string = () => {
+  throw new Error('todos.js laid out a time before its kit arrived');
+};
+
+/**
+ * Takes the card's rules from its kit.
  *
  * @param rule - `formatTime` from the card
+ * @param readings - `isolateClockReadings` from the card
  */
-export function useCardTime(rule: typeof cardTime): void {
+export function useCardTime(rule: typeof cardTime, readings: typeof cardReadings): void {
   cardTime = rule;
+  cardReadings = readings;
 }

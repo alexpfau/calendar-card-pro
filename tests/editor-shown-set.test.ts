@@ -734,7 +734,8 @@ describe('Reset and Remove', () => {
 
     expect(lastConfig(editor)).not.toHaveProperty('show_time');
     expect(live(editor)).toContain('events:show_time');
-    expect(editor.shadowRoot!.activeElement?.getAttribute('data-field')).toBe('events:show_time');
+    // A chip group's reset puts focus on the group's first chip, Calendar Labels.
+    expect(editor.shadowRoot!.activeElement?.getAttribute('data-field')).toBe('events:show_labels');
     await click(editor, '[data-focus="undo"]');
     expect(lastConfig(editor)?.show_time).toBe(false);
   });

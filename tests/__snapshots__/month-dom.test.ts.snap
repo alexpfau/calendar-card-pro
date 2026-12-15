@@ -175,7 +175,7 @@ exports[`a representative month > matches its snapshot 1`] = `
 <span class="day">22</span>
 </div>
 <div class="month-week-number" aria-hidden="true">47</div>
-<div class=" event grid-banner continues-after month-bar " style="grid-column:5 / span 3;grid-row:2;background-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-20-0">
+<div class=" event grid-banner continues-after month-bar " style="grid-column:5 / span 3;grid-row:2;background-color:#3b82f6;--calendar-card-state-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-20-0">
 <span class="grid-banner-title">Trip</span>
 </div>
 </div>
@@ -209,10 +209,10 @@ exports[`a representative month > matches its snapshot 1`] = `
 <span class="day">29</span>
 </div>
 <div class="month-week-number" aria-hidden="true">48</div>
-<div class=" event grid-banner continues-before month-bar " style="grid-column:1 / span 2;grid-row:2;background-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-23-0">
+<div class=" event grid-banner continues-before month-bar " style="grid-column:1 / span 2;grid-row:2;background-color:#3b82f6;--calendar-card-state-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-23-0">
 <span class="grid-banner-title">Trip</span>
 </div>
-<div class=" event grid-banner month-bar " style="grid-column:4 / span 1;grid-row:2;background-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-26-0">
+<div class=" event grid-banner month-bar " style="grid-column:4 / span 1;grid-row:2;background-color:#3b82f6;--calendar-card-state-color:#3b82f6;--calendar-card-color-event:var(--calendar-card-accent-ink);--calendar-card-color-time:var(--calendar-card-accent-ink);--calendar-card-weather-event-color:var(--calendar-card-accent-ink);--calendar-card-accent-ink-source:#3b82f6;" id="month-item-2026-11-26-0">
 <span class="grid-banner-title">Holiday</span>
 </div>
 </div>

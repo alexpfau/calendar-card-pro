@@ -10,6 +10,7 @@ import {
   DUPLICATES_MERGE_LOCATIONS,
   EVENT_DETAILS_ACTION,
 } from '../../config/constants';
+import { secondaryCalendarNamed } from '../../config/secondary-calendars';
 import * as Types from '../../config/types';
 import {
   OVERRIDE_BLOCK_BY_VIEW,
@@ -672,6 +673,22 @@ export const SYNTHETIC_FIELDS: Readonly<Record<string, SyntheticField>> = {
       typeof value === 'string' && value !== 'system'
         ? { changes: { language: value } }
         : { changes: { language: undefined } },
+  },
+
+  /**
+   * `secondary_calendar` as a dropdown whose first choice, None, clears the key: unset is what
+   * draws no second date, so choosing None writes no line of YAML. A value the option does not
+   * take, a typo, is shown as written rather than as None, so choosing None still removes it.
+   */
+  secondary_calendar_mode: {
+    configKeys: ['secondary_calendar'],
+    derive: (config) =>
+      typeof config.secondary_calendar === 'string' && config.secondary_calendar !== ''
+        ? config.secondary_calendar
+        : 'none',
+    apply: (value) => ({
+      changes: { secondary_calendar: secondaryCalendarNamed(value) ?? undefined },
+    }),
   },
 
   time_format: {

@@ -35,6 +35,7 @@ import {
   resetButton,
   stateWordOf,
 } from './helpers/editor-host';
+import { templateConnection } from './helpers/template-connection';
 import * as Config from '../src/config/config';
 import * as Colors from '../src/rendering/editor/colors';
 import {
@@ -388,7 +389,12 @@ async function pick(editor: MountedEditor, where: HTMLElement, selector: string)
 }
 
 /** Custom's text field in an open control. */
-function textField(where: HTMLElement): (HTMLElement & { data: Record<string, unknown> }) | null {
+function textField(where: HTMLElement):
+  | (HTMLElement & {
+      data: Record<string, unknown>;
+      error?: Record<string, string>;
+    })
+  | null {
   return where.querySelector('.color-text-field ha-form');
 }
 
@@ -414,6 +420,53 @@ async function type(editor: MountedEditor, where: HTMLElement, name: string, tex
 }
 
 const BASE = { config_version: Config.CURRENT_CONFIG_VERSION, entities: ['calendar.anna'] };
+
+describe('calendar color templates', () => {
+  beforeEach(stubSupports);
+
+  it.each([
+    ['calendar:accent_color_mode', 'accent_color'],
+    ['calendar:label_icon_color', 'label_icon_color'],
+  ] as const)('stores and checks a template in %s', async (id, name) => {
+    const net = templateConnection();
+    const editor = await mountEditor(
+      { ...BASE, entities: [{ entity: 'calendar.anna', label: 'mdi:delete' }] },
+      { hass: fakeHass({ connection: net.connection }) },
+    );
+    const at = await openEntryColor(editor, keysOf(editor, 'entry')[0], id);
+    await pick(editor, at, '[data-color-row="custom"]');
+    const template = '{{ states("sensor.bin_color") }}';
+
+    await type(editor, at, name, template);
+    await vi.waitFor(() =>
+      expect(net.requests.map((request) => request.template)).toEqual([template]),
+    );
+    expect(lastConfig(editor)).toHaveProperty(['entities', '0', name], template);
+    expect(at.querySelector('.color-value')?.textContent).toBe('Template');
+    expect(at.querySelector('.color-toggle .color-dot')?.getAttribute('style')).toBeNull();
+
+    net.requests[0].push({ error: 'Could not render', level: 'ERROR' });
+    await editor.updateComplete;
+    expect(textField(at)?.error).toEqual({ [name]: 'Could not render' });
+    net.requests[0].push({ result: '#3f51b5' });
+    await editor.updateComplete;
+    expect(textField(at)?.error).toBeUndefined();
+    expect(at.querySelector('.color-toggle .color-dot')?.getAttribute('style')).toContain(
+      '#3f51b5',
+    );
+  });
+
+  it('does not save a template in a whole-card color', async () => {
+    const net = templateConnection();
+    const editor = await mountEditor(BASE, { hass: fakeHass({ connection: net.connection }) });
+    const at = await openColor(editor, 'events:accent_color_mode');
+    await pick(editor, at, '[data-color-row="custom"]');
+    await type(editor, at, 'accent_color', '{{ "red" }}');
+    expect(lastConfig(editor)?.accent_color).toBeUndefined();
+    expect(net.requests).toEqual([]);
+    expect(at.querySelector('.color-value')?.textContent).not.toBe('Template');
+  });
+});
 
 describe('a draft, not a write', () => {
   beforeEach(stubSupports);
@@ -977,6 +1030,48 @@ describe('Follow Home Assistant', () => {
 });
 
 describe('a calendar’s dot on the overview', () => {
+  it('paints live calendar and linked list colors on the overview', async () => {
+    if (!customElements.get('ha-icon'))
+      customElements.define('ha-icon', class extends HTMLElement {});
+    const net = templateConnection();
+    const accent = '{{ states("sensor.bin_color") }}';
+    const icon = '{{ "rebeccapurple" }}';
+    const editor = await mountEditor(
+      {
+        ...BASE,
+        accent_color: '#123456',
+        entities: [
+          {
+            entity: 'calendar.bins',
+            label: 'mdi:delete',
+            accent_color: accent,
+            label_icon_color: icon,
+          },
+        ],
+        todo_lists: [{ entity: 'todo.chores', link_calendar: 'calendar.bins' }],
+      },
+      { hass: fakeHass({ connection: net.connection }) },
+    );
+    const dots = () =>
+      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-dot')].map((dot) =>
+        dot.style.getPropertyValue('--cal-dot'),
+      );
+    const inks = () =>
+      [...editor.shadowRoot!.querySelectorAll<HTMLElement>('.cal-badge ha-icon')].map(
+        (label) => label.style.color,
+      );
+    expect(dots()[0]).toBe('#123456');
+    expect(inks()).toEqual(['', '']);
+    expect(net.requests.map((request) => request.template).sort()).toEqual([accent, icon].sort());
+
+    net.requests.find((request) => request.template === accent)!.push({ result: '#3f51b5' });
+    net.requests.find((request) => request.template === icon)!.push({ result: 'rebeccapurple' });
+    await editor.updateComplete;
+
+    expect(dots()).toEqual(['#3f51b5', '#3f51b5']);
+    expect(inks()).toEqual(['rebeccapurple', 'rebeccapurple']);
+  });
+
   it('takes Home Assistant’s color for a calendar that follows it, as its color control does', async () => {
     const callWS = vi.fn(async (message: { type: string }) =>
       message.type === 'config/entity_registry/list'

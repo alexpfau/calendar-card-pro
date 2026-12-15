@@ -149,6 +149,7 @@ function renderRefreshOutcome(outcome: 'done' | 'failed'): TemplateResult {
  */
 export interface TodoStructure {
   sidebar?: TemplateResult;
+  sidebarSeparator?: TemplateResult;
   /**
    * The To-dos view, handed the toolbar's heading row to draw over its pane, as the dock draws it
    * over the calendar (spec §7.2); undefined where the toolbar draws no heading row.
@@ -215,6 +216,53 @@ export interface TapControl {
   activate: (control: HTMLElement) => void;
 }
 
+/** The cards holding a tab stop only for the focus `focusCardItself` gave them. */
+const cardsFocusedItself = new WeakSet<HTMLElement>();
+
+/**
+ * Focuses a card with lists as its focus of last resort (spec §13.3) without leaving it a tab stop.
+ *
+ * `ha-card` is a shadow host, and in Chromium and WebKit alike a host whose tabindex is negative
+ * takes everything slotted into it out of the Tab order: bound as `tabindex="-1"` for this, it left
+ * no control of a card with lists reachable by Tab, and a card focused that way still sends WebKit's
+ * next Tab past all of them. So the card takes `tabindex="0"` for this focus alone, and gives it up
+ * once focus leaves it, at once where it did not take focus, and as the card is taken off the page,
+ * where WebKit fires no blur (`releaseCardItself`). The card's own button keeps its.
+ * Bound as the card's `focus`, so everything that focuses the card goes through it.
+ *
+ * @param options - As for `HTMLElement.focus`
+ */
+function focusCardItself(this: HTMLElement, options?: FocusOptions): void {
+  if (this.hasAttribute('tabindex')) {
+    HTMLElement.prototype.focus.call(this, options);
+    return;
+  }
+  this.setAttribute('tabindex', '0');
+  cardsFocusedItself.add(this);
+  HTMLElement.prototype.focus.call(this, options);
+  if ((this.getRootNode() as Document | ShadowRoot).activeElement === this) {
+    this.addEventListener('blur', releaseOnBlur);
+  } else {
+    releaseCardItself(this);
+  }
+}
+
+/** Gives up the card's stop as focus leaves it (`focusCardItself`). */
+function releaseOnBlur(this: HTMLElement): void {
+  releaseCardItself(this);
+}
+
+/**
+ * Gives up the tab stop `focusCardItself` gave a card, if it still holds one.
+ *
+ * @param card - The card's `ha-card`
+ */
+export function releaseCardItself(card: HTMLElement | null): void {
+  if (!card || !cardsFocusedItself.delete(card)) return;
+  card.removeEventListener('blur', releaseOnBlur);
+  if (card.getAttribute('role') !== 'button') card.removeAttribute('tabindex');
+}
+
 /**
  * Render the main calendar card structure. Creates a stable DOM structure for card-mod compatibility.
  *
@@ -242,6 +290,10 @@ export interface TapControl {
  * @param todo The card's to-do surfaces, where it has lists
  * @param daysScroll Whether Columns or Grid holds its days at `min_day_width` under `cramp` and
  * the events area scrolls them sideways (`days-scroll`)
+ * @param scrollsAlone Whether the events area scrolls up and down and holds nothing that takes
+ * focus, which gives it a tab stop as scrolling sideways does
+ * @param areaName What the events area is called where it takes a tab stop: the card's title, or
+ * else the layout's name
  * @returns TemplateResult for the complete card
  */
 export function renderMainCardStructure(
@@ -290,6 +342,8 @@ export function renderMainCardStructure(
   lanesScroll: boolean = false,
   todo?: TodoStructure,
   daysScroll: boolean = false,
+  scrollsAlone: boolean = false,
+  areaName?: string,
 ): TemplateResult {
   const isPointerInteractive = hasTapAction || hasHoldAction;
   // A button may not contain another. While the card hosts controls of its own it stops
@@ -334,9 +388,14 @@ export function renderMainCardStructure(
   // Days about to give way to another page's are dimmed until its events arrive. A class
   // only while that is so, so the container reads as it always has otherwise.
   const contentClass = contentPending ? 'content-container page-pending' : 'content-container';
-  // Columns scrolling their days sideways scroll here, so the area takes a tab stop for a keyboard
-  // user, as a grid's own scroller does; WebKit gives a scroller none of its own (backlog item 663).
-  const scrollStop = daysScroll || lanesScroll ? '0' : nothing;
+  // The area takes a tab stop of its own where a keyboard user could otherwise not scroll it, as
+  // WebKit gives a scroller none: where days or lanes scroll sideways in it (backlog item 663), and
+  // where it scrolls up and down with nothing in it that takes focus (backlog item 759). Named as a
+  // group, so a screen reader says what the stop is.
+  const scrollsHere = daysScroll || lanesScroll || scrollsAlone;
+  const scrollStop = scrollsHere ? '0' : nothing;
+  const scrollRole = scrollsHere ? 'group' : nothing;
+  const scrollName = scrollsHere && areaName ? areaName : nothing;
   // `viewCssClass` returns '' for list view, so the filter is what keeps a stray
   // separator out of the class attribute. `swipe-paging` only while a swipe pages the card,
   // so a card that does not swipe keeps the browser's touch behavior untouched.
@@ -362,13 +421,18 @@ export function renderMainCardStructure(
     const rows = Toolbar.toolbarRows(toolbar, titleBlock);
     const header = rows?.[0] ?? todo.titleRow?.(titleBlock) ?? titleBlock;
     const heading = rows && !todo.sidebar && !todo.view ? rows[1] : nothing;
-    const calendar = html`<div class=${contentClass} tabindex=${scrollStop}>${content}</div>`;
+    // The days sit flush inside the area, with no text node either side, as a card without lists
+    // draws them; Prettier would break the line around them.
+    // prettier-ignore
+    const calendar = html`<div class=${contentClass} tabindex=${scrollStop} role=${scrollRole} aria-label=${scrollName}>${content}</div>`;
     const viewType = styleMap(todo.surfaceType ?? {});
-    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3).
+    // Focusable from script on a card with lists, the end of every focus chain (spec §13.3), through
+    // its own focus rather than a tabindex (`focusCardItself`).
     return html`<ha-card
       class=${todo.className ? `${cardClasses} ${todo.className}` : cardClasses}
       style=${styleMap({ ...customStyles, ...todo.style })}
-      tabindex=${hasTapAction && tapButton === nothing ? '0' : '-1'}
+      tabindex=${hasTapAction && tapButton === nothing ? '0' : nothing}
+      .focus=${focusCardItself}
       role=${isCardButton ? 'button' : nothing}
       aria-busy=${isLoading ? 'true' : 'false'}
       @keydown=${handlers.keyDown}
@@ -392,7 +456,7 @@ export function renderMainCardStructure(
           ? html`<div class="todo-view" style=${viewType}>${todo.view(rows?.[1])}</div>`
           : todo.sidebar
             ? html`<div class="todo-dock">
-                ${todo.sidebar}
+                ${todo.sidebar} ${todo.sidebarSeparator ?? nothing}
                 <div class="todo-calendar">${rows?.[1] ?? nothing}${calendar}</div>
               </div>`
             : calendar
@@ -448,7 +512,7 @@ export function renderMainCardStructure(
         ${toolbarBlock ?? titleBlock}
       </div>
 
-      <div class=${contentClass} tabindex=${scrollStop}>${content}</div>
+      <div class=${contentClass} tabindex=${scrollStop} role=${scrollRole} aria-label=${scrollName}>${content}</div>
       ${notice}
     </ha-card>
   `;
@@ -897,6 +961,7 @@ export function renderDay(
         leaves
           ? leaves.rows('list', day.todos, {
               events: day.events,
+              showLabels: config.show_labels !== false,
               scaled: TextScale.scalerFor(config),
               event: eventRow,
               date: (rows) =>
@@ -1231,6 +1296,7 @@ function renderListLaneCell(
               todos
                 ? todos.rows('list', day.todos, {
                     events,
+                    showLabels: config.show_labels !== false,
                     scaled: TextScale.scalerFor(config),
                     event: row,
                     gap: eventGap,
@@ -1800,12 +1866,13 @@ function renderEvent(
         ${renderEventButton(
           Leaves.renderEventContent(event, config, presentation.contentParts, {
             weatherForecasts,
+            hass,
             // `weather.event.own_line`: the forecast under the time, as Columns and Grid draw it,
             // which needs Home Assistant for the condition's words. Off, the row is the markup
             // List always drew. A lane is too narrow to share its title's line with a forecast,
             // so there it always has a line of its own.
             ...(ownWeatherLine(config, lane)
-              ? { weatherPlacement: 'row' as const, hass }
+              ? { weatherPlacement: 'row' as const }
               : {}),
             links: Presentation.rowLinksOn(config),
             timePosition: Helpers.resolveTimePosition(config.time_position),

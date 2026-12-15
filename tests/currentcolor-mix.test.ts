@@ -15,15 +15,16 @@ import { cardStyles } from '../src/rendering/styles';
  * 16.6 fixed both. A background-color keeps the mix and resolves it where it is used, and is
  * safe. In the Home Assistant app the whole dashboard goes down with "Connection lost".
  *
- * The card writes two such mixes, the washes a tinted event takes under the pointer and when
- * pressed, and column and grid draw them as an inset box-shadow, so a tap on a tinted grid event
+ * The card wrote two such mixes, the washes a tinted event took under the pointer and when
+ * pressed, and column and grid drew them as an inset box-shadow, so a tap on a tinted grid event
  * crashed those Safari versions. Measured in a WebKit build from between the two commits: the
- * box-shadow and color forms crash the page, the background-color form does not.
+ * box-shadow and color forms crash the page, the background-color form does not. Since a tinted
+ * event washes in its calendar's color (backlog item 732) the card writes none.
  *
- * Pinned in two halves. Every currentColor mix in `src/` is the value of a custom property,
- * named below by value, so a new one, or one written straight into a declaration, fails here.
- * And every declaration reading one of those properties is a background-color, or sits behind
- * content-visibility, which Safari first enabled by default in 18.0.
+ * Pinned in two halves. The card writes no currentColor mix in `src/`, so a new one fails here,
+ * and should it ever need one, it has to be the value of a custom property and every declaration
+ * reading that property a background-color, or behind content-visibility, which Safari first
+ * enabled by default in 18.0.
  *
  * That covers the colors the card writes, not ones a user or a theme supplies, and those cannot
  * be covered here. The card mixes a user's color into a `color` as well as a shadow or a
@@ -87,20 +88,8 @@ describe('color-mix() of currentColor on Safari 16.4 and 16.5 (WebKit 256171, 25
     properties.some((name) => name !== null && reading(name).test(d.value)),
   );
 
-  it('writes every one to a custom property, and these two only', () => {
-    expect(mixes.map(({ where }) => where)).toEqual([
-      join('rendering', 'styles.ts'),
-      join('rendering', 'styles.ts'),
-    ]);
-    expect(properties).toEqual([
-      '--calendar-card-event-wash-hover',
-      '--calendar-card-event-wash-pressed',
-    ]);
-  });
-
-  it('finds the readers, a box-shadow among them, so the check below is not vacuous', () => {
-    expect(readers.some((d) => d.property === 'box-shadow')).toBe(true);
-    expect(readers.some((d) => d.property === 'background-color')).toBe(true);
+  it('writes none', () => {
+    expect(mixes).toEqual([]);
   });
 
   it('reads them outside content-visibility only in a background-color', () => {
@@ -108,27 +97,6 @@ describe('color-mix() of currentColor on Safari 16.4 and 16.5 (WebKit 256171, 25
       .filter((d) => !SAFE_PROPERTIES.has(d.property) && !d.at.includes(GATE))
       .map((d) => `${d.selectors.join(', ')} { ${d.property} }`);
     expect(unsafe).toEqual([]);
-  });
-
-  it('overrides an ungated wash with each gated one, from later in the sheet', () => {
-    const all = declarations(cardStyles.cssText);
-    const outside = (at: readonly string[]): string => at.filter((p) => p !== GATE).join(' | ');
-    const gated = readers.filter((d) => d.at.includes(GATE));
-    expect(gated.length).toBeGreaterThan(0);
-    const unbased = gated
-      .filter(
-        (g) =>
-          !all.some(
-            (b) =>
-              !b.at.includes(GATE) &&
-              b.property === g.property &&
-              outside(b.at) === outside(g.at) &&
-              g.selectors.every((s) => b.selectors.includes(s)) &&
-              b.index < g.index,
-          ),
-      )
-      .map((g) => `${g.selectors.join(', ')} { ${g.property} }`);
-    expect(unbased).toEqual([]);
   });
 
   it('reads them nowhere but the card stylesheet and the Day Panel’s, which the checks above read', () => {

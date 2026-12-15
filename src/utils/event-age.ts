@@ -17,6 +17,9 @@
  * stripping happens in the caller, which already does it for the displayed description.
  */
 
+import * as Logger from './logger';
+import * as Types from '../config/types';
+
 /**
  * The marker, and every boundary in it is load-bearing.
  *
@@ -39,6 +42,92 @@ const MARKER = /(?:^|\s)year[:=](\d{4})(?!\w)/i;
 
 /** The same pattern, global, for removing every occurrence rather than reading the first. */
 const MARKER_GLOBAL = new RegExp(MARKER.source, 'gi');
+
+/**
+ * Compiled `year_pattern` values, including ones that failed validation.
+ *
+ * Mirrors `patternCache` in `text-replace.ts`: `year_pattern` runs on the render path once
+ * per event per render, so caching both valid patterns and `null` outcomes avoids compiling
+ * on every row and avoids repeating a console warning on every frame.
+ */
+const patternCache = new Map<string, RegExp | null>();
+
+/**
+ * Compiles a user-supplied `year_pattern`, requiring valid regex syntax and at least one
+ * capturing group around the four-digit year.
+ *
+ * Compiled with `i` (never `g`): case-insensitive to agree with `blocklist`, `allowlist`,
+ * `replace_pattern` and `remove_location_country`, and non-global so `.exec()` never leaves
+ * stateful `lastIndex` on the cached expression.
+ *
+ * @param pattern - Configured `year_pattern`
+ * @returns The compiled expression, or `null` when invalid or missing a capturing group
+ */
+function compileYearPattern(pattern: string): RegExp | null {
+  if (patternCache.has(pattern)) return patternCache.get(pattern) ?? null;
+
+  let compiled: RegExp | null = null;
+
+  try {
+    const candidate = new RegExp(pattern, 'i');
+    // `(?:<pattern>)|` always matches '' and reports `1 + capturingGroupCount` entries in
+    // `exec('')`, catching both bare patterns and non-capturing `(?:...)` groups at compile
+    // time before any event text is scanned.
+    if ((new RegExp(`(?:${pattern})|`).exec('')?.length ?? 0) < 2) {
+      Logger.warn(
+        `Ignoring "year_pattern": ${JSON.stringify(pattern)} has no capturing group ` +
+          `around the four-digit year. Wrap the year in parentheses, e.g. "(\\d{4})".`,
+      );
+    } else {
+      compiled = candidate;
+    }
+  } catch {
+    Logger.warn(
+      `Ignoring "year_pattern": ${JSON.stringify(pattern)} is not a valid regular ` +
+        `expression. Birth years are read only from YEAR= markers.`,
+    );
+  }
+
+  patternCache.set(pattern, compiled);
+
+  return compiled;
+}
+
+/**
+ * Resolve the configured `year_field` to its effective field.
+ *
+ * Unset or unrecognized values fall back to `description`, matching the default when a
+ * calendar omits `year_field`.
+ *
+ * @param field - Configured `year_field`
+ * @returns `'title'` when explicitly set to `'title'`, otherwise `'description'`
+ */
+export function resolveYearField(field: Types.YearField | undefined): Types.YearField {
+  return field === 'title' ? 'title' : 'description';
+}
+
+/**
+ * Read a four-digit year from `text` using a calendar's configured `year_pattern`.
+ *
+ * The first capturing group must match exactly four ASCII digits, matching `YEAR=`'s own
+ * four-digit rule so partial numbers (`76`) or longer digit runs (`19766`) are ignored.
+ *
+ * @param text - Plain description (HTML already stripped) or raw event summary
+ * @param pattern - Configured `year_pattern`
+ * @returns The four-digit year, or `null` when unset, invalid, unmatched, or not four digits
+ */
+export function readPatternYear(text: string, pattern: string | undefined): number | null {
+  if (typeof pattern !== 'string' || pattern.length === 0) return null;
+
+  const compiled = compileYearPattern(pattern);
+  if (!compiled) return null;
+
+  const match = compiled.exec(text);
+  const captured = match?.[1];
+  if (typeof captured !== 'string' || !/^\d{4}$/.test(captured)) return null;
+
+  return Number(captured);
+}
 
 /**
  * The cheapest test that can rule a description out, used to avoid stripping HTML from

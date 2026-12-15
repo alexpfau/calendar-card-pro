@@ -1,7 +1,7 @@
 /**
  * How many rows each tile of the To-dos view's All board draws, and in how many columns (backlog
- * item 545). Today's bound is the floor: a tile draws every row of a list of six or fewer, else
- * five and "+N more". Above it a tile draws as many rows as the height its grid row gets holds,
+ * item 545). The floor is `todos.all_min_rows`, five unless set (#1352): a tile draws every row of
+ * a list that holds at most one more, else the floor and "+N more". Above it a tile draws as many rows as the height its grid row gets holds,
  * each row at its own height, keeping room for "+N more" when it is cut.
  *
  * One grid row gets the whole room. Several share it max-min fairly, as the sidebar shares its room
@@ -18,7 +18,10 @@
  * being planned.
  */
 
-/** The rows a tile draws at least, unless the list holds one more and no "+N more" is needed. */
+/**
+ * The rows a tile draws at least unless `todos.all_min_rows` says otherwise, and unless the list
+ * holds one more and no "+N more" is needed.
+ */
 export const BOARD_FLOOR = 5;
 /** The narrowest a tile gets where every list takes one grid row, on a card of fixed height. */
 export const ONE_ROW_MIN = 240;
@@ -46,13 +49,15 @@ export interface BoardTile {
 }
 
 /**
- * The rows a tile draws at least: all of a list of six or fewer, else five.
+ * The rows a tile draws at least: all of a list that holds at most one more than the floor, else
+ * the floor.
  *
  * @param count - The rows the list holds
- * @returns The floor
+ * @param floor - `todos.all_min_rows`
+ * @returns The rows it draws at least
  */
-export function boardFloor(count: number): number {
-  return count <= BOARD_FLOOR + 1 ? count : BOARD_FLOOR;
+export function boardFloor(count: number, floor = BOARD_FLOOR): number {
+  return count <= floor + 1 ? count : floor;
 }
 
 /**
@@ -131,6 +136,7 @@ export function columnsFit(columns: number, width: number, gap: number): boolean
  * @param room - The height the board has, or null where the card's height is its content's
  * @param metrics - What was measured
  * @param ceiling - The most rows a tile draws
+ * @param floor - `todos.all_min_rows`
  * @returns Each tile's rows
  */
 export function planBoard(
@@ -139,8 +145,9 @@ export function planBoard(
   room: number | null,
   metrics: BoardMetrics,
   ceiling = Infinity,
+  floor = BOARD_FLOOR,
 ): number[] {
-  const floors = tiles.map((tile) => Math.min(boardFloor(tile.rows.length), ceiling));
+  const floors = tiles.map((tile) => Math.min(boardFloor(tile.rows.length, floor), ceiling));
   if (room === null || !tiles.length) return floors;
   const across = Math.max(1, columns);
   const gridRows: number[][] = [];

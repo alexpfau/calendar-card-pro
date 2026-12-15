@@ -1576,6 +1576,8 @@ const IDENTICAL_TO_ENGLISH_ANY_LANGUAGE = new Set([
  * Keyed `lang:key`. Each entry is a loanword the language genuinely uses, not a gap.
  */
 const IDENTICAL_TO_ENGLISH_OK = new Set([
+  // Match "Home-Assistant-Template" in the German title helper.
+  'de:color.template',
   // "Layout" is the glossary's decided word in these languages, and German's plural is the same.
   'de:overview.layouts',
   'de:quick_setup.review.layouts',

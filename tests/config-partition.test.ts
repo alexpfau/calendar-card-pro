@@ -104,9 +104,10 @@ const CARD_LEVEL_REASONS = {
 
   /**
    * What the card *is* and how it speaks, which no view may disagree with. `view` is the
-   * strongest case: it selects the block, so routing it into one would be circular.
+   * strongest case: it selects the block, so routing it into one would be circular. The second
+   * calendar its dates are read in is part of how it speaks, as its language is.
    */
-  identity: ['view', 'language', 'time_24h'],
+  identity: ['view', 'language', 'time_24h', 'secondary_calendar'],
 
   /** Editor-maintained marker for the persisted configuration shape. */
   metadata: ['config_version'],
@@ -143,6 +144,13 @@ const CARD_LEVEL_REASONS = {
    * view draws, so a layout has no say in it.
    */
   'form-field': ['minute_step'],
+
+  /**
+   * How the card answers the pointer and a press. Every layout's controls answer the same way as
+   * Home Assistant's own cards, so a card that turns an answer off means it for the whole card: a
+   * highlight that came back with a layout would be the very thing it was turned off to stop.
+   */
+  'pointer-feedback': ['hover_highlight', 'press_animation'],
 
   /**
    * The date column's ink. Every view draws a date, and none of them has ever offered to

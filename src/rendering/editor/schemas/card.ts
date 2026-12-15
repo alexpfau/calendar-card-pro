@@ -6,6 +6,8 @@ import { mdiButtonCursor } from '@mdi/js';
 
 import { ACTION_OPTIONS } from './actions';
 import * as Config from '../../../config/config';
+import { TODO_SORT_ORDERS } from '../../../todos/config';
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../../todos/sidebar-width';
 import type { HaFormSchema } from '../ha-form';
 import type { SchemaCtx, SubformDef } from '../panels';
 import { blockScope, bool, color, multiSelect, select, text } from './common';
@@ -137,8 +139,24 @@ export function buildCardSchema(ctx: SchemaCtx): HaFormSchema[] {
                   bool('show_completed'),
                 ]
               : []),
-            // A to-do's notes in the To-dos view, which a card with lists alone draws too.
+            select(ctx.language, 'default_sort', TODO_SORT_ORDERS, 'todos.default_sort'),
             bool('show_notes'),
+            {
+              name: 'all_min_rows',
+              selector: { number: { min: 1, max: 10, step: 1, mode: 'box' as const } },
+            },
+            {
+              name: 'sidebar_width',
+              selector: {
+                number: {
+                  min: SIDEBAR_MIN_WIDTH,
+                  max: SIDEBAR_MAX_WIDTH,
+                  step: 1,
+                  mode: 'box' as const,
+                  unit_of_measurement: 'px',
+                },
+              },
+            },
             // The sidebar's text and spacing, and the To-dos view's list rail's, which a card with
             // lists alone draws too; a to-do's own title and its row are the sidebar's alone.
             select(

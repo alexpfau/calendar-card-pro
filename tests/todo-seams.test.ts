@@ -699,10 +699,9 @@ describe('a card with lists', () => {
       ['month', 'true'],
       ['todos', 'false'],
     ]);
-    // Pictograms, named for assistive technology, and +'s room kept in the calendar.
+    // Pictograms, named for assistive technology; without a toolbar the row holds no + (#1352).
     expect(segments().map((each) => each.getAttribute('aria-label'))).toEqual(['Month', 'To-dos']);
     expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
-      'todos-slot',
       'view-switcher',
     ]);
 
@@ -716,8 +715,10 @@ describe('a card with lists', () => {
     expect($(card, '.todo-view')).not.toBeNull();
     expect(stored()).toEqual([expect.objectContaining({ surface: 'todos' })]);
     expect(segments().map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    // "Add": the card writes a calendar too, so + opens the form shared with an event (spec §10.1).
-    expect($(card, '.todo-title-end > .add-event-button')?.getAttribute('aria-label')).toBe('Add');
+    // Nor in the To-dos view: each list adds from its own card and page (#1352).
+    expect($$(card, '.todo-title-end > *').map((each) => each.className)).toEqual([
+      'view-switcher',
+    ]);
 
     segments()[0].click();
     await settle([card]);
@@ -792,24 +793,21 @@ describe('a card with lists', () => {
     expect($(reset, '.reset-button')?.classList.contains('alone')).toBe(false);
   });
 
-  it('draws no switcher on a card without the To-dos view, and + alone on a card of lists', async () => {
+  it('draws no switcher on a card without the To-dos view, and no row on a card of lists', async () => {
     const calendarOnly = await mount({
       todo_lists: [CHORES],
       toolbar: { view_switcher_layouts: ['month', 'list'] },
     });
     expect($(calendarOnly, '.todo-title-row')).toBeNull();
     expect($(calendarOnly, '.view-switcher')).toBeNull();
+    // A card of lists alone draws its title as any card without a toolbar does, and no + (#1352).
     const todoOnly = await mount({ entities: [], todo_lists: [CHORES], title: 'Chores' });
-    expect($(todoOnly, '.todo-title-row .view-switcher')).toBeNull();
-    expect(
-      $$(todoOnly, '.todo-title-end > *').map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Add item']);
-    const silent = await mount({
-      entities: [],
-      todo_lists: [CHORES],
-      toolbar: { add_event: false },
-    });
-    expect($(silent, '.todo-title-row')).toBeNull();
+    expect($(todoOnly, '.todo-title-row')).toBeNull();
+    expect($(todoOnly, '.card-header')?.textContent).toBe('Chores');
+    expect($(todoOnly, '.add-event-button')).toBeNull();
+    const untitled = await mount({ entities: [], todo_lists: [CHORES] });
+    expect($(untitled, '.todo-title-row')).toBeNull();
+    expect($(untitled, '.add-event-button')).toBeNull();
   });
 
   it('keeps +’s room where no calendar can be written, for the To-dos view’s +', async () => {
@@ -1478,6 +1476,27 @@ describe('the seams’ stylesheet', () => {
         'outline-offset',
         '-2px',
       ],
+      // Under the pointer and pressed they answer as every control does (backlog item 732).
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline',
+        '1px dashed Highlight',
+      ],
+      [
+        ".todos-button.pressed:hover:not(:focus-visible), .view-switcher-segment.todos-entry.selected:hover:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:hover:not(:focus-visible)",
+        'outline-offset',
+        '-1px',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline',
+        '3px double Highlight',
+      ],
+      [
+        ".todos-button.pressed:active:not(:focus-visible), .view-switcher-segment.todos-entry.selected:active:not(:focus-visible), .view-switcher.split .view-switcher-pill[aria-pressed='true']:active:not(:focus-visible)",
+        'outline-offset',
+        '-3px',
+      ],
       ['.todos-button.overdue::after', 'forced-color-adjust', 'none'],
       ['.todos-button.overdue::after', 'background', 'Mark'],
       ['.todos-button.overdue::after', 'box-shadow', '0 0 0 1px CanvasText'],
@@ -1485,6 +1504,8 @@ describe('the seams’ stylesheet', () => {
       ['.todo-tile-dot', 'forced-color-adjust', 'none'],
       ['.todo-tile-dot', 'background', 'Mark'],
       ['.todo-tile-dot', 'box-shadow', '0 0 0 1px CanvasText'],
+      // On a chosen tile, filled in Highlight, ringed in its text color (backlog item 756).
+      ['.todo-tile.selected .todo-tile-dot', 'box-shadow', '0 0 0 1px HighlightText'],
       // The sidebar's shown mode is underlined, not filled, and keeps its line.
       [".todo-sb-segment[aria-pressed='true']", 'text-decoration-color', 'ButtonText'],
     ]);
@@ -1512,20 +1533,14 @@ describe('the seams’ stylesheet', () => {
             decl.at.join(' ') === at.join(' '),
         )
         .map((decl) => decl.value);
-    const untinted = (value: string) =>
-      /^var\(--calendar-card-event-wash-\w+, (.*)\)$/.exec(value)?.[1];
     const hover = row('--todo-row-wash-hover');
     const pressed = row('--todo-row-wash-pressed');
     expect(hover).toHaveLength(1);
     expect(pressed).toHaveLength(1);
     expect(
-      event('.event-button:hover::before', 'background-color', ['@media (hover: hover)']).map(
-        untinted,
-      ),
+      event('.event-button:hover::before', 'background-color', ['@media (hover: hover)']),
     ).toEqual(hover);
-    expect(event('.event-button:active::before', 'background-color').map(untinted)).toEqual(
-      pressed,
-    );
+    expect(event('.event-button:active::before', 'background-color')).toEqual(pressed);
     const gray = ['@supports not (color: color-mix(in srgb, red, blue))'];
     expect(row('--todo-row-wash-hover', gray)).toEqual(
       event('.event-button:hover::before', 'background-color', [...gray, '@media (hover: hover)']),
@@ -1763,6 +1778,51 @@ describe('the seams’ stylesheet', () => {
     expect(pane.find((decl) => decl.property === 'align-items')?.value).toBe('flex-start');
   });
 
+  it('matches Clear’s type on the sort button and aligns it to the title’s baseline', () => {
+    const todo = declarations(todoStyles(css).cssText);
+    const card = declarations(cardStyles.cssText);
+    const prop = (decls: typeof todo, selector: string, property: string) =>
+      decls.find((decl) => decl.selectors.includes(selector) && decl.property === property)?.value;
+
+    // Typography matches .todo-clear (inherited card font at weight 500) while keeping gray ink.
+    expect(prop(card, '.toolbar-month-button', 'font')).toBe('inherit');
+    expect(prop(todo, '.todo-clear', 'font')).toBe('inherit');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-size')).toBeUndefined();
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-weight')).toBe(
+      prop(todo, '.todo-clear', 'font-weight'),
+    );
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'font-weight')).toBe('500');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'color')).toBe('var(--secondary-text-color)');
+
+    // Heading and sort button share one flex baseline; icon stays centered on the label text,
+    // while the ::after strut holds the same baseline in the narrow icon-only form.
+    expect(prop(todo, '.todo-pane-title > .todo-pane-heading', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'align-items')).toBe('center');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'min-inline-size')).toBe('44px');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'min-block-size')).toBe('0');
+    expect(prop(todo, '.todo-pane-title .todo-sort', 'padding-block')).toBe('4px');
+    expect(prop(todo, '.todo-pane-title .todo-sort > span', 'align-self')).toBe('baseline');
+    expect(prop(todo, '.todo-pane-title .todo-sort > span', 'margin-inline-start')).toBe('6px');
+    expect(prop(todo, '.todo-pane-title .todo-sort::after', 'content')).toBe("'\\200B'");
+    expect(prop(todo, '.todo-pane-title .todo-sort::after', 'align-self')).toBe('baseline');
+
+    // Both title-row pills (.todo-title-menu and .todo-sort) reach 44px vertically via the
+    // inherited ::before pseudo-element (keeping inset-inline: 0) and are vertically clipped to
+    // .todo-pane-title so neither overhangs into card padding, the header, or the pane body;
+    // every focus ring in the row is drawn inside its own box so the clip never trims it.
+    expect(prop(card, '.toolbar-month-button::before', 'content')).toBe("''");
+    expect(prop(card, '.toolbar-month-button::before', 'position')).toBe('absolute');
+    expect(prop(card, '.toolbar-month-button::before', 'inset-inline')).toBe('0');
+    expect(prop(todo, '.todo-pane-title .toolbar-month-button::before', 'content')).toBeUndefined();
+    expect(prop(todo, '.todo-pane-title .toolbar-month-button::before', 'inset-block')).toBe(
+      'min(0px, calc(100% - 44px))',
+    );
+    expect(prop(todo, '.todo-pane-title', 'clip-path')).toBe('inset(0 -8px)');
+    expect(prop(todo, '.todo-pane-heading:focus-visible', 'outline-offset')).toBe('-2px');
+    expect(prop(todo, '.todo-pane-title .todo-sort:focus-visible', 'outline-offset')).toBe('-2px');
+  });
+
   it('ends every tile’s count at one edge, Today’s mark before it on its line', () => {
     const todo = declarations(todoStyles(css).cssText);
     const of = (selector: string) =>
@@ -1797,8 +1857,9 @@ describe('the seams’ stylesheet', () => {
     const washes = card
       .filter(
         (decl) =>
-          decl.selectors.includes('.toolbar-month-button:hover') ||
-          decl.selectors.includes('.toolbar-month-button:active'),
+          /^background/.test(decl.property) &&
+          (decl.selectors.includes('.toolbar-month-button:hover') ||
+            decl.selectors.includes('.toolbar-month-button:active')),
       )
       .map((decl) => [decl.at.join(), decl.selectors[decl.selectors.length - 1], decl.value]);
     expect(washes).toEqual([
@@ -1816,8 +1877,21 @@ describe('the seams’ stylesheet', () => {
       ],
     ]);
     // Its pill, hover, press, ring and caret are the month's rules (toolbar-month-button and
-    // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them.
-    expect(on(todo, '.todo-title-menu')).toEqual([]);
+    // toolbar-month-icon): todos.js gives the button nothing of its own to drift from them, only
+    // the color its washes are mixed from, its list's where it names one (backlog item 756,
+    // pinned in hover-harmony.test.ts).
+    expect(
+      on(todo, '.todo-title-menu').filter(([, property]) => !property.startsWith('--')),
+    ).toEqual([]);
+    expect(on(todo, '.todo-title-menu').map(([, property]) => property)).toEqual([
+      '--calendar-card-state-color',
+      '--calendar-card-wash-hover',
+      '--calendar-card-wash-pressed',
+      '--todo-row-wash-hover',
+      '--todo-row-wash-pressed',
+      '--calendar-card-wash-hover',
+      '--calendar-card-wash-pressed',
+    ]);
     expect(on(todo, '.toolbar-month-button')).toEqual([]);
     expect(on(todo, '.toolbar-month-icon')).toEqual([]);
     for (const selector of ['.toolbar-month-button:hover', '.toolbar-month-button:focus-visible']) {
@@ -2367,19 +2441,23 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
   it('paints every hover and press in the card’s own colors, never a gray of its own', () => {
     expect(states.length).toBeGreaterThan(10);
     // The toolbar's fills and steps, an event's washes and a day's: each the theme's accent. A
-    // checkbox's disc falls back to the popover's own wash in a to-do's details (backlog item 731).
+    // checkbox's disc is its list's own color, else the card's accent, else the popover's (backlog
+    // items 731 and 732).
     const tokens =
       /var\(--(calendar-card-toolbar-(fill|step)-(hover|pressed)|todo-row-wash-(hover|pressed)|calendar-card-day-add-wash)(, var\(--(hover|press)-wash\))?\)/;
     for (const decl of states) {
-      // A wash cleared where the row takes it, the confirming button's own error ink,
-      // or a card token. Without color-mix() an accent cannot be made translucent,
+      // A wash cleared where the row takes it, the confirming button's own red pill (a
+      // darker fixed red, backlog item 758), or a card token. Without color-mix() an accent cannot be made translucent,
       // so a gray stands in, as the card's own does.
       const allowed =
         decl.value === 'transparent' ||
         decl.at.some((at) => at.startsWith('@supports not (color: color-mix')) ||
         (decl.selectors.every((selector) => selector.includes('.todo-danger')) &&
-          decl.value.includes('var(--todo-error-ink)')) ||
-        tokens.test(decl.value);
+          ['#b22424', '#9e2020'].includes(decl.value)) ||
+        tokens.test(decl.value) ||
+        /^color-mix\( in srgb, var\(--calendar-card-todo-ring, var\(--ha-ripple-hover-color, var\(--accent\)\)\) var\(--calendar-card-disc-(hover|pressed)-share, \d+%\), transparent \)$/.test(
+          decl.value,
+        );
       expect(allowed, `${decl.selectors.join(', ')} { ${decl.property}: ${decl.value} }`).toBe(
         true,
       );
@@ -2391,7 +2469,12 @@ describe('a to-do control’s hover and press (backlog item 511)', () => {
     const hovered = new Set(
       states
         .filter((decl) => decl.at.includes('@media (hover: hover)'))
-        .flatMap((decl) => decl.selectors.map((selector) => selector.replace(/:hover.*$/, ''))),
+        // A dense line stands still while its ring is under a mouse (backlog item 732).
+        .flatMap((decl) =>
+          decl.selectors.map((selector) =>
+            selector.replace(/:hover.*$/, '').replace(':not([data-ring-hover])', ''),
+          ),
+        ),
     );
     for (const control of [
       '.todo-sb-head button.todo-route',
@@ -2523,29 +2606,264 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
     ).toEqual([]);
   });
 
-  it('marks where the view is by a tint and a line, in the rail and the title menu alike (559)', () => {
-    // The primary color's tint over nothing, no gray under it, and a thin line in the chosen ink:
-    // one look for the selected tile and list wherever they are drawn, the title menu included.
+  it('marks where the view is by an opaque tint of its own color, a bold ink and no line (756)', () => {
+    // A tile in its icon's color, a list in its own, each mixed with the text color first and laid
+    // over a 5% step of the text color, so a list as light or as dark as the rail still steps off
+    // it; one look in the rail and the title menu alike, and no frame anywhere.
+    const tight = (value: string) =>
+      value.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
     const of = (selector: string, at = '') =>
       todo
         .filter((decl) => decl.selectors.includes(selector) && decl.at.join(' ') === at)
-        .map((decl) => `${decl.property}: ${decl.value}`);
-    const marked = [
-      'background: var(--todo-current)',
-      'color: var(--primary-text-color)',
-      'box-shadow: inset 0 0 0 1px var(--todo-chosen-ink)',
+        .map((decl) => `${decl.property}: ${tight(decl.value)}`);
+    expect(of('.todo-tile')).toContain('--todo-sel-color: var(--todo-disc, var(--primary-color))');
+    expect(of('.todo-rail-row')).toContain(
+      '--todo-sel-color: var(--calendar-card-todo-ring, var(--primary-color))',
+    );
+    const floor = [
+      '--todo-sel-bg: rgba(127, 127, 127, 0.22)',
+      '--todo-sel-ink: var(--primary-text-color)',
+      'background: var(--todo-sel-bg)',
+      'color: var(--todo-sel-ink)',
     ];
-    expect(of('.todo-tile.selected')).toEqual(marked);
-    expect(of('.todo-rail-row.selected')).toEqual(marked);
+    expect(of('.todo-tile.selected')).toEqual(floor);
+    expect(of('.todo-rail-row.selected')).toEqual(floor);
+    const srgb = '@supports (color: color-mix(in srgb, red, blue))';
+    const oklab = '@supports (color: color-mix(in oklab, red, blue))';
+    const lch =
+      '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))';
+    const card = 'var(--calendar-card-background-color, var(--card-background-color))';
+    expect(of('.todo-rail-row.selected', srgb)).toEqual([
+      '--todo-sel-ground: color-mix(in srgb, var(--todo-sel-color) 64%, var(--primary-text-color))',
+      `--todo-sel-base: color-mix(in srgb, var(--primary-text-color) 5%, ${card})`,
+      '--todo-sel-bg: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--todo-sel-base))',
+      '--todo-sel-ink: color-mix(in srgb, var(--todo-sel-ground) 30%, var(--primary-text-color))',
+      // Where relative colors are unknown, the overdue count takes the ink, which holds 4.5:1.
+      '--todo-sel-overdue: var(--todo-sel-ink)',
+    ]);
+    expect(of('.todo-rail-row.selected', oklab)).toEqual([
+      '--todo-sel-bg: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base))',
+      '--todo-sel-ink: color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color))',
+      '--todo-sel-overdue: var(--todo-sel-ink)',
+    ]);
+    expect(of('.todo-rail-row.selected', lch)).toEqual([
+      '--todo-sel-bg: oklab(from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--todo-sel-base)) l calc(a * 2) calc(b * 2))',
+      '--todo-sel-ink: oklab(from color-mix(in oklab, var(--todo-sel-ground) 34%, var(--primary-text-color)) l calc(a * 2.2) calc(b * 2.2))',
+      // The overdue count at the ink's lightness, in the warning color's hue (review of 756).
+      '--todo-sel-overdue: oklab(from color-mix(in oklab, oklab(from var(--todo-sel-ink) l 0 0 / 1), oklab(from var(--warning-color, #ffa600) 0.5 a b / 1)) calc((l * 2 - 0.5) + 0.05 * clamp(-1, (l * 2 - 1) * 1000, 1)) calc(a * 0.9) calc(b * 0.9) / 1)',
+    ]);
+    // Completed is gray among gray tiles: a deeper step of the text color, its icon turned over.
+    expect(of(".todo-tile.selected[data-at='completed']", srgb)).toEqual([
+      `--todo-sel-bg: color-mix(in srgb, var(--primary-text-color) 24%, ${card})`,
+      '--todo-sel-ink: var(--primary-text-color)',
+    ]);
+    expect(of(".todo-tile.selected[data-at='completed'] .todo-tile-disc")).toEqual([
+      'background: var(--primary-text-color)',
+      'color: var(--primary-background-color, #fff)',
+    ]);
+    // No frame: nothing chosen draws a line, outside forced colors.
+    expect(
+      todo
+        .filter(
+          (decl) =>
+            !decl.at.some((at) => at.includes('forced-colors')) &&
+            decl.selectors.some((selector) =>
+              /\.(todo-tile|todo-rail-row)\.selected\b/.test(selector),
+            ) &&
+            /^(box-shadow|outline|border)/.test(decl.property) &&
+            !decl.selectors.every((selector) => selector.includes('.todo-tile-dot')) &&
+            // The keyboard's ring is its own, not a frame around the choice.
+            !decl.selectors.every((selector) => selector.includes(':focus-visible')),
+        )
+        .map((decl) => `${decl.selectors.join(', ')} { ${decl.property} }`),
+    ).toEqual([]);
+    expect(of('.todo-tile.selected .todo-tile-name')).toEqual([
+      'color: var(--todo-sel-ink)',
+      'font-weight: 700',
+    ]);
+    // A name and counts in the sidebar's own colors keep them when chosen; the keyboard's ring takes
+    // the ink, which holds 4.5:1 on the tint; Completed's icon is black or white, never the card's
+    // background, which may be transparent.
+    expect(of('.todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading')).toEqual([
+      'color: var(--todo-sb-name-color, var(--todo-sel-ink))',
+      'font-weight: 700',
+    ]);
+    expect(of('.todo-rail .todo-rail-row.selected .todo-count')).toEqual([
+      'color: var(--todo-sb-meta-color, var(--todo-sel-ink))',
+      'font-weight: 600',
+    ]);
+    // The keyboard's ring is black and white, one inside the other, so one of the two holds on
+    // any tint and whatever shows through it; where the tint's luminance can be read, the inner
+    // one is the one that holds.
+    expect(of('.todo-rail-row.selected:focus-visible')).toEqual([
+      '--todo-sel-ring: #000',
+      'outline-color: var(--todo-sel-ring)',
+      'outline-offset: -4px',
+      'box-shadow: inset 0 0 0 2px #fff',
+    ]);
+    expect(
+      of(
+        '.todo-rail-row.selected:focus-visible',
+        '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
+      ),
+    ).toEqual([
+      '--todo-sel-ring: color(from var(--todo-sel-bg) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) round(clamp(0, (0.179 - y) * 100000, 1), 1) calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1)',
+      'box-shadow: inset 0 0 0 2px color(from var(--todo-sel-ring) xyz-d65 calc(0.9505 - x) calc(1 - y) calc(1.089 - z) / 1)',
+    ]);
+    expect(
+      of(
+        ".todo-tile.selected[data-at='completed'] .todo-tile-disc",
+        '@supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and (width: round(1px, 1px))',
+      ),
+    ).toEqual([
+      'color: color(from var(--primary-text-color) xyz-d65 calc(0.9505 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) round(clamp(0, (0.179 - y) * 100000, 1), 1) calc(1.089 * round(clamp(0, (0.179 - y) * 100000, 1), 1)) / 1)',
+    ]);
+    // The overdue count keeps an amber ink, the theme's overdue color first.
+    expect(of('.todo-rail-row.selected .todo-badge')).toEqual([
+      'color: var(--calendar-card-todo-overdue, var(--todo-sel-overdue, var(--primary-text-color)))',
+      'font-weight: 600',
+    ]);
     expect(
       todo.filter((decl) =>
         decl.selectors.some((selector) => selector.startsWith('.todo-menu .todo-rail-row')),
       ),
     ).toEqual([]);
-    const current = todo.filter((decl) => decl.property === '--todo-current' && !decl.at.length);
-    expect(current.map((decl) => decl.value)).toEqual([
-      'color-mix(in srgb, var(--primary-color) 16%, transparent)',
+  });
+
+  it('fills where the view is in the system’s selection colors in forced colors (756)', () => {
+    const forced = (selector: string) =>
+      todo
+        .filter(
+          (decl) =>
+            decl.at.includes('@media (forced-colors: active)') && decl.selectors.includes(selector),
+        )
+        .map((decl) => `${decl.property}: ${decl.value}`);
+    // Set as specifically as Completed's own tokens, so they win there too.
+    for (const selector of [
+      '.todo-tile.selected',
+      '.todo-tile.selected[data-at]',
+      '.todo-rail-row.selected',
+    ]) {
+      expect(forced(selector)).toEqual([
+        'forced-color-adjust: none',
+        '--todo-sel-bg: Highlight',
+        '--todo-sel-ink: HighlightText',
+        '--todo-sel-overdue: HighlightText',
+        'background: Highlight',
+        'color: HighlightText',
+        'outline: 2px solid Highlight',
+      ]);
+    }
+    expect(forced('.todo-rail .todo-rail-row.selected .todo-badge')).toEqual([
+      'color: HighlightText',
     ]);
+    expect(forced('.todo-tile.selected[data-at] .todo-tile-disc')).toEqual([
+      'background: HighlightText',
+      'color: Highlight',
+    ]);
+    expect(forced('.todo-tile.selected .todo-tile-disc *')).toEqual(['color: Highlight']);
+    expect(forced('.todo-rail-row.selected .todo-dot')).toEqual(['background: HighlightText']);
+    // What the sidebar's colors and a label's inline icon color paint stays out of the selection.
+    for (const selector of [
+      '.todo-rail .todo-rail-row.selected > .todo-list-name.todo-list-heading',
+      '.todo-rail .todo-rail-row.selected .todo-count',
+    ]) {
+      expect(forced(selector)).toEqual(['color: HighlightText']);
+    }
+    expect(forced('.todo-rail-row.selected .label-icon')).toEqual([
+      'color: HighlightText !important',
+    ]);
+    expect(forced('.todo-rail-row.selected:focus-visible')).toEqual([
+      'outline: 2px solid HighlightText',
+      'outline-offset: -4px',
+      'box-shadow: none',
+    ]);
+  });
+
+  it('answers the pointer on a tile in its icon’s color, over the toolbar’s gray (756)', () => {
+    const tight = (value: string) =>
+      value.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    const ink =
+      'color-mix(in srgb, var(--calendar-card-state-color) 72%, var(--primary-text-color))';
+    expect(
+      todo
+        .filter(
+          (decl) =>
+            decl.selectors.join(', ') === '.todo-tile' &&
+            /^--calendar-card-(state|toolbar)/.test(decl.property),
+        )
+        .map((decl) => [decl.at.join(' '), decl.property, tight(decl.value)]),
+    ).toEqual([
+      ['', '--calendar-card-state-color', 'var(--todo-disc, var(--ha-ripple-hover-color))'],
+      [
+        '',
+        '--calendar-card-toolbar-fill-hover',
+        `color-mix(in srgb, ${ink} var(--calendar-card-wash-hover-share, 9%), var(--calendar-card-toolbar-fill))`,
+      ],
+      [
+        '',
+        '--calendar-card-toolbar-fill-pressed',
+        `color-mix(in srgb, ${ink} var(--calendar-card-wash-pressed-share, 18%), var(--calendar-card-toolbar-fill))`,
+      ],
+      [
+        '@supports not (color: color-mix(in srgb, red, blue))',
+        '--calendar-card-toolbar-fill-hover',
+        'rgba(128, 128, 128, 0.22)',
+      ],
+      [
+        '@supports not (color: color-mix(in srgb, red, blue))',
+        '--calendar-card-toolbar-fill-pressed',
+        'rgba(128, 128, 128, 0.29)',
+      ],
+    ]);
+  });
+
+  it('names a list with almost no hue in less of it, and rims every dot, so White and Black read (756)', () => {
+    const tight = (value: string) =>
+      value.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    const lch =
+      '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px))';
+    // In the relative tier the list's color goes into the name's mix at an opacity falling with
+    // its chroma, which the mix weighs as a smaller share, and the mix is made opaque again.
+    expect(
+      todo
+        .filter(
+          (decl) =>
+            decl.property === '--todo-heading-ink' &&
+            decl.at.join(' ') === lch &&
+            decl.selectors.includes('.todo-list-heading'),
+        )
+        .map((decl) => tight(decl.value)),
+    ).toEqual([
+      'oklab(from color-mix(in oklab, oklch(from var(--calendar-card-todo-ring, var(--primary-color)) l c h / calc(alpha * clamp(0.45, c * 20, 1))) 45%, var(--primary-text-color)) l calc(a * 2.2) calc(b * 2.2) / 1)',
+    ]);
+    const on = (selector: string, at: string) =>
+      todo
+        .filter((decl) => decl.selectors.join(', ') === selector && decl.at.join(' ') === at)
+        .map((decl) => `${decl.property}: ${tight(decl.value)}`);
+    expect(on('.todo-dot', '@supports (color: color-mix(in oklab, red, blue))')).toEqual([
+      'box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--calendar-card-todo-ring) 50%, var(--primary-text-color))',
+    ]);
+    // A dot's fill is dropped in forced colors: it is drawn in the system's text color.
+    expect(on('.todo-dot', '@media (forced-colors: active)')).toEqual([
+      'forced-color-adjust: none',
+      'background: CanvasText',
+      'box-shadow: none',
+    ]);
+  });
+
+  it('draws Overdue’s “Show N more” in the overdue ink, after the “+N more” it is (756)', () => {
+    const at = (selector: string, property: string) =>
+      todo.findIndex(
+        (decl) =>
+          decl.at.length === 0 &&
+          decl.selectors.join(', ') === selector &&
+          decl.property === property,
+      );
+    expect(todo[at('.todo-overdue-toggle', 'color')].value).toBe(
+      'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
+    );
+    expect(at('.todo-overdue-toggle', 'color')).toBeGreaterThan(at('.todo-more', 'color'));
   });
 
   it('sets My Lists’ rows as the toolbar’s menus set theirs, so two never touch (544)', () => {

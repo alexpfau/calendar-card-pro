@@ -526,6 +526,10 @@ describe('editor: the order of the two panels', () => {
       'replace_field',
       'replace_pattern',
       'replace_with',
+      '# heading_age',
+      'year_pattern_mode',
+      'year_pattern',
+      'year_field',
       '# heading_multiday',
       'split_multiday_events',
       'multiday_banners',
@@ -566,6 +570,7 @@ describe('editor: the order of the two panels', () => {
       'compact_events_to_show',
       'language_mode',
       'time_format',
+      'secondary_calendar_mode',
     ]);
   });
 

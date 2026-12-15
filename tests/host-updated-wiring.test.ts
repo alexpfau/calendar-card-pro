@@ -22,38 +22,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { templateConnection } from './helpers/template-connection';
 import { memoryStorage } from './memory-storage';
 import '../src/calendar-card-pro';
-
-const subscriptions = vi.hoisted(() => [] as RecordingSubscriptionShape[]);
-
-interface RecordingSubscriptionShape {
-  readonly callbacks: { onResult: (r: string) => void; onError: (e: unknown) => void };
-  readonly updates: unknown[];
-  destroyed: number;
-  update(hass: unknown, value: unknown): void;
-  destroy(): void;
-}
-
-vi.mock('../src/utils/templates', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/utils/templates')>();
-  class RecordingSubscription implements RecordingSubscriptionShape {
-    readonly updates: unknown[] = [];
-    destroyed = 0;
-    constructor(
-      readonly callbacks: { onResult: (r: string) => void; onError: (e: unknown) => void },
-    ) {
-      subscriptions.push(this);
-    }
-    update(_hass: unknown, value: unknown): void {
-      this.updates.push(value);
-    }
-    destroy(): void {
-      this.destroyed += 1;
-    }
-  }
-  return { ...actual, TemplateSubscription: RecordingSubscription };
-});
 
 interface CardUnderTest extends HTMLElement {
   setConfig(config: Record<string, unknown>): void;
@@ -62,11 +33,12 @@ interface CardUnderTest extends HTMLElement {
   editMode: boolean;
   isInitialLoad: boolean;
   renderedTitle?: string;
+  render(): unknown;
   updateEvents(mode?: string | boolean): Promise<void>;
   updateComplete: Promise<boolean>;
   _language: string;
   _failedEntities: string[];
-  _titleSubscription?: RecordingSubscriptionShape;
+  _syncTemplateValues(): void;
   _scheduleWeatherSetup(): void;
   _applyVisibility(): void;
 }
@@ -80,21 +52,21 @@ function make(config: Record<string, unknown> = {}): CardUnderTest {
 }
 
 /** Mount and let the first `updated()` pass settle. */
-async function mount(card: CardUnderTest): Promise<void> {
+async function mount(card: CardUnderTest, hass: unknown = HASS): Promise<void> {
   card.isInitialLoad = false;
   document.body.appendChild(card);
-  card.hass = HASS;
+  card.hass = hass;
   await card.updateComplete;
 }
 
 beforeEach(() => {
-  subscriptions.length = 0;
   // A fresh cache per test; see `memory-storage.ts`.
   vi.stubGlobal('localStorage', memoryStorage());
 });
 
 afterEach(() => {
   document.body.innerHTML = '';
+  vi.useRealTimers();
 });
 
 describe('updated(): fetch, language and weather re-wiring', () => {
@@ -164,58 +136,60 @@ describe('updated(): fetch, language and weather re-wiring', () => {
 });
 
 describe('updated(): title template subscription lifecycle', () => {
-  it('subscribes for a templated title and pushes it the current template', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
+  const title = '{{ states("sensor.anna") }}';
 
-    expect(subscriptions).toHaveLength(1);
-    expect(subscriptions[0].updates.slice(-1)[0]).toBe('{{ states("sensor.x") }}');
-  });
+  async function mountedTitle() {
+    const net = templateConnection();
+    const hass = { ...HASS, connection: net.connection };
+    const card = make({ title });
+    await mount(card, hass);
+    expect(net.requests.map((request) => request.template)).toEqual([title]);
+    return { card, hass, net };
+  }
 
-  it('reuses one subscription across updates instead of creating another', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    const first = card._titleSubscription;
-
-    card.hass = { ...HASS, states: { 'light.x': { state: 'on' } } };
+  it('debounces a title edit and keeps the previous text until the new template answers', async () => {
+    vi.useFakeTimers();
+    const { card, net } = await mountedTitle();
+    net.requests[0].push({ result: 'Rendered' });
     await card.updateComplete;
-    card.setConfig({ entities: ['calendar.personal'], title: '{{ states("sensor.y") }}' });
+    const next = '{{ states("sensor.ben") }}';
+    card.setConfig({ entities: ['calendar.personal'], title: next });
     await card.updateComplete;
-
-    expect(subscriptions).toHaveLength(1);
-    expect(card._titleSubscription).toBe(first);
-    // Control: it is genuinely being kept in step, not merely kept alive.
-    expect(subscriptions[0].updates.slice(-1)[0]).toBe('{{ states("sensor.y") }}');
+    await vi.advanceTimersByTimeAsync(299);
+    expect(net.requests).toHaveLength(1);
+    expect(net.requests[0].close).toHaveBeenCalledOnce();
+    expect(card.renderedTitle).toBe('Rendered');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(net.requests.map((request) => request.template)).toEqual([title, next]);
+    net.requests[1].push({ result: 'Changed' });
+    await card.updateComplete;
+    expect(card.renderedTitle).toBe('Changed');
   });
 
   it('keeps the subscription in step when the connection changes', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    const before = subscriptions[0].updates.length;
-
-    card.hass = { ...HASS, connection: {} };
+    vi.useFakeTimers();
+    const { card, net } = await mountedTitle();
+    const next = templateConnection();
+    card.hass = { ...HASS, connection: next.connection };
     await card.updateComplete;
-
-    expect(subscriptions[0].updates.length).toBeGreaterThan(before);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(net.requests[0].close).toHaveBeenCalledOnce();
+    expect(next.requests.map((request) => request.template)).toEqual([title]);
   });
 
   it('leaves the subscription alone when only another entity changed', async () => {
-    // Home Assistant renders the template and pushes the result; the card reads none of
-    // `hass.states` for it, so a state elsewhere in the house is no reason to touch it.
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    const before = subscriptions[0].updates.length;
-
-    card.hass = { ...HASS, states: { 'light.x': { state: 'on' } } };
+    const { card, hass, net } = await mountedTitle();
+    const rendered = vi.spyOn(card, 'render');
+    card.hass = { ...hass, states: { 'light.anna': { state: 'on' } } };
     await card.updateComplete;
-
-    expect(subscriptions[0].updates.length).toBe(before);
+    expect(net.requests).toHaveLength(1);
+    expect(net.requests[0].close).not.toHaveBeenCalled();
+    expect(rendered).not.toHaveBeenCalled();
   });
 
   it('destroys the subscription and clears the rendered title when the template goes away', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    subscriptions[0].callbacks.onResult('Rendered');
+    const { card, net } = await mountedTitle();
+    net.requests[0].push({ result: 'Rendered' });
     await card.updateComplete;
     // Control: the rendered title really was in place before the config edit.
     expect(card.renderedTitle).toBe('Rendered');
@@ -223,50 +197,76 @@ describe('updated(): title template subscription lifecycle', () => {
     card.setConfig({ entities: ['calendar.personal'], title: 'Plain title' });
     await card.updateComplete;
 
-    expect(subscriptions[0].destroyed).toBe(1);
-    expect(card._titleSubscription).toBeUndefined();
+    await vi.waitFor(() => expect(net.requests[0].close).toHaveBeenCalledOnce());
     // A stale rendered title would keep drawing the old template's output under
     // a title the user has since replaced with literal text.
     expect(card.renderedTitle).toBeUndefined();
   });
 
+  it('starts fresh after adopting a literal title while detached', async () => {
+    const { card, net } = await mountedTitle();
+    net.requests[0].push({ result: 'Previous' });
+    await card.updateComplete;
+    card.remove();
+    card.setConfig({ entities: ['calendar.personal'], title: 'Plain title' });
+    document.body.append(card);
+    await card.updateComplete;
+    expect(card.renderedTitle).toBeUndefined();
+
+    const next = '{{ "Next" }}';
+    card.setConfig({ entities: ['calendar.personal'], title: next });
+    await card.updateComplete;
+    expect(net.requests.map((request) => request.template)).toEqual([title, next]);
+    expect(card.renderedTitle).toBeUndefined();
+  });
+
   it('keeps an already rendered title when the subscription reports an error', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    subscriptions[0].callbacks.onResult('Rendered');
+    const { card, net } = await mountedTitle();
+    net.requests[0].push({ result: 'Rendered' });
     await card.updateComplete;
 
-    subscriptions[0].callbacks.onError(new Error('connection lost'));
+    net.requests[0].push({ error: 'Could not render', level: 'ERROR' });
     await card.updateComplete;
 
     expect(card.renderedTitle).toBe('Rendered');
   });
 
-  it('falls back to an empty title when the first render itself errors', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
+  it('uses the held result when the title adopts an already subscribed color template', async () => {
+    const { card, net } = await mountedTitle();
+    const color = '{{ "purple" }}';
+    const entities = [
+      { entity: 'calendar.personal', accent_color: title, label_icon_color: color },
+    ];
+    card.setConfig({ entities, title });
+    await card.updateComplete;
+    await vi.waitFor(() => expect(net.requests).toHaveLength(2));
+    net.requests[0].push({ result: 'Previous' });
+    net.requests[1].push({ result: 'purple' });
+    await card.updateComplete;
+    expect(card.renderedTitle).toBe('Previous');
 
-    subscriptions[0].callbacks.onError(new Error('connection lost'));
+    card.setConfig({ entities, title: color });
+    await card.updateComplete;
+    expect(card.renderedTitle).toBe('purple');
+    expect(net.requests).toHaveLength(2);
+  });
+
+  it('falls back to an empty title when the first render itself errors', async () => {
+    const { card, net } = await mountedTitle();
+    net.requests[0].push({ error: 'Could not render', level: 'ERROR' });
     await card.updateComplete;
 
     expect(card.renderedTitle).toBe('');
   });
 
   it('does not recreate the subscription when sync runs after disconnect', async () => {
-    const card = make({ title: '{{ states("sensor.x") }}' });
-    await mount(card);
-    expect(subscriptions).toHaveLength(1);
-
+    const { card, net } = await mountedTitle();
     card.remove();
-    expect(card._titleSubscription).toBeUndefined();
-    expect(subscriptions[0].destroyed).toBe(1);
-
     // Same shape as the now-line timer leak: disconnect tears the resource down,
     // then a late updated() path would otherwise re-arm it on a detached card.
-    (card as CardUnderTest & { _updateTitleSubscription(): void })._updateTitleSubscription();
-
-    expect(card._titleSubscription).toBeUndefined();
-    expect(subscriptions).toHaveLength(1);
+    card._syncTemplateValues();
+    await vi.waitFor(() => expect(net.requests[0].close).toHaveBeenCalledOnce());
+    expect(net.requests).toHaveLength(1);
   });
 });
 

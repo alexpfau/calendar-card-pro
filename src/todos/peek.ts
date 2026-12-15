@@ -26,7 +26,7 @@ import { rowTemplate, whenEnded } from './row';
 import { findRow } from './row-drag';
 import type { Session } from './session';
 import { todayBlocks } from './sidebar-model';
-import { countText, dueDay, dueText, relativeDay, timeText, weekdayDay } from './text';
+import { countText, dueDay, dueText, laidOut, relativeDay, timeText, weekdayDay } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
 /**
@@ -134,10 +134,12 @@ export function peekWords(session: Session): PeekWords {
       >`;
     } else if (key === 'today' || tomorrow) {
       word = time
-        ? html`<bdi>${key === 'today' ? dueText(due, row.due, clock, strings()) : time}</bdi>`
+        ? html`<bdi
+            >${laidOut(key === 'today' ? dueText(due, row.due, clock, strings()) : time)}</bdi
+          >`
         : '';
     } else {
-      word = html`<bdi>${dueText(due, row.due, clock, strings())}</bdi>`;
+      word = html`<bdi>${laidOut(dueText(due, row.due, clock, strings()))}</bdi>`;
     }
     return word
       ? html`<bdi dir="auto">${name}</bdi> · ${word}`
@@ -325,7 +327,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
           ? row.item.due.kind === 'none'
             ? ''
             : html`<bdi class=${row.due.overdue && !row.done ? 'todo-overdue-word' : nothing}
-                >${dueText(row.item.due, row.due, clock, strings())}</bdi
+                >${laidOut(dueText(row.item.due, row.due, clock, strings()))}</bdi
               >`
           : todayMeta(now, row, key, tomorrow);
       return html`<div class="todo-surface todo-peek" @focusin=${noteFocus}>

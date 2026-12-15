@@ -6,9 +6,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as Config from '../src/config/config';
-import { NO_TODOS, filterableIds, resolveTodoSetup, todoListIds } from '../src/config/todo-config';
+import {
+  NO_TODOS,
+  filterableIds,
+  resolveTodoSetup,
+  sidebarWidthLimit,
+  todoListIds,
+} from '../src/config/todo-config';
 import type * as Types from '../src/config/types';
-import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
+import {
+  TODO_DEFAULTS,
+  TODO_SORT_ORDERS,
+  normalizeTodoLists,
+  resolveTodos,
+} from '../src/todos/config';
 import * as Logger from '../src/utils/logger';
 
 vi.mock('../src/utils/logger', () => ({
@@ -95,6 +106,25 @@ describe('normalizeTodoLists', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('reads hide_when_empty as true alone, anything but a boolean with a warning (#1365)', () => {
+    const read = normalizeTodoLists(
+      [
+        { entity: 'todo.a', hide_when_empty: true },
+        { entity: 'todo.b', hide_when_empty: false },
+        { entity: 'todo.c', hide_when_empty: 'yes' },
+        'todo.d',
+      ],
+      warn,
+    );
+    expect(read.map((list) => list.hide_when_empty)).toEqual([
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it('warns about an entry it drops, or a value that is no list, and is silent when asked', () => {
     normalizeTodoLists(['calendar.family', { entity: 'todo.anna' }], warn);
     normalizeTodoLists({ entity: 'todo.anna' }, warn);
@@ -103,14 +133,23 @@ describe('normalizeTodoLists', () => {
   });
 });
 
+describe('TODO_SORT_ORDERS', () => {
+  it('lists the orders as due date, alphabetical, then custom', () => {
+    expect([...TODO_SORT_ORDERS]).toEqual(['due_date', 'alphabetical', 'custom']);
+  });
+});
+
 describe('resolveTodos', () => {
   it('reads an absent block as the defaults, silently', () => {
     expect(resolveTodos(undefined, warn)).toEqual({
       show_completed: true,
+      default_sort: 'due_date',
       show_notes: true,
+      all_min_rows: 5,
       sidebar: 'auto',
       sidebar_mode: 'lists',
       sidebar_min_rows: 1,
+      sidebar_width: undefined,
       sidebar_density: 'default',
       sidebar_list_name_font_size: undefined,
       sidebar_list_name_color: undefined,
@@ -129,10 +168,13 @@ describe('resolveTodos', () => {
   it('keeps what is written where it is valid, silently', () => {
     const written = {
       show_completed: false,
+      default_sort: 'custom',
       show_notes: false,
+      all_min_rows: 3,
       sidebar: 'closed',
       sidebar_mode: 'today',
       sidebar_min_rows: 5,
+      sidebar_width: 340,
       sidebar_density: 'compact',
       sidebar_list_name_font_size: '1.1em',
       sidebar_list_name_color: 'var(--primary-color)',
@@ -195,6 +237,41 @@ describe('resolveTodos', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [3.7, 3],
+    [0, 1],
+    [14, 10],
+    ['3', 5],
+    [Number.NaN, 5],
+  ])('reads all_min_rows %s as %s, with a warning where it changes (#1352)', (value, read) => {
+    expect(resolveTodos({ all_min_rows: value }, warn).all_min_rows).toBe(read);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [350.9, 350],
+    [179, 180],
+    [500, 440],
+    ['350px', undefined],
+    [Number.NaN, undefined],
+  ])('normalizes sidebar_width %s the same on both sides of the lazy boundary', (value, read) => {
+    const todos = { sidebar_width: value };
+    expect(resolveTodos(todos, warn).sidebar_width).toBe(read);
+    expect(
+      setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], todos }).sidebarWidth,
+    ).toBe(read);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a hand-set width below the Automatic range without warning', () => {
+    const todos = { sidebar_width: 180 };
+    expect(resolveTodos(todos, warn).sidebar_width).toBe(180);
+    expect(
+      setupOf({ entities: ['calendar.anna'], todo_lists: ['todo.chores'], todos }).sidebarWidth,
+    ).toBe(180);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('reads a malformed lock as on, with a warning, so a wall card never looks locked', () => {
     const read = resolveTodos({ allow_edit: 'no', allow_delete: 0 }, warn);
     expect([read.allow_edit, read.allow_delete]).toEqual([true, true]);
@@ -220,6 +297,7 @@ describe('resolveTodoSetup', () => {
     ['a calendar id', { todo_lists: ['calendar.family'] }],
     ['a nameless entry', { todo_lists: [{ name: 'x' }] }],
     ['a todos: block', { todos: { sidebar: 'open', sidebar_mode: 'today', allow_edit: false } }],
+    ['a sidebar width', { todos: { sidebar_width: 340 } }],
     ['toolbar.todos', { toolbar: { show: true, todos: true } }],
     ['the overlay’s lists', { overlay: { todo_lists: ['todo.chores'] } }],
     ['view: todos', { view: 'todos' }],
@@ -229,6 +307,16 @@ describe('resolveTodoSetup', () => {
     expect(setup).toBe(NO_TODOS);
     expect(Object.isFrozen(setup)).toBe(true);
     expect(Logger.warn).not.toHaveBeenCalled();
+  });
+
+  describe('the sidebar width limits without day columns', () => {
+    it('preserves each pane’s physical minimum before applying the percentage and absolute caps', () => {
+      expect(sidebarWidthLimit(720, 'list')).toBe(280);
+      expect(sidebarWidthLimit(720, 'month')).toBe(312);
+      expect(sidebarWidthLimit(720, 'todos')).toBe(312);
+      expect(sidebarWidthLimit(760, 'todos')).toBe(342);
+      expect(sidebarWidthLimit(1040, 'month')).toBe(440);
+    });
   });
 
   /** What authors write in `todo_lists`, valid and not. */

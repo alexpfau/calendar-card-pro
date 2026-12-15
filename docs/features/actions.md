@@ -24,6 +24,9 @@ toolbar:
 
 The button is `toolbar → add_event`, on by default once the toolbar is shown; set it to `false` for a toolbar without it. It is a plus icon with Home Assistant's own "Add event" as its tooltip and its name for screen readers, and it opens the [event popover](#the-event-popover) on a new, empty event, ready for a title. On a card with [to-do lists](/features/todos#adding-events-to-dos) it adds a to-do too.
 
+- **Without the toolbar** there is no button. To add events from a card without one, set
+  [`day_tap_action: add-event`](#tapping-a-day-to-add-an-event), as before v7.0; a card's
+  [to-do lists](/features/todos#the-to-dos-view) add from their own cards and pages.
 - **Adding.** Type a title and press **Add**, or Return. Before that you can change anything a saved event lets you change, the times, All day and Repeat included; see [Editing & Deleting Events](#editing-deleting-events). **Add** without a title keeps the popover open and asks for one, so a date or calendar you picked is not lost.
 - **Not confirmed yet.** If the connection drops after you press **Add**, Home Assistant might already have saved the event. Close the popover and check the calendar once it reconnects before adding it again.
 - **Not adding.** Press **Cancel** or Escape, press Back, or press outside the popover, and nothing is added, whatever you typed.
@@ -671,8 +674,11 @@ Because these are forwarded, the parameters are Home Assistant's own — see the
 ::: details Ripple, Wash & Haptics
 
 - A tap or hold on the card shows Home Assistant's own ripple, in the card's `accent_color`, or your theme's primary color where that is `home-assistant`.
-- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens. The wash is the same accent, unless events have a background tint under `event_background_opacity`; there it is a faint layer of the event's text color, which lightens or deepens the tint without changing its hue.
+- A tap on an event, or on a day that adds one, shows a wash over what you pressed instead, and the ripple stays still for the whole press, including the moment the popover opens.
+- Everything washes under the pointer and a press in its own color: an event in its calendar's, a to-do in its list's, and a day, a "+N more" or a toolbar control in the card's accent. A narrow month's day draws a faint gray tile in the shape of today's tile instead, at once. The color is mixed a little toward the theme's text color, so a very light or very dark calendar still shows, and is a step stronger on an event with a background tint under `event_background_opacity` and on a dark theme. A press on a wide Month's day, a Grid hour or a lane's part of a day washes under the to-dos on it, so it stays as faint as it always was, and their circles still stand out.
+- A wash comes and goes in 15 ms, the time Home Assistant's own hover takes, so it stays on whatever is under the pointer however fast it moves, and at once where the device asks for reduced motion. In forced colors, such as Windows' high contrast, where no wash is drawn, the pointer draws a dashed outline and a press a double one.
 - Haptic feedback comes from Home Assistant, which adds it for some of the actions it runs, such as `toggle` and `perform-action`, on devices that support it; `expand`, `refresh`, `reset`, `back` and `details` have none.
+- `hover_highlight: false` and `press_animation: false` turn the washes and the ripple off; see [Hover & Press Feedback](#hover-press-feedback).
 
 :::
 
@@ -840,6 +846,35 @@ sets, which is not a documented interface, so a future release could change it. 
 `back` always shows this dashboard rather than going back, and still never leaves Home Assistant.
 :::
 
+## 🖱️ Hover & Press Feedback
+
+The card answers the pointer the way Home Assistant's own cards do, such as the tile card: an event, a to-do, a day or a button is shaded while the mouse is over it, and shaded more while it is pressed. `hover_highlight` and `press_animation` turn either off on every device, for a dashboard where that feedback looks out of place beside other cards, or for a touch screen that reports a mouse.
+
+```yaml
+hover_highlight: false
+press_animation: false
+```
+
+| Option            | Type    | Default | Description                                                                                         |
+| ----------------- | ------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `hover_highlight` | boolean | `true`  | Shade what is under the mouse                                                                       |
+| `press_animation` | boolean | `true`  | Shade what is pressed, a checkbox giving way under it, and the ripple on a card with a `tap_action` |
+
+- The card already holds back on some devices without either option. A phone or a tablet never shows the hover highlight, since the card draws it only for a pointer that can hover, and where the device asks for reduced motion, a wash appears at once rather than fading in and a checkbox's circle no longer grows. The two options go further: set to `false`, each turns its feedback off on every device, a computer with a mouse included.
+- Each works on its own: with `hover_highlight: false` alone, a press still shades what it lands on.
+- A tap still does everything it did: it opens events, adds them and checks off to-dos. Only the shading goes.
+- The keyboard's focus ring always shows, since it is how the keyboard is followed rather than feedback to the pointer.
+- Both apply to the whole card, in every layout, and to what it opens: an event's or a to-do's details, a day's panel and search. In the visual editor they are on **Taps & Refresh**.
+- Some touch screens, such as touch laptops and some wall panels, report a pointer that can hover, so the card draws the highlight there, and a tap can leave its shading behind until the next one; `hover_highlight: false` stops that.
+
+::: details What Stays
+
+- A To-dos row's (i) still appears under the mouse, since it is how a mouse opens a to-do's details, and so does the events area's scrollbar in Firefox.
+- A hold still shows its circle once the hold has taken, so you know you can let go; with `press_animation: false` it appears at full size and goes at once, rather than growing and fading.
+- Motion that is not an answer to a press stays: the To-dos view sliding in, a panel opening, a checked-off to-do leaving its list, and a dragged row or the sidebar's edge while a finger holds it. The device's reduced-motion setting stills those.
+
+:::
+
 ## 🔄 Expandable Calendar Card
 
 A list card can open short and show more when tapped. With a
@@ -903,4 +938,4 @@ tap_action:
 In compact mode, you'll see at most 4 events total, with work showing at most 2 and holidays showing at most 1.
 In expanded mode after tapping, those caps are all gone: every family, work and holiday event inside `days_to_show` is visible.
 
-Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete`, `minute_step` and `open_links` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header](/reference/configuration#header).
+Tap, hold, day and event actions, `allow_event_edit`, `allow_event_delete`, `minute_step`, `open_links`, `hover_highlight` and `press_animation` are listed under [Actions in the configuration reference](/reference/configuration#actions), and the add button under [Header](/reference/configuration#header).

@@ -156,7 +156,7 @@ describe('isolateClockReadings', () => {
       expect(isolateClockReadings(phrase), language).toBe(expected);
       expect(withoutMarks(isolateClockReadings(phrase)), language).toBe(phrase);
     }
-    expect(rtl).toEqual(['he']);
+    expect(rtl).toEqual(['ar', 'he']);
   });
 });
 

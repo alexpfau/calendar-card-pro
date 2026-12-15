@@ -63,6 +63,7 @@ import * as MonthDay from '../utils/month-day';
 import * as MonthLayout from '../utils/month-layout';
 import * as MonthListFit from '../utils/month-list-fit';
 import * as Paging from '../utils/paging';
+import * as Secondary from '../utils/secondary-date';
 import * as TextDirection from '../utils/text-direction';
 
 /**
@@ -502,15 +503,43 @@ export function eventCountText(count: number, language: string): string {
 /**
  * A month day's cell as assistive technology names it: the day in full and what it holds,
  * "Tuesday, November 10, 2026, 5 events". Today is said by `aria-current`, and a narrow form's
- * selection by `aria-selected`, so neither is in the name.
+ * selection by `aria-selected`, so neither is in the name. A card that sets `secondary_calendar`
+ * says the day in that calendar after it, in full: "…, 3 Tevet 5787, 5 events".
  *
  * @param date - The day
  * @param count - Events it holds
  * @param language - Card language
+ * @param config - Card configuration, for its second calendar
  * @returns The name
  */
-export function monthCellName(date: Date, count: number, language: string): string {
-  return `${monthDayTitle(date, language)}${Localize.getTranslations(language).separator}${eventCountText(count, language)}`;
+export function monthCellName(
+  date: Date,
+  count: number,
+  language: string,
+  config?: Pick<Types.Config, 'secondary_calendar'>,
+): string {
+  const separator = Localize.getTranslations(language).separator;
+  const secondary = config ? monthDaySecondary(date, language, config) : null;
+  const alternate = secondary ? `${separator}${secondary.spoken ?? secondary.text}` : '';
+  return `${monthDayTitle(date, language)}${alternate}${separator}${eventCountText(count, language)}`;
+}
+
+/**
+ * A day in a card's second calendar, in full, as a day's title shows it under its own line and
+ * its cell's name says it; `null` for a card that sets no `secondary_calendar`.
+ *
+ * @param date - The day
+ * @param language - Card language
+ * @param config - Card configuration
+ * @returns The date, or `null`
+ */
+export function monthDaySecondary(
+  date: Date,
+  language: string,
+  config: Pick<Types.Config, 'secondary_calendar'>,
+): Secondary.SecondaryText | null {
+  const calendar = Secondary.secondaryCalendarOf(config);
+  return calendar === null ? null : Secondary.secondaryDate(date, calendar, language, 'full');
 }
 
 /**
@@ -557,6 +586,43 @@ export function monthDayTitle(date: Date, language: string): string {
     fullDateFormats.set(language, format);
   }
   return format.format(utcCalendarDay(date));
+}
+
+/**
+ * A day's name in the Narrow Month's Day List, under it its second date on a line of its own for a
+ * card that sets `secondary_calendar`. For any other card it is the name it was handed, the very
+ * value the binding had before the option existed. Its styles are its own.
+ *
+ * @param name - The day's name
+ * @param date - The day
+ * @param config - Card configuration
+ * @param language - Card language
+ * @param mark - The card language's direction mark
+ * @returns What the header draws
+ */
+export function withSecondaryLine(
+  name: TemplateResult,
+  date: Date,
+  config: Types.Config,
+  language: string,
+  mark: TextDirection.LanguageMark,
+): TemplateResult {
+  const secondary = monthDaySecondary(date, language, config);
+  return secondary === null
+    ? name
+    : html`${name}
+        <div
+          class="secondary-date"
+          style=${styleMap({
+            'margin-top': '2px',
+            'font-size': '0.8em',
+            'font-weight': '400',
+            'line-height': '1.2',
+            color: 'var(--secondary-text-color)',
+          })}
+        >
+          ${Leaves.secondaryDateText(secondary, mark)}
+        </div>`;
 }
 
 /**
@@ -672,7 +738,14 @@ function renderDay(
   headerMonth: Date | null,
   config: Types.Config,
   language: string,
-  cell: { count: number; focused: boolean; owns: readonly string[]; todos?: string },
+  cell: {
+    count: number;
+    focused: boolean;
+    owns: readonly string[];
+    todos?: string;
+    /** Whether it is the page's first day, which names its second calendar's month. */
+    first?: boolean;
+  },
   isWeekendDay: boolean,
   hass?: Types.Hass | null,
   dayLabelId?: string,
@@ -715,6 +788,7 @@ function renderDay(
             >`,
       )
     : [number];
+  const secondary = cellSecondary(date, config, language, cell.first === true);
 
   return html`
     <div
@@ -729,7 +803,7 @@ function renderDay(
       style=${styleMap({ gridColumn })}
       role="gridcell"
       tabindex=${cell.focused ? '0' : '-1'}
-      aria-label=${monthCellName(date, cell.count, language) + (cell.todos ?? '')}
+      aria-label=${monthCellName(date, cell.count, language, config) + (cell.todos ?? '')}
       aria-haspopup="dialog"
       aria-owns=${cell.owns.length > 0 ? cell.owns.join(' ') : nothing}
       aria-current=${isToday ? 'date' : nothing}
@@ -739,13 +813,156 @@ function renderDay(
     <div
       class="month-date"
       dir=${dateDir ?? nothing}
-      id=${dayLabelId ?? nothing}
+      id=${secondary === null ? (dayLabelId ?? nothing) : nothing}
       style=${styleMap(dateDir ? { gridColumn, justifyContent: 'flex-start' } : { gridColumn })}
       aria-hidden="true"
     >
-      ${parts}
+      ${withCellSecondary(parts, secondary, opacity, dayLabelId, () => dayLabelText(date, showsMonth, language, translations, config))}
     </div>
   `;
+}
+
+/**
+ * A Wide Month day's second date, as its cell draws it: the day alone, its month named on the
+ * calendar's 1st and on the page's first day. `null` for a card that sets no `secondary_calendar`,
+ * or a calendar the browser cannot write.
+ *
+ * @param date - The day
+ * @param config - Card configuration, resolved for month
+ * @param language - Card language
+ * @param first - Whether it is the page's first day
+ * @returns The date, or `null`
+ */
+export function cellSecondary(
+  date: Date,
+  config: Types.Config,
+  language: string,
+  first: boolean,
+): Secondary.SecondaryText | null {
+  const calendar = Secondary.secondaryCalendarOf(config);
+  return calendar === null
+    ? null
+    : Secondary.secondaryDate(date, calendar, language, 'cell', first);
+}
+
+/**
+ * What a tappable event's description says of its Wide Month day while the card draws a second
+ * date: the date as drawn, then the second date in full and as it is read, "13, 3 Tevet 5787".
+ *
+ * @param date - The day
+ * @param showsMonth - Whether the date names its month, as a 1st does
+ * @param language - Card language
+ * @param translations - The card language's strings
+ * @param config - Card configuration
+ * @returns The description
+ */
+function dayLabelText(
+  date: Date,
+  showsMonth: boolean,
+  language: string,
+  translations: Types.Translations,
+  config: Types.Config,
+): string {
+  const drawn = showsMonth
+    ? firstOfMonthParts(date, language, translations)
+        .map((part) => part.text)
+        .join('')
+    : String(date.getDate());
+  const secondary = monthDaySecondary(date, language, config);
+  return secondary === null
+    ? drawn
+    : `${drawn}${translations.separator}${secondary.spoken ?? secondary.text}`;
+}
+
+/**
+ * A Wide Month day's date parts, before them its second date, in the corner its number leaves
+ * free. For a card that draws none (`second` is `null`) they are the parts it was handed, the
+ * very value the binding had before the option existed, so the cell's markup is the same node for
+ * node. Its styles are its own, so the card's stylesheet is the same with the option set or not,
+ * and it gives way to the number rather than push it: it draws the widest of its forms that fits
+ * ({@link firstThatFits}), and where even its day does not fit, nothing, never a cut-off digit.
+ *
+ * A tappable event names its day's date as its description, by the id the date carries. With a
+ * second date drawn, that id moves from the date to a hidden label after the parts, which says
+ * both dates as they are read: the date itself would add its drawn second date to the number,
+ * "313", or Hebrew letters a screen reader may not read.
+ *
+ * @param parts - The date's parts: its number, and on a 1st its month
+ * @param second - The second date, from {@link cellSecondary}
+ * @param opacity - A past day's fade, which its number takes too
+ * @param labelId - The id a tappable event's description names, where events are tappable
+ * @param labelText - What that description says
+ * @returns The parts to draw
+ */
+export function withCellSecondary(
+  parts: TemplateResult[],
+  second: Secondary.SecondaryText | null,
+  opacity: string | undefined,
+  labelId: string | undefined,
+  labelText: () => string,
+): TemplateResult[] {
+  if (second === null) return parts;
+  const forms = [second.text, ...(second.narrower ?? []), ''];
+  const alternate = html`<span
+    class="secondary-date"
+    style=${styleMap({
+      'margin-inline-end': 'auto',
+      'padding-inline-end': '4px',
+      'min-width': '0',
+      ...FIT_LINE,
+      'font-size': '0.8em',
+      'font-weight': '400',
+      color: 'var(--secondary-text-color)',
+      opacity,
+    })}
+    >${firstThatFits(forms)}</span
+  >`;
+  const label =
+    labelId === undefined
+      ? []
+      : [html`<span class="label-name" id=${labelId}>${labelText()}</span>`];
+  return [alternate, ...parts, ...label];
+}
+
+/**
+ * A line one text high that keeps its first line and hides the rest: a wrapping flex line whose
+ * overflow is clipped below the first. The lines it hides start a line further down, so a tall
+ * mark on one of them (Thai's, above its letters) cannot reach into the line drawn. Clipped
+ * without scrolling where the browser can, so finding a hidden form in the page cannot scroll it
+ * into view and leave it there.
+ */
+const FIT_LINE = {
+  display: 'flex',
+  'flex-wrap': 'wrap',
+  'align-content': 'flex-start',
+  'row-gap': '1em',
+  height: '1em',
+  overflow: typeof CSS !== 'undefined' && CSS.supports?.('overflow', 'clip') ? 'clip' : 'hidden',
+} as const;
+
+/**
+ * Forms of one date, widest first, drawn so that only the first that fits its line shows: a
+ * Wide Month cell's named date, then its month shortened, then its day alone, then nothing.
+ * Done in layout, so nothing is measured and nothing is redrawn as the card's width changes.
+ *
+ * Each level is a {@link FIT_LINE} holding the narrower forms first, at no width of their own,
+ * then the widest form. Where the widest fits, it shares the first line and takes all of its
+ * space, so the narrower forms before it get none and are clipped away. Where it does not, it
+ * wraps to the hidden second line, and the narrower forms take the whole first line and choose
+ * among themselves the same way.
+ *
+ * @param forms - The forms, widest first, at least two, the last one empty
+ * @returns The levels to draw
+ */
+function firstThatFits(forms: string[]): TemplateResult[] {
+  const [widest, ...narrower] = forms;
+  const rest =
+    narrower.length > 1
+      ? html`<span style=${styleMap({ ...FIT_LINE, flex: '1 1 0', 'min-width': '0' })}
+          >${firstThatFits(narrower)}</span
+        >`
+      : html`<span style=${styleMap({ flex: '1 1 0', 'min-width': '0' })}>${narrower[0]}</span>`;
+  return [rest, html`<span style=${styleMap({ flex: '1000000 0 auto' })}>${widest}</span>`];
 }
 
 //-----------------------------------------------------------------------------
@@ -847,7 +1064,7 @@ function renderLine(
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);
   const parts = presentation.contentParts;
   const time = parts.shouldShowTime ? lineTime(item, config, language, hass) : null;
-  const label = Leaves.renderLabelRun(parts, event._matchedConfig);
+  const label = Leaves.renderLabelRun(parts, event._matchedConfig, hass);
   // A calendar's own title color, as a row's title takes it (`Leaves.renderEventTitle`); the
   // card's reaches the title through its custom property.
   const ownColor = event._matchedConfig?.color;
@@ -896,7 +1113,10 @@ function renderLine(
       .calendarCardDaySlot=${Activation.COVERED}
     >
       ${Leaves.renderAccentBar()}
-      ${labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`}
+      ${Leaves.withHiddenLabelNames(
+        parts.hiddenLabelNames,
+        labels === nothing ? nothing : html`<span class="month-line-label">${labels}</span>`,
+      )}
       <span
         class="month-line-title"
         dir=${presentation.titleDir ?? nothing}
@@ -1009,6 +1229,7 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      showLabels: config.show_labels !== false,
       scaled: TextScale.scalerFor(config),
       linesAt,
       weekNumber,
@@ -1051,6 +1272,7 @@ function renderWeek(
             focused: FormatUtils.getLocalDateKey(start) === focusKey,
             owns: owns[column],
             todos: todos[column]?.name,
+            first: index === 0 && column === 0,
           },
           weekend[column],
           hass,
@@ -1075,7 +1297,14 @@ function renderWeek(
               hass,
               eventsTappable,
               dayLabelIds[item.placement.columnIndex],
-              { firstColumn: 1, className: 'month-bar', id, tabIndex: '-1', rows: span },
+              {
+                firstColumn: 1,
+                className: 'month-bar',
+                id,
+                tabIndex: '-1',
+                rows: span,
+                labelAtStart: true,
+              },
             )
           : renderLine(
               item,
@@ -1464,9 +1693,14 @@ export function renderMonthGroupedEvents(
  *
  * @param event - The event, as the day model lists it
  * @param config - Card configuration, resolved for month
+ * @param hass - Connection whose template values are drawn
  * @returns A CSS color
  */
-function markColor(event: Types.CalendarEventData, config: Types.Config): string {
+function markColor(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+): string {
   const merged =
     event._mergedFrom && event._mergedFrom.length > 1 ? config.duplicate_accent_color : undefined;
   return (
@@ -1477,6 +1711,7 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
       undefined,
       event,
       EntityColors.entityColors(),
+      hass,
     )
   );
 }
@@ -1494,18 +1729,22 @@ function markColor(event: Types.CalendarEventData, config: Types.Config): string
  * @param events - The day's events, as the day model lists them
  * @param config - Card configuration, resolved for month
  * @param marks - The day's events and to-dos in order, where it holds to-dos
+ * @param hass - Connection whose template values are drawn
  * @returns The capsule
  */
 function renderMarks(
   events: ReadonlyArray<Types.CalendarEventData>,
   config: Types.Config,
   marks?: ReadonlyArray<TodoNarrowMark>,
+  hass?: Types.Hass | null,
 ): TemplateResult {
   const colors = marks
     ? marks
         .slice(0, Constants.UI.MONTH_NARROW_MARKS)
-        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config)))
-    : events.slice(0, Constants.UI.MONTH_NARROW_MARKS).map((event) => markColor(event, config));
+        .map((mark) => ('color' in mark ? mark.color : markColor(events[mark.event], config, hass)))
+    : events
+        .slice(0, Constants.UI.MONTH_NARROW_MARKS)
+        .map((event) => markColor(event, config, hass));
   return html`<span class="month-narrow-marks" aria-hidden="true"
     >${colors.map(
       (color) =>
@@ -1623,7 +1862,7 @@ function renderNarrowDay(
     })}
     role="gridcell"
     tabindex=${focused ? '0' : '-1'}
-    aria-label=${monthCellName(date, events.length, language) + (todo?.name ?? '')}
+    aria-label=${monthCellName(date, events.length, language, config) + (todo?.name ?? '')}
     aria-selected=${selected ? 'true' : 'false'}
     aria-current=${isToday ? 'date' : nothing}
     .calendarCardMonthPick=${date.getTime()}
@@ -1636,7 +1875,7 @@ function renderNarrowDay(
         >${number}</span
       ></span
     >
-    ${renderMarks(events, config, todo?.marks)}
+    ${renderMarks(events, config, todo?.marks, hass)}
   </div>`;
 }
 
@@ -1896,6 +2135,7 @@ export function renderMonthDayRows(
       leaves
         ? leaves.rows('day-rows', todos, {
             events,
+            showLabels: rows.show_labels !== false,
             scaled: TextScale.scalerFor(rows),
             event: eventRow,
             gap,
@@ -2230,6 +2470,7 @@ export function renderMonthDayList(
           ${TextDirection.inLanguageDirection(Localize.getTranslations(language).noEvents, mark)}
         </div>`;
 
+  const alternate = withSecondaryLine(name, day, config, language, mark);
   const header = dayAdd
     ? html`<div
         class="month-day-list-header day-add-button"
@@ -2239,9 +2480,9 @@ export function renderMonthDayList(
         aria-describedby=${dayAdd.label ? (labelId ?? nothing) : nothing}
         .calendarCardDayAdd=${timestamp}
       >
-        ${name}
+        ${alternate}
       </div>`
-    : html`<div class="month-day-list-header">${name}</div>`;
+    : html`<div class="month-day-list-header">${alternate}</div>`;
   // Today's overdue entry sits beside the day's title, outside its add button (spec §4.6).
   const beside = besideHeader(leaves ? leaves.beside(todos) : nothing);
   const rowsClasses = dayListClasses(config, todoRows);

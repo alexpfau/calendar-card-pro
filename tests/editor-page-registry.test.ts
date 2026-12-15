@@ -274,7 +274,12 @@ const APPROVED_MAP: ReadonlyArray<
     'Events, Weather & Language',
     'Format & Language',
     '',
-    ['content:first_day_of_week E', 'content:time_format E', 'content:language_mode A'],
+    [
+      'content:first_day_of_week E',
+      'content:time_format E',
+      'content:secondary_calendar_mode A',
+      'content:language_mode A',
+    ],
   ],
   [
     'Days',
@@ -371,6 +376,7 @@ const APPROVED_MAP: ReadonlyArray<
     'Visible Event Parts',
     '',
     [
+      'events:show_labels P',
       'events:show_time P',
       'events:show_end_time P',
       'events:show_location P',
@@ -629,12 +635,23 @@ const APPROVED_MAP: ReadonlyArray<
     '',
     ['card:todos.sidebar E', 'card:todos.sidebar_mode A', 'card:todos.sidebar_min_rows A'],
   ],
-  ['To-dos', 'To-dos View', '', ['card:todos.view_in A', 'card:todos.show_notes A']],
+  [
+    'To-dos',
+    'To-dos View',
+    '',
+    [
+      'card:todos.view_in A',
+      'card:todos.all_min_rows A',
+      'card:todos.default_sort A',
+      'card:todos.show_notes A',
+    ],
+  ],
   [
     'To-dos',
     'Text & Spacing',
     '',
     [
+      'card:todos.sidebar_width A',
       'card:todos.sidebar_density A',
       'card:todos.sidebar_list_name_font_size A',
       'card:todos.sidebar_list_name_color A',
@@ -660,6 +677,8 @@ const APPROVED_MAP: ReadonlyArray<
       'actions:open_links A SLCM',
       'actions:allow_event_edit E',
       'actions:allow_event_delete E',
+      'actions:hover_highlight A',
+      'actions:press_animation A',
       'actions:minute_step A',
     ],
   ],
@@ -739,6 +758,12 @@ const APPROVED_MAP: ReadonlyArray<
   ],
   [
     'Calendar Entry',
+    'Ages & Anniversaries',
+    '',
+    ['calendar:year_pattern_mode E', 'calendar:year_pattern W', 'calendar:year_field A'],
+  ],
+  [
+    'Calendar Entry',
     'Multi-Day Events',
     '',
     ['calendar:split_multiday_events A SLC', 'calendar:multiday_banners A SGM'],
@@ -782,7 +807,12 @@ const APPROVED_MAP: ReadonlyArray<
     ],
   ],
   ['To-do List', 'Who Sees It', '', ['todo_list:visibility A']],
-  ['To-do List', 'Where It Appears', '', ['todo_list:show_in_calendar E']],
+  [
+    'To-do List',
+    'Where It Appears',
+    '',
+    ['todo_list:hide_when_empty A', 'todo_list:show_in_calendar E'],
+  ],
 ];
 
 /** Every heading in the registry, entry groups and a to-do list's included. */
@@ -814,8 +844,12 @@ describe('the page registry places every built field exactly once', () => {
         `${WORKSPACES.length} workspaces; ${PLACED.length} placements.`,
     );
     expect(WORKSPACES).toHaveLength(5);
-    expect(BUILT.size).toBe(301);
-    expect(PLACED).toHaveLength(301);
+    // Then a calendar's Year Pattern, the choice that opens its two year fields (backlog item 744).
+    // Then Hover Highlight and Press Animation, on Taps & Refresh (issue #1347).
+    // Then the Second Calendar (backlog item 406).
+    // Then a list's Hide When Empty (#1365).
+    expect(BUILT.size).toBe(312);
+    expect(PLACED).toHaveLength(312);
   });
 
   it('has no field built but unplaced', () => {
@@ -932,6 +966,7 @@ const BORROWED_MAP: ReadonlyArray<string> = [
   'Card & Header › To-do Text: events:event_font_size copy',
   'Card & Header › To-do Text: events:time_font_size copy',
   'Card & Header › To-do Text: events:time_two_digit_hours copy',
+  'Days › Date: content:secondary_calendar_mode reference',
   'Days › Weeks: content:first_day_of_week reference',
   'Event Appearance › Visible Event Parts: content:time_format reference',
   'Weather › Forecast: weather:weather_entity copy',
@@ -1031,7 +1066,7 @@ describe('the page registry is consistent with itself', () => {
 
   it('names a mode control on the same page for every mode value', () => {
     const modes = PLACED.filter(({ appearance }) => modeControls(appearance).length > 0);
-    expect(modes).toHaveLength(26);
+    expect(modes).toHaveLength(27);
     for (const { id, appearance, page } of modes) {
       for (const control of modeControls(appearance)) {
         expect(PLACED.find((placed) => placed.id === control)?.page, `${id} with ${control}`).toBe(

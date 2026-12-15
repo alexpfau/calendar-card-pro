@@ -3,6 +3,7 @@
  */
 
 import * as Config from '../../../config/config';
+import { SECONDARY_CALENDARS } from '../../../config/secondary-calendars';
 import * as Types from '../../../config/types';
 import * as Helpers from '../../../utils/helpers';
 import type { HaFormSchema } from '../ha-form';
@@ -113,6 +114,7 @@ const contentSchema = Helpers.memoizeLast(
       ...compactFields(hasEventLimit),
       select(language, 'language_mode', Synthetic.LANGUAGE_CHOICES),
       select(language, 'time_format', ['system', '24', '12']),
+      select(language, 'secondary_calendar_mode', ['none', ...SECONDARY_CALENDARS]),
     ];
   },
 );

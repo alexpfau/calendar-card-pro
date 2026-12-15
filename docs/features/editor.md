@@ -786,7 +786,8 @@ only the card's own calendars; one written in YAML that the card doesn't show st
 note under it that the list takes nothing from it. Then its **Color**, its
 [label](/features/todos#showing-whose-list-it-is) as a calendar's page offers one, **Who Sees It**
 with the list's [conditions](/features/todos#showing-a-list-under-conditions) in Home Assistant's
-own Visibility editor, and **Show on Calendar Days**. Color reads
+own Visibility editor, **Hide When Empty** to [take the list off](/features/todos#hiding-an-empty-list)
+while it has no open to-dos, and **Show on Calendar Days**. Color reads
 **Automatic** with the color the card picks for it until you choose one. **Label Type** picks the
 label's shape, and the fields after it follow it, as on a calendar's page: **Icon Source** with
 **Follow Home Assistant** takes the list's own icon. Under them, **What This
@@ -1204,9 +1205,9 @@ The editor follows Home Assistant's language, or the card's own **Language** on
 [Events, Weather & Language](#events-weather-language), and keeps its layout when the words run long: labels wrap rather than being cut off.
 
 ::: info Editor Language Support
-The editor is available in **15 languages**, and the calendar itself in **40**. Besides English, thirteen are translated in full (Basque, German, Estonian, Italian, Japanese, Korean, Latvian, Lithuanian, Norwegian Bokmål, Polish, Slovak, Spanish and Swedish), and British English carries only the strings where it differs from US English.
+The editor is available in **15 languages**, and the calendar itself in **41**. Besides English, thirteen are translated in full (Basque, German, Estonian, Italian, Japanese, Korean, Latvian, Lithuanian, Norwegian Bokmål, Polish, Slovak, Spanish and Swedish), and British English carries only the strings where it differs from US English.
 
-A string not yet translated appears in English, so a partial translation is useful from its first string. If your language is not among the 15 the editor is entirely in English. Either way, calendar settings applied through it still display correctly in all 40 supported languages, and contributions of further editor translations are very welcome; see [Translating the Editor](/contributing#translating-the-editor).
+A string not yet translated appears in English, so a partial translation is useful from its first string. If your language is not among the 15 the editor is entirely in English. Either way, calendar settings applied through it still display correctly in all 41 supported languages, and contributions of further editor translations are very welcome; see [Translating the Editor](/contributing#translating-the-editor).
 :::
 
 ## 🗃️ Where Earlier Controls Went

@@ -26,9 +26,11 @@ import { mdiClose, mdiMagnify } from '@mdi/js';
 import { TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import type * as Model from '../interaction/popover-model';
+import { isolateClockReadings } from '../utils/format';
 import type * as Search from '../utils/search';
 
 //-----------------------------------------------------------------------------
@@ -79,6 +81,8 @@ export interface SearchPanelParams {
   hang: 'left' | 'right';
   /** Whether it is drawn dark, as Home Assistant's dark mode chooses. */
   dark: boolean;
+  /** Which answers to the pointer it draws, the card's (`hover_highlight`, `press_animation`). */
+  feedback?: PointerFeedback;
   /** The card's language, which its results are written in. */
   language: string;
   /** How opaque a past event's row is, as the card draws past events. */
@@ -278,6 +282,10 @@ export class SearchPanel extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   protected _clear(): void {
@@ -738,7 +746,7 @@ export class SearchPanel extends Shell.PopoverShell {
         >
         <span class="result-detail"
           >${row.dayText} ·
-          ${row.timeText}${
+          ${isolateClockReadings(row.timeText, `${row.dayText} · `)}${
             row.location ? html` · ${marked(row.location, hit.location)}` : nothing
           }</span
         >
@@ -781,7 +789,7 @@ export class SearchPanel extends Shell.PopoverShell {
       <span class="lines">
         <span class="result-title">${marked(row.title, hit.title)}</span>
         <span class="result-detail"
-          >${row.dayText ? html`<span class="due">${row.dayText}</span> · ` : nothing}${row.location}</span
+          >${row.dayText ? html`<span class="due">${isolateClockReadings(row.dayText)}</span> · ` : nothing}${row.location}</span
         >
       </span>
     </div>`;
@@ -1038,6 +1046,21 @@ export class SearchPanel extends Shell.PopoverShell {
       padding: 8px 12px 8px 10px;
       cursor: pointer;
     }
+    /* A result answers the pointer in its calendar's or its list's color, the color of its bar
+       (backlog item 756): under a mouse its cell steps in that color rather than the text's, and a
+       press washes in it, mixed with the text color as the card's washes are so a very light or
+       a very dark one still shows. Without color-mix() the panel's own steps stand. */
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .result {
+        --result-ink: color-mix(in srgb, var(--event-color) 72%, var(--text));
+        --cell-hover: color-mix(in srgb, var(--result-ink) 10%, var(--cell));
+        --press-wash: color-mix(in srgb, var(--result-ink) 16%, transparent);
+      }
+      .dark .result {
+        --cell-hover: color-mix(in srgb, var(--result-ink) 14%, var(--cell));
+        --press-wash: color-mix(in srgb, var(--result-ink) 22%, transparent);
+      }
+    }
     .result[aria-selected='true'] {
       background: color-mix(in srgb, var(--accent) 18%, var(--cell));
     }
@@ -1065,8 +1088,12 @@ export class SearchPanel extends Shell.PopoverShell {
       background: transparent;
       box-shadow: inset 0 0 0 1px var(--pop-edge);
     }
-    .past .result:not([aria-selected='true']):hover {
-      background: var(--cell-hover);
+    /* Under a real pointer only, as every cell's hover, so a tap's hover does not stay on a touch
+       screen. */
+    @media (hover: hover) {
+      .past .result:not([aria-selected='true']):hover {
+        background: var(--cell-hover);
+      }
     }
     .past .result:not([aria-selected='true']):active {
       background-image: linear-gradient(var(--press-wash), var(--press-wash));

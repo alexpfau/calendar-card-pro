@@ -90,8 +90,8 @@ couldn't load, and the rest of the card works.
 ::: details Compressing the Files Yourself
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
-size of about 830 KB, its language file at up to 7 KB, the editor at 637 KB, an editor language
-file at up to 74 KB and the to-do file at 336 KB, once per version before the browser caches
+size of about 885 KB, its language file at up to 7 KB, the editor at 649 KB, an editor language
+file at up to 77 KB and the to-do file at 398 KB, once per version before the browser caches
 them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
@@ -100,8 +100,8 @@ For a smaller transfer, create the `.gz` files beside the originals:
 gzip -9 -k *.js
 ```
 
-That brings the card to about 239 KB, its language file to at most 1 KB, the editor to 187 KB, an
-editor language file to at most 18 KB and the to-do file to 97 KB. Delete or regenerate the `.gz`
+That brings the card to about 253 KB, its language file to at most 2 KB, the editor to 190 KB, an
+editor language file to at most 19 KB and the to-do file to 112 KB. Delete or regenerate the `.gz`
 files with every update: Home Assistant serves a stale `.gz` in preference to a newer `.js`.
 :::
 
@@ -131,11 +131,10 @@ selected result is drawn in the solid accent there, and a filled all-day pill is
 color itself. A
 calendar's chip or row in the filter is gray, ringed in its color. The toolbar's buttons stay
 gray under the pointer, when pressed and after a refresh, an event or a day you press washes
-gray, and the wash of an all-day pill, the progress bar's track and the loading spinner are gray.
+gray, a to-do's circle lights up gray, and the wash of an all-day pill, the progress bar's track
+and the loading spinner are gray.
 A calendar that takes the theme's color tints its events gray there, and the week number's pill,
 a week separator, and the grid's lines and weekend shading are gray too.
-From Safari 16.2 to 17, a tinted event in column or grid view washes in the card's accent under
-the pointer or a press, rather than in its own text color.
 
 On Safari 16.4 and 16.5, a color set to `currentColor`, or to a mix of it, can crash the page,
 whether in one of the card's color options or in a theme color such as `--primary-color`. Safari

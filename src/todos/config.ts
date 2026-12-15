@@ -10,8 +10,12 @@
  */
 
 import { CALENDAR_ID, isTodoListId } from './id';
+import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
+
+/** The orders a to-do list page can draw, in the order the Sort by menu and the editor list them. */
+export const TODO_SORT_ORDERS = ['due_date', 'alphabetical', 'custom'] as const;
 
 /**
  * The to-do options' defaults: the `todo_lists` and `todos` keys, and the toolbar's `todos`.
@@ -26,10 +30,13 @@ export const TODO_DEFAULTS = {
   todo_lists: undefined,
   todos: {
     show_completed: true,
+    default_sort: 'due_date',
     show_notes: true,
+    all_min_rows: 5,
     sidebar: 'auto',
     sidebar_mode: 'lists',
     sidebar_min_rows: 1,
+    sidebar_width: undefined,
     sidebar_density: 'default',
     sidebar_list_name_font_size: undefined,
     sidebar_list_name_color: undefined,
@@ -105,7 +112,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
   for (const item of items as unknown[]) {
     const entry: Types.TodoListEntry =
       typeof item === 'string' ? { entity: item } : isBlock(item) ? item : {};
-    const { entity, name, color, show_in_calendar: onDays, lane } = entry;
+    const { entity, name, color, show_in_calendar: onDays, hide_when_empty: veils, lane } = entry;
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
@@ -118,6 +125,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       (name != null && !text(name)) ||
       (color != null && !text(color)) ||
       (onDays !== undefined && typeof onDays !== 'boolean') ||
+      (veils !== undefined && typeof veils !== 'boolean') ||
       (lane != null && !text(lane)) ||
       (label != null && label !== '' && labelOf(label) === undefined) ||
       (labelType != null && !LABEL_TYPES.includes(labelType)) ||
@@ -131,6 +139,7 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
       name: text(name),
       color: text(color),
       show_in_calendar: onDays !== false,
+      hide_when_empty: veils === true || undefined,
       lane: text(lane)?.trim(),
       label: labelOf(label),
       label_type: LABEL_TYPES.includes(labelType) ? (labelType as LabelType) : undefined,
@@ -227,10 +236,26 @@ export function resolveLinks(
       ...(text(entry?.accent_color) !== undefined
         ? { accent_color: entry!.accent_color }
         : cardAccent === FOLLOW_HOME_ASSISTANT && { accent_color: FOLLOW_HOME_ASSISTANT }),
+      ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
+        text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });
+}
+
+/** Resolve the linked calendar's colors for painting without changing its stored link. */
+export function resolveLinkColors(
+  list: Types.ResolvedTodoList,
+  colorOf: (value: string | undefined) => string | undefined,
+): Types.ResolvedTodoList {
+  const { linked } = list;
+  if (!linked) return list;
+  const accent_color = colorOf(linked.accent_color) ?? linked.fallbackAccent;
+  const label_icon_color = colorOf(linked.label_icon_color);
+  return accent_color === linked.accent_color && label_icon_color === linked.label_icon_color
+    ? list
+    : { ...list, linked: { ...linked, accent_color, label_icon_color } };
 }
 
 /**
@@ -304,6 +329,7 @@ export function listLabel(config: Types.ResolvedTodoList):
 
 /** The values each enumerated `todos:` member accepts; every other member is a boolean. */
 const CHOICES: Readonly<Record<string, ReadonlyArray<unknown>>> = {
+  default_sort: TODO_SORT_ORDERS,
   sidebar: ['auto', 'open', 'closed'],
   sidebar_mode: ['lists', 'today'],
   view_in: ['card', 'full_size'],
@@ -348,7 +374,7 @@ function styleValue(key: string, value: unknown): string | undefined {
 /**
  * The `todos:` block, member by member; a value of the wrong kind reads as the default, with a
  * warning, as `resolveToolbar` reads a typo, so a wall card never looks locked when it is not.
- * `sidebar_min_rows` is rounded down into 1 to 10; a style member is any text that is one CSS
+ * `sidebar_min_rows` and `all_min_rows` are rounded down into 1 to 10; a style member is any text that is one CSS
  * value, a length's bare number read as pixels.
  *
  * @param block - `todos` as written
@@ -362,15 +388,17 @@ export function resolveTodos(block: unknown, warn?: Warn): ResolvedTodos {
     const value = written[key];
     if (value === undefined) continue;
     const valid =
-      key === 'sidebar_min_rows'
+      key === 'sidebar_min_rows' || key === 'all_min_rows'
         ? typeof value === 'number' && Number.isFinite(value)
           ? Math.min(10, Math.max(1, Math.floor(value)))
           : undefined
-        : LENGTHS.has(key) || COLORS.has(key)
-          ? styleValue(key, value)
-          : (CHOICES[key] ?? [true, false]).includes(value)
-            ? value
-            : undefined;
+        : key === 'sidebar_width'
+          ? fixedSidebarWidth(value)
+          : LENGTHS.has(key) || COLORS.has(key)
+            ? styleValue(key, value)
+            : (CHOICES[key] ?? [true, false]).includes(value)
+              ? value
+              : undefined;
     if (valid !== undefined) resolved[key] = valid;
     // A style read as pixels or trimmed is what was meant; anything else read otherwise says so.
     const style = LENGTHS.has(key) || COLORS.has(key);

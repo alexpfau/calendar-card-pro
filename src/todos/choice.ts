@@ -5,6 +5,8 @@
  * (`utils/todo-choice.ts`), so these validators stay out of the eager file.
  */
 
+import { TODO_SORT_ORDERS } from './config';
+import { isTodoListId } from './id';
 import type { ChoiceMembers } from '../utils/todo-choice';
 
 export const TODO_CHOICE_MEMBERS: Required<ChoiceMembers> = {
@@ -13,5 +15,12 @@ export const TODO_CHOICE_MEMBERS: Required<ChoiceMembers> = {
   sidebarMode: (value) => value === 'lists' || value === 'today',
   hiddenLists: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string'),
   destination: (value) => typeof value === 'string',
+  listSorts: (value) =>
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([id, order]) => isTodoListId(id) && TODO_SORT_ORDERS.some((each) => each === order),
+    ),
   add: (value) => value === 'event' || value === 'todo',
 };

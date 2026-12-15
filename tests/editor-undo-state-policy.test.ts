@@ -141,6 +141,9 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_drawing',
     '_bareUpdatePending',
     '_registryWanted',
+    // Template leases follow the colors the current render draws, not the undo history.
+    '_colorTemplates',
+    '_drawnColorTemplates',
     '_resultStatus',
     // The editor's own width, which draws its narrow layout, and the observer reading it.
     '_narrow',
@@ -179,6 +182,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_entryColors',
     '_defaultData',
     '_haColorName',
+    '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
     '_addCalendarChosen',

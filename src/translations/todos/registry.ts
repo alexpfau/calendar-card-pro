@@ -9,6 +9,7 @@
  * registry, to the card's languages.
  */
 
+import ar from './ar.json';
 import bg from './bg.json';
 import ca from './ca.json';
 import cs from './cs.json';
@@ -53,6 +54,7 @@ import type { TodoStrings } from '../../todos/strings';
 
 /** Every language's to-do strings, by the lowercase code the card's languages use. */
 export const TODO_LANGUAGE_STRINGS: Readonly<Record<string, TodoStrings>> = {
+  ar: ar,
   bg: bg,
   ca: ca,
   cs: cs,

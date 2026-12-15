@@ -29,7 +29,7 @@ import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedText, dueLong, fill, relativeDay, timePassedText } from './text';
+import { completedText, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
 import { type Change, FEATURE, addData, deleteWrite, editWrite, sameDue } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -562,6 +562,13 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
   );
 }
 
+/** What a row edited in place hands its details: the fields it changed, as it holds them. */
+export interface ItemSeed {
+  readonly summary?: string;
+  readonly description?: string | null;
+  readonly due?: DueDraft;
+}
+
 /**
  * The details popover of one item (spec §11): its ring, title, notes, completion, due, list and
  * Delete, edited in place, Cancel and Save once something changed. Where the item can move (spec
@@ -575,6 +582,8 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
  * @param done - Told when it closes after a write, for focus to move as the row leaves
  * @param moveTo - A list already chosen in its List row, as a drop onto that list opens it
  *   (backlog item 460), so Save moves the to-do there once its lines are read
+ * @param seed - What a row edited in place held as its (i) was pressed (backlog item 755): the
+ *   details open on it, unsaved, so Save or Cancel decides
  * @returns The popover's session
  */
 export function itemSession(
@@ -583,6 +592,7 @@ export function itemSession(
   key: string,
   done?: (deleted: boolean) => void,
   moveTo?: string,
+  seed?: ItemSeed,
 ): TodoPopoverSession {
   const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
@@ -610,7 +620,7 @@ export function itemSession(
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
-  } = moveTo === undefined ? {} : { list: moveTo };
+  } = { ...seed, ...(moveTo !== undefined && { list: moveTo }) };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -1175,13 +1185,17 @@ export function itemSession(
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}</span
                         >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
+                          >${laidOut(dueWords)}</span
+                        >
                       </button>`
                     : html`<div class="cell todo-due-summary">
                         <span class="key"
                           >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
                         >
-                        <span class=${shownState.overdue ? 'todo-overdue' : ''}>${dueWords}</span>
+                        <span class=${shownState.overdue ? 'todo-overdue' : ''}
+                          >${laidOut(dueWords)}</span
+                        >
                       </div>`
             }
           </div>
@@ -1189,9 +1203,10 @@ export function itemSession(
         ${
           row.checkable && !gone && !settledMove
             ? html`<label class="cell todo-done-row">
-                <span>${doneWords}</span>
+                <span aria-hidden="true">${laidOut(doneWords)}</span>
                 <input
                   type="checkbox"
+                  aria-label=${doneWords}
                   class="todo-ring"
                   style="--calendar-card-todo-ring:${list.ring}"
                   .checked=${row.done}
@@ -1201,7 +1216,7 @@ export function itemSession(
               </label>`
             : row.done
               ? html`<div class="cell todo-done-row">
-                  <span>${doneWords}</span>
+                  <span>${laidOut(doneWords)}</span>
                   <span
                     class="todo-ring thin done"
                     style="--calendar-card-todo-ring:${list.ring}"
@@ -1307,8 +1322,11 @@ export function itemSession(
                   >${session.ha('ui.components.todo.item.confirm_delete.prompt', 'Do you want to delete this item?')}</b
                 >
                 <span dir="auto">${item.summary}</span>
+                <button class="btn danger" @click=${() => remove(closeIt)}>
+                  ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
+                </button>
                 <button
-                  class="btn"
+                  class="btn words cancel"
                   autofocus
                   @click=${() => {
                     phase = 'edit';
@@ -1318,34 +1336,31 @@ export function itemSession(
                 >
                   ${session.ha('ui.common.cancel', 'Cancel')}
                 </button>
-                <button class="btn danger" @click=${() => remove(closeIt)}>
-                  ${session.ha('ui.components.todo.item.confirm_delete.delete', 'Delete item')}
-                </button>
               </div>`
             : phase === 'moving'
               ? html`<div class="foot">
                   <span class="sub" role="status">${strings.moving}</span>
-                  <button class="btn end" @click=${() => close(closeIt)}>
+                  <button class="btn end words finish" @click=${() => close(closeIt)}>
                     ${session.ha('ui.common.close', 'Close')}
                   </button>
                 </div>`
               : phase === 'settled'
                 ? html`<div class="foot">
-                    <button class="btn end" @click=${() => close(closeIt)}>
+                    <button class="btn end words finish" @click=${() => close(closeIt)}>
                       ${session.ha('ui.common.close', 'Close')}
                     </button>
                   </div>`
                 : phase === 'unknown'
                   ? html`<div class="foot">
                       <span class="sub">${strings.notConfirmed}</span>
-                      <button class="btn end" @click=${() => close(closeIt)}>
+                      <button class="btn end words finish" @click=${() => close(closeIt)}>
                         ${session.ha('ui.common.close', 'Close')}
                       </button>
                     </div>`
                   : busy
                     ? html`<div class="foot">
                         <span class="spinner" role="progressbar"></span>
-                        <button class="btn end" @click=${() => close(closeIt)}>
+                        <button class="btn end words finish" @click=${() => close(closeIt)}>
                           ${session.ha('ui.common.close', 'Close')}
                         </button>
                       </div>`
@@ -1354,10 +1369,12 @@ export function itemSession(
                           ${
                             list.can.delete && item.identity && !gone
                               ? html`<button
-                                  class="btn"
+                                  class="btn words"
                                   @click=${() => {
                                     phase = 'delete';
-                                    updateFocusing('.ask .btn');
+                                    // Cancel, which the question draws last as the event's do
+                                    // (backlog item 757), so Return keeps the to-do.
+                                    updateFocusing('.ask .btn.cancel');
                                   }}
                                 >
                                   ${session.ha('ui.common.delete', 'Delete')}
@@ -1366,7 +1383,10 @@ export function itemSession(
                           }
                           ${
                             dirty && !gone
-                              ? html`<button class="btn end" @click=${() => close(closeIt)}>
+                              ? html`<button
+                                  class="btn end words cancel"
+                                  @click=${() => close(closeIt)}
+                                >
                                   ${session.ha('ui.common.cancel', 'Cancel')}
                                 </button>`
                               : nothing
@@ -1705,7 +1725,7 @@ export function addSession(
           phase === 'unknown'
             ? html`<div class="foot">
                 <span class="sub">${strings.notConfirmed}</span>
-                <button class="btn end" @click=${() => closeIt()}>
+                <button class="btn end words finish" @click=${() => closeIt()}>
                   ${session.ha('ui.common.close', 'Close')}
                 </button>
               </div>`
@@ -1713,7 +1733,7 @@ export function addSession(
               busy || title.trim()
               ? html`<div class="foot">
                   ${busy ? html`<span class="spinner" role="progressbar"></span>` : nothing}
-                  <button class="btn end" @click=${() => closeIt()}>
+                  <button class="btn end words cancel" @click=${() => closeIt()}>
                     ${session.ha('ui.common.cancel', 'Cancel')}
                   </button>
                   <button class="btn primary" ?disabled=${!ready} @click=${() => submit(closeIt)}>

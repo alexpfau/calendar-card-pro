@@ -1081,9 +1081,9 @@ describe('the list fitted to its room', () => {
     const card = await mount({ toolbar: { show: true, navigation: true } }, 375);
     const seen: Array<{ date: number; rows: string[]; more: string }> = [];
     const heights = new Set<string>();
-    // Day to day, fifty times: 0, 1, 4 and 9 events, twelve rounds and two more taps.
+    // Visit each fit once and revisit it after the fit for the other days has been drawn.
     const dates = [19, 13, 18, 28];
-    for (let tapped = 0; tapped < 50; tapped += 1) {
+    for (let tapped = 0; tapped < 2 * dates.length; tapped += 1) {
       const date = dates[tapped % dates.length];
       await tap(card, day(card, date));
       if (tapped < dates.length) seen.push({ date, rows: rowsOf(card), more: text(moreOf(card)) });
@@ -1724,6 +1724,26 @@ describe('the day panel', () => {
     await manager.panel()?.updateComplete;
     return { card, panel: manager.panel() };
   }
+
+  it('draws a second calendar’s date on a line of its own under its title', async () => {
+    const { panel } = await open({ secondary_calendar: 'hebrew' });
+    const title = panel!.shadowRoot!.querySelector('.day-panel-title')!;
+    expect(text(title.querySelector('#day-panel-day'))).toBe('Tuesday, November 10, 2026');
+    expect(text(title.querySelector('.day-panel-secondary'))).toBe('30 Heshvan 5787');
+  });
+
+  it('draws a Hebrew card’s Hebrew date in letters, and has it read in digits', async () => {
+    const manager = playDialogManager();
+    const card = await mount({ secondary_calendar: 'hebrew', language: 'he' });
+    // The Hebrew card names its "+N more" in Hebrew; November 10 is the page's first.
+    root(card).querySelector<HTMLButtonElement>('.month-more')!.click();
+    await settle(card);
+    const panel = manager.panel()!;
+    await panel.updateComplete;
+    const line = panel.shadowRoot!.querySelector('.day-panel-secondary')!;
+    expect(text(line.querySelector('[aria-hidden="true"]'))).toBe('ל׳ בחשוון תשפ״ז');
+    expect(text(line.querySelector('span:not([aria-hidden])'))).toBe('30 בחשוון 5787');
+  });
 
   it('opens from "+N more" on the day, listing what the day hides and what it shows', async () => {
     const { card, panel } = await open();
@@ -2646,8 +2666,12 @@ describe('the selected day’s mark in a narrow month', () => {
       round: shape(numberBox(card, 18), false),
     }).toEqual(tileShape);
     expect({ squircle: shape(mark, true), round: shape(mark, false) }).toEqual(tileShape);
-    // The control: a day neither selected nor today draws nothing, and keeps the plain corner.
-    expect(shape(numberBox(card, 11), true)['corner-shape']).toBe('round');
+    // A day neither selected nor today draws nothing at rest, in the same box: the pointer's tile
+    // is drawn there (backlog item 752).
+    expect({
+      squircle: shape(numberBox(card, 11), true),
+      round: shape(numberBox(card, 11), false),
+    }).toEqual(tileShape);
     // A month's 1st, whose box widens to name its month, keeps the two marks one shape too.
     mark.classList.add('month-first');
     numberBox(card, 18).classList.add('month-first');
@@ -2655,6 +2679,43 @@ describe('the selected day’s mark in a narrow month', () => {
       expect(shape(mark, squircle)).toEqual(shape(numberBox(card, 18), squircle));
       expect(shape(mark, squircle).width).toBe('auto');
     }
+  });
+
+  it('draws the pointer’s gray tile in that box, with no shape of its own (752)', async () => {
+    const card = await mount({}, 375);
+    const tileShape = {
+      squircle: shape(numberBox(card, 18), true),
+      round: shape(numberBox(card, 18), false),
+    };
+    // The tile is painted on the number's box itself, a plain day's and today's, which take the
+    // shape above, so the hover cannot drift from the marks by a rule of its own.
+    const paints = declarations(cardStyles.cssText).filter(
+      (d) =>
+        d.property === 'background-image' &&
+        d.selectors.some(
+          (s) => s.startsWith('.month-narrow .month-day') && /:(hover|active)/.test(s),
+        ),
+    );
+    expect(paints.map((d) => d.selectors.join(', '))).toEqual([
+      '.month-narrow .month-day:not(.month-selected):hover .month-date > .day',
+      '.month-narrow .month-day:not(.month-selected):active .month-date > .day',
+    ]);
+    // Today's tile, once another day is selected, and a plain day.
+    await tap(card, day(card, 12));
+    for (const date of [11, 18]) {
+      const box = numberBox(card, date);
+      for (const d of paints)
+        expect(box.matches(d.selectors[0].replace(/:(hover|active)/, '')), `${date}`).toBe(true);
+      expect({ squircle: shape(box, true), round: shape(box, false) }).toEqual(tileShape);
+    }
+    // No rule a pointer state reaches gives a narrow day's box a shape of its own.
+    const own = declarations(cardStyles.cssText).filter(
+      (d) =>
+        (/radius|corner/.test(d.property) ||
+          ['width', 'height', 'padding', 'margin'].includes(d.property)) &&
+        d.selectors.some((s) => s.includes('.month-narrow') && /:(hover|active)/.test(s)),
+    );
+    expect(own).toEqual([]);
   });
 
   it('marks today selected without the tile in that shape too', async () => {

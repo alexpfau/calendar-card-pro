@@ -153,7 +153,7 @@ This motivated me to create a **dedicated calendar card**.
 - 🌦️ **Weather** – [Forecasts](/features/weather) in the date column or beside each event.
 - 🎨 **Fits Your Theme** – Follows your Home Assistant theme and its primary color, with [custom properties](/features/theming) for finer styling.
 - ⚡ **Optimized Performance** – Cached events on screen the moment a dashboard opens, every calendar loaded in parallel, and the visual editor downloaded only when you open it.
-- 🌍 **Multi-Language Support** – [Available in 40 languages](/contributing#adding-translations), with the visual editor in 15. Community contributions welcome!
+- 🌍 **Multi-Language Support** – [Available in 41 languages](/contributing#adding-translations), with the visual editor in 15. Community contributions welcome!
 
 ## 🔗 Requirements
 

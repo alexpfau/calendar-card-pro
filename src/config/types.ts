@@ -184,6 +184,8 @@ export interface Config {
   show_month: boolean;
   month_font_size: string;
   month_color: string;
+  /** A second calendar each date is also drawn in (`SECONDARY_CALENDARS`); unset draws none. */
+  secondary_calendar?: string;
   weekend_weekday_color?: string;
   weekend_day_color?: string;
   weekend_month_color?: string;
@@ -232,6 +234,8 @@ export interface Config {
   event_color: string;
   empty_day_color: string;
   show_time: boolean;
+  /** Whether an event draws its calendar's label (`false` hides it from the eye; screen readers keep the name). */
+  show_labels: boolean;
   /** Read through `resolveTimePosition`, which takes anything else as `below`. */
   time_position: 'below' | 'title';
   show_single_allday_time: boolean;
@@ -325,6 +329,18 @@ export interface Config {
    * step is kept as it is.
    */
   minute_step: MinuteStep;
+  /**
+   * Whether what is under the pointer is highlighted: a wash on an event, a to-do, a day or a
+   * control while a mouse is over it, as Home Assistant's own cards do (`pointer-feedback.ts`).
+   * Off, nothing answers the pointer until it presses. A To-dos row's (i) still shows under the
+   * pointer, and the keyboard's focus ring is never affected.
+   */
+  hover_highlight: boolean;
+  /**
+   * Whether a press answers with a wash, a ripple or a checkbox that gives under it
+   * (`pointer-feedback.ts`). Off, a press does what it always did without either.
+   */
+  press_animation: boolean;
 
   // Header toolbar
   toolbar?: ToolbarConfig;
@@ -462,6 +478,18 @@ export type FilterField = 'title' | 'location' | 'description';
  */
 export type ReplaceField = 'title' | 'location' | 'description';
 
+/**
+ * Which field `year_pattern` reads a birth or start year from.
+ *
+ * Deliberately two fields rather than three: no calendar provider stores a birth year in an
+ * event's location, and keeping `location` out of the union keeps the editor dropdown
+ * focused on the two places providers actually put one.
+ *
+ * `description` stands for the absent state here and stores nothing. See
+ * `ENTITY_TRISTATE_DEFAULT` in `rendering/editor/schemas/entity.ts`.
+ */
+export type YearField = 'description' | 'title';
+
 /** What column view does when even its narrowest permitted layout will not fit. */
 export type ColumnMinDaysFallback = 'list' | 'cramp';
 
@@ -565,6 +593,7 @@ export interface SharedViewOverrides {
   progress_bar_width?: string;
   event_icon_vertical_alignment?: string;
   show_time?: boolean;
+  show_labels?: boolean;
   time_position?: 'below' | 'title';
   show_single_allday_time?: boolean;
   show_multiday_allday_time?: boolean;
@@ -1187,6 +1216,26 @@ export interface EntityConfig {
    * event a location it never had.
    */
   replace_with?: string;
+  /**
+   * Which field {@link EntityConfig.year_pattern} reads a birth or start year from:
+   * `description` (default) or `title`.
+   *
+   * Has no effect without `year_pattern`. The built-in `YEAR=` marker always reads the
+   * description regardless of this setting.
+   */
+  year_field?: YearField;
+  /**
+   * Regular expression with a capturing group around a four-digit birth or start year, for
+   * read-only calendars whose events cannot carry a `YEAR=` marker.
+   *
+   * Compiled case-insensitively (`i`, without `g`). The first capturing group must hold
+   * exactly four digits; a pattern with invalid syntax or no capturing group warns once and
+   * is ignored. When set and matching, it takes precedence over `YEAR=`; when it does not
+   * match, `YEAR=` remains as a fallback. Matched text is never stripped from the field
+   * automatically — pair `year_field: title` with `replace_pattern` when the year should not
+   * stay in the title beside the appended age.
+   */
+  year_pattern?: string;
   split_multiday_events?: boolean;
   /** This calendar's `multiday_banners`, over the card's. Grid view only. */
   multiday_banners?: boolean;
@@ -1363,6 +1412,7 @@ export interface TodoListEntry {
   name?: unknown;
   color?: unknown;
   show_in_calendar?: unknown;
+  hide_when_empty?: unknown;
   lane?: unknown;
   label?: unknown;
   label_type?: unknown;
@@ -1387,6 +1437,8 @@ export interface LinkedCalendar {
    * `home-assistant` where it has none and the card's is that; absent otherwise.
    */
   readonly accent_color?: string;
+  /** The opener's registry-color fallback while its accent template is unset. */
+  readonly fallbackAccent?: 'home-assistant';
   /**
    * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
    * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).
@@ -1404,6 +1456,12 @@ export interface TodoListConfig {
   color?: string;
   /** Whether the list's dated to-dos appear on calendar days. */
   show_in_calendar: boolean;
+  /**
+   * Whether the list leaves every display while its loaded snapshot holds no open to-do (#1365):
+   * the sidebar, the To-dos view, search and calendar days, its own lane among them. It stays in
+   * the add form's list picker and in the filter. Absent, it shows empty as every list does.
+   */
+  hide_when_empty?: boolean;
   /**
    * The lane its to-dos are drawn in where a layout draws lanes: a lane's own name, as a calendar's
    * `lane` writes it, or a calendar's entity id, meaning the lane that calendar draws in. Absent,
@@ -1455,6 +1513,9 @@ export type TodoSidebarMode = 'lists' | 'today';
  */
 export type TodoViewPlace = 'card' | 'full_size';
 
+/** Order of the open items on an individual to-do list page. */
+export type TodoSortOrder = 'due_date' | 'custom' | 'alphabetical';
+
 /**
  * How dense the sidebar and the To-dos view's list rail are (backlog item 605): `default`, or
  * `compact`, smaller text on tighter rows. Either opens its spacing up where there is room.
@@ -1471,17 +1532,26 @@ export type TodoSidebarStyleKey =
   | 'sidebar_secondary_color'
   | 'sidebar_row_height';
 
-/** The `todos:` block resolved: every member set but the styles, which stay unset unless written. */
+/** The `todos:` block resolved; the styles and fixed width stay unset unless written. */
 export type ResolvedTodosConfig = Readonly<
-  Required<Omit<TodosConfig, TodoSidebarStyleKey>> & Pick<TodosConfig, TodoSidebarStyleKey>
+  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>> &
+    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>
 >;
 
 /** The `todos:` block. */
 export interface TodosConfig {
   /** Whether completed to-dos stay on their day, dimmed. */
   show_completed?: boolean;
+  /** Starting order of open items on each list's own page. */
+  default_sort?: TodoSortOrder;
   /** Whether a to-do's notes show under its title in the To-dos view, up to eight lines. */
   show_notes?: boolean;
+  /**
+   * The fewest to-dos each list's card draws under the To-dos view's All, 1 to 10, before
+   * "+N more"; one more where that is all the list holds, and more where the card's height leaves
+   * room.
+   */
+  all_min_rows?: number;
   /** How the sidebar starts where it fits, the same with or without a toolbar. */
   sidebar?: TodoSidebarPolicy;
   /** The mode the sidebar starts in. */
@@ -1491,6 +1561,8 @@ export interface TodosConfig {
    * scrolls, 1 to 10.
    */
   sidebar_min_rows?: number;
+  /** The sidebar and rail's default width in CSS pixels, or automatic if unset. */
+  sidebar_width?: number;
   /** How dense the sidebar and the To-dos view's list rail are. */
   sidebar_density?: TodoSidebarDensity;
   /** A list's name in the sidebar and the rail, and Today mode's section headings: any length. */

@@ -582,6 +582,8 @@ describe('saving and closing', () => {
       expect(close()?.textContent?.trim()).toBe('Close');
       expect(root.activeElement).toBe(close());
     });
+    // Close finishes in words, as the To-dos view's Done does (backlog item 757).
+    expect(close()?.className).toBe('btn end words finish');
     expect(writes().map(({ type }) => type)).toEqual(['calendar/event/create']);
     expect(updated).not.toHaveBeenCalled();
     expect(added).not.toHaveBeenCalled();
@@ -1027,6 +1029,60 @@ describe('a repeating event', () => {
     };
     const { root } = await open({ entry: WEEKLY, display }, { strings });
     expect(root.querySelector('.cell.time .sub')?.textContent).toBe('Every week on Tuesday');
+  });
+});
+
+describe('the dialog’s buttons (backlog item 757)', () => {
+  const sheet = () =>
+    declarations(
+      (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
+        .cssText,
+    );
+  const rules = (selector: string, at = '') =>
+    sheet()
+      .filter((d) => d.selectors.includes(selector) && d.at.join(' ') === at)
+      .map((d) => `${d.property}: ${d.value}`);
+  const classes = (root: ShadowRoot, selector: string) =>
+    Array.from(root.querySelectorAll(selector), (b) => `${b.textContent?.trim()}: ${b.className}`);
+
+  it('draws the foot’s and a question’s buttons as the add row’s pills, 44px under a finger', () => {
+    expect(rules('.foot .btn')).toEqual(rules('.ask .btn').slice(0, 4));
+    expect(rules('.foot .btn')).toEqual([
+      'height: auto',
+      'min-height: 36px',
+      'padding: 0 12px',
+      'border-radius: 18px',
+    ]);
+    expect(rules('.foot .btn.primary')).toEqual(['padding: 0 16px']);
+    expect(rules('.foot .btn', '@media (pointer: coarse)')).toEqual([
+      'min-height: 44px',
+      'border-radius: 22px',
+    ]);
+    // The round close and back keep their own size.
+    expect(rules('.btn')[0]).toBe('height: 28px');
+  });
+
+  it('keeps a fill on the button the dialog is for, and draws the rest in words', async () => {
+    const { root, type } = await open({});
+    await type('textarea.title', 'Swim lesson');
+    expect(classes(root, '.foot .btn')).toEqual([
+      'Delete: btn words',
+      'Cancel: btn end words cancel',
+      'Save: btn primary',
+    ]);
+    expect(rules('.btn.words')).toEqual(['background-color: transparent']);
+  });
+
+  it('asks with the answers filled and Cancel last in words, pulled up by the gap', async () => {
+    const { root, button, press } = await open({ entry: WEEKLY });
+    await press(button('Delete'));
+    expect(classes(root, '.ask .btn')).toEqual([
+      'Only this event: btn danger',
+      'This and all future events: btn danger',
+      'Cancel: btn words cancel',
+    ]);
+    expect(rules('.ask .btn.words')).toEqual(['margin-top: -6px']);
+    expect(rules('.ask')).toContain('gap: 6px');
   });
 });
 
@@ -3584,6 +3640,7 @@ describe('the words that step back', () => {
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
       '.key | var(--dim-text)',
+      '.btn.words.cancel | var(--dim-text)',
     ]);
     expect(last('.grabber::after', 'background')).toBe('var(--dim)');
   });
@@ -3611,6 +3668,59 @@ describe('the words that step back', () => {
           // A step below the panel's own text, so a label still reads as one.
           expect(ratio(over(ink, ground), ground)).toBeLessThan(ratio(over(text, ground), ground));
         }
+      }
+    }
+  });
+  // A destructive answer is a solid red pill with white text (backlog item 758), the same in light
+  // and dark, and the pointer and a press lay black over it. The error line keeps its words as text
+  // in a red read here on its own tint. Worked out from the stylesheet's own numbers.
+  const hex = (value: string | undefined) =>
+    [1, 3, 5].map((i) => parseInt(value!.slice(i, i + 2), 16));
+  const alphaOf = (value: string) => Number(/rgba\(0, 0, 0, ([\d.]+)\)/.exec(value)![1]);
+  const dangerButton = (property: string) =>
+    sheet()
+      .filter(
+        (d) =>
+          d.at.length === 0 && d.selectors.join(', ') === '.btn.danger' && d.property === property,
+      )
+      .map((d) => flatten(d.value));
+  const flatten = (value: string) => value.replace(/\s+/g, ' ').trim();
+
+  it('draws a destructive answer as white words on a solid red that reads at 4.5:1 at rest, under the pointer and pressed', () => {
+    expect(dangerButton('background-color')).toEqual(['#c62828']);
+    expect(dangerButton('color')).toEqual(['#fff']);
+    const fill = hex('#c62828');
+    const white = [255, 255, 255];
+    expect(ratio(white, fill)).toBeGreaterThanOrEqual(4.5);
+    for (const property of ['--danger-hover', '--danger-press']) {
+      const [value] = dangerButton(property);
+      const black = alphaOf(value);
+      expect(black).toBeGreaterThan(0);
+      // Black laid over the fill only deepens it, so the white words gain contrast.
+      const stepped = fill.map((c) => c * (1 - black));
+      expect(ratio(white, stepped)).toBeGreaterThan(ratio(white, fill));
+    }
+  });
+
+  it('keeps the error line’s red readable on its own tint, in both schemes', () => {
+    const reds = { '.light': '#b00000', '.dark': '#ff7e6e' } as const;
+    for (const scheme of ['.light', '.dark'] as const) {
+      const [value] = sheet()
+        .filter((d) => d.at.length === 0 && d.selectors.join(', ') === scheme)
+        .filter((d) => d.property === '--danger')
+        .map((d) => d.value)
+        .slice(-1);
+      expect(value).toBe(reds[scheme]);
+      const red = hex(value);
+      const tint = Number(/var\(--danger\) (\d+)%/.exec(last('.error', 'background')!)![1]) / 100;
+      const glass = rgba(last(scheme, '--pop-bg')!);
+      // The pages the default dashboards draw behind the glass: a fixed red cannot also read
+      // over every mid-gray, which the destructive answers no longer need, being solid pills.
+      const pages = scheme === '.light' ? [250, 255] : [17, 28];
+      for (const page of pages) {
+        const pane = over(glass, [page, page, page]);
+        const tinted = pane.map((c, i) => red[i] * tint + c * (1 - tint));
+        expect(ratio(red, tinted)).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

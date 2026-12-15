@@ -214,10 +214,11 @@ export async function details(
     $(card, `.todo-rail [data-at="${options.destination ?? `list:${source}`}"]`)!.click();
     await settle([card]);
   }
-  // Pressed as a finger or the mouse does, taking focus first.
+  // Pressed as a finger or the mouse does, taking focus first: in the To-dos view its (i), since a
+  // press on the row there edits it in place (backlog item 755).
   const opener = $(
     card,
-    `${options.within ?? ''} [data-key="${CSS.escape(options.rowKey ?? key(source, uid))}"] .todo-body`.trim(),
+    `${options.within ?? ''} [data-key="${CSS.escape(options.rowKey ?? key(source, uid))}"] ${options.within ? '.todo-body' : '.todo-info'}`.trim(),
   )!;
   opener.focus();
   opener.click();

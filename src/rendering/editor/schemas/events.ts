@@ -246,6 +246,7 @@ const eventsSchema = Helpers.memoizeLast(
     multidayOwn: boolean,
     dayLine: boolean,
   ): HaFormSchema[] => [
+    bool('show_labels'),
     bool('show_time'),
     // Not gated on `show_time`: with times off a countdown still sits beside the title when
     // this asks for it, and list view's progress bar still takes a row of its own. Grid hides

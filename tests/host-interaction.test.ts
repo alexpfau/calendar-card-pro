@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import * as Constants from '../src/config/constants';
+import * as EventUtils from '../src/utils/events';
 import '../src/calendar-card-pro';
 
 vi.mock('../src/utils/logger', () => ({
@@ -621,6 +622,225 @@ describe('host keyboard handling', () => {
 
     expect(handleAction).toHaveBeenCalledTimes(1);
     expect(handleAction.mock.calls[0][2]).toBe('tap');
+  });
+});
+
+describe("the events area's own tab stop (backlog item 759)", () => {
+  /** Records the observers the card asks for, so a resize can be delivered by hand. */
+  class RecordingResizeObserver {
+    static instances: RecordingResizeObserver[] = [];
+    readonly observed: Element[] = [];
+    constructor(readonly callback: (entries: Array<{ contentRect: { width: number } }>) => void) {
+      RecordingResizeObserver.instances.push(this);
+    }
+    observe(target: Element): void {
+      this.observed.push(target);
+    }
+    unobserve(): void {}
+    disconnect(): void {
+      this.observed.length = 0;
+    }
+  }
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    // Each case answers its own events, so none may come from an earlier case's cache.
+    localStorage.clear();
+    EventUtils.clearPageStore();
+    RecordingResizeObserver.instances = [];
+    globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  /** A list card answering one event tomorrow, drawn and settled. */
+  async function mountList(
+    overrides: Record<string, unknown> = {},
+    event: Record<string, unknown> = {},
+  ): Promise<CardUnderTest> {
+    const day = new Date();
+    const at = (hour: number) =>
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, hour).toISOString();
+    const card = document.createElement('calendar-card-pro-dev') as unknown as CardUnderTest;
+    card.setConfig(buildConfig({ entities: ['calendar.anna'], view: 'list', ...overrides }));
+    card.hass = {
+      states: { 'calendar.anna': { entity_id: 'calendar.anna', state: 'off', attributes: {} } },
+      locale: { language: 'en' },
+      callApi: async () => [
+        { summary: 'Dentist', start: { dateTime: at(9) }, end: { dateTime: at(10) }, ...event },
+      ],
+    };
+    document.body.appendChild(card);
+    await settle(card);
+    expect(area(card).textContent).toContain('Dentist');
+    return card;
+  }
+
+  async function settle(card: CardUnderTest): Promise<void> {
+    for (let round = 0; round < 4; round += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      await card.updateComplete;
+    }
+  }
+
+  const area = (card: CardUnderTest) =>
+    card.shadowRoot!.querySelector<HTMLElement>('.content-container')!;
+
+  /** Lays the area out `content` px tall in `room` px, as a browser would report it. */
+  function layOut(card: CardUnderTest, content: number, room: number): void {
+    Object.defineProperties(area(card), {
+      scrollHeight: { value: content, configurable: true },
+      clientHeight: { value: room, configurable: true },
+    });
+  }
+
+  const stop = (card: CardUnderTest) => {
+    const element = area(card);
+    return [
+      element.getAttribute('tabindex'),
+      element.getAttribute('role'),
+      element.getAttribute('aria-label'),
+    ];
+  };
+
+  const redraw = async (card: CardUnderTest) => {
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle(card);
+  };
+
+  it('gives an area that scrolls with nothing in it to focus a stop, named', async () => {
+    // WebKit gives such a scroller no stop, so a keyboard could neither reach it nor scroll it.
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    expect(stop(card)).toEqual([null, null, null]);
+
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+
+    // Named for the card's title where it has one.
+    card.setConfig(
+      buildConfig({
+        entities: ['calendar.anna'],
+        view: 'list',
+        title: 'Family',
+        event_tap_action: { action: 'none' },
+      }),
+    );
+    await settle(card);
+    expect(stop(card)).toEqual(['0', 'group', 'Family']);
+
+    // And gives it up once the area fits.
+    layOut(card, 200, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual([null, null, null]);
+  });
+
+  it('takes no stop where the events take focus, and one once their tap is gone', async () => {
+    // Each event is a stop of its own, and the arrows scroll the area from there, so the area
+    // taking one too would be a stop that does nothing.
+    const card = await mountList();
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(area(card).querySelector('.event-button[tabindex="0"]')).not.toBeNull();
+    expect(stop(card)).toEqual([null, null, null]);
+
+    card.setConfig(
+      buildConfig({
+        entities: ['calendar.anna'],
+        view: 'list',
+        event_tap_action: { action: 'none' },
+      }),
+    );
+    await settle(card);
+    expect(area(card).querySelector('[tabindex="0"]')).toBeNull();
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+  });
+
+  it("moves the card's tap to a control of its own once the area takes a stop", async () => {
+    // A focusable group inside a card that is itself a button is a control inside a control.
+    const card = await mountList({
+      event_tap_action: { action: 'none' },
+      tap_action: { action: 'more-info' },
+    });
+    const haCard = () => card.shadowRoot!.querySelector('ha-card')!;
+    expect(haCard().getAttribute('role')).toBe('button');
+
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(haCard().hasAttribute('role')).toBe(false);
+    expect(card.shadowRoot!.querySelector('.card-tap-control')).not.toBeNull();
+  });
+
+  it('keeps a stop that holds focus until focus leaves it', async () => {
+    // Taken away under the keyboard, the stop would drop focus to the page mid-scroll.
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    layOut(card, 600, 200);
+    await redraw(card);
+    area(card).focus();
+    expect(card.shadowRoot!.activeElement).toBe(area(card));
+
+    layOut(card, 200, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+    expect(card.shadowRoot!.activeElement).toBe(area(card));
+
+    area(card).blur();
+    await settle(card);
+    expect(stop(card)).toEqual([null, null, null]);
+  });
+
+  it('takes a stop where the area holds only links, which Safari tabs past', async () => {
+    const card = await mountList(
+      { event_tap_action: { action: 'none' }, show_description: true, open_links: true },
+      { description: 'Directions: https://example.com/clinic' },
+    );
+    expect(area(card).querySelector('a[href]')).not.toBeNull();
+    layOut(card, 600, 200);
+    await redraw(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+  });
+
+  it('reads the area again as the card resizes, with nothing else redrawing it', async () => {
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    const observer = RecordingResizeObserver.instances.find(({ observed }) =>
+      observed.includes(card),
+    )!;
+
+    layOut(card, 600, 200);
+    observer.callback([{ contentRect: { width: 400 } }]);
+    await settle(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+
+    layOut(card, 200, 200);
+    observer.callback([{ contentRect: { width: 400 } }]);
+    await settle(card);
+    expect(stop(card)).toEqual([null, null, null]);
+  });
+
+  it('reads the area again as what it draws grows, as a late font makes it', async () => {
+    // No update and no resize of the card: only the area's own observer sees this.
+    const card = await mountList({ event_tap_action: { action: 'none' } });
+    const watch = RecordingResizeObserver.instances.find(({ observed }) =>
+      observed.includes(area(card)),
+    )!;
+    expect(watch.observed.slice(1)).toEqual([...area(card).children]);
+
+    layOut(card, 600, 200);
+    watch.callback([]);
+    await settle(card);
+    expect(stop(card)).toEqual(['0', 'group', 'List']);
+  });
+
+  it('watches nothing where the events take focus', async () => {
+    const card = await mountList();
+    expect(
+      RecordingResizeObserver.instances.some(({ observed }) => observed.includes(area(card))),
+    ).toBe(false);
   });
 });
 

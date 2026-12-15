@@ -412,6 +412,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         fields: [
           ['content:first_day_of_week', E],
           ['content:time_format', E],
+          ['content:secondary_calendar_mode', A],
           ['content:language_mode', A],
         ],
       },
@@ -434,6 +435,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
           ['day_header:show_month', E],
           ['day_header:month_font_size', A],
           ['day_header:month_color', A],
+          ['content:secondary_calendar_mode', 'reference'],
         ],
       },
       {
@@ -518,10 +520,12 @@ export const PAGES: ReadonlyArray<PageDef> = [
     headings: [
       {
         key: 'heading_details',
-        // The nine parts each event shows, in the order an event shows them (D08). Time left
+        // The ten parts each event shows, in the order an event shows them (D08). The calendar's
+        // label is drawn before the time, so it comes first. Time left
         // follows the countdown, whose place it takes while an event runs, and comes before the bar
         // that follows it there.
         fields: [
+          ['events:show_labels', PART],
           ['events:show_time', PART],
           ['events:show_end_time', PART],
           ['events:show_location', PART],
@@ -844,6 +848,9 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // Then what the view draws of a to-do, its notes (backlog item 720), which most cards keep.
         fields: [
           ['card:todos.view_in', A],
+          // How many to-dos each list shows under All (#1352), before how a list's own page sorts.
+          ['card:todos.all_min_rows', A],
+          ['card:todos.default_sort', A],
           ['card:todos.show_notes', A],
         ],
       },
@@ -855,6 +862,7 @@ export const PAGES: ReadonlyArray<PageDef> = [
         // it styles as well as the sidebar.
         key: 'heading.todos_text_spacing',
         fields: [
+          ['card:todos.sidebar_width', A],
           ['card:todos.sidebar_density', A],
           ['card:todos.sidebar_list_name_font_size', A],
           ['card:todos.sidebar_list_name_color', A],
@@ -904,6 +912,10 @@ export const PAGES: ReadonlyArray<PageDef> = [
           // they mirror the two above (spec §18.4).
           ['card:todos.allow_edit', 'reference'],
           ['card:todos.allow_delete', 'reference'],
+          // Then how the card answers a pointer and a press, whatever either opens: after what a
+          // press does, since both only show that it was heard.
+          ['actions:hover_highlight', A],
+          ['actions:press_animation', A],
           // Finest last: not what a press opens or what it may change, but how a time moves in the
           // forms it opens, an event's and a to-do's.
           ['actions:minute_step', A],
@@ -1041,6 +1053,14 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
     ],
   },
   {
+    key: 'heading_age',
+    fields: [
+      ['calendar:year_pattern_mode', E],
+      ['calendar:year_pattern', withMode('calendar:year_pattern_mode')],
+      ['calendar:year_field', A],
+    ],
+  },
+  {
     key: 'heading_multiday',
     fields: [
       ['calendar:split_multiday_events', A],
@@ -1074,8 +1094,9 @@ export const ENTRY_GROUPS: ReadonlyArray<HeadingDef> = [
  * where no layout draws lanes (spec §5); then its color, drawn on every list's page since every list
  * has one, then its label as a calendar's page offers one, the fields its shape calls for
  * (`schemas/todo-list.ts` › `todoListSchemaFor`); then who sees it (backlog item 671), as a
- * calendar's page asks right after its look; then whether its dated to-dos appear on calendar
- * days, which a card with lists alone withholds; then what the list can do, which no setting here
+ * calendar's page asks right after its look; then whether it leaves the card while it holds no
+ * open to-do (#1365), and whether its dated to-dos appear on calendar days, which a card with
+ * lists alone withholds; then what the list can do, which no setting here
  * changes, so it holds facts rather than fields.
  */
 export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
@@ -1107,7 +1128,12 @@ export const TODO_LIST_GROUPS: ReadonlyArray<HeadingDef> = [
   },
   {
     key: 'heading.where_it_appears',
-    fields: [['todo_list:show_in_calendar', E]],
+    // Whether the list shows at all while empty before where its dated to-dos show (#1365): the
+    // wider question first, as the page orders its headings. Added, as most lists never set it.
+    fields: [
+      ['todo_list:hide_when_empty', A],
+      ['todo_list:show_in_calendar', E],
+    ],
   },
   { key: 'heading.what_list_can_do', fields: [], extras: ['todo-facts'] },
 ];

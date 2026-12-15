@@ -125,6 +125,21 @@ describe('a calendar’s own color on Grid’s banners', () => {
     );
   });
 
+  // Backlog item 732: a banner washes under the pointer in its calendar's color. It draws no bar,
+  // so it names that color itself; without it the wash fell back to the card's accent.
+  it('writes its calendar’s color for its washes, every banner its own', () => {
+    const container = grid([{ entity: ANNA, accent_color: OWN }, { entity: BEN }]);
+    const banner = (text: string) =>
+      titleOf(container, '.grid-banner', text).closest<HTMLElement>('.grid-banner')!;
+    const washColor = (text: string) =>
+      banner(text).style.getPropertyValue('--calendar-card-state-color');
+    expect(banner('Offsite').classList.contains('event-interactive')).toBe(true);
+    expect(washColor('Offsite')).toBe(OWN);
+    expect(washColor('On call')).toBe(OWN);
+    // A calendar without an accent of its own takes the card's, as its events' bars do.
+    expect(washColor('Retreat')).toBe('var(--primary-color, #03a9f4)');
+  });
+
   it('colors a timed banner’s title and leaves its times in the card’s color', () => {
     const container = grid([{ entity: ANNA, color: OWN }, { entity: BEN }]);
     const banner = container.querySelector<HTMLElement>('.grid-banner-timed')!;
@@ -225,13 +240,17 @@ describe('a calendar’s own color on the wide Month’s bars', () => {
     return card.shadowRoot!.querySelector<HTMLElement>('.month-container')!;
   }
 
-  it('colors every bar’s title of a calendar with a color', async () => {
-    const month = await mount({ color: OWN });
+  it('colors every bar’s title and label of a calendar with a color', async () => {
+    const month = await mount({ color: OWN, label: 'Work' });
     const titles = [...month.querySelectorAll<HTMLElement>('.month-bar .grid-banner-title')];
     expect(titles.length).toBeGreaterThan(1);
     for (const title of titles) {
       expect(ownColor(title)).toBe(OWN);
       expect(isOwn(title)).toBe(true);
+      const label = title.parentElement?.querySelector<HTMLElement>('.month-bar-start-label');
+      expect(label).toBeDefined();
+      expect(ownColor(label!)).toBe(OWN);
+      expect(isOwn(label!)).toBe(true);
     }
   });
 
@@ -300,7 +319,7 @@ describe('a banner title’s ink stays legible on the banner’s tint', () => {
       'color: var(--calendar-card-title-ink)',
     );
     expect(rule).toMatch(
-      /@supports not \(color: color-mix\(in srgb, red, blue\)\) \{\s*\.grid-banner-title\.own-color \{\s*--calendar-card-title-ink: var\(--primary-text-color\);/,
+      /@supports not \(color: color-mix\(in srgb, red, blue\)\) \{\s*\.month-bar-start-label\.own-color,\s*\.grid-banner-title\.own-color \{\s*--calendar-card-title-ink: var\(--primary-text-color\);/,
     );
   });
 

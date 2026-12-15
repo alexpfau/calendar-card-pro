@@ -7,6 +7,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 
 dayjs.extend(relativeTime);
 
+import 'dayjs/locale/ar';
 import 'dayjs/locale/bg';
 import 'dayjs/locale/ca';
 import 'dayjs/locale/cs';
@@ -156,6 +157,8 @@ export function getRelativeTimeString(date: Date, locale: string, reference?: Da
  * one ("in a month") are right. Measured against `Intl`'s CLDR data for every card language; the
  * others read the same either way, or differ in style alone, and keep Day.js's words.
  *
+ * - Arabic: one form for every count of 2 or more ("بعد 2 أيام" for "خلال يومين", "بعد 11 أيام"
+ *   for "خلال 11 يومًا"), and "one second" for a few seconds.
  * - Croatian: every unit in the nominative singular ("za godina", "za 2 mjeseci").
  * - Lithuanian: "už 2 dienas" for "po 2 dienų", with no plural forms at all.
  * - Chinese: "2 天内", "within 2 days", for "2天后", "in 2 days".
@@ -163,6 +166,7 @@ export function getRelativeTimeString(date: Date, locale: string, reference?: Da
  *   more, in the wrong form ("eftir 11 dag", "pēc 21 dienām", "peste 21 zile", "пре 21 дан").
  */
 export const INTL_WORDED: Readonly<Record<string, 'every' | 'counts'>> = {
+  ar: 'every',
   hr: 'every',
   lt: 'every',
   'zh-cn': 'every',
@@ -237,6 +241,7 @@ function mapLocale(locale: string): string {
   // Once renamed through DAYJS_LOCALE_NAMES, must match the imported locales, or dayjs falls
   // back to English relative times.
   const supportedLocales = [
+    'ar',
     'bg',
     'ca',
     'cs',

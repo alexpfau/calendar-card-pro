@@ -57,6 +57,7 @@ type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
   hass: Types.Hass;
   requestUpdate(): void;
+  readonly effectiveView: string;
   readonly updateComplete: Promise<boolean>;
 };
 
@@ -102,6 +103,7 @@ const SHOPPING_ITEMS = [
 ];
 
 let lists: Record<string, unknown[]> = {};
+let calendarEvents: ReadonlyArray<(typeof EVENTS)[number]> = EVENTS;
 /** Events deleted since the test began, by title, which Home Assistant no longer returns. */
 let deletedEvents = new Set<string>();
 /** How long Home Assistant takes to answer a calendar fetch, in milliseconds; at once where 0. */
@@ -161,13 +163,15 @@ function fakeHass(): Types.Hass {
       const to = Date.parse(params.get('end')!);
       const at = (when: { dateTime?: string; date?: string }) =>
         Date.parse(when.dateTime ?? `${when.date}T00:00:00Z`);
-      const found = EVENTS.filter(
-        (event) =>
-          event.calendar === id &&
-          at(event.start) < to &&
-          at(event.end) > from &&
-          !deletedEvents.has(event.summary),
-      ).map(({ calendar: _calendar, ...event }) => structuredClone(event));
+      const found = calendarEvents
+        .filter(
+          (event) =>
+            event.calendar === id &&
+            at(event.start) < to &&
+            at(event.end) > from &&
+            !deletedEvents.has(event.summary),
+        )
+        .map(({ calendar: _calendar, ...event }) => structuredClone(event));
       return fetchDelay
         ? new Promise((resolve) => setTimeout(() => resolve(found), fetchDelay))
         : Promise.resolve(found);
@@ -277,6 +281,7 @@ beforeEach(() => {
   stopDialogs = dialogManager();
   unlayOut = layOutMonthList({ room: 400 });
   lists = { [CHORES]: CHORE_ITEMS, [SHOPPING]: SHOPPING_ITEMS };
+  calendarEvents = EVENTS;
   subscribers = new Map();
   deletedEvents = new Set();
   fetchDelay = 0;
@@ -912,7 +917,8 @@ describe('a timed to-do’s time on a List or Columns day', () => {
     expect(text(metaOf(padded, 'Feed the cat'))).toBe('08:00 has passed.');
     padded.remove();
     const twelve = await mount({ view: 'list', days_to_show: 2, time_24h: false });
-    expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('6:00 PM');
+    // Isolated, as an event row's reading alone is.
+    expect(text(metaOf(twelve, 'Take out the recycling'))).toBe('\u20686:00 PM\u2069');
   });
 
   it('draws its time row as an event’s: the same elements and classes, its clock included', async () => {
@@ -1021,6 +1027,8 @@ describe('a timed to-do’s time on a List or Columns day', () => {
 });
 
 describe('the Day Panel’s and the Day List’s to-do rows', () => {
+  const thursdayReview = timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00');
+
   /**
    * The Day Panel opened from a month's first "+N more", or on Thursday through the card's own
    * opener from List and Columns, which draw no "+N more" (backlog item 524).
@@ -1105,32 +1113,46 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
     }
   });
 
-  it('draws the day line through the Day Panel as List resolves day_line, whichever layout opened it (553)', async () => {
-    /** The classes of the rows of the panel a card opens on Thursday. */
-    const rowsOf = async (config: Record<string, unknown>) => {
-      const card = await mount({ days_to_show: 3, ...config });
-      const classes = [...(await panelOf(card)).querySelector('.day-panel-rows')!.classList];
-      card.remove();
-      document.body.replaceChildren();
-      return classes;
-    };
-    const stems = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
-    expect(await rowsOf({ view: 'list' })).toEqual(stems);
-    expect(await rowsOf({ view: 'column' })).toEqual(stems);
-    expect(await rowsOf({ view: 'grid' })).toEqual(stems);
+  it.each([
+    ['List', { view: 'list' }, true],
+    ['Columns', { view: 'column' }, true],
+    ['Grid', { view: 'grid' }, true],
     // Columns' own block is not read: the rows are Month's, which List's line decides.
-    expect(await rowsOf({ view: 'column', column: { day_line: false } })).toEqual(stems);
-    // Without the line, the axis stays.
-    const bare = ['day-panel-rows', 'day-axis'];
-    expect(await rowsOf({ view: 'column', list: { day_line: false } })).toEqual(bare);
-    expect(await rowsOf({ view: 'list', day_line: false })).toEqual(bare);
-  });
+    ['Columns with its own line off', { view: 'column', column: { day_line: false } }, true],
+    ['Columns with List’s line off', { view: 'column', list: { day_line: false } }, false],
+    ['List with the card’s line off', { view: 'list', day_line: false }, false],
+  ] as const)(
+    'draws the Day Panel’s line as List resolves it, from %s (553)',
+    async (_, config, lined) => {
+      // Keep a timed event beside the to-do without fitting a full set of Grid blocks.
+      calendarEvents = [thursdayReview];
+      lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
+      const card = await mount({ days_to_show: 3, todos: { sidebar: 'closed' }, ...config }, 800);
+      expect(card.effectiveView).toBe(config.view);
+      const rows = (await panelOf(card)).querySelector('.day-panel-rows')!;
+      expect(cellOf(rows, 'Pack the swim bag')).toBeDefined();
+      expect(text(rows.querySelector('td.event:not(.todo-cell) .event-title'))).toBe('Review');
+      expect([...rows.classList]).toEqual(
+        lined
+          ? ['day-panel-rows', 'day-axis', 'day-line', 'day-stems']
+          : ['day-panel-rows', 'day-axis'],
+      );
+    },
+  );
 
-  it('draws the Day Panel’s line as stems, tinted or not, events-tinted marking a tint (539, 553)', async () => {
-    /** The classes of the rows the panel opens with, from List, and whether its events are tinted. */
-    const rowsOf = async (config: Record<string, unknown>) => {
-      // Colors of their own, so a tint is an rgba() the test's DOM keeps, not a color-mix() of the
-      // theme's color, which it drops.
+  it.each([
+    ['card tint', { event_background_opacity: 20 }, true, true],
+    // The rows are Month's, so their tint is Month's: month: and the top level, never list:.
+    ['Month tint', { month: { event_background_opacity: 20 } }, true, true],
+    ['List tint', { list: { event_background_opacity: 20 } }, true, false],
+    ['no tint', {}, true, false],
+    ['no line', { day_line: false, event_background_opacity: 20 }, false, null],
+  ] as const)(
+    'draws the Day Panel’s stems and event tint with %s (539, 553)',
+    async (_, config, lined, tinted) => {
+      calendarEvents = [thursdayReview, timed(BEN, 'Swimming', '2026-06-18', '16:00', '17:00')];
+      lists[CHORES] = [pushed('c5', 'Pack the swim bag', { due: '2026-06-18' })];
+      // Literal colors give happy-dom rgba() values it keeps, unlike a theme color-mix().
       const entities = [
         { entity: ANNA, accent_color: '#3f51b5' },
         { entity: BEN, accent_color: '#e91e63' },
@@ -1138,35 +1160,21 @@ describe('the Day Panel’s and the Day List’s to-do rows', () => {
       const card = await mount({ view: 'list', days_to_show: 3, entities, ...config });
       const rows = (await panelOf(card)).querySelector<HTMLElement>('.day-panel-rows')!;
       const events = [...rows.querySelectorAll<HTMLElement>('td.event:not(.todo-cell)')];
-      expect(events.length).toBeGreaterThan(0);
-      const tinted = events.some((each) => each.style.backgroundColor !== '');
-      const classes = [...rows.classList];
-      card.remove();
-      document.body.replaceChildren();
-      return { classes, tinted };
-    };
-    const line = ['day-panel-rows', 'day-axis', 'day-line', 'day-stems'];
-    expect(await rowsOf({ event_background_opacity: 20 })).toEqual({
-      classes: [...line, 'events-tinted'],
-      tinted: true,
-    });
-    // The rows are Month's, so their tint is Month's: month: and the top level, never list:,
-    // whichever layout the panel opened from.
-    expect(await rowsOf({ month: { event_background_opacity: 20 } })).toEqual({
-      classes: [...line, 'events-tinted'],
-      tinted: true,
-    });
-    expect(await rowsOf({ list: { event_background_opacity: 20 } })).toEqual({
-      classes: line,
-      tinted: false,
-    });
-    expect(await rowsOf({})).toEqual({ classes: line, tinted: false });
-    // No line, nothing to draw in its tinted form; the axis stays.
-    expect((await rowsOf({ day_line: false, event_background_opacity: 20 })).classes).toEqual([
-      'day-panel-rows',
-      'day-axis',
-    ]);
-  });
+      expect(events.map((event) => text(event.querySelector('.event-title')))).toEqual([
+        'Review',
+        'Swimming',
+      ]);
+      if (tinted !== null) {
+        expect(events.map((event) => event.style.backgroundColor !== '')).toEqual([tinted, tinted]);
+      }
+      expect([...rows.classList]).toEqual([
+        'day-panel-rows',
+        'day-axis',
+        ...(lined ? ['day-line', 'day-stems'] : []),
+        ...(lined && tinted ? ['events-tinted'] : []),
+      ]);
+    },
+  );
 
   it('draws the Day List’s line as the Day Panel’s, its staged copy too, and none in Month’s weeks (553)', async () => {
     /** What stands on the to-do axis in a narrow month, and its classes. */
@@ -2145,6 +2153,21 @@ describe('a press on a wide month line', () => {
     }
     expect(shown).toEqual([EVENT_POPOVER_TAG, EVENT_POPOVER_TAG]);
     expect(sent()).toEqual([]);
+  });
+
+  it('marks the ring from where a mouse presses, drawn under it with no move heard', async () => {
+    // As when the line is drawn under a resting mouse: a list arriving, a page turning.
+    const { line } = await setUp();
+    const target = line();
+    const down = (clientX: number) =>
+      target.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerType: 'mouse', clientX, bubbles: true }),
+      );
+
+    down(ON_RING.x);
+    expect(target.hasAttribute('data-ring-hover')).toBe(true);
+    down(ON_TITLE.x);
+    expect(target.hasAttribute('data-ring-hover')).toBe(false);
   });
 
   it('checks it off from a mouse on its ring, sent once the cancel window ends', async () => {
@@ -3879,6 +3902,46 @@ describe('the card’s words among a day’s to-dos', () => {
   });
 });
 
+describe('a to-do’s 12-hour time on a right-to-left dashboard', () => {
+  // On a right-to-left line "9:00 AM" after a right-to-left word read "AM 9:00": the digits and
+  // the day period went to opposite sides of the space between them. Each reading is laid out as
+  // an event row's is (`isolateClockReadings`), its space a no-break one, in an isolate. Hebrew
+  // writes AM and PM, the reproduction; Arabic writes its own period, ص and م.
+  const READING = /\d{1,2}:\d{2}[ \u00a0](?:AM|PM|ص|م)/g;
+  /** Every drawn text node in the card's to-dos, a hidden description or label left out. */
+  const drawnTexts = (card: Card) => {
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(card.shadowRoot!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent?.closest('[class*="todo"]')) continue;
+      if (parent.closest('[hidden], .todo-visually-hidden')) continue;
+      texts.push(node.textContent ?? '');
+    }
+    return texts;
+  };
+
+  it.each(['he', 'ar'])('reads whole in %s, in every layout', async (language) => {
+    lists[CHORES] = BUSY;
+    let found = 0;
+    for (const view of ['list', 'column', 'grid', 'month', 'todos']) {
+      const card = await mount({ language, view, time_24h: false, days_to_show: 3 }, 1200, {
+        language,
+        isRTL: true,
+      });
+      for (const text of drawnTexts(card)) {
+        for (const match of text.matchAll(READING)) {
+          expect(match[0], `${language}, ${view}`).toContain('\u00a0');
+          expect(text[match.index! - 1], `${language}, ${view}: ${match[0]}`).toBe('\u2068');
+          found++;
+        }
+      }
+      card.remove();
+    }
+    expect(found).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe('what a card without dated to-dos draws', () => {
   it('draws every layout as it does without lists', async () => {
     nothingOnDays();
@@ -4135,6 +4198,7 @@ describe('the records of each layout', () => {
 });
 
 describe('what the to-do stylesheet keeps', () => {
+  const titleClamp = '.todo-cell .todo-title:where(:not(.todo-title-split))';
   /**
    * The to-do stylesheet's rules, each with the at-rules it sits in and its declarations as
    * written: happy-dom computes no container query and no line clamp, so these are read by value.
@@ -4536,10 +4600,16 @@ describe('what the to-do stylesheet keeps', () => {
       .filter((rule) => rule.declarations.includes("content: ''"))
       .map((rule) => rule.selector.replace(/:not\([^)]*\)/g, ''));
     expect(segments).toHaveLength(9);
+    // A date that adds an event outlines its press there instead of a wash (backlog item 732),
+    // pinned with every hover and press in hover-harmony.test.ts.
+    const outlines = (rule: { declarations: string[] }) =>
+      rule.declarations.some((declaration) => declaration.startsWith('outline'));
     expect(
       all.filter(
         (rule) =>
-          rule.at === '@media (forced-colors: active)' && rule.selector.startsWith('.day-line'),
+          rule.at === '@media (forced-colors: active)' &&
+          rule.selector.startsWith('.day-line') &&
+          !outlines(rule),
       ),
     ).toEqual(
       segments.map((selector) => ({
@@ -4548,6 +4618,12 @@ describe('what the to-do stylesheet keeps', () => {
         declarations: ['display: none'],
       })),
     );
+    expect(
+      all
+        .filter((rule) => rule.at.includes('forced-colors') && outlines(rule))
+        .filter((rule) => rule.selector.startsWith('.day-line'))
+        .every((rule) => /^\.day-line \.date-column:has\(/.test(rule.selector)),
+    ).toBe(true);
     // A date that is the day's button keeps the cell's pointer and hover wash inside its heading.
     for (const selector of [
       '.day-line .date-column:has(> .day-heading > .day-add-button):hover',
@@ -4608,22 +4684,26 @@ describe('what the to-do stylesheet keeps', () => {
   });
 
   it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
-    expect(rules().filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
-      {
-        at: '',
-        selector: '.todo-cell .todo-title',
-        declarations: [
+    const all = rules();
+    const spacing = ['padding-block: 0.375em 0.2em', 'margin-block: -0.375em -0.2em'];
+    for (const selector of [titleClamp, '.todo-cell .todo-title-text']) {
+      expect(
+        all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations),
+      ).toEqual([
+        [
           'display: -webkit-box',
           '-webkit-box-orient: vertical',
           '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
           'overflow: hidden',
-          'padding-block: 0.375em 0.2em',
-          'margin-block: -0.375em -0.2em',
-          'white-space: normal',
-          'overflow-wrap: anywhere',
         ],
-      },
-    ]);
+        ...(selector === titleClamp ? [] : [spacing]),
+      ]);
+    }
+    expect(
+      all
+        .filter((rule) => rule.selector === '.todo-cell .todo-title')
+        .map((rule) => rule.declarations),
+    ).toEqual([spacing, ['white-space: normal', 'overflow-wrap: anywhere']]);
     // The property it reads is the one the card writes from title_max_lines, above its to-dos.
     lists[CHORES] = BUSY;
     const card = await mount({ view: 'list', days_to_show: 3, title_max_lines: 2 });
@@ -4774,10 +4854,9 @@ describe('what the to-do stylesheet keeps', () => {
         'justify-content: flex-end',
       ]);
       // A wrapped title hangs under its first line's text after a glyph label, as an event's.
-      expect(of(`${cell} .todo-title:has(> .todo-label > .label-icon)`)).toEqual([
-        'text-indent: calc(-1 * (1em + 4px))',
-        'padding-inline-start: calc(1em + 4px)',
-      ]);
+      expect(
+        of(`${cell} .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon)`),
+      ).toEqual(['text-indent: calc(-1 * (1em + 4px))', 'padding-inline-start: calc(1em + 4px)']);
     }
     // Overdue, the overdue mark at the clock's size where the clock is, and the time line in the
     // overdue ink (backlog item 553).
@@ -4892,11 +4971,19 @@ describe('what the to-do stylesheet keeps', () => {
       '--todo-day-axis: calc(0.575 * var(--todo-day-event-size, 14px))',
     ]);
     const on = 'calc(var(--todo-day-axis) - var(--calendar-card-line-width-vertical) / 2)';
-    // An event's bar on it, its title 13px past it, half a check target, as a to-do's is.
+    // An event's bar on it, its title 13px past it, half a check target, as a to-do's is. The
+    // bar is inside the row there, so the row's start corners round as its end corners do, and
+    // the hover wash and focus ring that take them do not square off beside the bar (752).
     expect(of('.day-axis .month-day-table td.event:not(.todo-cell)')).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--calendar-card-event-border-radius)',
       'padding-inline-start: calc(var(--todo-day-axis) + 13px)',
     ]);
+    // The bar's ends keep the insets the card's own corner gives them, not the row's new corner.
+    expect(of('.day-axis .month-day-table')).toEqual([
+      '--todo-day-bar-side-radius: var(--calendar-card-event-accent-side-radius, 0px)',
+    ]);
     expect(of('.day-axis .month-day-table td.event:not(.todo-cell) > .event-accent-bar')).toEqual([
+      '--calendar-card-event-accent-side-radius: var(--todo-day-bar-side-radius)',
       `inset-inline-start: ${on}`,
     ]);
     // A to-do's check target centered on it, a one-line row as tall as a one-line event's.

@@ -348,7 +348,8 @@ describe('the stylesheet', () => {
   });
 
   it('washes a pressed day over its tint, as a layer of its own', () => {
-    const wash = 'color-mix(in srgb, var(--ha-ripple-pressed-color) 16%, transparent)';
+    // The ground wash, which holds a to-do's ring on the day to 3:1 (backlog item 732).
+    const wash = 'var(--calendar-card-wash-ground)';
     const pressed = rule('.month-day[data-add-pressed]');
     expect(Object.keys(pressed)).toEqual(['background-image']);
     expect(tight(pressed['background-image'])).toBe(`linear-gradient(${wash}, ${wash})`);

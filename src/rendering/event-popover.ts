@@ -16,6 +16,7 @@ import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { renderPicture } from './picture';
+import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
 import * as PrivateLock from './private-lock';
 import { fieldStep } from '../config/minute-step';
@@ -235,6 +236,10 @@ export class EventPopover extends Shell.PopoverShell {
 
   protected get _anchor(): Model.PopoverAnchor | undefined {
     return this._params?.anchor;
+  }
+
+  protected get _feedback(): PointerFeedback {
+    return this._params?.feedback ?? FULL_FEEDBACK;
   }
 
   protected _clear(): void {
@@ -1989,7 +1994,9 @@ export class EventPopover extends Shell.PopoverShell {
         <button class="btn" @click=${() => void this._requestClose('save', '')}>
           ${this._t('thisEvent')}
         </button>
-        <button class="btn" @click=${() => this._backOut()}>${this._t('cancel')}</button>
+        <button class="btn words cancel" @click=${() => this._backOut()}>
+          ${this._t('cancel')}
+        </button>
       </div>`;
     }
     if (this._phase !== 'delete') return nothing;
@@ -1999,7 +2006,9 @@ export class EventPopover extends Shell.PopoverShell {
         <button class="btn danger" @click=${() => void this._delete('')}>
           ${this._t('delete')}
         </button>
-        <button class="btn" @click=${() => (this._phase = 'edit')}>${this._t('cancel')}</button>
+        <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+          ${this._t('cancel')}
+        </button>
       </div>`;
     }
     return html`<div class="ask" role="group" aria-label=${this._t('deleteRecurring')}>
@@ -2010,7 +2019,9 @@ export class EventPopover extends Shell.PopoverShell {
       <button class="btn danger" @click=${() => void this._delete('THISANDFUTURE')}>
         ${this._t('future')}
       </button>
-      <button class="btn" @click=${() => (this._phase = 'edit')}>${this._t('cancel')}</button>
+      <button class="btn words cancel" @click=${() => (this._phase = 'edit')}>
+        ${this._t('cancel')}
+      </button>
     </div>`;
   }
 
@@ -2027,7 +2038,7 @@ export class EventPopover extends Shell.PopoverShell {
     }
     if (this._phase === 'unconfirmed') {
       return html`<div class="foot">
-        <button class="btn end" @click=${() => this._requestClose('discard')}>
+        <button class="btn end words finish" @click=${() => this._requestClose('discard')}>
           ${this._t('close')}
         </button>
       </div>`;
@@ -2039,14 +2050,14 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<div class="foot">
       ${
         canDelete
-          ? html`<button class="btn" @click=${() => (this._phase = 'delete')}>
+          ? html`<button class="btn words" @click=${() => (this._phase = 'delete')}>
               ${this._t('delete')}
             </button>`
           : nothing
       }
       ${
         changed
-          ? html`<button class="btn end" @click=${() => this._requestClose('discard')}>
+          ? html`<button class="btn end words cancel" @click=${() => this._requestClose('discard')}>
                 ${this._t('cancel')}
               </button>
               <button class="btn primary" @click=${() => this._requestClose('save')}>
@@ -2390,6 +2401,18 @@ export class EventPopover extends Shell.PopoverShell {
         background: var(--cell);
       }
     }
+    /* A destructive answer is a solid red pill with white text, the same in light and dark: a
+       theme's error color, and the red the card drew before (#ff3b30, #ff453a), reach only 3.4 to
+       4.3:1 with white, and the pale tints that held 4.5:1 on the gray pill read as pink (backlog
+       item 758). #c62828 holds 5.62:1. The red is fixed rather than the theme's so it reads as red
+       on every theme. The error line keeps its words as text in a red that holds 4.5:1 on its own
+       tint, #b00000 in light and #ff7e6e in dark. The search panel keeps the shell's red. */
+    .light {
+      --danger: #b00000;
+    }
+    .dark {
+      --danger: #ff7e6e;
+    }
     .ask {
       display: flex;
       flex-direction: column;
@@ -2435,20 +2458,62 @@ export class EventPopover extends Shell.PopoverShell {
       font-weight: 500;
       cursor: pointer;
     }
+    /* The foot's and a question's buttons are the To-dos view's add row's (backlog item 757):
+       pills 36px tall, 44px where a finger presses them, the filled one with Add's wider sides.
+       The rest keep the rule above: the round close and back, and what the keyboard reveals. */
+    .foot .btn,
+    .ask .btn {
+      height: auto;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 18px;
+    }
+    .foot .btn.primary {
+      padding: 0 16px;
+    }
     .ask .btn {
       width: 100%;
-      height: 30px;
+    }
+    @media (pointer: coarse) {
+      .foot .btn,
+      .ask .btn {
+        min-height: 44px;
+        border-radius: 22px;
+      }
+    }
+    /* Only the button a dialog is for keeps a fill; Cancel, Close and the foot's Delete are their
+       words alone, as the add row's Cancel and the edit row's Done are. Cancel steps back in the
+       dim ink, Close finishes in the accent's ink as Done does, and Delete, which only asks,
+       keeps the text's. Their wash still answers the pointer behind the words. */
+    .btn.words {
+      background-color: transparent;
+    }
+    .btn.words.cancel {
+      color: var(--dim-text);
+    }
+    .btn.words.finish {
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    /* A question's Cancel, its words alone under the filled answers, takes back the gap between
+       answers: without a fill to show where it starts, the gap read as Cancel standing apart.
+       Its box still meets the answer's above without reaching into it. */
+    .ask .btn.words {
+      margin-top: -6px;
     }
     .btn.primary {
       background: var(--accent);
       color: var(--accent-on);
     }
     .btn.danger {
-      color: var(--danger);
+      background-color: #c62828;
+      color: #fff;
+      --danger-hover: rgba(0, 0, 0, 0.1);
+      --danger-press: rgba(0, 0, 0, 0.2);
     }
     /* A button answers the pointer and a press as the card's controls do (backlog item 558): the
-       accent's wash laid over its own fill; one filled with the accent with the color away from its
-       text, so the text keeps its contrast; a destructive one in its own red. */
+       accent's wash laid over its own fill; one filled with the accent or with red with black
+       laid over it, so the white words keep their contrast, which only grows. */
     @media (hover: hover) {
       .btn:hover,
       .day:hover,

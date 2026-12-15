@@ -13,11 +13,12 @@ import type { Intent } from './checkoff';
 import { linkedColor, listColors, ringColor } from './colors';
 import { type ResolvedTodos, listLabel } from './config';
 import { type DueState, dueState } from './due';
+import { intlLocales } from './intl-locales';
 import type { TodoListLabel } from './kit';
 import type { TodoConsumer, TodoItem, TodoListStatus } from './store';
 import { canWrite } from './version';
 import { FEATURE } from './writes';
-import type { Hass, ResolvedTodoList } from '../config/types';
+import type { Hass, ResolvedTodoList, TodoSortOrder } from '../config/types';
 
 /** One list as a card reads it. */
 export interface ListModel {
@@ -340,15 +341,30 @@ export function scheduledRows(model: Model, kept: Kept): RowModel[] {
 }
 
 /**
- * A list's open rows, as its destination, its board card and the sidebar order them: dated by
- * due, overdue first, then undated in provider order.
+ * A list's open rows. The board and sidebar keep due-date order; the list page can also draw
+ * provider order or sort titles in the card's language.
  *
  * @param list - The list
  * @param kept - Rows kept in place
+ * @param order - How to order the rows
+ * @param language - The language used for alphabetical order
  * @returns The rows
  */
-export function openRows(list: ListModel, kept: Kept): RowModel[] {
-  return list.rows.filter((row) => showsOpen(row, kept)).sort(byDueKept(kept));
+export function openRows(
+  list: ListModel,
+  kept: Kept,
+  order: TodoSortOrder = 'due_date',
+  language = 'en',
+): RowModel[] {
+  const open = list.rows.filter((row) => showsOpen(row, kept));
+  if (order === 'custom') return open;
+  if (order === 'due_date') return open.sort(byDueKept(kept));
+  const collator = new Intl.Collator(intlLocales(language), { numeric: true, sensitivity: 'base' });
+  return open.sort((a, b) => {
+    const left = a.item.summary.trim();
+    const right = b.item.summary.trim();
+    return Number(!left) - Number(!right) || collator.compare(left, right);
+  });
 }
 
 /**
@@ -384,7 +400,7 @@ export function completedRows(list: ListModel, kept: Kept): RowModel[] {
 
 /**
  * A board card's rows: as many as its plan gives it (`board-plan.ts`), and how many "+N more"
- * counts. Unplanned, the floor: up to five, six where that is all, else five and "+N more".
+ * counts. Unplanned, the default floor: up to five, six where that is all, else five and "+N more".
  *
  * @param rows - The list's open rows, in order
  * @param count - The rows it draws
@@ -435,24 +451,60 @@ export function railCounts(model: Model): RailCounts {
   };
 }
 
+/** No list taken off the display. */
+const NONE_VEILED: ReadonlySet<string> = new Set();
+
 /**
  * The list + adds to from a destination (spec §7.10): that list on a list's own where it can add;
  * otherwise the first list in configuration order that can, preferring on Today and Scheduled one
- * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670).
+ * that keeps dates. The To-dos view hands it the lists the filter shows (backlog item 670). A list
+ * `hide_when_empty` takes off the display is chosen only where no list on show can add (#1365):
+ * a list on show comes first, one keeping dates first among them on Today and Scheduled, and
+ * where every list that can add is hidden empty, the first of them is chosen as before.
  *
  * @param model - The model
  * @param destination - The pane's destination
+ * @param veiled - The lists `hide_when_empty` takes off the display now
  * @returns The list, or undefined where none can add
  */
-export function defaultList(model: Model, destination: Destination): ListModel | undefined {
+export function defaultList(
+  model: Model,
+  destination: Destination,
+  veiled: ReadonlySet<string> = NONE_VEILED,
+): ListModel | undefined {
   const adds = model.lists.filter((list) => list.can.add);
+  const shown = veiled.size ? adds.filter((list) => !veiled.has(list.id)) : adds;
   if (destination.startsWith('list:')) {
-    return adds.find((list) => `list:${list.id}` === destination) ?? adds[0];
+    return adds.find((list) => `list:${list.id}` === destination) ?? shown[0] ?? adds[0];
   }
   if (destination === 'today' || destination === 'scheduled') {
-    return adds.find((list) => list.keeps.date) ?? adds[0];
+    return (
+      shown.find((list) => list.keeps.date) ??
+      shown[0] ??
+      adds.find((list) => list.keeps.date) ??
+      adds[0]
+    );
   }
-  return adds[0];
+  return shown[0] ?? adds[0];
+}
+
+/**
+ * Whether a list holds no open to-do in its loaded snapshot (#1365): Home Assistant sent it, the
+ * list is available, and every item is completed in the snapshot and in what a check-off in
+ * progress lays over it. A list loading, failed or unavailable is never empty, and neither is one
+ * whose last open to-do a check-off is only holding or sending, which an undo or a failure brings
+ * back: only Home Assistant's snapshot empties a list, and only its next one with an open to-do,
+ * a first add's or another's, fills it again.
+ *
+ * @param list - The list
+ * @returns Whether it is empty
+ */
+export function emptyOfOpen(list: ListModel): boolean {
+  return (
+    list.status === 'ready' &&
+    list.available &&
+    list.rows.every((row) => row.done && row.item.state === 'completed')
+  );
 }
 
 /**

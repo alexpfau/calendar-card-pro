@@ -149,6 +149,7 @@ describe('a box that hides its overflow only as a backstop for a long word', () 
         'min-width': '0',
       },
       '.grid-banner-title': { ...INLINE_AXIS, 'min-width': '0' },
+      '.month-bar-start-label': INLINE_AXIS,
       '.grid-event-disclosure .summary-row': INLINE_AXIS,
       '.grid-event-disclosure .event-title': {
         'overflow-x': 'clip',
@@ -403,7 +404,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   '.toolbar-month-reserve': 'invisible copies of the month, which keep its room in the row',
   '.toolbar-month-measure': 'invisible copies of the month, which the card measures',
   '.toolbar-month-text': [OUTSIDE_TEXT],
-  '.toolbar-range-text': 'the dates read out, never drawn',
+  '.toolbar-range-text, .label-name': 'the dates and the calendar names read out, never drawn',
   '.toolbar-legend': "the chips' box, whose padding and the chips' own keep their names off it",
   '.legend-chip-label': [OUTSIDE_TEXT],
   '.legend-menu, .custom-menu, .layout-menu': 'a menu, whose own padding is its room',
@@ -411,6 +412,7 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   [CONDITION]: [CONDITION],
   '.grid-axis': 'its own padding is its room (pinned below)',
   '.grid-axis-sizer': 'invisible copies of the labels, which size the axis',
+  '.grid-now-pill-track': 'the now pill, whose own padding is its room',
   '.progress-bar': 'no text',
   '.allday-badge, .allday-title-pill': 'a pill, whose own padding is its room',
   '.grid-event, .grid-event-backdrop': 'a block, whose own padding is its room',
@@ -424,6 +426,8 @@ const CUTS_INLINE_AXIS: Record<string, string[] | string> = {
   // The row a title is cut in beside its time, which clamps in place of its summary.
   [CUT_ROW]: [CUT_ROW],
   '.grid-banner-title': ['.grid-banner-title'],
+  '.month-bar-start-label': 'a separate calendar tag, capped so it leaves room for the title',
+  '.month-bar-title': ['.month-bar-title'],
   '.month-weekday': 'a weekday name, whose own padding is its room',
   '.month-week': 'a row of day cells, whose lines, bars and dates keep their own',
   '.month-line': 'a line, whose own padding is its room',
@@ -539,6 +543,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
       '.grid-event-disclosure': { '--calendar-card-time-inline-room': '0px' },
       [SPANS]: ROOM,
       '.grid-banner-title': ROOM,
+      '.month-bar-title': ROOM,
       '.month-line-title': ROOM,
       // The row around a grid title, in the title's size rather than its own.
       '.grid-event-disclosure .summary-row': {
@@ -774,7 +779,7 @@ describe('the room a box keeps at its inline edges (backlog item 263)', () => {
         );
       }
     }
-    expect(pairs).toBe(13);
+    expect(pairs).toBe(14);
   });
 });
 
@@ -833,10 +838,12 @@ describe('text outside the event fields (backlog item 266)', () => {
     }
   });
 
-  it('needs none for the dates beside the month, which are read out and never drawn', () => {
+  it('needs none for the dates beside the month and the hidden calendar names, which are read out and never drawn', () => {
     // A 1px box clipped to nothing, pinned whole: without any of it the dates would be drawn, and
     // cut at an edge with no room.
-    expect(RULES.find((rule) => rule.selectors === '.toolbar-range-text')?.declarations).toEqual({
+    expect(
+      RULES.find((rule) => rule.selectors === '.toolbar-range-text, .label-name')?.declarations,
+    ).toEqual({
       position: 'absolute',
       width: '1px',
       height: '1px',

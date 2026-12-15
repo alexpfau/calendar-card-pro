@@ -6,7 +6,7 @@
  * card: the kit's translator and Home Assistant's strings reach the surfaces another way.
  */
 
-import { cardTime } from './card-time';
+import { cardReadings, cardTime } from './card-time';
 import { type Due, type DueState } from './due';
 import { intlLocales } from './intl-locales';
 import type { TodoStrings } from './strings';
@@ -16,13 +16,16 @@ export type CountText = string | Readonly<Record<string, string>>;
 
 /**
  * What a surface formats with: the card's language, its hour cycle, whether the layout on screen
- * writes hours with two digits, and the moment.
+ * writes hours with two digits, the moment, and the card's separator, which joins a day and a
+ * time as it joins two parts of an event's time (", " in English, "، " in Arabic, "，" in
+ * Chinese).
  */
 export interface Clock {
   readonly language: string;
   readonly hour24: boolean;
   readonly twoDigitHours: boolean;
   readonly now: number;
+  readonly separator: string;
 }
 
 const pluralRules = new Map<string, Intl.PluralRules>();
@@ -192,6 +195,19 @@ export function timeText(at: number, clock: Clock): string {
 }
 
 /**
+ * Drawn text with its 12-hour readings laid out as an event row's are (`isolateClockReadings` in
+ * the card's `utils/format.ts`): each reads as one unit, "9:00 AM" or "9:00 م", where beside
+ * right-to-left words it read "AM 9:00". For what is drawn only, as the card's own rule is; what
+ * is announced or compared stays as the functions here write it.
+ *
+ * @param text - A line as drawn, whole, since where a reading stands decides its layout
+ * @returns The line, unchanged where it holds no 12-hour reading
+ */
+export function laidOut(text: string): string {
+  return cardReadings(text);
+}
+
+/**
  * A due's local calendar date.
  *
  * @param due - A dated due
@@ -289,7 +305,7 @@ export function dueText(due: Due, state: DueState, clock: Clock, words: DueWords
   const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
   const days = daysFrom(day, now);
   if (state.overdue) {
-    return `${words.overdue}, ${weekdayDay(day, language, now)}`;
+    return `${words.overdue}${clock.separator}${weekdayDay(day, language, now)}`;
   }
   if (days === 0)
     return timePassedText(due, state, clock, words.timePassed) || time || relativeDay(language, 0);
@@ -303,7 +319,7 @@ export function dueText(due: Due, state: DueState, clock: Clock, words: DueWords
             day: 'numeric',
             ...(day.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }),
           }).format(calendarDay(day));
-  return time ? `${date}${days === 1 ? ',' : ''} ${time}` : date;
+  return time ? `${date}${days === 1 ? clock.separator : ' '}${time}` : date;
 }
 
 /**
@@ -337,7 +353,9 @@ export function shortDue(
   const days = daysFrom(day, now);
   if (days === 0) return dueText(due, state, clock, words);
   const time = due.kind === 'datetime' ? timeText(due.at, clock) : '';
-  if (days === 1) return time ? `${relativeDay(language, 1)}, ${time}` : relativeDay(language, 1);
+  if (days === 1) {
+    return time ? `${relativeDay(language, 1)}${clock.separator}${time}` : relativeDay(language, 1);
+  }
   // An earlier day that is not overdue is a checked row's, held in its slot: its date.
   if (days > 1 && days < 7) {
     const weekday = upperFirst(
@@ -377,7 +395,7 @@ export function dueLong(due: Due, clock: Clock): string {
           day: 'numeric',
           ...(day.getFullYear() !== new Date(clock.now).getFullYear() && { year: 'numeric' }),
         }).format(calendarDay(day));
-  return due.kind === 'datetime' ? `${date}, ${timeText(due.at, clock)}` : date;
+  return due.kind === 'datetime' ? `${date}${clock.separator}${timeText(due.at, clock)}` : date;
 }
 
 /**
@@ -389,7 +407,7 @@ export function dueLong(due: Due, clock: Clock): string {
  */
 export function completedText(at: number, clock: Clock): string {
   const day = new Date(at);
-  return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(calendarDay(day))}, ${timeText(at, clock)}`;
+  return `${format(clock.language, { weekday: 'short', month: 'short', day: 'numeric' }).format(calendarDay(day))}${clock.separator}${timeText(at, clock)}`;
 }
 
 /**
