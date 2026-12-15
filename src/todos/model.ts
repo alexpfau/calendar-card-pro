@@ -107,6 +107,12 @@ export interface ModelInput {
   readonly mixes?: boolean;
   /** Each calendar's color in Home Assistant's registry, resolved for CSS. */
   readonly registry?: ReadonlyMap<string, string>;
+  /**
+   * Each list's own color for the palette, where it differs from what the list draws: on a card
+   * with identities, read off the calendars as written, so putting one under an identity never
+   * gives another list another palette color (rule P, `config/identities.ts`).
+   */
+  readonly palette?: ReadonlyArray<string | undefined>;
 }
 
 /**
@@ -118,7 +124,8 @@ export interface ModelInput {
 export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
   const colors = listColors(
-    input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
+    input.palette ??
+      input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry)),
     input.calendarColors,
     input.mixes,
   );

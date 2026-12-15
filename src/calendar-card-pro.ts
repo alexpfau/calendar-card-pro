@@ -3366,8 +3366,42 @@ class CalendarCardPro extends LitElement {
         view,
       ),
       hidden,
+      this._identityLaneLists(visibility.lists),
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /**
+   * The lists drawn into an identity's lane, by lane, without those this viewer's conditions
+   * hide or that stay off calendar days: what keeps the lane while its calendars are hidden.
+   * None on a card without identities.
+   *
+   * @param gone - The lists this viewer's conditions hide
+   * @returns The lists, by lane key
+   */
+  private _identityLaneLists(
+    gone: ReadonlySet<string>,
+  ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
+    const projection = this.config._identities;
+    if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
+    // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
+    const offDays = new Set<string>();
+    const seen = new Set<string>();
+    for (const item of [this.config.todo_lists ?? []].flat()) {
+      const entry = typeof item === 'string' ? { entity: item } : item;
+      const id = entry?.entity;
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      seen.add(id);
+      if (entry.show_in_calendar === false) offDays.add(id);
+    }
+    const lanes = new Map<string, string[]>();
+    for (const [list, { owner, look }] of Object.entries(projection.lists)) {
+      if (look === undefined || gone.has(list) || offDays.has(list)) continue;
+      if (!this._todoSetup.lists.includes(list)) continue;
+      const key = Identities.identityKey(owner);
+      lanes.set(key, [...(lanes.get(key) ?? []), list]);
+    }
     return lanes;
   }
 
@@ -3622,7 +3656,9 @@ class CalendarCardPro extends LitElement {
    */
   private get _legendDiffersFromStart(): boolean {
     const hidden = this._activeHiddenCalendars;
-    const start = this._isBeingEdited ? [] : this._startHiddenCalendars();
+    const start = this._isBeingEdited
+      ? []
+      : [...this._startHiddenCalendars(), ...this._startHiddenLists()];
     const gone = this._goneIds;
     return (
       [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
@@ -3659,10 +3695,14 @@ class CalendarCardPro extends LitElement {
    * hidden list would come back.
    */
   private get _filterIds(): string[] {
-    return TodoConfig.filterableIds(
+    const ids = TodoConfig.filterableIds(
       Legend.legendCalendarIds(this.config.entities),
       this._todoSetup,
     );
+    if (this.config._identities === undefined) return ids;
+    // An identity left out of the filter leaves its lists out with its calendars.
+    const out = new Set(Identities.listsByFlag(this.config, 'left_out'));
+    return out.size === 0 ? ids : ids.filter((id) => !out.has(id));
   }
 
   /**
@@ -3680,7 +3720,20 @@ class CalendarCardPro extends LitElement {
 
   /** The lists this device hides with the filter, which the to-do choice keeps. */
   private _storedHiddenLists(): string[] {
-    return this._todoChoice(this._configFingerprint).hiddenLists ?? [];
+    return this._todoChoice(this._configFingerprint).hiddenLists ?? this._startHiddenLists();
+  }
+
+  /**
+   * The lists the filter starts with hidden, on a device that has chosen nothing for this
+   * configuration's lists: those under an identity that sets `hidden_by_default`. None on a card
+   * without identities, or without a legend.
+   *
+   * @returns Entity ids
+   */
+  private _startHiddenLists(): string[] {
+    if (!this._wantsLegend || this.config._identities === undefined) return [];
+    const lists = new Set(this._todoSetup.lists);
+    return Identities.listsByFlag(this.config, 'hidden_by_default').filter((id) => lists.has(id));
   }
 
   /**
@@ -12312,8 +12365,8 @@ class CalendarCardPro extends LitElement {
     const stored = this._wantsLegend
       ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? [])].filter((id) =>
-      calendars.has(id),
+    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? this._startHiddenLists())].filter(
+      (id) => calendars.has(id),
     );
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
@@ -15160,12 +15213,12 @@ class CalendarCardPro extends LitElement {
           ...(parts.length > 0 && { parts }),
         };
       });
-    // An identity whose calendars draw no chip here, or that has only lists, draws its chip among
-    // the lists, where its first list is.
+    // An identity whose calendars this viewer's conditions hide keeps its chip where they would
+    // be, while a list of it shows; one with only lists draws its chip among the lists, where its
+    // first list is.
     const placed = new Set(calendars.map((calendar) => calendar.id));
-    const listed = new Set(
-      Identities.listedUnits(this.config.entities).filter((key) => Identities.isIdentityUnit(key)),
-    );
+    const order = Identities.listedUnits(this.config.entities);
+    const listed = new Set(order.filter((key) => Identities.isIdentityUnit(key)));
     const own: Legend.LegendCalendar[] = [];
     for (const list of lists) {
       const id = owner(list.id);
@@ -15178,9 +15231,16 @@ class CalendarCardPro extends LitElement {
         const leftOut = units.has(key) ? !listed.has(key) : identity?.show_in_legend === false;
         if (identity && !leftOut) {
           placed.add(key);
-          own.push({ ...identityChip(identity, []), bare: true });
+          const chip = { ...identityChip(identity, []), bare: true };
+          if (listed.has(key)) {
+            calendars.push(chip);
+            calendars.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+          } else {
+            own.push(chip);
+          }
           continue;
         }
+        if (identity?.show_in_legend === false) continue;
       }
       if (calendars.some((calendar) => calendar.id === links.get(list.id))) {
         if (id === undefined) continue;
@@ -15273,10 +15333,7 @@ class CalendarCardPro extends LitElement {
         ),
       };
     }
-    const source = (this.config.entities as Types.EntityConfig[]).find(
-      (entry) => entry._ownerId === identity.id,
-    );
-    const from = source?.entity ?? parts[0]?.id ?? '';
+    const from = projection?.firstSource[identity.id] ?? '';
     const look: Types.EntityConfig = {
       entity: from,
       accent_color: Identities.lookColor(identity),
@@ -15463,9 +15520,13 @@ class CalendarCardPro extends LitElement {
       const lists = new Set(this._todoSetup.lists);
       const calendars = new Set([...next].filter((id) => !lists.has(id)));
       if (lists.size > 0) {
+        // Forgotten at the configured start, as the calendars are; an identity's lists that start
+        // hidden are stored as shown, an empty list, once shown.
         const hidden = [...next].filter((id) => lists.has(id));
         this._listsMatchStorage = this._storeTodoChoice({
-          hiddenLists: hidden.length > 0 ? hidden : undefined,
+          hiddenLists: sameCalendars(new Set(hidden), this._startHiddenLists())
+            ? undefined
+            : hidden,
         });
       }
       this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
@@ -16730,7 +16791,7 @@ class CalendarCardPro extends LitElement {
     // layout fitted to the width the dock leaves it (spec §6.2).
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
-    const start = this._startHiddenCalendars();
+    const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
     if (!sameCalendars(this._hiddenCalendars, start)) {
       this._hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);

@@ -1827,7 +1827,8 @@ export function applyIdentities(config: Types.Config): void {
   const lists = Identities.listLooks(ownership);
   config.entities = Identities.projectEntities(entities, ownership);
   config.todo_lists = Identities.projectListLanes(config.todo_lists, lists);
-  Object.assign(config, { _identities: { identities, entities, lists } });
+  const firstSource = Object.fromEntries(ownership.firstSource);
+  Object.assign(config, { _identities: { identities, entities, lists, firstSource } });
 }
 
 /**

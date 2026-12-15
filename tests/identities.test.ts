@@ -260,12 +260,25 @@ describe('reading a configuration', () => {
   });
 
   it('collects an identity’s template colors, with no calendar under it', () => {
-    const template = '{{ states("input_text.staff_color") }}';
+    const color = '{{ states("input_text.staff_color") }}';
+    const icon = '{{ states("input_text.staff_icon_color") }}';
     const config = read({
-      identities: [{ id: 'maya', kind: 'person', color: template, label_icon_color: template }],
+      identities: [{ id: 'maya', kind: 'person', color, label_icon_color: icon }],
       entities: [ANNA],
     });
-    expect([...TemplateValues.collect(config)]).toEqual([template]);
+    expect([...TemplateValues.collect(config)].sort()).toEqual([color, icon].sort());
+  });
+
+  it('keeps collecting an entry’s own template once it is under an identity', () => {
+    const own = '{{ states("input_text.anna_color") }}';
+    const config = read({
+      identities: [{ id: 'anna', kind: 'person', color: '#e91e63' }],
+      entities: [
+        { entity: ANNA, belongs_to: 'anna', accent_color: own },
+        { entity: ANNA, allowlist: 'x' },
+      ],
+    });
+    expect([...TemplateValues.collect(config)]).toEqual([own]);
   });
 });
 
@@ -652,5 +665,137 @@ describe('lanes and looks', () => {
       label_icon_color: 'white',
       label_image_size: '28px',
     });
+  });
+});
+
+describe('what an identity’s switches and look reach', () => {
+  const ANNA_CARD = (identity: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    identities: [{ id: 'anna', kind: 'person', name: 'Anna', color: '#e91e63', ...identity }],
+    entities: [{ entity: ANNA, belongs_to: 'anna' }, HOLIDAYS],
+    todo_lists: [{ entity: ANNA_LIST, belongs_to: 'anna' }, SHOPPING],
+    ...extra,
+  });
+  const hidden = (card: Card) => [
+    ...(card as unknown as { _activeHiddenCalendars: ReadonlySet<string> })._activeHiddenCalendars,
+  ];
+  const filterIds = (card: Card) => (card as unknown as { _filterIds: string[] })._filterIds;
+
+  it('starts an identity’s lists hidden with its calendars, and keeps a list shown once shown', async () => {
+    const config = ANNA_CARD({ hidden_by_default: true });
+    const card = await mount(config);
+    expect(hidden(card).sort()).toEqual(['identity:anna', ANNA_LIST]);
+
+    // Shown from the menu's split: the list alone.
+    (card as unknown as { _toggleCalendar(id: string): void })._toggleCalendar(ANNA_LIST);
+    await settle([card]);
+    expect(hidden(card)).toEqual(['identity:anna']);
+    card.remove();
+
+    const again = await mount(config);
+    expect(hidden(again)).toEqual(['identity:anna']);
+    // Reset hides both again.
+    (again as unknown as { _resetToConfiguration(): void })._resetToConfiguration();
+    await settle([again]);
+    expect(hidden(again).sort()).toEqual(['identity:anna', ANNA_LIST]);
+  });
+
+  it('leaves an identity’s lists out of the filter with its calendars', async () => {
+    const card = await mount(ANNA_CARD({ show_in_legend: false }));
+    expect(filterIds(card)).toEqual([HOLIDAYS, SHOPPING]);
+    expect(chipIds(card)).toEqual([HOLIDAYS, SHOPPING]);
+  });
+
+  it('keeps an identity’s lane while its list shows and its calendars are hidden', async () => {
+    const card = await mount(ANNA_CARD({}, { lanes: true, view: 'list' }));
+    const lanes = () => (card as unknown as CardInternals)._shownLanes.map((lane) => lane.key);
+    expect(lanes()).toContain('identity:anna');
+    (card as unknown as { _toggleCalendar(id: string): void })._toggleCalendar('identity:anna');
+    await settle([card]);
+    expect(lanes()).toContain('identity:anna');
+    (card as unknown as { _toggleCalendar(id: string): void })._toggleCalendar(ANNA_LIST);
+    await settle([card]);
+    expect(lanes()).not.toContain('identity:anna');
+  });
+
+  it('keeps an identity’s chip in its place when a condition hides its calendars', async () => {
+    const card = await mount({
+      identities: [{ id: 'anna', kind: 'person', name: 'Anna' }],
+      entities: [
+        {
+          entity: ANNA,
+          belongs_to: 'anna',
+          visibility: [{ condition: 'user', users: ['someone-else'] }],
+        },
+        HOLIDAYS,
+      ],
+      todo_lists: [{ entity: ANNA_LIST, belongs_to: 'anna' }],
+    });
+    expect(chipIds(card)).toEqual(['identity:anna', HOLIDAYS]);
+  });
+
+  it('draws color alone for label: none', async () => {
+    const card = await mount({
+      identities: [{ id: 'anna', kind: 'person', name: 'Anna', label: 'none' }],
+      entities: [{ entity: ANNA, belongs_to: 'anna' }],
+    });
+    expect(chip(card, 'identity:anna')!.querySelector('.legend-chip-face')).toBeNull();
+    expect(chip(card, 'identity:anna')!.textContent).not.toContain('none');
+  });
+
+  it('gives an unrelated list the palette color it had, whatever a calendar’s look becomes (rule P)', async () => {
+    const config = (identities: unknown[]) => ({
+      identities,
+      entities: [{ entity: ANNA, belongs_to: 'anna', accent_color: '#ffffff' }],
+      todo_lists: [{ entity: ANNA_LIST, link_calendar: ANNA, belongs_to: 'other' }, SHOPPING],
+    });
+    const colorOf = (card: Card, id: string) =>
+      (card as unknown as CardInternals)._todos
+        ?.chrome?.((card as unknown as CardInternals)._todoHost)
+        .lists.find((list) => list.id === id)?.color;
+    const plain = await mount(config([]));
+    const before = colorOf(plain, SHOPPING);
+    plain.remove();
+    const card = await mount(
+      config([
+        { id: 'anna', kind: 'person', name: 'Anna', color: '#926bc7' },
+        { id: 'other', kind: 'shared', name: 'Other' },
+      ]),
+    );
+    expect(colorOf(card, SHOPPING)).toBe(before);
+  });
+});
+
+describe('a linked list’s home-assistant look', () => {
+  it('reads the first source of the identity its calendar’s first entry draws', async () => {
+    const { resolveLinks, listLabel } = await import('../src/todos/config');
+    const { linkedColor } = await import('../src/todos/colors');
+    const config = read({
+      identities: [
+        { id: 'anna', kind: 'person', color: 'home-assistant', label: 'home-assistant' },
+      ],
+      entities: [
+        { entity: ANNA, belongs_to: 'anna' },
+        { entity: ANNA_WORK, belongs_to: 'anna', allowlist: 'x' },
+        ANNA_WORK,
+      ],
+      todo_lists: [{ entity: ANNA_LIST, link_calendar: ANNA_WORK }],
+    });
+    // The list stays loose, as a loose entry of its calendar remains (rule T).
+    expect(config._identities!.lists[ANNA_LIST]).toBeUndefined();
+    const [list] = resolveLinks(
+      [{ entity: ANNA_LIST, show_in_calendar: true, link_calendar: ANNA_WORK }],
+      config.entities,
+    );
+    expect(list.linked?.lookFrom).toBe(ANNA);
+    expect(
+      linkedColor(
+        list.linked,
+        new Map([
+          [ANNA, 'purple'],
+          [ANNA_WORK, 'teal'],
+        ]),
+      ),
+    ).toBe('purple');
+    expect(listLabel(list)?.from).toBe(ANNA);
   });
 });

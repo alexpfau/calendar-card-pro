@@ -1498,6 +1498,11 @@ export interface IdentityProjection {
   readonly entities: ReadonlyArray<EntityConfig>;
   /** Each list under an identity, by entity id. */
   readonly lists: Readonly<Record<string, IdentityListLook>>;
+  /**
+   * Each identity's first source, by id: the calendar or list whose Home Assistant color and icon
+   * `home-assistant` reads on it, calendars before lists. Absent for one with no source.
+   */
+  readonly firstSource: Readonly<Record<string, string>>;
 }
 
 /** One `todo_lists` entry as written: the object form beside the bare entity id. */
@@ -1534,6 +1539,11 @@ export interface LinkedCalendar {
   readonly accent_color?: string;
   /** The opener's registry-color fallback while its accent template is unset. */
   readonly fallbackAccent?: 'home-assistant';
+  /**
+   * The entity whose Home Assistant color and icon `home-assistant` reads here, where it is not
+   * `entity`: the first source of the identity whose look the calendar's first entry draws.
+   */
+  readonly lookFrom?: string;
   /**
    * The scale its events' text is drawn at (`text_scale`), where it is a number above 0 other than
    * 1; absent otherwise. The list's to-dos on calendar days are drawn at it (backlog item 680).

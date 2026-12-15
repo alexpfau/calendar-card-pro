@@ -255,14 +255,20 @@ export function laneUniverse(
  *
  * @param universe - The layout's lanes ({@link laneUniverse})
  * @param hiddenCalendars - The calendars the calendar filter hides now
+ * @param drawnIn - The lists drawn into a lane its calendars hold, by lane: an identity's lane
+ *   stays while one of them is not hidden, so its to-dos keep their place when only its
+ *   calendars are hidden
  * @returns The lanes drawn, in order
  */
 export function shownLanes(
   universe: ReadonlyArray<Lane>,
   hiddenCalendars: ReadonlySet<string>,
+  drawnIn?: ReadonlyMap<string, ReadonlyArray<string>>,
 ): Lane[] {
   if (hiddenCalendars.size === 0) return [...universe];
   return universe.filter((lane) =>
-    [...entryUnits(lane.entries), ...(lane.lists ?? [])].some((id) => !hiddenCalendars.has(id)),
+    [...entryUnits(lane.entries), ...(lane.lists ?? []), ...(drawnIn?.get(lane.key) ?? [])].some(
+      (id) => !hiddenCalendars.has(id),
+    ),
   );
 }

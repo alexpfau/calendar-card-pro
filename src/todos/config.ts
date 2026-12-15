@@ -243,6 +243,9 @@ export function resolveLinks(
       ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
         text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
+      // Under an identity's look, `home-assistant` reads its first source (`config/identities.ts`).
+      ...(text(entry?._lookFrom) !== undefined &&
+        entry!._lookFrom !== id && { lookFrom: entry!._lookFrom }),
     };
     return { ...list, lane: list.lane ?? id, linked };
   });
@@ -252,7 +255,8 @@ export function resolveLinks(
  * Each list with the look of the identity it is under, where that has one (`Config._identities`,
  * which the card reads): its color and mark over the list's own and its link's. The link stays,
  * and with it what the list takes from it beyond its look (rule L). Lists under no identity, or
- * one without a look, are as they were, and so is the array where no list changes.
+ * one without a look, draw as they would without one, a look handed over from another card's
+ * reading included: the full-size card reads its own entries.
  *
  * @param lists - The lists, their links resolved
  * @param looks - The lists under an identity, by entity id
@@ -262,10 +266,13 @@ export function withIdentityLooks(
   lists: Types.ResolvedTodoList[],
   looks: Types.IdentityProjection['lists'] | undefined,
 ): Types.ResolvedTodoList[] {
-  if (looks === undefined) return lists;
   return lists.map((list) => {
-    const look = looks[list.entity]?.look;
-    return look === undefined ? list : { ...list, look };
+    const look = looks?.[list.entity]?.look;
+    if (look !== undefined) return { ...list, look };
+    if (list.look === undefined) return list;
+    // A list handed over with a look this card does not give it, as the full-size card's own
+    // entries may decide: drawn as the card reads it.
+    return { ...list, look: undefined };
   });
 }
 
@@ -376,7 +383,7 @@ export function listLabel(config: Types.ResolvedTodoList):
       label_type: linked.label_type,
       label_icon_color: config.label_icon_color ?? linked.label_icon_color,
     },
-    from: linked.entity,
+    from: linked.lookFrom ?? linked.entity,
   };
 }
 

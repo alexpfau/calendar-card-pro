@@ -116,7 +116,10 @@ export function normalizeIdentities(
     if (!IDENTITY_ID.test(id) || identities.some((each) => each.id === id)) continue;
     const person = text(item.person);
     const linked = person !== undefined && PERSON_ID.test(person) ? person : undefined;
-    const label = labelOf(item.label);
+    // `label: none` is a look of color alone, as `label_type: none` says it.
+    const none = item.label === 'none';
+    const label = none ? undefined : labelOf(item.label);
+    const labelType = none ? 'none' : item.label_type;
     identities.push({
       id,
       kind: item.kind === 'person' ? 'person' : 'shared',
@@ -124,9 +127,7 @@ export function normalizeIdentities(
       ...(linked !== undefined && { person: linked }),
       ...(text(item.color) !== undefined && { color: text(item.color) }),
       ...(label !== undefined && { label }),
-      ...(LABEL_TYPES.includes(item.label_type) && {
-        label_type: item.label_type as LabelType,
-      }),
+      ...(LABEL_TYPES.includes(labelType) && { label_type: labelType as LabelType }),
       ...(text(item.label_icon_color) !== undefined && {
         label_icon_color: text(item.label_icon_color),
       }),
@@ -630,6 +631,31 @@ export function hiddenEntityIds(
  */
 export function entryUnits(entries: ReadonlyArray<unknown>): string[] {
   return [...new Set(entries.map((entry) => filterUnit(entry)).filter((key) => key !== ''))];
+}
+
+/**
+ * The lists under identities whose chip switch says so: those its `hidden_by_default` starts
+ * hidden, or those its `show_in_legend: false` leaves out of the filter, as it does its calendars.
+ *
+ * @param config - The card's configuration
+ * @param flag - The switch
+ * @returns The lists, by entity id
+ */
+export function listsByFlag(
+  config: Pick<Types.Config, '_identities'>,
+  flag: 'hidden_by_default' | 'left_out',
+): string[] {
+  const projection = config._identities;
+  if (projection === undefined) return [];
+  const byId = new Map(projection.identities.map((identity) => [identity.id, identity]));
+  return Object.entries(projection.lists)
+    .filter(([, { owner }]) => {
+      const identity = byId.get(owner);
+      return flag === 'left_out'
+        ? identity?.show_in_legend === false
+        : identity?.show_in_legend !== false && identity?.hidden_by_default === true;
+    })
+    .map(([list]) => list);
 }
 
 //-----------------------------------------------------------------------------
