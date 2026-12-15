@@ -28,6 +28,14 @@ export interface ChassisSchemas {
   entryCalendar: ReadonlyArray<HaFormSchema>;
   /** Add To-do List's picker; what it chooses joins the card only once Add is pressed */
   addTodoList: ReadonlyArray<HaFormSchema>;
+  /** A person's or a shared space's name, in Add and on its page */
+  peopleName: ReadonlyArray<HaFormSchema>;
+  /** A person's Home Assistant person, in Add and on its page */
+  peoplePerson: ReadonlyArray<HaFormSchema>;
+  /** A person's or a shared space's icon, in Add and on its page */
+  peopleIcon: ReadonlyArray<HaFormSchema>;
+  /** A person's or a shared space's two calendar filter switches, on its page */
+  peopleFilter: ReadonlyArray<HaFormSchema>;
 }
 
 /** The label path of Add Calendar's picker: `calendars.pick`. */
@@ -39,12 +47,32 @@ export const ENTRY_CALENDAR_PATH: ReadonlyArray<string> = ['entry'];
 /** The label path of Add To-do List's picker: `todo_lists.pick`. */
 export const ADD_TODO_LIST_PATH: ReadonlyArray<string> = ['todo_lists'];
 
+/** The label path of a person's or a shared space's fields: `people.name` and the rest. */
+export const PEOPLE_PATH: ReadonlyArray<string> = ['people'];
+
 /**
  * Add Calendar's picker. The element adds the calendars already on the card as
  * `exclude_entities` as it draws it, so a calendar is added a second time only by Duplicate.
  */
 const ADD_CALENDAR_SCHEMA: ReadonlyArray<HaFormSchema> = [
-  { name: 'pick', selector: { entity: { filter: { domain: 'calendar' } } } },
+  { name: 'pick', selector: { entity: { filter: { domain: ['calendar', 'todo'] } } } },
+];
+
+/** A person's or a shared space's name (backlog item 821). */
+const PEOPLE_NAME_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'name', selector: { text: {} } }];
+
+/** A person's Home Assistant person, whose name and picture they take. */
+const PEOPLE_PERSON_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'person', selector: { entity: { filter: { domain: 'person' } } } },
+];
+
+/** A person's or a shared space's icon, its mark where it has no picture. */
+const PEOPLE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selector: { icon: {} } }];
+
+/** Whether a person or a shared space has a chip in the calendar filter, and starts hidden. */
+const PEOPLE_FILTER_SCHEMA: ReadonlyArray<HaFormSchema> = [
+  { name: 'show_in_legend', selector: { boolean: {} } },
+  { name: 'hidden_by_default', selector: { boolean: {} } },
 ];
 
 /**
@@ -78,6 +106,10 @@ export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>)
     addCalendar: ADD_CALENDAR_SCHEMA,
     entryCalendar: ENTRY_CALENDAR_SCHEMA,
     addTodoList: ADD_TODO_LIST_SCHEMA,
+    peopleName: PEOPLE_NAME_SCHEMA,
+    peoplePerson: PEOPLE_PERSON_SCHEMA,
+    peopleIcon: PEOPLE_ICON_SCHEMA,
+    peopleFilter: PEOPLE_FILTER_SCHEMA,
   };
 }
 
@@ -89,16 +121,28 @@ export function chassisSchemas(language = 'en', config?: Readonly<Types.Config>)
  * @returns Sub-forms the chassis renders above the panels, in render order
  */
 export function chassisSubforms(language = 'en', config?: Readonly<Types.Config>): SubformDef[] {
-  const { displayView, filter, addCalendar, entryCalendar, addTodoList } = chassisSchemas(
-    language,
-    config,
-  );
+  const {
+    displayView,
+    filter,
+    addCalendar,
+    entryCalendar,
+    addTodoList,
+    peopleName,
+    peoplePerson,
+    peopleIcon,
+    peopleFilter,
+  } = chassisSchemas(language, config);
   return [
     ...[displayView, filter].map((schema) => ({ path: [], schema })),
     { path: [...ADD_CALENDAR_PATH], schema: addCalendar },
     { path: [...ENTRY_CALENDAR_PATH], schema: entryCalendar },
     // Drawn on every card, beside Add Calendar until the card has a list (spec §18.1).
     { path: [...ADD_TODO_LIST_PATH], schema: addTodoList },
+    // Add's person and shared space, and an identity's page (backlog item 821).
+    ...[peopleName, peoplePerson, peopleIcon, peopleFilter].map((schema) => ({
+      path: [...PEOPLE_PATH],
+      schema,
+    })),
     // A to-do list's page, which only a card with a list has (spec §18.2).
     ...(config !== undefined && todosApply(config)
       ? [{ path: [...TODO_LIST_PATH], schema: buildTodoListSchema(language) }]
@@ -150,6 +194,8 @@ export const REFERENCED_STRINGS: ReadonlyArray<string> = [
   'button',
   // The to-do lists on the overview, and the hints a card with lists shows.
   'todo_lists',
+  // People and shared spaces: their block, Add, their pages and the lines naming them.
+  'people',
   'hint',
 ];
 

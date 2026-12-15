@@ -30,6 +30,11 @@ export type Route =
   | { readonly kind: 'entry'; readonly key: number; readonly scope?: EditorWorkspace }
   /** A to-do list's page, by its first entry's key (spec §18.2). */
   | { readonly kind: 'todo_list'; readonly key: number }
+  /**
+   * A person's or a shared space's page (backlog item 821), by its `id`, which the editor writes
+   * once and keeps through renames: a page an outside change takes the identity from closes.
+   */
+  | { readonly kind: 'identity'; readonly id: string }
   | { readonly kind: 'audit'; readonly group?: string }
   | { readonly kind: 'notices' };
 
@@ -81,6 +86,8 @@ export function routeKey(route: Route): string {
       return route.scope === undefined ? `entry:${route.key}` : `entry:${route.key}@${route.scope}`;
     case 'todo_list':
       return `todo_list:${route.key}`;
+    case 'identity':
+      return `identity:${route.id}`;
     case 'audit':
       return route.group === undefined ? 'audit' : `audit:${route.group}`;
     default:
@@ -138,6 +145,8 @@ export function parentOf(
       return { route: OVERVIEW.route, focusKey: `row:${route.key}` };
     case 'todo_list':
       return { route: OVERVIEW.route, focusKey: `todo-row:${route.key}` };
+    case 'identity':
+      return { route: OVERVIEW.route, focusKey: `identity-row:${route.id}` };
     case 'audit':
       return { route: OVERVIEW.route, focusKey: 'more:audit' };
     case 'notices':
