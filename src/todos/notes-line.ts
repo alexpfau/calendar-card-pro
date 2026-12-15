@@ -9,7 +9,8 @@
  * newer version (`/2`), or one that does not match, stays notes. Keys this card does not know are
  * kept, in their order, and written back untouched.
  *
- * Written: at the end of the notes, after the person's own, on the card's next write of it. A line
+ * Written: at the end of the notes, after the person's own, which stay byte for byte, on the card's
+ * next write of it; a line nothing on changed goes back as it was written. A line
  * left with nothing to say is dropped, unless an earlier line of the same shape would then be read
  * in its place, when an empty `CCP-META/1:` stays to hold that one down as notes.
  *
@@ -62,6 +63,9 @@ export interface ParsedNotes {
   readonly newer: boolean;
 }
 
+/** Each line read from notes, as written there: written back so while nothing on it changes. */
+const WRITTEN = new WeakMap<NotesLine, string>();
+
 /** No line at all. */
 export const NO_LINE: NotesLine = Object.freeze({ pairs: Object.freeze([]) as NotesLine['pairs'] });
 
@@ -82,13 +86,8 @@ function pairsOf(rest: string): NotesLine['pairs'] | null {
     if (pairs.some(([seen]) => seen === key)) return null;
     const value = raw.trim();
     if (value !== '' && !value.split(',').every((part) => VALUE.test(part.trim()))) return null;
-    pairs.push([
-      key,
-      value
-        .split(',')
-        .map((part) => part.trim())
-        .join(','),
-    ]);
+    // As written: a value is only read through `assigneesOf` and `priorityOf`, which trim its parts.
+    pairs.push([key, value]);
   }
   return pairs;
 }
@@ -103,7 +102,10 @@ function lineOf(text: string): NotesLine | null {
   const match = VERSION_1.exec(text);
   if (!match) return null;
   const pairs = pairsOf(match[1]);
-  return pairs ? { pairs } : null;
+  if (!pairs) return null;
+  const line = { pairs };
+  WRITTEN.set(line, text.replace(/[ \t\r]+$/, ''));
+  return line;
 }
 
 /**
@@ -144,6 +146,8 @@ export function parseNotes(description: string | null | undefined): ParsedNotes 
  * @returns Its text
  */
 export function lineText(line: NotesLine): string {
+  const written = WRITTEN.get(line);
+  if (written !== undefined) return written;
   return line.pairs.length
     ? `CCP-META/1: ${line.pairs.map(([key, value]) => `${key}=${value}`).join('; ')}`
     : 'CCP-META/1:';
@@ -172,9 +176,8 @@ export function composeNotes(body: string | null, line: NotesLine | null): strin
   const says = !!line && line.pairs.length > 0;
   if (!says && !holdsLine(text)) return text || null;
   const shown = lineText(line && says ? line : NO_LINE);
-  const own = text.replace(/[\r\n]+$/, '');
-  if (own === '') return shown;
-  return `${own}${text.includes('\r\n') ? '\r\n' : '\n'}${shown}`;
+  if (text === '') return shown;
+  return `${text}${text.includes('\r\n') ? '\r\n' : '\n'}${shown}`;
 }
 
 /**
@@ -212,7 +215,7 @@ function withPair(line: NotesLine | null, key: string, value: string | undefined
  */
 export function assigneesOf(line: NotesLine | null): string[] {
   const value = valueOf(line, ASSIGNEE);
-  return value ? [...new Set(value.split(','))] : [];
+  return value ? [...new Set(value.split(',').map((part) => part.trim()))] : [];
 }
 
 /**
@@ -234,7 +237,8 @@ export function withAssignees(line: NotesLine | null, tokens: readonly string[])
  * @returns The priority, or undefined
  */
 export function priorityOf(line: NotesLine | null): Priority | undefined {
-  const at = PRIORITY_WORDS.indexOf(valueOf(line, PRIORITY) as (typeof PRIORITY_WORDS)[number]);
+  const value = valueOf(line, PRIORITY)?.trim();
+  const at = PRIORITY_WORDS.indexOf(value as (typeof PRIORITY_WORDS)[number]);
   return at < 0 ? undefined : ((at + 1) as Priority);
 }
 
@@ -274,4 +278,29 @@ export function sameAssignees(a: readonly string[], b: readonly string[]): boole
   const left = new Set(a);
   const right = new Set(b);
   return left.size === right.size && [...left].every((token) => right.has(token));
+}
+
+/**
+ * Whether two notes hold the same notes and the same line, spaces aside: what a snapshot must show
+ * of notes sent, so an integration that dropped the line, or cut it short, never reads as done.
+ *
+ * @param a - Notes as stored
+ * @param b - Other notes as stored
+ * @returns Whether they do
+ */
+export function sameNotes(a: string | null, b: string | null): boolean {
+  const left = parseNotes(a);
+  const right = parseNotes(b);
+  const pairs = (line: NotesLine | null) =>
+    (line?.pairs ?? [])
+      .map(
+        ([key, value]) =>
+          `${key}=${value
+            .split(',')
+            .map((part) => part.trim())
+            .join(',')}`,
+      )
+      .sort()
+      .join(';');
+  return sameBody(left.body, right.body) && pairs(left.line) === pairs(right.line);
 }

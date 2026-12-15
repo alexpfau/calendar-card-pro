@@ -16,6 +16,7 @@ import {
   priorityOf,
   sameAssignees,
   sameBody,
+  sameNotes,
   withAssignees,
   withPriority,
 } from './notes-line';
@@ -193,6 +194,8 @@ export function editWrite(
     bits |= due.bits;
   }
   const notes = change.notes;
+  /** The notes its last gate built, which a snapshot must show whole, the line's other parts too. */
+  let sent: { readonly description: string | null } | undefined;
   if (notes) bits |= FEATURE.notes;
   else if (change.description !== undefined) {
     data.description = change.description;
@@ -210,7 +213,9 @@ export function editWrite(
       compose: (items: readonly TodoItem[]) => {
         const item = items.find((each) => each.uid === uid);
         if (!item) return 'missing';
-        return composeChange(item.description, notes, limit);
+        const built = composeChange(item.description, notes, limit);
+        if (typeof built !== 'string') sent = built;
+        return built;
       },
     }),
     confirms: (items) => {
@@ -220,7 +225,9 @@ export function editWrite(
         (change.summary === undefined || item.summary === change.summary) &&
         (change.due === undefined || sameDue(item.due, change.due)) &&
         (notes
-          ? showsChange(item.description, notes)
+          ? sent
+            ? sameNotes(item.description, sent.description)
+            : showsChange(item.description, notes)
           : change.description === undefined || item.description === (change.description || null))
       );
     },

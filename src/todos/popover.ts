@@ -26,6 +26,7 @@ import {
   moveText,
   repeats,
 } from './move';
+import { parseNotes } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import type { Session } from './session';
 import type { TodoItem } from './store';
@@ -631,6 +632,11 @@ export function itemSession(
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
   } = { ...seed, ...(moveTo !== undefined && { list: moveTo }) };
+  /**
+   * The notes as shown when typing in them began, on a card that reads the notes line: what a save
+   * checks they still are before it sends the new ones (backlog item 817).
+   */
+  let draftedFrom: string | null | undefined;
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -905,7 +911,7 @@ export function itemSession(
       ...editWrite(
         listId,
         row.item.uid,
-        editedNotes(change, notesOf(row), !!row.meta),
+        editedNotes(change, draftedFrom !== undefined ? draftedFrom : notesOf(row), !!row.meta),
         list.mask,
         session.gate(listId, 'allow_edit'),
         notesLimit(session.host.hass(), listId),
@@ -1055,7 +1061,7 @@ export function itemSession(
       if (target || chosenGone) {
         const notes = draft.description !== undefined ? draft.description : notesOf(row);
         // Assignees and priority are kept in the notes, and lost with them (backlog item 817).
-        const line = !!row.meta && (row.meta.assignees.length > 0 || !!row.meta.priority);
+        const line = !!row.meta && parseNotes(row.item.description).line !== null;
         if (target && (notes || line) && !target.keeps.notes) {
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
         }
@@ -1318,6 +1324,7 @@ export function itemSession(
                   placeholder=${session.strings().notes}
                   aria-label=${session.strings().notes}
                   @input=${(ev: Event) => {
+                    if (draft.description === undefined) draftedFrom = shown.description;
                     draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
                     grow(ev.target as HTMLTextAreaElement);
                     update();

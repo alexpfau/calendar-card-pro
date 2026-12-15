@@ -138,6 +138,16 @@ describe('writing the line', () => {
     }
   });
 
+  it('writes the notes back byte for byte, and a line nothing on changed as it was written', () => {
+    const notes = 'Body\r\n\r\n  CCP-META/1:  custom = one , two;priority=high';
+    const read = parseNotes(notes);
+    expect(read.body).toBe('Body\r\n');
+    expect(composeNotes(read.body, read.line)).toBe(notes);
+    expect(composeNotes(read.body, withPriority(read.line, 1))).toBe(
+      'Body\r\n\r\nCCP-META/1: custom=one , two; priority=low',
+    );
+  });
+
   it('writes the line at the end, in the notes’ own line breaks', () => {
     const read = parseNotes(`Kitchen sink\r\n${LINE}\r\nAdded on the phone`);
     expect(composeNotes(read.body, read.line)).toBe(
@@ -498,6 +508,27 @@ describe('a write of the line', () => {
     expect(op.outcome).toBe('acknowledged');
     await vi.advanceTimersByTimeAsync(15_000);
     expect(op.outcome).toBe('unconfirmed');
+  });
+
+  it('is not confirmed by a snapshot that dropped a part of the line it kept', async () => {
+    const at = await setup(items);
+    const op = at.ops.start(assignWrite(HOUSEHOLD, 'h1', ['person.anna', 'person.ben'], [], 127));
+    await settle();
+    expect(serviceData(at)).toEqual([
+      { item: 'h1', description: 'Blue bin\nCCP-META/1: priority=high' },
+    ]);
+    at.fake.calls[0].resolve();
+    // The assignees are gone, as asked; so is the priority, which was not.
+    at.fake.push(HOUSEHOLD, [pushed('h1', 'Take out recycling', { description: 'Blue bin' })]);
+    await settle();
+    expect(op.outcome).toBe('acknowledged');
+    at.fake.push(HOUSEHOLD, [
+      pushed('h1', 'Take out recycling', {
+        description: 'Blue bin\nCCP-META/1: priority=high',
+      }),
+    ]);
+    await settle();
+    expect(op.outcome).toBe('confirmed');
   });
 
   it('edits new notes in, the line kept, and sends notes as written where the card reads no line', async () => {

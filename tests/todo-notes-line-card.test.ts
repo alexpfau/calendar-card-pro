@@ -133,6 +133,19 @@ describe('a card that reads the line', () => {
     expect(updates(at)).toEqual([{ item: 'p1', description: `Bathroom\n${LINE}` }]);
   });
 
+  it('stops, sending nothing, where the notes changed elsewhere after typing in them began', async () => {
+    const { at, root, press, type, draw } = await details('p1', { config: READS, chores: ITEMS });
+    await type('textarea.notes', 'Bathroom');
+    at.fake.push(CHORES, [
+      ...CHORE_ITEMS,
+      { ...PLUMBER, description: `Kitchen sink and the tap\n${LINE}` },
+    ]);
+    await draw();
+    await press('Save');
+    expect(updates(at)).toEqual([]);
+    expect(text(root.querySelector('[role="alert"], .error'))).toContain('Not saved');
+  });
+
   it('moves a to-do with its line, its drafted notes included', async () => {
     const { at, pick, press, type } = await details('p1', { config: READS, chores: ITEMS });
     await type('textarea.notes', 'Bathroom');
