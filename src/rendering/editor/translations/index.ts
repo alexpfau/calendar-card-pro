@@ -32,7 +32,9 @@
 
 import deEditor from './de.json';
 import enGBEditor from './en-GB.json';
+import esEditor from './es.json';
 import etEditor from './et.json';
+import euEditor from './eu.json';
 import itEditor from './it.json';
 import jaEditor from './ja.json';
 import koEditor from './ko.json';
@@ -59,7 +61,9 @@ export const EDITOR_LANGUAGE_STRINGS: Readonly<Record<string, Readonly<Record<st
   pl: plEditor,
   lt: ltEditor,
   lv: lvEditor,
+  es: esEditor,
   et: etEditor,
+  eu: euEditor,
   de: deEditor,
   sv: svEditor,
   nb: nbEditor,

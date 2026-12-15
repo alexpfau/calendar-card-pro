@@ -172,6 +172,11 @@ describe('relative time localization', () => {
     expect(result.toLowerCase()).toContain('day');
   });
 
+  it('uses the Basque Day.js wording for past and future dates', () => {
+    expect(getRelativeTimeString(future, 'eu', reference)).toBe('2 egun barru');
+    expect(getRelativeTimeString(reference, 'eu', future)).toBe('duela 2 egun');
+  });
+
   it('produces a localized string, not English, for every non-English language', () => {
     const english = getRelativeTimeString(future, 'en', reference);
 

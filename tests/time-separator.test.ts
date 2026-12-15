@@ -88,6 +88,7 @@ describe('the separator between two parts of an event time', () => {
       'en-gb': comma,
       es: comma,
       et: comma,
+      eu: comma,
       fi: comma,
       fr: comma,
       he: comma,
