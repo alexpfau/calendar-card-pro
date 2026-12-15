@@ -4198,6 +4198,7 @@ describe('the records of each layout', () => {
 });
 
 describe('what the to-do stylesheet keeps', () => {
+  const titleClamp = '.todo-cell .todo-title:where(:not(.todo-title-split))';
   /**
    * The to-do stylesheet's rules, each with the at-rules it sits in and its declarations as
    * written: happy-dom computes no container query and no line clamp, so these are read by value.
@@ -4683,22 +4684,26 @@ describe('what the to-do stylesheet keeps', () => {
   });
 
   it('cuts a to-do’s title at the card’s title_max_lines, with room for marks above and below', async () => {
-    expect(rules().filter((rule) => rule.selector === '.todo-cell .todo-title')).toEqual([
-      {
-        at: '',
-        selector: '.todo-cell .todo-title',
-        declarations: [
+    const all = rules();
+    const spacing = ['padding-block: 0.375em 0.2em', 'margin-block: -0.375em -0.2em'];
+    for (const selector of [titleClamp, '.todo-cell .todo-title-text']) {
+      expect(
+        all.filter((rule) => rule.selector === selector).map((rule) => rule.declarations),
+      ).toEqual([
+        [
           'display: -webkit-box',
           '-webkit-box-orient: vertical',
           '-webkit-line-clamp: var(--calendar-card-title-max-lines, none)',
           'overflow: hidden',
-          'padding-block: 0.375em 0.2em',
-          'margin-block: -0.375em -0.2em',
-          'white-space: normal',
-          'overflow-wrap: anywhere',
         ],
-      },
-    ]);
+        ...(selector === titleClamp ? [] : [spacing]),
+      ]);
+    }
+    expect(
+      all
+        .filter((rule) => rule.selector === '.todo-cell .todo-title')
+        .map((rule) => rule.declarations),
+    ).toEqual([spacing, ['white-space: normal', 'overflow-wrap: anywhere']]);
     // The property it reads is the one the card writes from title_max_lines, above its to-dos.
     lists[CHORES] = BUSY;
     const card = await mount({ view: 'list', days_to_show: 3, title_max_lines: 2 });
@@ -4849,10 +4854,9 @@ describe('what the to-do stylesheet keeps', () => {
         'justify-content: flex-end',
       ]);
       // A wrapped title hangs under its first line's text after a glyph label, as an event's.
-      expect(of(`${cell} .todo-title:has(> .todo-label > .label-icon)`)).toEqual([
-        'text-indent: calc(-1 * (1em + 4px))',
-        'padding-inline-start: calc(1em + 4px)',
-      ]);
+      expect(
+        of(`${cell} .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon)`),
+      ).toEqual(['text-indent: calc(-1 * (1em + 4px))', 'padding-inline-start: calc(1em + 4px)']);
     }
     // Overdue, the overdue mark at the clock's size where the clock is, and the time line in the
     // overdue ink (backlog item 553).

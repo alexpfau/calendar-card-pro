@@ -1229,6 +1229,7 @@ function renderWeek(
       date,
       capacity: lines,
       layout: week.layout,
+      showLabels: config.show_labels !== false,
       scaled: TextScale.scalerFor(config),
       linesAt,
       weekNumber,
@@ -2134,6 +2135,7 @@ export function renderMonthDayRows(
       leaves
         ? leaves.rows('day-rows', todos, {
             events,
+            showLabels: rows.show_labels !== false,
             scaled: TextScale.scalerFor(rows),
             event: eventRow,
             gap,

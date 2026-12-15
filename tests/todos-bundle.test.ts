@@ -55,6 +55,8 @@ const kit = (): TodoKit => ({
     edge: UI.SWIPE_EDGE_GUARD,
   },
   languageMark: () => '',
+  dashboardDirection: () => undefined,
+  titleDirection: () => undefined,
   translations: () => ({}) as never,
   todoLanguage: () => undefined,
   keyFingerprint: () => '',
@@ -142,6 +144,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   51: ['ff6e19f343efa533'],
   // A list may hide while empty, and the card asks which lists do for its lanes (#1365).
   52: ['fc16e2221178df9e'],
+  // Calendar-day leaves read the layout's label switch and the dashboard's direction.
+  53: ['2b52a512670ccffc'],
+  54: ['6e67547dcb64b3e1'],
 };
 
 describe('the kit version', () => {

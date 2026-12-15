@@ -2088,6 +2088,7 @@ export function renderGridGroupedEvents(
   // row only ever adds to the next, so this ends within one round per day.
   const todoInput = (layout: BandLayout): TodoGridInput => ({
     days: gridDays.map((day) => day.todos),
+    showLabels: config.show_labels !== false,
     banners: layout.banners.map(({ placement, row }) => ({
       column: placement.columnIndex,
       span: placement.span,

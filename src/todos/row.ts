@@ -33,6 +33,8 @@ export interface RowOptions {
    * (`Session.label`); absent where one list's rows sit under its own header.
    */
   readonly label?: unknown;
+  /** Whether the label and title sit beside a calendar day's axis. */
+  readonly calendarRow?: boolean;
   /**
    * Whether the label leads the line under the title, beside the list's name that line starts with,
    * rather than the title (backlog item 559): in the To-dos view's and the sidebar's lists of
@@ -146,8 +148,20 @@ export function rowTemplate(
     : nothing;
   // The notes join the line's one binding rather than taking one of their own, so a row without
   // them keeps the markup it always had.
-  const body = html`<span class="todo-title" dir="auto"
-      >${label === nothing || inMeta ? item.summary : html`${label}${item.summary}`}</span
+  // Keep the label at the row's start even when the title reads the other way.
+  const labeled = label !== nothing && !inMeta;
+  const isolateTitle =
+    labeled &&
+    options.calendarRow &&
+    (session.kit.dashboardDirection(session.host.hass()) === 'rtl' ||
+      session.kit.titleDirection(item.summary) === 'rtl');
+  const title = isolateTitle
+    ? html`<span class="todo-title-text" dir="auto">${item.summary}</span>`
+    : item.summary;
+  const body = html`<span
+      class=${isolateTitle ? 'todo-title todo-title-split' : 'todo-title'}
+      dir=${isolateTitle ? nothing : 'auto'}
+      >${labeled ? html`${label}${title}` : title}</span
     >
     ${notes ? html`<span class=${options.noteLines ? 'todo-notes todo-note-lines' : 'todo-notes'} id=${notesId!} dir="auto">${options.noteLines ? noteLines(session, notes, options.noteLines) : notes}</span>${line}` : line}
     ${status ? html`<span class=${statusQuiet ? 'todo-line-status todo-line-quiet' : 'todo-line-status'} id=${statusId!}>${status}</span>` : nothing}`;

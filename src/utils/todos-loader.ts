@@ -25,7 +25,8 @@ import * as Logger from './logger';
 import { monthHeading } from './paging';
 import { foldText } from './search';
 import { arriveFrom, switchSide } from './switch-motion';
-import { languageMark } from './text-direction';
+import { dashboardDirection, languageMark } from './text-direction';
+import { titleDirection } from './title-words';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
 import * as Leaves from '../rendering/leaves';
@@ -138,6 +139,8 @@ const cardKit = (): TodoKit => ({
     edge: UI.SWIPE_EDGE_GUARD,
   },
   languageMark,
+  dashboardDirection,
+  titleDirection,
   translations: getTranslations,
   todoLanguage: todoLanguageTable,
   keyFingerprint,

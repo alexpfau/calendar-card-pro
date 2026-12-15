@@ -20,7 +20,7 @@ import { createColumnEntry } from './column-entry';
 import { isComposing } from './composition';
 import { createGrid } from './grid';
 import { ICON_CLOCK, ICON_OVERDUE } from './icons';
-import type { LaneLabel, TodoCalendar, TodoHost, TodoKit } from './kit';
+import type { TodoCalendar, TodoHost, TodoKit } from './kit';
 import { type Model, type RowModel, byDue, settled as listsSettled } from './model';
 import { MOUNT_QUIET_MS, type RowMotion, createRowMotion, leaving } from './motion';
 import { createPeek } from './peek';
@@ -740,7 +740,7 @@ export function createCalendar(
     todo: DayTodo,
     prefix: string,
     inPanel: boolean,
-    omit?: LaneLabel,
+    label: unknown,
     time?: CalendarDay['time'],
   ) =>
     rowTemplate(day.session, todo.list, todo.row, meta(day.session, todo, time), {
@@ -749,7 +749,8 @@ export function createCalendar(
         if (!missed(day.session, anchor, ev)) open(day.session, todo, anchor, inPanel);
       },
       prefix,
-      label: day.session.label(todo.list, omit),
+      label,
+      calendarRow: true,
     });
 
   /**
@@ -865,7 +866,8 @@ export function createCalendar(
             end: at < count - 1 && !isEvent(at + 1),
           });
         }
-        const content = html`${todoContent(day, item.todo, prefix, inPanel, omit, time)}${at === firstTodo ? edit : nothing}`;
+        const label = rows.showLabels ? day.session.label(item.todo.list, omit) : nothing;
+        const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time)}${at === firstTodo ? edit : nothing}`;
         const bare = markOnly(item.todo, time);
         const classes = {
           event: layout !== 'column',
@@ -942,9 +944,9 @@ export function createCalendar(
   };
 
   /** The status and list label that lead a wide month's line after its ring. */
-  const leadOf = (session: Session, todo: DayTodo) => {
+  const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
     const mark = rowMark(todo.row);
-    const label = session.label(todo.list);
+    const label = showLabels ? session.label(todo.list) : nothing;
     return label === nothing ? mark : html`${mark}<span class="month-line-label">${label}</span>`;
   };
 
@@ -1115,6 +1117,7 @@ export function createCalendar(
           <span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${leadOf(
             session,
             todo,
+            cell.showLabels,
           )}<span class="month-line-title" dir="auto">${todo.row.item.summary}</span>${
             time
               ? html`<span class="month-line-time">${session.inDirection(laidOut(time))}</span>`

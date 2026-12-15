@@ -3868,23 +3868,35 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
        label, as an event's title does (the card's "Hanging indent for glyph labels"). A label of
        words takes too much of a narrow row to hang from, as an event's does. */
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-icon),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-icon) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon) {
       text-indent: calc(-1 * (1em + 4px));
       padding-inline-start: calc(1em + 4px);
     }
 
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-image),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-image) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-image),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-image),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-image) {
       text-indent: calc(-1 * (var(--calendar-card-label-image-size, 1em) + 4px));
       padding-inline-start: calc(var(--calendar-card-label-image-size, 1em) + 4px);
     }
 
-    .day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
-    .month-day-table td.todo-cell .todo-title:has(> .todo-label > .label-emoji),
-    .column-events > .todo-cell .todo-title:has(> .todo-label > .label-emoji) {
+    .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji),
+    .month-day-table
+      td.todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji),
+    .column-events
+      > .todo-cell
+      .todo-title:not(.todo-title-split):has(> .todo-label > .label-emoji) {
       text-indent: calc(-1 * (1.25em + 4px));
       padding-inline-start: calc(1.25em + 4px);
     }
@@ -4036,15 +4048,40 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* Cut at title_max_lines as an event's title is, which the narrow month's Day List writes as
        one line; with room inside the cut for marks above and below the line, as an event title
        keeps (the card's "Marks above and below the line"). */
-    .todo-cell .todo-title {
+    .todo-cell .todo-title:where(:not(.todo-title-split)),
+    .todo-cell .todo-title-text {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: var(--calendar-card-title-max-lines, none);
       overflow: hidden;
+    }
+
+    /* The outer box keeps the row's spacing even when the inner box owns the clip. */
+    .todo-cell .todo-title,
+    .todo-cell .todo-title-text {
       padding-block: 0.375em 0.2em;
       margin-block: -0.375em -0.2em;
+    }
+
+    .todo-cell .todo-title {
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    /* Keep the label at inline start, but clip the words in their own reading direction. */
+    .todo-cell .todo-title-split {
+      display: flex;
+      align-items: baseline;
+      overflow: visible;
+    }
+
+    .todo-title-split > .todo-label {
+      flex: none;
+    }
+
+    .todo-title-text {
+      min-inline-size: 0;
+      text-align: start;
     }
 
     /* A Columns row narrower than 140px is one target, which opens the details (spec 4.1). */

@@ -28,6 +28,8 @@ export interface EventRun {
 export interface TodoRows {
   /** The events the day draws, whose times place its to-dos among them. */
   readonly events: ReadonlyArray<CalendarEventData>;
+  /** Whether the layout drawing these rows shows calendar and list labels. */
+  readonly showLabels: boolean;
   /**
    * What a list's to-do here writes on its element at its scale (`ListModel.scale`), as an event of
    * the linked calendar drawn here writes (`TextScale.scalerFor` over this layout's configuration):
@@ -84,6 +86,8 @@ export interface TodoMonthDay {
   /** The line tracks under a date. */
   readonly capacity: number;
   readonly layout: MonthWeekLayout;
+  /** Whether wide Month shows calendar and list labels. */
+  readonly showLabels: boolean;
   /** The number the week's row is marked with in its first cell's corner, or null for none. */
   readonly weekNumber: number | null;
   /** The text the day's date draws beside its number, a 1st's month name; empty for none. */
@@ -122,6 +126,8 @@ export interface TodoMonthCell {
 export interface TodoGridInput {
   /** Each drawn day's `todos`, by column; undefined where a day holds none. */
   readonly days: ReadonlyArray<unknown>;
+  /** Whether Grid shows calendar and list labels. */
+  readonly showLabels: boolean;
   /** The banners as the band placed them: first column, columns spanned, row from 1. */
   readonly banners: ReadonlyArray<{
     readonly column: number;
