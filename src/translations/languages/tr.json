@@ -30,6 +30,7 @@
   "newEvent": "Yeni etkinlik",
   "movedTo": "Yeni saat: {time}",
   "undo": "Geri al",
+  "filterTotal": "Takvim filtresi, {count} takvim",
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",
   "groupSources": "Takvimler: {names}",

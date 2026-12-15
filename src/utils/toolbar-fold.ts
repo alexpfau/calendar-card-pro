@@ -287,3 +287,107 @@ export function nextPlan(row: ActionRow, plan: RowPlan): FoldRequest | null {
     ? { atLeast: folded, collapse: true }
     : null;
 }
+
+//-----------------------------------------------------------------------------
+// THE LEGEND'S CHIPS
+//-----------------------------------------------------------------------------
+
+/**
+ * How the heading row draws the legend's chips: all of them in place (`fit`), in a strip that
+ * scrolls sideways and fades on a side with more (`scroll`), or folded into the filter's button
+ * (`fold`).
+ */
+export type ChipStripMode = 'fit' | 'scroll' | 'fold';
+
+/** What the chips measured, laid out, for {@link chipStripPlan}. */
+export interface ChipStripMeasure {
+  /** Every chip's natural width together, with the gaps between them. */
+  neededPx: number;
+  /**
+   * The room the heading row leaves chips that fit: the row less the month in full, the arrows,
+   * and the row's gap either side of the chips (`_legendChipsRoom`).
+   */
+  fitRoomPx: number;
+  /**
+   * The first three chips' widths, in order, fewer on a legend with fewer. A width of nothing
+   * means the card is not laid out, and then the strip is never offered.
+   */
+  firstChipsPx: ReadonlyArray<number>;
+  /** The gap between two chips. */
+  chipGapPx: number;
+}
+
+/** What the heading row does with the chips, and how far it is from drawing them. */
+export interface ChipStripPlan {
+  mode: ChipStripMode;
+  /**
+   * When folded, how much more room the row needs before it draws the chips again, in either
+   * form: all of them, or the strip. Nothing otherwise.
+   */
+  shortPx: number;
+}
+
+/**
+ * The room a scrolling strip leaves its chips, from the room chips that fit have: its gaps either
+ * side are wider, and it keeps a gutter at its end for a focus ring.
+ *
+ * @param fitRoomPx - The room chips that fit have
+ * @returns The strip's room for its chips
+ */
+export function stripRoom(fitRoomPx: number): number {
+  return (
+    fitRoomPx -
+    2 * (Constants.UI.LEGEND_STRIP_GAP - Constants.UI.LEGEND_ROW_GAP) -
+    Constants.UI.LEGEND_STRIP_GUTTER
+  );
+}
+
+/**
+ * The inverse of {@link stripRoom}: the room chips that fit would have, from a strip's.
+ *
+ * @param stripRoomPx - The strip's room for its chips
+ * @returns The room chips that fit have
+ */
+export function fitRoomFromStrip(stripRoomPx: number): number {
+  return stripRoomPx - stripRoom(0);
+}
+
+/**
+ * The narrowest strip worth scrolling: three complete chips, the two gaps between them and a fade
+ * on both sides, whether or not both show. Read from the chips as drawn, so a card with short
+ * names scrolls where one with long names folds. Fewer than three chips never scroll: all of
+ * them would have to show, which is chips that fit.
+ *
+ * @param measure - What the chips measured
+ * @returns The width, or null when there are fewer than three chips or no layout to read
+ */
+export function stripMinimum(measure: ChipStripMeasure): number | null {
+  const three = measure.firstChipsPx.slice(0, 3);
+  if (three.length < 3 || three.some((width) => !(width > 0))) return null;
+  return (
+    three.reduce((sum, width) => sum + width, 0) +
+    2 * measure.chipGapPx +
+    2 * Constants.UI.LEGEND_STRIP_FADE
+  );
+}
+
+/**
+ * Whether the legend's chips fit the heading row, scroll in it, or fold into the filter's button.
+ *
+ * Chips that fit are drawn as they always were. Chips that do not scroll while the strip still
+ * shows three complete chips clear of its fades (`stripMinimum`), and fold below that, as they did
+ * before there was a strip, so a phone folds where a tablet scrolls. The rule reads nothing the
+ * form drawn changes, so a strip never flips back and forth with the layout it causes.
+ *
+ * @param measure - What the chips measured
+ * @returns What to draw, and when folded, how short the row is
+ */
+export function chipStripPlan(measure: ChipStripMeasure): ChipStripPlan {
+  const fitShort = measure.neededPx - measure.fitRoomPx;
+  if (fitShort <= 0.5) return { mode: 'fit', shortPx: 0 };
+  const minimum = stripMinimum(measure);
+  if (minimum === null) return { mode: 'fold', shortPx: fitShort };
+  const stripShort = minimum - stripRoom(measure.fitRoomPx);
+  if (stripShort <= 0) return { mode: 'scroll', shortPx: 0 };
+  return { mode: 'fold', shortPx: Math.min(fitShort, stripShort) };
+}

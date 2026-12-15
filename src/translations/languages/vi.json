@@ -30,6 +30,7 @@
   "newEvent": "Sự kiện mới",
   "movedTo": "Đã chuyển sang {time}",
   "undo": "Hoàn tác",
+  "filterTotal": "Bộ lọc lịch, {count} lịch",
   "showAll": "Hiện tất cả",
   "hideAll": "Ẩn tất cả",
   "groupSources": "Từ {names}",

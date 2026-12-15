@@ -30,6 +30,7 @@
   "newEvent": "Új esemény",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",
+  "filterTotal": "Naptárszűrő, {count} naptár",
   "showAll": "Összes megjelenítése",
   "hideAll": "Összes elrejtése",
   "groupSources": "Naptárak: {names}",

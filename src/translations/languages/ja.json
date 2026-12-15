@@ -30,6 +30,7 @@
   "newEvent": "新しい予定",
   "movedTo": "{time} に移動しました",
   "undo": "元に戻す",
+  "filterTotal": "カレンダーフィルター、{count}件のカレンダー",
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",
   "groupSources": "{names}から",

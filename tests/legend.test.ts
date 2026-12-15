@@ -347,13 +347,19 @@ const MENU_FORM = {
  * the month's start margin, and the chips' box's padding and margin on each side, as their
  * stylesheet would compute them.
  *
- * With the defaults and no arrows, the chips get the card's width less 20px.
+ * With the defaults and no arrows, the chips get the card's width less 20px. `chip` is each chip's
+ * own width, which a strip reads the first three of, and `chipGap` the gap between two chips;
+ * a chip measures nothing until `chip` is set, as happy-dom's do. Chips drawn as a strip take the
+ * stylesheet's wider gaps and their end gutter on top of the row's and the box's own.
  */
 const layout = {
   card: 0,
   probe: 20,
   navigation: 104,
   chips: 0,
+  chip: 0,
+  chipGap: 5,
+  forced: false,
   scrollbar: 0,
   gap: 0,
   rowPadding: 0,
@@ -409,6 +415,7 @@ function stubLayout(): void {
       const start = laneStart + layout.lanePadding;
       return box(start, start + layout.chips);
     }
+    if (classes.contains('legend-chip') && layout.chip > 0) return box(0, layout.chip);
     return realRect.call(this);
   });
   const realStyle = window.getComputedStyle.bind(window);
@@ -422,8 +429,11 @@ function stubLayout(): void {
         direction: 'ltr',
         paddingLeft: px(layout.rowPadding),
         paddingRight: px(layout.rowPadding),
-        columnGap: px(layout.gap),
+        columnGap: px(layout.gap + (classes.contains('chips-scroll') ? 8 : 0)),
       } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-chips')) {
+      return { ...style, columnGap: px(layout.chipGap) } as CSSStyleDeclaration;
     }
     if (classes?.contains('toolbar-month')) {
       return {
@@ -433,11 +443,18 @@ function stubLayout(): void {
       } as CSSStyleDeclaration;
     }
     if (classes?.contains('toolbar-legend')) {
+      // A strip pads itself 4px more each side and gives back 4px at its start only. In forced
+      // colors a side with more chips draws a 1px line, its padding 1px less.
+      const strip = classes.contains('scrolls') ? 4 : 0;
+      const line = (side: string) =>
+        layout.forced && strip && (element as HTMLElement).hasAttribute(`data-${side}`) ? 1 : 0;
       return {
         ...style,
-        paddingLeft: px(layout.lanePadding),
-        paddingRight: px(layout.lanePadding),
-        marginLeft: px(layout.laneMargin),
+        paddingLeft: px(layout.lanePadding + strip - line('left')),
+        paddingRight: px(layout.lanePadding + strip - line('right')),
+        borderLeftWidth: px(line('left')),
+        borderRightWidth: px(line('right')),
+        marginLeft: px(layout.laneMargin - strip),
         marginRight: px(layout.laneMargin),
       } as CSSStyleDeclaration;
     }
@@ -1325,6 +1342,150 @@ describe('chips too wide for the heading row', () => {
       expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
       expect(legendButton(card)!.getAttribute('title')).toBe('My calendars');
     }
+  });
+});
+
+describe('chips that do not all fit, while three of them do', () => {
+  const LEO = 'calendar.leo';
+  const MIA = 'calendar.mia';
+  const FOLDING: Types.ToolbarConfig = {
+    show: true,
+    legend: 'chips',
+    refresh: true,
+    navigation: false,
+    reset: false,
+    view_switcher: false,
+  };
+
+  /**
+   * Five chips 80px wide, 5px apart, 420px in all, at 380px: chips that fit have 344px, and the
+   * strip 324px, more than the 282px three of them and two fades need.
+   */
+  async function mountStrip(): Promise<CardUnderTest> {
+    stubLayout();
+    Object.assign(layout, { card: 380, chips: 420, chip: 80, gap: 8 });
+    return mount({
+      title: 'Family',
+      toolbar: FOLDING,
+      entities: [ANNA, BEN, FAMILY, LEO, MIA],
+    });
+  }
+
+  const lane = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.toolbar-legend');
+
+  it('scroll in a strip beside the filter button, named with every calendar it lists', async () => {
+    const card = await mountStrip();
+
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+    expect(headingRow(card).className).toBe(
+      'card-toolbar toolbar-heading chips-shown chips-scroll',
+    );
+    expect(chips(card)).toHaveLength(5);
+    // Every chip stays a toggle in a named group, whether scrolled out of sight or not.
+    expect(lane(card)!.getAttribute('role')).toBe('group');
+    expect(lane(card)!.getAttribute('aria-label')).toBe('My calendars');
+    expect(controls(card, '.toolbar-start')).toEqual([
+      'toolbar-button legend-button',
+      'legend-menu',
+      'toolbar-button add-event-button',
+    ]);
+    expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
+    expect(legendButton(card)!.getAttribute('title')).toBe('My calendars');
+    // The menu it opens is the folded legend's, every calendar in it.
+    expect(root(card).querySelectorAll('dialog.legend-menu .legend-menu-row')).toHaveLength(5);
+  });
+
+  it('take the vertical wheel only while they scroll', async () => {
+    const card = await mountStrip();
+    const strip = lane(card)!;
+    Object.defineProperties(strip, {
+      scrollWidth: { get: () => 420 },
+      clientWidth: { get: () => 324 },
+    });
+    const turn = () => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 50 });
+      chips(card)[0].dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(turn()).toBe(true);
+
+    await measure(card, 500);
+    await nextFrame(card);
+    expect(lane(card)!.classList.contains('scrolls')).toBe(false);
+    expect(turn()).toBe(false);
+  });
+
+  it('fold below three, and scroll again a margin past the width that holds three', async () => {
+    const card = await mountStrip();
+
+    // At 330px the strip has 274px of the 282px: 8px short, so it scrolls again from 340px.
+    await measure(card, 330);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+    expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
+
+    await measure(card, 339);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+
+    await measure(card, 340);
+    await nextFrame(card);
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+  });
+
+  it('are drawn as they always were once they all fit, without the filter button', async () => {
+    const card = await mountStrip();
+    lane(card)!.toggleAttribute('data-right', true);
+
+    await measure(card, 500);
+    await nextFrame(card);
+    expect(lane(card)!.className).toBe('toolbar-legend');
+    expect(lane(card)!.hasAttribute('data-right')).toBe(false);
+    expect(headingRow(card).className).toBe('card-toolbar toolbar-heading chips-shown');
+    expect(legendButton(card)).toBeNull();
+  });
+
+  it('stay a strip in forced colors, whose edge lines leave its room as it was', async () => {
+    // A pixel short of fitting: a line read as room would make them fit, then scroll again once
+    // the fit cleared it, on every update.
+    stubLayout();
+    Object.assign(layout, { card: 380, chips: 345, chip: 80, gap: 8, forced: true });
+    const card = await mount({
+      title: 'Family',
+      toolbar: FOLDING,
+      entities: [ANNA, BEN, FAMILY, LEO, MIA],
+    });
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+    const strip = lane(card)!;
+    Object.defineProperties(strip, {
+      scrollWidth: { get: () => 345 },
+      clientWidth: { get: () => 324 },
+    });
+    strip.scrollLeft = 10;
+    const forms: string[] = [];
+    const observer = new MutationObserver(() => forms.push(strip.className));
+    observer.observe(strip, { attributes: true, attributeFilter: ['class'] });
+
+    for (let update = 0; update < 3; update += 1) {
+      (card as unknown as { requestUpdate(): void }).requestUpdate();
+      await settle(card);
+    }
+    observer.disconnect();
+    expect(forms).toEqual([]);
+    expect(legendButton(card)).not.toBeNull();
+  });
+
+  it('are judged again when a calendar is renamed, drawn as chips that fit first', async () => {
+    const card = await mountStrip();
+    const renders: string[] = [];
+    const observer = new MutationObserver(() => renders.push(lane(card)?.className ?? 'none'));
+    observer.observe(root(card), { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+    card.hass = hass({ [ANNA]: 'Anna', [BEN]: 'Benjamin' });
+    await settle(card);
+    observer.disconnect();
+    expect(renders).toContain('toolbar-legend');
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });
 });
 

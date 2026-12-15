@@ -38,6 +38,7 @@
   "newEvent": "Jauns notikums",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",
+  "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",
   "showAll": "Rādīt visus",
   "hideAll": "Paslēpt visus",
   "groupSources": "Kalendāri: {names}",

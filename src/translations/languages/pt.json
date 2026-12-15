@@ -38,6 +38,7 @@
   "newEvent": "Novo evento",
   "movedTo": "Novo horário: {time}",
   "undo": "Desfazer",
+  "filterTotal": "Filtro de calendários, {count} calendários",
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",
   "groupSources": "De {names}",

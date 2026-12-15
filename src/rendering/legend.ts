@@ -21,6 +21,7 @@ import { mdiCalendarFilter, mdiChevronDown } from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import type { ChipStrip } from './chip-strip';
 import * as Menu from './menu';
 import * as Identities from '../config/identities';
 
@@ -87,9 +88,22 @@ export interface CalendarLegend {
   opened?: ReadonlyMap<string, boolean>;
   /**
    * True when the legend is a button opening a menu: always under `menu`, and under `chips`
-   * while they do not all fit.
+   * while neither they all fit nor three of them do (`utils/toolbar-fold.ts` › `chipStripPlan`).
    */
   folded: boolean;
+  /**
+   * True while the chips scroll in a strip: they do not all fit, and three of them do. The filter's
+   * button is drawn beside them then, so every calendar is a press away (`drawsFilterButton`).
+   */
+  scrolls?: boolean;
+  /** The strip's listeners, bound to the chips' box while they scroll (`chip-strip.ts`). */
+  strip?: ChipStrip;
+  /**
+   * The filter's button's name while the chips scroll, with every calendar and list it lists
+   * counted ("Calendar filter, 10 calendars"): a strip shows some of them, and its fade says
+   * nothing to a screen reader.
+   */
+  totalName?: string;
   /** True while the card is being edited: everything is drawn, and nothing toggles or opens. */
   inert: boolean;
   /** The words on the menu's two buttons, in the card's language. */
@@ -184,8 +198,9 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
 }
 
 /**
- * Whether the filter's button is drawn: while the legend is folded, and beside the chips while a
- * person's chip is among them, so their split in the menu is reachable at every width.
+ * Whether the filter's button is drawn: while the legend is folded, and beside the chips while they
+ * scroll or while a person's chip is among them, so every calendar, and a person's split in the
+ * menu, is reachable at every width.
  *
  * @param legend - Legend description from the card
  * @returns True to draw the button
@@ -193,6 +208,7 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
 export function drawsFilterButton(legend: CalendarLegend): boolean {
   return (
     legend.folded ||
+    legend.scrolls === true ||
     [...legend.calendars, ...(legend.lists ?? [])].some((calendar) => calendar.parts !== undefined)
   );
 }
@@ -311,16 +327,26 @@ export function renderLegendChips(legend: CalendarLegend): TemplateResult {
             <span class="legend-chip-label">${calendar.name}</span>
           </button>`;
 
+  // A scrolling strip's listeners are bound only while it scrolls (`chip-strip.ts`). Its role is
+  // bound as its class is, so chips that fit keep their attributes in the order they always had.
+  const strip = legend.scrolls ? legend.strip : undefined;
   // The chips' container keeps its lines, the whitespace either side of the chips included.
   // prettier-ignore
   return html`<div
-    class="toolbar-legend"
-    role="group"
+    class=${strip ? 'toolbar-legend scrolls' : 'toolbar-legend'}
+    role=${'group'}
     aria-label=${name}
-    @pointerdown=${stopCardGesture}
+    @pointerdown=${strip?.pointerdown ?? stopCardGesture}
     @click=${stopCardGesture}
+    @pointermove=${strip?.pointermove ?? nothing}
+    @pointerup=${strip?.pointerend ?? nothing}
+    @pointercancel=${strip?.pointerend ?? nothing}
+    @lostpointercapture=${strip?.pointerend ?? nothing}
+    @wheel=${strip?.wheel ?? nothing}
+    @scroll=${strip?.scroll ?? nothing}
+    @focusin=${strip?.focusin ?? nothing}
   >
-    <div class="legend-chips">
+    <div class="legend-chips" @click=${strip?.click ?? nothing}>
       ${[...legend.calendars, ...(legend.lists ?? [])].map(chip)}
     </div>
   </div>`;
@@ -514,7 +540,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       class=${className}
       aria-haspopup="dialog"
       aria-expanded="false"
-      aria-label=${name}
+      aria-label=${(legend.scrolls && legend.totalName) || name}
       title=${legend.name ?? nothing}
       @pointerdown=${stopCardGesture}
       @click=${onClick}

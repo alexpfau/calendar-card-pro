@@ -30,6 +30,7 @@
   "newEvent": "Ny hendelse",
   "movedTo": "Flyttet til {time}",
   "undo": "Angre",
+  "filterTotal": "Kalenderfilter, {count} kalendere",
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
   "groupSources": "Fra {names}",
