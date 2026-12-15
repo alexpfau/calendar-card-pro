@@ -548,7 +548,7 @@ const CASES: ReadonlyArray<Case> = [
     layout: chipsTooWide,
   },
   {
-    // Chips that do not all fit while three do: they scroll beside the filter button (D8).
+    // Chips that do not all fit while three do: they scroll beside the filter button.
     name: 'legend-chips-scrolling',
     config: {
       view: 'list',
