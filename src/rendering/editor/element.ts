@@ -6171,6 +6171,7 @@ export class CalendarCardProEditor extends LitElement {
     this._adding = undefined;
     this._putUnder = undefined;
     this._unlinking = undefined;
+    this._attachNote = undefined;
     this._grab = undefined;
   }
 
@@ -9921,11 +9922,19 @@ export class CalendarCardProEditor extends LitElement {
             field === 'show_in_legend'
               ? this._string(ctx, 'people.show_in_legend_hint', { name })
               : this._string(ctx, 'people.hidden_by_default_hint', { name }),
-          (value) =>
-            this._writeIdentity(id, this._string(ctx, 'people.heading.filter'), {
-              show_in_legend: value.show_in_legend === false ? false : undefined,
-              hidden_by_default: value.hidden_by_default === true ? true : undefined,
-            }),
+          (value) => {
+            // Only the switch that moved is written: the other keeps its line as written.
+            const patch: Record<string, unknown> = {};
+            if ((value.show_in_legend !== false) !== (written.show_in_legend !== false)) {
+              patch.show_in_legend = value.show_in_legend === false ? false : undefined;
+            }
+            if ((value.hidden_by_default === true) !== (written.hidden_by_default === true)) {
+              patch.hidden_by_default = value.hidden_by_default === true ? true : undefined;
+            }
+            if (Object.keys(patch).length > 0) {
+              this._writeIdentity(id, this._string(ctx, 'people.heading.filter'), patch);
+            }
+          },
         )}
       </section>
       <div class="page-foot entry-remove">
@@ -10046,7 +10055,7 @@ export class CalendarCardProEditor extends LitElement {
           }}
         ></ha-form>
       </div>
-      ${this._renderAttachNote(ctx)}
+      ${this._renderAttachNote(id)}
       <p class="page-line">
         <span
           >${
@@ -10061,20 +10070,20 @@ export class CalendarCardProEditor extends LitElement {
     </section>`;
   }
 
-  /** The line an attach that could not move a calendar left, while it stands. */
-  @state() private _attachNote?: string;
+  /** The line an attach that could not move a calendar left on an identity's page, while it stands. */
+  @state() private _attachNote?: { readonly id: string; readonly text: string };
 
   /**
    * The line an attach left: a calendar with several entries is put under someone an entry at a
    * time, from each entry's page.
    *
-   * @param _ctx - Schema context
+   * @param id - The identity whose page draws it
    * @returns The line, or nothing
    */
-  private _renderAttachNote(_ctx: SchemaCtx): TemplateResult | typeof nothing {
-    return this._attachNote === undefined
+  private _renderAttachNote(id: string): TemplateResult | typeof nothing {
+    return this._attachNote?.id !== id
       ? nothing
-      : CalendarView.hintLine(this._attachNote, true, [], 'attach-note');
+      : CalendarView.hintLine(this._attachNote.text, true, [], 'attach-note');
   }
 
   /**
@@ -10090,10 +10099,13 @@ export class CalendarCardProEditor extends LitElement {
     const hass = this.hass ?? undefined;
     const name = People.sourceName(config, entity, hass);
     if (!People.attachable(config, entity)) {
-      this._attachNote = this._string(this._ctx, 'people.sources.entries', {
-        name,
-        count: People.placeOf(config, entity)?.entries.length ?? 0,
-      });
+      this._attachNote = {
+        id,
+        text: this._string(this._ctx, 'people.sources.entries', {
+          name,
+          count: People.placeOf(config, entity)?.entries.length ?? 0,
+        }),
+      };
       return;
     }
     this._attachNote = undefined;
@@ -10164,8 +10176,14 @@ export class CalendarCardProEditor extends LitElement {
    * @param entity - The list's entity id
    * @param id - The identity's id, or undefined to take it out
    * @param focusKey - What to focus once it is written
+   * @param fallback - What to focus where the page draws no `focusKey`
    */
-  private _setListOwner(entity: string, id: string | undefined, focusKey: string): void {
+  private _setListOwner(
+    entity: string,
+    id: string | undefined,
+    focusKey: string,
+    fallback = 'entry-owner',
+  ): void {
     const config = this._config!;
     const hass = this.hass ?? undefined;
     const name = People.sourceName(config, entity, hass);
@@ -10188,7 +10206,7 @@ export class CalendarCardProEditor extends LitElement {
       () => this._writeYaml((raw) => ({ ...People.setListOwner(raw, entity, id) })),
       'identity',
     );
-    this._focusSoon([Focus.byFocusKey(focusKey)]);
+    this._focusSoon([Focus.byFocusKey(focusKey), Focus.byFocusKey(fallback)]);
   }
 
   /**
@@ -10264,7 +10282,8 @@ export class CalendarCardProEditor extends LitElement {
               name: listName,
               owner: People.nameOf(other, hass),
             }),
-            onPress: () => this._setListOwner(entity, other.id, 'identity-picker'),
+            onPress: () =>
+              this._setListOwner(entity, other.id, 'identity-picker', `entry-owner:${other.id}`),
           }),
         )}
         ${CalendarView.textButton({
@@ -10496,21 +10515,14 @@ export class CalendarCardProEditor extends LitElement {
     list: boolean,
   ): ReadonlySet<FieldId> {
     if (owner === undefined) return new Set();
-    const look = Identities.hasLook(owner);
-    const resting = new Set<string>([
-      ...(list ? [] : People.CHIP_KEYS),
-      ...(look ? (list ? People.LIST_LOOK_KEYS : People.LOOK_KEYS) : []),
-    ]);
+    const resting = People.restingKeys(owner, list);
     const universe =
       list || this._config === undefined
         ? fields
         : entityFieldIndex(buildEntitySchema({ ...this._ctx, config: this._config })).fields;
     return new Set(
       [...new Map([...universe, ...fields])]
-        .filter(
-          ([, field]) =>
-            field.configKeys.length > 0 && field.configKeys.every((key) => resting.has(key)),
-        )
+        .filter(([, field]) => People.rests(field.configKeys, resting))
         .map(([id]) => id),
     );
   }
@@ -10809,7 +10821,10 @@ export class CalendarCardProEditor extends LitElement {
         : this._string(ctx, 'people.look.custom');
     const confirmName = plain
       ? named(adding.sources[0])
-      : adding.name.trim() || (adding.person ? People.sourceName(config, adding.person, hass) : '');
+      : adding.name.trim() ||
+        (person && adding.person ? People.sourceName(config, adding.person, hass) : '');
+    // An `identities` written as something other than a list is the author's to correct.
+    const blocked = !plain && !People.identitiesWritable(config);
     return html`<div class="add-calendar add-people" data-add-panel>
       ${PeopleView.kindChoice(
         'add-kind',
@@ -10929,6 +10944,11 @@ export class CalendarCardProEditor extends LitElement {
             </p>`
           : nothing
       }
+      ${
+        blocked
+          ? CalendarView.hintLine(this._string(ctx, 'people.not_a_list'), true, [], 'not-a-list')
+          : nothing
+      }
       <div class="add-calendar-actions">
         ${CalendarView.textButton({
           label: this._string(ctx, 'calendars.cancel'),
@@ -10942,7 +10962,7 @@ export class CalendarCardProEditor extends LitElement {
                 ? this._string(ctx, 'calendars.add_confirm')
                 : this._string(ctx, 'people.add_named', { name: confirmName }),
             focus: 'add-confirm',
-            disabled: !People.canAdd(draft) || already !== undefined,
+            disabled: !People.canAdd(draft) || already !== undefined || blocked,
             onPress: () => this._confirmAdd(),
           },
           ' filled',
@@ -11045,7 +11065,9 @@ export class CalendarCardProEditor extends LitElement {
     const hass = this.hass ?? undefined;
     const name =
       adding.name.trim() ||
-      (adding.person ? People.sourceName(this._config, adding.person, hass) : '');
+      (adding.kind === 'person' && adding.person
+        ? People.sourceName(this._config, adding.person, hass)
+        : '');
     const added = this._commit(
       this._string(this._ctx, 'people.history.add', { name }),
       undefined,

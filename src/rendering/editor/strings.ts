@@ -835,6 +835,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.sources.look_shared': 'These share {name}’s color, mark, lane and chip.',
   'people.sources.chip_only': 'These keep their own looks and lanes, and share one chip.',
   'people.add_named': 'Add {name}',
+  'people.not_a_list':
+    'This card’s identities are not written as a list. Correct them in YAML to add a person or a shared space.',
   'people.added': 'Added {name}.',
   'people.birthdays': 'Birthdays',
   'people.birthdays.offer': 'Put your birthday calendars under one chip, Birthdays.',

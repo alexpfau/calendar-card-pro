@@ -229,6 +229,41 @@ describe('a person’s page', () => {
     expect(lastConfig(editor)!.todo_lists).toEqual([{ entity: 'todo.chores', color: 'blue' }]);
   });
 
+  it('writes only the calendar filter switch that moved, keeping the other as written', async () => {
+    const editor = await mountEditor(
+      {
+        ...FAMILY,
+        identities: [
+          { ...FAMILY.identities[0], show_in_legend: true },
+          ...FAMILY.identities.slice(1),
+        ],
+      },
+      { hass: hass() },
+    );
+    await press(editor, 'identity-row:anna');
+    await send(editor, 'identity-filter', { show_in_legend: true, hidden_by_default: true });
+    expect((lastConfig(editor)!.identities as unknown[])[0]).toMatchObject({
+      show_in_legend: true,
+      hidden_by_default: true,
+    });
+  });
+
+  it('says a calendar with several entries moves an entry at a time, on that page alone', async () => {
+    const editor = await mountEditor(
+      { ...FAMILY, entities: [...FAMILY.entities, { entity: 'calendar.family', allowlist: 'x' }] },
+      { hass: hass() },
+    );
+    await press(editor, 'identity-row:anna');
+    await send(editor, 'identity-picker', { pick: 'calendar.family' });
+    expect(editor.shadowRoot!.querySelector('[data-hint="attach-note"]')?.textContent).toContain(
+      'Family has 2 entries on the card.',
+    );
+    expect(lastConfig(editor)).toBeUndefined();
+    await press(editor, 'back-top');
+    await press(editor, 'identity-row:home');
+    expect(editor.shadowRoot!.querySelector('[data-hint="attach-note"]')).toBeNull();
+  });
+
   it('removes them, their calendars staying on the card on their own', async () => {
     const editor = await mountEditor(FAMILY, { hass: hass() });
     await press(editor, 'identity-row:anna');

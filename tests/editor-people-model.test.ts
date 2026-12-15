@@ -99,6 +99,22 @@ describe('Add', () => {
     });
   });
 
+  it('ignores a Home Assistant person chosen before switching to Shared', () => {
+    const result = People.applyDraft(
+      {},
+      draft({ kind: 'shared', name: 'Home', person: 'person.anna', color: 'red' }),
+    );
+    expect(result.raw).toEqual({
+      identities: [{ id: 'home', kind: 'shared', name: 'Home', color: 'red' }],
+    });
+  });
+
+  it('never replaces an identities line that is not a list', () => {
+    const raw = { identities: { anna: { kind: 'person' } }, entities: [ANNA] };
+    expect(People.identitiesWritable(raw)).toBe(false);
+    expect(People.applyDraft(raw, draft({ kind: 'person', name: 'Ben' }))).toEqual({ raw });
+  });
+
   it('needs a name for a person and for a shared space without exactly one source', () => {
     expect(People.canAdd(draft({ kind: 'person' }))).toBe(false);
     expect(People.canAdd(draft({ kind: 'person', person: 'person.anna' }))).toBe(true);

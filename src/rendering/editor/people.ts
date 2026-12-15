@@ -80,6 +80,44 @@ export const LIST_LOOK_KEYS: ReadonlyArray<string> = [
   'lane',
 ];
 
+/**
+ * The keys a calendar entry's or a list's page leaves out while it belongs to someone: its chip's
+ * under anyone, and its look's under someone with a look of their own. They stay written.
+ *
+ * @param owner - Whom it belongs to, if anyone
+ * @param list - Whether it is a to-do list
+ * @returns The keys
+ */
+export function restingKeys(owner: Types.Identity | undefined, list: boolean): ReadonlySet<string> {
+  if (owner === undefined) return new Set();
+  return new Set([
+    ...(list ? [] : CHIP_KEYS),
+    ...(hasLook(owner) ? (list ? LIST_LOOK_KEYS : LOOK_KEYS) : []),
+  ]);
+}
+
+/**
+ * Whether a field rests under the keys given: it writes keys, and every one of them rests.
+ *
+ * @param configKeys - The keys the field writes
+ * @param resting - The keys that rest
+ * @returns True where the page leaves the field out
+ */
+export function rests(configKeys: ReadonlyArray<string>, resting: ReadonlySet<string>): boolean {
+  return configKeys.length > 0 && configKeys.every((key) => resting.has(key));
+}
+
+/**
+ * Whether Add may write an identity: `identities` is absent or a list. Anything else written there
+ * is the author's to correct, and Add never replaces it.
+ *
+ * @param raw - The YAML, or the configuration
+ * @returns True where an identity can be written
+ */
+export function identitiesWritable(raw: Readable): boolean {
+  return raw.identities === undefined || raw.identities === null || Array.isArray(raw.identities);
+}
+
 //-----------------------------------------------------------------------------
 // READING
 //-----------------------------------------------------------------------------
@@ -685,9 +723,12 @@ export function applyDraft(raw: Raw, draft: Draft): { readonly raw: Raw; readonl
     if (isListId(entity)) return { raw: addTodoList(raw, entity).raw };
     return { raw: { ...raw, entities: [...entitiesOf(raw), entity] } };
   }
+  if (!identitiesWritable(raw)) return { raw };
   const taken = writtenIdentities(raw).map((each) => String(each.id ?? ''));
   const name = draft.name.trim();
-  const id = mintId(name || draft.person?.replace(/^person\./, '') || '', draft.kind, taken);
+  // A Home Assistant person chosen before switching to Shared does not count.
+  const person = draft.kind === 'person' ? draft.person : undefined;
+  const id = mintId(name || person?.replace(/^person\./, '') || '', draft.kind, taken);
   const color =
     draft.color ??
     (draft.kind === 'person' && draft.label !== 'none' ? paletteColor(id) : undefined);
@@ -695,7 +736,7 @@ export function applyDraft(raw: Raw, draft: Draft): { readonly raw: Raw; readonl
     id,
     kind: draft.kind,
     ...(name !== '' && { name }),
-    ...(draft.kind === 'person' && draft.person !== undefined && { person: draft.person }),
+    ...(person !== undefined && { person }),
     ...(color !== undefined && { color }),
     ...(draft.label !== undefined && { label: draft.label }),
   };
