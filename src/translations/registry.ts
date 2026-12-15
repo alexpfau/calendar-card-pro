@@ -24,6 +24,7 @@ import enGBTranslations from './languages/en-GB.json';
 import enTranslations from './languages/en.json';
 import esTranslations from './languages/es.json';
 import etTranslations from './languages/et.json';
+import euTranslations from './languages/eu.json';
 import fiTranslations from './languages/fi.json';
 import frTranslations from './languages/fr.json';
 import heTranslations from './languages/he.json';
@@ -72,6 +73,7 @@ export const CARD_LANGUAGE_STRINGS: Readonly<Record<string, Types.Translations>>
   'en-gb': enGBTranslations,
   es: esTranslations,
   et: etTranslations,
+  eu: euTranslations,
   fi: fiTranslations,
   fr: frTranslations,
   he: heTranslations,
