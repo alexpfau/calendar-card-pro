@@ -1420,9 +1420,9 @@ language: de
   durations, a month's first day, and the date a multi-day event ends on, as in "until Friday,
   19 Jun".
 - Where your browser has no data for that language, Nynorsk reads in Bokmål and any other
-  language in English, as the card's own words do. Chrome, as tested, has none for Icelandic or
-  Nynorsk. The date a multi-day event ends on and a month's first day are written from the
-  card's own month names instead, so they stay in the card's language.
+  language in English, as the card's own words do. Chromium 151 has no date or relative-time
+  data for Basque, Icelandic, or Nynorsk. The date a multi-day event ends on and a month's first
+  day are written from the card's own month names instead, so they stay in the card's language.
 - The event popover follows your Home Assistant profile's language instead, since its words are
   Home Assistant's own; see [Words & Language](/features/actions#words-language). So do the
   other words the card borrows from Home Assistant, whatever `language` says: the names of
