@@ -206,7 +206,7 @@ describe('the month heading', () => {
         }
       }
     }
-    expect(CARD_LANGUAGES).toHaveLength(40);
+    expect(CARD_LANGUAGES).toHaveLength(41);
     expect(wrong).toEqual([]);
   });
 
