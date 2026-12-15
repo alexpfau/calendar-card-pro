@@ -500,7 +500,6 @@ describe('editor: the order of the two panels', () => {
       'name',
       'show_in_legend',
       'hidden_by_default',
-      'group',
       'lane',
       'label_type',
       'label_icon_source',

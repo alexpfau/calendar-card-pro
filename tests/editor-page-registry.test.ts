@@ -722,7 +722,6 @@ const APPROVED_MAP: ReadonlyArray<
       'calendar:name E',
       'calendar:show_in_legend A',
       'calendar:hidden_by_default A',
-      'calendar:group A',
       'calendar:lane A SLCG',
       'calendar:label_type E',
       'calendar:label_icon_source W',
@@ -851,8 +850,8 @@ describe('the page registry places every built field exactly once', () => {
     // Then the Second Calendar (backlog item 406).
     // Then a list's Hide When Empty (#1365).
     // Then a calendar's Match Words, how its two word lists match (backlog item 818).
-    expect(BUILT.size).toBe(314);
-    expect(PLACED).toHaveLength(314);
+    expect(BUILT.size).toBe(313);
+    expect(PLACED).toHaveLength(313);
   });
 
   it('has no field built but unplaced', () => {

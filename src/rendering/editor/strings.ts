@@ -149,7 +149,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'value.end_of_day': 'End of Day',
   'value.none': 'None',
   'value.own_lane': 'Its Own',
-  'value.no_group': 'No Group',
   // An action set to `null`, worded before Home Assistant has named its `none`. "Nothing" is the
   // word Home Assistant's action editor uses for it, and each translation takes Home Assistant's
   // own word, so the editor says it one way in every language.
@@ -1151,15 +1150,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.hidden_by_default': 'Hidden by Default',
   'entity.hidden_by_default.helper':
     'On hides its events until someone shows them in the calendar filter. Every entry for it shares this.',
-  'entity.group': 'Group',
-  'entity.group.helper':
-    'Entries with the same group share one row in the calendar filter. Use it for a birthdays group across calendars, or Business and Private.',
-  'entity.group.aliases': 'category, combine',
-  'entity.group.birthdays_offer': 'Group as {group}',
-  'entity.show_in_legend.helper.group':
-    'Off leaves the group {group} out of the calendar filter, so its events always show. Every entry in the group shares this.',
-  'entity.hidden_by_default.helper.group':
-    'On hides the events of the group {group} until someone shows them in the calendar filter. Every entry in the group shares this.',
   'entity.label_type': 'Label Type',
   'entity.label_type.helper':
     'An image label is a path the browser can reach, such as /local/work.png.',
@@ -1615,6 +1605,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'language_mode.option.en-gb.label': 'British English (en-gb)',
   'language_mode.option.es.label': 'Español (es)',
   'language_mode.option.et.label': 'Eesti (et)',
+  'language_mode.option.eu.label': 'Euskara (eu)',
   'language_mode.option.fi.label': 'Suomi (fi)',
   'language_mode.option.fr.label': 'Français (fr)',
   'language_mode.option.he.label': 'עברית (he)',

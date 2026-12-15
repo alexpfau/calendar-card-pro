@@ -3369,7 +3369,9 @@ describe('editor: fields that must survive being typed into', () => {
     );
     expect(Object.keys(translated).sort()).toEqual([
       'de',
+      'es',
       'et',
+      'eu',
       'it',
       'ja',
       'ko',
@@ -3860,7 +3862,6 @@ describe('editor: per-calendar settings', () => {
         'days_of_week',
         'filter_field',
         'filter_match',
-        'group',
         'label',
         'label_icon_color',
         'label_icon_source',

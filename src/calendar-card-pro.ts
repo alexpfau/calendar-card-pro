@@ -35,7 +35,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
-import * as Groups from './config/groups';
+import * as Identities from './config/identities';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -62,8 +62,9 @@ import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
+import { syncIdentityStyles } from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
-import { isCssWideKeyword } from './rendering/leaves';
+import { isCssWideKeyword, renderLabel } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -77,7 +78,14 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import type { TodoCalendar, TodoHost, TodoPeek, TodoRuntime, TodoSurfaceHandle } from './todos/kit';
+import type {
+  TodoCalendar,
+  TodoHost,
+  TodoPeek,
+  TodoRoster,
+  TodoRuntime,
+  TodoSurfaceHandle,
+} from './todos/kit';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
@@ -1184,7 +1192,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _addEventHiddenIds(): ReadonlySet<string> {
     const verdicts = this._visibility;
-    return Groups.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
+    return Identities.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
       Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
     );
   }
@@ -2068,6 +2076,7 @@ class CalendarCardPro extends LitElement {
         if (!this.hasUpdated && this.config) this._refreshVisibility();
         return this._visibility.lists;
       },
+      roster: () => this._todoRoster(),
       openTodos: (destination, headline) =>
         this._showTodos(
           true,
@@ -2250,6 +2259,29 @@ class CalendarCardPro extends LitElement {
 
   /** This card as the to-do surfaces reach it. */
   private readonly _todoHost: TodoHost = this._makeTodoHost();
+  /** The roster `_todoRoster` last built, and the configuration it was built for. */
+  private _rosterMemo?: { readonly from: Types.Config | undefined; readonly roster: TodoRoster };
+
+  /**
+   * Whom the card's to-dos can be assigned to (backlog item 817): its people, each once, and which
+   * of its lists take assignees, a person's own never. The same object while the configuration
+   * stays, so `todos.js` builds its model again only when it moves. The full-size card holds the
+   * card's people too (`overlayConfig`), so it assigns as its opener does.
+   *
+   * @returns The roster
+   */
+  private _todoRoster(): TodoRoster {
+    const config = this.config as Types.Config | undefined;
+    const memo = this._rosterMemo;
+    if (memo && memo.from === config) return memo.roster;
+    const projection = config?._identities;
+    const roster: TodoRoster = {
+      people: projection ? Identities.rosterPeople(projection.identities) : [],
+      takesAssignees: (listId) => !!config && Identities.takesAssignees(listId, config),
+    };
+    this._rosterMemo = { from: config, roster };
+    return roster;
+  }
 
   /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
   private _cardWidthPx: number | null = null;
@@ -3160,7 +3192,7 @@ class CalendarCardPro extends LitElement {
     event: Types.CalendarEventData,
     hidden: ReadonlySet<string> = this._activeHiddenCalendars,
   ): boolean {
-    const unit = Groups.filterUnit(event._matchedConfig) || (event._entityId ?? '');
+    const unit = Identities.filterUnit(event._matchedConfig) || (event._entityId ?? '');
     return !hidden.has(unit) && !Visibility.entryHidden(event, this._visibility);
   }
 
@@ -3225,25 +3257,21 @@ class CalendarCardPro extends LitElement {
       return cache.ids;
     }
     const ids = new Set([...visibility.calendars, ...visibility.lists]);
-    this._groupsGone(visibility, ids);
+    this._identitiesGone(visibility, ids);
     this._goneIdsCache = { visibility, entities: this.config?.entities, ids };
     return ids;
   }
 
   /**
-   * Adjusts the gone ids to the filter's units where entries are grouped: a group is gone once
-   * every entry in it is hidden by conditions, and a calendar's own unit once every entry outside
-   * any group is. Without groups it leaves the set as the calendars gave it.
+   * Adjusts the gone ids to the filter's units where entries are under identities: an identity's
+   * unit is gone once every entry in it is hidden by conditions, and a calendar's own unit once
+   * every entry outside any identity is. Without identities it leaves the set as the calendars
+   * gave it.
    */
-  private _groupsGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
+  private _identitiesGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
     const entities = this.config?.entities;
-    if (
-      !Array.isArray(entities) ||
-      !entities.some((entry) => Groups.filterUnit(entry).startsWith('group:'))
-    ) {
-      return;
-    }
-    for (const unit of Groups.filterUnits(entities)) {
+    if (!Identities.hasOwnedEntries(entities)) return;
+    for (const unit of Identities.filterUnits(entities)) {
       const gone = unit.entries.every((entry) =>
         Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
       );
@@ -3369,8 +3397,42 @@ class CalendarCardPro extends LitElement {
         view,
       ),
       hidden,
+      this._identityLaneLists(visibility.lists),
     );
     this._shownLanesCache = { config, view, visibility, hidden, lanes };
+    return lanes;
+  }
+
+  /**
+   * The lists drawn into an identity's lane, by lane, without those this viewer's conditions
+   * hide or that stay off calendar days: what keeps the lane while its calendars are hidden.
+   * None on a card without identities.
+   *
+   * @param gone - The lists this viewer's conditions hide
+   * @returns The lists, by lane key
+   */
+  private _identityLaneLists(
+    gone: ReadonlySet<string>,
+  ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
+    const projection = this.config._identities;
+    if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
+    // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
+    const offDays = new Set<string>();
+    const seen = new Set<string>();
+    for (const item of [this.config.todo_lists ?? []].flat()) {
+      const entry = typeof item === 'string' ? { entity: item } : item;
+      const id = entry?.entity;
+      if (typeof id !== 'string' || seen.has(id)) continue;
+      seen.add(id);
+      if (entry.show_in_calendar === false) offDays.add(id);
+    }
+    const lanes = new Map<string, string[]>();
+    for (const [list, { owner, look }] of Object.entries(projection.lists)) {
+      if (look === undefined || gone.has(list) || offDays.has(list)) continue;
+      if (!this._todoSetup.lists.includes(list)) continue;
+      const key = Identities.identityKey(owner);
+      lanes.set(key, [...(lanes.get(key) ?? []), list]);
+    }
     return lanes;
   }
 
@@ -3625,7 +3687,9 @@ class CalendarCardPro extends LitElement {
    */
   private get _legendDiffersFromStart(): boolean {
     const hidden = this._activeHiddenCalendars;
-    const start = this._isBeingEdited ? [] : this._startHiddenCalendars();
+    const start = this._isBeingEdited
+      ? []
+      : [...this._startHiddenCalendars(), ...this._startHiddenLists()];
     const gone = this._goneIds;
     return (
       [...hidden].some((id) => !gone.has(id) && !start.includes(id)) ||
@@ -3662,10 +3726,14 @@ class CalendarCardPro extends LitElement {
    * hidden list would come back.
    */
   private get _filterIds(): string[] {
-    return TodoConfig.filterableIds(
+    const ids = TodoConfig.filterableIds(
       Legend.legendCalendarIds(this.config.entities),
       this._todoSetup,
     );
+    if (this.config._identities === undefined) return ids;
+    // An identity left out of the filter leaves its lists out with its calendars.
+    const out = new Set(Identities.listsByFlag(this.config, 'left_out'));
+    return out.size === 0 ? ids : ids.filter((id) => !out.has(id));
   }
 
   /**
@@ -3683,7 +3751,20 @@ class CalendarCardPro extends LitElement {
 
   /** The lists this device hides with the filter, which the to-do choice keeps. */
   private _storedHiddenLists(): string[] {
-    return this._todoChoice(this._configFingerprint).hiddenLists ?? [];
+    return this._todoChoice(this._configFingerprint).hiddenLists ?? this._startHiddenLists();
+  }
+
+  /**
+   * The lists the filter starts with hidden, on a device that has chosen nothing for this
+   * configuration's lists: those under an identity that sets `hidden_by_default`. None on a card
+   * without identities, or without a legend.
+   *
+   * @returns Entity ids
+   */
+  private _startHiddenLists(): string[] {
+    if (!this._wantsLegend || this.config._identities === undefined) return [];
+    const lists = new Set(this._todoSetup.lists);
+    return Identities.listsByFlag(this.config, 'hidden_by_default').filter((id) => lists.has(id));
   }
 
   /**
@@ -8330,6 +8411,9 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
+    // The faces' stylesheet, on a card with people or shared spaces alone.
+    if (this.shadowRoot)
+      syncIdentityStyles(this.shadowRoot, this.config?._identities !== undefined);
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -12071,6 +12155,7 @@ class CalendarCardPro extends LitElement {
 
     this.config = mergedConfig;
     this.config.entities = Config.normalizeEntities(this.config.entities);
+    Config.applyIdentities(this.config);
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
     const dropsTodos = this._todoSetup.kind !== 'none' && todos.kind === 'none';
     this._todoSetup = todos;
@@ -12311,8 +12396,8 @@ class CalendarCardPro extends LitElement {
     const stored = this._wantsLegend
       ? ViewChoice.readStoredHiddenCalendars(fingerprint, ViewChoice.deviceStorage(), start)
       : undefined;
-    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? [])].filter((id) =>
-      calendars.has(id),
+    const hidden = [...(stored ?? start), ...(todo.hiddenLists ?? this._startHiddenLists())].filter(
+      (id) => calendars.has(id),
     );
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
@@ -15122,51 +15207,34 @@ class CalendarCardPro extends LitElement {
           shown: !hidden.has(id),
         };
       });
-    const groupUnits = new Map(
-      Groups.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
+    const projection = this.config._identities;
+    const units = new Map(
+      Identities.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
     );
-    const calendars = ids
+    // A list under a written identity shares its chip; never a calendar's it merely links.
+    const owner = (listId: string) => projection?.lists[listId]?.owner;
+    const identityChip = (identity: Types.Identity, entries: ReadonlyArray<unknown>) =>
+      this._identityChip(identity, entries, lists, hidden, registryColors, translations);
+    const calendars: Legend.LegendCalendar[] = ids
       .filter((id) => !listIds.has(id))
       .map((id) => {
-        const unit = groupUnits.get(id);
-        if (unit?.group !== undefined) {
-          // A group is one row: the first entry's color, the name written, and the calendars it
-          // holds that this viewer sees named once each, in the order they first appear.
-          const visible = unit.entries.filter(
-            (entry) =>
-              !Visibility.configEntryHidden(entry as Types.EntityConfig | string, this._visibility),
-          );
-          const names = [
-            ...new Set(
-              visible.map((entry) =>
-                this._calendarName(
-                  typeof entry === 'string' ? entry : (entry as Types.EntityConfig).entity,
-                ),
-              ),
-            ),
-          ];
-          return {
-            id,
-            name: unit.group,
-            color: EventUtils.getEntryAccentColor(
-              (visible[0] ?? unit.entries[0]) as Types.EntityConfig | string,
-              this.effectiveConfig,
-              registryColors,
-            ),
-            shown: !hidden.has(id),
-            sources: translations.groupSources.replace(
-              '{names}',
-              FormatUtils.formatNameList(names, this.effectiveLanguage),
-            ),
-          };
-        }
-        const parts = lists.filter((list) => links.get(list.id) === id);
+        const unit = units.get(id);
+        const identity =
+          unit?.identity === undefined ? undefined : Identities.identityOfKey(id, this.config);
+        if (identity) return identityChip(identity, unit!.entries);
+        const parts = lists.filter(
+          (list) => links.get(list.id) === id && owner(list.id) === undefined,
+        );
         return {
           id,
           name: this._calendarName(id),
+          // A calendar's chip keeps the color of its first entry as written, under an identity or
+          // not, as it always had (`_identities.entities`).
           color: EventUtils.getEntityAccentColorWithOpacity(
             id,
-            this.effectiveConfig,
+            projection
+              ? { ...this.effectiveConfig, entities: [...projection.entities] }
+              : this.effectiveConfig,
             undefined,
             undefined,
             registryColors,
@@ -15176,9 +15244,40 @@ class CalendarCardPro extends LitElement {
           ...(parts.length > 0 && { parts }),
         };
       });
-    const own = lists.filter(
-      (list) => !calendars.some((calendar) => calendar.id === links.get(list.id)),
-    );
+    // An identity whose calendars this viewer's conditions hide keeps its chip where they would
+    // be, while a list of it shows; one with only lists draws its chip among the lists, where its
+    // first list is.
+    const placed = new Set(calendars.map((calendar) => calendar.id));
+    const order = Identities.listedUnits(this.config.entities);
+    const listed = new Set(order.filter((key) => Identities.isIdentityUnit(key)));
+    const own: Legend.LegendCalendar[] = [];
+    for (const list of lists) {
+      const id = owner(list.id);
+      if (id !== undefined) {
+        const key = Identities.identityKey(id);
+        if (placed.has(key)) continue;
+        const identity = Identities.identityOfKey(key, this.config);
+        // Left out of the filter with `show_in_legend: false` on a calendar of its own, its lists
+        // keep their own chips, as a linked list does whose calendar is left out.
+        const leftOut = units.has(key) ? !listed.has(key) : identity?.show_in_legend === false;
+        if (identity && !leftOut) {
+          placed.add(key);
+          const chip = { ...identityChip(identity, []), bare: true };
+          if (listed.has(key)) {
+            calendars.push(chip);
+            calendars.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+          } else {
+            own.push(chip);
+          }
+          continue;
+        }
+        if (identity?.show_in_legend === false) continue;
+      }
+      if (calendars.some((calendar) => calendar.id === links.get(list.id))) {
+        if (id === undefined) continue;
+      }
+      own.push(list);
+    }
 
     return {
       calendars,
@@ -15204,6 +15303,109 @@ class CalendarCardPro extends LitElement {
       },
       onSetAll: (shown) => this._setAllCalendars(shown),
     };
+  }
+
+  /**
+   * The chip of a written identity: one for everything under it, its lists split from its
+   * calendars in the menu as a person's always were.
+   *
+   * With a look of its own (a person, or a shared space with a color or mark) it is named and
+   * colored as the identity, and draws its face: its picture, icon or mark, a person's initial
+   * where there is nothing else. Without one it is faceless, in the color of its first entry
+   * this viewer sees, with a From line naming what it holds.
+   *
+   * @param identity - The identity
+   * @param entries - Its calendar entries the filter lists, in the order written
+   * @param lists - The lists the legend lists
+   * @param hidden - The filter's hidden set
+   * @param registryColors - Colors Home Assistant holds
+   * @param translations - The card's strings
+   * @returns The chip
+   */
+  private _identityChip(
+    identity: Types.Identity,
+    entries: ReadonlyArray<unknown>,
+    lists: ReadonlyArray<Legend.LegendCalendar>,
+    hidden: ReadonlySet<string>,
+    registryColors: ReadonlyMap<string, string>,
+    translations: Types.Translations,
+  ): Legend.LegendCalendar {
+    const id = Identities.identityKey(identity.id);
+    const projection = this.config._identities;
+    const parts = lists.filter((list) => projection?.lists[list.id]?.owner === identity.id);
+    const visible = entries.filter(
+      (entry) =>
+        !Visibility.configEntryHidden(entry as Types.EntityConfig | string, this._visibility),
+    ) as Types.EntityConfig[];
+    const name = Identities.identityName(identity, this.hass);
+    const chip = {
+      id,
+      name,
+      shown: !hidden.has(id),
+      ...(parts.length > 0 && { parts }),
+    };
+    if (!Identities.hasLook(identity)) {
+      // Grouping: the calendars and lists it holds that this viewer sees, named once each.
+      const names = [
+        ...new Set([
+          ...visible.map((entry) => this._calendarName(entry.entity)),
+          ...parts.map((part) => part.name),
+        ]),
+      ];
+      const first = visible[0] ?? (entries[0] as Types.EntityConfig | undefined);
+      return {
+        ...chip,
+        color: first
+          ? EventUtils.getEntryAccentColor(first, this.effectiveConfig, registryColors, this.hass)
+          : (parts[0]?.color ?? 'var(--primary-color)'),
+        sources: translations.groupSources.replace(
+          '{names}',
+          FormatUtils.formatNameList(names, this.effectiveLanguage),
+        ),
+      };
+    }
+    const from = projection?.firstSource[identity.id] ?? '';
+    const look: Types.EntityConfig = {
+      entity: from,
+      accent_color: Identities.lookColor(identity),
+      label: Identities.lookLabel(identity),
+      label_type: identity.label !== undefined ? identity.label_type : undefined,
+      label_icon_color: identity.label_icon_color,
+      _lookFrom: from,
+    };
+    return {
+      ...chip,
+      color: EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass),
+      face: this._identityFace(identity, look),
+    };
+  }
+
+  /**
+   * An identity's face on its chip: the first part of its mark that Home Assistant resolves,
+   * drawn as an event's label is, else a person's initial; nothing for a shared space without a
+   * mark, or one whose `label_type` is `none`.
+   *
+   * @param identity - An identity with a look
+   * @param look - Its look, as an entry
+   * @returns The face, or undefined
+   */
+  private _identityFace(
+    identity: Types.Identity,
+    look: Types.EntityConfig,
+  ): TemplateResult | undefined {
+    const [part] = EventUtils.resolveLabelParts(
+      look.entity,
+      this.effectiveConfig,
+      { _entityId: look.entity, _matchedConfig: look } as Types.CalendarEventData,
+      this.safeHass,
+    ).filter((label) => Helpers.resolveLabelType(label.value, label.type) !== 'none');
+    if (part) {
+      const drawn = renderLabel(part.value, part.iconColor, part.type, '');
+      if (drawn !== nothing) return html`${drawn}`;
+    }
+    if (identity.kind !== 'person' || identity.label_type === 'none') return undefined;
+    const initial = Identities.initialOf(Identities.identityName(identity, this.hass));
+    return html`<span class="legend-chip-initial">${initial}</span>`;
   }
 
   /**
@@ -15349,9 +15551,13 @@ class CalendarCardPro extends LitElement {
       const lists = new Set(this._todoSetup.lists);
       const calendars = new Set([...next].filter((id) => !lists.has(id)));
       if (lists.size > 0) {
+        // Forgotten at the configured start, as the calendars are; an identity's lists that start
+        // hidden are stored as shown, an empty list, once shown.
         const hidden = [...next].filter((id) => lists.has(id));
         this._listsMatchStorage = this._storeTodoChoice({
-          hiddenLists: hidden.length > 0 ? hidden : undefined,
+          hiddenLists: sameCalendars(new Set(hidden), this._startHiddenLists())
+            ? undefined
+            : hidden,
         });
       }
       this._hiddenMatchesStorage = ViewChoice.writeHiddenCalendars(
@@ -16616,7 +16822,7 @@ class CalendarCardPro extends LitElement {
     // layout fitted to the width the dock leaves it (spec §6.2).
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
-    const start = this._startHiddenCalendars();
+    const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
     if (!sameCalendars(this._hiddenCalendars, start)) {
       this._hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);

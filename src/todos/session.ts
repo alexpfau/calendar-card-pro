@@ -10,7 +10,7 @@
 import { rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
-import { calendarColors } from './colors';
+import { calendarColors, linkedColor } from './colors';
 import {
   type ResolvedTodos,
   listLane,
@@ -19,6 +19,7 @@ import {
   resolveLinks,
   resolveTodos,
   scaledFor,
+  withIdentityLooks,
 } from './config';
 import type { LaneLabel, TodoHost, TodoKit } from './kit';
 import type { ListModel } from './model';
@@ -156,12 +157,16 @@ export class Session {
     // A link is read against the card's own calendars; the overlay's lists come from its opener as
     // the opener read them, link and all, but at the scale of the calendars it draws itself.
     const lists = (
-      (frame?.lists && scaledFor(frame.lists, config.entities)) ??
-      resolveLinks(
-        normalizeTodoLists(config.todo_lists, warn),
-        config.entities,
-        warn,
-        config.accent_color,
+      (frame?.lists &&
+        withIdentityLooks(scaledFor(frame.lists, config.entities), config._identities?.lists)) ??
+      withIdentityLooks(
+        resolveLinks(
+          normalizeTodoLists(config.todo_lists, warn),
+          config.entities,
+          warn,
+          config.accent_color,
+        ),
+        config._identities?.lists,
       )
     ).filter((list) => ids.includes(list.entity));
     // The overlay receives the opener's raw settings in its config even before the opener
@@ -268,19 +273,56 @@ export class Session {
     }
     const colorOf = this.host.templateColor;
     const lists = this.lists();
+    const painted = colorOf ? lists.map((list) => resolveLinkColors(list, colorOf)) : lists;
     const model = buildModel({
-      lists: colorOf ? lists.map((list) => resolveLinkColors(list, colorOf)) : lists,
+      lists: painted,
+      palette: this.palette(painted, registry),
       todos: this.todos(),
       consumer: this.consumer,
       hass,
       now,
-      calendarColors: calendarColors(config),
+      // As written, under identities too, so putting a calendar under one never recolors a list
+      // (rule P, `config/identities.ts`).
+      calendarColors: calendarColors(
+        config._identities ? { ...config, entities: config._identities.entities } : config,
+      ),
       mixes: this.kit.supportsColorMix(),
       registry,
       roster,
     });
     this.built = { key, model };
     return model;
+  }
+
+  /**
+   * Each list's own color for the palette on a card with identities: its link read off the
+   * calendars as written, so an identity's look never moves another list's palette color (rule P).
+   * Undefined on every other card, and in the full-size overlay, whose lists are its opener's.
+   *
+   * @param lists - The lists the model draws, colors resolved
+   * @param registry - Each entity's color in Home Assistant's registry
+   * @returns Each list's color for the palette, or undefined
+   */
+  private palette(
+    lists: ReadonlyArray<ResolvedTodoList>,
+    registry: ReadonlyMap<string, string>,
+  ): Array<string | undefined> | undefined {
+    const config = this.host.config();
+    const written = config._identities?.entities;
+    if (written === undefined || this.host.frame()?.lists) return undefined;
+    const colorOf = this.host.templateColor;
+    const links = new Map(
+      resolveLinks(
+        normalizeTodoLists(config.todo_lists),
+        written,
+        undefined,
+        config.accent_color,
+      ).map((list) => [
+        list.entity,
+        colorOf ? resolveLinkColors(list, colorOf).linked : list.linked,
+      ]),
+    );
+    return lists.map((list) => list.color ?? linkedColor(links.get(list.entity), registry));
   }
 
   /**

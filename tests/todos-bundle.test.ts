@@ -147,10 +147,13 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // Calendar-day leaves read the layout's label switch and the dashboard's direction.
   53: ['2b52a512670ccffc'],
   54: ['6e67547dcb64b3e1'],
-  // v7.1's named-groups removal, recorded here as history: feature/v7.2 never applied it.
+  // v7.1's: the card's language file no longer carries the group-source string. Kept as history;
+  // v7.2 still carries it, for a shared space's From line.
   55: ['432157882c6dffb5'],
+  // Lists take the look of the identity they belong to, and the card hands over its identities.
+  56: ['7ed41cb3e0157951'],
   // The card hands over whom its to-dos can be assigned to (backlog item 817).
-  57: ['54f996201fd9418f'],
+  57: ['455f6782d4d50782'],
 };
 
 describe('the kit version', () => {

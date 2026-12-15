@@ -205,3 +205,59 @@ describe('a card that reads the line', () => {
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep notes.");
   });
 });
+
+describe('a café card: people with no calendars, and one shared list', () => {
+  const CAFE = {
+    identities: [
+      { id: 'maya', kind: 'person', name: 'Maya' },
+      { id: 'ben', kind: 'person', name: 'Ben', person: 'person.ben' },
+      { id: 'cafe', kind: 'shared', name: 'Café', color: '#8d6e63' },
+    ],
+    todo_lists: [
+      { entity: CHORES, belongs_to: 'cafe' },
+      { entity: ERRANDS, belongs_to: 'ben' },
+    ],
+  };
+  type Hosted = Card & {
+    _todoHost: {
+      roster(): {
+        people: ReadonlyArray<{ token: string; identity: string }>;
+        takesAssignees(listId: string): boolean;
+      };
+    };
+  };
+
+  it('hands over its people, and assigns on the shared list alone', async () => {
+    const { card } = await onChores(CAFE);
+    const roster = (card as Hosted)._todoHost.roster();
+    expect(roster.people).toEqual([
+      { token: 'maya', identity: 'maya' },
+      { token: 'person.ben', identity: 'ben' },
+    ]);
+    expect([roster.takesAssignees(CHORES), roster.takesAssignees(ERRANDS)]).toEqual([true, false]);
+    // The same roster while the configuration stays, so the model is not built again for it.
+    expect((card as Hosted)._todoHost.roster()).toBe(roster);
+  });
+
+  it('reads the line with assigning on by itself, priority off', async () => {
+    const { at, card } = await onChores(CAFE);
+    expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
+    await editPlumber(card);
+    await typeAndSave(card, '.todo-add-notes', 'Kitchen sink, and the tap');
+    expect(updates(at)).toEqual([
+      { item: 'p1', description: `Kitchen sink, and the tap\n${LINE}` },
+    ]);
+  });
+
+  it('reads none where `assignees: false` turns it off', async () => {
+    const { card } = await onChores({ ...CAFE, todos: { assignees: false } });
+    expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
+  });
+
+  it('hands over no one on a card without people', async () => {
+    const { card } = await onChores();
+    const roster = (card as Hosted)._todoHost.roster();
+    expect(roster.people).toEqual([]);
+    expect(roster.takesAssignees(CHORES)).toBe(true);
+  });
+});
