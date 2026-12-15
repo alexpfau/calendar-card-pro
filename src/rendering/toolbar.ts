@@ -1788,8 +1788,8 @@ function renderMonth(heading: MonthHeading, nav: DateNavigation | undefined): Te
 }
 
 /**
- * The legend, when its button is drawn in the action row: folded, beside chips that hold a
- * person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
+ * The legend, when its button is drawn in the action row: folded, beside chips that scroll or hold
+ * a person's (`drawsFilterButton`), or in the To-dos body, which draws the button alone whatever
  * `legend` says (backlog item 708).
  *
  * @param toolbar - The controls the card wants
@@ -1885,8 +1885,9 @@ function renderActionRow(
 }
 
 /**
- * Render the heading row: the title over the month at its start, the chips where they fit, and
- * the date navigation at its end.
+ * Render the heading row: the title over the month at its start, the chips where they fit or
+ * where three of them do, in a strip that scrolls (`chip-strip.ts`), and the date navigation at its
+ * end.
  *
  * The title and the month are one block, the title a small label over the month, so a long
  * title wraps within it and the controls beside it never move. Those controls are smaller than
@@ -1919,6 +1920,8 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     'card-toolbar',
     'toolbar-heading',
     chips ? 'chips-shown' : '',
+    // Chips that scroll stand further from the title and the arrows (`chip-strip.ts`).
+    chips?.scrolls ? 'chips-scroll' : '',
     // Only the overlay's Close, alone, draws the row without a month (`closeInActionRow`).
     heading || todos ? '' : 'no-month',
     todos ? 'todos-body' : '',

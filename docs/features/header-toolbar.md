@@ -343,9 +343,14 @@ while the editor is open, else as a menu.
   alone in two presses: Hide all, then that calendar's checkbox. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
   nothing to change.
-- **The chips show only where all of them fit** between the month and the arrows. Where they do
-  not, the card draws exactly what `legend: menu` draws, never some of the chips, and they come
-  back once the card is wide enough again, as when a tablet is turned.
+- **Chips that don't all fit scroll sideways** between the month and the arrows, as long as at
+  least three whole chips fit. The strip's edge fades out on a side with more chips beyond it,
+  and only there. The filter button joins the top row while they scroll, so every calendar is
+  still one press away.
+- **Narrower still, the chips fold into the filter button**, as on most phones: the card draws
+  exactly what `legend: menu` draws, and the chips come back once the card is wide enough again,
+  as when a tablet is turned. Whether three chips fit depends on their names, so a card with
+  long names folds where one with short names scrolls.
 - **The To-dos view draws the menu's button**, never the chips, so they never crowd the view's
   heading. The calendar's layouts keep the chips; see
   [The To-dos View](/features/todos#the-to-dos-view).
@@ -354,6 +359,21 @@ while the editor is open, else as a menu.
 - **To-do lists come after the calendars** on a card with them, under a heading of their own in the
   menu, and a list that belongs to a calendar shares its chip; see
   [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
+
+::: details Scrolling the Chips
+
+- **A mouse wheel** scrolls the chips sideways while the pointer is over them, and scrolls the
+  page again at either end. A trackpad and a finger scroll them as any row does.
+- **Dragging with a mouse** scrolls them too. A press that moves more than a few pixels is a
+  drag, and turns no calendar on or off.
+- **With the keyboard**, Tab moves from chip to chip as always, and a chip cut by the edge
+  scrolls fully into view, its focus ring clear of the fade.
+- **Screen readers** find every chip in the group, scrolled out of sight or not, and the filter
+  button names how many calendars it lists ("Calendar filter, 10 calendars").
+- **In a high-contrast mode** the fade is drawn as a thin line at each edge with more chips.
+- **Right-to-left**, the strip starts at the right and fades on the left first.
+
+:::
 
 Each device remembers which calendars it hides, as it remembers its
 [layout](#switching-between-layouts). A change to the card's configuration shows every calendar
@@ -898,7 +918,7 @@ toolbar:
 ```
 
 - The top row, the month and the filter's menu keep their size.
-- Larger chips need more room, so on a narrower card they fold into the
+- Larger chips need more room, so on a narrower card they scroll and fold into the
   [filter's button](#showing-hiding-calendars) sooner, and the month takes its short form sooner
   beside the larger arrows.
 - The size belongs to the card, so a phone showing the same dashboard draws them large too.

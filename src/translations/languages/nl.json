@@ -38,6 +38,7 @@
   "newEvent": "Nieuwe afspraak",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",
+  "filterTotal": "Agendafilter, {count} agenda's",
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",
   "groupSources": "Van {names}",

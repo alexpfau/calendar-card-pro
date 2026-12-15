@@ -125,6 +125,7 @@ src/
 │   ├── card-size.ts              # The whole card's height in every layout
 │   ├── toolbar.ts                # Header toolbar and its controls
 │   ├── legend.ts                 # The calendar filter: its chips, its button and menu
+│   ├── chip-strip.ts             # The filter's chips scrolling sideways: fades, wheel, drag
 │   ├── menu.ts                   # The toolbar's menus: placed, painted, opened and closed
 │   ├── surface.ts                # Opaque menu and switcher surfaces under see-through themes
 │   ├── view-pictograms.ts        # The picture of each view, for editor and toolbar
@@ -226,7 +227,7 @@ src/
     ├── title-words.ts            # Splits grid titles so they wrap only at spaces
     ├── view-choice.ts            # Per-device view choice and hidden calendars
     ├── todo-choice.ts            # Per-device to-do choices, in a key of their own
-    ├── toolbar-fold.ts           # Which start controls fold into the menu
+    ├── toolbar-fold.ts           # Which start controls fold into the menu; chips fit, scroll or fold
     ├── search.ts                 # Searching events: the window, folding, matching, order
     ├── editor-url.ts             # Where the editor file lives, relative to the card
     ├── todos-loader.ts           # Loads `todos.js` beside the card, with the card's kit

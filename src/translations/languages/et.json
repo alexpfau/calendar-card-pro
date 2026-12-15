@@ -51,6 +51,7 @@
   "newEvent": "Uus sündmus",
   "movedTo": "Teisaldatud: {time}",
   "undo": "Võta tagasi",
+  "filterTotal": "Kalendrite filter, {count} kalendrit",
   "showAll": "Näita kõiki",
   "hideAll": "Peida kõik",
   "groupSources": "Kalendrid: {names}",

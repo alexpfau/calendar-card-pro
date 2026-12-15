@@ -30,6 +30,7 @@
   "newEvent": "Nová udalosť",
   "movedTo": "Presunuté na {time}",
   "undo": "Späť",
+  "filterTotal": "Filter kalendárov, kalendáre: {count}",
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",
   "groupSources": "Kalendáre: {names}",

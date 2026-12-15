@@ -38,6 +38,7 @@
   "newEvent": "Nýr viðburður",
   "movedTo": "Fært á {time}",
   "undo": "Afturkalla",
+  "filterTotal": "Dagatalasía, dagatöl: {count}",
   "showAll": "Sýna öll",
   "hideAll": "Fela öll",
   "groupSources": "Dagatöl: {names}",

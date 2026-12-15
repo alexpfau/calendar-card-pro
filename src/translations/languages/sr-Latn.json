@@ -30,6 +30,7 @@
   "newEvent": "Novi događaj",
   "movedTo": "Premešteno na {time}",
   "undo": "Opozovi",
+  "filterTotal": "Filter kalendara, kalendari: {count}",
   "showAll": "Prikaži sve",
   "hideAll": "Sakrij sve",
   "groupSources": "Iz kalendara: {names}",

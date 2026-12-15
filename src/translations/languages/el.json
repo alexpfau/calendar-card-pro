@@ -38,6 +38,7 @@
   "newEvent": "Νέο γεγονός",
   "movedTo": "Μετακινήθηκε: {time}",
   "undo": "Αναίρεση",
+  "filterTotal": "Φίλτρο ημερολογίων, {count} ημερολόγια",
   "showAll": "Εμφάνιση όλων",
   "hideAll": "Απόκρυψη όλων",
   "groupSources": "Ημερολόγια: {names}",

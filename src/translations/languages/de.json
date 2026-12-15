@@ -38,6 +38,7 @@
   "newEvent": "Neuer Termin",
   "movedTo": "Verschoben auf {time}",
   "undo": "Rückgängig",
+  "filterTotal": "Kalenderfilter, {count} Kalender",
   "showAll": "Alle anzeigen",
   "hideAll": "Alle ausblenden",
   "groupSources": "Von {names}",

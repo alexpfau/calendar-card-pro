@@ -1957,11 +1957,12 @@ export const cardStyles = css`
 
   /* ===== CALENDAR LEGEND ===== */
 
-  /* The legend's chips, in the middle of the heading row. All of them or none: chips that do
-     not all fit fold into the filter button in the action row instead (_syncLegendFit in the
-     card), so the chips clip rather than scroll, and never move under a finger. The box leaves
-     the month and the arrows their room and shrinks itself. Padded all round and pulled back by
-     as much, so a focus ring and the touch target around a chip are not clipped with it. */
+  /* The legend's chips, in the middle of the heading row. All of them, or a strip that scrolls
+     while three of them fit (below), or none: below three they fold into the filter button in the
+     action row instead (_syncLegendFit in the card), so chips that fit never move under a finger.
+     The box leaves the month and the arrows their room and shrinks itself. Padded all round and
+     pulled back by as much, so a focus ring and the touch target around a chip are not clipped
+     with it. */
   .toolbar-legend {
     flex: 0 1 auto;
     box-sizing: border-box;
@@ -2006,6 +2007,121 @@ export const cardStyles = css`
   .legend-chip.hidden-calendar {
     background: var(--calendar-card-toolbar-fill);
     color: var(--secondary-text-color);
+  }
+
+  /* Chips that do not all fit, while three of them do, scroll sideways in their own box
+     (rendering/chip-strip.ts). The strip stands 16px from the title's block and its fade 16px from
+     the arrows, the header's next step above the row's 8px, and keeps its 4px gutter at the end
+     for a focus ring rather than giving it back. No scrollbar: a 16px fade marks a side with more
+     chips beyond it (data-left, data-right, set from its position), and only there. A chip a key
+     focuses scrolls 20px clear of the edge, past the fade with its ring. The strip owns its sideways
+     scroll, so a swipe that reaches an end stops there rather than moving the page. */
+  .card-toolbar.toolbar-heading.chips-scroll {
+    column-gap: 16px;
+  }
+
+  .toolbar-heading .toolbar-legend.scrolls {
+    margin-inline-end: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .toolbar-legend.scrolls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar-legend.scrolls .legend-chip {
+    scroll-margin-inline: 4px;
+  }
+
+  .toolbar-legend.scrolls[data-left] {
+    --calendar-card-strip-left: transparent;
+  }
+
+  .toolbar-legend.scrolls[data-right] {
+    --calendar-card-strip-right: transparent;
+  }
+
+  .toolbar-legend.scrolls:is([data-left], [data-right]) {
+    --calendar-card-strip-fade: linear-gradient(
+      to right,
+      var(--calendar-card-strip-left, black),
+      black 16px,
+      black calc(100% - 16px),
+      var(--calendar-card-strip-right, black)
+    );
+    -webkit-mask-image: var(--calendar-card-strip-fade);
+    mask-image: var(--calendar-card-strip-fade);
+  }
+
+  /* While a mouse drags the strip, the chip it started on keeps its tint rather than reading as
+     pressed: the drag toggles nothing. */
+  .toolbar-legend.scrolls[data-dragging],
+  .toolbar-legend.scrolls[data-dragging] .legend-chip {
+    cursor: grabbing;
+  }
+
+  .toolbar-legend.scrolls[data-dragging] .legend-chip:not(.hidden-calendar) {
+    background: color-mix(in srgb, var(--calendar-card-legend-color) 24%, transparent);
+  }
+
+  .toolbar-legend.scrolls[data-dragging] .legend-chip.hidden-calendar {
+    background: var(--calendar-card-toolbar-fill);
+  }
+
+  /* Forced colors drop the chips' washes, so a fade would cut chips with nothing to say why. The
+     masks go, and a 1px line in the system's text color stands at each side with more chips,
+     30px of the strip's height, as a divider would; the filter's button lists every calendar
+     there too. Each chip is outlined, dashed while hidden, so a cut one still reads as a chip;
+     hover, press and focus keep the outlines every control draws for them. */
+  @media (forced-colors: active) {
+    .toolbar-legend.scrolls:is([data-left], [data-right]) {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    .toolbar-legend.scrolls[data-left] {
+      border-left: 1px solid CanvasText;
+      border-image: linear-gradient(
+          transparent 7px,
+          CanvasText 7px,
+          CanvasText calc(100% - 7px),
+          transparent calc(100% - 7px)
+        )
+        1;
+      padding-left: 3px;
+    }
+
+    .toolbar-legend.scrolls[data-right] {
+      border-right: 1px solid CanvasText;
+      border-image: linear-gradient(
+          transparent 7px,
+          CanvasText 7px,
+          CanvasText calc(100% - 7px),
+          transparent calc(100% - 7px)
+        )
+        1;
+      padding-right: 3px;
+    }
+
+    .toolbar-legend.scrolls .legend-chip:not(:hover, :active, :focus-visible) {
+      outline: 1px solid ButtonText;
+      outline-offset: -1px;
+    }
+
+    .toolbar-legend.scrolls .legend-chip.hidden-calendar:not(:hover, :active, :focus-visible) {
+      outline-style: dashed;
+      outline-color: GrayText;
+    }
+
+    .toolbar-legend.scrolls .legend-chip.hidden-calendar {
+      color: GrayText;
+    }
   }
 
   /* A long name is cut short with an ellipsis, so one calendar cannot take the whole row; its

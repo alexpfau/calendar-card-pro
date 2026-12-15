@@ -58,6 +58,7 @@ import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
 import * as CardSize from './rendering/card-size';
+import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
@@ -2431,6 +2432,15 @@ class CalendarCardPro extends LitElement {
    * and the card width from which they fit again. See `_syncLegendFit`.
    */
   private _legendFold: { signature: string; unfoldAtPx: number } | null = null;
+
+  /**
+   * Set while the legend's chips scroll in a strip rather than fit or fold: what they were drawn
+   * with, as `_legendFold` keeps it. See `_syncLegendFit`.
+   */
+  private _legendStrip: string | null = null;
+
+  /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
+  private readonly _chipStrip = new ChipStrip.ChipStrip();
 
   /**
    * The people whose split the viewer opened or closed in the filter's menu, by calendar id; one
@@ -12317,6 +12327,7 @@ class CalendarCardPro extends LitElement {
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
     this._legendFold = null;
+    this._legendStrip = null;
     return true;
   }
 
@@ -12346,6 +12357,7 @@ class CalendarCardPro extends LitElement {
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = false;
     this._legendFold = null;
+    this._legendStrip = null;
     return true;
   }
 
@@ -15179,6 +15191,10 @@ class CalendarCardPro extends LitElement {
     const own = lists.filter(
       (list) => !calendars.some((calendar) => calendar.id === links.get(list.id)),
     );
+    const signature = this._legendSignature(Legend.legendItems({ calendars, lists: own }));
+    const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
+    // A strip is judged for these chips at the width they were measured at (`_syncLegendFit`).
+    const scrolls = !folded && this._legendStrip === signature;
 
     return {
       calendars,
@@ -15190,9 +15206,15 @@ class CalendarCardPro extends LitElement {
         opened: this._legendOpened,
       }),
       name: this._haString('ui.components.calendar.my_calendars'),
-      folded:
-        !this._wantsLegendChips ||
-        this._legendFoldedFor(this._legendSignature(Legend.legendItems({ calendars, lists: own }))),
+      folded,
+      ...(scrolls && {
+        scrolls,
+        strip: this._chipStrip,
+        totalName: translations.filterTotal.replace(
+          '{count}',
+          String(calendars.length + own.length),
+        ),
+      }),
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
@@ -15383,19 +15405,23 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Under `legend: chips`, folds the chips into the filter button when they do not all fit in
-   * the heading row, and, after a resize, draws them again once they fit.
+   * Under `legend: chips`, scrolls the chips in a strip when they do not all fit in the heading
+   * row but three of them do, folds them into the filter button below that, and, after a resize,
+   * draws them again once they fit.
    *
    * Reads the chips the last render drew, laid out: their natural width against the room the
    * month, which keeps the room of its widest name in full, and the arrows leave them
-   * (`_legendChipsRoom`). When
-   * they overflow it, the card remembers what they were drawn with and the card width from
-   * which they would fit by a small margin, and draws exactly the `menu` layout instead until
-   * the card is that wide, or the calendars, their names, the language, the view, the fonts,
-   * the navigation or the title size change. Then the chips are drawn again and measured again.
-   * An unfold that still does not fit folds again from a wider width, so the two cannot
-   * alternate. Never a part of the chips, so the card never shows a filter that seems to list
-   * every calendar and does not.
+   * (`_legendChipsRoom`), and the first three chips' widths (`ToolbarFold.chipStripPlan`). Chips
+   * that fit are drawn as they always were. Chips that overflow while three complete ones fit
+   * the strip scroll in it, beside the filter button (`chip-strip.ts`), for what they were drawn
+   * with. Below that, the card remembers what they were drawn with and the card width from
+   * which they would fit, or scroll, by a small margin, and draws exactly the `menu` layout
+   * instead until the card is that wide, or the calendars, their names, the language, the view,
+   * the fonts, the navigation or the title size change. Then the chips are drawn again and
+   * measured again. An unfold that still does not fit folds again from a wider width, so the two
+   * cannot alternate. The strip reads the same numbers whichever form is drawn, so it cannot
+   * alternate with the chips either. Never a part of the chips without a strip, so the card never
+   * shows a filter that seems to list every calendar and does not.
    *
    * After a render (`updated`) this only folds, at the width the legend was last judged at,
    * and before anything is painted, so a card that cannot fit its chips never shows them cut
@@ -15441,34 +15467,72 @@ class CalendarCardPro extends LitElement {
 
     const needed = chips.getBoundingClientRect().width;
     const available = this._legendChipsRoom(lane);
-    if (needed <= 0 || available === null) return;
-    if (needed <= available + 0.5) {
+    if (needed <= 0 || available === null) {
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+    // A strip's room is read off the strip, whose gaps are wider; the plan reasons from the room
+    // chips that fit have, so it reads the same whichever form is drawn.
+    const scrolling = lane.classList.contains('scrolls');
+    const fitRoom = scrolling ? ToolbarFold.fitRoomFromStrip(available) : available;
+    if (!scrolling && needed <= fitRoom + 0.5) {
+      // Chips that fit, drawn as they always were: nothing else is read.
       this._legendUnfoldedAtPx = null;
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+    const plan = ToolbarFold.chipStripPlan({
+      neededPx: needed,
+      fitRoomPx: fitRoom,
+      firstChipsPx: [...chips.children]
+        .slice(0, 3)
+        .map((chip) => chip.getBoundingClientRect().width),
+      chipGapPx: parseFloat(getComputedStyle(chips).columnGap) || 0,
+    });
+    if (plan.mode === 'scroll' && scrolling) {
+      // A strip drawn for these chips and still right: nothing to change, nothing more to read.
+      this._legendUnfoldedAtPx = null;
+      ChipStrip.syncStripEdges(lane);
       return;
     }
 
     const legend = this._legend();
     if (!legend) return;
+    const signature = this._legendSignature(Legend.legendItems(legend));
 
-    const fitsFrom = Math.ceil(cardWidth + needed - available) + Constants.UI.LEGEND_UNFOLD_MARGIN;
+    if (plan.mode !== 'fold') {
+      this._legendUnfoldedAtPx = null;
+      const strip = plan.mode === 'scroll' ? signature : null;
+      if (this._legendStrip !== strip) {
+        this._legendStrip = strip;
+        Logger.debug(
+          strip ? `Legend chips need ${Math.ceil(needed)}px; they scroll` : 'Legend chips fit',
+        );
+        this.requestUpdate();
+      }
+      ChipStrip.syncStripEdges(lane);
+      return;
+    }
+
+    const fitsFrom = Math.ceil(cardWidth + plan.shortPx) + Constants.UI.LEGEND_UNFOLD_MARGIN;
     this._legendWidthPx = cardWidth;
     this._legendFold = {
-      signature: this._legendSignature(Legend.legendItems(legend)),
+      signature,
       unfoldAtPx: Math.max(fitsFrom, (this._legendUnfoldedAtPx ?? 0) + 1),
     };
     this._legendUnfoldedAtPx = null;
     Logger.debug(
-      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(available)}px; folded until ` +
+      `Legend chips need ${Math.ceil(needed)}px of ${Math.floor(fitRoom)}px; folded until ` +
         `${this._legendFold.unfoldAtPx}px`,
     );
     this.requestUpdate();
   }
 
   /**
-   * The room the heading row leaves the legend's chips, in CSS pixels: the row less every month
-   * in full, which the month keeps the room of while the chips show, and the arrows, with a gap
-   * on either side of the chips, and less the chips' box's own padding, which its negative
-   * margins give back. Read from the month's hidden copy and the arrows' group rather than from
+   * The room the heading row leaves the legend's chips, in CSS pixels, in the form drawn: the row
+   * less every month in full, which the month keeps the room of while the chips show, and the
+   * arrows, with a gap on either side of the chips, and less the chips' box's own padding, which
+   * its negative margins give back, all of it but a strip's end gutter. Read from the month's hidden copy and the arrows' group rather than from
    * the chips' box, which never shrinks below nothing: a month and arrows that already overflow
    * the row would otherwise read as no room at all, and say nothing about how much wider the card
    * must be. The same answer whichever layout is drawn. Negative while they overflow.

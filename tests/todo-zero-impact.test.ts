@@ -87,6 +87,18 @@
  * in `grid`, `detached-and-reattached` and `overlay-open` the pill's anchor moved, unchanged, from
  * the end of the axis into that track, the grid container's next child. Nothing else moved.
  *
+ * Chips that do not all fit while three do scroll rather than fold since v7.2, the one change a
+ * card without lists takes from it: the card's stylesheet fingerprint changed in every record,
+ * and nothing else in them moved, since happy-dom measures every chip at nothing and a strip is
+ * offered only on chips it can measure. `legend-chips-scrolling` was taken later, on purpose, to
+ * pin that card: five chips that need 420px of the 344px chips that fit have, three of which fit
+ * the strip (`chipsScroll`). Recorded on the tree before, it differs in exactly these: the card's
+ * fingerprint; the filter button, which was there folded, named "Calendar filter, 5 calendars"
+ * where it was "My calendars"; the heading row's `chips-shown chips-scroll`; the five chips in
+ * their strip, `.toolbar-legend.scrolls`, where nothing was; and one read fewer of each
+ * calendar's state and of `localize`, since a folded card's frame pass asks the legend whether
+ * it may unfold and a strip already drawn asks nothing.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 
@@ -374,6 +386,71 @@ function chipsTooWide(width: number): () => void {
 }
 
 /**
+ * A heading row whose five legend chips, 80px each and 5px apart, need 420px of the 344px it leaves
+ * chips that fit, while the strip's 324px holds three of them and two 16px fades: the one card
+ * whose chips scroll rather than fold since v7.2. Laid out as `chipsTooWide`, with each chip
+ * measured and the stylesheet's gaps, as the browser would.
+ *
+ * @returns Removes the stand-in
+ */
+function chipsScroll(width: number): () => void {
+  const real = HTMLElement.prototype.getBoundingClientRect;
+  const box = (left: number, right: number) =>
+    ({
+      x: left,
+      y: 0,
+      left,
+      top: 0,
+      right,
+      bottom: 40,
+      width: right - left,
+      height: 40,
+    }) as DOMRect;
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this.localName === 'calendar-card-pro-dev') return box(0, width);
+      if (!this.closest('.toolbar-heading')) return real.call(this);
+      const classes = this.classList;
+      if (classes.contains('toolbar-heading')) return box(0, width);
+      if (classes.contains('toolbar-month') || classes.contains('toolbar-month-probe')) {
+        return box(0, 20);
+      }
+      if (classes.contains('toolbar-legend')) return box(20, width);
+      if (classes.contains('legend-chips')) return box(20, 440);
+      if (classes.contains('legend-chip')) return box(0, 80);
+      return real.call(this);
+    });
+  const realStyle = window.getComputedStyle.bind(window);
+  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const computed = realStyle(element, pseudo);
+    const classes = (element as HTMLElement).classList;
+    if (classes?.contains('toolbar-heading')) {
+      const gap = classes.contains('chips-scroll') ? '16px' : '8px';
+      return { ...computed, columnGap: gap } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-chips')) {
+      return { ...computed, columnGap: '5px' } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('toolbar-legend')) {
+      const strip = classes.contains('scrolls');
+      return {
+        ...computed,
+        paddingLeft: '4px',
+        paddingRight: '4px',
+        marginLeft: '-4px',
+        marginRight: strip ? '0px' : '-4px',
+      } as CSSStyleDeclaration;
+    }
+    return computed;
+  });
+  return () => {
+    rect.mockRestore();
+    style.mockRestore();
+  };
+}
+
+/**
  * Home Assistant's dialog manager, as far as `show-dialog` goes: each dialog made once, handed
  * `hass` and shown, and attached to the document so the record holds it.
  */
@@ -469,6 +546,26 @@ const CASES: ReadonlyArray<Case> = [
     },
     width: 380,
     layout: chipsTooWide,
+  },
+  {
+    // Chips that do not all fit while three do: they scroll beside the filter button (D8).
+    name: 'legend-chips-scrolling',
+    config: {
+      view: 'list',
+      days_to_show: 3,
+      title: 'Family',
+      entities: [ANNA, BEN, FAMILY, 'calendar.leo', 'calendar.mia'],
+      toolbar: {
+        show: true,
+        legend: 'chips',
+        refresh: true,
+        navigation: false,
+        reset: false,
+        view_switcher: false,
+      },
+    },
+    width: 380,
+    layout: chipsScroll,
   },
   {
     // A viewer's choices, then Reset: what is stored, and that the legacy map keeps its bytes.

@@ -4042,6 +4042,25 @@ describe('the toolbar layout', () => {
     }
   });
 
+  it("works out the legend's strip from the gaps and gutter the stylesheet draws", () => {
+    // The strip's room is the room chips that fit have, less its wider gaps and its end gutter
+    // (`utils/toolbar-fold.ts` › `stripRoom`), so the card can judge either form from the other.
+    const { UI } = Constants;
+    expect(declared('.card-toolbar.toolbar-heading', 'gap')).toBe(`${UI.LEGEND_ROW_GAP}px`);
+    expect(declared('.card-toolbar.toolbar-heading.chips-scroll', 'column-gap')).toBe(
+      `${UI.LEGEND_STRIP_GAP}px`,
+    );
+    // Chips that fit give their box's inline padding back with a negative margin at both ends; a
+    // strip keeps it at its end.
+    expect(declared('.toolbar-legend', 'padding')).toBe(`10px ${UI.LEGEND_STRIP_GUTTER}px`);
+    expect(declared('.toolbar-legend', 'margin')).toBe(`-10px -${UI.LEGEND_STRIP_GUTTER}px`);
+    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'margin-inline-end')).toBe('0');
+    // A chip a key focuses scrolls past the fade: the strip's scroll padding is the fade's width.
+    expect(declared('.toolbar-heading .toolbar-legend.scrolls', 'scroll-padding-inline')).toBe(
+      `${UI.LEGEND_STRIP_FADE}px`,
+    );
+  });
+
   it("works out the start group's room from the widths the stylesheet draws", () => {
     // The plan of which start controls fold (`utils/toolbar-fold.ts`) adds the switcher's
     // pictograms on their track, and the row's inset from the card's edges, to the commands.
