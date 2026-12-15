@@ -336,8 +336,9 @@ describe('the feeds in the rendered editor', () => {
     // by Default is another steady switch, beside Show in Calendar Filter. Countdowns and Time Left
     // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Year
     // Pattern is one more steady dropdown; its custom pattern and Read Year From stay out until Custom.
-    // Group is one more steady dropdown, beside Hidden by Default.
-    expect([live.length, steady.length]).toEqual([4, 30]);
+    // Group is one more steady dropdown, beside Hidden by Default. Match Words is one more, beside
+    // Match Against.
+    expect([live.length, steady.length]).toEqual([4, 31]);
 
     const next = later(hass, 'sensor.porch');
     editor.hass = next;

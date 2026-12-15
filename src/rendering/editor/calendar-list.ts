@@ -396,6 +396,7 @@ const WHICH_EVENTS: ReadonlyArray<keyof Types.EntityConfig> = [
   'allowlist',
   'blocklist',
   'filter_field',
+  'filter_match',
   'days_of_week',
   'starts_after',
   'starts_before',
