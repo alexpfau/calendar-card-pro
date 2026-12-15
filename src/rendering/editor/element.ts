@@ -168,9 +168,9 @@ import * as WordLists from './word-lists';
 import * as Workspace from './workspace';
 import * as WriteFrames from './write-frames';
 import * as Config from '../../config/config';
-import * as Identities from '../../config/identities';
 import * as Constants from '../../config/constants';
 import * as DayLine from '../../config/day-line';
+import * as Identities from '../../config/identities';
 import { type TodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -476,6 +476,11 @@ interface ColorArgs {
 
 /** A list whose rows reorder: the calendars, or the toolbar's own buttons. */
 type ReorderList = 'calendar' | 'button' | 'todo_list';
+
+/** A calendar entry, by key, or a to-do list, by entity id, whose owner a page shows. */
+type OwnerSource =
+  | { readonly kind: 'entry'; readonly key: number }
+  | { readonly kind: 'todo_list'; readonly entity: string };
 
 /** The one Add panel while it is open (backlog item 821): what it holds, and what opened it. */
 interface AddState extends People.Draft {
@@ -808,6 +813,7 @@ export class CalendarCardProEditor extends LitElement {
         this.hass,
         ids,
         Todos.todosApply(this._config),
+        this._adding !== undefined,
       )
     ) {
       return true;
@@ -2372,6 +2378,10 @@ export class CalendarCardProEditor extends LitElement {
   private _placeName(route: Navigation.Route): string | undefined {
     if (route.kind === 'entry') return this._entryName(route.key);
     if (route.kind === 'todo_list') return this._listName(route.key);
+    if (route.kind === 'identity') {
+      const identity = People.identitiesOf(this._config ?? {}).find((each) => each.id === route.id);
+      return identity === undefined ? undefined : People.nameOf(identity, this.hass);
+    }
     if (route.kind === 'layout') return this._layoutTitle(route.layout, this._ctx);
     if (route.kind !== 'page') return undefined;
     const page = PAGES.find((each) => each.id === route.page);
@@ -6093,6 +6103,10 @@ export class CalendarCardProEditor extends LitElement {
     if (route.kind === 'todo_list') {
       return TodoList.listRows(this._todoListState()).some((row) => row.key === route.key);
     }
+    // A person's or a shared space's page while the card reads them.
+    if (route.kind === 'identity') {
+      return People.identitiesOf(this._config ?? {}).some((each) => each.id === route.id);
+    }
     if (route.kind !== 'page') return false;
     if (route.scope !== undefined) {
       return topicsFor(route.scope).some((candidate) => candidate.id === route.page);
@@ -7069,7 +7083,9 @@ export class CalendarCardProEditor extends LitElement {
       : notices === undefined
         ? this._renderCalendars(ctx)
         : html`${this._renderCalendars(ctx)} ${notices}`;
-    return html`${calendars}
+    // One binding either way, so a card without people draws the markup it always did.
+    const people = this._renderPeople(ctx);
+    return html`${people === nothing ? calendars : html`${people} ${calendars}`}
     ${Overview.rowGroup(
       t('overview.whole_card'),
       wholeRows,
@@ -9089,8 +9105,11 @@ export class CalendarCardProEditor extends LitElement {
       texts.some((text) => typeof text === 'string' && text.toLowerCase().includes(query));
     const grab = this._grabbed('calendar');
     const calendars = CalendarList.groups(state);
+    const owners = this._rowOwners();
     // Every row keeps a label slot once any has a label, so the names align.
-    const labelSlot = entities.some((entry) => this._rowLabel(entry) !== undefined);
+    const labelSlot = entities.some(
+      (entry, index) => (owners[index]?.label ?? this._rowLabel(entry)) !== undefined,
+    );
     const preview =
       grab === undefined ? undefined : Reorder.order(this._calendarKeys(calendars), grab);
     return calendars.flatMap((calendar) => {
@@ -9101,7 +9120,11 @@ export class CalendarCardProEditor extends LitElement {
       const handle = this._handle('calendar', calendar.entityId, key, name, ctx);
       const rows = calendar.rows.flatMap((row): CalendarView.EntryRowModel[] => {
         const entry = entities[row.index];
-        const parts = this._rowParts(entry, ctx);
+        const owner = owners[row.index];
+        const parts = [
+          ...(owner === undefined ? [] : [owner.name]),
+          ...this._rowParts(entry, ctx),
+        ].slice(0, owner === undefined ? 2 : 3);
         const label = Entities.asEntityConfig(entry).label;
         if (query !== '' && !matches([name, ...parts, label])) {
           return [];
@@ -9141,8 +9164,8 @@ export class CalendarCardProEditor extends LitElement {
             editName: this._string(ctx, 'calendars.edit', {
               row: described.join(', '),
             }),
-            color: this._rowColor(entry),
-            label: this._rowLabel(entry),
+            color: owner?.look ? owner.color : this._rowColor(entry),
+            label: owner?.look ? owner.label : this._rowLabel(entry),
             labelSlot,
             missing,
             tag: this._newEntries.has(row.key) ? this._string(ctx, 'split.new') : undefined,
@@ -9182,6 +9205,43 @@ export class CalendarCardProEditor extends LitElement {
           rows,
         },
       ];
+    });
+  }
+
+  /**
+   * Whom each entry of the calendar list belongs to, where it belongs to someone: their name, and
+   * where they have a look of their own the color and mark the card draws for the entry in its
+   * place. Empty on a card without people or shared spaces.
+   *
+   * @returns The owners, by index in `entities`
+   */
+  private _rowOwners(): ReadonlyArray<
+    | {
+        readonly name: string;
+        readonly look: boolean;
+        readonly color?: string;
+        readonly label?: CalendarView.RowLabel;
+      }
+    | undefined
+  > {
+    const config = this._config!;
+    if (!People.hasIdentities(config)) return [];
+    const hass = this.hass ?? undefined;
+    const ownership = People.ownershipOf(config);
+    return ownership.entries.map((id) => {
+      const identity = ownership.identities.find((each) => each.id === id);
+      if (identity === undefined) return undefined;
+      const face = People.faceOf(identity, hass);
+      const label: CalendarView.RowLabel | undefined =
+        face.type === 'image' || face.type === 'icon' || face.type === 'text'
+          ? { type: face.type, value: face.value }
+          : undefined;
+      return {
+        name: People.nameOf(identity, hass),
+        look: Identities.hasLook(identity),
+        color: face.color === undefined ? undefined : this._calendarColor(face.color),
+        label,
+      };
     });
   }
 
@@ -9553,10 +9613,10 @@ export class CalendarCardProEditor extends LitElement {
         .filter((part) => part !== undefined)
         .join(', ');
       const name = People.nameOf(identity, hass);
-      const kind = this._string(
-        ctx,
-        identity.kind === 'person' ? 'people.kind.person' : 'people.kind.shared',
-      );
+      const kind =
+        identity.kind === 'person'
+          ? this._string(ctx, 'people.kind.person')
+          : this._string(ctx, 'people.kind.shared');
       const counted = count || this._string(ctx, 'people.summary.empty');
       return {
         id: identity.id,
@@ -9666,10 +9726,15 @@ export class CalendarCardProEditor extends LitElement {
   ): TemplateResult {
     const [hass, feed] = this._feed(schema, ctx.language);
     const name = typeof label === 'string' ? label : undefined;
-    return html`<div class="field" data-focus=${key} tabindex="-1" role="group" aria-label=${
-      name ?? nothing
-    }>
+    return html`<div
+      class="field"
+      data-focus=${key}
+      tabindex="-1"
+      role="group"
+      aria-label=${name ?? nothing}
+    >
       <ha-form
+        class="people-form"
         data-hass=${feed}
         .hass=${hass}
         .data=${this._intern(`${key}.data`, data)}
@@ -9737,7 +9802,9 @@ export class CalendarCardProEditor extends LitElement {
         chassis.peopleName,
         { name: typeof written.name === 'string' ? written.name : '' },
         this._string(ctx, 'people.name'),
-        this._string(ctx, person ? 'people.name.helper.person' : 'people.name.helper.shared'),
+        person
+          ? this._string(ctx, 'people.name_hint.person')
+          : this._string(ctx, 'people.name_hint.shared'),
         (value) =>
           this._writeIdentity(
             id,
@@ -9754,7 +9821,9 @@ export class CalendarCardProEditor extends LitElement {
           person: this._string(ctx, 'people.kind.person'),
         },
         identity.kind,
-        this._string(ctx, person ? 'people.kind.person.helper' : 'people.kind.shared.helper'),
+        person
+          ? this._string(ctx, 'people.kind_hint.person')
+          : this._string(ctx, 'people.kind_hint.shared'),
         locked,
         (kind) => {
           this._writeIdentity(id, kindLabel, { kind });
@@ -9790,7 +9859,9 @@ export class CalendarCardProEditor extends LitElement {
         chassis.peopleIcon,
         iconLabel === undefined ? {} : { icon: iconLabel },
         this._string(ctx, 'people.icon'),
-        this._string(ctx, person ? 'people.icon.helper.person' : 'people.icon.helper.shared'),
+        person
+          ? this._string(ctx, 'people.icon_hint.person')
+          : this._string(ctx, 'people.icon_hint.shared'),
         (value) =>
           this._writeIdentity(id, this._string(ctx, 'people.icon'), {
             label: text(value.icon) || undefined,
@@ -9799,7 +9870,9 @@ export class CalendarCardProEditor extends LitElement {
       ${
         keptLabel === undefined
           ? nothing
-          : html`<p class="hint">${this._string(ctx, 'people.label_kept', { label: keptLabel })}</p>`
+          : html`<p class="hint">
+              ${this._string(ctx, 'people.label_kept', { label: keptLabel })}
+            </p>`
       }
       ${this._renderSwatches(
         ctx,
@@ -9818,7 +9891,9 @@ export class CalendarCardProEditor extends LitElement {
         t,
         this._back,
         this._renderHeadActions(ctx, name),
-        this._string(ctx, person ? 'people.page.sub.person' : 'people.page.sub.shared'),
+        person
+          ? this._string(ctx, 'people.page.sub.person')
+          : this._string(ctx, 'people.page.sub.shared'),
         this._string(ctx, 'entry.back'),
       )}
       ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)} ${nameLook}
@@ -9827,7 +9902,7 @@ export class CalendarCardProEditor extends LitElement {
         <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.heading.filter')}</h3>
         <p class="page-line">
           <span
-            >${this._string(ctx, look ? 'people.where' : 'people.where_shared', { name })}</span
+            >${look ? this._string(ctx, 'people.where', { name }) : this._string(ctx, 'people.where_shared', { name })}</span
           >
         </p>
         ${this._renderPeopleField(
@@ -9838,8 +9913,14 @@ export class CalendarCardProEditor extends LitElement {
             show_in_legend: written.show_in_legend !== false,
             hidden_by_default: written.hidden_by_default === true,
           },
-          (field) => this._string(ctx, `people.${field}`),
-          (field) => this._string(ctx, `people.${field}.helper`, { name }),
+          (field) =>
+            field === 'show_in_legend'
+              ? this._string(ctx, 'people.show_in_legend')
+              : this._string(ctx, 'people.hidden_by_default'),
+          (field) =>
+            field === 'show_in_legend'
+              ? this._string(ctx, 'people.show_in_legend_hint', { name })
+              : this._string(ctx, 'people.hidden_by_default_hint', { name }),
           (value) =>
             this._writeIdentity(id, this._string(ctx, 'people.heading.filter'), {
               show_in_legend: value.show_in_legend === false ? false : undefined,
@@ -9848,7 +9929,7 @@ export class CalendarCardProEditor extends LitElement {
         )}
       </section>
       <div class="page-foot entry-remove">
-        <p class="hint">${this._string(ctx, 'people.remove.helper')}</p>
+        <p class="hint">${this._string(ctx, 'people.remove_hint')}</p>
         ${CalendarView.textButton(
           {
             label: this._string(ctx, 'people.remove', { name }),
@@ -9925,7 +10006,11 @@ export class CalendarCardProEditor extends LitElement {
         };
       }),
     ];
-    const schema = this._keep('identity.pick.schema', [id], () => Subforms.chassisSchemas().addCalendar);
+    const schema = this._keep(
+      'identity.pick.schema',
+      [id],
+      () => Subforms.chassisSchemas().addCalendar,
+    );
     const [pickHass, pickFeed] = this._feed(schema, ctx.language);
     const look = Identities.hasLook(identity);
     return html`<section class="page-group" data-heading="identity-sources">
@@ -9940,10 +10025,10 @@ export class CalendarCardProEditor extends LitElement {
         data-focus="identity-picker"
         tabindex="-1"
         role="group"
-        aria-label=${this._string(ctx, 'people.sources.find')}
+        aria-label=${this._string(ctx, 'people.pick')}
       >
         <ha-form
-          class="add-calendar-form"
+          class="people-form"
           data-hass=${pickFeed}
           .hass=${pickHass}
           .data=${this._intern('identity.pick.data', {})}
@@ -9951,7 +10036,7 @@ export class CalendarCardProEditor extends LitElement {
           .computeLabel=${this._keep(
             'identity.pick.label',
             ctx.language,
-            () => () => this._string(ctx, 'people.sources.find'),
+            () => () => this._string(ctx, 'people.pick'),
           )}
           .computeHelper=${this._keep('identity.pick.helper', ctx.language, () => () => '')}
           @value-changed=${(event: CustomEvent) => {
@@ -9966,13 +10051,9 @@ export class CalendarCardProEditor extends LitElement {
         <span
           >${
             look
-              ? this._string(
-                  ctx,
-                  identity.kind === 'person'
-                    ? 'people.sources.look'
-                    : 'people.sources.look_shared',
-                  { name },
-                )
+              ? identity.kind === 'person'
+                ? this._string(ctx, 'people.sources.look', { name })
+                : this._string(ctx, 'people.sources.look_shared', { name })
               : this._string(ctx, 'people.sources.chip_only')
           }</span
         >
@@ -10200,7 +10281,9 @@ export class CalendarCardProEditor extends LitElement {
       after = html`<div class="people-ask" data-unlink=${entity}>
         ${
           loses.conditions
-            ? html`<span>${this._string(ctx, 'people.unlink.loses_conditions', { calendar })}</span>`
+            ? html`<span
+                >${this._string(ctx, 'people.unlink.loses_conditions', { calendar })}</span
+              >`
             : nothing
         }
         ${
@@ -10282,10 +10365,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param ctx - Schema context
    * @returns The block, or nothing on a card without people or shared spaces
    */
-  private _renderOwnerFacts(
-    source: { readonly kind: 'entry'; readonly key: number } | { readonly kind: 'list'; readonly entity: string },
-    ctx: SchemaCtx,
-  ): TemplateResult | typeof nothing {
+  private _renderOwnerFacts(source: OwnerSource, ctx: SchemaCtx): TemplateResult | typeof nothing {
     const config = this._config!;
     const identities = People.identitiesOf(config);
     const hass = this.hass ?? undefined;
@@ -10314,7 +10394,8 @@ export class CalendarCardProEditor extends LitElement {
           )
         : nothing;
     }
-    const listOwner = source.kind === 'list' ? People.ownerOfList(config, source.entity) : undefined;
+    const listOwner =
+      source.kind === 'todo_list' ? People.ownerOfList(config, source.entity) : undefined;
     const owner =
       source.kind === 'entry' ? People.ownerOfEntry(config, index) : listOwner?.identity;
     let facts: TemplateResult | typeof nothing = nothing;
@@ -10327,7 +10408,7 @@ export class CalendarCardProEditor extends LitElement {
       const line =
         text !== undefined
           ? text.note
-          : source.kind === 'list' && owner.kind === 'person'
+          : source.kind === 'todo_list' && owner.kind === 'person'
             ? `${this._string(ctx, 'people.belongs.look', { name })} ${this._string(ctx, 'people.belongs.list_person', { name })}`
             : !look
               ? this._string(ctx, 'people.belongs.chip', { name })
@@ -10374,15 +10455,30 @@ export class CalendarCardProEditor extends LitElement {
     ${PeopleView.ownerChoice(
       'entry-owner',
       this._string(ctx, 'people.owner'),
-      this._string(ctx, 'people.owner.helper'),
+      this._string(ctx, 'people.owner_hint'),
       choices,
       value,
       (picked) => {
         const id = picked === '' ? undefined : picked;
-        if (source.kind === 'entry') this._setEntryOwner(source.key, id, `entry-owner:${picked || 'none'}`);
+        if (source.kind === 'entry')
+          this._setEntryOwner(source.key, id, `entry-owner:${picked || 'none'}`);
         else this._setListOwner(source.entity, id, `entry-owner:${picked || 'none'}`);
       },
     )}`;
+  }
+
+  /**
+   * A page's groups with the owner facts before them, in the one binding the groups had, so a page
+   * on a card without people draws the markup it always did.
+   *
+   * @param source - The entry, by key, or the list, by entity id
+   * @param groups - The page's groups
+   * @param ctx - Schema context
+   * @returns The groups, after the facts where there are any
+   */
+  private _withOwnerFacts(source: OwnerSource, groups: unknown, ctx: SchemaCtx): unknown {
+    const facts = this._renderOwnerFacts(source, ctx);
+    return facts === nothing ? groups : html`${facts} ${groups}`;
   }
 
   /**
@@ -10541,7 +10637,11 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _renderAddCalendar(ctx: SchemaCtx): TemplateResult {
     const adding = this._adding;
-    if (adding !== undefined && adding.opener !== 'add-todo-list' && adding.opener !== 'add-people') {
+    if (
+      adding !== undefined &&
+      adding.opener !== 'add-todo-list' &&
+      adding.opener !== 'add-people'
+    ) {
       return this._renderAddPanel(ctx, adding);
     }
     const button: CalendarView.TextButton = {
@@ -10609,9 +10709,13 @@ export class CalendarCardProEditor extends LitElement {
     const already =
       chosen !== undefined && People.placeOf(config, chosen) !== undefined
         ? {
-            line: this._string(ctx, 'calendars.already', { name: named(chosen) }),
+            line: TodoList.isListId(chosen)
+              ? this._string(ctx, 'todo_lists.already', { name: named(chosen) })
+              : this._string(ctx, 'calendars.already', { name: named(chosen) }),
             open: {
-              label: this._string(ctx, 'calendars.open', { name: named(chosen) }),
+              label: TodoList.isListId(chosen)
+                ? this._string(ctx, 'todo_lists.open', { name: named(chosen) })
+                : this._string(ctx, 'calendars.open', { name: named(chosen) }),
               focus: 'add-open',
               onPress: () => {
                 this._adding = undefined;
@@ -10629,8 +10733,15 @@ export class CalendarCardProEditor extends LitElement {
       onChange: (value: Record<string, unknown>) => void,
     ) => {
       const [fieldHass, fieldFeed] = this._feed(fieldSchema, ctx.language);
-      return html`<div class="field" data-focus=${key} tabindex="-1" role="group" aria-label=${label}>
+      return html`<div
+        class="field"
+        data-focus=${key}
+        tabindex="-1"
+        role="group"
+        aria-label=${label}
+      >
         <ha-form
+          class="people-form"
           data-hass=${fieldFeed}
           .hass=${fieldHass}
           .data=${this._intern(`${key}.data`, data)}
@@ -10703,7 +10814,9 @@ export class CalendarCardProEditor extends LitElement {
           person: this._string(ctx, 'people.kind.person'),
         },
         adding.kind,
-        this._string(ctx, person ? 'people.kind.person.helper' : 'people.kind.shared.helper'),
+        person
+          ? this._string(ctx, 'people.kind_hint.person')
+          : this._string(ctx, 'people.kind_hint.shared'),
         undefined,
         (kind) => update({ kind }),
       )}
@@ -10712,7 +10825,9 @@ export class CalendarCardProEditor extends LitElement {
         chassis.peopleName,
         { name: adding.name },
         this._string(ctx, 'people.name'),
-        this._string(ctx, person ? 'people.name.helper.person' : 'people.name.helper.shared'),
+        person
+          ? this._string(ctx, 'people.name_hint.person')
+          : this._string(ctx, 'people.name_hint.shared'),
         (value) => update({ name: text(value.name) }),
       )}
       ${
@@ -10745,7 +10860,9 @@ export class CalendarCardProEditor extends LitElement {
               chassis.peopleIcon,
               adding.label === undefined ? {} : { icon: adding.label },
               this._string(ctx, 'people.icon'),
-              this._string(ctx, person ? 'people.icon.helper.person' : 'people.icon.helper.shared'),
+              person
+                ? this._string(ctx, 'people.icon_hint.person')
+                : this._string(ctx, 'people.icon_hint.shared'),
               (value) => update({ label: text(value.icon) || undefined }),
             )}
             ${this._renderSwatches(ctx, 'add-color', adding.color, undefined, (color) =>
@@ -10779,7 +10896,7 @@ export class CalendarCardProEditor extends LitElement {
         data-focus="add-picker"
         tabindex="-1"
         role="group"
-        aria-label=${this._string(ctx, 'people.sources.find')}
+        aria-label=${this._string(ctx, 'people.pick')}
       >
         <ha-form
           class="add-calendar-form"
@@ -10790,12 +10907,12 @@ export class CalendarCardProEditor extends LitElement {
           .computeLabel=${this._keep(
             'add.label',
             ctx.language,
-            () => () => this._string(ctx, 'people.sources.find'),
+            () => () => this._string(ctx, 'people.pick'),
           )}
           .computeHelper=${this._keep(
             'add.helper',
             ctx.language,
-            () => () => this._string(ctx, 'people.sources.find.helper'),
+            () => () => this._string(ctx, 'people.pick.helper'),
           )}
           @value-changed=${this._addSourceChosen}
         ></ha-form>
@@ -10897,11 +11014,9 @@ export class CalendarCardProEditor extends LitElement {
     this._adding = { ...adding, sources: [...adding.sources, chosen] };
     const name = People.sourceName(this._config!, chosen, this.hass ?? undefined);
     this._say(
-      this._string(
-        this._ctx,
-        TodoList.isListId(chosen) ? 'todo_lists.chose' : 'calendars.chose',
-        { name },
-      ),
+      TodoList.isListId(chosen)
+        ? this._string(this._ctx, 'todo_lists.chose', { name })
+        : this._string(this._ctx, 'calendars.chose', { name }),
     );
     // Open where it is already on the card and Add is off.
     this._focusSoon([Focus.byFocusKey('add-open'), Focus.byFocusKey('add-confirm')]);
@@ -10958,7 +11073,9 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _openSource(entity: string, focusKey: string): void {
     if (TodoList.isListId(entity)) {
-      const key = TodoList.listRows(this._todoListState()).find((row) => row.entity === entity)?.key;
+      const key = TodoList.listRows(this._todoListState()).find(
+        (row) => row.entity === entity,
+      )?.key;
       if (key !== undefined) this._open({ kind: 'todo_list', key }, focusKey);
       return;
     }
@@ -13036,7 +13153,11 @@ export class CalendarCardProEditor extends LitElement {
       occurrence === undefined ? entityId : `${occurrence}${Summary.SUMMARY_SEPARATOR}${entityId}`;
     const notice = this._entryNotice?.key === key ? this._entryNotice : undefined;
     const declared = this._entrySchemas(ctx).find((each) => each.key === key)!;
-    const present = entityFieldIndex(declared.schema).fields;
+    const present = this._withoutResting(
+      entityFieldIndex(declared.schema).fields,
+      People.ownerOfEntry(this._config!, index),
+      false,
+    );
     const data = this._intern(`entry.${key}`, Entities.toEntityFormData(entry, state.entities));
     const chassis = Subforms.chassisSchemas(ctx.language, this._config);
     const [pickHass, pickFeed] = this._feed(chassis.entryCalendar, ctx.language);
@@ -13135,7 +13256,7 @@ export class CalendarCardProEditor extends LitElement {
           @value-changed=${(event: CustomEvent) => this._entryCalendarChanged(key, event)}
         ></ha-form>
       </div>
-      ${groups}
+      ${this._withOwnerFacts({ kind: 'entry', key }, groups, ctx)}
       <div class="page-foot entry-remove">
         ${CalendarView.textButton(
           {
@@ -13179,7 +13300,11 @@ export class CalendarCardProEditor extends LitElement {
     const name = this._listName(key);
     const owner = { kind: 'todo_list', key } as const;
     const data = this._intern(`todo_list.${key}`, this._listData(key));
-    const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
+    const present = this._withoutResting(
+      todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields,
+      People.ownerOfList(config, entity)?.identity,
+      true,
+    );
     const pctx: Plan.PlanCtx = { ...this._planCtx(ctx), present: { fields: present } };
     const pageOpen = this._openStrip === 'page';
     const actionsName = this._string(ctx, 'calendars.actions', { name });
@@ -13229,7 +13354,8 @@ export class CalendarCardProEditor extends LitElement {
             ? CalendarView.entryNotice(this._string(ctx, 'todo_lists.unavailable'), true)
             : nothing
       }
-      ${groups} ${this._renderOverlapHint(key, entity, ctx)}
+      ${this._withOwnerFacts({ kind: 'todo_list', entity }, groups, ctx)}
+      ${this._renderOverlapHint(key, entity, ctx)}
       <div class="page-foot entry-remove">
         ${CalendarView.textButton(
           {
@@ -14108,13 +14234,15 @@ export class CalendarCardProEditor extends LitElement {
                   ? this._renderEntryPage(route.key, ctx)
                   : route.kind === 'todo_list'
                     ? this._renderTodoListPage(route.key, ctx)
-                    : route.kind === 'layout'
-                      ? this._renderLayoutPage(route.layout, ctx)
-                      : route.kind === 'audit'
-                        ? this._renderAudit(ctx)
-                        : route.kind === 'notices'
-                          ? this._renderNotices(ctx)
-                          : this._renderPage(page!, ctx),
+                    : route.kind === 'identity'
+                      ? this._renderIdentityPage(route.id, ctx)
+                      : route.kind === 'layout'
+                        ? this._renderLayoutPage(route.layout, ctx)
+                        : route.kind === 'audit'
+                          ? this._renderAudit(ctx)
+                          : route.kind === 'notices'
+                            ? this._renderNotices(ctx)
+                            : this._renderPage(page!, ctx),
               ),
         )}
         <div class="live-region" role="status" aria-live="polite">${this._spoken}</div>

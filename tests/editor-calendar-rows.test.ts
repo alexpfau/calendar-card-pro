@@ -563,7 +563,7 @@ describe('re-pointing an entry', () => {
 });
 
 describe('Add Calendar', () => {
-  it('offers only the calendars not on the card, and adds nothing until Add', async () => {
+  it('offers every calendar and list but those chosen, and adds nothing until Add', async () => {
     const editor = await mount([ANNA, { entity: BEN, label: 'B' }, BEN]);
     await press(editor, 'add-calendar');
     const picker = editor.shadowRoot!.querySelector<
@@ -572,7 +572,8 @@ describe('Add Calendar', () => {
       }
     >('ha-form.add-calendar-form')!;
 
-    expect(picker.schema[0].selector.entity.exclude_entities).toEqual([ANNA, BEN]);
+    // A calendar already on the card stays offered: Add can move it under a person.
+    expect(picker.schema[0].selector.entity.exclude_entities).toEqual([]);
     expect(control(editor, 'add-confirm')?.disabled).toBe(true);
 
     await changeField(editor, 'add_calendar:pick', LEO, CHASSIS);

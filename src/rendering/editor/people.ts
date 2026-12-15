@@ -308,7 +308,7 @@ export function birthdayCalendars(hass?: Types.Hass | null): string[] {
 
 /** Where a calendar or a list is on the card already. */
 export interface Place {
-  readonly kind: 'calendar' | 'list';
+  readonly kind: 'calendar' | 'todo_list';
   /** A calendar's entries, by index in `entities`; a list has none. */
   readonly entries: ReadonlyArray<number>;
   /** The identity it is under, where it is under one; for a calendar, its first entry's. */
@@ -327,7 +327,7 @@ export function placeOf(raw: Readable, entity: string): Place | undefined {
   const find = (id: string | undefined) => ownership.identities.find((each) => each.id === id);
   if (isListId(entity)) {
     const on = entriesOf(raw.todo_lists).some((entry) => entityOf(entry) === entity);
-    return on ? { kind: 'list', entries: [], owner: find(ownership.lists.get(entity)) } : undefined;
+    return on ? { kind: 'todo_list', entries: [], owner: find(ownership.lists.get(entity)) } : undefined;
   }
   const entities = Array.isArray(raw.entities) ? (raw.entities as Entry[]) : [];
   const entries = entities.flatMap((entry, index) => (entityIdOf(entry) === entity ? [index] : []));
@@ -489,7 +489,8 @@ function entitiesOf(raw: Raw): Entry[] {
  * @returns The entry
  */
 function withOwner<T>(entry: T, id: string | undefined): T | Record<string, unknown> {
-  if (typeof entry === 'string') return id === undefined ? entry : { entity: entry, belongs_to: id };
+  if (typeof entry === 'string')
+    return id === undefined ? entry : { entity: entry, belongs_to: id };
   if (!Helpers.isConfigBlock(entry)) return entry;
   const next: Record<string, unknown> = { ...entry };
   if (id === undefined) delete next.belongs_to;
@@ -662,7 +663,7 @@ export function attachSource(raw: Raw, entity: string, id: string): Raw {
  */
 export function attachable(raw: Readable, entity: string): boolean {
   const place = placeOf(raw, entity);
-  return place === undefined || place.kind === 'list' || place.entries.length === 1;
+  return place === undefined || place.kind === 'todo_list' || place.entries.length === 1;
 }
 
 /**
@@ -686,7 +687,8 @@ export function applyDraft(raw: Raw, draft: Draft): { readonly raw: Raw; readonl
   const name = draft.name.trim();
   const id = mintId(name || draft.person?.replace(/^person\./, '') || '', draft.kind, taken);
   const color =
-    draft.color ?? (draft.kind === 'person' && draft.label !== 'none' ? paletteColor(id) : undefined);
+    draft.color ??
+    (draft.kind === 'person' && draft.label !== 'none' ? paletteColor(id) : undefined);
   const identity: Record<string, unknown> = {
     id,
     kind: draft.kind,

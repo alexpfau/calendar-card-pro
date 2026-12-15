@@ -780,9 +780,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.position': 'entry {position} of {total}',
   'calendars.actions': 'Actions for {name}',
   'calendars.add': 'Add Calendar',
-  'calendars.pick': 'Calendar',
-  'calendars.pick.helper':
-    'Choose a calendar, then press Add: it joins the card and its page opens.',
   'calendars.add_confirm': 'Add',
   'calendars.cancel': 'Cancel',
   'calendars.chose': 'Chose {name}. Add puts it on the card and opens its page.',
@@ -806,13 +803,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.kind.person': 'Person',
   'people.kind.shared': 'Shared Space',
   'people.kind': 'Kind',
-  'people.kind.person.helper': 'A person can be given to-dos from shared lists.',
-  'people.kind.shared.helper':
+  'people.kind_hint.person': 'A person can be given to-dos from shared lists.',
+  'people.kind_hint.shared':
     'Leave one calendar or list on its own, or name a shared space and add more now or later.',
   'people.kind.locked': 'To-dos are assigned to {name}, so this stays a person.',
   'people.name': 'Name',
-  'people.name.helper.person': 'What the card calls this person.',
-  'people.name.helper.shared':
+  'people.name_hint.person': 'What the card calls this person.',
+  'people.name_hint.shared':
     'With one calendar or list, leave it empty to keep that one’s own name.',
   'people.person': 'Home Assistant Person',
   'people.person.helper': 'Uses their name and picture. Doesn’t change who can see the card.',
@@ -820,14 +817,14 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.look.automatic': 'Automatic',
   'people.look.custom': 'Set',
   'people.icon': 'Icon',
-  'people.icon.helper.person': 'Leave it empty to show their picture, else their initial.',
-  'people.icon.helper.shared': 'Leave it and the color empty to keep each one’s own look.',
+  'people.icon_hint.person': 'Leave it empty to show their picture, else their initial.',
+  'people.icon_hint.shared': 'Leave it and the color empty to keep each one’s own look.',
   'people.label_kept': 'Kept from YAML: {label}',
   'people.color': 'Color',
   'people.color.automatic': 'Automatic',
   'people.sources': 'Calendars & Lists',
-  'people.sources.find': 'Find a calendar or list',
-  'people.sources.find.helper': 'Choose as many as you like, or none.',
+  'people.pick': 'Find a calendar or list',
+  'people.pick.helper': 'Choose as many as you like, or none.',
   'people.sources.none': 'No calendars or lists yet.',
   'people.sources.remove': 'Remove {name} from this',
   'people.sources.moves': 'Under {owner} now. It moves here; it isn’t copied.',
@@ -854,10 +851,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.heading.sources': 'Calendars & Lists',
   'people.heading.filter': 'Calendar Filter',
   'people.show_in_legend': 'Show in Calendar Filter',
-  'people.show_in_legend.helper':
+  'people.show_in_legend_hint':
     'Off leaves {name} out of the calendar filter, so their events always show.',
   'people.hidden_by_default': 'Hidden by Default',
-  'people.hidden_by_default.helper':
+  'people.hidden_by_default_hint':
     'On hides {name}’s events until someone shows them in the calendar filter.',
   'people.where': '{name} has one chip in the calendar filter, and one lane where lanes are drawn.',
   'people.where_shared':
@@ -865,7 +862,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.same_person':
     '{first} links the same Home Assistant person. To-dos assigned to them are given to {first} and appear under both.',
   'people.remove': 'Remove {name}',
-  'people.remove.helper': 'Its calendars and lists stay on the card, each on its own again.',
+  'people.remove_hint': 'Its calendars and lists stay on the card, each on its own again.',
   'people.removed': 'Removed {name}. Its calendars and lists stay on the card.',
   'people.comes_with': '{list} comes with {calendar}.',
   'people.comes_with.person': 'Every to-do on it is {name}’s.',
@@ -879,14 +876,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.unlink.confirm': 'Unlink',
   'people.cancel': 'Cancel',
   'people.owner': 'Person or Shared Space',
-  'people.owner.helper': 'Puts this under someone, who gives it their look and chip.',
+  'people.owner_hint': 'Puts this under someone, who gives it their look and chip.',
   'people.owner.none': 'None',
   'people.belongs': 'Belongs to {name}',
   'people.belongs.look': 'Takes {name}’s picture, color, lane and chip.',
   'people.belongs.look_shared': 'Takes {name}’s color, mark, lane and chip.',
   'people.belongs.chip': 'Shares {name}’s chip, and keeps its own look and lane.',
   'people.belongs.list_person': 'Every to-do on it is {name}’s.',
-  'people.belongs.following': 'Comes with {calendar}, which is {name}’s.',
   'people.belongs.unknown': 'Belongs to {id}, which this card doesn’t have. It shows on its own.',
   'people.history.add': 'Add {name}',
   'people.history.change': 'Change {setting} for {name}',
@@ -898,9 +894,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // (spec §18.1). Every key is looked up by a literal in code.
   'todo_lists.title': 'To-do Lists',
   'todo_lists.add': 'Add To-do List',
-  'todo_lists.pick': 'To-do List',
-  'todo_lists.pick.helper':
-    'Choose a to-do list, then press Add: it joins the card and its page opens.',
   'todo_lists.chose': 'Chose {name}. Add puts it on the card and opens its page.',
   'todo_lists.already': '{name} is already on the card.',
   'todo_lists.open': 'Open {name}',

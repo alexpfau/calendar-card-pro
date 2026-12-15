@@ -7,8 +7,8 @@
  */
 
 import {
-  mdiAccountOutline,
   mdiAccountMultipleOutline,
+  mdiAccountOutline,
   mdiCalendarBlankOutline,
   mdiCheck,
   mdiChevronRight,
@@ -207,7 +207,11 @@ export function swatchChoice(
       ${
         automatic.color === undefined
           ? html`<span class="color-dot crossed" aria-hidden="true"></span>`
-          : html`<span class="color-dot" style="--dot: ${automatic.color}" aria-hidden="true"></span>`
+          : html`<span
+              class="color-dot"
+              style="--dot: ${automatic.color}"
+              aria-hidden="true"
+            ></span>`
       }
       <span class="display-text"><span class="color-row-label">${automatic.label}</span></span>
       ${automatic.checked ? icon(mdiCheck, 'color-check') : nothing}
@@ -215,7 +219,11 @@ export function swatchChoice(
     <div class="color-swatches">
       ${swatches.map(
         (swatch) =>
-          html`<label class="color-swatch" data-swatch=${swatch.value} style="--dot: ${swatch.color}">
+          html`<label
+            class="color-swatch"
+            data-swatch=${swatch.value}
+            style="--dot: ${swatch.color}"
+          >
             <input
               type="radio"
               name=${name}
