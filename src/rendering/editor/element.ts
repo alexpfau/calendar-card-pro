@@ -2362,7 +2362,7 @@ export class CalendarCardProEditor extends LitElement {
     if (route.kind === 'entry') return this._entryName(route.key);
     if (route.kind === 'todo_list') return this._listName(route.key);
     if (route.kind === 'profile') {
-      const profile = this._profiles().find((each) => each.id === route.id);
+      const profile = this._profileList().find((each) => each.id === route.id);
       return profile === undefined ? undefined : this._profileName(profile);
     }
     if (route.kind === 'layout') return this._layoutTitle(route.layout, this._ctx);
@@ -6089,7 +6089,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     // A profile's page while the card holds it.
     if (route.kind === 'profile') {
-      return this._profiles().some((each) => each.id === route.id);
+      return this._profileList().some((each) => each.id === route.id);
     }
     if (route.kind !== 'page') return false;
     if (route.scope !== undefined) {
@@ -9025,7 +9025,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The keys, in list order
    */
   private _reorderKeys(list: ReorderList): number[] {
-    if (list === 'profile') return this._profiles().map((each) => this._profileKeyFor(each.id));
+    if (list === 'profile') return this._profileList().map((each) => this._profileKeyFor(each.id));
     if (list === 'todo_list') return TodoList.listRows(this._todoListState()).map((row) => row.key);
     return list === 'calendar'
       ? this._calendarKeys()
@@ -9733,7 +9733,7 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @returns The profiles, in order
    */
-  private _profiles(): ReadonlyArray<Types.Profile> {
+  private _profileList(): ReadonlyArray<Types.Profile> {
     return Profiles.profilesOf(this._config as unknown as Record<string, unknown>);
   }
 
@@ -9771,7 +9771,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _profileRows(ctx: SchemaCtx): ProfilesView.ProfileRowModel[] {
     const config = this._config as unknown as Record<string, unknown>;
-    const profiles = this._profiles();
+    const profiles = this._profileList();
     const grab = this._grabbed('profile');
     const keys = profiles.map((profile) => this._profileKeyFor(profile.id));
     const preview = grab === undefined ? undefined : Reorder.order(keys, grab);
@@ -9834,7 +9834,7 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The actions
    */
   private _profileStripActions(profile: Types.Profile, ctx: SchemaCtx): CalendarView.StripAction[] {
-    const profiles = this._profiles();
+    const profiles = this._profileList();
     const place = profiles.findIndex((each) => each.id === profile.id);
     const name = this._profileName(profile);
     const focus = `strip:profile:${profile.id}:`;
@@ -9939,7 +9939,7 @@ export class CalendarCardProEditor extends LitElement {
     patch: Readonly<Record<string, unknown>>,
     coalesceKey?: string,
   ): void {
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     this._commit(
       this._string(this._ctx, 'profiles.history.change', {
@@ -9961,7 +9961,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param focusKey - The control that moved it
    */
   private _moveProfile(id: string, to: number, focusKey?: string): void {
-    const profiles = this._profiles();
+    const profiles = this._profileList();
     const from = profiles.findIndex((profile) => profile.id === id);
     if (from < 0 || to < 0 || to >= profiles.length || to === from) return;
     const name = this._profileName(profiles[from]);
@@ -10001,7 +10001,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param id - The profile's id
    */
   private _duplicateProfile(id: string): void {
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     const config = this._config as unknown as Record<string, unknown>;
     const name = this._profileName(profile);
@@ -10038,7 +10038,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param id - The profile's id
    */
   private _copyProfile(id: string): void {
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     const head = Profiles.headOf(this._rawConfig, id);
     const settings: Record<string, unknown> = {};
@@ -10057,7 +10057,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _pasteProfile(id: string): void {
     const copied = this._copiedProfile;
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (copied === undefined || profile === undefined) return;
     const name = this._profileName(profile);
     const patch: Record<string, unknown> = {};
@@ -10078,7 +10078,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param id - The profile's id
    */
   private _removeProfile(id: string): void {
-    const profiles = this._profiles();
+    const profiles = this._profileList();
     const at = profiles.findIndex((each) => each.id === id);
     if (at < 0) return;
     const profile = profiles[at];
@@ -10178,12 +10178,12 @@ export class CalendarCardProEditor extends LitElement {
   private _renderProfilePage(id: string, ctx: SchemaCtx): TemplateResult {
     const t = this._t(ctx);
     const config = this._config!;
-    const profile = this._profiles().find((each) => each.id === id)!;
+    const profile = this._profileList().find((each) => each.id === id)!;
     const head = Profiles.headOf(this._rawConfig, id);
     const name = this._profileName(profile);
     const chassis = Subforms.chassisSchemas(ctx.language, config);
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-    const others = this._profiles().filter((each) => each.id !== id);
+    const others = this._profileList().filter((each) => each.id !== id);
     const avatarKind = Profiles.avatarKindOf(head.avatar);
     const avatarValue = typeof head.avatar === 'string' ? head.avatar : '';
     const own = html`<section class="page-group" data-heading="profile-own">
@@ -10550,7 +10550,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _addHere(id: string, entity: string): void {
     const config = this._config as unknown as Record<string, unknown>;
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     const ctx = this._ctx;
     const name = this._profileName(profile);
@@ -10612,7 +10612,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param entity - The list's entity id
    */
   private _moveListHere(id: string, entity: string): void {
-    const profile = this._profiles().find((each) => each.id === id);
+    const profile = this._profileList().find((each) => each.id === id);
     if (profile === undefined) return;
     const listName = TodoList.listName(entity, this.hass ?? undefined);
     this._attachNote = undefined;
