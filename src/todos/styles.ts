@@ -23,8 +23,6 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
   return css`
-    ${avatarStyles(css)}
-
     /* Every to-do surface sizes from its own box, so a long title never widens its column. */
     .todo-surface {
       box-sizing: border-box;
@@ -6515,5 +6513,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         background: Canvas;
       }
     }
+
+    /* A profile's avatar (todos/avatar.ts), last: tests read this sheet's first forced-colors
+       block as its own. */
+    ${avatarStyles(css)}
   `;
 }

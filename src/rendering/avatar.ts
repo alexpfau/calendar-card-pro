@@ -15,7 +15,7 @@
 import { type TemplateResult, html } from 'lit';
 
 import { renderPicture } from './picture';
-import * as Identities from '../config/identities';
+import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import {
   type AvatarData,
@@ -159,41 +159,52 @@ function avatarShape(
 }
 
 /**
- * A profile's avatar, read through a narrow adapter until the profiles model lands: an identity's
- * mark (its `label`, the first part) is its `avatar`, `label_type: none` is `none`, and a shared
- * space without a mark draws none, as it drew no face before.
+ * A profile's color as its avatar draws it: as written, a template or `home-assistant` resolved;
+ * unset, none, which draws the neutral gray disc.
  *
- * @param identity - The profile
- * @param config - The card's configuration, for its first source
- * @param color - Its color, resolved; undefined for none, which draws the neutral disc
+ * @param profile - The profile
+ * @param config - The card's configuration
+ * @param hass - Home Assistant
+ * @returns The color, or undefined
+ */
+export function profileColor(
+  profile: Types.Profile,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+): string | undefined {
+  if (profile.color === undefined) return undefined;
+  const from = config._profiles?.firstSource[profile.id] ?? '';
+  return EventUtils.getEntryAccentColor(
+    { entity: from, accent_color: profile.color, _lookFrom: from },
+    config,
+    undefined,
+    hass,
+  );
+}
+
+/**
+ * A profile's avatar, resolved against Home Assistant now.
+ *
+ * @param profile - The profile
+ * @param config - The card's configuration, for its name and its first source
  * @param hass - Home Assistant
  * @param locale - The card's language
- * @returns The avatar, or undefined
+ * @returns The avatar, or undefined for `avatar: none`
  */
-export function identityAvatar(
-  identity: Types.Identity,
-  config: Pick<Types.Config, '_identities'>,
-  color: string | undefined,
+export function profileAvatar(
+  profile: Types.Profile,
+  config: Types.Config,
   hass?: Types.Hass | null,
   locale?: string,
 ): AvatarData | undefined {
-  const mark = Helpers.labelParts(identity.label)[0];
-  const avatar =
-    identity.label_type === 'none'
-      ? 'none'
-      : mark === undefined && identity.kind !== 'person'
-        ? undefined
-        : mark;
-  if (avatar === undefined && identity.kind !== 'person' && identity.color === undefined) {
-    return undefined;
-  }
+  const color = profileColor(profile, config, hass);
   return resolveAvatar(
     {
-      name: Identities.identityName(identity, hass),
-      ...(identity.person !== undefined && { person: identity.person }),
+      name: Profiles.profileNameOn(profile, config, hass),
+      ...(profile.person !== undefined && { person: profile.person }),
       ...(color !== undefined && { color }),
-      ...(avatar !== undefined && { avatar }),
-      iconSource: config._identities?.firstSource[identity.id],
+      ...(profile.avatar !== undefined && { avatar: profile.avatar }),
+      iconSource: config._profiles?.firstSource[profile.id],
     },
     hass,
     locale,
@@ -201,8 +212,23 @@ export function identityAvatar(
 }
 
 /**
+ * The profile a calendar entry or a list sits under.
+ *
+ * @param id - The profile's id
+ * @param config - The card's configuration
+ * @returns The profile, or undefined
+ */
+export function profileById(
+  id: string | undefined,
+  config: Types.Config,
+): Types.Profile | undefined {
+  if (id === undefined) return undefined;
+  return config._profiles?.profiles.find((profile) => profile.id === id);
+}
+
+/**
  * The avatar ahead of a calendar entry's events: its profile's, unless the entry turns it off with
- * `show_avatar: false` (backlog item 821). Read through the adapter until the profiles model lands.
+ * `show_avatar: false` (backlog item 821).
  *
  * @param entry - The entry that admitted the event, as the card stamped it
  * @param config - The card's configuration
@@ -216,16 +242,9 @@ export function entryAvatar(
   hass?: Types.Hass | null,
   locale?: string,
 ): AvatarData | undefined {
-  const owner = entry?._ownerId;
-  if (entry === undefined || owner === undefined) return undefined;
-  if ((entry as { show_avatar?: unknown }).show_avatar === false) return undefined;
-  const identity = config._identities?.identities.find((each) => each.id === owner);
-  if (identity === undefined || !Identities.hasLook(identity)) return undefined;
-  const color =
-    identity.color === undefined
-      ? undefined
-      : EventUtils.getEntryAccentColor(entry, config, undefined, hass);
-  return identityAvatar(identity, config, color, hass, locale);
+  if (entry === undefined || entry.show_avatar === false) return undefined;
+  const profile = profileById(entry._ownerId, config);
+  return profile === undefined ? undefined : profileAvatar(profile, config, hass, locale);
 }
 
 /** The card's own tags an avatar is drawn with. */

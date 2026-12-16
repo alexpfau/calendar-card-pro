@@ -552,7 +552,7 @@ const DARK_PROPERTY = '--calendar-card-avatar-dark';
  */
 export function needsIdentityStyles(config: Types.Config | undefined): boolean {
   if (config === undefined) return false;
-  if (config._identities !== undefined) return true;
+  if (config._profiles !== undefined) return true;
   const known = needs.get(config);
   if (known !== undefined) return known;
   const tagged = (entry: unknown): boolean => {

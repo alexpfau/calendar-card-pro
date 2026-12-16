@@ -11,9 +11,9 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
-import { drawAvatar, identityAvatar } from './avatar';
+import { drawAvatar, profileAvatar } from './avatar';
 import * as Leaves from './leaves';
-import * as Identities from '../config/identities';
+import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { AvatarData } from '../todos/avatar';
@@ -53,11 +53,11 @@ export interface LaneHead {
   readonly accent: string;
 
   /**
-   * The avatar of the one profile the lane is, which the header draws in place of a label, and
-   * that profile's id, whose rows in the lane then leave their avatar to the header (backlog item
-   * 821). Absent for a lane several profiles or calendars share, whose rows keep their own.
+   * The avatar of the profile the lane is keyed by, which the header draws in place of a label,
+   * and, where the lane holds that profile alone, its id, whose rows then leave their avatar to the
+   * header (backlog item 821). Absent for a lane named by text.
    */
-  readonly avatar?: { readonly data: AvatarData; readonly profile: string };
+  readonly avatar?: { readonly data: AvatarData; readonly profile?: string };
 }
 
 /**
@@ -84,35 +84,36 @@ function identityLaneName(
   config: Types.Config,
   hass?: Types.Hass | null,
 ): string | undefined {
-  const identity = Identities.identityOfKey(key, config);
-  return identity && Identities.identityName(identity, hass);
+  const profile = Profiles.profileOfKey(key, config);
+  return profile && Profiles.profileNameOn(profile, config, hass);
 }
 
 /**
- * The avatar of the profile a lane is, where it is one profile's.
+ * The avatar a lane's header draws: the profile the lane is keyed by, its own or the one other
+ * profiles share it with (backlog item 821, A12). Its rows leave theirs to the header only where
+ * the lane holds that one profile alone; in a lane several profiles share, each row keeps its own.
+ * A lane named by text draws no avatar.
  *
- * @param key - The lane's key
+ * @param lane - The lane
  * @param config - Configuration resolved for the layout
- * @param accent - The lane's color, the profile's where it has one
  * @param hass - Home Assistant, for a person's picture
- * @returns The avatar and the profile's id, or undefined
+ * @returns The avatar, and the profile whose rows leave theirs out, or undefined
  */
 function laneAvatar(
-  key: string,
+  lane: Lanes.Lane,
   config: Types.Config,
-  accent: string,
   hass?: Types.Hass | null,
 ): LaneHead['avatar'] {
-  const identity = Identities.identityOfKey(key, config);
-  if (identity === undefined) return undefined;
-  const data = identityAvatar(
-    identity,
-    config,
-    identity.color === undefined ? undefined : accent,
-    hass,
-    config.language,
-  );
-  return data === undefined ? undefined : { data, profile: identity.id };
+  const profile = Profiles.profileOfKey(lane.key, config);
+  if (profile === undefined) return undefined;
+  const data = profileAvatar(profile, config, hass, config.language);
+  if (data === undefined) return undefined;
+  const owners = new Set([
+    ...lane.entries.map((entry) => entry._ownerId),
+    ...(lane.lists ?? []).map((list) => config._profiles?.lists[list]?.owner),
+  ]);
+  const alone = owners.size === 1 && owners.has(profile.id);
+  return { data, ...(alone && { profile: profile.id }) };
 }
 
 /**
@@ -144,7 +145,7 @@ export function laneHeads(
         if (labels.length > 0) break;
       }
       const accent = drawn[0]?.color ?? LIST_LANE_ACCENT;
-      const avatar = laneAvatar(lane.key, config, accent, hass);
+      const avatar = laneAvatar(lane, config, hass);
       return {
         key: lane.key,
         entityIds: lane.entityIds,
@@ -172,12 +173,7 @@ export function laneHeads(
       registryColors,
       hass,
     );
-    const avatar = laneAvatar(
-      lane.key,
-      config,
-      EventUtils.getEntryAccentColor(first, config, registryColors, hass),
-      hass,
-    );
+    const avatar = laneAvatar(lane, config, hass);
     return {
       key: lane.key,
       entityIds: lane.entityIds,
@@ -284,7 +280,7 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
       head.avatar === undefined && head.labels.length === 1
         ? { value: only.value, type: Helpers.resolveLabelType(only.value, only.type) }
         : undefined,
-    ...(head.avatar !== undefined && { avatarProfile: head.avatar.profile }),
+    ...(head.avatar?.profile !== undefined && { avatarProfile: head.avatar.profile }),
   };
 }
 

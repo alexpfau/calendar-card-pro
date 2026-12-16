@@ -3,7 +3,8 @@
  */
 
 import * as Constants from './constants';
-import * as Identities from './identities';
+import * as Migrate from './migrate';
+import * as Profiles from './profiles';
 import { toMinuteStep } from './minute-step';
 import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
@@ -1736,14 +1737,15 @@ export function normalizeEntities(
           // Trimmed, and blank or not a string is no lane: the entry draws into its calendar's.
           lane:
             typeof item.lane === 'string' && item.lane.trim() !== '' ? item.lane.trim() : undefined,
-          // Trimmed, and blank or not a string is no identity. Which identity it names, if any,
-          // is read with the rest (`applyIdentities`), which stamps the two after it.
+          // The editor's legacy reading only (`rendering/editor/legacy-identities.ts`).
           belongs_to:
             typeof item.belongs_to === 'string' && item.belongs_to.trim() !== ''
               ? item.belongs_to.trim()
               : undefined,
-          _ownerId: undefined,
-          _lookFrom: undefined,
+          // Stamped by `config/profiles.ts` › `flattenProfiles`, which wrote these entries.
+          show_avatar: typeof item.show_avatar === 'boolean' ? item.show_avatar : undefined,
+          _ownerId: typeof item._ownerId === 'string' ? item._ownerId : undefined,
+          _lookFrom: typeof item._lookFrom === 'string' ? item._lookFrom : undefined,
           label: item.label,
           // Unknown label types fall back to the legacy value-label behavior.
           label_type: Helpers.isLabelType(item.label_type) ? item.label_type : undefined,
@@ -1809,27 +1811,37 @@ export function normalizeEntities(
 }
 
 /**
- * Reads the card's identities into its configuration (`config/identities.ts`): each calendar entry
- * under one stamped with it and, under one with a look, drawn in that look; each list under one
- * with a look drawn in its lane; and `_identities` for everything else that reads them, `todos.js`
- * among them. A configuration with no identity, `identities: []` and a list of invalid ones
- * included, is left exactly as it was, so a card without them reads as it always did.
+ * The card's configuration as its runtime reads it (backlog item 821): migrated into profiles
+ * (`config/migrate.ts`), whatever shape it was written in, with the profiles flattened into
+ * `entities` and `todo_lists` in the shape every reader takes (`config/profiles.ts`). The
+ * profiles themselves come beside it, for {@link applyProfiles} to stamp once defaults are merged.
  *
- * Call it once, after `normalizeEntities` and before anything resolves the configuration.
+ * @param raw - The configuration as written
+ * @returns The configuration to read, the profiles, and what the upgrade did
+ */
+export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
+  readonly config: Record<string, unknown>;
+  readonly profiles: Types.ProfileProjection;
+  readonly migration: Migrate.Migration;
+} {
+  const migration = Migrate.migrate(raw);
+  const flat = Profiles.flattenProfiles(migration.config.profiles, toValidRowHeight);
+  return {
+    config: { ...migration.config, entities: flat.entities, todo_lists: flat.todo_lists },
+    profiles: flat.projection,
+    migration,
+  };
+}
+
+/**
+ * Stamps the card's profiles on its configuration (`Config._profiles`), for everything that reads
+ * them, `todos.js` among them. Call it once, after `normalizeEntities`.
  *
  * @param config - The card's configuration, its entries normalized; changed in place
+ * @param profiles - The profiles, from {@link readProfileConfig}
  */
-export function applyIdentities(config: Types.Config): void {
-  const identities = Identities.normalizeIdentities(config.identities, toValidRowHeight);
-  if (identities.length === 0) return;
-  // Every entry is an object once normalized.
-  const entities = config.entities as Types.EntityConfig[];
-  const ownership = Identities.readOwnership(identities, entities, config.todo_lists);
-  const lists = Identities.listLooks(ownership);
-  config.entities = Identities.projectEntities(entities, ownership);
-  config.todo_lists = Identities.projectListLanes(config.todo_lists, lists);
-  const firstSource = Object.fromEntries(ownership.firstSource);
-  Object.assign(config, { _identities: { identities, entities, lists, firstSource } });
+export function applyProfiles(config: Types.Config, profiles: Types.ProfileProjection): void {
+  Object.assign(config, { _profiles: profiles });
 }
 
 /**

@@ -113,6 +113,49 @@ export function writeTodoChoice(
   return writeChoice(fingerprint, patch, storage, now, TODO_CHOICE_STORAGE_KEY);
 }
 
+/**
+ * Carries a card's to-do choice, and its sidebar width, from one fingerprint to another once, as
+ * `view-choice.ts` › `importChoice` carries the rest (backlog item 821): the lists the filter
+ * hides keep their ids and gain their profiles' keys. Nothing is carried where the new one
+ * already holds an entry, or the old one holds none, or storage holds what this build cannot read.
+ *
+ * @param from - The old fingerprint, and the old width key
+ * @param to - The new fingerprint, and the new width key
+ * @param successors - Each old filter key's successors
+ * @param storage - Where choices are kept
+ * @param now - The time of the import
+ */
+export function importTodoChoice(
+  from: { readonly fingerprint: string; readonly widthKey?: string },
+  to: { readonly fingerprint: string; readonly widthKey?: string },
+  successors: Readonly<Record<string, ReadonlyArray<string>>>,
+  storage: ChoiceStorage | null = deviceStorage(),
+  now: number = Date.now(),
+): void {
+  const carry = (fromKey: string, toKey: string, storageKey: string, map: boolean) => {
+    if (fromKey === toKey) return;
+    const entries = readEntries(storage, storageKey);
+    const old = entries?.[fromKey];
+    if (!entries || !old || Object.prototype.hasOwnProperty.call(entries, toKey)) return;
+    const entry: Record<string, unknown> = { ...old };
+    delete entry.at;
+    if (map && Array.isArray(old.hiddenLists)) {
+      entry.hiddenLists = [
+        ...new Set(
+          (old.hiddenLists as unknown[])
+            .filter((id): id is string => typeof id === 'string')
+            .flatMap((id) => [...(successors[id] ?? []), id]),
+        ),
+      ];
+    }
+    writeChoice(toKey, entry, storage, now, storageKey);
+  };
+  carry(from.fingerprint, to.fingerprint, TODO_CHOICE_STORAGE_KEY, true);
+  if (from.widthKey !== undefined && to.widthKey !== undefined) {
+    carry(from.widthKey, to.widthKey, WIDTH_STORAGE_KEY, false);
+  }
+}
+
 /** Reads a width separately so its view scope and retention do not change other choices. */
 export function readSidebarWidth(key: string, storage = deviceStorage()): number | undefined {
   const width = readEntries(storage, WIDTH_STORAGE_KEY)?.[key]?.sidebarWidth;

@@ -9,6 +9,7 @@
 
 import * as Config from './config';
 import * as Constants from './constants';
+import * as Migrate from './migrate';
 import type * as Types from './types';
 import * as ViewConfig from './view';
 import { VIEWS } from './views';
@@ -219,9 +220,20 @@ export function overlayConfig(raw: Readonly<Record<string, unknown>>): Record<st
   }
 
   const own = Helpers.isConfigBlock(raw.overlay) ? withoutOptions(raw.overlay, SIZE_OPTIONS) : {};
-  // The card's people and shared spaces are the card's: an `overlay:` block's own entries take
-  // theirs, and the block cannot write a list of its own over them.
+  // The card's profiles are the card's: the block cannot write its own over them, and its own
+  // `entities` are placed under them (`config/migrate.ts` › `overlayProfiles`). The card's
+  // flattened `entities` and `todo_lists` are its profiles' and are read again from them.
   delete own.identities;
+  delete own.profiles;
+  if (Array.isArray(base.profiles)) {
+    delete base.entities;
+    delete base.todo_lists;
+    delete own.todo_lists;
+    if (own.entities !== undefined) {
+      base.profiles = Migrate.overlayProfiles(base.profiles as unknown[], own.entities);
+      delete own.entities;
+    }
+  }
   const merged = Config.mergeConfig(
     Config.mergeConfig(Config.mergeConfig(OVERLAY_ASSUMES, base), OVERLAY_DEFAULTS),
     own,

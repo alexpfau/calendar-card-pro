@@ -109,6 +109,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
+    const scale = entry.text_scale;
+    const showAvatar = entry.show_avatar;
     const belongsTo = entry.belongs_to;
     if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
@@ -150,8 +152,11 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
           : ((Array.isArray(visibility)
               ? visibility
               : [visibility]) as Types.TodoListConfig['visibility']),
-      // Which identity it names, if any, the card reads (`Config._identities`).
+      // v7.2's reference, for the editor's legacy reading only (`config/migrate.ts` reads it).
       belongs_to: text(belongsTo)?.trim(),
+      // Written by `config/profiles.ts` › `flattenProfiles` as a number above 0 other than 1.
+      text_scale: scaleOf(scale),
+      show_avatar: typeof showAvatar === 'boolean' ? showAvatar : undefined,
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
@@ -245,19 +250,18 @@ export function resolveLinks(
 }
 
 /**
- * Each list with the look of the identity it is under, where that has one (`Config._identities`,
- * which the card reads): its color and mark over the list's own and its link's. The link stays,
- * and with it what the list takes from it beyond its look (rule L). Lists under no identity, or
- * one without a look, draw as they would without one, a look handed over from another card's
- * reading included: the full-size card reads its own entries.
+ * Each list with the look it draws under its profile (`Config._profiles`, which the card reads):
+ * its color, its label behind the profile's avatar, and its scale. A list no profile of this card
+ * holds draws as it would without one, a look handed over from another card's reading included:
+ * the full-size card reads its own profiles.
  *
  * @param lists - The lists, their links resolved
  * @param looks - The lists under an identity, by entity id
  * @returns The lists
  */
-export function withIdentityLooks(
+export function withProfileLooks(
   lists: Types.ResolvedTodoList[],
-  looks: Types.IdentityProjection['lists'] | undefined,
+  looks: Types.ProfileProjection['lists'] | undefined,
 ): Types.ResolvedTodoList[] {
   return lists.map((list) => {
     const look = looks?.[list.entity]?.look;
