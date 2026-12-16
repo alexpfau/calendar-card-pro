@@ -30,6 +30,7 @@ import type {
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
+import type { renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
@@ -37,7 +38,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 59;
+export const KIT_VERSION = 60;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -133,6 +134,11 @@ export interface TodoKit {
     omit?: LaneLabel,
   ): TemplateResult | typeof nothing;
   /**
+   * A picture as the card draws every picture, decoded as it paints (`rendering/picture.ts`):
+   * a person's face (backlog item 817).
+   */
+  readonly picture: typeof renderPicture;
+  /**
    * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
    * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do
    * found beside the events is matched and grouped as they are (backlog item 530).
@@ -152,7 +158,7 @@ export interface TodoRoster {
    * The people, in the card's order, each with the token a to-do's notes store for them: the Home
    * Assistant person it links (`person.anna`), else the person's id on the card.
    */
-  readonly people: ReadonlyArray<{ readonly token: string; readonly identity: string }>;
+  readonly people: ReadonlyArray<RosterPerson>;
   /**
    * Whether a list takes assignees: one in a shared space, written or not. A person's own list
    * never does; it is hers alone.
@@ -160,6 +166,28 @@ export interface TodoRoster {
    * @param listId - The list
    */
   takesAssignees(listId: string): boolean;
+  /**
+   * Whose list it is, where it belongs to a person: her token, which every to-do on it is hers by
+   * (model A), drawn as her face where rows of several lists meet. Undefined for a shared list.
+   *
+   * @param listId - The list
+   */
+  ownerOf?(listId: string): string | undefined;
+}
+
+/** One person a card's to-dos can be assigned to, as its roster names them (backlog item 817). */
+export interface RosterPerson {
+  /** What an assignment stores: their `person.*` where linked, else the identity's id. */
+  readonly token: string;
+  /** The identity that receives it: the first that links them. */
+  readonly identity: string;
+  /** Their name as the card writes it, where it does; else their Home Assistant person's. */
+  readonly name?: string;
+  /**
+   * The picture their face shows, where their look has one: a `person.*` whose picture Home
+   * Assistant holds, or an image's address. Their initial otherwise.
+   */
+  readonly picture?: string;
 }
 
 /**

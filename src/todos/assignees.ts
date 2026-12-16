@@ -6,6 +6,7 @@
 
 import type { ResolvedTodos } from './config';
 import type { TodoHost, TodoRoster } from './kit';
+import type { Reason } from './ops';
 import type { Hass } from '../config/types';
 
 /** No one to assign: what a host that names no people gives. */
@@ -64,4 +65,25 @@ const NOTES_LIMITS: Readonly<Record<string, number>> = {
  */
 export function notesLimit(hass: Hass | undefined, listId: string): number | undefined {
   return NOTES_LIMITS[hass?.entities?.[listId]?.platform ?? ''];
+}
+
+/**
+ * A gate that also refuses notes longer than the list's integration keeps: an add's or a move's,
+ * which send the notes whole, as an edit's own check does (`writes.ts` › `composeChange`).
+ *
+ * @param hass - Home Assistant
+ * @param listId - The list the notes go to
+ * @param notes - The notes sent, line and all
+ * @param gate - The gate otherwise
+ * @returns The gate
+ */
+export function limitedGate(
+  hass: Hass | undefined,
+  listId: string,
+  notes: string | null | undefined,
+  gate: () => Reason | null,
+): () => Reason | null {
+  const limit = notesLimit(hass, listId);
+  if (limit === undefined || !notes || [...notes].length <= limit) return gate;
+  return () => gate() ?? 'too_long';
 }

@@ -102,5 +102,20 @@
   "widthAutomatic": "自动",
   "widthCardDefault": "卡片默认值",
   "widthResetHint": "双击重置",
-  "widthEnterHint": "按 Enter 键重置"
+  "widthEnterHint": "按 Enter 键重置",
+  "reasonChanged": "在此期间它已在别处被更改。",
+  "reasonNewer": "更新版本的卡片保存着它的负责人和优先级。",
+  "reasonTooLong": "备注对于此列表来说会过长。",
+  "assignedTo": "分配给",
+  "nobody": "无人",
+  "assignedToNames": "分配给{names}",
+  "unknownPerson": "未知",
+  "priority": "优先级",
+  "priorityNone": "无",
+  "priorityLow": "低",
+  "priorityMedium": "中",
+  "priorityHigh": "高",
+  "lowPriority": "低优先级",
+  "mediumPriority": "中优先级",
+  "highPriority": "高优先级"
 }

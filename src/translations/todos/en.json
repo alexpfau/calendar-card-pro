@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatic",
   "widthCardDefault": "Card default",
   "widthResetHint": "Double-click to reset",
-  "widthEnterHint": "Enter to reset"
+  "widthEnterHint": "Enter to reset",
+  "reasonChanged": "It was changed somewhere else in the meantime.",
+  "reasonNewer": "A newer version of the card keeps its people and priority.",
+  "reasonTooLong": "Its notes would be too long for this list.",
+  "assignedTo": "Assigned to",
+  "nobody": "Nobody",
+  "assignedToNames": "assigned to {names}",
+  "unknownPerson": "Unknown",
+  "priority": "Priority",
+  "priorityNone": "None",
+  "priorityLow": "Low",
+  "priorityMedium": "Medium",
+  "priorityHigh": "High",
+  "lowPriority": "low priority",
+  "mediumPriority": "medium priority",
+  "highPriority": "high priority"
 }

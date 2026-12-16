@@ -106,5 +106,20 @@
   "widthAutomatic": "Automàtic",
   "widthCardDefault": "Valor predeterminat de la targeta",
   "widthResetHint": "Fes doble clic per restablir",
-  "widthEnterHint": "Prem Retorn per restablir"
+  "widthEnterHint": "Prem Retorn per restablir",
+  "reasonChanged": "Mentrestant s'ha canviat en un altre lloc.",
+  "reasonNewer": "Una versió més nova de la targeta en desa les persones i la prioritat.",
+  "reasonTooLong": "Les notes serien massa llargues per a aquesta llista.",
+  "assignedTo": "Assignada a",
+  "nobody": "Ningú",
+  "assignedToNames": "assignada a {names}",
+  "unknownPerson": "Desconegut",
+  "priority": "Prioritat",
+  "priorityNone": "Cap",
+  "priorityLow": "Baixa",
+  "priorityMedium": "Mitjana",
+  "priorityHigh": "Alta",
+  "lowPriority": "prioritat baixa",
+  "mediumPriority": "prioritat mitjana",
+  "highPriority": "prioritat alta"
 }

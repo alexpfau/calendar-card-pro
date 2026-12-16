@@ -114,5 +114,20 @@
   "widthAutomatic": "Автоматически",
   "widthCardDefault": "Ширина по умолчанию для карточки",
   "widthResetHint": "Дважды щёлкните для сброса",
-  "widthEnterHint": "Нажмите Enter для сброса"
+  "widthEnterHint": "Нажмите Enter для сброса",
+  "reasonChanged": "Тем временем её изменили в другом месте.",
+  "reasonNewer": "Более новая версия карточки хранит её исполнителей и приоритет.",
+  "reasonTooLong": "Заметки были бы слишком длинными для этого списка.",
+  "assignedTo": "Назначено",
+  "nobody": "Никто",
+  "assignedToNames": "назначено: {names}",
+  "unknownPerson": "Неизвестно",
+  "priority": "Приоритет",
+  "priorityNone": "Нет",
+  "priorityLow": "Низкий",
+  "priorityMedium": "Средний",
+  "priorityHigh": "Высокий",
+  "lowPriority": "низкий приоритет",
+  "mediumPriority": "средний приоритет",
+  "highPriority": "высокий приоритет"
 }

@@ -67,6 +67,7 @@ const kit = (): TodoKit => ({
   supportsColorMix: () => true,
   entityColors: () => new Map(),
   label: () => nothing,
+  picture: () => html``,
   search: { fold: (text) => ({ text }), monthHeading: () => '' },
 });
 
@@ -158,6 +159,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   58: ['24ac30d4c3ca4f12'],
   // The card hands over whose to-dos its filter shows, Only's among them (backlog item 823).
   59: ['797491ce35d8da77'],
+  // The roster names each person, her picture and whose a person's list is, and the kit draws
+  // pictures as the card does (backlog item 817).
+  60: ['537db12e1db99bbf'],
 };
 
 describe('the kit version', () => {

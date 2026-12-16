@@ -106,5 +106,20 @@
   "widthAutomatic": "Sjálfvirkt",
   "widthCardDefault": "Sjálfgefið fyrir kortið",
   "widthResetHint": "Tvísmelltu til að endurstilla",
-  "widthEnterHint": "Ýttu á Enter til að endurstilla"
+  "widthEnterHint": "Ýttu á Enter til að endurstilla",
+  "reasonChanged": "Því var breytt annars staðar á meðan.",
+  "reasonNewer": "Nýrri útgáfa kortsins geymir fólkið og forganginn.",
+  "reasonTooLong": "Athugasemdirnar yrðu of langar fyrir þennan lista.",
+  "assignedTo": "Úthlutað",
+  "nobody": "Enginn",
+  "assignedToNames": "úthlutað: {names}",
+  "unknownPerson": "Óþekkt",
+  "priority": "Forgangur",
+  "priorityNone": "Enginn",
+  "priorityLow": "Lágur",
+  "priorityMedium": "Miðlungs",
+  "priorityHigh": "Hár",
+  "lowPriority": "lágur forgangur",
+  "mediumPriority": "miðlungs forgangur",
+  "highPriority": "hár forgangur"
 }

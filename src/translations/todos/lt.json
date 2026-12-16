@@ -110,5 +110,20 @@
   "widthAutomatic": "Automatiškai",
   "widthCardDefault": "Numatytoji kortelės reikšmė",
   "widthResetHint": "Spustelėkite dukart, kad atkurtumėte",
-  "widthEnterHint": "Paspauskite Enter, kad atkurtumėte"
+  "widthEnterHint": "Paspauskite Enter, kad atkurtumėte",
+  "reasonChanged": "Tuo metu ji buvo pakeista kitur.",
+  "reasonNewer": "Naujesnė kortelės versija saugo jos žmones ir prioritetą.",
+  "reasonTooLong": "Pastabos būtų per ilgos šiam sąrašui.",
+  "assignedTo": "Priskirta",
+  "nobody": "Niekam",
+  "assignedToNames": "priskirta: {names}",
+  "unknownPerson": "Nežinomas",
+  "priority": "Prioritetas",
+  "priorityNone": "Nėra",
+  "priorityLow": "Žemas",
+  "priorityMedium": "Vidutinis",
+  "priorityHigh": "Aukštas",
+  "lowPriority": "žemas prioritetas",
+  "mediumPriority": "vidutinis prioritetas",
+  "highPriority": "aukštas prioritetas"
 }

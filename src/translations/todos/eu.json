@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatikoa",
   "widthCardDefault": "Txartelaren balio lehenetsia",
   "widthResetHint": "Egin klik bikoitza leheneratzeko",
-  "widthEnterHint": "Sakatu Sartu leheneratzeko"
+  "widthEnterHint": "Sakatu Sartu leheneratzeko",
+  "reasonChanged": "Bitartean beste nonbait aldatu da.",
+  "reasonNewer": "Txartelaren bertsio berriago batek gordetzen ditu bere pertsonak eta lehentasuna.",
+  "reasonTooLong": "Oharrak luzeegiak izango lirateke zerrenda honetarako.",
+  "assignedTo": "Esleituta",
+  "nobody": "Inor ez",
+  "assignedToNames": "esleituta: {names}",
+  "unknownPerson": "Ezezaguna",
+  "priority": "Lehentasuna",
+  "priorityNone": "Bat ere ez",
+  "priorityLow": "Baxua",
+  "priorityMedium": "Ertaina",
+  "priorityHigh": "Altua",
+  "lowPriority": "lehentasun baxua",
+  "mediumPriority": "lehentasun ertaina",
+  "highPriority": "lehentasun altua"
 }

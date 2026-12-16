@@ -102,5 +102,20 @@
   "widthAutomatic": "อัตโนมัติ",
   "widthCardDefault": "ค่าเริ่มต้นของการ์ด",
   "widthResetHint": "ดับเบิลคลิกเพื่อรีเซ็ต",
-  "widthEnterHint": "กด Enter เพื่อรีเซ็ต"
+  "widthEnterHint": "กด Enter เพื่อรีเซ็ต",
+  "reasonChanged": "มีการเปลี่ยนแปลงจากที่อื่นในระหว่างนี้",
+  "reasonNewer": "การ์ดเวอร์ชันใหม่กว่าเก็บผู้รับผิดชอบและลำดับความสำคัญไว้",
+  "reasonTooLong": "โน้ตจะยาวเกินไปสำหรับรายการนี้",
+  "assignedTo": "มอบหมายให้",
+  "nobody": "ไม่มีใคร",
+  "assignedToNames": "มอบหมายให้ {names}",
+  "unknownPerson": "ไม่ทราบ",
+  "priority": "ลำดับความสำคัญ",
+  "priorityNone": "ไม่มี",
+  "priorityLow": "ต่ำ",
+  "priorityMedium": "ปานกลาง",
+  "priorityHigh": "สูง",
+  "lowPriority": "ความสำคัญต่ำ",
+  "mediumPriority": "ความสำคัญปานกลาง",
+  "highPriority": "ความสำคัญสูง"
 }

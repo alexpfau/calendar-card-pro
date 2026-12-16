@@ -106,5 +106,20 @@
   "widthAutomatic": "Automaattinen",
   "widthCardDefault": "Kortin oletus",
   "widthResetHint": "Palauta kaksoisnapsauttamalla",
-  "widthEnterHint": "Palauta painamalla Enteriä"
+  "widthEnterHint": "Palauta painamalla Enteriä",
+  "reasonChanged": "Sitä muutettiin välillä muualla.",
+  "reasonNewer": "Kortin uudempi versio säilyttää sen henkilöt ja prioriteetin.",
+  "reasonTooLong": "Muistiinpanot olisivat liian pitkiä tälle listalle.",
+  "assignedTo": "Määritetty",
+  "nobody": "Ei kukaan",
+  "assignedToNames": "määritetty: {names}",
+  "unknownPerson": "Tuntematon",
+  "priority": "Prioriteetti",
+  "priorityNone": "Ei mitään",
+  "priorityLow": "Matala",
+  "priorityMedium": "Keskitaso",
+  "priorityHigh": "Korkea",
+  "lowPriority": "matala prioriteetti",
+  "mediumPriority": "keskitason prioriteetti",
+  "highPriority": "korkea prioriteetti"
 }

@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatiskt",
   "widthCardDefault": "Kortets standard",
   "widthResetHint": "Dubbelklicka för att återställa",
-  "widthEnterHint": "Tryck på Enter för att återställa"
+  "widthEnterHint": "Tryck på Enter för att återställa",
+  "reasonChanged": "Den ändrades någon annanstans under tiden.",
+  "reasonNewer": "En nyare version av kortet hanterar dess personer och prioritet.",
+  "reasonTooLong": "Anteckningarna skulle bli för långa för den här listan.",
+  "assignedTo": "Tilldelad",
+  "nobody": "Ingen",
+  "assignedToNames": "tilldelad {names}",
+  "unknownPerson": "Okänd",
+  "priority": "Prioritet",
+  "priorityNone": "Ingen",
+  "priorityLow": "Låg",
+  "priorityMedium": "Medel",
+  "priorityHigh": "Hög",
+  "lowPriority": "låg prioritet",
+  "mediumPriority": "medelhög prioritet",
+  "highPriority": "hög prioritet"
 }

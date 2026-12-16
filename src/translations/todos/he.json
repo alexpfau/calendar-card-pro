@@ -110,5 +110,20 @@
   "widthAutomatic": "אוטומטי",
   "widthCardDefault": "ברירת המחדל של הכרטיס",
   "widthResetHint": "לחיצה כפולה לאיפוס",
-  "widthEnterHint": "לחיצה על Enter לאיפוס"
+  "widthEnterHint": "לחיצה על Enter לאיפוס",
+  "reasonChanged": "בינתיים היא שונתה במקום אחר.",
+  "reasonNewer": "גרסה חדשה יותר של הכרטיס שומרת את האנשים והעדיפות שלה.",
+  "reasonTooLong": "ההערות שלה יהיו ארוכות מדי עבור רשימה זו.",
+  "assignedTo": "הוקצתה ל",
+  "nobody": "אף אחד",
+  "assignedToNames": "הוקצתה ל{names}",
+  "unknownPerson": "לא ידוע",
+  "priority": "עדיפות",
+  "priorityNone": "ללא",
+  "priorityLow": "נמוכה",
+  "priorityMedium": "בינונית",
+  "priorityHigh": "גבוהה",
+  "lowPriority": "עדיפות נמוכה",
+  "mediumPriority": "עדיפות בינונית",
+  "highPriority": "עדיפות גבוהה"
 }
