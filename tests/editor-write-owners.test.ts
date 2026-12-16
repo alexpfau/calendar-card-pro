@@ -342,7 +342,7 @@ describe('the calendar list', () => {
       path: 'Add Calendar adds a calendar, which takes a new key',
       entities: [ANNA, BEN],
       act: async (editor: EditorElement) => {
-        await press(editor, editor.shadowRoot!.querySelector('[data-focus="add-calendar"]')!);
+        await press(editor, editor.shadowRoot!.querySelector('[data-focus="add"]')!);
         await changeField(editor, 'add_calendar:pick', LEO);
         await press(editor, editor.shadowRoot!.querySelector('[data-focus="add-confirm"]')!);
       },
@@ -784,7 +784,7 @@ describe("focus after a calendar's Remove", () => {
     expect(editor.shadowRoot!.activeElement).toBe(rowOf(editor, ben));
   });
 
-  it('goes to Add Calendar where no calendar is left', async () => {
+  it('goes to Add where no calendar is left', async () => {
     const { editor } = await mount({ entities: [ANNA] });
     await openPanels(editor);
     const [anna] = keysOf(editor, 'entry');
@@ -795,8 +795,8 @@ describe("focus after a calendar's Remove", () => {
     const focused = editor.shadowRoot!.activeElement as HTMLElement;
     expect(editor.shadowRoot!.querySelector('.cal-group')).toBeNull();
     expect([focused.getAttribute('data-focus'), focused.textContent?.trim()]).toEqual([
-      'add-calendar',
-      'Add Calendar',
+      'add',
+      'Add',
     ]);
   });
 
@@ -806,7 +806,7 @@ describe("focus after a calendar's Remove", () => {
 
     await press(editor, await stripAction(editor, `entry:${anna}`, 'remove'));
     await new Promise((resolve) => setTimeout(resolve));
-    const add = editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-calendar"]')!;
+    const add = editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add"]')!;
     add.focus();
     changeOnOverview(editor);
     await editor.updateComplete;

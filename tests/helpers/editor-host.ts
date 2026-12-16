@@ -25,7 +25,7 @@
  * | `button-form`                     | button  | `button`                                       |
  * | `filter-form`                     | chassis | `filter` (the search field)                    |
  * | `quick-setup-form`                | chassis | `quick_setup`                                  |
- * | `add-calendar-form`               | chassis | `add_calendar` (Add Calendar's picker)         |
+ * | `add-calendar-form`               | chassis | `add_calendar` (Add's picker)                  |
  * | `entry-calendar-form`             | chassis | `entry_calendar` (an entry page's Calendar)    |
  * | `split-form`                      | chassis | `split` (Split This Calendar's own fields)     |
  * | `people-form`                     | chassis | `people` (Add's and an identity page's fields) |

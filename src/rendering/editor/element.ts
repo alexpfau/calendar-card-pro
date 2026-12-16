@@ -6455,7 +6455,7 @@ export class CalendarCardProEditor extends LitElement {
             ? `more:${strip}`
             : ask !== undefined
               ? ask.opener
-              : (this._adding?.opener ?? 'add-calendar');
+              : (this._adding?.opener ?? 'add');
       if (edited !== undefined) this._auditEdit = undefined;
       else if (strip !== undefined) this._openStrip = undefined;
       else if (ask !== undefined) this._putUnder = this._unlinking = undefined;
@@ -9665,23 +9665,9 @@ export class CalendarCardProEditor extends LitElement {
           this._open({ kind: 'identity', id: identity.id }, `identity-row:${identity.id}`),
       };
     });
-    const adding = this._adding;
     return html`<section class="page-group cal-block people-block" data-heading="people">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.title')}</h3>
-      ${PeopleView.identityRows(rows)}
-      ${
-        adding?.opener === 'add-people'
-          ? this._renderAddPanel(ctx, adding)
-          : CalendarView.textButton(
-              {
-                label: this._string(ctx, 'people.add'),
-                focus: 'add-people',
-                iconPath: mdiPlus,
-                onPress: () => this._openAdd('add-people'),
-              },
-              ' add-action',
-            )
-      }
+      ${PeopleView.identityRows(rows)} ${this._renderAdd(ctx)}
     </section>`;
   }
 
@@ -10946,11 +10932,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!removed) return;
     this._nav = Navigation.OVERVIEW;
     this._say(this._string(this._ctx, 'people.removed', { name }));
-    this._focusSoon([
-      Focus.byFocusKey('add-people'),
-      Focus.byFocusKey('add-calendar'),
-      '[data-heading="calendars"] .heading',
-    ]);
+    this._focusSoon([Focus.byFocusKey('add'), '[data-heading="calendars"] .heading']);
   }
 
   /**
@@ -11148,6 +11130,8 @@ export class CalendarCardProEditor extends LitElement {
           : calendars.length === 0 && bar === undefined
             ? html`<p class="hint">${this._string(ctx, 'calendars.no_match')}</p>`
             : CalendarView.calendarList(calendars, bar);
+    // Add sits under People & Shared Spaces on a card that has one, else here.
+    const add = People.hasIdentities(this._config!) ? nothing : this._renderAdd(ctx);
     // The line the last list's removal left stands where the To-do Lists block was, here.
     const lists = Todos.todosApply(this._config!);
     const kinds: ReadonlyArray<StatusLine['kind']> = lists ? ['story'] : ['story', 'todo_list'];
@@ -11166,7 +11150,7 @@ export class CalendarCardProEditor extends LitElement {
             )
           : nothing
       }
-      ${list} ${this._renderGrabStatus(ctx, 'calendar')} ${this._renderAddCalendar(ctx)}
+      ${list} ${this._renderGrabStatus(ctx, 'calendar')} ${add}
     </section>`;
   }
 
@@ -11233,47 +11217,35 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Add Calendar: its button, or once pressed the one Add panel in its place (backlog item 821).
-   * Until the card has a list, Add To-do List sits beside it (spec §18.1), and opens the same
-   * panel. Both buttons are drawn as they always were, so a card that adopts nothing keeps its
-   * overview byte for byte.
+   * Add (backlog item 821, D9): the one button that puts anything on the card, a calendar, a to-do
+   * list, a person or a shared space, or once pressed the Add panel in its place. It sits at the
+   * foot of the People & Shared Spaces block on a card that has one, else at the foot of
+   * Calendars.
    *
    * @param ctx - Schema context
    * @returns The control
    */
-  private _renderAddCalendar(ctx: SchemaCtx): TemplateResult {
+  private _renderAdd(ctx: SchemaCtx): TemplateResult {
     const adding = this._adding;
-    if (
-      adding !== undefined &&
-      adding.opener !== 'add-todo-list' &&
-      adding.opener !== 'add-people'
-    ) {
-      return this._renderAddPanel(ctx, adding);
-    }
-    const button: CalendarView.TextButton = {
-      label: this._string(ctx, 'calendars.add'),
-      focus: 'add-calendar',
-      iconPath: mdiPlus,
-      onPress: () => this._openAdd('add-calendar'),
-    };
-    // Until the card has a list, Add To-do List sits beside Add Calendar (spec §18.1); after, at
-    // the foot of the To-do Lists block.
-    if (Todos.todosApply(this._config!)) return CalendarView.textButton(button, ' add-action');
-    return adding?.opener === 'add-todo-list'
-      ? html`${CalendarView.textButton(button, ' add-action')}${this._renderAddPanel(ctx, adding)}`
-      : CalendarView.textButtons(button, this._addTodoListButton(ctx), ' add-action');
+    if (adding !== undefined) return this._renderAddPanel(ctx, adding);
+    return CalendarView.textButton(
+      {
+        label: this._string(ctx, 'people.add'),
+        focus: 'add',
+        iconPath: mdiPlus,
+        onPress: () => this._openAdd(),
+      },
+      ' add-action',
+    );
   }
 
   /**
    * Opens Add, focus in its picker: Shared chosen, nothing written until Add is pressed.
    *
-   * @param opener - The `data-focus` key of the button that opened it, which Cancel and Escape
-   *   focus again
-   * @param kind - The kind it opens on: Shared, unless the People & Shared Spaces block's own
-   *   Add opened it
+   * @param kind - The kind it opens on
    */
-  private _openAdd(opener: string, kind: People.Kind = 'shared'): void {
-    this._adding = { opener, kind, name: '', sources: [] };
+  private _openAdd(kind: People.Kind = 'shared'): void {
+    this._adding = { opener: 'add', kind, name: '', sources: [] };
     void this.updateComplete.then(() => {
       const picker = this.renderRoot.querySelector<HTMLElement>(Focus.byFocusKey('add-picker'));
       if (picker) Focus.focusInto(picker);
@@ -11325,7 +11297,7 @@ export class CalendarCardProEditor extends LitElement {
               focus: 'add-open',
               onPress: () => {
                 this._adding = undefined;
-                this._openSource(chosen, 'add-calendar');
+                this._openSource(chosen, 'add');
               },
             },
           }
@@ -11607,9 +11579,8 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Closes Add, focus back on the button that opened it. */
   private _cancelAdd = (): void => {
-    const opener = this._adding?.opener ?? 'add-calendar';
     this._adding = undefined;
-    this._focusSoon([Focus.byFocusKey(opener), Focus.byFocusKey('add-calendar')]);
+    this._focusSoon([Focus.byFocusKey('add')]);
   };
 
   /**
@@ -11707,7 +11678,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param entityId - The calendar chosen
    * @param opener - The control that opened Add, which Back from the page focuses
    */
-  private _addCalendar(entityId: string, opener = 'add-calendar'): void {
+  private _addCalendar(entityId: string, opener = 'add'): void {
     if (!this._config) return;
     const name = Entities.entityDisplayName(entityId, this.hass);
     const key = this._mintEntryKey();
@@ -11746,7 +11717,6 @@ export class CalendarCardProEditor extends LitElement {
         <h3 class="heading" tabindex="-1">${this._string(ctx, 'todo_lists.title')}</h3>
         ${CalendarView.todoListRows(this._todoListRowModels(ctx), bar)}
         ${this._renderGrabStatus(ctx, 'todo_list')} ${this._renderListProblems(ctx)}
-        ${this._renderAddTodoList(ctx)}
       </section>
       ${this._renderListHints(ctx)}`;
   }
@@ -11877,37 +11847,6 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Add To-do List's button, beside Add Calendar on a card without lists and at the foot of the To-do
-   * Lists block after: it opens the one Add panel (backlog item 821), whose picker finds lists as
-   * well as calendars.
-   *
-   * @param ctx - Schema context
-   * @returns The button
-   */
-  private _addTodoListButton(ctx: SchemaCtx): CalendarView.TextButton {
-    return {
-      label: this._string(ctx, 'todo_lists.add'),
-      focus: 'add-todo-list',
-      iconPath: mdiFormatListChecks,
-      onPress: () => this._openAdd('add-todo-list'),
-    };
-  }
-
-  /**
-   * Add To-do List at the foot of the To-do Lists block: its button, or once pressed the Add panel
-   * in its place.
-   *
-   * @param ctx - Schema context
-   * @returns The control
-   */
-  private _renderAddTodoList(ctx: SchemaCtx): TemplateResult {
-    const adding = this._adding;
-    return adding?.opener === 'add-todo-list'
-      ? this._renderAddPanel(ctx, adding)
-      : CalendarView.textButton(this._addTodoListButton(ctx), ' add-action');
-  }
-
-  /**
    * Add: the list joins `todo_lists` at its end, as one undo step, and its page opens. The card's
    * first list also appends To-dos to a switcher list the YAML writes (`todo-yaml.ts` ›
    * `addTodoList`), in the same step.
@@ -11915,7 +11854,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param entity - The list chosen
    * @param opener - The control that opened Add, which Back from the page focuses
    */
-  private _addTodoList(entity: string, opener = 'add-todo-list'): void {
+  private _addTodoList(entity: string, opener = 'add'): void {
     if (!this._config) return;
     const name = TodoList.listName(entity, this.hass ?? undefined);
     const key = this._mintTodoListKey();
@@ -14379,16 +14318,13 @@ export class CalendarCardProEditor extends LitElement {
     const target = calendar?.querySelector<HTMLElement>('.cal-body, .row-more');
     if (target) target.focus({ preventScroll: true });
     else {
-      Focus.focusFirst(root, [
-        Focus.byFocusKey('add-calendar'),
-        '[data-heading="calendars"] .heading',
-      ]);
+      Focus.focusFirst(root, [Focus.byFocusKey('add'), '[data-heading="calendars"] .heading']);
     }
   }
 
   /**
    * Puts focus where a removed list's row was, once the line its removal left closes with focus on
-   * it: on the row drawn in its place now, else the one before it, else Add To-do List, else the
+   * it: on the row drawn in its place now, else the one before it, else the To-do Lists heading, else the
    * Calendars heading, where the card has no list left.
    *
    * @param at - The removed list's place among the lists drawn
@@ -14402,7 +14338,6 @@ export class CalendarCardProEditor extends LitElement {
     if (target) target.focus({ preventScroll: true });
     else {
       Focus.focusFirst(root, [
-        Focus.byFocusKey('add-todo-list'),
         '[data-heading="todo_lists"] .heading',
         '[data-heading="calendars"] .heading',
       ]);

@@ -779,7 +779,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'calendars.edit': 'Edit {row}',
   'calendars.position': 'entry {position} of {total}',
   'calendars.actions': 'Actions for {name}',
-  'calendars.add': 'Add Calendar',
   'calendars.add_confirm': 'Add',
   'calendars.cancel': 'Cancel',
   'calendars.chose': 'Chose {name}. Add puts it on the card and opens its page.',
@@ -957,7 +956,6 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.
   'todo_lists.title': 'To-do Lists',
-  'todo_lists.add': 'Add To-do List',
   'todo_lists.chose': 'Chose {name}. Add puts it on the card and opens its page.',
   'todo_lists.already': '{name} is already on the card.',
   'todo_lists.open': 'Open {name}',

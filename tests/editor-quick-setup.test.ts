@@ -137,7 +137,7 @@ describe('Quick Setup', () => {
 
     // Kept after adding a calendar: the session started fresh. Added as a user adds one, with
     // Add Calendar, which opens the new calendar's page; the banner is the overview's.
-    await click(editor, '[data-focus="add-calendar"]');
+    await click(editor, '[data-focus="add"]');
     await changeField(editor, 'add_calendar:pick', 'calendar.ben');
     await click(editor, '[data-focus="add-confirm"]');
     expect(lastConfig(editor)?.entities).toEqual(['calendar.anna', 'calendar.ben']);

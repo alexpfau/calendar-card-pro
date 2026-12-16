@@ -1,5 +1,5 @@
 /**
- * The editor's to-do lists (spec §18.1, §18.2, §18.5, §18.6): Add To-do List beside Add Calendar,
+ * The editor's to-do lists (spec §18.1, §18.2, §18.5, §18.6): adding one through Add,
  * the To-do Lists block with its rows, drag and ⋮, a list's own page written through its keyed
  * owner, the last list's removal returning the editor to one without lists, and the hints a card
  * with lists can need. Read off the mounted editor, as a user meets it.
@@ -94,9 +94,9 @@ function blocks(editor: Editor): string[] {
     .filter(Boolean);
 }
 
-/** Picks a list in Add To-do List's picker and presses Add. */
+/** Picks a list in Add's picker and presses Add. */
 async function addList(editor: Editor, entity: string): Promise<void> {
-  await press(editor, 'add-todo-list');
+  await press(editor, 'add');
   const form = editor.shadowRoot!.querySelector('[data-focus="add-picker"] ha-form')!;
   form.dispatchEvent(
     new CustomEvent('value-changed', { detail: { value: { pick: entity } }, bubbles: true }),
@@ -135,15 +135,15 @@ async function undo(editor: Editor): Promise<void> {
   await press(editor, 'undo');
 }
 
-describe('Add To-do List', () => {
-  it('sits beside Add Calendar on a card without lists, and opens Add with its picker of calendars and lists', async () => {
+describe('adding a to-do list', () => {
+  it('is Add’s, one button under Calendars, whose picker finds calendars and lists', async () => {
     const editor = await mountEditor(card(), { hass: hass() });
-    const button = control(editor, 'add-todo-list')!;
-    expect(button.textContent?.trim()).toBe('Add To-do List');
+    const button = control(editor, 'add')!;
+    expect(button.textContent?.trim()).toBe('Add');
     expect(button.classList.contains('add-action')).toBe(true);
-    expect(button.previousElementSibling?.getAttribute('data-focus')).toBe('add-calendar');
+    expect(editor.shadowRoot!.querySelectorAll('.add-action')).toHaveLength(1);
     expect(button.closest('[data-heading="calendars"]')).not.toBeNull();
-    await press(editor, 'add-todo-list');
+    await press(editor, 'add');
     const form = editor.shadowRoot!.querySelector<HTMLElement & { schema: unknown }>(
       '[data-focus="add-picker"] ha-form',
     )!;
@@ -155,12 +155,12 @@ describe('Add To-do List', () => {
     ]);
     expect(control(editor, 'add-confirm')?.hasAttribute('disabled')).toBe(true);
     await press(editor, 'add-cancel');
-    expect(control(editor, 'add-todo-list')).not.toBeNull();
+    expect(control(editor, 'add')).not.toBeNull();
   });
 
-  it('closes Add To-do List on Escape, focus back on its button, and the dialog stays open', async () => {
+  it('closes Add on Escape, focus back on its button, and the dialog stays open', async () => {
     const editor = await mountEditor(card(), { hass: hass() });
-    await press(editor, 'add-todo-list');
+    await press(editor, 'add');
     const picker = control(editor, 'add-picker')!;
     const escape = new KeyboardEvent('keydown', {
       key: 'Escape',
@@ -182,7 +182,7 @@ describe('Add To-do List', () => {
       true,
       null,
     ]);
-    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add-todo-list'));
+    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add'));
   });
 
   it('writes the first list, the switcher’s To-dos with it, as one step, and opens its page', async () => {
@@ -202,7 +202,7 @@ describe('Add To-do List', () => {
     );
   });
 
-  it('moves to the foot of the To-do Lists block once a list exists, and leaves later lists’ switcher alone', async () => {
+  it('stays under Calendars once a list exists, and leaves later lists’ switcher alone', async () => {
     const editor = await mountEditor(
       card({
         todo_lists: ['todo.chores'],
@@ -211,9 +211,9 @@ describe('Add To-do List', () => {
       { hass: hass() },
     );
     const calendars = editor.shadowRoot!.querySelector('[data-heading="calendars"]')!;
-    expect(calendars.querySelector('[data-focus="add-todo-list"]')).toBeNull();
+    expect(calendars.querySelector('[data-focus="add"]')).not.toBeNull();
     const block = editor.shadowRoot!.querySelector('[data-heading="todo_lists"]')!;
-    expect(block.lastElementChild?.getAttribute('data-focus')).toBe('add-todo-list');
+    expect(block.querySelector('[data-focus="add"]')).toBeNull();
     await addList(editor, 'todo.groceries');
     expect(lastConfig(editor)).toMatchObject({
       todo_lists: ['todo.chores', 'todo.groceries'],
@@ -222,7 +222,7 @@ describe('Add To-do List', () => {
     // The picker keeps offering the lists already on the card, which Add can put under someone;
     // it leaves out only what Add holds.
     await press(editor, 'back-top');
-    await press(editor, 'add-todo-list');
+    await press(editor, 'add');
     const form = editor.shadowRoot!.querySelector<HTMLElement & { schema: unknown }>(
       '[data-focus="add-picker"] ha-form',
     )!;
@@ -231,7 +231,7 @@ describe('Add To-do List', () => {
 
   it('says a list already on the card is there, and opens it, where the picker offers it', async () => {
     const editor = await mountEditor(card({ todo_lists: ['todo.chores'] }), { hass: hass() });
-    await press(editor, 'add-todo-list');
+    await press(editor, 'add');
     const form = editor.shadowRoot!.querySelector('[data-focus="add-picker"] ha-form')!;
     form.dispatchEvent(
       new CustomEvent('value-changed', { detail: { value: { pick: 'todo.chores' } } }),
@@ -290,7 +290,7 @@ describe('the To-do Lists block', () => {
     expect(rows(editor)).toEqual(['Chores', 'Groceries']);
     const calendars = editor.shadowRoot!.querySelector('[data-heading="calendars"]')!;
     expect(calendars.querySelector('.cal-empty')).toBeNull();
-    expect(calendars.querySelector('[data-focus="add-calendar"]')).not.toBeNull();
+    expect(calendars.querySelector('[data-focus="add"]')).not.toBeNull();
     const layouts = editor.shadowRoot!.querySelector('[data-heading="starting_layout"]')!;
     expect(layouts.querySelector('.hint')?.textContent?.trim()).toBe(
       'Layouts apply once the card has a calendar.',
@@ -1418,7 +1418,7 @@ describe('a list action leaves the rest of the YAML as written', () => {
       card({ entities: [{ entity: 'calendar.anna', max_events_to_show: 3 }] }),
       { hass: hass() },
     );
-    await press(calendar, 'add-calendar');
+    await press(calendar, 'add');
     calendar.shadowRoot!.querySelector('ha-form.add-calendar-form')!.dispatchEvent(
       new CustomEvent('value-changed', {
         detail: { value: { pick: 'calendar.ben' } },

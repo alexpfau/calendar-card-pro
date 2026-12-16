@@ -250,7 +250,7 @@ describe('Quick Setup’s banner', () => {
   it('stays once a calendar is added, and goes on Dismiss', async () => {
     const editor = await mountEditor(FRESH);
     // Added as a user adds one: Add Calendar, a calendar chosen, Add; Add opens its page.
-    await click(editor, '[data-focus="add-calendar"]');
+    await click(editor, '[data-focus="add"]');
     await changeField(editor, 'add_calendar:pick', 'calendar.anna');
     await click(editor, '[data-focus="add-confirm"]');
     expect(lastConfig(editor)?.entities).toEqual(['calendar.anna']);
@@ -547,7 +547,7 @@ describe('a setting a gate withholds', () => {
 describe('add actions', () => {
   it('draw Add Calendar and Add Button as the same tonal pill', async () => {
     const editor = await mountEditor({ ...CARD, toolbar: { show: true } });
-    expect($(editor, '[data-focus="add-calendar"]')!.classList.contains('add-action')).toBe(true);
+    expect($(editor, '[data-focus="add"]')!.classList.contains('add-action')).toBe(true);
     await goPage(editor, 'card_header');
     const add = $(editor, 'button.add-button');
     expect(add, 'Add Button').not.toBeNull();
