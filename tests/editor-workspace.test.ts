@@ -270,8 +270,8 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
       chassisSubforms()
         .filter((subform) => subform.path.join('.') === path.join('.'))
         .map((subform) => subform.schema);
-    // Add Calendar's picker leaves out the calendars already on the card as it draws, so what it
-    // draws is the declared schema with that list added.
+    // Add's picker leaves out what Add holds as it draws, so what it draws is the declared schema
+    // with that list added: empty, as Add opens.
     const withoutExcluded = (schema: ReadonlyArray<HaFormSchema>): unknown =>
       schema.map((node) => {
         if (!('selector' in node) || !('entity' in node.selector)) return node;
@@ -279,7 +279,7 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
           string,
           unknown
         >;
-        expect(excluded).toEqual(['calendar.anna']);
+        expect(excluded).toEqual([]);
         return { ...node, selector: { ...node.selector, entity: picker } };
       });
     for (const view of VIEWS) {
@@ -295,7 +295,8 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
       // and nothing it never draws.
       expect(at([]), view).toHaveLength(2);
       const [display, filter] = at([]);
-      const [addCalendar] = at(ADD_CALENDAR_PATH);
+      // Add's picker, then the person's and shared space's fields Add and their pages draw.
+      const [addCalendar, peopleName] = at(ADD_CALENDAR_PATH);
       const [entryCalendar] = at(ENTRY_CALENDAR_PATH);
       // The filter bar is a form; Starting Layout is the editor's own radio group, drawn from the
       // options its declared schema holds.
@@ -303,13 +304,15 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
         formsOf(editor, CHASSIS).map((form) => form.schema),
         view,
       ).toEqual([filter]);
-      // Add Calendar's picker is drawn only while Add Calendar is open, below the filter bar.
-      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-calendar"]')!.click();
+      // Add's fields are drawn only while Add is open, below the filter bar: the name, then the
+      // picker.
+      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add"]')!.click();
       await editor.updateComplete;
       const adding = formsOf(editor, CHASSIS).map((form) => form.schema);
-      expect(adding, view).toHaveLength(2);
+      expect(adding, view).toHaveLength(3);
       expect(adding[0], view).toBe(filter);
-      expect(withoutExcluded(adding[1]), view).toEqual(addCalendar);
+      expect(adding[1], view).toBe(peopleName);
+      expect(withoutExcluded(adding[2]), view).toEqual(addCalendar);
       editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-cancel"]')!.click();
       await editor.updateComplete;
       expect(formsOf(editor, CHASSIS), view).toHaveLength(1);

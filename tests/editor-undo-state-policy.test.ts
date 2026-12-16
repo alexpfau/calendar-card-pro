@@ -43,9 +43,12 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_status',
     '_entryNotice',
     '_openStrip',
+    // The one Add panel, while open, and what its picker last chose.
     '_adding',
-    // Add To-do List, while open.
-    '_addingList',
+    // Put It Under… and Unlink It while they ask, and the line an attach left on a person's page.
+    '_putUnder',
+    '_unlinking',
+    '_attachNote',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',
@@ -185,9 +188,7 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
-    '_addCalendarChosen',
-    '_cancelAddList',
-    '_addTodoListChosen',
+    '_addSourceChosen',
     '_shareUpgraded',
   ],
 };

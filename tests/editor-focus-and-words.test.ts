@@ -123,7 +123,7 @@ describe('focus', () => {
   it('lands in the calendar picker after Add Calendar, ready to type into', async () => {
     const editor = await mount({ entities: [ANNA] });
 
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     await frames();
 
     expect(deepFocus(editor)?.className).toBe('late-input');

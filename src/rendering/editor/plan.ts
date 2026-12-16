@@ -139,6 +139,12 @@ export interface PlanCtx {
    * topic says Whole Card there, as it would not on its home page. Its home where absent.
    */
   readonly page?: PageId;
+  /**
+   * The fields a calendar's or a list's page leaves out because the person or shared space it
+   * belongs to gives them (backlog item 821): drawn nowhere on the page, gated or not, and kept
+   * as written.
+   */
+  readonly resting?: ReadonlySet<FieldId>;
 }
 
 /** One item of a heading's Add row: a field, or a family as one. */
@@ -1147,6 +1153,7 @@ function planHeadings(headings: ReadonlyArray<HeadingDef>, ctx: PlanCtx): Headin
     const families = new Map<FamilyId, FieldId[]>();
 
     for (const [id, placed] of fieldsInDrawOrder(heading, ctx.workspace, ctx.present.fields)) {
+      if (ctx.resting?.has(id)) continue;
       // Card Height's copies on Card & Header are a card of lists alone's, which reaches no layout.
       if (placed === 'copy' && TODO_ONLY_COPIES.has(id) && !todoOnly(ctx.config)) continue;
       if (placed === 'reference') {

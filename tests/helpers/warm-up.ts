@@ -159,11 +159,11 @@ export async function drawn(editor: Editor): Promise<string[]> {
  */
 async function addCalendarPicker(editor: Editor): Promise<ReadonlyArray<HaFormSchema>[]> {
   const root = editor.shadowRoot!;
-  const add = root.querySelector<HTMLElement>('[data-focus="add-calendar"]');
+  const add = root.querySelector<HTMLElement>('[data-focus="add"]');
   if (add === null) return [];
   add.click();
   await editor.updateComplete;
-  const schemas = [...root.querySelectorAll<Form>('.add-calendar ha-form')].map(
+  const schemas = [...root.querySelectorAll<Form>('[data-focus="add-picker"] ha-form')].map(
     (form) => form.schema,
   );
   expect(schemas.length, 'Add Calendar opens its picker').toBe(1);

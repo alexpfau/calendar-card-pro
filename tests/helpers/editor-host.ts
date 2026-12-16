@@ -25,9 +25,10 @@
  * | `button-form`                     | button  | `button`                                       |
  * | `filter-form`                     | chassis | `filter` (the search field)                    |
  * | `quick-setup-form`                | chassis | `quick_setup`                                  |
- * | `add-calendar-form`               | chassis | `add_calendar` (Add Calendar's picker)         |
+ * | `add-calendar-form`               | chassis | `add_calendar` (Add's picker)                  |
  * | `entry-calendar-form`             | chassis | `entry_calendar` (an entry page's Calendar)    |
  * | `split-form`                      | chassis | `split` (Split This Calendar's own fields)     |
+ * | `people-form`                     | chassis | `people` (Add's and an identity page's fields) |
  *
  * Starting Layout is the editor's own radio group rather than a form. The id `display:view` still
  * names it, for `changeField` and `valueOf`, which choose and read it as a user does. Which layout
@@ -178,6 +179,7 @@ const CHASSIS_FORMS: Readonly<Record<string, string>> = {
   'add-calendar-form': 'add_calendar',
   'entry-calendar-form': 'entry_calendar',
   'split-form': 'split',
+  'people-form': 'people',
 };
 
 /** The editor's own radio groups, by the id a test names them with, with each input's name. */
@@ -1377,6 +1379,13 @@ function knownIds(): ReadonlySet<FieldId> {
     ['quick_setup', QUICK_SETUP_TAPS_SCHEMA],
     ['add_calendar', chassis.addCalendar],
     ['entry_calendar', chassis.entryCalendar],
+    ...[
+      chassis.peopleName,
+      chassis.peoplePerson,
+      chassis.peopleIcon,
+      chassis.peopleFilter,
+      chassis.addCalendar,
+    ].map((schema) => ['people', schema] as const),
     ...cardSubforms(ctx)
       .filter((subform) => subform.path.join('.') === TOOLBAR_BUTTON_PATH.join('.'))
       .map((subform) => ['button', subform.schema] as const),

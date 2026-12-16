@@ -93,7 +93,7 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 :::
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add To-do List** beside Add Calendar.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add**.
 :::
 
 ## 🧭 What It Adds
