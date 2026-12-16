@@ -149,6 +149,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   54: ['6e67547dcb64b3e1'],
   // The card's language file no longer carries the group-source string.
   55: ['432157882c6dffb5'],
+  // v7.1 patch kits start at 100 so they never collide with v7.2.
+  100: ['d338b5442bc21ab0'],
 };
 
 describe('the kit version', () => {
