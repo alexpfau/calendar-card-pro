@@ -1186,6 +1186,24 @@ todos:
   text, and any card with either option on reads the same line.
 - A list that keeps no notes takes neither, and a to-do moved to one loses both.
 - With both off, the card reads no such line: it shows as part of the notes, as in other apps.
+- Pick people and a priority in a to-do's details: **Assigned to** offers Nobody and each person,
+  **Priority** None, Low, Medium and High. Save writes them with the rest of the details.
+
+Where a to-do lives stays its list's to say; who does it is shown as round faces, a picture or an
+initial, up to three and then "+N":
+
+- **Where several lists meet**, the sidebar's Today and the To-dos view's Today, Scheduled and
+  Completed by date, faces sit at the row's end. A person's own to-dos show her face; a shared
+  to-do nobody is assigned shows none.
+- **Under one list**, the sidebar's Lists and a list's own page, a person's list shows no faces, its
+  header already says whose it is, and a shared list shows them on assigned to-dos only.
+- **On calendar days without lanes**, an assigned shared to-do's faces take its list's mark before
+  the title, outlined in its ring color; the mark comes back once nobody is assigned. Month shows
+  one face and "+N".
+- **In lanes**, the faces follow the title.
+
+Priority shows as one to three marks before the title, `!` low to `!!!` high, in a blue that
+`--calendar-card-todo-priority-color` overrides.
 
 ::: details When Another App Edits the Notes
 A line of notes added below it in another app is fine: the card reads the last line in that shape

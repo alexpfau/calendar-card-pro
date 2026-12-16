@@ -44,6 +44,7 @@ import type { TodoHost, TodoSurfaceHandle } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import { createRowMotion, leaving } from './motion';
 import { createPeek, leftPeek, peekWords, sectionRoute } from './peek';
+import { type RowPeople, assigneesShown, drawsPeople, whoseRow } from './people';
 import { addSession, checkoffPress, itemSession } from './popover';
 import { inFlight, rowTemplate, whenEnded } from './row';
 import { type Landing, createRowDrag, findRow, inRun } from './row-drag';
@@ -1469,6 +1470,7 @@ export function createSidebar(
    * @param rowPx - A row's measured height, which a placeholder keeps
    * @param labeled - Whether each row names its list, as Today mode's do
    * @param list - The block's list in Lists mode, whose undated rows drag among themselves
+   * @param oneLine - Whether its rows hold their due beside their title
    * @returns The rows
    */
   const renderRows = (
@@ -1479,7 +1481,17 @@ export function createSidebar(
     rowPx: number | undefined,
     labeled = false,
     list?: ListModel,
+    oneLine = false,
   ): TemplateResult => {
+    // Who each row is for (backlog item 817): in Today mode, whose it is, a person's own to-dos
+    // showing her face, at the row's end, where the line under the title then names the list
+    // alone; under a list's header, a shared list's assigned rows only, before a one-line row's due.
+    const people = drawsPeople(model);
+    const peopleOf = (row: RowModel, of: ListModel): RowPeople | undefined => {
+      if (!people) return undefined;
+      const tokens = labeled ? whoseRow(model, of, row) : assigneesShown(of, row);
+      return tokens.length ? { tokens, at: !labeled && oneLine ? 'due' : 'end' } : undefined;
+    };
     const now = Date.now();
     // Its undated rows, two or more of them, reorder (backlog item 551).
     const run = list
@@ -1511,10 +1523,15 @@ export function createSidebar(
                 slot,
                 meta(slot),
                 {
-                  label: labeled
-                    ? session.label(model.lists.find((list) => list.id === slot.listId)!)
-                    : undefined,
+                  label:
+                    labeled && !people
+                      ? session.label(model.lists.find((list) => list.id === slot.listId)!)
+                      : undefined,
                   labelInMeta: true,
+                  people: peopleOf(
+                    slot,
+                    model.lists.find((list) => list.id === slot.listId)!,
+                  ),
                   press: (ev) => press(ev, slot),
                   open: (anchor, ev) => {
                     if (motion.moving(anchor, ev)) return;
@@ -1875,6 +1892,7 @@ export function createSidebar(
                                 rowPx,
                                 mode !== 'lists',
                                 mode === 'lists' ? block.list : undefined,
+                                one,
                               )
                             : nothing
                         }

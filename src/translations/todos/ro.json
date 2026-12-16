@@ -110,5 +110,20 @@
   "widthAutomatic": "Automat",
   "widthCardDefault": "Valoarea implicită a cardului",
   "widthResetHint": "Dublu clic pentru resetare",
-  "widthEnterHint": "Apasă Enter pentru resetare"
+  "widthEnterHint": "Apasă Enter pentru resetare",
+  "reasonChanged": "Între timp a fost modificată în altă parte.",
+  "reasonNewer": "O versiune mai nouă a cardului îi păstrează persoanele și prioritatea.",
+  "reasonTooLong": "Notițele ar fi prea lungi pentru această listă.",
+  "assignedTo": "Atribuită lui",
+  "nobody": "Nimeni",
+  "assignedToNames": "atribuită: {names}",
+  "unknownPerson": "Necunoscut",
+  "priority": "Prioritate",
+  "priorityNone": "Niciuna",
+  "priorityLow": "Scăzută",
+  "priorityMedium": "Medie",
+  "priorityHigh": "Ridicată",
+  "lowPriority": "prioritate scăzută",
+  "mediumPriority": "prioritate medie",
+  "highPriority": "prioritate ridicată"
 }

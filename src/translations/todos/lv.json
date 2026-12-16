@@ -110,5 +110,20 @@
   "widthAutomatic": "Automātiski",
   "widthCardDefault": "Kartītes noklusējums",
   "widthResetHint": "Veiciet dubultklikšķi, lai atiestatītu",
-  "widthEnterHint": "Nospiediet Enter, lai atiestatītu"
+  "widthEnterHint": "Nospiediet Enter, lai atiestatītu",
+  "reasonChanged": "Pa to laiku tas tika mainīts citur.",
+  "reasonNewer": "Jaunāka kartītes versija glabā tā cilvēkus un prioritāti.",
+  "reasonTooLong": "Piezīmes šim sarakstam būtu pārāk garas.",
+  "assignedTo": "Piešķirts",
+  "nobody": "Neviens",
+  "assignedToNames": "piešķirts: {names}",
+  "unknownPerson": "Nezināms",
+  "priority": "Prioritāte",
+  "priorityNone": "Nav",
+  "priorityLow": "Zema",
+  "priorityMedium": "Vidēja",
+  "priorityHigh": "Augsta",
+  "lowPriority": "zema prioritāte",
+  "mediumPriority": "vidēja prioritāte",
+  "highPriority": "augsta prioritāte"
 }

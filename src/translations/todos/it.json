@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatico",
   "widthCardDefault": "Valore predefinito della scheda",
   "widthResetHint": "Fai doppio clic per ripristinare",
-  "widthEnterHint": "Premi Invio per ripristinare"
+  "widthEnterHint": "Premi Invio per ripristinare",
+  "reasonChanged": "Nel frattempo è stata modificata altrove.",
+  "reasonNewer": "Una versione più recente della scheda ne conserva le persone e la priorità.",
+  "reasonTooLong": "Le note sarebbero troppo lunghe per questo elenco.",
+  "assignedTo": "Assegnata a",
+  "nobody": "Nessuno",
+  "assignedToNames": "assegnata a {names}",
+  "unknownPerson": "Sconosciuto",
+  "priority": "Priorità",
+  "priorityNone": "Nessuna",
+  "priorityLow": "Bassa",
+  "priorityMedium": "Media",
+  "priorityHigh": "Alta",
+  "lowPriority": "priorità bassa",
+  "mediumPriority": "priorità media",
+  "highPriority": "priorità alta"
 }

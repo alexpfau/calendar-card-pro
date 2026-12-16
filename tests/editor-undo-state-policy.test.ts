@@ -70,6 +70,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Home Assistant's error for a title template, which follows the title whatever put it there.
     '_titleCheck',
     '_titleError',
+    // Who Home Assistant says the card's to-dos are assigned to, which no edit writes.
+    '_assignments',
     // The line a starting layout leaves about the switcher, until the next change.
     '_layoutsNotice',
     // The field a search result showed, and the results it left.

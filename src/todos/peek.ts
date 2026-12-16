@@ -21,6 +21,7 @@ import type { TemplateResult } from 'lit';
 import { deepActive, inClosedDialog } from './checkoff';
 import type { TodoPeek } from './kit';
 import type { ListModel, Model, RowModel } from './model';
+import { assigneesShown, drawsPeople, whoseRow } from './people';
 import { itemSession } from './popover';
 import { rowTemplate, whenEnded } from './row';
 import { findRow } from './row-drag';
@@ -340,9 +341,17 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
             (row) => row.key,
             (row) => {
               const owner = now.lists.find((each) => each.id === row.listId)!;
+              // Who it is for (backlog item 817), as the sidebar draws them.
+              const people = drawsPeople(now);
+              const who = people
+                ? list
+                  ? assigneesShown(owner, row)
+                  : whoseRow(now, owner, row)
+                : [];
               return rowTemplate(session, owner, row, meta(row), {
-                label: list ? undefined : session.label(owner),
+                label: list || people ? undefined : session.label(owner),
                 labelInMeta: true,
+                people: who.length ? { tokens: who, at: 'end' } : undefined,
                 press: (ev) => spec.press(ev, row),
                 open: (opener, ev) => {
                   if (spec.moving?.(opener, ev) || host.inert()) return;

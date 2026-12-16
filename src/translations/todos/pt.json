@@ -106,5 +106,20 @@
   "widthAutomatic": "Automático",
   "widthCardDefault": "Predefinição do cartão",
   "widthResetHint": "Clique duas vezes para repor",
-  "widthEnterHint": "Prima Enter para repor"
+  "widthEnterHint": "Prima Enter para repor",
+  "reasonChanged": "Entretanto, foi alterada noutro lugar.",
+  "reasonNewer": "Uma versão mais recente do cartão guarda as pessoas e a prioridade.",
+  "reasonTooLong": "As notas ficariam demasiado longas para esta lista.",
+  "assignedTo": "Atribuída a",
+  "nobody": "Ninguém",
+  "assignedToNames": "atribuída a {names}",
+  "unknownPerson": "Desconhecido",
+  "priority": "Prioridade",
+  "priorityNone": "Nenhuma",
+  "priorityLow": "Baixa",
+  "priorityMedium": "Média",
+  "priorityHigh": "Alta",
+  "lowPriority": "prioridade baixa",
+  "mediumPriority": "prioridade média",
+  "highPriority": "prioridade alta"
 }

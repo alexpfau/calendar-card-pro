@@ -670,6 +670,8 @@ export interface RosterPerson {
   readonly token: string;
   /** The identity that receives it: the first that links them. */
   readonly identity: string;
+  /** Their name as written on that identity, where it is. */
+  readonly name?: string;
 }
 
 /**
@@ -685,7 +687,11 @@ export function rosterPeople(identities: ReadonlyArray<Types.Identity>): RosterP
     if (identity.kind !== 'person') continue;
     const token = identity.person ?? identity.id;
     if (!people.some((person) => person.token === token)) {
-      people.push({ token, identity: identity.id });
+      people.push({
+        token,
+        identity: identity.id,
+        ...(identity.name !== undefined && { name: identity.name }),
+      });
     }
   }
   return people;
@@ -703,4 +709,25 @@ export function takesAssignees(listId: string, config: Pick<Types.Config, '_iden
   const owner = projection?.lists[listId]?.owner;
   if (owner === undefined) return true;
   return projection!.identities.find((identity) => identity.id === owner)?.kind !== 'person';
+}
+
+/**
+ * The person a list belongs to, by the token an assignment stores for them: every to-do on a
+ * person's list is hers (model A).
+ *
+ * @param listId - The list's entity id
+ * @param config - The card's configuration
+ * @returns Her token, or undefined for a list that is no one's
+ */
+export function listOwner(
+  listId: string,
+  config: Pick<Types.Config, '_identities'>,
+): string | undefined {
+  const projection = config._identities;
+  const owner = projection?.lists[listId]?.owner;
+  if (owner === undefined) return undefined;
+  const identity = projection!.identities.find((each) => each.id === owner);
+  if (identity?.kind !== 'person') return undefined;
+  // The token the roster names her by: the first identity linking the same person receives.
+  return identity.person ?? identity.id;
 }

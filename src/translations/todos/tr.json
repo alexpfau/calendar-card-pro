@@ -106,5 +106,20 @@
   "widthAutomatic": "Otomatik",
   "widthCardDefault": "Kart varsayılanı",
   "widthResetHint": "Sıfırlamak için çift tıklayın",
-  "widthEnterHint": "Sıfırlamak için Enter tuşuna basın"
+  "widthEnterHint": "Sıfırlamak için Enter tuşuna basın",
+  "reasonChanged": "Bu sırada başka bir yerde değiştirildi.",
+  "reasonNewer": "Kartın daha yeni bir sürümü kişilerini ve önceliğini tutuyor.",
+  "reasonTooLong": "Notları bu liste için fazla uzun olur.",
+  "assignedTo": "Atanan",
+  "nobody": "Hiç kimse",
+  "assignedToNames": "atanan: {names}",
+  "unknownPerson": "Bilinmiyor",
+  "priority": "Öncelik",
+  "priorityNone": "Yok",
+  "priorityLow": "Düşük",
+  "priorityMedium": "Orta",
+  "priorityHigh": "Yüksek",
+  "lowPriority": "düşük öncelik",
+  "mediumPriority": "orta öncelik",
+  "highPriority": "yüksek öncelik"
 }

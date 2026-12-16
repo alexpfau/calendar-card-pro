@@ -114,5 +114,20 @@
   "widthAutomatic": "Автоматично",
   "widthCardDefault": "Типова ширина картки",
   "widthResetHint": "Двічі клацніть, щоб скинути",
-  "widthEnterHint": "Натисніть Enter, щоб скинути"
+  "widthEnterHint": "Натисніть Enter, щоб скинути",
+  "reasonChanged": "Тим часом її змінили в іншому місці.",
+  "reasonNewer": "Новіша версія картки зберігає її виконавців і пріоритет.",
+  "reasonTooLong": "Нотатки були б задовгими для цього списку.",
+  "assignedTo": "Призначено",
+  "nobody": "Ніхто",
+  "assignedToNames": "призначено: {names}",
+  "unknownPerson": "Невідомо",
+  "priority": "Пріоритет",
+  "priorityNone": "Немає",
+  "priorityLow": "Низький",
+  "priorityMedium": "Середній",
+  "priorityHigh": "Високий",
+  "lowPriority": "низький пріоритет",
+  "mediumPriority": "середній пріоритет",
+  "highPriority": "високий пріоритет"
 }
