@@ -396,7 +396,7 @@
   "upgrade.details_both": "{name} nasconde luoghi e descrizioni degli eventi, ma ora i dettagli di un evento li mostrano.",
   "upgrade.make_private": "Rendi privato",
   "upgrade.made_private": "{name} ora è privato.",
-  "config_migration.future_message": "Questo editor supporta la versione 5 della configurazione, ma la scheda usa la versione {version}. Aggiorna Calendar Card Pro prima di modificare la scheda.",
+  "config_migration.future_message": "Questo editor supporta la versione {current} della configurazione, ma la scheda usa la versione {version}. Aggiorna Calendar Card Pro prima di modificare la scheda.",
   "config_migration.invalid_title": "Versione della configurazione non valida",
   "config_migration.invalid_message": "La scheda ha una versione della configurazione non valida ({value}). Correggila in YAML prima di usare l’editor visuale.",
   "width_table.title": "Questa scheda mostra",

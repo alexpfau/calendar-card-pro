@@ -49,16 +49,30 @@ const MAX_READ_DEPTH = 4;
 
 /**
  * The innermost function in `src/` on the stack, named with its file and without a line.
+ * Card startup and teardown delegated directly by the browser's lifecycle hooks keep the
+ * hook's name in the trace; the same helpers called during `setConfig` remain distinct.
  *
  * @returns `name @ src/file.ts`, or `(outside src)`
  */
 export function callerInSrc(): string {
   const stack = new Error().stack?.split('\n') ?? [];
-  for (const line of stack.slice(2)) {
+  for (let i = 2; i < stack.length; i++) {
+    const line = stack[i];
     const match =
       /^\s*at (?:async )?(?:(.+?) \()?(?:file:\/\/)?([^()]*?\/src\/[^:()]+):\d+:\d+\)?$/.exec(line);
     if (match) {
       const file = match[2].slice(match[2].lastIndexOf('/src/') + 1);
+      if (file === 'src/calendar-card-pro.ts') {
+        const hook =
+          match[1] === 'CalendarCardPro._startCard'
+            ? 'CalendarCardPro.connectedCallback'
+            : match[1] === 'CalendarCardPro._stopCard'
+              ? 'CalendarCardPro.disconnectedCallback'
+              : undefined;
+        if (hook && stack[i + 1]?.trimStart().startsWith(`at ${hook} (`)) {
+          return `${hook} @ ${file}`;
+        }
+      }
       return `${match[1] ?? '(anonymous)'} @ ${file}`;
     }
   }

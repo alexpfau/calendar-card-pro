@@ -417,7 +417,7 @@
   "upgrade.make_private": "Bihurtu pribatu",
   "upgrade.made_private": "{name} egutegia pribatua da orain.",
   "config_migration.future_title": "Txartel honek konfigurazio berriago bat erabiltzen du",
-  "config_migration.future_message": "Editore honek konfigurazioaren 5. bertsioa onartzen du, baina txartelak {version} bertsioa erabiltzen du. Eguneratu Calendar Card Pro editatu aurretik.",
+  "config_migration.future_message": "Editore honek konfigurazioaren {current}. bertsioa onartzen du, baina txartelak {version} bertsioa erabiltzen du. Eguneratu Calendar Card Pro editatu aurretik.",
   "config_migration.invalid_title": "Konfigurazioaren bertsioa baliogabea da",
   "config_migration.invalid_message": "Txartelak konfigurazio-bertsio baliogabea du ({value}). Zuzendu YAMLn editore bisuala erabili aurretik.",
   "width_table.title": "Txartel hau honela erakusten da",

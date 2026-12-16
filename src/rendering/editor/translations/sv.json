@@ -399,7 +399,7 @@
   "upgrade.details_both": "{name} döljer händelseplatser och -beskrivningar, men en händelses detaljer visar dem nu.",
   "upgrade.make_private": "Gör privat",
   "upgrade.made_private": "{name} är privat nu.",
-  "config_migration.future_message": "Den här redigeraren stöder konfigurationsversion 5, men kortet använder version {version}. Uppdatera Calendar Card Pro innan du redigerar kortet.",
+  "config_migration.future_message": "Den här redigeraren stöder konfigurationsversion {current}, men kortet använder version {version}. Uppdatera Calendar Card Pro innan du redigerar kortet.",
   "config_migration.invalid_title": "Ogiltig konfigurationsversion",
   "config_migration.invalid_message": "Kortet har en ogiltig konfigurationsversion ({value}). Rätta den i YAML innan du använder den visuella redigeraren.",
   "width_table.title": "Det här kortet visar",
