@@ -108,7 +108,7 @@
   "widthResetHint": "Dobbeltklikk for å tilbakestille",
   "widthEnterHint": "Trykk på Enter for å tilbakestille",
   "reasonChanged": "Det ble endret et annet sted i mellomtiden.",
-  "reasonNewer": "En nyere versjon av kortet tar vare på personene og prioriteten.",
+  "reasonNewer": "En nyere versjon av kortet tar vare på de tildelte personene og prioriteten.",
   "reasonTooLong": "Notatene ville blitt for lange for denne listen.",
   "assignedTo": "Tildelt",
   "nobody": "Ingen",

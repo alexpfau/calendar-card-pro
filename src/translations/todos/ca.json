@@ -108,7 +108,7 @@
   "widthResetHint": "Fes doble clic per restablir",
   "widthEnterHint": "Prem Retorn per restablir",
   "reasonChanged": "Mentrestant s'ha canviat en un altre lloc.",
-  "reasonNewer": "Una versió més nova de la targeta en desa les persones i la prioritat.",
+  "reasonNewer": "Una versió més nova de la targeta en desa les persones assignades i la prioritat.",
   "reasonTooLong": "Les notes serien massa llargues per a aquesta llista.",
   "assignedTo": "Assignada a",
   "nobody": "Ningú",

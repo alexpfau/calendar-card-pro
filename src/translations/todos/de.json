@@ -108,7 +108,7 @@
   "widthResetHint": "Zum Zurücksetzen doppelklicken",
   "widthEnterHint": "Zum Zurücksetzen die Eingabetaste drücken",
   "reasonChanged": "Sie wurde inzwischen an anderer Stelle geändert.",
-  "reasonNewer": "Eine neuere Version der Karte verwaltet ihre Personen und Priorität.",
+  "reasonNewer": "Eine neuere Version der Karte verwaltet ihre Zuweisungen und ihre Priorität.",
   "reasonTooLong": "Die Notizen wären für diese Liste zu lang.",
   "assignedTo": "Zugewiesen an",
   "nobody": "Niemand",

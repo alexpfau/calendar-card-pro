@@ -108,7 +108,7 @@
   "widthResetHint": "Dobbeltklik for at nulstille",
   "widthEnterHint": "Tryk på Enter for at nulstille",
   "reasonChanged": "Den blev ændret et andet sted i mellemtiden.",
-  "reasonNewer": "En nyere version af kortet gemmer dens personer og prioritet.",
+  "reasonNewer": "En nyere version af kortet gemmer dens tildelte personer og prioritet.",
   "reasonTooLong": "Noterne ville blive for lange til denne liste.",
   "assignedTo": "Tildelt",
   "nobody": "Ingen",
@@ -117,9 +117,9 @@
   "priority": "Prioritet",
   "priorityNone": "Ingen",
   "priorityLow": "Lav",
-  "priorityMedium": "Mellem",
+  "priorityMedium": "Middel",
   "priorityHigh": "Høj",
   "lowPriority": "lav prioritet",
-  "mediumPriority": "mellem prioritet",
+  "mediumPriority": "middel prioritet",
   "highPriority": "høj prioritet"
 }

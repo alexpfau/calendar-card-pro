@@ -105,7 +105,7 @@
   "widthEnterHint": "按 Enter 鍵重設",
   "reasonChanged": "在此期間它已在別處被變更。",
   "reasonNewer": "較新版本的卡片保存著它的負責人與優先順序。",
-  "reasonTooLong": "備註對於此清單來說會過長。",
+  "reasonTooLong": "備註對此列表來說會過長。",
   "assignedTo": "指派給",
   "nobody": "無人",
   "assignedToNames": "指派給{names}",

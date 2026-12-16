@@ -108,7 +108,7 @@
   "widthResetHint": "Double-cliquez pour réinitialiser",
   "widthEnterHint": "Appuyez sur Entrée pour réinitialiser",
   "reasonChanged": "Elle a été modifiée ailleurs entre-temps.",
-  "reasonNewer": "Une version plus récente de la carte conserve ses personnes et sa priorité.",
+  "reasonNewer": "Une version plus récente de la carte conserve ses attributions et sa priorité.",
   "reasonTooLong": "Ses notes seraient trop longues pour cette liste.",
   "assignedTo": "Attribuée à",
   "nobody": "Personne",

@@ -102,6 +102,10 @@ todo_lists:
   the line under the title, beside the list's name, so every title starts in one column. A list's
   own rows under its header carry none.
 - A picture is drawn at the text's height beside a title, and round in a header.
+- A list that [belongs to](/features/people#lists-that-belong-to-someone) a person, or to a shared
+  space with a look, draws in their mark and color instead, and keeps its own `label` for when it
+  leaves. On a card that [assigns to-dos](#assignees-priority), the rows where several lists meet
+  name the list without its mark, since faces say who.
 
 ::: details In a Calendar's Lane
 In List and Columns, a to-do in a [lane](#in-a-calendars-lane) leaves out its label where the lane's
@@ -1163,9 +1167,10 @@ the visual editor says so.
 
 ## 👥 Assignees & Priority
 
-A to-do on a shared list can be assigned to the card's people, so a household or a small team sees
-who is doing what, and any to-do can take a priority. Assigning turns itself on once the card has a
-person and a shared list that keeps notes; priority is turned on with `priority`.
+A to-do on a shared list can be assigned to the card's
+[people](/features/people#assigning-to-dos), so a household or a small team sees who is doing
+what, and any to-do can take a priority. Assigning turns itself on once the card has a person and a
+shared list that keeps notes; priority is turned on with `priority`.
 
 ```yaml
 todos:
