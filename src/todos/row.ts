@@ -34,6 +34,11 @@ export interface RowOptions {
    * (`Session.label`); absent where one list's rows sit under its own header.
    */
   readonly label?: unknown;
+  /**
+   * The list's profile's avatar ahead of that label (`list-avatar.ts`), where one leads the row;
+   * an assigned to-do's faces take its place on a calendar day without lanes.
+   */
+  readonly avatar?: unknown;
   /** Whether the label and title sit beside a calendar day's axis. */
   readonly calendarRow?: boolean;
   /**
@@ -136,7 +141,10 @@ export function rowTemplate(
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
   // On a calendar day an assigned shared to-do's faces take its list's mark (decision D11).
-  const label = at === 'mark' ? faces(session, who, 'mark') : (options.label ?? nothing);
+  // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
+  const lead = at === 'mark' ? faces(session, who, 'mark') : (options.avatar ?? nothing);
+  const own = options.label ?? nothing;
+  const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
   const info = options.info
     ? html`<button
         type="button"

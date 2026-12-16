@@ -57,8 +57,11 @@ function offsetAfter(text: string, count: number): number {
  * @returns The width, in pixels; 0 where it holds no text
  */
 function keptWidth(title: Element): number {
-  const node = title.firstChild;
-  if (node === null || node.nodeType !== Node.TEXT_NODE) return 0;
+  // Lit's markers are comments beside the text, so the text is looked for among them.
+  const node = Array.from(title.childNodes).find(
+    (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '') !== '',
+  );
+  if (node === undefined) return 0;
   const text = node.textContent ?? '';
   if (text === '') return 0;
   const range = document.createRange();

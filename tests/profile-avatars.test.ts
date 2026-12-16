@@ -236,7 +236,7 @@ describe('the tag label', () => {
         card({ todo_lists: [{ entity: 'todo.a', label: 'W', label_type: 'tag' }] }),
       ),
     ).toBe(true);
-    expect(needsIdentityStyles(card({ _identities: { identities: [] } }))).toBe(true);
+    expect(needsIdentityStyles(card({ _profiles: { profiles: [] } }))).toBe(true);
   });
 });
 
@@ -269,7 +269,7 @@ describe('a Month line giving way', () => {
    */
   const line = (shown: number, freed: number, parts: string) => {
     const host = document.createElement('div');
-    host.innerHTML = `<div class="month-line" ${GIVES_WAY}><span class="month-line-label">${parts}</span><span class="month-line-title">Team meeting</span></div>`;
+    host.innerHTML = `<div class="month-line" ${GIVES_WAY}><span class="month-line-label">${parts}</span><span class="month-line-title"><!--?lit$1$-->Team meeting</span></div>`;
     document.body.append(host);
     const element = host.firstElementChild!;
     const title = element.querySelector('.month-line-title')!;

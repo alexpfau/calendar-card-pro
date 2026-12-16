@@ -29,6 +29,7 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
+import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
@@ -242,11 +243,14 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     // collapsed marker, which names its first to-do for several, keeps the label rule.
     const who =
       single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
-    const label = who.length
+    // The faces take the avatar's place, and the list's own label follows either.
+    const head = who.length
       ? faces(session, who, 'mark')
       : labeled
-        ? session.label(todo.list)
+        ? (listAvatar(session, todo.list.id, { small: true }) ?? nothing)
         : nothing;
+    const own = labeled ? session.label(todo.list) : nothing;
+    const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const mark = h.rowMark(todo.row);
     const priority = single ? priorityShown(todo.list, todo.row) : undefined;
     const lead =

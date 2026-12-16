@@ -261,6 +261,11 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       grid-area: 1 / 1;
     }
 
+    /* A to-do's assignee: the avatar as the face itself, sized as every face is. */
+    .ccp-avatar.todo-face {
+      --ccp-avatar-size: var(--todo-face);
+    }
+
     .ccp-avatar-letters {
       font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.56);
       letter-spacing: 0;

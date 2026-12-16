@@ -22,6 +22,7 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
+import { type AvatarData, renderAvatar } from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -50,7 +51,8 @@ export interface RowPeople {
 /** A person as a face draws them. */
 interface Face {
   readonly name: string;
-  readonly picture?: string;
+  /** Its profile's avatar, as the card resolves it (`rendering/avatar.ts`). */
+  readonly avatar?: AvatarData;
   /** Someone the card cannot name, drawn as "?". */
   readonly unknown?: boolean;
 }
@@ -139,9 +141,7 @@ function faceOf(session: Session, token: string): Face {
   const canonical = roster ? canonicalToken(roster, token) : token;
   const person: RosterPerson | undefined = roster?.people.find((each) => each.token === canonical);
   if (person === undefined) return { name: session.strings().unknownPerson, unknown: true };
-  const shape = person.avatar?.shape;
-  const picture = shape?.kind === 'picture' ? shape.src : undefined;
-  return { name: person.name, ...(picture && { picture }) };
+  return { name: person.name, ...(person.avatar !== undefined && { avatar: person.avatar }) };
 }
 
 /**
@@ -232,7 +232,7 @@ export function priorityMarks(session: Session, priority: Priority): TemplateRes
 }
 
 /**
- * People's faces, overlapping: a picture, else an initial on a neutral disc, up to `most`, then
+ * People's faces, overlapping: each profile's avatar, else an initial on a neutral disc, up to `most`, then
  * "+N" in the next one's place. Hidden from assistive technology, which reads the row's name.
  *
  * @param session - The surface's session
@@ -256,8 +256,12 @@ export function faces(
     aria-hidden="true"
     >${shown.map((token) => {
       const face = faceOf(session, token);
-      return face.picture
-        ? html`<span class="todo-face">${session.kit.picture(face.picture, { alt: '' })}</span>`
+      // The profile's own avatar, the one its chip and its events draw, as the face itself.
+      return face.avatar
+        ? renderAvatar({ html, picture: session.kit.picture }, face.avatar, {
+            className: 'todo-face',
+            small: at === 'mark' || at === 'month',
+          })
         : html`<span class="todo-face todo-face-initial"
             ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
           >`;
