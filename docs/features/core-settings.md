@@ -105,7 +105,7 @@ The name is used wherever the card itself names a calendar:
 
 Left unset, each of these keeps Home Assistant's name for the calendar, or its entity ID where
 Home Assistant has none. Home Assistant's own controls keep Home Assistant's name either way:
-the calendar picker behind the visual editor's **Add Calendar**, and Home Assistant's more-info
+the calendar picker behind the visual editor's **Add**, and Home Assistant's more-info
 dialog.
 
 A name never draws on an event row. That is what [`label`](#choosing-how-a-label-is-read) is

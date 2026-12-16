@@ -5,7 +5,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 57421 28096c1699f93c1c
+      #adopted 59269 d286a9d92d5d1548
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -236,7 +236,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
             #comment "?lit$#$"
             #text " "
             #comment "?lit$#$"
-            <button type="button" class="text-button with-icon add-action" data-focus="add-calendar">
+            <button type="button" class="text-button with-icon add-action" data-focus="add">
               #text "\n    "
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -244,7 +244,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
                 #text "\n  "
               #comment "?lit$#$"
-              #text "Add Calendar"
+              #text "Add"
               #text "\n  "
             #text "\n    "
           #text "\n    "

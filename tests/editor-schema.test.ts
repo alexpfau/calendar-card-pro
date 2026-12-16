@@ -2304,7 +2304,7 @@ describe('editor: the calendar list', () => {
   it('leaves a bare entity id bare rather than promoting it to an object', async () => {
     const { element, dispatched } = await mount(['calendar.a']);
 
-    await press(element, 'add-calendar');
+    await press(element, 'add');
     await changeField(element, 'add_calendar:pick', 'calendar.b');
     await press(element, 'add-confirm');
 

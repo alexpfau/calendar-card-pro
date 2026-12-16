@@ -51,8 +51,7 @@ todo_lists:
   `time_24h` sets, with two-digit hours where the layout on screen has
   [`time_two_digit_hours`](/features/event-content#time-location-information) on. A to-do at 8:00
   reads **8:00** on its day, in the sidebar, in the To-dos view and in its details alike.
-- In the [visual editor](/features/editor#to-do-lists), **Add To-do List** beside Add Calendar
-  writes these entries, and each list's page sets its name, color, label, calendar days and lane.
+- In the [visual editor](/features/editor#to-do-lists), **Add** writes these entries, and each list's page sets its name, color, label, calendar days and lane.
 
 ::: details Home Assistant Versions
 To-do lists show from Home Assistant 2023.12 and can be changed from 2024.1. Before 2023.12 a list

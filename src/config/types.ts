@@ -2168,10 +2168,16 @@ export interface Hass {
       area_id?: string | null;
       labels?: string[];
       /**
-       * The integration it belongs to. Read by a card with to-do lists alone, whose completions
-       * confirm by the item vanishing on integrations that drop completed items (`todos.js`).
+       * The integration it belongs to. Read by a card with to-do lists, whose completions confirm
+       * by the item vanishing on integrations that drop completed items (`todos.js`), and by the
+       * editor, which tells Google's Birthdays calendar with it.
        */
       platform?: string;
+      /**
+       * The registry's translation key: what a platform's entity is, apart from its name. The
+       * editor reads it, with `platform`, to tell Google's Birthdays calendar.
+       */
+      translation_key?: string;
     }
   >;
   devices?: Record<

@@ -2602,6 +2602,122 @@ export default css`
     gap: 8px;
   }
 
+  /* --- People and shared spaces (backlog item 821) ------------------------------
+     A face is a round mark in its color: a picture, an icon or an initial. It is decorative, the
+     name beside it says who it is. A shared space with no look of its own draws a gray one. */
+  .face {
+    flex: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 2px solid var(--face-color, var(--divider-color));
+    border-radius: 50%;
+    color: var(--face-color, var(--secondary-text-color));
+    font-size: 16px;
+    font-weight: 500;
+    --mdc-icon-size: 22px;
+  }
+
+  .face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .face .icon {
+    fill: currentcolor;
+  }
+
+  .people-kind {
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .people-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .people-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    --mdc-icon-size: 16px;
+  }
+
+  .people-source .icon,
+  .people-source-icon {
+    fill: var(--secondary-text-color);
+  }
+
+  .people-sources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .people-source-row .cal-body.static {
+    cursor: default;
+  }
+
+  .people-note,
+  .people-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 4px 0 8px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+  }
+
+  .people-belongs {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--secondary-background-color);
+  }
+
+  .people-belongs .cal-text {
+    flex: 1;
+  }
+
+  .people-page-face {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .people-look-toggle {
+    align-self: stretch;
+    justify-content: flex-start;
+  }
+
+  .people-look-value {
+    margin-inline-start: auto;
+    color: var(--secondary-text-color);
+  }
+
+  .people-subheading {
+    margin: 8px 0 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .people-color {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
   .add-calendar-actions,
   .entry-steps {
     display: flex;
