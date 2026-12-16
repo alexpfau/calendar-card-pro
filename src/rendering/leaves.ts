@@ -1498,6 +1498,9 @@ export interface EventContentParts {
    */
   avatar?: AvatarData;
 
+  /** The profile's `avatar_size`, which a row's avatar is drawn at; a one-line entry ignores it. */
+  avatarSize?: string;
+
   /**
    * The names of the calendars whose label `show_labels: false` left out, for a screen reader
    * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
@@ -1685,11 +1688,16 @@ export function renderEventContent(
     nowLabel,
     languageMark = '',
     avatar,
+    avatarSize,
   } = parts;
   const avatarEl =
     avatar === undefined
       ? undefined
-      : drawAvatar(avatar, { small: smallAvatar, className: 'row-avatar' });
+      : drawAvatar(avatar, {
+          small: smallAvatar,
+          className: 'row-avatar',
+          ...(avatarSize !== undefined && !smallAvatar && { size: avatarSize }),
+        });
 
   // The row's own words, in their language's direction where the dashboard runs the other way.
   const own = (text: string): string => TextDirection.inLanguageDirection(text, languageMark);

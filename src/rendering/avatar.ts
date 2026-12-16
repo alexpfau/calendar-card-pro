@@ -234,17 +234,19 @@ export function profileById(
  * @param config - The card's configuration
  * @param hass - Home Assistant
  * @param locale - The card's language
- * @returns The avatar, or undefined
+ * @returns The avatar, and its `avatar_size` where the profile writes one; or undefined
  */
 export function entryAvatar(
   entry: Types.EntityConfig | undefined,
   config: Types.Config,
   hass?: Types.Hass | null,
   locale?: string,
-): AvatarData | undefined {
+): { readonly data: AvatarData; readonly size?: string } | undefined {
   if (entry === undefined || entry.show_avatar === false) return undefined;
   const profile = profileById(entry._ownerId, config);
-  return profile === undefined ? undefined : profileAvatar(profile, config, hass, locale);
+  const data = profile && profileAvatar(profile, config, hass, locale);
+  if (data === undefined) return undefined;
+  return { data, ...(profile!.avatar_size !== undefined && { size: profile!.avatar_size }) };
 }
 
 /** The card's own tags an avatar is drawn with. */

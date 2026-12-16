@@ -449,6 +449,7 @@ export function withoutLaneLabel(
     if (avatarProfile !== ownerId) return presentation;
     const contentParts = { ...presentation.contentParts };
     delete contentParts.avatar;
+    delete contentParts.avatarSize;
     return { ...presentation, contentParts };
   }
   const own = presentation.contentParts.entityLabel;
@@ -473,17 +474,18 @@ export function withoutLaneLabel(
  * @param config - Card configuration
  * @param language - The card's language
  * @param hass - Home Assistant
- * @returns `{ avatar }`, or nothing
+ * @returns `{ avatar, avatarSize }`, or nothing
  */
 function avatarOf(
   event: Types.CalendarEventData,
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-): { avatar: AvatarData } | undefined {
+): { avatar: AvatarData; avatarSize?: string } | undefined {
   if (event._isEmptyDay) return undefined;
   const avatar = entryAvatar(event._matchedConfig, config, hass, language);
-  return avatar === undefined ? undefined : { avatar };
+  if (avatar === undefined) return undefined;
+  return { avatar: avatar.data, ...(avatar.size !== undefined && { avatarSize: avatar.size }) };
 }
 
 /**

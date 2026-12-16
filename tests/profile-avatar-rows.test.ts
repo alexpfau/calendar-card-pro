@@ -1,0 +1,184 @@
+/**
+ * Profiles' avatars on a mounted card (backlog item 821): a calendar's prefix is its profile's
+ * avatar and its own label, `show_avatar: false` takes the avatar away and leaves the label; a lane
+ * one profile has carries the avatar in its header and its rows leave theirs out, while a lane
+ * several profiles share keeps each row's own (A12); an assignee's face is its profile's avatar,
+ * which `show_avatar: false` never hides; a completed to-do keeps its avatar and label.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { FROZEN_NOW } from './fixtures';
+import { pushed } from './helpers/todo-fakes';
+import { mountStory, settle, shadow } from './story-card';
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const STATES = {
+  'person.anna': {
+    entity_id: 'person.anna',
+    state: 'home',
+    attributes: { friendly_name: 'Anna', entity_picture: '/api/image/anna.png' },
+  },
+};
+
+const at = (hour: number, minutes = 0) =>
+  new Date(Date.UTC(2026, 5, 17, hour, minutes)).toISOString();
+
+const PAYLOAD = {
+  'calendar.anna': [{ summary: 'Dentist', start: { dateTime: at(11) }, end: { dateTime: at(12) } }],
+  'calendar.anna_work': [
+    { summary: 'Standup', start: { dateTime: at(12) }, end: { dateTime: at(13) } },
+  ],
+  'calendar.ben': [{ summary: 'Gym', start: { dateTime: at(14) }, end: { dateTime: at(15) } }],
+};
+
+const PROFILES = [
+  {
+    id: 'anna',
+    name: 'Anna',
+    person: 'person.anna',
+    color: '#e91e63',
+    calendars: [
+      'calendar.anna',
+      { entity: 'calendar.anna_work', label: 'Work', label_type: 'tag', show_avatar: false },
+    ],
+    todo_lists: [{ entity: 'todo.anna', show_avatar: false }],
+  },
+  { id: 'ben', name: 'Ben Work', color: '#ffeb3b', calendars: ['calendar.ben'] },
+];
+
+const line = (who: string) => `CCP-META/1: assignee=${who}`;
+
+const ITEMS = {
+  'todo.anna': [
+    pushed('a1', 'Buy stamps', { description: line('ben'), due: '2026-06-17' }),
+    pushed('a2', 'Water plants', { due: '2026-06-17' }),
+  ],
+};
+
+async function mount(extra: Record<string, unknown> = {}, items: object = {}) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FROZEN_NOW);
+  const card = await mountStory(
+    { type: 'custom:calendar-card-pro-dev', config_version: 7, profiles: PROFILES, ...extra },
+    { payload: PAYLOAD, states: STATES, todoItems: items as never },
+  );
+  await settle(card);
+  return { card, root: shadow(card) };
+}
+
+/** An event row's summary, by its title. */
+const summaryOf = (root: ShadowRoot, title: string) =>
+  [...root.querySelectorAll('.summary')].find((each) =>
+    each.querySelector('.event-title')?.textContent?.includes(title),
+  );
+
+/** What leads a row's title: each avatar's kind and each label's text, in order. */
+const leadOf = (summary: Element | undefined) =>
+  [...(summary?.children ?? [])]
+    .filter((child) => !child.classList.contains('event-title'))
+    .map((child) =>
+      child.classList.contains('ccp-avatar')
+        ? `avatar:${child.className.match(/ccp-avatar-(picture|initials|icon|emoji)/)?.[1]}`
+        : child.classList.contains('label-tag')
+          ? `tag:${child.textContent}`
+          : child.className,
+    );
+
+describe('a profile’s avatar ahead of its calendars’ events', () => {
+  it('leads each calendar, and show_avatar: false leaves the calendar’s own label', async () => {
+    const { root } = await mount({ view: 'list', days_to_show: 1 });
+    expect(leadOf(summaryOf(root, 'Dentist'))).toEqual(['avatar:picture']);
+    expect(leadOf(summaryOf(root, 'Standup'))).toEqual(['tag:Work']);
+    expect(leadOf(summaryOf(root, 'Gym'))).toEqual(['avatar:initials']);
+    expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('BW');
+  });
+
+  it('draws one letter on a Month line', async () => {
+    const { root } = await mount({ view: 'month' });
+    const gym = [...root.querySelectorAll('.month-line')].find((line) =>
+      line.textContent?.includes('Gym'),
+    );
+    expect(gym?.querySelector('.ccp-avatar')?.textContent).toBe('B');
+    expect(gym?.hasAttribute('data-gives-way')).toBe(true);
+  });
+
+  it('leaves the avatar to a lane one profile has, and keeps each row’s own in a shared lane', async () => {
+    const own = await mount({ view: 'list', days_to_show: 1, lanes: true });
+    const header = own.root.querySelector('.lane-header[data-lane="profile:anna"]');
+    expect(header?.querySelector('.ccp-avatar-picture')).not.toBeNull();
+    expect(leadOf(summaryOf(own.root, 'Dentist'))).toEqual([]);
+    expect(leadOf(summaryOf(own.root, 'Gym'))).toEqual([]);
+    document.body.replaceChildren();
+    // Ben shares Anna's lane: her avatar heads it, and every row keeps its own.
+    const shared = await mount({
+      view: 'list',
+      days_to_show: 1,
+      lanes: true,
+      profiles: [PROFILES[0], { ...PROFILES[1], lane: 'anna' }],
+    });
+    const lanes = [...shared.root.querySelectorAll('.lane-header')].map(
+      (each) => (each as HTMLElement).dataset.lane,
+    );
+    expect(lanes).toEqual(['profile:anna']);
+    expect(leadOf(summaryOf(shared.root, 'Dentist'))).toEqual(['avatar:picture']);
+    expect(leadOf(summaryOf(shared.root, 'Gym'))).toEqual(['avatar:initials']);
+  });
+});
+
+describe('a profile’s avatar on its to-dos', () => {
+  it('draws an assignee’s face as its profile’s avatar, which show_avatar: false never hides', async () => {
+    const { root } = await mount(
+      { view: 'list', days_to_show: 1, todos: { show_in_calendar: true } },
+      ITEMS,
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell[data-key] .todo-title')).not.toBeNull(),
+    );
+    const cells = [...root.querySelectorAll('.todo-cell')];
+    const stamps = cells.find((cell) => cell.textContent?.includes('Buy stamps'));
+    const plants = cells.find((cell) => cell.textContent?.includes('Water plants'));
+    // Ben's face in the avatar's place, though Anna's list turns its avatar off.
+    const face = stamps?.querySelector('.todo-faces .ccp-avatar');
+    expect(face?.textContent).toBe('B');
+    expect(face?.getAttribute('style')).toContain('#ffeb3b');
+    // Anna's list draws no avatar of its own.
+    expect(plants?.querySelector('.ccp-avatar')).toBeNull();
+  });
+
+  it('keeps a completed to-do’s avatar and label', async () => {
+    const { root } = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        todos: { show_completed: true },
+        profiles: [
+          {
+            ...PROFILES[0],
+            todo_lists: [{ entity: 'todo.anna', label: 'Errands', label_type: 'tag' }],
+          },
+          PROFILES[1],
+        ],
+      },
+      {
+        'todo.anna': [
+          pushed('a3', 'Return parcel', {
+            status: 'completed',
+            due: '2026-06-17',
+            completed: '2026-06-17T08:00:00Z',
+          }),
+        ],
+      },
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell.todo-cell-done, .todo-completed')).not.toBeNull(),
+    );
+    const done = root.querySelector('.todo-completed')!;
+    expect(done.querySelector('.ccp-avatar-picture')).not.toBeNull();
+    expect(done.querySelector('.label-tag')?.textContent).toBe('Errands');
+  });
+});
