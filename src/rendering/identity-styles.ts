@@ -540,19 +540,29 @@ export const identityStyles: CSSResult = css`
 
 const adopted = new WeakSet<ShadowRoot>();
 
+/**
+ * Whether a root holds the profiles' stylesheet now.
+ *
+ * @param root - A shadow root
+ * @returns True where {@link syncIdentityStyles} adopted it
+ */
+export function hasIdentityStyles(root: ShadowRoot): boolean {
+  return adopted.has(root);
+}
+
 /** The property the avatars' letters read to know the card is dark (`todos/avatar.ts`). */
 const DARK_PROPERTY = '--calendar-card-avatar-dark';
 
 /**
- * Whether a card needs the profiles' stylesheet: it has a profile, or a calendar or list whose
- * label holds a tag.
+ * Whether a card's configuration asks for the profiles' stylesheet before anything is drawn: a
+ * calendar or list whose label holds a tag. The card adopts it as well wherever it draws the
+ * filter or an avatar (`calendar-card-pro.ts` › `_syncIdentitySheet`).
  *
  * @param config - The card's configuration
  * @returns True where it does
  */
 export function needsIdentityStyles(config: Types.Config | undefined): boolean {
   if (config === undefined) return false;
-  if (config._profiles !== undefined) return true;
   const known = needs.get(config);
   if (known !== undefined) return known;
   const tagged = (entry: unknown): boolean => {
@@ -585,7 +595,9 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
   const sheet = identityStyles.styleSheet;
   const host = root.host as HTMLElement | undefined;
   if (wanted) {
-    host?.style?.setProperty(DARK_PROPERTY, dark ? '1' : '0');
+    // Written only for a dark card, so a light one's host keeps the markup it had.
+    if (dark) host?.style?.setProperty(DARK_PROPERTY, '1');
+    else host?.style?.removeProperty(DARK_PROPERTY);
     if (adopted.has(root)) return;
     adopted.add(root);
     if (sheet) {

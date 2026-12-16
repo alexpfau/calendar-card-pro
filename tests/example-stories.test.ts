@@ -22,7 +22,7 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
-import { normalizeIdentities } from '../src/config/identities';
+import { normalizeIdentities } from '../src/rendering/editor/legacy-identities';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import {

@@ -190,7 +190,8 @@ const NEW_LIST_KEYS: ReadonlySet<string> = new Set([...NEW_KEYS, 'text_scale']);
  */
 export function shapeOf(raw: Readonly<Block>): ConfigShape {
   const version = raw.config_version;
-  if (typeof version === 'number' && version > PROFILES_CONFIG_VERSION) return 'future';
+  // As `config/config.ts` › `configVersionState` reads a version: a whole number above 7.
+  if (Number.isInteger(version) && (version as number) > PROFILES_CONFIG_VERSION) return 'future';
   const old = raw.entities !== undefined || raw.todo_lists !== undefined;
   const flat = Array.isArray(raw.identities) && raw.identities.some(isBlock);
   const nested = Array.isArray(raw.profiles) || version === PROFILES_CONFIG_VERSION;
@@ -725,7 +726,14 @@ function buildProfile(
       // chip after the list, as its own chip read; another after its calendar's name and number.
       const list = entries.length === 0 ? lists[0] : undefined;
       const base = text(each.sources[0].block.name);
-      const name = list ? text(list.block.name) : base ? `${base} · ${n + 1}` : undefined;
+      const lane = typeof piece.sig.lane === 'string' && !piece.sig.lane.startsWith('@');
+      const name = list
+        ? text(list.block.name)
+        : lane
+          ? (piece.sig.lane as string)
+          : base
+            ? `${base} · ${n + 1}`
+            : undefined;
       if (name) profile.name = name;
     }
     if (flags.show_in_legend !== undefined) profile.show_in_legend = flags.show_in_legend;
@@ -807,9 +815,16 @@ function buildProfile(
             why: 'rested under a v7.2 identity with a look',
           });
     } else {
-      // Pictures move to the avatar alone; an icon or emoji stays as the calendar's own label too.
-      if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], true);
-      if (agreed !== 'picture') child.show_avatar = false;
+      // Pictures move to the avatar alone, their height with them; an icon or emoji stays as the
+      // calendar's own label too. A label key written with no label drew nothing, and is kept.
+      if (agreed !== 'picture') {
+        writeLabel(child, labels[sources.indexOf(source)], true);
+        for (const key of LABEL_KEYS)
+          if (block[key] !== undefined) child[key] ??= clone(block[key]);
+        child.show_avatar = false;
+      } else if (block.label_icon_color !== undefined) {
+        child.label_icon_color = clone(block.label_icon_color);
+      }
     }
     carry(
       block,

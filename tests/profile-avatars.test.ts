@@ -248,7 +248,7 @@ describe('the tag label', () => {
     expect(draw('🛒', 'tag')).toBe('calendar-label label-emoji');
   });
 
-  it('asks for the profiles’ sheet only on a card with a profile or a tag', () => {
+  it('asks for the profiles’ sheet ahead of drawing only on a card with a tag', () => {
     const card = (extra: Record<string, unknown>) =>
       ({ entities: [{ entity: 'calendar.anna' }], ...extra }) as unknown as Types.Config;
     expect(needsIdentityStyles(card({}))).toBe(false);
@@ -260,7 +260,7 @@ describe('the tag label', () => {
         card({ todo_lists: [{ entity: 'todo.a', label: 'W', label_type: 'tag' }] }),
       ),
     ).toBe(true);
-    expect(needsIdentityStyles(card({ _profiles: { profiles: [] } }))).toBe(true);
+    expect(needsIdentityStyles(card({ _profiles: { profiles: [] } }))).toBe(false);
   });
 });
 

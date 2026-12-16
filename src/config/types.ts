@@ -368,6 +368,11 @@ export interface Config {
    */
   profiles?: ProfileConfig[] | null;
   /**
+   * v7.2's flat identities, as an older card wrote them: read by `config/migrate.ts` alone, into
+   * `profiles`, and by the editor's legacy People section until it is rebuilt on them.
+   */
+  identities?: IdentityConfig[] | null;
+  /**
    * The profiles as the card reads them, and what each list takes from its profile: stamped by
    * `applyProfiles` in `config/config.ts` on every card that has one, read by `todos.js` as well.
    */
