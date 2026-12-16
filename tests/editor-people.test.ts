@@ -109,6 +109,58 @@ describe('the People & Shared Spaces block', () => {
     expect(summaries[0]).toContain('Anna');
   });
 
+  it('draws a list under someone with a look in their look on its To-do Lists row, naming them', async () => {
+    const editor = await mountEditor(
+      {
+        ...FAMILY,
+        todo_lists: [
+          { entity: 'todo.chores', link_calendar: 'calendar.anna', color: 'green', label: 'C' },
+        ],
+      },
+      { hass: hass() },
+    );
+    const row = editor.shadowRoot!.querySelector('[data-todo-row]')!;
+    expect((row.querySelector('.cal-dot') as HTMLElement).style.getPropertyValue('--cal-dot')).toBe(
+      'red',
+    );
+    // Anna has no picture or icon, so the row draws no mark where the list's own C would be.
+    expect(row.querySelector('.cal-badge')?.textContent?.trim() ?? '').toBe('');
+    expect(row.querySelector('.cal-summary')?.textContent?.trim()).toBe('Anna · On calendar days');
+    expect(row.querySelector('.cal-body')?.getAttribute('aria-label')).toBe(
+      'Edit Chores, Anna, On calendar days',
+    );
+  });
+
+  it('draws an owner who follows Home Assistant in their first calendar’s icon, on both rows', async () => {
+    if (!customElements.get('ha-icon')) {
+      customElements.define('ha-icon', class extends HTMLElement {});
+    }
+    const editor = await mountEditor(
+      {
+        ...FAMILY,
+        identities: [{ id: 'anna', kind: 'person', name: 'Anna', label: 'home-assistant' }],
+      },
+      {
+        hass: fakeHass({
+          states: {
+            'calendar.anna': {
+              state: 'off',
+              attributes: { friendly_name: 'Anna', icon: 'mdi:flower' },
+            },
+            'todo.chores': { state: '2', attributes: { friendly_name: 'Chores' } },
+          },
+        } as never),
+      },
+    );
+    const icons = [
+      ...editor.shadowRoot!.querySelectorAll<HTMLElement & { icon?: string }>(
+        '[data-heading="calendars"] [data-entry-row] .cal-badge ha-icon, [data-todo-row] .cal-badge ha-icon',
+      ),
+    ].map((icon) => icon.icon);
+    // Anna's two calendars and her list, each in calendar.anna's own icon.
+    expect(icons).toEqual(['mdi:flower', 'mdi:flower', 'mdi:flower']);
+  });
+
   it('draws nothing on a card without one', async () => {
     const editor = await mountEditor({ config_version: V, entities: ['calendar.anna'] });
     expect(editor.shadowRoot!.querySelector('[data-heading="people"]')).toBeNull();
