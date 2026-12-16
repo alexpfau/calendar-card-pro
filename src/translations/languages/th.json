@@ -43,7 +43,7 @@
   "newEvent": "เหตุการณ์ใหม่",
   "movedTo": "ย้ายไปที่ {time}",
   "undo": "เลิกทำ",
-  "filterTotal": "ตัวกรองปฏิทิน, ปฏิทิน {count} รายการ",
+  "filterTotal": "ตัวกรองปฏิทิน ปฏิทินทั้งหมด {count} รายการ",
   "showAll": "แสดงทั้งหมด",
   "hideAll": "ซ่อนทั้งหมด",
   "groupSources": "จาก {names}",
