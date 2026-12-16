@@ -191,6 +191,25 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   or shows them together (`_showCalendars`), and each id is stored where it always was. Its split
   lives in the menu, so `drawsFilterButton` keeps the button beside chips that hold one, and the
   toolbar, the row's label signature and `_legendMenuMayStayOpen` all ask it, never `folded`.
+- **Only is a selection of its own (backlog item 823).** `_only` holds a chip's key, or
+  `ViewChoice.ONLY_UNASSIGNED` for Not assigned, beside `_hiddenCalendars`, which it never
+  changes; it is stored as `only` in the same `view-choice.ts` entry, travels in
+  `LEGEND_CHANGED_EVENT` and the overlay's frame, and Reset forgets it. It exists only on a card
+  with a written identity (`_wantsOnly`), and `_onlyActive` drops a choice the card no longer
+  offers. While it is on, `_activeHiddenCalendars` is `_onlyHidden`: every unit, list and person
+  but the chip's members (`_chipMembers`), listed or not, so a calendar left out of the filter
+  hides too. `_drawnHidden` gives back the lists that take assignees when Only shows a person or
+  Not assigned, since they are shown in part, and lanes and `TodoHost.hiddenLists` read it.
+  Its control, picker and the line under the heading are drawn by `legend.ts` (`renderOnlyControl`,
+  `renderOnlyLine`), styled by `identity-styles.ts`, so a card without identities draws and adopts
+  exactly what it did. The control's width is one more deduction in `_legendChipsRoom`.
+- **To-dos follow their people.** `TodoHost.peopleFilter` hands `todos.js` the tokens of the people
+  whose chips are off (a person used twice is off only while every identity of theirs is), and
+  under Only the lists shown whole and the person, or nobody, whose to-dos show from the rest.
+  `Session.filtered()` applies it to the rows (`rowShown`), and `Session.emptied()` names the lists
+  it emptied, which the display leaves out as it does a hidden list. Nothing reads a row's
+  assignees on a list that does not assign. A person who holds nothing gets a chip
+  (`_sourcelessPeople`) on a card whose lists take assignees.
 
 ## 📋 Menus
 

@@ -34,5 +34,14 @@
   "showAll": "Visa alla",
   "hideAll": "Göm alla",
   "groupSources": "Från {names}",
+  "only": "Bara",
+  "showOnly": "Visa bara",
+  "notAssigned": "Inte tilldelad",
+  "onlyName": "Bara {name}",
+  "showOnlyName": "Visa bara {name}",
+  "onlyChosen": "Visa alla eller ändra urval, bara {name} visas",
+  "onlyEveryone": "Bara, alla visas",
+  "onlyStatus": "Bara {name} visas.",
+  "everyoneShown": "Alla visas.",
   "private": "Privat"
 }

@@ -21,8 +21,8 @@ import {
   scaledFor,
   withIdentityLooks,
 } from './config';
-import type { LaneLabel, TodoHost, TodoKit } from './kit';
-import type { ListModel } from './model';
+import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
+import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
@@ -35,6 +35,45 @@ import type { TodoChoice } from '../utils/todo-choice';
 /** No lists, kept as one set so a model built against it stays current. */
 const NO_LISTS: ReadonlySet<string> = new Set();
 
+/**
+ * Whether the people filter shows a row of a list the filter shows (backlog item 823): a to-do
+ * nobody is assigned, or one of whose assignees' chips is on; under Only, every to-do of a list
+ * that is Only's own, and of every other list those assigned to its person, or those nobody took.
+ * Assignees count only where the list assigns here (`ListModel.assigns`).
+ *
+ * @param list - The row's list
+ * @param row - The row
+ * @param filter - The people filter
+ * @returns Whether it shows
+ */
+export function rowShown(list: ListModel, row: RowModel, filter: TodoPeopleFilter): boolean {
+  const assignees = list.assigns ? (row.meta?.assignees ?? []) : [];
+  const only = filter.only;
+  if (only) {
+    if (only.whole.has(list.id)) return true;
+    if (only.assignedTo !== undefined) return assignees.includes(only.assignedTo);
+    return only.unassigned === true && assignees.length === 0;
+  }
+  return assignees.length === 0 || assignees.some((token) => !filter.off.has(token));
+}
+
+/**
+ * The people filter as a key: what decides which rows it shows.
+ *
+ * @param filter - The people filter, or none
+ * @returns The key; empty for none
+ */
+function peopleKey(filter: TodoPeopleFilter | undefined): string {
+  if (!filter) return '';
+  const only = filter.only;
+  return [
+    [...filter.off].sort().join(','),
+    only
+      ? `${[...only.whole].sort().join(',')}|${only.assignedTo ?? ''}|${only.unassigned ? 1 : 0}`
+      : '',
+  ].join('\u0001');
+}
+
 /** A host's session. */
 export class Session {
   readonly consumer: TodoConsumer;
@@ -46,6 +85,12 @@ export class Session {
     lists: ResolvedTodoList[];
   };
   private shownMemo?: { model: Model; hidden: string; shown: Model };
+  private filteredMemo?: {
+    model: Model;
+    filter: TodoPeopleFilter;
+    filtered: Model;
+    emptied: ReadonlySet<string>;
+  };
   private veiledMemo?: { model: Model; veiled: ReadonlySet<string> };
   private displayedMemo?: { shown: Model; drop: string; displayed: Model };
   /** The filter's hidden lists as `noticeFilter` last saw them. */
@@ -108,7 +153,7 @@ export class Session {
    * host is drawing already, so it is not asked to again.
    */
   noticeFilter(): void {
-    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}`;
+    const key = `${this.host.hiddenLists().join('\n')}\u0000${[...this.gone()].join('\n')}\u0000${peopleKey(this.host.peopleFilter?.())}`;
     const changed = this.filterKey !== undefined && this.filterKey !== key;
     this.filterKey = key;
     this.syncGone();
@@ -326,14 +371,73 @@ export class Session {
   }
 
   /**
+   * The model with the rows the people filter hides taken out (backlog item 823): a to-do whose
+   * every assignee's chip is off, and under Only, every to-do of another list but those its person
+   * is assigned or nobody took (`rowShown`), each list's counts taken again. The model itself while
+   * the filter hides no one and Only is off, which is every card without people, and the same
+   * object while neither moved.
+   *
+   * Every list is kept, emptied or not, so a lookup by key, a drag's neighbors and a write read the
+   * model itself; what the display leaves out of an emptied list is {@link emptied}.
+   *
+   * @returns The model of the rows the people filter shows
+   */
+  filtered(): Model {
+    return this.filterPeople().filtered;
+  }
+
+  /**
+   * The lists the people filter emptied (backlog item 823): those it took every row of. The display
+   * leaves them out as it does a list the filter hides, so one reads as filtered rather than done.
+   *
+   * @returns The lists, by entity id
+   */
+  emptied(): ReadonlySet<string> {
+    return this.filterPeople().emptied;
+  }
+
+  /** The model filtered by the people filter, and the lists it emptied, memoized. */
+  private filterPeople(): { filtered: Model; emptied: ReadonlySet<string> } {
+    const model = this.model();
+    const filter = this.host.peopleFilter?.();
+    if (!filter) return { filtered: model, emptied: NO_LISTS };
+    const memo = this.filteredMemo;
+    if (memo?.model === model && memo.filter === filter) return memo;
+    const emptied = new Set<string>();
+    let changed = false;
+    const lists = model.lists.map((list): ListModel => {
+      const rows = list.rows.filter((row) => rowShown(list, row, filter));
+      if (rows.length === list.rows.length) return list;
+      changed = true;
+      if (rows.length === 0) emptied.add(list.id);
+      const open = rows.filter((row) => !row.done);
+      return {
+        ...list,
+        rows,
+        openCount: list.available ? open.length : 0,
+        overdueCount: list.available ? open.filter((row) => row.due.overdue).length : 0,
+      };
+    });
+    const filtered = changed ? { ...model, lists } : model;
+    this.filteredMemo = {
+      model,
+      filter,
+      filtered,
+      emptied: emptied.size ? emptied : NO_LISTS,
+    };
+    return this.filteredMemo;
+  }
+
+  /**
    * The model without the lists the card's filter hides (spec §9.6, backlog item 670): what the
-   * To-dos view, search and the add and move menus draw from. The model itself while nothing is
-   * hidden, and the same object while neither moved, so memos keyed on it keep their hits.
+   * To-dos view, search and the add and move menus draw from, its rows those the people filter
+   * shows ({@link filtered}). The model itself while nothing is hidden, and the same object while
+   * neither moved, so memos keyed on it keep their hits.
    *
    * @returns The model of the shown lists
    */
   shown(): Model {
-    const model = this.model();
+    const model = this.filtered();
     const hidden = this.host.hiddenLists();
     if (hidden.length === 0) return model;
     const key = hidden.join('\n');
@@ -369,24 +473,26 @@ export class Session {
   }
 
   /**
-   * The lists the display leaves out: those the filter hides and those `hide_when_empty` takes off
-   * (#1365). What the calendar's days, the sidebar and search leave out; the add form and a move
-   * read the filter alone (`shown`), so a list hidden empty still takes its first to-do.
+   * The lists the display leaves out: those the filter hides, those the people filter emptied
+   * (backlog item 823) and those `hide_when_empty` takes off (#1365). What the calendar's days, the
+   * sidebar and search leave out; the add form and a move read the filter alone (`shown`), so a
+   * list hidden empty still takes its first to-do.
    *
    * @returns The lists, by entity id
    */
   screened(): ReadonlyArray<string> {
     const hidden = this.host.hiddenLists();
     const veiled = this.veiled();
-    if (veiled.size === 0) return hidden;
-    return [...hidden, ...[...veiled].filter((id) => !hidden.includes(id))];
+    const emptied = this.emptied();
+    if (veiled.size === 0 && emptied.size === 0) return hidden;
+    return [...new Set([...hidden, ...emptied, ...veiled])];
   }
 
   /**
    * The model the To-dos view draws (#1365): the lists the filter shows ({@link shown}) less those
-   * `hide_when_empty` takes off, but for those in `keep`, which hold a row the view keeps in place
-   * after a check-off until it folds. The shown model itself where none is taken off, and the same
-   * object while neither moved.
+   * the people filter emptied and those `hide_when_empty` takes off, but for those in `keep`, which
+   * hold a row the view keeps in place after a check-off until it folds. The shown model itself
+   * where none is taken off, and the same object while neither moved.
    *
    * @param keep - Lists to draw even while empty
    * @returns The model of the lists on display
@@ -394,8 +500,9 @@ export class Session {
   displayed(keep?: ReadonlySet<string>): Model {
     const shown = this.shown();
     const veiled = this.veiled();
-    if (veiled.size === 0) return shown;
-    const drop = new Set([...veiled].filter((id) => !keep?.has(id)));
+    const emptied = this.emptied();
+    if (veiled.size === 0 && emptied.size === 0) return shown;
+    const drop = new Set([...veiled, ...emptied].filter((id) => !keep?.has(id)));
     if (drop.size === 0) return shown;
     const key = [...drop].join('\n');
     const memo = this.displayedMemo;
@@ -408,7 +515,8 @@ export class Session {
   /**
    * Whether a surface drawing no list draws none because `hide_when_empty` took every one off and
    * the filter hides none (#1365): the sidebar and the To-dos view then say All done, where with the
-   * filter hiding some they say so and offer Show Lists.
+   * filter hiding some, or the people filter emptying some (backlog item 823), they say so and
+   * offer Show Lists.
    *
    * @param drawn - How many lists the surface draws
    * @returns Whether it does
@@ -416,7 +524,7 @@ export class Session {
   allVeiled(drawn: number): boolean {
     if (drawn > 0) return false;
     const model = this.model();
-    const hidden = new Set(this.host.hiddenLists());
+    const hidden = new Set([...this.host.hiddenLists(), ...this.emptied()]);
     return model.lists.length > 0 && model.lists.every((list) => !hidden.has(list.id));
   }
 

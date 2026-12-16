@@ -34,5 +34,14 @@
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
   "groupSources": "Frå {names}",
+  "only": "Berre",
+  "showOnly": "Vis berre",
+  "notAssigned": "Ikkje tildelt",
+  "onlyName": "Berre {name}",
+  "showOnlyName": "Vis berre {name}",
+  "onlyChosen": "Vis alle eller endra utval, berre {name} blir vist",
+  "onlyEveryone": "Berre, alle blir viste",
+  "onlyStatus": "Berre {name} blir vist.",
+  "everyoneShown": "Alle blir viste.",
   "private": "Privat"
 }

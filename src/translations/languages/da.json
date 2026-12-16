@@ -34,5 +34,14 @@
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
   "groupSources": "Fra {names}",
+  "only": "Kun",
+  "showOnly": "Vis kun",
+  "notAssigned": "Ikke tildelt",
+  "onlyName": "Kun {name}",
+  "showOnlyName": "Vis kun {name}",
+  "onlyChosen": "Vis alle eller skift valg, kun {name} vises",
+  "onlyEveryone": "Kun, alle vises",
+  "onlyStatus": "Kun {name} vises.",
+  "everyoneShown": "Alle vises.",
   "private": "Privat"
 }

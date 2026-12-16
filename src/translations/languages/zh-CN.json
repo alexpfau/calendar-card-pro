@@ -47,5 +47,14 @@
   "showAll": "全部显示",
   "hideAll": "全部隐藏",
   "groupSources": "来自 {names}",
+  "only": "只看",
+  "showOnly": "仅显示",
+  "notAssigned": "未分配",
+  "onlyName": "仅{name}",
+  "showOnlyName": "仅显示{name}",
+  "onlyChosen": "全部显示或更改选择，仅显示{name}",
+  "onlyEveryone": "只看，显示全部",
+  "onlyStatus": "仅显示{name}。",
+  "everyoneShown": "显示全部。",
   "private": "私人"
 }

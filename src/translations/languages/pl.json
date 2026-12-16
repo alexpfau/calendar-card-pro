@@ -42,5 +42,14 @@
   "showAll": "Pokaż wszystkie",
   "hideAll": "Ukryj wszystkie",
   "groupSources": "Kalendarze: {names}",
+  "only": "Tylko",
+  "showOnly": "Pokaż tylko",
+  "notAssigned": "Nieprzypisane",
+  "onlyName": "Tylko {name}",
+  "showOnlyName": "Pokaż tylko: {name}",
+  "onlyChosen": "Pokaż wszystko lub zmień wybór, widoczne tylko: {name}",
+  "onlyEveryone": "Tylko, widoczni wszyscy",
+  "onlyStatus": "Widoczne tylko: {name}.",
+  "everyoneShown": "Widoczni wszyscy.",
   "private": "Prywatne"
 }

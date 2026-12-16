@@ -42,5 +42,14 @@
   "showAll": "Mostrar todos",
   "hideAll": "Ocultar todos",
   "groupSources": "De {names}",
+  "only": "Apenas",
+  "showOnly": "Mostrar apenas",
+  "notAssigned": "Não atribuído",
+  "onlyName": "Apenas {name}",
+  "showOnlyName": "Mostrar apenas {name}",
+  "onlyChosen": "Mostrar tudo ou alterar a seleção, apenas {name} visível",
+  "onlyEveryone": "Apenas, todos visíveis",
+  "onlyStatus": "Apenas {name} visível.",
+  "everyoneShown": "Todos visíveis.",
   "private": "Privado"
 }

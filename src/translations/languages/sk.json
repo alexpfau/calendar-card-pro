@@ -34,5 +34,14 @@
   "showAll": "Zobraziť všetky",
   "hideAll": "Skryť všetky",
   "groupSources": "Kalendáre: {names}",
+  "only": "Iba",
+  "showOnly": "Zobraziť iba",
+  "notAssigned": "Nepriradené",
+  "onlyName": "Iba {name}",
+  "showOnlyName": "Zobraziť iba {name}",
+  "onlyChosen": "Zobraziť všetko alebo zmeniť výber, zobrazené iba {name}",
+  "onlyEveryone": "Iba, zobrazení všetci",
+  "onlyStatus": "Zobrazené iba {name}.",
+  "everyoneShown": "Zobrazení všetci.",
   "private": "Súkromné"
 }

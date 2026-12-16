@@ -34,5 +34,14 @@
   "showAll": "Show all",
   "hideAll": "Hide all",
   "groupSources": "From {names}",
+  "only": "Only",
+  "showOnly": "Show only",
+  "notAssigned": "Not assigned",
+  "onlyName": "Only {name}",
+  "showOnlyName": "Show only {name}",
+  "onlyChosen": "Show all or change selection, only {name} shown",
+  "onlyEveryone": "Only, everyone shown",
+  "onlyStatus": "Only {name} shown.",
+  "everyoneShown": "Everyone shown.",
   "private": "Private"
 }

@@ -34,5 +34,14 @@
   "showAll": "Zobrazit všechny",
   "hideAll": "Skrýt všechny",
   "groupSources": "Kalendáře: {names}",
+  "only": "Jen",
+  "showOnly": "Zobrazit jen",
+  "notAssigned": "Nepřiřazeno",
+  "onlyName": "Jen {name}",
+  "showOnlyName": "Zobrazit jen {name}",
+  "onlyChosen": "Zobrazit vše nebo změnit výběr, zobrazeno jen {name}",
+  "onlyEveryone": "Jen, zobrazeni všichni",
+  "onlyStatus": "Zobrazeno jen {name}.",
+  "everyoneShown": "Zobrazeni všichni.",
   "private": "Soukromé"
 }
