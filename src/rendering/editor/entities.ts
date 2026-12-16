@@ -524,6 +524,7 @@ export function toEntityFormData(
   const config = asEntityConfig(entry) as unknown as Record<string, unknown>;
   const data: Record<string, unknown> = {
     ...config,
+    ...(Array.isArray(config.label) && { label: config.label.map(tagPartToLine) }),
     [LABEL_TYPE]: labelTypeOf(entry),
     [ACCENT_COLOR_MODE]: accentColorModeOf(config.accent_color),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(config.label),
@@ -823,7 +824,38 @@ export function fromEntityFormData(
     if (held !== undefined) entry.label_type = held;
   }
 
+  // A tag part is written as the object the card reads (A8), from the line its form shows.
+  if (Array.isArray(entry.label)) entry.label = entry.label.map(tagPartFromLine);
+
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
+}
+
+/** How Several Parts shows a tag part on its line: the tag's words in square brackets. */
+const TAG_LINE = /^\[(.+)\]$/;
+
+/**
+ * A label part as Several Parts shows it on a line: a tag part (`{ tag: Work }`) as `[Work]`,
+ * any other part as written.
+ *
+ * @param part - A part as written
+ * @returns The line
+ */
+export function tagPartToLine(part: unknown): unknown {
+  if (part === null || typeof part !== 'object' || Array.isArray(part)) return part;
+  const tag = (part as { tag?: unknown }).tag;
+  return typeof tag === 'string' ? `[${tag}]` : part;
+}
+
+/**
+ * A line of Several Parts as the part it writes: `[Work]` a tag part (A8), any other as typed.
+ *
+ * @param line - The line
+ * @returns The part
+ */
+export function tagPartFromLine(line: unknown): unknown {
+  if (typeof line !== 'string') return line;
+  const match = TAG_LINE.exec(line.trim());
+  return match === null ? line : { tag: match[1].trim() };
 }
 
 /** The members a label stores, on a calendar's entry and a to-do list's alike. */

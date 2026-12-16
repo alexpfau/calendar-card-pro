@@ -211,34 +211,27 @@ and every to-do handed to her, and hides the rest. **Show all** brings back ever
 The full rules are under
 [Showing One Person With Only](/features/header-toolbar#showing-one-person-with-only).
 
-## 🔁 Turning Existing Calendars Into People
+## 🔁 Older Configurations
 
-A card written before people and shared spaces already shows each person's picture on their
-calendar. The visual editor offers to make each such calendar that person, so its chip gains the
-face while everything else looks as it did. Nothing is written until you press **Apply**.
+A card written before profiles keeps working as it is: the card reads its `entities`,
+`todo_lists` and `identities` as profiles every time it loads, and draws what it drew before. The
+visual editor reads it the same way and says so on its overview. Nothing changes until you save,
+and saving writes `profiles:` with `config_version: 7`, each profile's `id` written.
 
-- **The line.** While calendars on the card show a `person.*` picture Home Assistant holds, the
-  overview says so under the Calendars heading, as in **2 calendars look like people**, with
-  **Review** and **Not Now**. Not Now is remembered in this browser until another calendar gains a
-  picture; the review stays under **More**.
-- **The review** shows each calendar's chip, lane and color now and after. Those under **Ready**
-  change only the chip's face, and are picked. Those under **With Other Changes** say what else
-  would change, such as a lane that would be renamed, and are not picked. A picture on several
-  calendars offers **Leave As It Is**, **One Person Each** or **One Person**.
-- **Apply** writes `identities` and a `belongs_to` on each calendar and on each list that comes
-  with it, as one step **Undo** takes back. The person takes the calendar's color as it is drawn
-  now, the card's accent where the calendar has none of its own. Nothing is removed or reordered.
-- **One calendar at a time**, a calendar's page with a person's picture offers **Make Ben a
-  Person**, and a shared space without a look whose calendars all show one picture offers **Make
-  Anna a Person**, each with the same before and after.
+- **One chip, one profile.** Each calendar's entries, and the lists linked to it, become one
+  profile; a list linked to nothing becomes a profile of its own.
+- **Labels stay as they drew.** A picture or a person every calendar of a profile showed becomes
+  its avatar. An icon or emoji becomes the avatar too, and stays each calendar's own label with
+  `show_avatar: false`. Text labels stay where they are.
+- **A list's text size** that came from its linked calendar becomes the list's own `text_scale`.
+  On a full-size card, such a list no longer follows a size `overlay:` gives its calendar.
 
-::: details What Is Never Offered
+::: details Which YAML Edits Change an Id
 
-- A calendar whose picture Home Assistant does not hold: its chip would gain an initial instead.
-- A calendar with an entry already under someone, and a list on its own.
-- A calendar's name, lane or color is never taken as evidence of a person, only its picture.
-- Applying changes the card's configuration, so each device starts over once with which calendars
-  are shown, the open layout, the to-do view and the sidebar.
+A profile written without `id` takes one from its `name`, else from its first calendar's or list's
+entity id. Renaming such a profile in YAML, or reordering two that would take the same id, changes
+its id, and to-dos assigned to it are no longer assigned. Saving from the visual editor writes
+every id once, so they stop moving.
 
 :::
 

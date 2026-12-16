@@ -109,7 +109,11 @@ export function buildTodoListSchema(language = 'en'): HaFormSchema[] {
     { name: 'link_calendar', selector: { entity: { filter: { domain: 'calendar' } } } },
     text('lane'),
     color('color'),
+    // Before its own label, as on a calendar's page: whether its profile's avatar leads it.
+    bool('show_avatar'),
     ...titled(labelFamily(language)),
+    // After the label: how large its to-dos draw on calendar days.
+    { name: 'text_scale', selector: { number: { min: 0.1, step: 'any', mode: 'box' } } },
     bool('hide_when_empty'),
     bool('show_in_calendar'),
     { name: VISIBILITY, selector: { object: {} } },

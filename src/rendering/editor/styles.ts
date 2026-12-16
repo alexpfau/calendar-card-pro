@@ -2696,6 +2696,114 @@ export default css`
     gap: 12px;
   }
 
+  /* --- Profiles (backlog item 821) --------------------------------------------------------
+     The landing's Calendars & Lists: its header with Add and Move & Copy, a profile's row with
+     its avatar and the calendars and lists it holds, a lock after a private one; and the Add
+     dialog, the editor's own, over Home Assistant's. */
+  .profiles-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .profiles-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .profiles-upgrade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 8px;
+    color: var(--secondary-text-color);
+    font-size: 14px;
+    --mdc-icon-size: 18px;
+  }
+
+  .profiles-upgrade .icon {
+    flex: none;
+    fill: currentcolor;
+  }
+
+  .profile-list .ccp-avatar,
+  .people-page-face .ccp-avatar,
+  .people-belongs .ccp-avatar {
+    --ccp-avatar-size: 36px;
+    font-size: 15px;
+  }
+
+  .profile-children {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+
+  .profile-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    --mdc-icon-size: 16px;
+  }
+
+  .profile-child .icon,
+  .profile-lock {
+    fill: var(--secondary-text-color);
+  }
+
+  .add-dialog {
+    box-sizing: border-box;
+    inline-size: min(560px, calc(100vw - 32px));
+    max-block-size: calc(100vh - 64px);
+    padding: 0;
+    border: none;
+    border-radius: 16px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+  }
+
+  .add-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .add-dialog-head,
+  .add-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .add-dialog-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .add-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 16px;
+    overflow: auto;
+  }
+
+  .add-dialog-actions {
+    justify-content: flex-end;
+  }
+
+  .add-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
   .people-look-toggle {
     align-self: stretch;
     justify-content: flex-start;

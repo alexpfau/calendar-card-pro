@@ -925,7 +925,13 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   // Under Calendar where the calendar written there is not one of the card's.
   'todo_list.link_calendar.off_card':
     '{calendar} isn’t on the card, so the list takes nothing from it.',
-  'todo_list.color': 'Color',
+  'todo_list.color': 'Own Color',
+  'todo_list.show_avatar': 'Show Avatar',
+  'todo_list.show_avatar.helper':
+    'Its profile’s avatar before its to-dos’ titles, ahead of its own label.',
+  'todo_list.text_scale': 'Text Scale',
+  'todo_list.text_scale.helper':
+    'How large its to-dos draw on calendar days. 1 is the day’s own size.',
   'todo_list.color.helper':
     'The color of the list’s rings, dots and heading. Automatic picks one that stands apart from the calendars.',
   // The list's own icon, as a calendar's follows its own; a calendar's other label strings serve
@@ -1247,11 +1253,15 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.hidden_by_default': 'Hidden by Default',
   'entity.hidden_by_default.helper':
     'On hides its events until someone shows them in the calendar filter. Every entry for it shares this.',
+  'entity.show_avatar': 'Show Avatar',
+  'entity.show_avatar.helper':
+    'Its profile’s avatar before each event’s title, ahead of its own label.',
   'entity.label_type': 'Label Type',
   'entity.label_type.helper':
     'An image label is a path the browser can reach, such as /local/work.png.',
   'entity.label_type.option.none.label': 'None',
   'entity.label_type.option.text.label': 'Text or Emoji',
+  'entity.label_type.option.tag.label': 'A Tag',
   'entity.label_type.option.icon.label': 'An Icon',
   'entity.label_type.option.image.label': 'An Image',
   'entity.label_type.option.parts.label': 'Several Parts',
@@ -1267,16 +1277,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'entity.label_image_source.option.person.label': "A person's picture",
   'entity.label': 'Label',
   'entity.label.helper':
-    'One part per line: text or an emoji, an icon such as mdi:star, an image path, or a person such as person.anna.',
-  'entity.color': 'Event Color',
+    'One part per line: text or an emoji, a tag such as [Work], an icon such as mdi:star, an image path, or a person such as person.anna.',
+  'entity.color': 'Event Title Color',
   'entity.color.helper': 'Event titles from this calendar. Overrides the card color.',
   'entity.accent_color': 'Custom Accent Color',
   'entity.accent_color.helper':
     'The line beside each event, and its background where the opacity is above zero.',
-  'entity.accent_color_mode': 'Accent Color',
+  'entity.accent_color_mode': 'Own Color',
   'entity.accent_color_mode.helper':
     'Home Assistant’s color under Settings, Devices & Services, Entities. Calendars without one fall back to the card.',
-  'entity.accent_color_mode.option.inherit.label': 'Follow the card',
+  'entity.accent_color_mode.option.inherit.label': 'Same as Its Profile',
   'entity.accent_color_mode.option.home_assistant.label': 'Follow Home Assistant',
   'entity.accent_color_mode.option.custom.label': 'Custom color',
   'entity.label_icon_color': 'Label Icon Color',

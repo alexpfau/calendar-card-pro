@@ -29,6 +29,7 @@ import {
   LitElement,
   type PropertyValues,
   TemplateResult,
+  css,
   html,
   nothing,
   render as renderInto,
@@ -177,7 +178,7 @@ import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
 import * as WeatherMigration from '../../config/weather-migration';
 import { placeholderAvatar } from '../../rendering/avatar-placeholder';
-import { initialsOf } from '../../todos/avatar';
+import { avatarStyles, initialsOf } from '../../todos/avatar';
 import { linkedColor } from '../../todos/colors';
 import * as TodoConfig from '../../todos/config';
 import { loadIntlLocaleData } from '../../translations/intl-locale-data';
@@ -189,6 +190,9 @@ import * as Logger from '../../utils/logger';
 import * as TemplateValues from '../../utils/template-values';
 import * as Templates from '../../utils/templates';
 import { filterMatchOf } from '../../utils/word-match';
+
+/** The avatar's own stylesheet, shared with the card and `todos.js` (`todos/avatar.ts`). */
+const PROFILE_AVATAR_STYLES = avatarStyles(css);
 
 /** The settings Quick Setup's review lists Apply replacing before Show All. */
 const REVIEW_SHOWN = 5;
@@ -683,7 +687,7 @@ type Translate = (key: string, values?: Words) => string;
  */
 export class CalendarCardProEditor extends LitElement {
   static get styles() {
-    return styles;
+    return [styles, PROFILE_AVATAR_STYLES];
   }
 
   /** Whether the editor is narrower than `NARROW_WIDTH`, a phone's dialog: its `narrow` attribute. */
@@ -9657,7 +9661,7 @@ export class CalendarCardProEditor extends LitElement {
         })}
         <button
           type="button"
-          class="primary-button"
+          class="text-button filled"
           data-focus="add-confirm"
           ?disabled=${!AddProfile.canAdd(draft, hass) || holder !== undefined}
           @click=${() => this._confirmAdd()}
