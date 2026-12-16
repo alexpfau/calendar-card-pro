@@ -1,6 +1,6 @@
 # Example Stories
 
-Each story is one complete card, built for a real place in a home and the question it answers there. Every page shows the card, gives you its YAML to copy and says what each part adds, so start from the closest one and adapt it. The family in them is invented, and every card works for any household.
+Each story is one complete card, built for a real place in a home or a small business and the question it answers there. Every page shows the card, gives you its YAML to copy and says what each part adds, so start from the closest one and adapt it. The people in them are invented, and every card works for any household.
 
 ## 🚀 Start Here
 
@@ -18,6 +18,7 @@ Three cards cover most homes. Pick the one for where yours will go:
 ## 🎯 One Job Each
 
 - **[Chores & Shopping](/guide/chores-and-shopping)**: what is left to do or buy, on the kitchen tablet and on a phone at the store. _To-do lists alone, no calendar · copy it_
+- **[Café & Shop](/guide/cafe-and-shop)**: who does what today, on a café's back-room tablet and the staff's phones. _A week in lanes, staff who take to-dos, Only · copy it_
 - **[Birthdays & Holidays](/guide/birthdays-and-holidays)**: birthdays with ages, anniversaries and the next holidays. _Two months as a list · Quick Setup_
 - **[Bin Day](/guide/bin-day)**: which bin goes out next. _A small list for half a section · copy it, then match your feed's words_
 - **[House Log](/guide/house-log)**: every job as it was done, newest first, with how long ago. _The last month as a list · Quick Setup_

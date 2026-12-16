@@ -219,6 +219,8 @@ entities:
 ```
 
 Left unset, an entry draws into its calendar's lane, and two entries of one calendar share it.
+A person or a shared space with a look gives everything under it one lane without any `lane`;
+see [People & Shared Spaces](/features/people#one-look-one-lane-one-chip).
 In the visual editor, `lane` is **Lane** on a calendar's page, under **Name & Look**, once
 **Calendar Lanes** is on in a layout. **Split This Calendar** copies it to the new entry, so give one of the
 two a lane of its own to draw them apart.

@@ -8,7 +8,7 @@
  *
  * The parser understands only the subset the pages use: flat card-level keys, nested
  * mappings such as `list:`, `time_grid:` or `weather: event:`, and block sequences of flat
- * mappings under `entities:` and `todo_lists:`. It is deliberately not a YAML implementation.
+ * mappings under `entities:`, `todo_lists:` and `identities:`. It is deliberately not a YAML implementation.
  * A line that fits none of those shapes is an error, not something to skip.
  */
 import { readFileSync } from 'node:fs';
@@ -28,8 +28,8 @@ export const STORY_GUIDES = [
     join(__dirname, '..', 'docs', 'guide', `${page}.md`),
   ),
   AGENDA_GUIDE,
-  ...['chores-and-shopping', 'birthdays-and-holidays', 'bin-day', 'house-log'].map((page) =>
-    join(__dirname, '..', 'docs', 'guide', `${page}.md`),
+  ...['chores-and-shopping', 'cafe-and-shop', 'birthdays-and-holidays', 'bin-day', 'house-log'].map(
+    (page) => join(__dirname, '..', 'docs', 'guide', `${page}.md`),
   ),
 ];
 
@@ -88,10 +88,10 @@ export function parseGuideCard(yaml: string, path: string): GuideCard {
 
     // A key at the left margin always belongs to the card, which is also what ends the
     // current list when card-level keys follow it, as `time_grid:` does on the grid page.
-    const list = line.match(/^(entities|todo_lists):\s*$/);
+    const list = line.match(/^(entities|todo_lists|identities):\s*$/);
     if (list) {
       sequence = list[1] === 'entities' ? entities : [];
-      if (list[1] === 'todo_lists') config.todo_lists = sequence;
+      if (list[1] !== 'entities') config[list[1]] = sequence;
       nested = [];
       continue;
     }

@@ -96,7 +96,7 @@ function slugify(str: string): string {
 
 /**
  * The Example Stories, in sidebar order. One complete card per page, each for a place in a
- * home. Family Hub and Hallway Agenda keep the /guide/ URLs they were published under as
+ * home or a small business. Family Hub and Hallway Agenda keep the /guide/ URLs they were published under as
  * walkthroughs, because the release notes and the README link to them, and the newer stories
  * sit beside them; the overview keeps /reference/examples for the same reason. Because the
  * URLs share no prefix, the top nav's highlight for the group is built from this list rather
@@ -110,6 +110,7 @@ const EXAMPLE_STORIES = [
   { text: 'Today & Tomorrow', link: '/guide/today-and-tomorrow' },
   { text: 'Hallway Agenda', link: '/guide/one-calendar-many-purposes' },
   { text: 'Chores & Shopping', link: '/guide/chores-and-shopping' },
+  { text: 'Café & Shop', link: '/guide/cafe-and-shop' },
   { text: 'Birthdays & Holidays', link: '/guide/birthdays-and-holidays' },
   { text: 'Bin Day', link: '/guide/bin-day' },
   { text: 'House Log', link: '/guide/house-log' },
@@ -255,6 +256,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Calendars', link: '/features/core-settings' },
+          { text: 'People & Shared Spaces', link: '/features/people' },
           { text: 'Calendar Lanes', link: '/features/lanes' },
           { text: 'To-dos', link: '/features/todos' },
           { text: 'Filtering & Text Replacement', link: '/features/filtering' },
