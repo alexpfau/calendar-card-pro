@@ -1419,6 +1419,13 @@ toolbar:
 - Hiding a list takes it out of the calendar's days, the sidebar and the
   [To-dos view](#the-to-dos-view), and out of every count, the sidebar button's overdue dot among
   them. Search leaves it out, and **+**, a day's add and a to-do's **Move** don't offer it.
+- **On a card that [assigns to-dos](#assignees-priority), each to-do follows its people too.** A
+  to-do on a shared list shows while that list's chip is on and nobody is assigned it, or one of
+  its assignees' chips is on: Ben's chip off hides _Take out recycling_, his alone, and keeps
+  _Buy batteries_, which Anna has too, with Ben's face still on it. A shared space's chip off hides
+  its whole list, assigned to-dos included, and a list the people's chips emptied reads as
+  filtered, not done. [Only](/features/header-toolbar#showing-one-person-with-only) shows one
+  person's to-dos on every list.
 - With every list hidden, the sidebar and the To-dos view say so, and **Show Lists** brings them
   all back while hidden calendars stay hidden.
 - A list that [hides while empty](#hiding-an-empty-list) keeps its place here, empty or not.

@@ -48,7 +48,14 @@ import { TemplateResult, html, nothing, svg } from 'lit';
 import { Directive, type ElementPart, directive } from 'lit/directive.js';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { CalendarLegend, drawsFilterButton, renderLegendButton, renderLegendChips } from './legend';
+import {
+  CalendarLegend,
+  drawsFilterButton,
+  renderLegendButton,
+  renderLegendChips,
+  renderOnlyControl,
+  renderOnlyLine,
+} from './legend';
 import * as Menu from './menu';
 import { setSurfaceColor, surfaceColor } from './surface';
 import { TODOS_PICTOGRAM, VIEW_PICTOGRAMS, VIEW_PICTOGRAM_VIEWBOX } from './view-pictograms';
@@ -1931,6 +1938,23 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     .filter((cls) => cls !== '')
     .join(' ');
 
+  // A card that offers Only draws its control before the chips, outside the strip's fade, and the
+  // line saying what it shows under the row while the chips are not drawn (backlog item 823). Two
+  // templates, so a card without it draws the row node for node as it always did.
+  const line = onlyLine(toolbar);
+  if (toolbar.legend?.only) {
+    return html`<div class=${className}>
+        <div class="toolbar-identity">
+          ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
+        </div>
+        ${chips ? renderOnlyControl(chips) : nothing}${chips ? renderLegendChips(chips) : nothing}
+        <div class="toolbar-heading-end">
+          ${toolbar.navigation ? renderDateNavigation(toolbar.navigation) : nothing}
+          ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
+        </div>
+      </div>
+      ${line}`;
+  }
   return html`<div class=${className}>
     <div class="toolbar-identity">
       ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
@@ -1941,6 +1965,20 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
       ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}
     </div>
   </div>`;
+}
+
+/**
+ * The line saying what Only shows, where its control is not drawn: the chips folded, or the To-dos
+ * body (backlog item 823).
+ *
+ * @param toolbar - The controls the card wants
+ * @returns The line, or nothing
+ */
+function onlyLine(toolbar: HeaderToolbar): TemplateResult | typeof nothing {
+  const legend = toolbar.legend;
+  return legend?.only?.chosen !== undefined && !drawsLegendChips(toolbar)
+    ? renderOnlyLine(legend)
+    : nothing;
 }
 
 /**
@@ -1979,9 +2017,14 @@ export function toolbarRows(
   title: TemplateResult,
 ): [TemplateResult | typeof nothing, TemplateResult] | undefined {
   if (!drawsToolbar(toolbar)) return undefined;
+  const line = drawsHeadingRow(toolbar) ? undefined : onlyLine(toolbar);
   return [
     renderActionRow(toolbar, toolbar.labeled === true),
-    drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : html``,
+    drawsHeadingRow(toolbar)
+      ? renderHeadingRow(toolbar, title)
+      : line === undefined || line === nothing
+        ? html``
+        : html`${line}`,
   ];
 }
 
@@ -2028,7 +2071,7 @@ export function renderHeaderToolbar(
   if (!drawsToolbar(toolbar)) return undefined;
 
   const labeled = toolbar.labeled === true;
-  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : nothing}`;
+  return html`${renderActionRow(toolbar, labeled)}${drawsHeadingRow(toolbar) ? renderHeadingRow(toolbar, title) : onlyLine(toolbar)}`;
 }
 
 /**

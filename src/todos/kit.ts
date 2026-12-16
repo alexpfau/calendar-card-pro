@@ -37,7 +37,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 58;
+export const KIT_VERSION = 59;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -160,6 +160,29 @@ export interface TodoRoster {
    * @param listId - The list
    */
   takesAssignees(listId: string): boolean;
+}
+
+/**
+ * Whose to-dos the card's filter shows (backlog item 823), on a list the filter shows: one with
+ * assignees shows while one of their chips is on, and under Only, a list not Only's own shows the
+ * to-dos assigned to the person Only shows, or those nobody took. Resolved by the card; `todos.js`
+ * only applies it, to the rows of the lists that assign.
+ */
+export interface TodoPeopleFilter {
+  /**
+   * The people whose chips are off, by token: a to-do every one of whose assignees is among them
+   * is hidden. An assignee the card does not know is never among them.
+   */
+  readonly off: ReadonlySet<string>;
+  /** Under Only: what it shows of a list that is not its own. Undefined while Only is off. */
+  readonly only?: {
+    /** The lists Only shows whole: its own. */
+    readonly whole: ReadonlySet<string>;
+    /** The person whose to-dos it shows from every other list, by token. */
+    readonly assignedTo?: string;
+    /** Whether it shows the to-dos nobody is assigned, from every other list. */
+    readonly unassigned?: boolean;
+  };
 }
 
 /** What a list's label is read from: its entry's three label members. */
@@ -286,6 +309,12 @@ export interface TodoHost {
    * whenever it changes. No one where a host does not say, which leaves assigning off.
    */
   roster?(): TodoRoster;
+  /**
+   * Whose to-dos the filter shows (backlog item 823), the same object while it stays the same.
+   * Undefined while it hides no one and Only is off, and where a host does not say: every to-do of
+   * a list shown is then shown.
+   */
+  peopleFilter?(): TodoPeopleFilter | undefined;
   /**
    * Shows the To-dos view and remembers it with its destination in one write, as a handoff does
    * (spec §8.7, §8.8); the view itself is told the destination by `todos.js`.

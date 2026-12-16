@@ -42,5 +42,14 @@
   "showAll": "Alles weergeven",
   "hideAll": "Alles verbergen",
   "groupSources": "Van {names}",
+  "only": "Alleen",
+  "showOnly": "Alleen tonen",
+  "notAssigned": "Niet toegewezen",
+  "onlyName": "Alleen {name}",
+  "showOnlyName": "Alleen {name} tonen",
+  "onlyChosen": "Alles tonen of selectie wijzigen, alleen {name} getoond",
+  "onlyEveryone": "Alleen, iedereen getoond",
+  "onlyStatus": "Alleen {name} getoond.",
+  "everyoneShown": "Iedereen getoond.",
   "private": "Privé"
 }

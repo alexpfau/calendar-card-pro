@@ -34,5 +34,14 @@
   "showAll": "Vis alle",
   "hideAll": "Skjul alle",
   "groupSources": "Fra {names}",
+  "only": "Bare",
+  "showOnly": "Vis bare",
+  "notAssigned": "Ikke tildelt",
+  "onlyName": "Bare {name}",
+  "showOnlyName": "Vis bare {name}",
+  "onlyChosen": "Vis alle eller endre utvalg, bare {name} vises",
+  "onlyEveryone": "Bare, alle vises",
+  "onlyStatus": "Bare {name} vises.",
+  "everyoneShown": "Alle vises.",
   "private": "Privat"
 }

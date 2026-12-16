@@ -34,5 +34,14 @@
   "showAll": "Arată toate",
   "hideAll": "Ascunde toate",
   "groupSources": "Calendare: {names}",
+  "only": "Doar",
+  "showOnly": "Afișează doar",
+  "notAssigned": "Neatribuit",
+  "onlyName": "Doar {name}",
+  "showOnlyName": "Afișează doar {name}",
+  "onlyChosen": "Afișează tot sau schimbă selecția, se afișează doar {name}",
+  "onlyEveryone": "Doar, se afișează toți",
+  "onlyStatus": "Se afișează doar {name}.",
+  "everyoneShown": "Se afișează toți.",
   "private": "Privat"
 }

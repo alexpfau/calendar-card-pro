@@ -411,6 +411,66 @@ In the card editor's preview, and on a dashboard in edit mode, every calendar is
 chips and the filter button do nothing.
 :::
 
+## 🎯 Showing One Person With Only
+
+**Only** shows one person's or one shared space's calendars and to-dos and hides everything else,
+so on a shared wall tablet each worker sees what is theirs in one press, and the next one switches
+in one more. It is part of the calendar filter on a card with
+[people or shared spaces](/features/core-settings#people-shared-spaces), and needs no option of its
+own:
+
+```yaml
+type: custom:calendar-card-pro
+title: Café
+identities:
+  - { id: maya, kind: person, name: Maya, person: person.maya }
+  - { id: ben, kind: person, name: Ben, label: mdi:coffee }
+  - { id: cafe, kind: shared, name: Café, label: mdi:coffee-maker, color: '#8d6e63' }
+entities:
+  - calendar.shifts
+todo_lists:
+  - entity: todo.cafe
+    belongs_to: cafe
+toolbar:
+  show: true
+  legend: chips
+```
+
+- **With chips, Only leads the strip.** It reads **Only** while everyone shows; a press opens
+  **Show only**, with every chip's name and face, and on a card that
+  [assigns to-dos](/features/todos#assignees-priority) **Not assigned** for the jobs nobody took.
+  Pick Maya and the button reads **Show all**; it never shows a name, since the chips show who is
+  on. The picker stays open, so the next person is one press away, and pressing the one shown, or
+  **Show all**, shows everyone again.
+- **In the filter menu, each row ends in Only**, the way to it where the chips fold into the filter
+  button, as on most phones. While it is on, a line under the heading says so, **Only Maya**, and
+  its **×** shows everyone again. The To-dos view, which draws no chips, shows the same line.
+- **Only Maya shows everything of hers and every to-do assigned to her**, on every shared list, and
+  hides the rest: other people's calendars and lists, shared calendars such as Shifts, and the
+  to-dos nobody took. **Only Café** shows the café's calendars and its whole list.
+- **The chips keep their own choices.** Under Only every chip but the one shown is gray, and Only
+  shows everyone again exactly as the chips were. A press on a chip leaves Only: that chip turns
+  from what it showed, and every other chip comes back as it was.
+- **Each device remembers Only**, with the chips, in the browser's storage under this card's
+  configuration. A change to the configuration starts every device over with everyone shown, and
+  the [reset button](#resetting-the-card) does the same on one.
+
+::: details More About Only
+
+- Only works after each calendar's [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions):
+  it never shows what they hide from this viewer.
+- A calendar [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
+  unless it belongs to the one shown.
+- Under Only Ben, a shared Shifts calendar hides with everything else, his own late shift on it
+  included. To keep a shift in view, give each worker a calendar of their own, or put Shifts under
+  the people it is for.
+- Two cards with the same configuration share Only, as they share their hidden calendars, in other
+  tabs of the same browser too. Opened full size, the card starts with the Only it was opened with.
+- While the card is being edited, Only shows everyone and the picker does nothing.
+- A card without people or shared spaces offers no Only, and its filter is as it always was.
+
+:::
+
 ## 🙈 Leaving a Calendar Out of the Filter
 
 `show_in_legend: false` leaves one calendar out of the calendar filter, for a calendar that is on

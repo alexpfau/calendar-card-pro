@@ -34,5 +34,14 @@
   "showAll": "すべて表示",
   "hideAll": "すべて非表示",
   "groupSources": "{names}から",
+  "only": "のみ表示",
+  "showOnly": "表示する対象",
+  "notAssigned": "未割り当て",
+  "onlyName": "{name}のみ",
+  "showOnlyName": "{name}のみ表示",
+  "onlyChosen": "すべて表示または選択を変更、{name}のみ表示中",
+  "onlyEveryone": "のみ表示、全員を表示中",
+  "onlyStatus": "{name}のみ表示中。",
+  "everyoneShown": "全員を表示中。",
   "private": "非公開"
 }

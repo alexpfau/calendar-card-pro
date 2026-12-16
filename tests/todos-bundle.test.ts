@@ -156,6 +156,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   57: ['455f6782d4d50782'],
   // The card's language file carries the filter button's name while its chips scroll.
   58: ['24ac30d4c3ca4f12'],
+  // The card hands over whose to-dos its filter shows, Only's among them (backlog item 823).
+  59: ['797491ce35d8da77'],
 };
 
 describe('the kit version', () => {

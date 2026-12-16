@@ -55,5 +55,14 @@
   "showAll": "Näytä kaikki",
   "hideAll": "Piilota kaikki",
   "groupSources": "Kalenterit: {names}",
+  "only": "Vain",
+  "showOnly": "Näytä vain",
+  "notAssigned": "Ei määritetty",
+  "onlyName": "Vain {name}",
+  "showOnlyName": "Näytä vain {name}",
+  "onlyChosen": "Näytä kaikki tai muuta valintaa, vain {name} näkyvissä",
+  "onlyEveryone": "Vain, kaikki näkyvissä",
+  "onlyStatus": "Vain {name} näkyvissä.",
+  "everyoneShown": "Kaikki näkyvissä.",
   "private": "Yksityinen"
 }

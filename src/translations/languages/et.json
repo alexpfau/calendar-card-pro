@@ -55,5 +55,14 @@
   "showAll": "Näita kõiki",
   "hideAll": "Peida kõik",
   "groupSources": "Kalendrid: {names}",
+  "only": "Ainult",
+  "showOnly": "Näita ainult",
+  "notAssigned": "Määramata",
+  "onlyName": "Ainult {name}",
+  "showOnlyName": "Näita ainult: {name}",
+  "onlyChosen": "Näita kõiki või muuda valikut, näidatakse ainult: {name}",
+  "onlyEveryone": "Ainult, kõik on näha",
+  "onlyStatus": "Näidatakse ainult: {name}.",
+  "everyoneShown": "Kõik on näha.",
   "private": "Privaatne"
 }
