@@ -477,6 +477,15 @@ interface ColorArgs {
 /** A list whose rows reorder: the calendars, or the toolbar's own buttons. */
 type ReorderList = 'calendar' | 'button' | 'todo_list';
 
+/** What a calendar's or a list's row draws for whom it belongs to (backlog item 821). */
+interface OwnerLook {
+  readonly name: string;
+  /** Whether they have a look of their own, which the row draws in place of its own. */
+  readonly look: boolean;
+  readonly color?: string;
+  readonly label?: CalendarView.RowLabel;
+}
+
 /** A calendar entry, by key, or a to-do list, by entity id, whose owner a page shows. */
 type OwnerSource =
   | { readonly kind: 'entry'; readonly key: number }
@@ -9216,34 +9225,35 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @returns The owners, by index in `entities`
    */
-  private _rowOwners(): ReadonlyArray<
-    | {
-        readonly name: string;
-        readonly look: boolean;
-        readonly color?: string;
-        readonly label?: CalendarView.RowLabel;
-      }
-    | undefined
-  > {
+  private _rowOwners(): ReadonlyArray<OwnerLook | undefined> {
     const config = this._config!;
     if (!People.hasIdentities(config)) return [];
-    const hass = this.hass ?? undefined;
     const ownership = People.ownershipOf(config);
     return ownership.entries.map((id) => {
       const identity = ownership.identities.find((each) => each.id === id);
-      if (identity === undefined) return undefined;
-      const face = People.faceOf(identity, hass);
-      const label: CalendarView.RowLabel | undefined =
-        face.type === 'image' || face.type === 'icon' || face.type === 'text'
-          ? { type: face.type, value: face.value }
-          : undefined;
-      return {
-        name: People.nameOf(identity, hass),
-        look: Identities.hasLook(identity),
-        color: face.color === undefined ? undefined : this._calendarColor(face.color),
-        label,
-      };
+      return identity === undefined ? undefined : this._ownerLook(identity);
     });
+  }
+
+  /**
+   * What a row draws for whom it belongs to: their name, and where they have a look of their own
+   * the color and mark the card draws for it in place of its own.
+   *
+   * @param identity - The person or shared space
+   * @returns The name, whether they have a look, and the color and mark
+   */
+  private _ownerLook(identity: Types.Identity): OwnerLook {
+    const face = People.faceOf(identity, this.hass ?? undefined);
+    const label: CalendarView.RowLabel | undefined =
+      face.type === 'image' || face.type === 'icon' || face.type === 'text'
+        ? { type: face.type, value: face.value }
+        : undefined;
+    return {
+      name: People.nameOf(identity, this.hass),
+      look: Identities.hasLook(identity),
+      color: face.color === undefined ? undefined : this._calendarColor(face.color),
+      label,
+    };
   }
 
   /**
@@ -11148,8 +11158,16 @@ export class CalendarCardProEditor extends LitElement {
     const registry = this._listRegistry(linked);
     const automatic = TodoList.automaticColors(config, registry, linked);
     const grab = this._grabbed('todo_list');
-    const labels = rows.map((row) =>
-      this._listRowLabel(linked.find((list) => list.entity === row.entity)),
+    // Whom each list belongs to, on a card with people or shared spaces, as the Calendars rows say.
+    const people = People.hasIdentities(config);
+    const owners = rows.map((row) => {
+      const owner = people ? People.ownerOfList(config, row.entity)?.identity : undefined;
+      return owner === undefined ? undefined : this._ownerLook(owner);
+    });
+    const labels = rows.map((row, at) =>
+      owners[at]?.look
+        ? owners[at].label
+        : this._listRowLabel(linked.find((list) => list.entity === row.entity)),
     );
     const labelSlot = labels.some((label) => label !== undefined);
     const preview =
@@ -11165,7 +11183,8 @@ export class CalendarCardProEditor extends LitElement {
       const missing = hass?.states?.[row.entity] === undefined;
       const unavailable = !missing && TodoList.unavailable(row.entity, hass);
       const days = TodoList.onCalendarDays(entry, mixed);
-      const summary = missing
+      const owner = owners[at];
+      const said = missing
         ? this._string(ctx, 'calendars.missing')
         : unavailable
           ? this._string(ctx, 'todo_lists.unavailable')
@@ -11174,6 +11193,9 @@ export class CalendarCardProEditor extends LitElement {
             : days === 'off'
               ? this._string(ctx, 'todo_lists.off_days')
               : '';
+      const summary = [owner?.name, said]
+        .filter((part) => part !== undefined && part !== '')
+        .join(Summary.SUMMARY_SEPARATOR);
       const own =
         (TodoList.listFormData(entry).color as string | undefined) ??
         linkedColor(linked.find((each) => each.entity === row.entity)?.linked, registry);
@@ -11188,9 +11210,13 @@ export class CalendarCardProEditor extends LitElement {
         summary,
         warning: missing || unavailable,
         editName: this._string(ctx, 'calendars.edit', {
-          row: summary === '' ? name : `${name}, ${summary}`,
+          row: [name, owner?.name, said]
+            .filter((part) => part !== undefined && part !== '')
+            .join(', '),
         }),
-        color: own ?? (token === undefined ? undefined : Colors.swatchValue(token)),
+        color: owner?.look
+          ? owner.color
+          : (own ?? (token === undefined ? undefined : Colors.swatchValue(token))),
         label: labels[at],
         labelSlot,
         handle: this._handle('todo_list', row.entity, row.key, name, ctx),
