@@ -102,7 +102,8 @@ identities:
 - **A person always has a look.** Their `color`, else one fixed by their `id` from Home
   Assistant's theme colors; their `label`, else their Home Assistant person's picture. Without a
   picture, the chip and the lane header show their initial and their events carry no mark.
-- **`label: none`** gives an identity a color and no mark.
+- **`label: none`** gives a person, or a shared space with a `color`, a color and no mark. On a
+  shared space without a `color` it leaves no look, and the space groups.
 - **`home-assistant`** as an identity's `color` or `label` follows its first calendar's or list's
   color or icon in Home Assistant, as it does on a calendar.
 - **A calendar's own look rests, it is not lost.** Its `accent_color`, `label` and `lane` stay in

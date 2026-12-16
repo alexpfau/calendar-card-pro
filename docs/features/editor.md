@@ -636,7 +636,7 @@ for each one. A row shows the calendar's color, [its label](#per-calendar-labels
 what it shows, such as **All-day events** or **Events with a time · Without: Private**, then how
 many of its settings it sets. Every kind of label shows, text, emoji, icon and picture alike, as
 the card draws it, and once any calendar has one, every row keeps room for it so the names line
-up. A word list that matches as whole words says so, as in **Only: T, at the start**. From eight
+up. A word list that matches as whole words, or at the start, says so, as in **Only: T, at the start**. From eight
 calendars on, **Filter Calendars** above the list narrows it by name. On a card with people or
 shared spaces, each row also names the one it belongs to, drawn in their color and mark.
 

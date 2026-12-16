@@ -165,11 +165,13 @@ card or a calendar is not changed by any of this; that is each calendar's own
   Handing a job over is then a move to another list, unassigned work needs a list of its own, and
   two businesses need a list per person each. Shared lists keep that to one list per business.
 
-- **Link the staff to Home Assistant people.** `person:` on Ben and Leo as well gives them their
-  pictures, and a job assigned on this card reads the same on any other card in the building that
-  lists them.
-- **Lock the tablet.** `allow_edit: false` and `allow_delete: false` under `todos:` keep jobs from
-  being renamed or deleted by accident; checking off, adding and assigning still work. See
+- **Link the staff to Home Assistant people.** `person:` on Leo as well gives him his picture, and
+  on any of them makes a job assigned on this card read the same on every other card in the
+  building that lists them. Ben keeps his coffee icon while his `label` is written; remove it for
+  his picture.
+- **Lock the tablet.** `allow_delete: false` under `todos:` keeps jobs from being deleted by
+  accident, while checking off, adding and assigning still work. `allow_edit: false` also stops
+  renaming, and assigning with it, since who does a job is part of its details. See
   [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
 - **No priority.** Leave out `todos: priority: true`, and only who does what is kept.
 
