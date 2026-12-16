@@ -17,7 +17,7 @@
 import { CARD_LANGUAGES } from './language-codes';
 import { importLanguageFile, keyFingerprint, siblingFileUrl, stampedValues } from './language-file';
 import enTranslations from './languages/en.json';
-import { TRANSLATIONS, type CardTranslations } from './localize';
+import { type CardTranslations, TRANSLATIONS } from './localize';
 import * as Constants from '../config/constants';
 import * as Logger from '../utils/logger';
 
