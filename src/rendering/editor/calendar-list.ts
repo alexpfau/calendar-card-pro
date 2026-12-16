@@ -24,6 +24,7 @@ import { entityIdOf } from './synthetic';
 import type * as Types from '../../config/types';
 import { configuredCalendarName } from '../../utils/calendar-names';
 import { readStartWindow } from '../../utils/start-window';
+import { filterMatchOf } from '../../utils/word-match';
 
 type Entry = string | Types.EntityConfig;
 
@@ -298,7 +299,8 @@ function startHours(settings: Partial<Types.EntityConfig>, language: string): st
  *
  * In order of preference: the event type it keeps, the hours its timed events start in, its
  * allowlist, its blocklist, its days of the week, when its all-day events expire, and whether it
- * is shown under conditions. An entry that sets none of them shows all events.
+ * is shown under conditions. A word list matched other than anywhere says how ("Only: T, at the
+ * start"). An entry that sets none of them shows all events.
  *
  * @param entry - The entry as stored
  * @param language - Editor language code
@@ -317,11 +319,18 @@ export function rowParts(entry: Entry, language: string): ReadonlyArray<string> 
   const hours = startHours(settings, language);
   if (hours) parts.push(hours);
 
+  // A word list that matches as whole words, or at the start, says so inside its own part rather
+  // than as a part of its own, so it never pushes a later part out of the two shown.
+  const match = filterMatchOf(settings.filter_match);
+  const listKey = (key: string): string => (match === 'anywhere' ? key : `${key}.${match}`);
+
   const only = typeof settings.allowlist === 'string' ? words(settings.allowlist) : '';
-  if (only) parts.push(interpolate(lookup(language, 'row.only')!, { words: only }));
+  if (only) parts.push(interpolate(lookup(language, listKey('row.only'))!, { words: only }));
 
   const without = typeof settings.blocklist === 'string' ? words(settings.blocklist) : '';
-  if (without) parts.push(interpolate(lookup(language, 'row.without')!, { words: without }));
+  if (without) {
+    parts.push(interpolate(lookup(language, listKey('row.without'))!, { words: without }));
+  }
 
   if (settings.days_of_week === 'weekdays') parts.push(lookup(language, 'row.weekdays')!);
   else if (settings.days_of_week === 'weekends') parts.push(lookup(language, 'row.weekends')!);
