@@ -2804,6 +2804,141 @@ export default css`
     gap: 4px 8px;
   }
 
+  /* Move & Copy (A9) and All Calendars & Lists: the step header and progress in the dialog's
+     head, radio and checkbox rows grouped under each profile's avatar and name, the review's
+     sections, and the line a move leaves beside a profile it emptied. */
+  .move-dialog-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .move-dialog-head .wizard-head {
+    margin: 0;
+  }
+
+  .move-spacer {
+    flex: 1;
+  }
+
+  .move-finder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-search input,
+  .move-new-name input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 8px;
+    background: var(--card-background-color, var(--primary-background-color));
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+
+  .move-new {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline-start: 32px;
+  }
+
+  .move-new-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .move-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .move-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-group-head .ccp-avatar,
+  .move-choices .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .move-source-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  .move-source-label input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  .move-source.checked {
+    border-radius: 8px;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.08);
+  }
+
+  .move-reason {
+    color: var(--secondary-text-color);
+    font-style: italic;
+  }
+
+  .move-review {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-review-head {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-review-lines {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+
+  .move-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 44px;
+    cursor: pointer;
+  }
+
+  .move-check input {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+  }
+
+  .sources-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-block: 4px 8px;
+  }
+
   .people-look-toggle {
     align-self: stretch;
     justify-content: flex-start;

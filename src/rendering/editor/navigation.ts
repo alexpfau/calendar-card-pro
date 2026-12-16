@@ -35,6 +35,8 @@ export type Route =
    * through renames: a page an outside change takes the profile from closes.
    */
   | { readonly kind: 'profile'; readonly id: string }
+  /** All Calendars & Lists: every calendar entry and list on the card, under its profile. */
+  | { readonly kind: 'sources' }
   | { readonly kind: 'audit'; readonly group?: string }
   | { readonly kind: 'notices' };
 
@@ -88,6 +90,8 @@ export function routeKey(route: Route): string {
       return `todo_list:${route.key}`;
     case 'profile':
       return `profile:${route.id}`;
+    case 'sources':
+      return 'sources';
     case 'audit':
       return route.group === undefined ? 'audit' : `audit:${route.group}`;
     default:
@@ -147,6 +151,8 @@ export function parentOf(
       return { route: OVERVIEW.route, focusKey: `todo-row:${route.key}` };
     case 'profile':
       return { route: OVERVIEW.route, focusKey: `profile-row:${route.id}` };
+    case 'sources':
+      return { route: OVERVIEW.route, focusKey: 'all-sources' };
     case 'audit':
       return { route: OVERVIEW.route, focusKey: 'more:audit' };
     case 'notices':

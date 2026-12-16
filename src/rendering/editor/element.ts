@@ -74,6 +74,7 @@ import * as HiddenDetails from './hidden-details';
 import { History, type MigrationState, type Snapshot } from './history';
 import * as EditorLocalize from './localize';
 import * as Misplaced from './misplaced';
+import * as MoveCopy from './move-copy';
 import * as Navigation from './navigation';
 import { foldsWhileTyped, optionPath } from './normalize';
 import {
@@ -154,6 +155,7 @@ import * as HistoryView from './views/history';
 import { icon } from './views/icon';
 import { escapeAction, historyKey, inTextField } from './views/keys';
 import * as MenuView from './views/menu';
+import * as MoveCopyView from './views/move-copy';
 import * as Overview from './views/overview';
 import * as PageView from './views/page';
 import * as PickView from './views/pick';
@@ -2369,6 +2371,7 @@ export class CalendarCardProEditor extends LitElement {
       const profile = this._profileList().find((each) => each.id === route.id);
       return profile === undefined ? undefined : this._profileName(profile);
     }
+    if (route.kind === 'sources') return this._string(this._ctx, 'profiles.all_sources');
     if (route.kind === 'layout') return this._layoutTitle(route.layout, this._ctx);
     if (route.kind !== 'page') return undefined;
     const page = PAGES.find((each) => each.id === route.page);
@@ -6095,6 +6098,7 @@ export class CalendarCardProEditor extends LitElement {
     if (route.kind === 'profile') {
       return this._profileList().some((each) => each.id === route.id);
     }
+    if (route.kind === 'sources') return true;
     if (route.kind !== 'page') return false;
     if (route.scope !== undefined) {
       return topicsFor(route.scope).some((candidate) => candidate.id === route.page);
@@ -9393,8 +9397,9 @@ export class CalendarCardProEditor extends LitElement {
             )}
           </div>
         </div>
-        ${this._renderStatus(ctx, kinds)} ${this._renderStartedWith(ctx)}
-        ${this._renderProfilesUpgrade(ctx)} ${body} ${this._renderGrabStatus(ctx, 'profile')}
+        ${this._renderStatus(ctx, kinds)} ${this._renderMoveEmptied(ctx)}
+        ${this._renderStartedWith(ctx)} ${this._renderProfilesUpgrade(ctx)} ${body}
+        ${this._renderGrabStatus(ctx, 'profile')}
         ${
           rows.length === 0
             ? nothing
@@ -10142,32 +10147,820 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Opens Move & Copy (DESIGN §8, A9), which lane Q6 builds: until it lands, a no-op that names
-   * the opener, so the landing and a profile's ⋮ draw the control they will keep.
+   * Opens Move & Copy (DESIGN §8, A9): the editor's own modal dialog, nothing written until its
+   * last step. Opened from a profile's Move To… or Move Them First, it starts with that profile's
+   * calendars and lists picked; from a profile's Move Here, with that profile as where they go;
+   * from All Calendars & Lists' Select, with what was selected.
    *
-   * @param options - The control that opened it, and the profile whose calendars and lists it
-   *   starts with
+   * @param options - The control that opened it, the profile whose calendars and lists it starts
+   *   with, a profile it moves to, and what it starts with picked
    */
-  private _openMoveCopy(options: { readonly opener: string; readonly from?: string }): void {
-    this._moveCopyRequest = options;
-    this.requestUpdate();
+  private _openMoveCopy(options: {
+    readonly opener: string;
+    readonly from?: string;
+    readonly to?: string;
+    readonly picked?: ReadonlyArray<MoveCopy.Source>;
+  }): void {
+    const tree = this._moveTree();
+    const picked =
+      options.picked ?? (options.from === undefined ? [] : MoveCopy.sourcesOf(tree, options.from));
+    this._openStrip = undefined;
+    this._moveCopy = MoveCopy.start(options.opener, picked, options.to);
+    this._focusSoon([`[data-move-dialog] .move-title`]);
   }
 
-  /** What Move & Copy was last opened for, which its flow reads. */
-  protected _moveCopyRequest?: { readonly opener: string; readonly from?: string };
+  /** Move & Copy while it is open. */
+  @state() private _moveCopy?: MoveCopy.Flow;
 
   /**
-   * Opens All Calendars & Lists (DESIGN §8), which lane Q6 builds: until it lands, a no-op.
+   * The profiles emptied by the last Move, offered Remove and Keep beside the line it left, for
+   * this visit.
+   */
+  @state() private _moveEmptied: ReadonlyArray<string> = [];
+
+  /**
+   * The tree Move & Copy reads: the working form and its entries' keys.
+   *
+   * @returns The tree
+   */
+  private _moveTree(): Profiles.Tree {
+    const raw = this._rawConfig;
+    const entities = Array.isArray(raw.entities) ? raw.entities : [];
+    return { config: raw, keys: this._entryKeysFor(entities.length) };
+  }
+
+  /** Closes Move & Copy, writing nothing, focus back on what opened it. */
+  private _closeMoveCopy = (): void => {
+    const opener = this._moveCopy?.opener ?? 'move-copy';
+    this._moveCopy = undefined;
+    this._focusSoon([Focus.byFocusKey(opener), Focus.byFocusKey('move-copy')]);
+  };
+
+  /**
+   * What a calendar entry or a list is called in Move & Copy and All Calendars & Lists.
+   *
+   * @param item - The item
+   * @returns Its name
+   */
+  private _itemName(item: MoveCopy.Item): string {
+    if (item.source.kind === 'entry') return this._calendarName(item.entity);
+    const lists = Array.isArray(this._rawConfig.todo_lists) ? this._rawConfig.todo_lists : [];
+    return TodoList.listName(lists[item.index], this.hass ?? undefined);
+  }
+
+  /**
+   * The line under an item's name: its entity id, and for one of several entries of a calendar,
+   * which one and its rule ("calendar.school · Entry 2 of 2 · Only: Leo").
+   *
+   * @param ctx - Schema context
+   * @param item - The item
+   * @returns The line
+   */
+  private _itemDetail(ctx: SchemaCtx, item: MoveCopy.Item): string {
+    if (item.entryOf === undefined) return item.entity;
+    const entries = Array.isArray(this._rawConfig.entities) ? this._rawConfig.entities : [];
+    const rule = CalendarList.rowParts(
+      entries[item.index] as string | Types.EntityConfig,
+      ctx.language,
+    ).join(Summary.SUMMARY_SEPARATOR);
+    return [
+      item.entity,
+      this._string(ctx, 'profiles.flow.entry_of', {
+        at: item.entryOf.at,
+        of: item.entryOf.of,
+      }),
+      rule,
+    ].join(Summary.SUMMARY_SEPARATOR);
+  }
+
+  /**
+   * The words a search matches an item by: its name, its entity id, and its profile's name.
+   *
+   * @param item - The item
+   * @returns The words
+   */
+  private _itemWords = (item: MoveCopy.Item): string[] => {
+    const owner =
+      item.owner === undefined ? undefined : Profiles.profileOf(this._rawConfig, item.owner);
+    return [this._itemName(item), item.entity, owner ? this._profileName(owner) : ''];
+  };
+
+  /**
+   * The card's calendars and lists grouped under their profiles, for the pick step and All
+   * Calendars & Lists, each row as `select` makes it.
+   *
+   * @param items - The items to show, in card order
+   * @param ctx - Schema context
+   * @param select - Each row's checkbox or radio, or undefined where the row opens its page
+   * @returns The groups
+   */
+  private _sourceGroups(
+    items: ReadonlyArray<MoveCopy.Item>,
+    ctx: SchemaCtx,
+    select: (item: MoveCopy.Item) => MoveCopyView.SourceRow['select'],
+  ): MoveCopyView.SourceGroup[] {
+    const groups: MoveCopyView.SourceGroup[] = [];
+    const secret = new Map<string, Set<string>>();
+    for (const item of items) {
+      const owner = item.owner ?? '';
+      let group = groups.find((each) => each.id === owner);
+      if (group === undefined) {
+        const profile = Profiles.profileOf(this._rawConfig, owner);
+        group = {
+          id: owner,
+          name: profile ? this._profileName(profile) : owner,
+          avatar: profile ? this._profileAvatar(profile) : html``,
+          rows: [],
+        };
+        groups.push(group);
+        secret.set(owner, new Set(Profiles.privateCalendars(this._rawConfig, owner)));
+      }
+      const row: MoveCopyView.SourceRow = {
+        key: MoveCopy.sourceKey(item.source),
+        kind: item.kind,
+        name: this._itemName(item),
+        detail: this._itemDetail(ctx, item),
+        private: item.kind === 'calendar' && secret.get(owner)!.has(item.entity),
+        select: select(item),
+        onOpen: () => this._openItem(item),
+      };
+      (group.rows as MoveCopyView.SourceRow[]).push(row);
+    }
+    return groups;
+  }
+
+  /**
+   * Opens a calendar entry's or a list's page from All Calendars & Lists: Back comes here.
+   *
+   * @param item - The item
+   */
+  private _openItem(item: MoveCopy.Item): void {
+    const focus = `source:${MoveCopy.sourceKey(item.source)}`;
+    if (item.source.kind === 'entry') {
+      this._open({ kind: 'entry', key: item.source.key }, focus);
+      return;
+    }
+    const entity = item.source.entity;
+    const row = TodoList.listRows(this._todoListState()).find((each) => each.entity === entity);
+    if (row !== undefined) this._open({ kind: 'todo_list', key: row.key }, focus);
+  }
+
+  /**
+   * Why an item or a profile cannot be chosen, in words.
+   *
+   * @param ctx - Schema context
+   * @param why - The reason
+   * @param name - The profile it is already under, for `already_there`
+   * @returns The words
+   */
+  private _whyWords(ctx: SchemaCtx, why: MoveCopy.Why, name = ''): string {
+    return interpolate(this._flowWords(ctx).why[why], { name });
+  }
+
+  /**
+   * A setting's name in Copy settings' review: its field's name, else its YAML key.
+   *
+   * @param ctx - Schema context
+   * @param kind - A calendar's or a list's setting
+   * @param key - The key
+   * @returns The name
+   */
+  private _settingName(ctx: SchemaCtx, kind: 'calendar' | 'list', key: string): string {
+    const id = `${kind === 'calendar' ? 'entity' : 'todo_list'}.${key}`;
+    return Helpers.hasOwn(EDITOR_STRINGS, id) ? this._string(ctx, id) : key;
+  }
+
+  /**
+   * Move & Copy's words, in the editor's language.
+   *
+   * @param ctx - Schema context
+   * @returns The words
+   */
+  private _flowWords(ctx: SchemaCtx): MoveCopy.FlowWords {
+    return MoveCopy.flowWords((key) => this._string(ctx, key));
+  }
+
+  /**
+   * Move & Copy's dialog, at the step it is on.
+   *
+   * @param ctx - Schema context
+   * @returns The dialog, or nothing while it is closed
+   */
+  private _renderMoveCopy(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const flow = this._moveCopy;
+    if (flow === undefined) return nothing;
+    const tree = this._moveTree();
+    const items = MoveCopy.itemsOf(tree);
+    const hass = this.hass ?? undefined;
+    const update = (next: MoveCopy.Flow) => {
+      this._moveCopy = next;
+    };
+    const taken = (name: string) => Profiles.holderOfName(tree.config, name, hass) !== undefined;
+    const stepNames = MoveCopy.STEPS.map((step) => this._flowWords(ctx).steps[step]);
+    const at = MoveCopy.STEPS.indexOf(flow.step);
+    const nameOf = (source: MoveCopy.Source) => {
+      const item = MoveCopy.itemOf(items, source);
+      return item === undefined ? '' : this._itemName(item);
+    };
+    const profileWords = (id: string) => {
+      const profile = Profiles.profileOf(tree.config, id);
+      return profile ? this._profileName(profile) : flow.fresh.name.trim();
+    };
+    let body: TemplateResult;
+    switch (flow.step) {
+      case 'action':
+        body = MoveCopyView.choiceRows(
+          'move-action',
+          this._string(ctx, 'profiles.flow.action.legend'),
+          MoveCopy.ACTIONS.map((action) => {
+            const why = MoveCopy.actionBlocked(action, tree);
+            return {
+              value: action,
+              label: this._flowWords(ctx).actions[action].label,
+              note: this._flowWords(ctx).actions[action].note,
+              checked: flow.action === action,
+              reason: why === undefined ? undefined : this._whyWords(ctx, why),
+              onPick: () => update(MoveCopy.chooseAction(flow, action, items)),
+            };
+          }),
+        );
+        break;
+      case 'pick': {
+        const shown = MoveCopy.filterItems(items, flow.query, flow.only, this._itemWords);
+        const one = flow.action === 'copy';
+        const groups = this._sourceGroups(shown, ctx, (item) => {
+          const why = MoveCopy.pickBlocked(flow, item, tree);
+          const owner = item.owner === undefined ? '' : profileWords(item.owner);
+          return {
+            type: one ? 'radio' : 'checkbox',
+            checked: MoveCopy.includes(flow.picked, item.source),
+            reason: why === undefined ? undefined : this._whyWords(ctx, why, owner),
+            onToggle: () => update(MoveCopy.togglePick(flow, item.source)),
+          };
+        });
+        body = html`<p class="hint">${this._flowWords(ctx).actions[flow.action ?? 'move'].pick}</p>
+          ${MoveCopyView.finder(this._flowFinder(ctx, flow, update), 'move-only')}
+          ${
+            groups.length === 0
+              ? html`<p class="hint">${this._string(ctx, 'profiles.flow.no_match')}</p>`
+              : MoveCopyView.sourceGroups(groups)
+          }
+          <p class="hint move-count" aria-live="polite">
+            ${
+              flow.picked.length === 0
+                ? this._string(ctx, 'profiles.flow.chosen_none')
+                : this._string(ctx, 'profiles.flow.chosen', { count: flow.picked.length })
+            }
+          </p>`;
+        break;
+      }
+      case 'target':
+        body =
+          flow.action === 'copy'
+            ? this._renderCopyTargets(ctx, flow, items, update)
+            : this._renderMoveTargets(ctx, flow, tree, items, update, taken);
+        break;
+      case 'review':
+        body = this._renderFlowReview(ctx, flow, tree, items, nameOf, profileWords, update);
+        break;
+    }
+    const last = flow.step === 'review';
+    const next = MoveCopy.nextStep(flow.step);
+    const back = MoveCopy.previousStep(flow.step);
+    return MoveCopyView.moveCopyDialog({
+      title: this._string(ctx, 'profiles.move_copy'),
+      stepLine: this._string(ctx, 'profiles.flow.step', {
+        step: at + 1,
+        total: MoveCopy.STEPS.length,
+        name: stepNames[at],
+      }),
+      steps: stepNames,
+      step: at,
+      progressLabel: this._string(ctx, 'profiles.flow.progress', {
+        step: at + 1,
+        total: MoveCopy.STEPS.length,
+      }),
+      closeName: this._string(ctx, 'profiles.flow.close'),
+      body,
+      back:
+        back === undefined
+          ? undefined
+          : {
+              label: this._string(ctx, 'quick_setup.back'),
+              focus: 'move-back',
+              onPress: () => {
+                update({ ...flow, step: back });
+                this._focusSoon([`[data-move-dialog] .move-title`]);
+              },
+            },
+      cancel: {
+        label: this._string(ctx, 'profiles.add.cancel'),
+        focus: 'move-cancel',
+        onPress: this._closeMoveCopy,
+      },
+      next: {
+        label: last
+          ? this._flowWords(ctx).actions[flow.action ?? 'move'].apply
+          : this._string(ctx, 'quick_setup.next'),
+        disabled: !MoveCopy.canContinue(flow, tree, taken),
+        onPress: () => {
+          if (last) {
+            this._applyMoveCopy();
+            return;
+          }
+          if (next === undefined) return;
+          update({ ...flow, step: next, query: '', only: 'all' });
+          this._focusSoon([`[data-move-dialog] .move-title`]);
+        },
+      },
+      onClose: this._closeMoveCopy,
+    });
+  }
+
+  /**
+   * The search box and type chips of the pick step, and of All Calendars & Lists.
+   *
+   * @param ctx - Schema context
+   * @param state - The query and type chosen
+   * @param update - Sets them
+   * @returns The finder
+   */
+  private _flowFinder(
+    ctx: SchemaCtx,
+    state: { readonly query: string; readonly only: MoveCopy.Flow['only'] },
+    update: (next: MoveCopy.Flow & typeof state) => void,
+  ): MoveCopyView.Finder {
+    return {
+      label: this._string(ctx, 'profiles.flow.search'),
+      query: state.query,
+      onQuery: (query) => update({ ...(state as MoveCopy.Flow), query }),
+      only: state.only,
+      chips: (['all', 'calendar', 'list'] as const).map((value) => ({
+        value,
+        label: this._flowWords(ctx).only[value],
+      })),
+      chipsLabel: this._string(ctx, 'profiles.flow.only.legend'),
+      onOnly: (value) =>
+        update({ ...(state as MoveCopy.Flow), only: value as MoveCopy.Flow['only'] }),
+    };
+  }
+
+  /**
+   * Move's and Show Twice's target step: the card's profiles, each with what it holds, and New
+   * Profile with its name and color.
+   */
+  private _renderMoveTargets(
+    ctx: SchemaCtx,
+    flow: MoveCopy.Flow,
+    tree: Profiles.Tree,
+    items: ReadonlyArray<MoveCopy.Item>,
+    update: (next: MoveCopy.Flow) => void,
+    taken: (name: string) => boolean,
+  ): TemplateResult {
+    const rows: MoveCopyView.ChoiceRow[] = Profiles.profilesOf(tree.config).map((profile) => {
+      const why = MoveCopy.targetBlocked(flow, profile.id, items);
+      const children = Profiles.childrenOf(tree.config, profile.id);
+      return {
+        value: profile.id,
+        label: this._profileName(profile),
+        note:
+          children.entries.length + children.lists.length === 0
+            ? this._string(ctx, 'profiles.summary.empty')
+            : this._childCount(ctx, children.entries.length, children.lists.length),
+        avatar: this._profileAvatar(profile),
+        checked: flow.target === profile.id,
+        reason:
+          why === undefined ? undefined : this._whyWords(ctx, why, this._profileName(profile)),
+        onPick: () => update({ ...flow, target: profile.id, acknowledged: false }),
+      };
+    });
+    rows.push({
+      value: MoveCopy.NEW_TARGET,
+      label: this._string(ctx, 'profiles.flow.new'),
+      note: this._string(ctx, 'profiles.flow.new.note'),
+      checked: flow.target === MoveCopy.NEW_TARGET,
+      onPick: () => {
+        update({ ...flow, target: MoveCopy.NEW_TARGET, acknowledged: false });
+        this._focusSoon([Focus.byFocusKey('move-new-name')]);
+      },
+    });
+    const name = flow.fresh.name.trim();
+    const holder =
+      name === '' ? undefined : Profiles.holderOfName(tree.config, name, this.hass ?? undefined);
+    const fresh = html`<div class="move-new">
+      <label class="move-new-name">
+        <span class="label">${this._string(ctx, 'profiles.add.name')}</span>
+        <input
+          type="text"
+          data-focus="move-new-name"
+          .value=${flow.fresh.name}
+          @input=${(event: Event) =>
+            update({
+              ...flow,
+              fresh: { ...flow.fresh, name: (event.target as HTMLInputElement).value },
+            })}
+        />
+      </label>
+      ${
+        holder !== undefined && taken(name)
+          ? html`<p class="people-note">
+              ${this._string(ctx, 'profiles.add.taken', { name: this._profileName(holder) })}
+            </p>`
+          : nothing
+      }
+      ${this._renderSwatches(ctx, 'move-new-color', flow.fresh.color, undefined, (color) =>
+        update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
+      )}
+    </div>`;
+    return MoveCopyView.choiceRows(
+      'move-target',
+      this._flowWords(ctx).actions[flow.action ?? 'move'].target,
+      rows,
+      { value: MoveCopy.NEW_TARGET, content: fresh },
+    );
+  }
+
+  /** Copy settings' target step: every other calendar, or every other list, to copy onto. */
+  private _renderCopyTargets(
+    ctx: SchemaCtx,
+    flow: MoveCopy.Flow,
+    items: ReadonlyArray<MoveCopy.Item>,
+    update: (next: MoveCopy.Flow) => void,
+  ): TemplateResult {
+    const from = flow.picked[0] === undefined ? undefined : MoveCopy.itemOf(items, flow.picked[0]);
+    const candidates = items.filter(
+      (item) =>
+        from !== undefined &&
+        item.kind === from.kind &&
+        !MoveCopy.sameSource(item.source, from.source),
+    );
+    const groups = this._sourceGroups(candidates, ctx, (item) => {
+      const why = MoveCopy.copyBlocked(flow, item, items);
+      return {
+        type: 'checkbox',
+        checked: MoveCopy.includes(flow.copyTo, item.source),
+        reason: why === undefined ? undefined : this._whyWords(ctx, why),
+        onToggle: () => update(MoveCopy.toggleCopyTo(flow, item.source)),
+      };
+    });
+    return html`<p class="hint">
+        ${this._string(ctx, 'profiles.flow.copy_to', { name: from ? this._itemName(from) : '' })}
+      </p>
+      ${MoveCopyView.sourceGroups(groups)}`;
+  }
+
+  /** The review step: what changes, in the order of consequence, then what it asks. */
+  private _renderFlowReview(
+    ctx: SchemaCtx,
+    flow: MoveCopy.Flow,
+    tree: Profiles.Tree,
+    items: ReadonlyArray<MoveCopy.Item>,
+    nameOf: (source: MoveCopy.Source) => string,
+    profileWords: (id: string) => string,
+    update: (next: MoveCopy.Flow) => void,
+  ): TemplateResult {
+    const review = MoveCopy.reviewOf(flow, tree);
+    const list = (names: ReadonlyArray<string>) =>
+      EditorLocalize.formatList(ctx.language, names, 'conjunction');
+    const sections: MoveCopyView.ReviewSection[] = [];
+    const checks: Parameters<typeof MoveCopyView.review>[1][number][] = [];
+    if (review.action === 'copy') {
+      const from =
+        flow.picked[0] === undefined ? undefined : MoveCopy.itemOf(items, flow.picked[0]);
+      for (const copy of review.copies) {
+        const target = MoveCopy.itemOf(items, copy.target);
+        if (target === undefined) continue;
+        sections.push({
+          key: MoveCopy.sourceKey(copy.target),
+          title: this._itemName(target),
+          lines:
+            copy.changes.length === 0
+              ? [this._string(ctx, 'profiles.flow.review.copy_same')]
+              : copy.changes.map((change) =>
+                  this._string(ctx, 'profiles.flow.review.copy_change', {
+                    setting: this._settingName(ctx, target.kind, change.key),
+                    before:
+                      change.before === undefined
+                        ? this._string(ctx, 'profiles.flow.review.unset')
+                        : Audit.plainValue(change.before),
+                    after:
+                      change.after === undefined
+                        ? this._string(ctx, 'profiles.flow.review.unset')
+                        : Audit.plainValue(change.after),
+                  }),
+                ),
+        });
+      }
+      sections.push({
+        key: 'stays',
+        title: this._string(ctx, 'profiles.flow.review.stays'),
+        lines: [
+          this._string(ctx, 'profiles.flow.review.copy_stays', {
+            name: from ? this._itemName(from) : '',
+          }),
+        ],
+      });
+      return MoveCopyView.review(sections, checks);
+    }
+    const to = profileWords(flow.target === MoveCopy.NEW_TARGET ? '' : (flow.target ?? ''));
+    const moving = flow.picked.map(nameOf).filter((name) => name !== '');
+    // Who sees it first: what widens asks to be acknowledged.
+    const who = review.from
+      .filter((from) => from.changes.includes('visibility'))
+      .map((from) =>
+        this._string(ctx, 'profiles.flow.review.who_change', {
+          items: list(from.moved.map(nameOf)),
+          from: profileWords(from.id),
+          to,
+        }),
+      );
+    sections.push({
+      key: 'who',
+      title: this._string(ctx, 'profiles.flow.review.who'),
+      lines: who.length === 0 ? [this._string(ctx, 'profiles.flow.review.who_same')] : who,
+    });
+    if (review.widens) {
+      checks.push({
+        key: 'acknowledge',
+        label: this._string(ctx, 'profiles.flow.review.acknowledge'),
+        checked: flow.acknowledged,
+        onToggle: () => update({ ...flow, acknowledged: !flow.acknowledged }),
+      });
+    }
+    if (review.lists.length > 0) {
+      sections.push({
+        key: 'todos',
+        title: this._string(ctx, 'profiles.flow.review.todos'),
+        lines: [
+          this._string(ctx, 'profiles.flow.review.todos_owner', {
+            lists: list(review.lists.map((entity) => nameOf({ kind: 'list', entity }))),
+            to,
+          }),
+        ],
+      });
+    }
+    const looks = review.from.flatMap((from) => {
+      const changed = from.changes.filter((look) => look !== 'visibility');
+      if (changed.length === 0) return [];
+      return [
+        this._string(ctx, 'profiles.flow.review.look_change', {
+          items: list(from.moved.map(nameOf)),
+          to,
+          looks: list(changed.map((look) => this._flowWords(ctx).looks[look])),
+        }),
+      ];
+    });
+    sections.push({
+      key: 'look',
+      title: this._string(ctx, 'profiles.flow.review.look'),
+      lines: looks.length === 0 ? [this._string(ctx, 'profiles.flow.review.look_same')] : looks,
+    });
+    sections.push({
+      key: 'stays',
+      title: this._string(ctx, 'profiles.flow.review.stays'),
+      lines: [
+        review.action === 'twice'
+          ? this._string(ctx, 'profiles.flow.review.twice_stays', { items: list(moving) })
+          : this._string(ctx, 'profiles.flow.review.move_stays', { items: list(moving) }),
+      ],
+    });
+    for (const offer of review.labelOffers) {
+      checks.push({
+        key: `label:${MoveCopy.sourceKey(offer.source)}`,
+        label: this._string(ctx, 'profiles.flow.review.keep_label', {
+          label: offer.label,
+          name: nameOf(offer.source),
+        }),
+        checked: flow.keepLabel,
+        onToggle: () => update({ ...flow, keepLabel: !flow.keepLabel }),
+      });
+    }
+    if (review.firstChanges.length > 0) {
+      sections.push({
+        key: 'first',
+        title: this._string(ctx, 'profiles.flow.review.first'),
+        lines: review.firstChanges.map((change) =>
+          this._string(ctx, 'profiles.flow.review.first_change', {
+            name: this._calendarName(change.entity),
+            to: profileWords(change.after),
+          }),
+        ),
+      });
+    }
+    const empties = review.from.filter((from) => from.empties);
+    if (empties.length > 0) {
+      sections.push({
+        key: 'empties',
+        title: this._string(ctx, 'profiles.flow.review.empties'),
+        lines: empties.map((from) =>
+          this._string(ctx, 'profiles.flow.review.empty', { name: profileWords(from.id) }),
+        ),
+      });
+    }
+    return MoveCopyView.review(sections, checks);
+  }
+
+  /**
+   * Applies Move & Copy as one undo step, keys moved with their entries, and closes it to the
+   * landing, where the line it left says what it did, with Undo; a profile it emptied is offered
+   * Remove and Keep beside it.
+   */
+  private _applyMoveCopy(): void {
+    const flow = this._moveCopy;
+    if (flow === undefined) return;
+    const ctx = this._ctx;
+    const tree = this._moveTree();
+    const hass = this.hass ?? undefined;
+    const taken = (name: string) => Profiles.holderOfName(tree.config, name, hass) !== undefined;
+    if (!MoveCopy.canContinue(flow, tree, taken)) return;
+    const items = MoveCopy.itemsOf(tree);
+    const names = flow.picked
+      .map((source) => MoveCopy.itemOf(items, source))
+      .filter((item): item is MoveCopy.Item => item !== undefined)
+      .map((item) => this._itemName(item));
+    const list = EditorLocalize.formatList(ctx.language, names, 'conjunction');
+    const target =
+      flow.target === MoveCopy.NEW_TARGET
+        ? flow.fresh.name.trim()
+        : (() => {
+            const profile = Profiles.profileOf(tree.config, flow.target ?? '');
+            return profile ? this._profileName(profile) : '';
+          })();
+    const copyNames = EditorLocalize.formatList(
+      ctx.language,
+      flow.copyTo
+        .map((source) => MoveCopy.itemOf(items, source))
+        .filter((item): item is MoveCopy.Item => item !== undefined)
+        .map((item) => this._itemName(item)),
+      'conjunction',
+    );
+    const words =
+      flow.action === 'copy'
+        ? interpolate(this._flowWords(ctx).actions.copy.done, { name: list, targets: copyNames })
+        : interpolate(this._flowWords(ctx).actions[flow.action ?? 'move'].done, {
+            items: list,
+            name: target,
+          });
+    let result: MoveCopy.Applied | undefined;
+    const done = this._commit(words, undefined, () =>
+      this._writeTree((current) => {
+        result = MoveCopy.apply(flow, current, this._mintEntryKey);
+        return result.tree;
+      }),
+    );
+    if (!done || result === undefined) return;
+    this._moveCopy = undefined;
+    this._moveEmptied = result.emptied;
+    this._status = { kind: 'story', text: words, at: 0 };
+    this._say(words);
+    if (this._nav.route.kind !== 'overview') {
+      this._nav = Navigation.OVERVIEW;
+    }
+    this._focusSoon([Focus.byFocusKey('move-copy'), Focus.byFocusKey(flow.opener)]);
+  }
+
+  /**
+   * The line beside a profile the last Move emptied: Remove it, or Keep it as it is.
+   *
+   * @param ctx - Schema context
+   * @returns The lines, or nothing
+   */
+  private _renderMoveEmptied(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const left = this._moveEmptied.filter((id) => {
+      const children = Profiles.childrenOf(this._rawConfig, id);
+      return (
+        Profiles.profileOf(this._rawConfig, id) !== undefined &&
+        children.entries.length + children.lists.length === 0
+      );
+    });
+    if (left.length === 0) return nothing;
+    return html`${left.map((id) => {
+      const profile = Profiles.profileOf(this._rawConfig, id)!;
+      const name = this._profileName(profile);
+      return html`<p class="people-note move-emptied" data-move-emptied=${id}>
+        <span>${this._string(ctx, 'profiles.flow.emptied', { name })}</span>
+        ${CalendarView.textButton(
+          {
+            label: this._string(ctx, 'profiles.flow.emptied.remove', { name }),
+            focus: `move-emptied-remove:${id}`,
+            onPress: () => {
+              this._moveEmptied = this._moveEmptied.filter((each) => each !== id);
+              this._removeProfile(id);
+            },
+          },
+          ' link-button',
+        )}
+        ${CalendarView.textButton(
+          {
+            label: this._string(ctx, 'profiles.flow.emptied.keep'),
+            focus: `move-emptied-keep:${id}`,
+            onPress: () => {
+              this._moveEmptied = this._moveEmptied.filter((each) => each !== id);
+              this._focusSoon([Focus.byFocusKey(`profile-row:${id}`)]);
+            },
+          },
+          ' link-button',
+        )}
+      </p>`;
+    })}`;
+  }
+
+  /**
+   * Opens All Calendars & Lists (DESIGN §8): a page listing every calendar entry and list on the
+   * card under its profile, each opening its page, with Select leading into Move & Copy.
    *
    * @param opener - The control that opened it
    */
   private _openAllSources(opener: string): void {
-    this._allSourcesRequest = opener;
-    this.requestUpdate();
+    this._sources = { query: '', only: 'all', selecting: false, selected: [] };
+    this._open({ kind: 'sources' }, opener);
   }
 
-  /** The control All Calendars & Lists was last opened from, which its page reads. */
-  protected _allSourcesRequest?: string;
+  /** All Calendars & Lists' search, type chips and Select mode, kept while the page is shown. */
+  @state() private _sources: {
+    readonly query: string;
+    readonly only: MoveCopy.Flow['only'];
+    readonly selecting: boolean;
+    readonly selected: ReadonlyArray<MoveCopy.Source>;
+  } = { query: '', only: 'all', selecting: false, selected: [] };
+
+  /**
+   * All Calendars & Lists: search and type chips, then every calendar entry and list in card
+   * order under its profile, a calendar shown twice once per entry with its rule. A row opens
+   * its page, and Back returns here; Select gives each row a checkbox and leads into Move & Copy
+   * with what is selected.
+   *
+   * @param ctx - Schema context
+   * @returns The page
+   */
+  private _renderAllSources(ctx: SchemaCtx): TemplateResult {
+    const t = this._t(ctx);
+    const state = this._sources;
+    const tree = this._moveTree();
+    const items = MoveCopy.itemsOf(tree);
+    const shown = MoveCopy.filterItems(items, state.query, state.only, this._itemWords);
+    const groups = this._sourceGroups(shown, ctx, (item) =>
+      state.selecting
+        ? {
+            type: 'checkbox',
+            checked: MoveCopy.includes(state.selected, item.source),
+            onToggle: () =>
+              (this._sources = {
+                ...state,
+                selected: MoveCopy.includes(state.selected, item.source)
+                  ? state.selected.filter((each) => !MoveCopy.sameSource(each, item.source))
+                  : [...state.selected, item.source],
+              }),
+          }
+        : undefined,
+    );
+    return html`<div class="page sources-page" data-sources-page>
+      ${PageView.pageHead(this._string(ctx, 'profiles.all_sources'), t, this._back, undefined, '')}
+      <p class="page-line">${this._string(ctx, 'profiles.sources.intro')}</p>
+      <div class="sources-actions">
+        ${CalendarView.textButton(
+          {
+            label: state.selecting
+              ? this._flowWords(ctx).select.done
+              : this._flowWords(ctx).select.select,
+            focus: 'sources-select',
+            onPress: () =>
+              (this._sources = { ...state, selecting: !state.selecting, selected: [] }),
+          },
+          ' link-button',
+        )}
+        ${
+          state.selecting
+            ? CalendarView.textButton(
+                {
+                  label: this._string(ctx, 'profiles.sources.move_copy', {
+                    count: state.selected.length,
+                  }),
+                  focus: 'sources-move-copy',
+                  iconPath: mdiSwapHorizontal,
+                  disabled: state.selected.length === 0,
+                  onPress: () =>
+                    this._openMoveCopy({ opener: 'sources-move-copy', picked: state.selected }),
+                },
+                ' link-button',
+              )
+            : nothing
+        }
+      </div>
+      ${MoveCopyView.finder(
+        this._flowFinder(ctx, state as unknown as MoveCopy.Flow, (next) => {
+          this._sources = { ...state, query: next.query, only: next.only };
+        }),
+        'sources-only',
+      )}
+      ${
+        groups.length === 0
+          ? html`<p class="hint">${this._string(ctx, 'profiles.flow.no_match')}</p>`
+          : MoveCopyView.sourceGroups(groups)
+      }
+      ${PageView.footBack(t, this._back, docsUrl('profile'))}
+    </div>`;
+  }
 
   /**
    * A profile's page (DESIGN §8, RD6 P1): the profile first (Name, Home Assistant Person, Avatar,
@@ -13867,15 +14660,18 @@ export class CalendarCardProEditor extends LitElement {
                     ? this._renderTodoListPage(route.key, ctx)
                     : route.kind === 'profile'
                       ? this._renderProfilePage(route.id, ctx)
-                      : route.kind === 'layout'
-                        ? this._renderLayoutPage(route.layout, ctx)
-                        : route.kind === 'audit'
-                          ? this._renderAudit(ctx)
-                          : route.kind === 'notices'
-                            ? this._renderNotices(ctx)
-                            : this._renderPage(page!, ctx),
+                      : route.kind === 'sources'
+                        ? this._renderAllSources(ctx)
+                        : route.kind === 'layout'
+                          ? this._renderLayoutPage(route.layout, ctx)
+                          : route.kind === 'audit'
+                            ? this._renderAudit(ctx)
+                            : route.kind === 'notices'
+                              ? this._renderNotices(ctx)
+                              : this._renderPage(page!, ctx),
               ),
         )}
+        ${this._renderMoveCopy(ctx)}
         <div class="live-region" role="status" aria-live="polite">${this._spoken}</div>
       </div>
     `;
