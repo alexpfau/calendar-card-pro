@@ -613,11 +613,12 @@ many of its settings it sets. Every kind of label shows, text, emoji, icon and p
 the card draws it, and once any calendar has one, every row keeps room for it so the names line
 up. From eight calendars on, **Filter Calendars** above the list narrows it by name.
 
-**+ Add Calendar** offers Home Assistant's calendar picker, with focus in it, ready to type a
-calendar's name. Choosing a calendar does nothing yet;
-**Add** puts it on the card and opens its page. The picker leaves out the calendars already on
-the card; where a Home Assistant release still offers one, the editor says **Anna is already on
-the card.** and offers **Open Anna** instead.
+**+ Add** opens one panel for anything the card shows: a calendar, a to-do list, a person or a
+shared space. **Shared Space** is chosen, and focus is in **Find a calendar or list**, ready to
+type a name. Choosing a calendar does nothing yet; **Add Holidays** puts it on the card on its own
+and opens its page, as it always did. A calendar already on the card makes the editor say **Anna
+is already on the card.** and offer **Open Anna** instead. Choose **Person**, or give a shared
+space a name, to put several calendars and lists, or none, under one person or shared space.
 
 A calendar listed more than once in `entities:` is one calendar with several **entries**, each
 with its own settings. Its calendar row heads the group, counting its entries, with a row for each
@@ -761,15 +762,14 @@ forward:
 
 ## ☑️ To-do Lists
 
-**Add To-do List**, beside **+ Add Calendar**, puts one of Home Assistant's to-do lists on the
-card, writing `todo_lists` as Add Calendar writes `entities`. [To-dos](/features/todos) says what
-the lists then do on the card.
+**+ Add**'s **Find a calendar or list** finds Home Assistant's to-do lists too, and puts one on the
+card, writing `todo_lists` as it writes `entities` for a calendar. [To-dos](/features/todos) says
+what the lists then do on the card.
 
-It works as Add Calendar does: choosing a list does nothing yet, and **Add** puts it on the card and
-opens its page. Once the card has a list, a **To-do Lists** block sits under Calendars, with a row
-per list: its color, its label where any list has one, its name and whether its dated to-dos show
-on calendar days. **Add To-do List**
-then moves to the block's foot. On a card of lists alone the block comes first, and the Layouts
+Choosing a list does nothing yet, and **Add** puts it on the card and opens its page. Once the
+card has a list, a **To-do Lists** block sits under Calendars, with a row per list: its color, its
+label where any list has one, its name and whether its dated to-dos show on calendar days. On a
+card of lists alone the block comes first, and the Layouts
 block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
 search finds it too, since such a card keeps its size without a layout.
 
@@ -963,7 +963,7 @@ under the field, so the field keeps room to type in.
 
 A to-do list's own settings are found too, each under To-do Lists and the list's name. One that
 waits on a calendar, as Show on Calendar Days does on a card with lists alone, opens the Calendars
-block, where Add Calendar is.
+block, where **Add** is.
 
 Results that match alike list a page's main settings first, so `past` leads with **Show Past
 Events**. Choosing a result opens its page at the setting, under the layout it belongs to,

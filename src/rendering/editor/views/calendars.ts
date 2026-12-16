@@ -371,41 +371,6 @@ export function textButton(button: TextButton, classes = ''): TemplateResult {
   </button>`;
 }
 
-/**
- * Add Calendar and Add To-do List side by side, on a card without lists (spec §18.1). Add Calendar
- * is drawn exactly as {@link textButton} draws it, its whitespace included, so a card without lists
- * draws the same Add Calendar it always did and Add To-do List after it, nothing else changed: the
- * one difference `tests/todo-zero-impact.test.ts` allows.
- *
- * @param button - Add Calendar
- * @param second - Add To-do List
- * @param classes - Further classes, the same on both
- * @returns The two buttons
- */
-export function textButtons(button: TextButton, second: TextButton, classes = ''): TemplateResult {
-  // Add Calendar's whitespace is textButton's to the character, and Prettier would reflow it.
-  // prettier-ignore
-  return html`<button
-    type="button"
-    class="text-button${button.iconPath ? ' with-icon' : ''}${classes}"
-    data-focus=${button.focus}
-    aria-label=${button.name ?? nothing}
-    ?disabled=${button.disabled === true}
-    @click=${button.onPress}
-  >
-    ${button.iconPath ? icon(button.iconPath) : nothing}${button.label}
-  </button><button
-    type="button"
-    class="text-button${second.iconPath ? ' with-icon' : ''}${classes}"
-    data-focus=${second.focus}
-    aria-label=${second.name ?? nothing}
-    ?disabled=${second.disabled === true}
-    @click=${second.onPress}
-  >
-    ${second.iconPath ? icon(second.iconPath) : nothing}${second.label}
-  </button>`;
-}
-
 /** One to-do list, as its row on the overview draws it. */
 export interface TodoListRowModel {
   /** Its first entry's key, which its page holds. */

@@ -98,6 +98,13 @@ export function editorEntityIds(
     // The calendar a list links, which its page names where the card does not show it.
     add(entry.link_calendar);
   }
+  // The persons the people on the card link, whose names and pictures their rows and pages show.
+  const identities = (config as { identities?: unknown }).identities;
+  for (const identity of Array.isArray(identities) ? identities : []) {
+    if (!isConfigBlock(identity)) continue;
+    if (isPersonEntityId(identity.person)) add(identity.person);
+    for (const part of labelParts(identity.label)) if (isPersonEntityId(part)) add(part);
+  }
   return ids;
 }
 
@@ -109,6 +116,8 @@ export function editorEntityIds(
  * @param next - The new `hass`
  * @param entityIds - The entities whose states the editor draws (`editorEntityIds`)
  * @param lists - Whether the card has a to-do list
+ * @param registry - Whether Add is open, which reads the entity registry to suggest Google's
+ *   Birthdays calendars
  * @returns True when the key moved and the editor must render
  */
 export function editorHassKey(
@@ -116,10 +125,12 @@ export function editorHassKey(
   next: Types.Hass | undefined,
   entityIds: Iterable<string>,
   lists = false,
+  registry = false,
 ): boolean {
   if (!previous || !next) return previous !== next;
   if (EDITOR_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
   if (lists && TODO_HASS_MEMBERS.some((member) => previous[member] !== next[member])) return true;
+  if (registry && !lists && previous.entities !== next.entities) return true;
   if (previous.states === next.states) return false;
   for (const id of entityIds) {
     if (previous.states?.[id] !== next.states?.[id]) return true;
