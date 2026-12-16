@@ -353,10 +353,16 @@ export function fitRoomFromStrip(stripRoomPx: number): number {
 }
 
 /**
- * The narrowest strip worth scrolling: three complete chips, the two gaps between them and a fade
- * on both sides, whether or not both show. Read from the chips as drawn, so a card with short
- * names scrolls where one with long names folds. Fewer than three chips never scroll: all of
- * them would have to show, which is chips that fit.
+ * The narrowest strip worth scrolling: three complete chips and the two gaps between them. Read
+ * from the chips as drawn, so a card with short names scrolls where one with long names folds.
+ * Fewer than three chips never scroll: all of them would have to show, which is chips that fit.
+ *
+ * The fades are not counted. They mask the strip's ends rather than take room from it, and only
+ * on a side with more: at rest the strip starts at its start, so the one fade drawn falls on
+ * whatever follows the third chip, or at the narrowest on the third chip's own end, and a chip
+ * given keyboard focus is scrolled clear of them (the strip's `scroll-padding-inline`). Counting
+ * both fades folded cards with people at tablet widths, where Only's control takes its room
+ * before the chips: three whole chips fitted there, as the docs promise, and none were drawn.
  *
  * @param measure - What the chips measured
  * @returns The width, or null when there are fewer than three chips or no layout to read
@@ -364,20 +370,16 @@ export function fitRoomFromStrip(stripRoomPx: number): number {
 export function stripMinimum(measure: ChipStripMeasure): number | null {
   const three = measure.firstChipsPx.slice(0, 3);
   if (three.length < 3 || three.some((width) => !(width > 0))) return null;
-  return (
-    three.reduce((sum, width) => sum + width, 0) +
-    2 * measure.chipGapPx +
-    2 * Constants.UI.LEGEND_STRIP_FADE
-  );
+  return three.reduce((sum, width) => sum + width, 0) + 2 * measure.chipGapPx;
 }
 
 /**
  * Whether the legend's chips fit the heading row, scroll in it, or fold into the filter's button.
  *
  * Chips that fit are drawn as they always were. Chips that do not scroll while the strip still
- * shows three complete chips clear of its fades (`stripMinimum`), and fold below that, as they did
- * before there was a strip, so a phone folds where a tablet scrolls. The rule reads nothing the
- * form drawn changes, so a strip never flips back and forth with the layout it causes.
+ * shows three complete chips (`stripMinimum`), and fold below that, as they did before there was
+ * a strip, so a phone folds where a tablet scrolls. The rule reads nothing the form drawn changes,
+ * so a strip never flips back and forth with the layout it causes.
  *
  * @param measure - What the chips measured
  * @returns What to draw, and when folded, how short the row is

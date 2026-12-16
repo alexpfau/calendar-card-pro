@@ -173,9 +173,10 @@ The filter (`legend`) changes what is drawn, never what is loaded.
   list, and reset and every reader pass the start in (`_startHiddenCalendars`).
 - **Chips fit, scroll or fold by measurement.** `_syncLegendFit` reads the chips after a render
   and asks `ToolbarFold.chipStripPlan`: chips that fit are drawn as always; chips that overflow
-  while the first three, their gaps and two 16px fades fit the strip scroll in it (`_legendStrip`,
-  `chip-strip.ts`); below that they fold into the `menu` button, never inside a resize, since a
-  fold can change the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
+  while the first three and their gaps fit the strip scroll in it (`_legendStrip`,
+  `chip-strip.ts`), its fades charged nothing since they mask its ends rather than take room from
+  it; below that they fold into the `menu` button, never inside a resize, since a fold can change
+  the card's height. Unfolding needs `UI.LEGEND_UNFOLD_MARGIN` of room past
   whichever form comes back first, so the two cannot alternate. The plan reasons from the room
   chips that fit have (`fitRoomFromStrip` converts a strip's), so drawing the strip, with its
   wider gaps, never changes the answer. The fold and the strip are judged by `Legend.legendItems`,

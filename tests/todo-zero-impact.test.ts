@@ -388,7 +388,7 @@ function chipsTooWide(width: number): () => void {
 
 /**
  * A heading row whose five legend chips, 80px each and 5px apart, need 420px of the 344px it leaves
- * chips that fit, while the strip's 324px holds three of them and two 16px fades: the one card
+ * chips that fit, while the strip's 324px holds three of them and their gaps, 250px: the one card
  * whose chips scroll rather than fold since v7.2. Laid out as `chipsTooWide`, with each chip
  * measured and the stylesheet's gaps, as the browser would.
  *

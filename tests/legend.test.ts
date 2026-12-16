@@ -16,7 +16,17 @@
  */
 
 import { mdiCalendarFilter } from '@mdi/js';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { buildConfig } from './fixtures';
 import { expectTapControl } from './tap-control';
@@ -34,6 +44,13 @@ import {
   writeViewChoice,
 } from '../src/utils/view-choice';
 import '../src/calendar-card-pro';
+
+// A card with to-do lists loads todos.js, which never arrives here: its lists are named from the
+// configuration, as a card's are before it arrives.
+vi.mock('../src/utils/todos-loader', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/utils/todos-loader')>()),
+  loadTodos: () => new Promise(() => {}),
+}));
 
 vi.mock('../src/utils/logger', () => ({
   warn: vi.fn(),
@@ -350,7 +367,8 @@ const MENU_FORM = {
  * With the defaults and no arrows, the chips get the card's width less 20px. `chip` is each chip's
  * own width, which a strip reads the first three of, and `chipGap` the gap between two chips;
  * a chip measures nothing until `chip` is set, as happy-dom's do. Chips drawn as a strip take the
- * stylesheet's wider gaps and their end gutter on top of the row's and the box's own.
+ * stylesheet's wider gaps and their end gutter on top of the row's and the box's own. `only` is
+ * Only's control before the chips, on a card with people.
  */
 const layout = {
   card: 0,
@@ -366,6 +384,7 @@ const layout = {
   monthMargin: 0,
   lanePadding: 0,
   laneMargin: 0,
+  only: 0,
 };
 
 const LAYOUT_DEFAULTS = { ...layout };
@@ -416,6 +435,7 @@ function stubLayout(): void {
       return box(start, start + layout.chips);
     }
     if (classes.contains('legend-chip') && layout.chip > 0) return box(0, layout.chip);
+    if (classes.contains('legend-only-control') && layout.only > 0) return box(0, layout.only);
     return realRect.call(this);
   });
   const realStyle = window.getComputedStyle.bind(window);
@@ -434,6 +454,11 @@ function stubLayout(): void {
     }
     if (classes?.contains('legend-chips')) {
       return { ...style, columnGap: px(layout.chipGap) } as CSSStyleDeclaration;
+    }
+    if (classes?.contains('legend-only-control')) {
+      // Only's control holds the gap after it to the row's narrower one beside a strip.
+      const strip = (element as HTMLElement).parentElement?.classList.contains('chips-scroll');
+      return { ...style, marginInlineEnd: px(strip ? -8 : 0) } as CSSStyleDeclaration;
     }
     if (classes?.contains('toolbar-month')) {
       return {
@@ -1359,7 +1384,7 @@ describe('chips that do not all fit, while three of them do', () => {
 
   /**
    * Five chips 80px wide, 5px apart, 420px in all, at 380px: chips that fit have 344px, and the
-   * strip 324px, more than the 282px three of them and two fades need.
+   * strip 324px, more than the 250px three of them need.
    */
   async function mountStrip(): Promise<CardUnderTest> {
     stubLayout();
@@ -1418,17 +1443,17 @@ describe('chips that do not all fit, while three of them do', () => {
   it('fold below three, and scroll again a margin past the width that holds three', async () => {
     const card = await mountStrip();
 
-    // At 330px the strip has 274px of the 282px: 8px short, so it scrolls again from 340px.
-    await measure(card, 330);
+    // At 300px the strip has 244px of the 250px: 6px short, so it scrolls again from 308px.
+    await measure(card, 300);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
     expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
 
-    await measure(card, 339);
+    await measure(card, 307);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
 
-    await measure(card, 340);
+    await measure(card, 308);
     await nextFrame(card);
     expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });
@@ -1485,6 +1510,106 @@ describe('chips that do not all fit, while three of them do', () => {
     await settle(card);
     observer.disconnect();
     expect(renders).toContain('toolbar-legend');
+    expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+  });
+});
+
+describe('the chips of a card with people, at tablet width', () => {
+  const LEO = 'calendar.leo';
+  const MIA = 'calendar.mia';
+  const PEOPLE: Types.Identity[] = [
+    { id: 'maya', kind: 'person', name: 'Maya', color: '#e91e63' },
+    { id: 'ben', kind: 'person', name: 'Ben', label: 'mdi:coffee', color: '#3f51b5' },
+    { id: 'leo', kind: 'person', name: 'Leo', color: '#00897b' },
+  ];
+  const TOOLBAR: Types.ToolbarConfig = { ...LEGEND_ONLY, navigation: true };
+
+  // A card with lists waits for todos.js before it first draws (`FIRST_PAINT_HOLD`), which never
+  // arrives here.
+  const HOLD = Constants.TIMING.FIRST_PAINT_HOLD;
+  beforeAll(() => {
+    Constants.TIMING.FIRST_PAINT_HOLD = 0;
+  });
+  afterAll(() => {
+    Constants.TIMING.FIRST_PAINT_HOLD = HOLD;
+  });
+
+  /** A café's: three people who hold nothing, the shared calendar, and Café's list. */
+  const CAFE: Partial<Types.Config> = {
+    identities: [
+      ...PEOPLE,
+      { id: 'cafe', kind: 'shared', name: 'Café', label: 'mdi:coffee-maker', color: '#8d6e63' },
+    ],
+    entities: [{ entity: FAMILY, name: 'Shifts & Bookings', accent_color: '#ffb300' }],
+    todo_lists: [{ entity: 'todo.cafe', name: 'Café', belongs_to: 'cafe' }],
+  };
+
+  /** A family's: people holding calendars, a shared space, and calendars of no one's. */
+  const FAMILY_OF_MANY: Partial<Types.Config> = {
+    identities: [
+      { id: 'anna', kind: 'person', name: 'Anna', color: '#e91e63' },
+      { id: 'ben', kind: 'person', name: 'Ben', color: '#3f51b5' },
+      { id: 'household', kind: 'shared', name: 'Household', label: 'mdi:home', color: '#8d6e63' },
+    ],
+    entities: [
+      { entity: ANNA, belongs_to: 'anna' },
+      { entity: BEN, belongs_to: 'ben' },
+      { entity: FAMILY, belongs_to: 'household' },
+      { entity: LEO, label: 'mdi:trash-can' },
+      { entity: MIA, label: 'mdi:beach' },
+    ],
+    todo_lists: [{ entity: 'todo.household', name: 'Household', belongs_to: 'household' }],
+  };
+
+  /**
+   * The heading row a 960px card leaves beside its docked sidebar, as Chromium measured it: 632px,
+   * the month's widest name 210px, the arrows 80px, Only's control 79px, and chips 65px wide that
+   * need 417px in all. Chips that fit have 239px, the strip 219px, and three chips with their
+   * gaps 205px.
+   */
+  async function mountAt(config: Partial<Types.Config>): Promise<CardUnderTest> {
+    stubLayout();
+    Object.assign(layout, {
+      card: 632,
+      probe: 210,
+      navigation: 80,
+      chips: 417,
+      chip: 65,
+      gap: 8,
+      lanePadding: 4,
+      laneMargin: -4,
+      only: 79,
+    });
+    return mount({ title: 'Café & Shop', toolbar: TOOLBAR, ...config });
+  }
+
+  const lane = (card: CardUnderTest) => root(card).querySelector<HTMLElement>('.toolbar-legend');
+
+  for (const [shape, config, count] of [
+    ['a café’s', CAFE, 5],
+    ['a family’s', FAMILY_OF_MANY, 5],
+  ] as const) {
+    it(`scroll in a strip on ${shape} card, Only's control before them`, async () => {
+      const card = await mountAt(config);
+
+      // Charging the strip both fades as well asked for 237px of its 219px, and drew no chips.
+      expect(lane(card)!.className).toBe('toolbar-legend scrolls');
+      expect(chips(card)).toHaveLength(count);
+      expect(headingRow(card).querySelector(':scope > .legend-only-control')).not.toBeNull();
+      expect(legendButton(card)).not.toBeNull();
+    });
+  }
+
+  it('still fold on a phone, and scroll again once the card is wide enough', async () => {
+    const card = await mountAt(CAFE);
+
+    await measure(card, 390);
+    await nextFrame(card);
+    expect(lane(card)).toBeNull();
+    expect(chips(card)).toHaveLength(0);
+
+    await measure(card, 632);
+    await nextFrame(card);
     expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });
 });
