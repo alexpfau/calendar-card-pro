@@ -299,6 +299,9 @@ and [Grid Lines](/features/grid-view#grid-lines).
 decides how the editor reads top-level values when it opens a card, not which defaults the card
 uses. A card without it gets every change on this page, as one with it does.
 
+Starting in v7.1, a card saved with a newer configuration format shows an update notice instead
+of loading its calendars or to-do lists.
+
 ### A File per Editor Language
 
 The editor's translations ship as a file per language, such as `editor-de.js` for German. The
