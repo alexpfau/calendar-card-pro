@@ -2932,6 +2932,26 @@ export default css`
     margin: 0;
   }
 
+  .create-offers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .create-offers .hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .create-dialog {
+    inline-size: min(440px, calc(100vw - 32px));
+  }
+
+  .create-warning {
+    color: var(--warning-color, var(--secondary-text-color));
+  }
+
   .sources-actions {
     display: flex;
     flex-wrap: wrap;

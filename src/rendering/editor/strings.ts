@@ -885,6 +885,32 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.flow.emptied': '{name} holds no calendars or lists now.',
   'profiles.flow.emptied.remove': 'Remove {name}',
   'profiles.flow.emptied.keep': 'Keep',
+  // Creating a Local To-do list or a Local Calendar in Home Assistant, from Add.
+  'profiles.create.offer_list': 'Create a New To-do List in Home Assistant…',
+  'profiles.create.offer_calendar': 'Create a New Calendar in Home Assistant…',
+  'profiles.create.admin_only':
+    'Only a Home Assistant administrator can create lists and calendars.',
+  'profiles.create.title_list': 'New To-do List',
+  'profiles.create.title_calendar': 'New Calendar',
+  'profiles.create.entity': 'Becomes {entity}',
+  'profiles.create.icon': 'Icon',
+  'profiles.create.icon_helper_list': 'Shown for this list in Home Assistant.',
+  'profiles.create.icon_helper_calendar': 'Shown for this calendar in Home Assistant.',
+  'profiles.create.note_list':
+    'Creates a Local To-do list in Home Assistant. You can rename or delete it there.',
+  'profiles.create.note_calendar':
+    'Creates an empty Local Calendar in Home Assistant. You can rename or delete it there.',
+  'profiles.create.confirm': 'Create',
+  'profiles.create.busy': 'Creating…',
+  'profiles.create.created': 'Created {name} in Home Assistant.',
+  'profiles.create.use': 'Use {name}',
+  'profiles.create.exists_list': 'Home Assistant already has a list named {name}.',
+  'profiles.create.exists_calendar': 'Home Assistant already has a calendar named {name}.',
+  'profiles.create.slow':
+    'Created, but Home Assistant hasn’t listed it yet. It will appear in the picker shortly.',
+  'profiles.create.failed_list': 'Home Assistant couldn’t create the list. {message}',
+  'profiles.create.failed_calendar': 'Home Assistant couldn’t create the calendar. {message}',
+  'profiles.create.icon_failed': 'Created {name}, but its icon wasn’t set.',
   // All Calendars & Lists: every calendar entry and list on the card, under its profile.
   'profiles.sources.intro': 'Every calendar and list on this card, under the profile it is in.',
   'profiles.sources.select': 'Select',

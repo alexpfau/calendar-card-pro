@@ -47,6 +47,7 @@ import * as Buttons from './buttons';
 import * as CalendarList from './calendar-list';
 import * as Chips from './chips';
 import * as Colors from './colors';
+import * as CreateInHa from './create-in-ha';
 import * as Deprecated from './deprecated';
 import { docsUrl } from './docs-pages';
 import * as Entities from './entities';
@@ -149,6 +150,7 @@ import * as AuditView from './views/audit';
 import * as CalendarView from './views/calendars';
 import * as ChipsView from './views/chips';
 import * as ColorView from './views/color';
+import * as CreateView from './views/create-in-ha';
 import * as Focus from './views/focus';
 import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
@@ -522,6 +524,9 @@ function actionHelper(field: IndexedField, helper: string | undefined): unknown 
     ? html`<p class="hint action-helper">${helper}</p>`
     : nothing;
 }
+
+/** The icon a list or a calendar made in Home Assistant is given there. */
+const CREATE_ICON_SCHEMA: ReadonlyArray<HaFormSchema> = [{ name: 'icon', selector: { icon: {} } }];
 
 /**
  * The line a removal or an applied story leaves under its list ("Removed Ben · Undo"), or the
@@ -9657,6 +9662,7 @@ export class CalendarCardProEditor extends LitElement {
             }}
           ></ha-form>
         </div>
+        ${this._renderCreateOffers(ctx)}
       </div>
       <div class="add-dialog-actions">
         ${CalendarView.textButton({
@@ -10960,6 +10966,179 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${PageView.footBack(t, this._back, docsUrl('profile'))}
     </div>`;
+  }
+
+  /** Creating a list or a calendar in Home Assistant, over Add, while it is open. */
+  @state() private _creating?: {
+    readonly kind: CreateInHa.CreateKind;
+    readonly name: string;
+    readonly icon: string;
+    readonly busy: boolean;
+    readonly result?: CreateInHa.CreateResult;
+  };
+
+  /**
+   * Add's two Create offers, off with the reason for someone who is not an administrator.
+   *
+   * @param ctx - Schema context
+   * @returns The offers
+   */
+  private _renderCreateOffers(ctx: SchemaCtx): TemplateResult {
+    const admin = CreateInHa.isAdmin(this.hass ?? undefined);
+    const open = (kind: CreateInHa.CreateKind) => () => {
+      this._creating = { kind, name: '', icon: '', busy: false };
+      this._focusSoon([`[data-create-dialog] ${Focus.byFocusKey('create-name')}`]);
+    };
+    return CreateView.createOffers(
+      [
+        {
+          kind: 'list',
+          label: this._string(ctx, 'profiles.create.offer_list'),
+          disabled: !admin,
+          onPress: open('list'),
+        },
+        {
+          kind: 'calendar',
+          label: this._string(ctx, 'profiles.create.offer_calendar'),
+          disabled: !admin,
+          onPress: open('calendar'),
+        },
+      ],
+      admin ? undefined : this._string(ctx, 'profiles.create.admin_only'),
+    );
+  }
+
+  /** Closes the create dialog, focus back on its offer in Add. */
+  private _closeCreate = (): void => {
+    const kind = this._creating?.kind ?? 'list';
+    this._creating = undefined;
+    this._focusSoon([`[data-add-dialog] ${Focus.byFocusKey(`create-${kind}`)}`]);
+  };
+
+  /**
+   * Hands a list or a calendar to Add, as if it had been picked, and closes the create dialog;
+   * Add stays open.
+   *
+   * @param entity - Its entity id
+   */
+  private _useCreated(entity: string): void {
+    const draft = this._adding;
+    this._creating = undefined;
+    if (draft !== undefined && !draft.sources.includes(entity)) {
+      this._adding = { ...draft, sources: [...draft.sources, entity] };
+    }
+    this._focusSoon([`[data-add-dialog] ${Focus.byFocusKey('add-picker')}`]);
+  }
+
+  /** Runs the creation, and reads what it ended with. */
+  private async _runCreate(): Promise<void> {
+    const state = this._creating;
+    const hass = this.hass as unknown as CreateInHa.CreateApi | undefined;
+    if (state === undefined || state.busy || hass === undefined || state.name.trim() === '') return;
+    this._creating = { ...state, busy: true, result: undefined };
+    const result = await CreateInHa.create(hass, state.kind, state.name, {
+      icon: state.icon || undefined,
+    });
+    if (this._creating === undefined) return;
+    if (result.kind === 'created' && !result.iconFailed) {
+      this._say(this._string(this._ctx, 'profiles.create.created', { name: state.name.trim() }));
+      this._useCreated(result.entity);
+      return;
+    }
+    this._creating = { ...state, busy: false, result };
+  }
+
+  /**
+   * The create dialog: Name, with the entity id it will most likely take; Home Assistant's icon
+   * picker; what it makes; Cancel and Create. What the last attempt said stands under it, with Use
+   * where Home Assistant has a list or calendar of that name already.
+   *
+   * @param ctx - Schema context
+   * @returns The dialog, or nothing while it is closed
+   */
+  private _renderCreateDialog(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const state = this._creating;
+    if (state === undefined) return nothing;
+    const list = state.kind === 'list';
+    const name = state.name.trim();
+    const likely = CreateInHa.likelyEntity(state.kind, name);
+    const result = state.result;
+    const outcome =
+      result === undefined || (result.kind === 'created' && !result.iconFailed)
+        ? undefined
+        : result.kind === 'created'
+          ? {
+              text: this._string(ctx, 'profiles.create.icon_failed', { name }),
+              warning: true,
+              use: {
+                label: this._string(ctx, 'profiles.create.use', { name }),
+                onPress: () => this._useCreated(result.entity),
+              },
+            }
+          : result.kind === 'exists'
+            ? {
+                text: list
+                  ? this._string(ctx, 'profiles.create.exists_list', { name })
+                  : this._string(ctx, 'profiles.create.exists_calendar', { name }),
+                warning: true,
+                use:
+                  result.entity === undefined
+                    ? undefined
+                    : {
+                        label: this._string(ctx, 'profiles.create.use', { name }),
+                        onPress: () => this._useCreated(result.entity!),
+                      },
+              }
+            : result.kind === 'slow'
+              ? { text: this._string(ctx, 'profiles.create.slow'), warning: false }
+              : {
+                  text: list
+                    ? this._string(ctx, 'profiles.create.failed_list', { message: result.message })
+                    : this._string(ctx, 'profiles.create.failed_calendar', {
+                        message: result.message,
+                      }),
+                  warning: true,
+                };
+    const iconSchema = this._keep('create.icon.schema', [], () => CREATE_ICON_SCHEMA);
+    return CreateView.createDialog({
+      title: list
+        ? this._string(ctx, 'profiles.create.title_list')
+        : this._string(ctx, 'profiles.create.title_calendar'),
+      nameLabel: this._string(ctx, 'profiles.add.name'),
+      name: state.name,
+      onName: (value) => (this._creating = { ...state, name: value, result: undefined }),
+      entityLine:
+        likely === undefined
+          ? undefined
+          : this._string(ctx, 'profiles.create.entity', { entity: likely }),
+      iconField: this._renderPeopleField(
+        ctx,
+        'create-icon',
+        iconSchema,
+        { icon: state.icon },
+        this._string(ctx, 'profiles.create.icon'),
+        list
+          ? this._string(ctx, 'profiles.create.icon_helper_list')
+          : this._string(ctx, 'profiles.create.icon_helper_calendar'),
+        (value) =>
+          (this._creating = {
+            ...state,
+            icon: typeof value.icon === 'string' ? value.icon : '',
+          }),
+      ),
+      note: list
+        ? this._string(ctx, 'profiles.create.note_list')
+        : this._string(ctx, 'profiles.create.note_calendar'),
+      outcome,
+      busy: state.busy,
+      busyLabel: this._string(ctx, 'profiles.create.busy'),
+      cancel: { label: this._string(ctx, 'profiles.add.cancel'), onPress: this._closeCreate },
+      confirm: {
+        label: this._string(ctx, 'profiles.create.confirm'),
+        disabled: state.busy || name === '',
+        onPress: () => void this._runCreate(),
+      },
+    });
   }
 
   /**
@@ -14671,7 +14850,7 @@ export class CalendarCardProEditor extends LitElement {
                               : this._renderPage(page!, ctx),
               ),
         )}
-        ${this._renderMoveCopy(ctx)}
+        ${this._renderMoveCopy(ctx)} ${this._renderCreateDialog(ctx)}
         <div class="live-region" role="status" aria-live="polite">${this._spoken}</div>
       </div>
     `;
