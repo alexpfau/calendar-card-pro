@@ -584,7 +584,7 @@ const CASES: ReadonlyArray<Case> = [
     width: 900,
     act: async (card, notes) => {
       await press(card, '.view-switcher [data-view="month"]', notes);
-      await press(card, '.legend-chips [data-calendar="calendar.ben"]', notes);
+      await press(card, '.legend-chips [data-calendar="profile:ben"]', notes);
       await press(card, '.reset-button', notes);
     },
   },
@@ -632,7 +632,7 @@ const CASES: ReadonlyArray<Case> = [
         choices: { abc123: { surface: 'todos', sidebarOpen: true, hiddenLists: ['todo.chores'] } },
       }),
     },
-    act: (card, notes) => press(card, '.legend-chips [data-calendar="calendar.ben"]', notes),
+    act: (card, notes) => press(card, '.legend-chips [data-calendar="profile:ben"]', notes),
   },
 ];
 

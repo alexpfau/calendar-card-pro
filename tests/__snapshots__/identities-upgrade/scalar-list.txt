@@ -1,25 +1,40 @@
 {
   "chips": [
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "var(--primary-color, #03a9f4)",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.shopping",
+      "id": "profile:shopping",
       "name": "Shopping",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
-  "menu": [],
+  "menu": [
+    {
+      "id": "profile:ben",
+      "label": "Ben",
+      "color": "var(--primary-color, #03a9f4)"
+    },
+    {
+      "id": "profile:shopping",
+      "label": "Shopping",
+      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
+    }
+  ],
   "filter": [
-    "calendar.ben",
+    "profile:ben",
     "todo.shopping"
   ],
   "lanes": [],
@@ -28,7 +43,7 @@
       "entity": "calendar.ben",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     }

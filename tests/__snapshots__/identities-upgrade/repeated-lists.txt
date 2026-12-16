@@ -1,38 +1,42 @@
 {
   "chips": [
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "#3f51b5",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.ben",
+      "id": "profile:ben_2",
       "name": "Ben",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "label": "Ben",
       "color": "#3f51b5"
     },
     {
-      "id": "todo.ben",
+      "id": "profile:ben_2",
       "label": "Ben",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))"
+    },
+    {
+      "label": "Not assigned",
+      "color": ""
     }
   ],
   "filter": [
-    "calendar.ben",
-    "todo.ben",
-    "todo.ben_school"
+    "profile:ben",
+    "todo.ben_school",
+    "todo.ben"
   ],
   "lanes": [],
   "entries": [
@@ -46,18 +50,12 @@
           null
         ]
       ],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     }
   ],
   "lists": [
-    {
-      "id": "todo.ben",
-      "name": "Ben",
-      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
-      "label": null
-    },
     {
       "id": "todo.ben_school",
       "name": "School",
@@ -68,6 +66,12 @@
         },
         "entity": "calendar.ben"
       }
+    },
+    {
+      "id": "todo.ben",
+      "name": "Ben",
+      "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+      "label": null
     }
   ]
 }

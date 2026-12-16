@@ -1,17 +1,17 @@
 {
   "chips": [
     {
-      "id": "calendar.leo",
+      "id": "profile:leo",
       "name": "Leo",
       "color": "#009ac7",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.leo"
+    "profile:leo"
   ],
   "lanes": [],
   "entries": [
@@ -25,7 +25,7 @@
           "#ffffff"
         ]
       ],
-      "lane": "calendar.leo",
+      "lane": "profile:leo",
       "size": "28px",
       "scale": null
     }

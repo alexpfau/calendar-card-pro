@@ -2285,6 +2285,7 @@ class CalendarCardPro extends LitElement {
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: {
     readonly from: Types.Config | undefined;
+    readonly hass: Types.Hass | undefined;
     readonly key: string;
     readonly roster: TodoRoster;
   };
@@ -2300,6 +2301,10 @@ class CalendarCardPro extends LitElement {
    */
   private _todoRoster(): TodoRoster {
     const config = this.config as Types.Config | undefined;
+    const memo = this._rosterMemo;
+    // Names, pictures and the lists' features come from `hass`; read once per configuration and
+    // `hass`, so a render reads Home Assistant no more than it did before profiles.
+    if (memo && memo.from === config && memo.hass === this.hass) return memo.roster;
     const projection = config?._profiles;
     const profiles = projection?.profiles ?? [];
     const named = profiles.map((profile) => {
@@ -2320,8 +2325,10 @@ class CalendarCardPro extends LitElement {
       ),
     );
     const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
-    const memo = this._rosterMemo;
-    if (memo && memo.from === config && memo.key === key) return memo.roster;
+    if (memo && memo.from === config && memo.key === key) {
+      this._rosterMemo = { ...memo, hass: this.hass };
+      return memo.roster;
+    }
     const many = profiles.length > 1;
     const roster: TodoRoster = {
       people: named.map(({ profile, name, avatar }) => ({
@@ -2334,7 +2341,7 @@ class CalendarCardPro extends LitElement {
       takesAssignees: (listId) => many && notes.has(listId),
       ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
-    this._rosterMemo = { from: config, key, roster };
+    this._rosterMemo = { from: config, hass: this.hass, key, roster };
     return roster;
   }
 
@@ -3341,8 +3348,8 @@ class CalendarCardPro extends LitElement {
   private get _offersUnassigned(): boolean {
     const config = this.config;
     if (Helpers.isConfigBlock(config.todos) && config.todos.assignees === false) return false;
-    const roster = this._todoRoster();
-    return this._todoSetup.lists.some((id) => roster.takesAssignees(id));
+    const lists = this._todoSetup.lists;
+    return lists.length > 0 && lists.some((id) => this._todoRoster().takesAssignees(id));
   }
 
   /**
@@ -3430,8 +3437,8 @@ class CalendarCardPro extends LitElement {
     if (!projection) return [];
     const todos = this.config.todos;
     if (Helpers.isConfigBlock(todos) && todos.assignees === false) return [];
-    const roster = this._todoRoster();
-    if (!this._todoSetup.lists.some((id) => roster.takesAssignees(id))) return [];
+    const lists = this._todoSetup.lists;
+    if (lists.length === 0 || !lists.some((id) => this._todoRoster().takesAssignees(id))) return [];
     return projection.profiles
       .filter(
         (profile) =>
@@ -4073,8 +4080,10 @@ class CalendarCardPro extends LitElement {
     const gone = this._goneIds;
     if (gone.size === 0) return ids;
     // A person who holds nothing has a chip while a list this viewer sees takes assignees.
-    const roster = this._todoRoster();
-    const assigned = this._todoSetup.lists.some((id) => !gone.has(id) && roster.takesAssignees(id));
+    const lists = this._todoSetup.lists;
+    const assigned =
+      lists.length > 0 &&
+      lists.some((id) => !gone.has(id) && this._todoRoster().takesAssignees(id));
     const people = assigned ? undefined : new Set(this._sourcelessPeople());
     return ids.filter((id) => !gone.has(id) && !people?.has(id));
   }
@@ -8795,8 +8804,14 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
-    // The faces' stylesheet, on a card with people or shared spaces alone.
-    if (this.shadowRoot) syncIdentityStyles(this.shadowRoot, this.config?._profiles !== undefined);
+    // The chips' faces' stylesheet, on a card that draws the filter alone: every card has
+    // profiles, so one without a filter adopts exactly the sheets it always did.
+    if (this.shadowRoot) {
+      syncIdentityStyles(
+        this.shadowRoot,
+        this.config?._profiles !== undefined && this._wantsLegend,
+      );
+    }
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -12779,7 +12794,10 @@ class CalendarCardPro extends LitElement {
     const migration = this._migration;
     const fingerprint = ViewChoice.configFingerprint(migration?.config ?? rawConfig);
     if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
-    if (migration && migration.config !== rawConfig && !this._isBeingEdited) {
+    // Only a card that reads the device's choices carries them, so one that reads none still
+    // touches no storage.
+    const reads = this._wantsViewSwitcher || this._wantsLegend || this._todoSetup.kind !== 'none';
+    if (migration && migration.config !== rawConfig && !this._isBeingEdited && reads) {
       this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
     }
     this._syncSidebarWidthChoice(fingerprint);
@@ -12840,7 +12858,10 @@ class CalendarCardPro extends LitElement {
    */
   private _importDeviceChoice(from: string, to: string, migration: Migrate.Migration): void {
     const successors = migration.receipt.successors;
-    ViewChoice.importChoice(from, to, successors);
+    if (this._wantsViewSwitcher || this._wantsLegend) {
+      ViewChoice.importChoice(from, to, successors);
+    }
+    if (this._todoSetup.kind === 'none') return;
     const path = this.ownerDocument.location?.pathname;
     TodoChoice.importTodoChoice(
       { fingerprint: from, widthKey: JSON.stringify([path, from]) },
@@ -15811,8 +15832,9 @@ class CalendarCardPro extends LitElement {
       label: avatarLabel(profile),
       _lookFrom: from,
     };
+    // A profile of lists alone is drawn in its first list's color, as a list's own chip was.
     const color =
-      profile.color === undefined && first === undefined && parts.length > 0
+      profile.calendars.length === 0 && parts.length > 0
         ? parts[0].color
         : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
     return {

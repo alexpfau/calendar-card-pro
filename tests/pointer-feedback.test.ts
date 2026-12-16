@@ -23,6 +23,7 @@ import { fakeTodoHass } from './helpers/todo-fakes';
 import type * as Types from '../src/config/types';
 import { DAY_PANEL_TAG } from '../src/rendering/day-panel';
 import { EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
+import { identityStyles } from '../src/rendering/identity-styles';
 import { OVERLAY_TAG } from '../src/rendering/overlay';
 import {
   FULL_FEEDBACK,
@@ -72,6 +73,8 @@ const PANEL_TAGS = [EVENT_POPOVER_TAG, DAY_PANEL_TAG, SEARCH_PANEL_TAG, OVERLAY_
 /** Every stylesheet the card, its to-do seams, `todos.js` and its panels adopt, by name. */
 const SHEETS: ReadonlyArray<readonly [string, string]> = [
   ['card', cardStyles.cssText],
+  // The filter's faces and Only, which every card drawing the filter adopts.
+  ['identities', identityStyles.cssText],
   ['seams', todoSeamStyles.cssText],
   ['todos', todoStyles(css).cssText],
   ...PANEL_TAGS.flatMap((tag) =>
@@ -209,6 +212,8 @@ describe('the rewrite', () => {
       // A toggle's state, pressed on or off, not a press in progress.
       'aria-pressed',
       'aria-selected',
+      // An avatar whose picture failed to load, which shows its letters instead.
+      'data-avatar-failed',
       // An event being drawn by a drag in Grid, which a drag needs to see.
       'data-add-draft',
       'data-at',
@@ -509,7 +514,10 @@ afterEach(() => {
 describe('the card', () => {
   it('adopts its stylesheets as written while both answers are on', async () => {
     const card = await mount({});
-    expect(card.shadowRoot!.adoptedStyleSheets).toEqual([cardStyles.styleSheet]);
+    expect(card.shadowRoot!.adoptedStyleSheets).toEqual([
+      cardStyles.styleSheet,
+      identityStyles.styleSheet,
+    ]);
     expect(drawsStates(card.shadowRoot!)).toEqual({ hover: true, press: true });
   });
 
@@ -520,8 +528,9 @@ describe('the card', () => {
   ] as const)('draws no state %s turns off, and again once it is on', async (_name, off, drawn) => {
     const card = await mount(off);
     const root = card.shadowRoot!;
-    expect(root.adoptedStyleSheets).toHaveLength(1);
+    expect(root.adoptedStyleSheets).toHaveLength(2);
     expect(root.adoptedStyleSheets[0]).not.toBe(cardStyles.styleSheet);
+    expect(root.adoptedStyleSheets[1]).not.toBe(identityStyles.styleSheet);
     expect(drawsStates(root)).toEqual(drawn);
 
     card.setConfig(buildConfig({ entities: [ANNA], days_to_show: 3 }));

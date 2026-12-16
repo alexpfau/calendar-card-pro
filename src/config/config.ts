@@ -1825,6 +1825,12 @@ export function readProfileConfig(raw: Readonly<Record<string, unknown>>): {
   readonly profiles: Types.ProfileProjection;
   readonly migration: Migrate.Migration;
 } {
+  // A configuration the card already read, handed back whole, carries its flattened children
+  // beside its profiles: they are the profiles', and read again from them.
+  if (Object.prototype.hasOwnProperty.call(raw, '_profiles')) {
+    const { entities: _entities, todo_lists: _lists, _profiles, ...rest } = raw;
+    raw = rest;
+  }
   const migration = Migrate.migrate(raw);
   const flat = Profiles.flattenProfiles(migration.config.profiles, toValidRowHeight);
   return {
