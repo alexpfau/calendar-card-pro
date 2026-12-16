@@ -389,6 +389,32 @@ describe('a person with to-dos assigned', () => {
     );
   });
 
+  it('gives her to-dos to the first identity linking her, so a second says only that', async () => {
+    const { at } = withChores('CCP-META/1: assignee=person.anna');
+    const identities = [
+      ...FAMILY.identities,
+      { id: 'anna_work', kind: 'person', name: 'Anna · Work', person: 'person.anna' },
+    ];
+    const editor = await mountEditor({ ...FAMILY, identities }, { hass: at });
+    const open = async (row: string) => {
+      await press(editor, row);
+      await Promise.resolve();
+      await editor.updateComplete;
+      return editor.shadowRoot!.querySelector('.identity-page')!.textContent!.replace(/\s+/g, ' ');
+    };
+    const work = await open('identity-row:anna_work');
+    expect(kinds(editor)).toEqual([false, false]);
+    expect(work).not.toContain('To-dos are assigned to');
+    expect(work).toContain(
+      'Anna links the same Home Assistant person. To-dos assigned to them are given to Anna and appear under both.',
+    );
+    await press(editor, 'back-top');
+    const anna = await open('identity-row:anna');
+    expect(kinds(editor)).toEqual([true, true]);
+    expect(anna).toContain('To-dos are assigned to Anna, so this stays a person.');
+    expect(anna).not.toContain('links the same Home Assistant person');
+  });
+
   it('can become shared while nothing is assigned to her', async () => {
     const { at } = withChores('CCP-META/1: assignee=person.ben; priority=high');
     const editor = await mountEditor(FAMILY, { hass: at });

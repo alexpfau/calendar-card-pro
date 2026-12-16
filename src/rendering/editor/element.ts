@@ -10396,7 +10396,7 @@ export class CalendarCardProEditor extends LitElement {
     const kindLabel = this._string(ctx, 'people.kind');
     // Who the card's to-dos are assigned to, read from its lists while this page is open.
     this._assignments.update(hass, People.listIdsOf(config));
-    const locked = People.hasAssignments(identity, this._assignments.assigned())
+    const locked = People.hasAssignments(identities, id, this._assignments.assigned())
       ? this._string(ctx, 'people.kind.locked', { name })
       : undefined;
     const label = typeof written.label === 'string' ? written.label : undefined;

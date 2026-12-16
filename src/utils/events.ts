@@ -3190,11 +3190,13 @@ export function getEntityLabel(
   config: Types.Config,
   event?: Types.CalendarEventData,
 ): Types.EntityConfig['label'] {
-  if (!entityId) return undefined;
-
+  // The entry an event carries answers first, with or without an entity: a person who holds no
+  // calendar or list has a look of her own and no entity to find it under (backlog item 821).
   if (event && event._matchedConfig) {
     return event._matchedConfig.label;
   }
+
+  if (!entityId) return undefined;
 
   const entityConfig = config.entities.find(
     (e) =>
@@ -3449,11 +3451,12 @@ export function getEntitySetting<K extends keyof Types.EntityConfig>(
   config: Types.Config,
   event?: Types.CalendarEventData,
 ): Types.EntityConfig[K] | undefined {
-  if (!entityId) return undefined;
-
+  // As in `getEntityLabel`: the entry an event carries answers, with or without an entity.
   if (event && event._matchedConfig) {
     return event._matchedConfig[settingName];
   }
+
+  if (!entityId) return undefined;
 
   const entityConfig = config.entities.find(
     (e) =>
