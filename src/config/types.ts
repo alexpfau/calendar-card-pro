@@ -4,7 +4,7 @@
 
 // Type-only, so this module keeps zero runtime dependencies.
 import type { MinuteStep } from './minute-step';
-import type { LabelType } from '../utils/helpers';
+import type { LabelType, WrittenLabel } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
 // -----------------------------------------------------------------------------
@@ -1122,9 +1122,9 @@ export interface EntityConfig {
    * What is drawn before each event's title: text or an emoji, an icon, a picture's address,
    * a person's entity id or `home-assistant`, read by its shape (`Helpers.getLabelType`). A list
    * draws each of its parts in order, each read the same way, so a person's picture can carry an
-   * icon beside it (`Helpers.labelParts`).
+   * icon beside it (`Helpers.labelParts`). A part written `{ tag: Work }` is a tag.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part of a list alike. */
   label_type?: LabelType;
   color?: string;
@@ -1488,7 +1488,7 @@ export interface Identity {
   /** A `person.*` id, whose name and picture it takes. */
   readonly person?: string;
   readonly color?: string;
-  readonly label?: string | string[];
+  readonly label?: WrittenLabel;
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
   readonly label_image_size?: string;
@@ -1546,7 +1546,7 @@ export interface TodoListEntry {
 export interface LinkedCalendar {
   /** The calendar's entity id. */
   readonly entity: string;
-  readonly label?: string | string[];
+  readonly label?: WrittenLabel;
   readonly label_type?: LabelType;
   readonly label_icon_color?: string;
   /**
@@ -1596,7 +1596,7 @@ export interface TodoListConfig {
    * entity id, or `home-assistant` for the icon Home Assistant holds for the list. A list draws
    * each of its parts in order. Absent, the list keeps its dot.
    */
-  label?: string | string[];
+  label?: WrittenLabel;
   /** Forces how `label` is read, every part alike, as a calendar's `label_type` does. */
   label_type?: LabelType;
   /** The color of an icon label, as a calendar's `label_icon_color`. */
@@ -1820,7 +1820,7 @@ export interface CalendarEventData {
   /** `confirmed` or `tentative` where the calendar says; Home Assistant's dialog marks the latter. */
   status?: string | null;
   _entityId?: string;
-  _entityLabel?: string | string[];
+  _entityLabel?: WrittenLabel;
   /**
    * The event as Home Assistant returned it, stamped before any repair, splitting or text
    * replacement and carried through to the rendered row.

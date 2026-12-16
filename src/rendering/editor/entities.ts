@@ -469,7 +469,8 @@ export function resolvedLabel(
           : entityIcon(config.entity, hass);
     if (!value) continue;
     const type = Helpers.resolveLabelType(value, declared);
-    return type === 'none' ? undefined : { value, type };
+    if (type === 'none') return undefined;
+    return { value, type: type === 'tag' ? 'text' : type };
   }
   return undefined;
 }

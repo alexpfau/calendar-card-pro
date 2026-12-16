@@ -34,6 +34,7 @@
 
 import type * as Types from './types';
 import { CALENDAR_ID, isTodoListId } from '../todos/id';
+import { type WrittenLabel, readLabel } from '../todos/label-parts';
 import type { LabelType } from '../utils/helpers';
 
 /** Starts the key of a written identity's unit; an entity id always reads `domain.object`. */
@@ -46,7 +47,7 @@ const IDENTITY_ID = /^[a-z][a-z0-9_]*$/;
 const PERSON_ID = /^person\.[a-z0-9_]+$/;
 
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
-const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
+const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image', 'tag'];
 
 /**
  * The colors an identity with a look but no `color` takes, one fixed by its id, so it never
@@ -85,10 +86,8 @@ const isBlock = (value: unknown): value is Record<string, unknown> =>
  * @param value - `label` as written
  * @returns The label, or undefined
  */
-function labelOf(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value;
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((part): part is string => typeof part === 'string' && part !== '');
+function labelOf(value: unknown): WrittenLabel | undefined {
+  return readLabel(value);
 }
 
 //-----------------------------------------------------------------------------
@@ -196,7 +195,7 @@ export function initialOf(name: string): string {
  * @param identity - An identity with a look
  * @returns The label, or undefined
  */
-export function lookLabel(identity: Types.Identity): string | string[] | undefined {
+export function lookLabel(identity: Types.Identity): WrittenLabel | undefined {
   if (identity.label !== undefined) return identity.label;
   // `label: none` or `label_type: none`: a look of color alone, no picture.
   if (identity.label_type === 'none') return undefined;
