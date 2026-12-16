@@ -1,5 +1,5 @@
 /**
- * A Month line's or bar's title keeps six characters (backlog item 821): where an entry one line
+ * A one-line Month or Grid entry's title keeps six characters (backlog item 821): where an entry one line
  * high is too narrow for its avatar, its tags and six characters of its title, the tags give way
  * first, then the avatar. A title shorter than six characters keeps all of it; a longer one cut
  * short keeps room for its "…" too.
@@ -51,8 +51,14 @@ function offsetAfter(text: string, count: number): number {
   return Array.from(text).slice(0, count).join('').length;
 }
 
-/** The title an entry keeps six characters of: a Month line's, or a Month bar's own. */
-const TITLE = ':scope > .month-line-title, :scope .month-bar-title';
+/**
+ * The title an entry keeps six characters of: a Month line's, a Month or Grid bar's, or a Grid
+ * to-do pill's. A Grid bar holds its labels inside its title, which are measured apart.
+ */
+const TITLE = ':scope > .month-line-title, :scope .grid-banner-title, :scope > .todo-grid-title';
+
+/** Labels drawn inside a title, which take none of its characters' room. */
+const INNER_LABEL = '.grid-banner-label';
 
 /**
  * How wide a title's first six characters are, or all of it where it is shorter; a seventh's worth
@@ -62,11 +68,17 @@ const TITLE = ':scope > .month-line-title, :scope .month-bar-title';
  * @returns The width, in pixels; 0 where it holds no text
  */
 function keptWidth(title: Element): number {
-  // Lit's markers are comments beside the text, so the text is looked for among them.
-  const node = Array.from(title.childNodes).find(
-    (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '') !== '',
-  );
-  if (node === undefined) return 0;
+  // Lit's markers are comments beside the text, so the text is looked for among them, and in a
+  // bar's own title span, past the labels a bar holds inside its title.
+  const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+  let node: Node | null = walker.nextNode();
+  while (
+    node !== null &&
+    ((node.textContent ?? '').trim() === '' || node.parentElement?.closest(INNER_LABEL))
+  ) {
+    node = walker.nextNode();
+  }
+  if (node === null) return 0;
   const text = node.textContent ?? '';
   if (text === '') return 0;
   const end = offsetAfter(text, TITLE_KEEPS);
@@ -87,7 +99,11 @@ function keptWidth(title: Element): number {
 function titleSqueezed(line: Element): boolean {
   const title = line.querySelector(TITLE);
   if (title === null) return false;
-  return inlineContentBox(title).width + SLACK < keptWidth(title);
+  const labels = Array.from(title.querySelectorAll(INNER_LABEL)).reduce(
+    (sum, label) => sum + label.getBoundingClientRect().width,
+    0,
+  );
+  return inlineContentBox(title).width - labels + SLACK < keptWidth(title);
 }
 
 /**

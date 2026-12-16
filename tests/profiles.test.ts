@@ -174,15 +174,14 @@ describe('the projection', () => {
       lane: 'profile:anna',
       visibility: [{ condition: 'user', users: ['anna-uid'] }],
       _ownerId: 'anna',
-      _avatarLabel: '/local/anna.png',
-      label_image_size: '28px',
     });
+    // The avatar is drawn by the avatar renderer, not as a label part (rendering/avatar.ts).
+    expect(entry('calendar.anna').label).toBeUndefined();
     expect(entry('calendar.work')).toMatchObject({
       accent_color: '#607d8b',
       private: true,
       show_avatar: false,
     });
-    expect(entry('calendar.work')._avatarLabel).toBeUndefined();
   });
 
   it('reads `color` as a calendar’s accent and `event_color` as its title color', () => {
@@ -197,12 +196,12 @@ describe('the projection', () => {
     expect(lists.find((list) => list.entity === 'todo.home')?.lane).toBe('Home');
   });
 
-  it('gives each list its profile’s look: color, avatar ahead of its own label, its own scale', () => {
+  it('gives each list its profile’s look: color, its own label, its own scale', () => {
     expect(config._profiles?.lists['todo.anna']).toEqual({
       owner: 'anna',
       look: {
         entity: 'calendar.anna',
-        label: ['/local/anna.png', 'mdi:cart'],
+        label: 'mdi:cart',
         accent_color: '#e91e63',
         text_scale: 1.3,
       },

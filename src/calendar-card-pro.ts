@@ -36,8 +36,8 @@ import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
 import * as Migrate from './config/migrate';
-import * as Profiles from './config/profiles';
 import * as OverlayConfig from './config/overlay';
+import * as Profiles from './config/profiles';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
 import * as ViewConfig from './config/view';
@@ -15874,11 +15874,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Gives way on a Month line's tags, then its avatar, where its title would keep fewer than six
-   * characters (`utils/month-line-fit.ts`); only on a card with a profile or a tag.
+   * Gives way on a one-line Month or Grid entry's tags, then its avatar, where its title would keep
+   * fewer than six characters (`utils/month-line-fit.ts`); only where the card draws either.
    */
   private _fitMonthLineLabels(): void {
-    if (this.effectiveView !== 'month' || !this.shadowRoot || !hasIdentityStyles(this.shadowRoot)) {
+    const view = this.effectiveView;
+    if ((view !== 'month' && view !== 'grid') || !this.shadowRoot) return;
+    if (!hasIdentityStyles(this.shadowRoot)) {
       return;
     }
     MonthLineFit.fitMonthLineLabels(this.renderRoot);

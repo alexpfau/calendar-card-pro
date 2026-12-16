@@ -29,6 +29,7 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
+import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
 import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
 import type { DayTodo } from './project';
@@ -262,6 +263,16 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
 
+  /**
+   * Whether a pill leads with what gives way to its title (`utils/month-line-fit.ts` in the card):
+   * its list's avatar, where no face takes its place, or a tag in the list's label.
+   */
+  const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
+    labeled &&
+    ((!(drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length) &&
+      listAvatar(session, todo.list.id) !== undefined) ||
+      labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some((part) => part.tag));
+
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${
       todo.row.done ? ' todo-completed' : ''
@@ -294,6 +305,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
       data-todo-day=${day.key}
       data-todo-focus="grid"
       data-key=${todo.row.key}
+      data-gives-way=${givesWay(session, todo, input.showLabels) ? '' : nothing}
       @pointerdown=${ringDown}
       @pointermove=${ringHover}
       @pointerleave=${ringHover}
