@@ -8,6 +8,7 @@ import { html, render } from 'lit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as Config from '../src/config/config';
+import { flattenProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { resolveAvatar } from '../src/rendering/avatar';
 import { identityStyles, needsIdentityStyles } from '../src/rendering/identity-styles';
@@ -187,6 +188,19 @@ describe('the tag label', () => {
       { entity: 'todo.ben', label: 'Errands', label_type: 'tag' },
     ]);
     expect([ben.label, ben.label_type]).toEqual(['Errands', 'tag']);
+  });
+
+  it('keeps a mixed label through a profile’s calendars and lists', () => {
+    const flat = flattenProfiles([
+      {
+        id: 'anna',
+        calendars: [{ entity: 'calendar.anna', label: structuredClone(MIXED) }],
+        todo_lists: [{ entity: 'todo.anna', label: structuredClone(MIXED) }],
+      },
+    ]);
+    expect(flat.entities[0].label).toEqual(MIXED);
+    expect(flat.todo_lists[0].label).toEqual(MIXED);
+    expect(flat.projection.lists['todo.anna'].look.label).toEqual(MIXED);
   });
 
   it('resolves a tag as words, never as a sentinel or a person', () => {
