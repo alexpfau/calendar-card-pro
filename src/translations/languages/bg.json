@@ -47,5 +47,14 @@
   "showAll": "Показване на всички",
   "hideAll": "Скриване на всички",
   "groupSources": "Календари: {names}",
+  "only": "Само",
+  "showOnly": "Покажи само",
+  "notAssigned": "Не е възложено",
+  "onlyName": "Само {name}",
+  "showOnlyName": "Покажи само {name}",
+  "onlyChosen": "Покажи всички или промени избора, показано само {name}",
+  "onlyEveryone": "Само, показани са всички",
+  "onlyStatus": "Показано е само {name}.",
+  "everyoneShown": "Показани са всички.",
   "private": "Частно"
 }

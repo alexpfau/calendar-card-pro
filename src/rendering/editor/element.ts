@@ -10064,6 +10064,11 @@ export class CalendarCardProEditor extends LitElement {
           }</span
         >
       </p>
+      ${
+        offers && this._firstPersonNote(ctx) !== undefined
+          ? html`<p class="page-line"><span>${this._firstPersonNote(ctx)}</span></p>`
+          : nothing
+      }
       ${sections}
       ${
         offers
@@ -10095,6 +10100,20 @@ export class CalendarCardProEditor extends LitElement {
       }
       ${PageView.footBack(t, this._back, docsUrl('entry'))}
     </div>`;
+  }
+
+  /**
+   * What a card's first person brings beyond its chip, said once wherever one can be made: the
+   * calendar filter's Only (backlog item 823), and on a card with lists, assigning to-dos.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or undefined on a card that has a person or a shared space already
+   */
+  private _firstPersonNote(ctx: SchemaCtx): string | undefined {
+    if (People.hasIdentities(this._rawConfig)) return undefined;
+    return TodoList.entriesOf(this._rawConfig.todo_lists).length > 0
+      ? this._string(ctx, 'conversion.first_person_lists')
+      : this._string(ctx, 'conversion.first_person');
   }
 
   /**
@@ -10151,9 +10170,11 @@ export class CalendarCardProEditor extends LitElement {
     const candidate = Conversion.candidateFor(this._review(), calendar);
     if (candidate === undefined) return nothing;
     const name = String(candidate.identity.name);
+    const model = this._conversionModel(candidate, ctx);
+    const first = this._firstPersonNote(ctx);
     return ConversionView.shortcut(
       this._string(ctx, 'conversion.shortcut.calendar', { name }),
-      this._conversionModel(candidate, ctx),
+      first === undefined ? model : { ...model, changes: [...model.changes, first] },
       {
         label: this._string(ctx, 'conversion.make', { name }),
         focus: 'conversion-make',

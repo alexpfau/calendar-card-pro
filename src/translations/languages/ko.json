@@ -34,5 +34,14 @@
   "showAll": "모두 표시",
   "hideAll": "모두 숨기기",
   "groupSources": "캘린더: {names}",
+  "only": "선택 보기",
+  "showOnly": "다음만 보기",
+  "notAssigned": "할당되지 않음",
+  "onlyName": "{name}만",
+  "showOnlyName": "{name}만 보기",
+  "onlyChosen": "모두 보기 또는 선택 변경, {name}만 표시됨",
+  "onlyEveryone": "선택 보기, 모두 표시됨",
+  "onlyStatus": "{name}만 표시됨.",
+  "everyoneShown": "모두 표시됨.",
   "private": "비공개"
 }

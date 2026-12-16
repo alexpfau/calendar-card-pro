@@ -904,6 +904,10 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'conversion.sub': 'Calendars with a person’s picture',
   'conversion.intro':
     'These calendars show a person’s picture. Each can become that person on this card, with one chip that shows their face. Nothing is removed or moved, and the calendar keeps its own settings.',
+  'conversion.first_person':
+    'Once this card has a person, its calendar filter offers Only, to show one person at a time.',
+  'conversion.first_person_lists':
+    'Once this card has a person, its calendar filter offers Only, to show one person at a time, and to-dos on shared lists can be given to people.',
   'conversion.heading.ready': 'Ready',
   'conversion.heading.ready_hint': 'Only the chip changes: it gains the person’s face.',
   'conversion.heading.changes': 'With Other Changes',

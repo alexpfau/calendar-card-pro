@@ -737,11 +737,13 @@ export function itemSession(
   const movable = (): Model => {
     const model = session.model();
     const shown = session.shown();
+    // By id: a list the people filter took rows of is a copy (backlog item 823).
+    const ids = new Set(shown.lists.map((list) => list.id));
     return shown === model
       ? model
       : {
           ...model,
-          lists: model.lists.filter((list) => list.id === listId || shown.lists.includes(list)),
+          lists: model.lists.filter((list) => list.id === listId || ids.has(list.id)),
         };
   };
 
@@ -1519,10 +1521,11 @@ export function addSession(
   // The lists the filter shows (backlog item 670), and the one chosen, which a filter changed by
   // another card or tab while the form is open leaves chosen rather than moving the to-do unasked.
   const lists = () => {
-    const shown = session.shown().lists;
+    // By id: a list the people filter took rows of is a copy (backlog item 823).
+    const shown = new Set(session.shown().lists.map((list) => list.id));
     return session
       .model()
-      .lists.filter((list) => list.can.add && (list.id === listId || shown.includes(list)));
+      .lists.filter((list) => list.can.add && (list.id === listId || shown.has(list.id)));
   };
   // A list that requires a time starts it as Time does (`withRequiredTime`), as the form opens on
   // one and as one is picked.

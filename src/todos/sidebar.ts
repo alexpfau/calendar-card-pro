@@ -506,7 +506,7 @@ export function createSidebar(
    * @returns The rows' keys, by block
    */
   const listOrders = (): ReadonlyMap<string, string[]> => {
-    const model = rowDrag.project(session.model());
+    const model = rowDrag.project(session.filtered());
     const fresh = freshBlocks(model, 'lists', shownLists(model, new Set(session.screened())));
     return new Map(fresh.map((block) => [block.key, block.rows.map((row) => row.key)]));
   };
@@ -1012,10 +1012,11 @@ export function createSidebar(
    */
   const openPeek = (key: string, anchor: HTMLElement, count: number) => {
     if (host.inert()) return;
-    const model = session.model();
+    // The rows the people filter shows (backlog item 823); the mode is judged over every row.
+    const model = session.filtered();
     const block = freshBlocks(
       model,
-      modeOf(model),
+      modeOf(session.model()),
       shownLists(model, new Set(session.screened())),
     ).find((each) => each.key === key);
     if (!block) return;
@@ -1712,12 +1713,16 @@ export function createSidebar(
       motion.before(scroller());
       rowDrag.beforeRender();
       const s = strings();
-      // A row a drop here is moving draws in its new list from the drop (backlog item 606).
-      const model = rowDrag.project(session.model());
+      // A row a drop here is moving draws in its new list from the drop (backlog item 606). Its rows
+      // are those the people filter shows (backlog item 823); Today and the mode are judged over
+      // every row, so the filter never takes the segment away.
+      const whole = session.model();
+      const filtered = session.filtered();
+      const model = rowDrag.project(filtered);
       const language = host.language();
       const lists = shownLists(model, new Set(session.screened()));
-      const today = offersToday(model);
-      const mode = modeOf(model);
+      const today = offersToday(filtered === whole ? model : whole);
+      const mode = modeOf(filtered === whole ? model : whole);
       const reachable = host.setup().reachable;
       const blocks = lists.length ? blocksToDraw(model, mode, lists) : [];
       if (!lists.length) plan = undefined;

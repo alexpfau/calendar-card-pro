@@ -34,5 +34,14 @@
   "showAll": "Összes megjelenítése",
   "hideAll": "Összes elrejtése",
   "groupSources": "Naptárak: {names}",
+  "only": "Csak",
+  "showOnly": "Csak egy megjelenítése",
+  "notAssigned": "Nincs hozzárendelve",
+  "onlyName": "Csak {name}",
+  "showOnlyName": "Csak {name} megjelenítése",
+  "onlyChosen": "Összes megjelenítése vagy kijelölés módosítása, csak {name} látható",
+  "onlyEveryone": "Csak, mindenki látható",
+  "onlyStatus": "Csak {name} látható.",
+  "everyoneShown": "Mindenki látható.",
   "private": "Privát"
 }

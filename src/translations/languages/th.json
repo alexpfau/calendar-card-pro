@@ -47,5 +47,14 @@
   "showAll": "แสดงทั้งหมด",
   "hideAll": "ซ่อนทั้งหมด",
   "groupSources": "จาก {names}",
+  "only": "เฉพาะ",
+  "showOnly": "แสดงเฉพาะ",
+  "notAssigned": "ยังไม่มอบหมาย",
+  "onlyName": "เฉพาะ {name}",
+  "showOnlyName": "แสดงเฉพาะ {name}",
+  "onlyChosen": "แสดงทั้งหมดหรือเปลี่ยนการเลือก แสดงเฉพาะ {name}",
+  "onlyEveryone": "เฉพาะ แสดงทุกคน",
+  "onlyStatus": "แสดงเฉพาะ {name}",
+  "everyoneShown": "แสดงทุกคน",
   "private": "ส่วนตัว"
 }

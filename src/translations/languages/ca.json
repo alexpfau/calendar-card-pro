@@ -42,5 +42,14 @@
   "showAll": "Mostra-ho tot",
   "hideAll": "Amaga-ho tot",
   "groupSources": "Calendaris: {names}",
+  "only": "Només",
+  "showOnly": "Mostra només",
+  "notAssigned": "Sense assignar",
+  "onlyName": "Només {name}",
+  "showOnlyName": "Mostra només {name}",
+  "onlyChosen": "Mostra-ho tot o canvia la selecció, només es mostra {name}",
+  "onlyEveryone": "Només, es mostra tothom",
+  "onlyStatus": "Només es mostra {name}.",
+  "everyoneShown": "Es mostra tothom.",
   "private": "Privat"
 }

@@ -176,6 +176,10 @@ describe('the review', () => {
     ).toEqual(['Chip Ben Ben', 'Lane Ben Ben', 'Color #3f51b5 #3f51b5']);
     expect(ben.querySelector('tbody td:last-child .face')).not.toBeNull();
     expect(ben.textContent).toContain('Chores comes with it. Every to-do on it will be Ben’s.');
+    // What the card's first person brings, said once.
+    expect(editor.shadowRoot!.querySelector('.conversion-page')!.textContent).toContain(
+      'its calendar filter offers Only, to show one person at a time, and to-dos on shared lists',
+    );
   });
 
   it('writes the people and belongs_to as one undo step, and lands on them', async () => {

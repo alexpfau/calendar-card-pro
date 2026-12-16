@@ -141,6 +141,9 @@ function settled(summary: unknown, keys: ReadonlyMap<string, string>): Summary {
       chip.face = false;
     }
   }
+  // A card's first person brings Only (backlog item 823), and on a card that assigns, the menu's
+  // Not assigned row: card-wide, said once above the review rather than by any one set.
+  read.menu = read.menu.filter((row) => !(row.id === undefined && row.label === 'Not assigned'));
   for (const row of read.menu) row.id = key(row.id);
   read.filter = read.filter.map((id) => key(id) as string).sort();
   for (const lane of read.lanes) lane.key = key(lane.key);

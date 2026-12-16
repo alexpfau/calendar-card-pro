@@ -34,5 +34,14 @@
   "showAll": "Hiện tất cả",
   "hideAll": "Ẩn tất cả",
   "groupSources": "Từ {names}",
+  "only": "Chỉ",
+  "showOnly": "Chỉ hiện",
+  "notAssigned": "Chưa giao",
+  "onlyName": "Chỉ {name}",
+  "showOnlyName": "Chỉ hiện {name}",
+  "onlyChosen": "Hiện tất cả hoặc đổi lựa chọn, chỉ hiện {name}",
+  "onlyEveryone": "Chỉ, đang hiện mọi người",
+  "onlyStatus": "Chỉ hiện {name}.",
+  "everyoneShown": "Đang hiện mọi người.",
   "private": "Riêng tư"
 }

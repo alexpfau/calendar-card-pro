@@ -17,7 +17,13 @@
  * each of their lists (backlog item 563).
  */
 
-import { mdiCalendarFilter, mdiChevronDown } from '@mdi/js';
+import {
+  mdiAccountMinusOutline,
+  mdiCalendarFilter,
+  mdiCheck,
+  mdiChevronDown,
+  mdiClose,
+} from '@mdi/js';
 import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -62,6 +68,35 @@ export interface LegendCalendar {
    * nothing of its own.
    */
   bare?: boolean;
+}
+
+/**
+ * The filter's Only (backlog item 823): a selection of its own beside the chips, which shows one
+ * chip's calendars and lists, and a person's to-dos on every list, or the to-dos nobody took. Only
+ * a card with a person or shared space written offers it.
+ */
+export interface LegendOnly {
+  /** What it shows: a chip's id, or {@link LegendOnly.unassignedKey}; undefined for everyone. */
+  chosen?: string;
+  /** The key of Not assigned, the to-dos nobody took. */
+  unassignedKey: string;
+  /** Whether the picker offers Not assigned: on a card that assigns to-dos to its people. */
+  unassigned: boolean;
+  /** The words: the control's, the picker's heading and Not assigned's. */
+  label: string;
+  heading: string;
+  notAssigned: string;
+  /** "Only {name}", the line saying what it shows while the chips are not drawn. */
+  onlyName: string;
+  /** "Show only {name}", a menu row's Only button's name. */
+  showOnlyName: string;
+  /** The control's name while it shows everyone, and while it shows one ("…{name}…"). */
+  everyoneName: string;
+  chosenName: string;
+  /** What its status region says after the last change it made; empty before. */
+  status: string;
+  /** Shows one chip's, or Not assigned, or everyone again for undefined. */
+  onOnly: (key: string | undefined) => void;
 }
 
 /** What the card hands the wrapper when it should draw the legend. */
@@ -116,6 +151,8 @@ export interface CalendarLegend {
   onDisclose?: (id: string, open: boolean) => void;
   /** Shows every calendar listed, or hides every one: the menu's Show all and Hide all. */
   onSetAll: (shown: boolean) => void;
+  /** The filter's Only, on a card that offers it (backlog item 823). */
+  only?: LegendOnly;
 }
 
 /**
@@ -127,6 +164,8 @@ export interface LegendChange {
   fingerprint: string;
   /** Every calendar now hidden. */
   hidden: ReadonlyArray<string>;
+  /** What the filter's Only shows now, null for everyone (backlog item 823). */
+  only?: string | null;
   /**
    * Whether `localStorage` took the change. A card taking up the set takes this up with it, or
    * it would catch up with a storage that never held the set and show the calendars again.
@@ -154,6 +193,13 @@ export const LEGEND_CHANGED_EVENT = 'calendar-card-pro-legend-changed';
 /** The legend's menu, to the controller: its kind, and the stand-ins its surface is read off. */
 const LEGEND_MENU: Menu.MenuParts = {
   kind: 'legend',
+  surface: 'legend-menu-surface',
+  page: 'legend-menu-page',
+};
+
+/** Only's picker, to the controller, its surface read off the same stand-ins as the menu's. */
+const ONLY_MENU: Menu.MenuParts = {
+  kind: 'only',
   surface: 'legend-menu-surface',
   page: 'legend-menu-page',
 };
@@ -454,8 +500,31 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
   // A person: a checkbox for all of them, mixed while partly shown, and a button that opens their
   // split, their calendar and each of their lists by name. It opens by itself while they are
   // partly shown, so a device's odd state is never folded away, and stays as the viewer leaves it.
+  // Only, beside a chip's row (backlog item 823): outside its checkbox's label, so a press on it
+  // never toggles the chip, and named for it, so eight of them never read as eight "Only"s.
+  const only = legend.only;
+  const onlyButton = (id: string, name: string) =>
+    only
+      ? html`<button
+          type="button"
+          class="legend-menu-only"
+          aria-label=${only.showOnlyName.replace('{name}', name)}
+          aria-pressed=${only.chosen === id ? 'true' : 'false'}
+          @click=${() => {
+            if (!legend.inert) only.onOnly(only.chosen === id ? undefined : id);
+          }}
+        >
+          ${only.label}
+        </button>`
+      : nothing;
   const person = (calendar: LegendCalendar) => {
-    if (!calendar.parts) return row(calendar);
+    if (!calendar.parts) {
+      return only
+        ? html`<div class="legend-menu-only-row">
+            ${row(calendar)}${onlyButton(calendar.id, calendar.name)}
+          </div>`
+        : row(calendar);
+    }
     const members = membersOf(calendar);
     const checked = checkedOf(members);
     const open = legend.opened?.get(calendar.id) ?? checked === 'mixed';
@@ -497,6 +566,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
             <path d=${mdiChevronDown}></path>
           </svg>
         </button>
+        ${onlyButton(calendar.id, calendar.name)}
       </div>
       ${
         open
@@ -521,6 +591,19 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       <div class="legend-menu-heading" aria-hidden="true">${heading}</div>
       ${items.map((item) => person(item))}
     </div>`;
+  // Not assigned's row and Only's status, at the menu's end, on a card that offers Only.
+  const onlyTail = only
+    ? [
+        only.unassigned
+          ? html`<div class="legend-menu-only-row legend-menu-unassigned">
+              <span class="legend-menu-row legend-menu-plain"
+                >${unassignedMark()}<span class="legend-menu-label">${only.notAssigned}</span></span
+              >${onlyButton(only.unassignedKey, only.notAssigned)}
+            </div>`
+          : nothing,
+        html`<span class="legend-only-status" role="status">${only.status}</span>`,
+      ]
+    : [];
   const showAll = renderSetAllButton(legend, true, !filtered, filtered);
   const hideAll = renderSetAllButton(legend, false, emptied, !filtered);
   const className = filtered
@@ -567,8 +650,12 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
             ? [
                 section(name, legend.calendars),
                 legend.lists.length > 0 ? section(legend.listsName ?? '', legend.lists) : nothing,
+                ...onlyTail,
               ]
-            : legend.calendars.map((calendar) => row(calendar))
+            : [
+                ...legend.calendars.map((calendar) => (only ? person(calendar) : row(calendar))),
+                ...onlyTail,
+              ]
         }
       </div>
       <span class="legend-menu-surface" aria-hidden="true"></span>
@@ -627,4 +714,213 @@ export function markShortenedChips(root: ParentNode): void {
       chip.removeAttribute('title');
     }
   }
+}
+
+//-----------------------------------------------------------------------------
+// ONLY (backlog item 823)
+//-----------------------------------------------------------------------------
+
+/**
+ * The chips Only can show: each chip of the strip, in its order, a person's and a shared space's
+ * own with their lists.
+ *
+ * @param legend - Legend description from the card
+ * @returns The chips
+ */
+function onlyChoices(legend: CalendarLegend): LegendCalendar[] {
+  return [...legend.calendars, ...(legend.lists ?? [])];
+}
+
+/**
+ * What Only shows now, by name: a chip's, or Not assigned; undefined while it shows everyone.
+ *
+ * @param legend - Legend description from the card
+ * @returns The name, or undefined
+ */
+export function onlyChosenName(legend: CalendarLegend): string | undefined {
+  const only = legend.only;
+  if (only?.chosen === undefined) return undefined;
+  if (only.chosen === only.unassignedKey) return only.notAssigned;
+  return legendItems(legend).find((calendar) => calendar.id === only.chosen)?.name;
+}
+
+/**
+ * Not assigned's mark: a person with a minus, in the secondary text color.
+ *
+ * @returns The mark
+ */
+function unassignedMark(): TemplateResult {
+  return html`<span class="legend-only-mark legend-only-unassigned" aria-hidden="true"
+    ><svg viewBox="0 0 24 24" focusable="false">
+      <path d=${mdiAccountMinusOutline}></path></svg
+  ></span>`;
+}
+
+/**
+ * A choice's mark: its face, as its chip draws it, else a dot in its color.
+ *
+ * @param calendar - The chip
+ * @returns The mark
+ */
+function onlyMark(calendar: LegendCalendar): TemplateResult {
+  return calendar.face
+    ? html`<span class="legend-only-mark legend-chip-face" aria-hidden="true"
+        >${calendar.face}</span
+      >`
+    : html`<span class="legend-only-mark legend-only-dot" aria-hidden="true"></span>`;
+}
+
+/**
+ * Render Only's control at the strip's start, and the picker it opens (concept §8, D10).
+ *
+ * The control is compact and reads **Only** while everyone shows and **Show all** while Only
+ * shows one, never a name: which one reads on the chips. It keeps the room of the wider of its
+ * two words, so the strip beside it never moves as they change, and its name says its state
+ * ("Show all or change selection, only Anna shown").
+ *
+ * The picker, "Show only", lists every chip with its face, and Not assigned on a card that assigns
+ * to-dos. A press shows that one, and a press on the one shown, or on Show all, everyone again. It
+ * stays open, so the next person is one press away, and closes as every toolbar menu does
+ * (`menu.ts`). A polite status says what it shows after each press.
+ *
+ * @param legend - Legend description from the card
+ * @returns The control and its picker, or nothing where the card offers no Only
+ */
+export function renderOnlyControl(legend: CalendarLegend): TemplateResult | typeof nothing {
+  const only = legend.only;
+  if (!only) return nothing;
+  const chosen = onlyChosenName(legend);
+  const name = chosen === undefined ? only.everyoneName : only.chosenName.replace('{name}', chosen);
+  const onClick = (ev: MouseEvent) => {
+    ev.stopPropagation();
+    const dialog = (
+      ev.currentTarget as HTMLElement
+    ).parentElement?.querySelector<HTMLDialogElement>('dialog.legend-only-menu');
+    if (dialog) Menu.pressMenuButton(ev, dialog, legend.inert, ONLY_MENU);
+  };
+  const choose = (key: string | undefined) => {
+    if (!legend.inert) only.onOnly(key);
+  };
+  // Read from the name, so the words and the name never disagree.
+  const shown = chosen !== undefined;
+  // The chosen one's choice, else the first, is where a key that opens the picker lands.
+  const first = only.chosen ?? onlyChoices(legend)[0]?.id;
+  const choice = (id: string, label: string, mark: TemplateResult, color: string) =>
+    html`<button
+      type="button"
+      class=${only.chosen === id ? 'legend-only-choice chosen' : 'legend-only-choice'}
+      style=${styleMap({ '--calendar-card-legend-color': color })}
+      data-only=${id}
+      aria-pressed=${only.chosen === id ? 'true' : 'false'}
+      ?autofocus=${id === first}
+      @click=${() => choose(only.chosen === id ? undefined : id)}
+    >
+      ${mark}<span class="legend-only-name">${label}</span>${
+        only.chosen === id
+          ? html`<svg class="legend-only-check" viewBox="0 0 24 24" aria-hidden="true">
+              <path d=${mdiCheck}></path>
+            </svg>`
+          : nothing
+      }
+    </button>`;
+  return html`<div class="legend-only-control" @click=${stopCardGesture}>
+    <button
+      type="button"
+      class=${shown ? 'legend-only shown' : 'legend-only'}
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-label=${name}
+      @pointerdown=${stopCardGesture}
+      @click=${onClick}
+    >
+      <span class=${shown ? 'legend-only-word unseen' : 'legend-only-word'} aria-hidden="true"
+        >${only.label}<svg class="legend-only-chevron" viewBox="0 0 24 24" focusable="false">
+          <path d=${mdiChevronDown}></path></svg
+      ></span>
+      <span class=${shown ? 'legend-only-word' : 'legend-only-word unseen'} aria-hidden="true"
+        >${legend.showAllLabel}</span
+      >
+    </button>
+    <dialog
+      class="legend-menu legend-only-menu"
+      tabindex="-1"
+      aria-label=${only.heading}
+      @pointerdown=${stopCardGesture}
+      @click=${Menu.closeOnPressOutside}
+    >
+      <div class="legend-only-head">
+        <span class="legend-only-heading" aria-hidden="true">${only.heading}</span>
+        <button
+          type="button"
+          class=${shown ? 'legend-menu-action' : 'legend-menu-action unavailable'}
+          data-action="show-all"
+          aria-disabled=${shown ? nothing : 'true'}
+          @click=${() => {
+            if (shown) choose(undefined);
+          }}
+        >
+          ${legend.showAllLabel}
+        </button>
+      </div>
+      <div class="legend-only-choices" role="group" aria-label=${only.heading}>
+        ${onlyChoices(legend).map((calendar) =>
+          choice(calendar.id, calendar.name, onlyMark(calendar), calendar.color),
+        )}
+      </div>
+      ${
+        only.unassigned
+          ? html`<div class="legend-only-unassigned-choice">
+              ${choice(
+                only.unassignedKey,
+                only.notAssigned,
+                unassignedMark(),
+                'var(--secondary-text-color)',
+              )}
+            </div>`
+          : nothing
+      }
+      <span class="legend-only-status" role="status">${only.status}</span>
+      <span class="legend-menu-surface" aria-hidden="true"></span>
+      <span class="legend-menu-page" aria-hidden="true"></span>
+    </dialog>
+  </div>`;
+}
+
+/**
+ * Render the line that says what Only shows where its control is not drawn: under the heading
+ * while the chips fold into the filter's button, as on a phone, and in the To-dos view, which draws
+ * none (W2 § filtering). One pill, "Only Maya ×", whose × shows everyone again; nothing while Only
+ * shows everyone, so the line costs room only while it says something.
+ *
+ * @param legend - Legend description from the card
+ * @returns The line, or nothing
+ */
+export function renderOnlyLine(legend: CalendarLegend): TemplateResult | typeof nothing {
+  const only = legend.only;
+  const name = onlyChosenName(legend);
+  if (!only || name === undefined) return nothing;
+  const chip = legendItems(legend).find((calendar) => calendar.id === only.chosen);
+  const mark = chip ? onlyMark(chip) : unassignedMark();
+  return html`<div class="card-toolbar legend-only-line">
+    <span
+      class="legend-only-pill"
+      style=${styleMap({
+        '--calendar-card-legend-color': chip?.color ?? 'var(--secondary-text-color)',
+      })}
+      >${mark}<span class="legend-only-pill-name">${only.onlyName.replace('{name}', name)}</span
+      ><button
+        type="button"
+        class="legend-only-clear"
+        aria-label=${legend.showAllLabel}
+        @pointerdown=${stopCardGesture}
+        @click=${(ev: Event) => {
+          ev.stopPropagation();
+          if (!legend.inert) only.onOnly(undefined);
+        }}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d=${mdiClose}></path>
+        </svg></button
+    ></span>
+  </div>`;
 }

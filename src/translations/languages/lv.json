@@ -42,5 +42,14 @@
   "showAll": "Rādīt visus",
   "hideAll": "Paslēpt visus",
   "groupSources": "Kalendāri: {names}",
+  "only": "Tikai",
+  "showOnly": "Rādīt tikai",
+  "notAssigned": "Nav piešķirts",
+  "onlyName": "Tikai {name}",
+  "showOnlyName": "Rādīt tikai {name}",
+  "onlyChosen": "Rādīt visus vai mainīt atlasi, rāda tikai {name}",
+  "onlyEveryone": "Tikai, rāda visus",
+  "onlyStatus": "Rāda tikai {name}.",
+  "everyoneShown": "Rāda visus.",
   "private": "Privāts"
 }

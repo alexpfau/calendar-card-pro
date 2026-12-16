@@ -34,5 +34,14 @@
   "showAll": "Tout afficher",
   "hideAll": "Tout masquer",
   "groupSources": "Calendriers : {names}",
+  "only": "Seulement",
+  "showOnly": "Afficher seulement",
+  "notAssigned": "Non attribué",
+  "onlyName": "Seulement {name}",
+  "showOnlyName": "Afficher seulement {name}",
+  "onlyChosen": "Tout afficher ou changer la sélection, seulement {name} affiché",
+  "onlyEveryone": "Seulement, tout le monde affiché",
+  "onlyStatus": "Seulement {name} affiché.",
+  "everyoneShown": "Tout le monde affiché.",
   "private": "Privé"
 }

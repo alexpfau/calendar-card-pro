@@ -237,7 +237,8 @@ export function install(kit: TodoKit): TodoRuntime {
         return { overdue: false, canAdd: false, overdueText: '' };
       }
       const session = sessionOf(host);
-      const model = session.model();
+      // The rows the people filter shows (backlog item 823): every list, each with its counts.
+      const model = session.filtered();
       const hidden = new Set(host.hiddenLists());
       // ◧'s dot belongs to the calendar view, so it follows the filter (spec §3.6).
       const counts = railCounts({
