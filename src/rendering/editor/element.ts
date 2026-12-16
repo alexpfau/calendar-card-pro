@@ -9441,7 +9441,15 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _openAdd(opener: string, sources: ReadonlyArray<string> = []): void {
     this._adding = AddProfile.fresh(opener, sources);
-    this._focusSoon([`[data-add-dialog] ${Focus.byFocusKey('add-name')}`]);
+    // Into the name's own input once the dialog is shown, a microtask after it is drawn.
+    void this.updateComplete.then(() =>
+      setTimeout(() => {
+        const name = this.renderRoot.querySelector<HTMLElement>(
+          `[data-add-dialog] ${Focus.byFocusKey('add-name')}`,
+        );
+        if (name) Focus.focusInto(name);
+      }),
+    );
   }
 
   /** Closes Add, focus back on the button that opened it, writing nothing. */
@@ -9530,10 +9538,13 @@ export class CalendarCardProEditor extends LitElement {
       data-add-dialog
       aria-labelledby="add-dialog-title"
       ${ref((element) => {
+        // Lit hands the element over before it is in the document, where showModal throws.
         const dialog = element as HTMLDialogElement | undefined;
-        if (dialog !== undefined && !dialog.open && typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        }
+        queueMicrotask(() => {
+          if (dialog?.isConnected && !dialog.open && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+          }
+        });
       })}
       @cancel=${(event: Event) => {
         event.preventDefault();
