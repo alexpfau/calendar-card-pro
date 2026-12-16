@@ -2450,12 +2450,12 @@ entries, saying so on its page.
 drops that entry alone; **Remove** on a calendar row drops every entry the calendar has. Neither
 asks for confirmation: the line it leaves where the row was carries Undo, and takes focus.
 
-**Add is one panel, and adds a calendar only once** (backlog item 821). Add Calendar, Add To-do
-List and the People & Shared Spaces block's Add all open it in their own place, and those two
-buttons are drawn as they always were, so a card that adopts nothing keeps its overview byte for
-byte. Its picker finds calendars and lists and leaves out only what the panel holds, since one on
+**Add is one button and one panel, and adds a calendar only once** (backlog item 821, D9). One
+**Add** (`data-focus="add"`) replaces Add Calendar and Add To-do List on every card, at the foot
+of People & Shared Spaces on a card that has one, else at the foot of Calendars, and opens the
+panel in its place. That is the one change the zero-impact records took for it. Its picker finds calendars and lists and leaves out only what the panel holds, since one on
 the card can be moved under a person or a shared space. A shared space with exactly one source and
-no name or look writes that source alone through Add Calendar's or Add To-do List's own write; there,
+no name or look writes that source alone, as the old Add Calendar and Add To-do List did; there,
 a source already on the card shows "Anna is already on the card." with Open Anna instead of enabling
 Add. A second entry of one calendar comes only from Duplicate.
 
@@ -2467,8 +2467,8 @@ editor writes once and keeps through renames, so it needs no keys of its own: an
 that takes the id away closes the page. A calendar's or a list's page under someone leaves out
 the fields its owner gives (`plan.ts` › `PlanCtx.resting`, gated ones too) and keeps their keys
 written. The block, the facts and the owner choice draw nothing on a card without identities, and
-each sits in a binding the page already had, so the zero-impact records move only by the editor's
-stylesheet fingerprint.
+each sits in a binding the page already had, so beyond Add the zero-impact records move only by
+the editor's stylesheet fingerprint.
 
 **Reordering never moves a row in the DOM until it writes.** A calendar has one drag handle, on its
 own row (`reorder.ts` decides the order; `views/reorder.ts` draws the handle and follows the

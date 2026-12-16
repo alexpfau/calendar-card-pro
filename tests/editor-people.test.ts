@@ -118,7 +118,7 @@ describe('the People & Shared Spaces block', () => {
 describe('Add', () => {
   it('writes a plain calendar from Add Calendar, as it always did', async () => {
     const editor = await mountEditor({ config_version: V, entities: [] }, { hass: hass() });
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     await changeField(editor, 'add_calendar:pick', 'calendar.family', CHASSIS);
     expect(control(editor, 'add-confirm')?.textContent?.trim()).toBe('Add Family');
     await press(editor, 'add-confirm');
@@ -132,7 +132,7 @@ describe('Add', () => {
       { config_version: V, entities: ['calendar.work'] },
       { hass: hass() },
     );
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     await pick(editor, 'add-kind:person');
     await send(editor, 'add-name', { name: 'Anna' });
     await send(editor, 'add-person', { person: 'person.anna' });
@@ -167,7 +167,7 @@ describe('Add', () => {
 
   it('suggests Birthdays under Shared, and writes nothing until Add', async () => {
     const editor = await mountEditor({ config_version: V, entities: [] }, { hass: hass() });
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     expect(editor.shadowRoot!.querySelector('[data-hint="birthdays"]')).not.toBeNull();
     await press(editor, 'add-birthdays');
     expect(lastConfig(editor)).toBeUndefined();
@@ -184,12 +184,12 @@ describe('Add', () => {
 
   it('closes on Cancel and on Escape, focus back on the button that opened it', async () => {
     const editor = await mountEditor(FAMILY, { hass: hass() });
-    await press(editor, 'add-people');
+    await press(editor, 'add');
     expect(editor.shadowRoot!.querySelector('[data-add-panel]')).not.toBeNull();
     await press(editor, 'add-cancel');
     await new Promise((resolve) => setTimeout(resolve));
     expect(editor.shadowRoot!.querySelector('[data-add-panel]')).toBeNull();
-    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add-people'));
+    expect(editor.shadowRoot!.activeElement).toBe(control(editor, 'add'));
   });
 });
 

@@ -565,7 +565,7 @@ describe('re-pointing an entry', () => {
 describe('Add Calendar', () => {
   it('offers every calendar and list but those chosen, and adds nothing until Add', async () => {
     const editor = await mount([ANNA, { entity: BEN, label: 'B' }, BEN]);
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
     const picker = editor.shadowRoot!.querySelector<
       HTMLElement & {
         schema: ReadonlyArray<{ selector: { entity: { exclude_entities?: string[] } } }>;
@@ -588,7 +588,7 @@ describe('Add Calendar', () => {
 
   it('points to a calendar already on the card rather than adding it again', async () => {
     const editor = await mount([ANNA]);
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
 
     await changeField(editor, 'add_calendar:pick', ANNA, CHASSIS);
 
@@ -602,9 +602,9 @@ describe('Add Calendar', () => {
 
   it('stays offered, withheld only while a query is typed', async () => {
     const editor = await mount([ANNA]);
-    expect(control(editor, 'add-calendar')).not.toBeNull();
+    expect(control(editor, 'add')).not.toBeNull();
     await changeField(editor, 'filter:search', 'anna', CHASSIS);
-    expect(control(editor, 'add-calendar')).toBeNull();
+    expect(control(editor, 'add')).toBeNull();
   });
 
   it('shows the empty state on a card with no calendars', async () => {
@@ -613,7 +613,7 @@ describe('Add Calendar', () => {
     expect(
       editor.shadowRoot!.querySelector('.cal-empty')?.textContent?.replace(/\s+/g, ' ').trim(),
     ).toBe('No Calendars Yet Add the calendars this card shows.');
-    expect(control(editor, 'add-calendar')).not.toBeNull();
+    expect(control(editor, 'add')).not.toBeNull();
   });
 });
 
@@ -758,7 +758,7 @@ describe('across entries and places', () => {
 
   it('puts focus on Open when the calendar chosen is already on the card', async () => {
     const editor = await mount([ANNA]);
-    await press(editor, 'add-calendar');
+    await press(editor, 'add');
 
     await changeField(editor, 'add_calendar:pick', ANNA, CHASSIS);
     await editor.updateComplete;

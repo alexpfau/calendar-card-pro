@@ -306,7 +306,7 @@ describe('the chassis draws exactly the forms subforms.ts declares', () => {
       ).toEqual([filter]);
       // Add's fields are drawn only while Add is open, below the filter bar: the name, then the
       // picker.
-      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add-calendar"]')!.click();
+      editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="add"]')!.click();
       await editor.updateComplete;
       const adding = formsOf(editor, CHASSIS).map((form) => form.schema);
       expect(adding, view).toHaveLength(3);

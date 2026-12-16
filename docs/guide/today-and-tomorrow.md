@@ -77,7 +77,7 @@ time_grid:
 Grid leaves locations off its blocks by default; the popover a tap opens shows them.
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give your calendars their own with **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add To-do List** beside Add Calendar.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The faces above are this family's: give your calendars their own with **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add**.
 :::
 
 ## 🧭 What It Adds

@@ -30,7 +30,7 @@ todo_lists:
 ```
 
 ::: tip Build It in the Editor
-Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, add the lists with **Add To-do List**, then remove the card's calendars: the To-do Lists block moves to the top. Each list's page sets its name, label and color. See [To-do Lists](/features/editor#to-do-lists).
+Quick Setup builds a card on calendars, so it does not offer this one. In the visual editor, add the lists with **Add**, then remove the card's calendars: the To-do Lists block moves to the top. Each list's page sets its name, label and color. See [To-do Lists](/features/editor#to-do-lists).
 :::
 
 ## 🧭 What It Adds
