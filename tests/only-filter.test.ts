@@ -163,6 +163,33 @@ describe('per-to-do filtering', () => {
     expect(await titles(card)).toEqual(['Charge the drill']);
   });
 
+  it('hides the to-dos of a person whose chip holds lists alone, once it is off', async () => {
+    const { card } = await cafe({ entities: [ANNA] });
+    expect(chips(card)['identity:ben']).toBe(true);
+    await press(card, '.legend-chip[data-calendar="identity:ben"]');
+    expect(await titles(card)).toEqual([
+      'Descale the machine',
+      'Prepare the party',
+      'Count the till',
+      'Restock the shelf',
+    ]);
+  });
+
+  it('brings back the lists its people emptied with Show Lists', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, ...CAFE }, at, JOBS.slice(0, 4), [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    for (const who of ['maya', 'leo', 'ben']) {
+      await press(card, `.legend-chip[data-calendar="identity:${who}"]`);
+    }
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-rail [data-at="all"]');
+    expect(drawn(card)).toEqual([]);
+    await press(card, '.todo-sb-hidden .todo-button');
+    expect(drawn(card)).toHaveLength(5);
+  });
+
   it('keeps a person used twice shown while either of their chips is on', async () => {
     const identities = [
       ...CAFE.identities,
@@ -238,6 +265,11 @@ describe('Only', () => {
     await press(card, '.legend-chip[data-calendar="identity:maya"]');
     expect(chips(card)['identity:maya']).toBe(false);
     expect(chips(card)['identity:ben']).toBe(true);
+    // A gray chip of one person alone shows them.
+    await press(card, '.legend-chip[data-calendar="identity:maya"]');
+    await onlyFromMenu(card, 'Maya');
+    await press(card, '.legend-chip[data-calendar="identity:leo"]');
+    expect(chips(card)['identity:leo']).toBe(true);
   });
 
   it('reads from its control, never a name, and says its state in its name', async () => {
@@ -316,6 +348,29 @@ describe('Only', () => {
     expect(changes[changes.length - 1]?.only).toBe('identity:maya');
     await settle([second.card]);
     expect(await titles(second.card)).toEqual(['Descale the machine', 'Prepare the party']);
+  });
+
+  it('shows everyone while the chip it shows is not drawn for this viewer', async () => {
+    const at = home();
+    const config = {
+      ...LIST_CARD,
+      ...CAFE,
+      todo_lists: [
+        { entity: CHORES, belongs_to: 'cafe', visibility: [{ condition: 'user', users: ['u'] }] },
+        { entity: ERRANDS, belongs_to: 'ben' },
+      ],
+    };
+    writeOnlyChoice(
+      configFingerprint({ type: 'custom:calendar-card-pro', ...config }),
+      'identity:maya',
+    );
+    const card = await mount(config, at, JOBS, [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    // Maya holds nothing, and no list this viewer sees takes assignees: no chip of hers, no Only.
+    expect(chips(card)['identity:maya']).toBeUndefined();
+    expect((card as Hosted)._activeHiddenCalendars.size).toBe(0);
+    expect(await titles(card)).toEqual(['Charge the drill']);
   });
 
   it('shows everyone while the card is being edited', async () => {

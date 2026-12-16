@@ -3252,13 +3252,15 @@ class CalendarCardPro extends LitElement {
     const only = this._only;
     if (only === null || this._isBeingEdited || !this._wantsOnly) return null;
     if (only === ViewChoice.ONLY_UNASSIGNED) return this._offersUnassigned ? only : null;
-    if (this._filterIds.includes(only)) return only;
+    // Only a chip the filter draws for this viewer: one its conditions took away shows everyone.
+    if (this._legendCalendarIds().includes(only)) return only;
     // An identity whose lists are all it holds has a chip of theirs, keyed as the identity.
     const identity = Identities.identityOfKey(only, this.config);
-    const lists = Object.values(this.config._identities?.lists ?? {});
+    const gone = this._goneIds;
+    const lists = Object.entries(this.config._identities?.lists ?? {});
     return identity !== undefined &&
       identity.show_in_legend !== false &&
-      lists.some((look) => look.owner === identity.id)
+      lists.some(([list, look]) => look.owner === identity.id && !gone.has(list))
       ? only
       : null;
   }
@@ -3453,9 +3455,13 @@ class CalendarCardPro extends LitElement {
       const tokens = new Map<string, boolean>();
       for (const identity of projection.identities) {
         if (identity.kind !== 'person') continue;
-        const key = Identities.identityKey(identity.id);
+        // Off while everything their chip holds is off: their calendars and lists, or a chip of
+        // lists alone, its lists. A chip the filter does not list is never off.
+        const members = [...this._chipMembers(Identities.identityKey(identity.id))].filter((id) =>
+          listed.has(id),
+        );
+        const off = members.length > 0 && members.every((id) => hidden.has(id));
         const token = identity.person ?? identity.id;
-        const off = listed.has(key) && hidden.has(key);
         tokens.set(token, (tokens.get(token) ?? true) && off);
       }
       const off = [...tokens].filter(([, isOff]) => isOff).map(([token]) => token);
@@ -15924,12 +15930,19 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Shows every list the filter hides, and leaves hidden calendars hidden: the sidebar's Show
-   * Lists, where the filter hides every list (spec §6.8).
+   * Lists, where the filter hides every list (spec §6.8). On a card whose people's chips hide their
+   * to-dos (backlog item 823), it shows the people too, whose calendars come back with their chips,
+   * so the lists they emptied show again; and it leaves Only.
    */
   private _showLists(): void {
     const lists = new Set(this._todoSetup.lists);
+    const people = new Set(
+      (this.config._identities?.identities ?? [])
+        .filter((identity) => identity.kind === 'person')
+        .map((identity) => Identities.identityKey(identity.id)),
+    );
     this._hideCalendars(
-      new Set([...this._hiddenCalendars].filter((id) => !lists.has(id))),
+      new Set([...this._hiddenCalendars].filter((id) => !lists.has(id) && !people.has(id))),
       'Showed every list',
     );
   }

@@ -165,8 +165,8 @@ export const identityStyles: CSSResult = css`
     outline-offset: 2px;
   }
 
-  /* The accent as text, held to the contrast the menu's commands hold, in their three tiers
-     (.legend-menu-action in styles.ts). */
+  /* The accent as text, held to the contrast the menu's commands hold, in their first two tiers
+     (.legend-menu-action in styles.ts); the relative-color tier stays in the card's own sheet. */
   .legend-only,
   .legend-menu-only {
     --calendar-card-accent-ink: color-mix(
@@ -190,18 +190,6 @@ export const identityStyles: CSSResult = css`
         in oklab,
         var(--calendar-card-accent-ink-source) 45%,
         var(--primary-text-color)
-      );
-    }
-  }
-
-  @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
-    (width: round(1px, 1px)) {
-    .legend-only,
-    .legend-menu-only {
-      --calendar-card-accent-ink: oklab(
-        from
-          color-mix(in oklab, var(--calendar-card-accent-ink-source) 45%, var(--primary-text-color))
-          l calc(a * 2.2) calc(b * 2.2)
       );
     }
   }

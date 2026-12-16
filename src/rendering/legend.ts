@@ -801,7 +801,8 @@ export function renderOnlyControl(legend: CalendarLegend): TemplateResult | type
   const choose = (key: string | undefined) => {
     if (!legend.inert) only.onOnly(key);
   };
-  const shown = only.chosen !== undefined;
+  // Read from the name, so the words and the name never disagree.
+  const shown = chosen !== undefined;
   // The chosen one's choice, else the first, is where a key that opens the picker lands.
   const first = only.chosen ?? onlyChoices(legend)[0]?.id;
   const choice = (id: string, label: string, mark: TemplateResult, color: string) =>
