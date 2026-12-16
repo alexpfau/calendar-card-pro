@@ -752,7 +752,18 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
     const ids = PICK_IDS[menu];
     // Focus lands on the row checked, the first of several, as a menu opens.
     const first = `#${ids.menu} .todo-pick-option[data-key="${CSS.escape(checked)}"]`;
-    return html`<div class="todo-pick" data-pick=${menu} @focusout=${leave(menu)}>
+    return html`<div
+      class="todo-pick"
+      data-pick=${menu}
+      @focusout=${leave(menu)}
+      @mousedown=${(ev: MouseEvent) => {
+        // While its menu is open, a press on its row or one of its rows keeps focus where it is.
+        // WebKit focuses no button a press lands on, so the press blurred the row focused into the
+        // field above, and the menu closed before the press's click could pick (add-row.ts guards
+        // the same with its press count).
+        if (open) ev.preventDefault();
+      }}
+    >
       <button
         type="button"
         class="cell field todo-pick-row"
