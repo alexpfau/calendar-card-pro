@@ -60,6 +60,7 @@
   "reasonNotOnCard": "Njegov popis više nije na ovoj kartici.",
   "reasonUnknown": "Nije naveden razlog.",
   "descriptionNotKept": "{list} ne sprema bilješke.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} ne sprema vrijeme.",
   "dateNotKept": "{list} ne sprema datume.",
   "clearProgress": "Uklonjeno {done} od {total}",

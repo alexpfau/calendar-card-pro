@@ -60,6 +60,7 @@
   "reasonNotOnCard": "Jeho seznam už na této kartě není.",
   "reasonUnknown": "Nebyl uveden žádný důvod.",
   "descriptionNotKept": "{list} neukládá poznámky.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} neukládá čas.",
   "dateNotKept": "{list} neukládá datum.",
   "clearProgress": "Odebráno {done} z {total}",

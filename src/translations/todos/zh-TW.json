@@ -54,6 +54,7 @@
   "reasonNotOnCard": "它所在的列表已不在此卡片上。",
   "reasonUnknown": "未提供原因。",
   "descriptionNotKept": "「{list}」無法儲存備註。",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "「{list}」無法儲存時間。",
   "dateNotKept": "「{list}」無法儲存日期。",
   "clearProgress": "已清除 {done}/{total} 項",

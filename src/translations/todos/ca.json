@@ -57,6 +57,7 @@
   "reasonNotOnCard": "La seva llista ja no és en aquesta targeta.",
   "reasonUnknown": "No s'ha indicat cap motiu.",
   "descriptionNotKept": "{list} no desa notes.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} no desa hores.",
   "dateNotKept": "{list} no desa dates.",
   "clearProgress": "Eliminades {done} de {total}",

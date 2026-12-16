@@ -63,6 +63,7 @@
   "reasonNotOnCard": "Його списку більше немає на цій картці.",
   "reasonUnknown": "Причину не вказано.",
   "descriptionNotKept": "Список «{list}» не зберігає нотатки.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "Список «{list}» не зберігає час.",
   "dateNotKept": "Список «{list}» не зберігає дати.",
   "clearProgress": "Видалено {done} з {total}",

@@ -9,6 +9,7 @@
 
 import type { Due } from './due';
 import {
+  type NotesLine,
   type Priority,
   assigneesOf,
   composeNotes,
@@ -89,9 +90,10 @@ export function composeChange(
   if (change.priority && moved(priorityOf(line), change.priority, (a, b) => a === b)) {
     return 'changed';
   }
-  let next = line;
-  if (change.assignees) next = withAssignees(next, change.assignees.to);
-  if (change.priority) next = withPriority(next, change.priority.to);
+  const next = lineWith(line, {
+    ...(change.assignees && { assignees: change.assignees.to }),
+    ...(change.priority && { priority: change.priority.to ?? null }),
+  });
   const written = composeNotes(change.body ? change.body.to : body, next);
   if (limit !== undefined && written !== null && [...written].length > limit) return 'too_long';
   return { description: written };
@@ -283,23 +285,72 @@ export function priorityWrite(
 }
 
 /**
- * An edit's change in the form its card writes: on a card that reads the notes line, new notes go
- * as the notes shown, from those the edit opened on, so the line is kept (backlog item 817).
+ * An edit's change in the form its card writes: new notes go as the notes shown, from those the
+ * edit opened on, so the notes line is kept (backlog item 817, DESIGN A3). Every card reads the
+ * line, so every edit, inline or in the details, keeps it.
  *
  * @param change - The change, its notes as shown
  * @param opened - The notes as shown when the edit opened
- * @param reads - Whether the card reads the notes line
  * @returns The change to send
  */
-export function editedNotes(change: Change, opened: string | null, reads: boolean): Change {
-  if (!reads || change.description === undefined) return change;
+export function editedNotes(change: Change, opened: string | null): Change {
+  if (change.description === undefined) return change;
   const { description, ...rest } = change;
   return { ...rest, notes: { body: { from: opened, to: description } } };
 }
 
+/** What a write changes of a to-do's notes: its notes shown, its assignees, its priority. */
+export interface NotesEdit {
+  /** The notes shown, as drafted; undefined keeps them. */
+  readonly body?: string | null;
+  /** The assignees to give it, replacing its own; undefined keeps them. */
+  readonly assignees?: readonly string[];
+  /** The priority to give it; null takes it off, undefined keeps it. */
+  readonly priority?: Priority | null;
+}
+
 /**
- * A to-do's notes to add or move with on a card that reads the notes line: the notes shown, with
- * the line the to-do holds, or the one a new to-do is given (backlog item 817).
+ * A line with an edit's assignees and priority laid over it: only the keys the edit names change,
+ * every other key, and every token the card does not know, kept.
+ *
+ * @param line - The line, or null for none
+ * @param edit - What changes
+ * @returns The line
+ */
+function lineWith(line: NotesLine | null, edit: NotesEdit): NotesLine | null {
+  let next = line;
+  if (edit.assignees) next = withAssignees(next, edit.assignees);
+  if (edit.priority !== undefined) next = withPriority(next, edit.priority ?? undefined);
+  return next;
+}
+
+/**
+ * The notes a move or an add sends, under the one contract for the notes line (DESIGN A3): the
+ * to-do's notes as stored where nothing of them changes, line and all, written back as it was; an
+ * edit changes only the parts it names. A list that keeps no notes is sent none: the details, and
+ * a drop that opens them, say so first ({@link losesLine}).
+ *
+ * @param stored - The to-do's notes as stored, line and all; null for a new to-do
+ * @param edit - What changes
+ * @param keepsNotes - Whether the list it goes to keeps notes
+ * @returns The notes to send; null for none
+ */
+export function notesToSend(
+  stored: string | null,
+  edit: NotesEdit = {},
+  keepsNotes = true,
+): string | null {
+  if (!keepsNotes) return null;
+  if (edit.body === undefined && !edit.assignees && edit.priority === undefined) {
+    return stored || null;
+  }
+  const { body, line } = parseNotes(stored);
+  return composeNotes(edit.body !== undefined ? edit.body : body, lineWith(line, edit));
+}
+
+/**
+ * {@link notesToSend} for notes drafted in full: a to-do's notes to add or move with, the line
+ * the to-do holds, or the one a new to-do is given (backlog item 817).
  *
  * @param notes - The notes shown, as drafted
  * @param stored - The to-do's notes as stored, whose line goes with it; null for a new to-do
@@ -311,11 +362,21 @@ export function notesWith(
   stored: string | null,
   set: { readonly assignees?: readonly string[]; readonly priority?: Priority | null } = {},
 ): string | null {
-  let line = parseNotes(stored).line;
-  if (set.assignees) line = withAssignees(line, set.assignees);
-  // Null takes a priority off.
-  if (set.priority !== undefined) line = withPriority(line, set.priority ?? undefined);
-  return composeNotes(notes, line);
+  return notesToSend(stored, { ...set, body: notes });
+}
+
+/**
+ * Whether moving a to-do to a list loses who it is assigned to, or its priority: its line says
+ * either, and the list keeps no notes (DESIGN A3), which the move says before it goes.
+ *
+ * @param stored - The to-do's notes as stored
+ * @param keepsNotes - Whether the list it goes to keeps notes
+ * @returns Whether it does
+ */
+export function losesLine(stored: string | null, keepsNotes: boolean): boolean {
+  if (keepsNotes) return false;
+  const { line } = parseNotes(stored);
+  return assigneesOf(line).length > 0 || priorityOf(line) !== undefined;
 }
 
 /**

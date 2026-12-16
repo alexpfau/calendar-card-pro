@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
-import { NO_ROSTER, assigns, notesLimit, rosterOf } from '../src/todos/assignees';
+import { NO_ROSTER, notesLimit, rosterOf } from '../src/todos/assignees';
 import { resolveTodos } from '../src/todos/config';
 import type { TodoRoster } from '../src/todos/kit';
 import { buildModel, notesOf } from '../src/todos/model';
@@ -26,6 +26,8 @@ import {
   composeChange,
   editWrite,
   editedNotes,
+  losesLine,
+  notesToSend,
   notesWith,
   priorityWrite,
 } from '../src/todos/writes';
@@ -249,15 +251,45 @@ describe('a change of the notes', () => {
     expect(composeChange('🍅'.repeat(8170), change)).not.toBe('too_long');
   });
 
-  it('goes as new notes from those opened on a card that reads the line, and as written elsewhere', () => {
-    expect(editedNotes({ description: 'Bathroom', summary: 'Tap' }, 'Kitchen sink', true)).toEqual({
+  it('goes as new notes from those opened, on every card, so the line is kept', () => {
+    expect(editedNotes({ description: 'Bathroom', summary: 'Tap' }, 'Kitchen sink')).toEqual({
       summary: 'Tap',
       notes: { body: { from: 'Kitchen sink', to: 'Bathroom' } },
     });
-    expect(editedNotes({ description: 'Bathroom' }, 'Kitchen sink', false)).toEqual({
-      description: 'Bathroom',
-    });
-    expect(editedNotes({ summary: 'Tap' }, 'Kitchen sink', true)).toEqual({ summary: 'Tap' });
+    expect(editedNotes({ summary: 'Tap' }, 'Kitchen sink')).toEqual({ summary: 'Tap' });
+  });
+});
+
+describe('the one write contract for the notes line (DESIGN A3)', () => {
+  const STORED = 'Kitchen sink\nCCP-META/1:  assignee=ben,zoe ;priority=high; color=blue';
+
+  it('sends the notes as stored, the line as written, where nothing of them changes', () => {
+    expect(notesToSend(STORED)).toBe(STORED);
+    expect(notesToSend(STORED, {}, true)).toBe(STORED);
+  });
+
+  it('changes only the key an edit names, keeping every other key and unknown token', () => {
+    expect(notesToSend(STORED, { priority: 1 })).toBe(
+      'Kitchen sink\nCCP-META/1: assignee=ben,zoe; priority=low; color=blue',
+    );
+    expect(notesToSend(STORED, { assignees: ['anna', 'zoe'] })).toBe(
+      'Kitchen sink\nCCP-META/1: assignee=anna,zoe; priority=high; color=blue',
+    );
+    // A line nothing on changed goes back as it was written.
+    expect(notesToSend(STORED, { body: 'Bathroom' })).toBe(
+      'Bathroom\nCCP-META/1:  assignee=ben,zoe ;priority=high; color=blue',
+    );
+    expect(notesToSend(STORED, { priority: null, assignees: [] })).toBe(
+      'Kitchen sink\nCCP-META/1: color=blue',
+    );
+  });
+
+  it('sends no notes to a list that keeps none, and says when that loses the line', () => {
+    expect(notesToSend(STORED, {}, false)).toBeNull();
+    expect(losesLine(STORED, false)).toBe(true);
+    expect(losesLine(STORED, true)).toBe(false);
+    expect(losesLine('Kitchen sink', false)).toBe(false);
+    expect(losesLine('Kitchen sink\nCCP-META/1: color=blue', false)).toBe(false);
   });
 });
 
@@ -335,62 +367,77 @@ function modelOf(
 describe('a card reading the line', () => {
   const items = [pushed('h1', 'Take out recycling', { description: `Blue bin\n${LINE}` })];
 
-  it('reads none with both switches off: the line is notes, as in any other app', async () => {
+  it('reads and hides the line with both switches off, assigning and prioritizing nothing', async () => {
     const at = await setup(items);
     for (const model of [
       modelOf(at, {}),
       modelOf(at, {}, NO_ROSTER),
       modelOf(at, { assignees: false, priority: false }, ROSTER),
     ]) {
-      expect(model.notesLine).toBeUndefined();
+      expect(model.notesLine).toMatchObject({ assigning: false, priority: false });
       const row = model.lists[0].rows[0];
-      expect(row.meta).toBeUndefined();
-      expect(notesOf(row)).toBe(`Blue bin\n${LINE}`);
-      expect(model.lists[0].assigns).toBeUndefined();
+      expect(row.meta).toEqual({
+        notes: 'Blue bin',
+        assignees: ['person.anna', 'person.ben'],
+        priority: 3,
+        newer: false,
+      });
+      expect(notesOf(row)).toBe('Blue bin');
+      expect(model.lists.map((list) => [list.assigns, list.prioritizes])).toEqual([
+        [false, false],
+        [false, false],
+      ]);
     }
   });
 
-  it('assigns on its own once it has a person and a shared list that keeps notes', async () => {
+  it('assigns on its own once it has someone and a list that keeps notes, every list alike', async () => {
     const at = await setup(items);
     const model = modelOf(at, {}, ROSTER);
     // Priority, unset, comes on with assigning; `false` keeps it off.
-    expect(model.notesLine).toEqual({ assigning: true, priority: true, roster: ROSTER });
+    expect(model.notesLine).toEqual({
+      assigning: true,
+      priority: true,
+      roster: ROSTER,
+      offersAssignees: true,
+    });
     const [household, annas] = model.lists;
     expect([household.assigns, household.prioritizes]).toEqual([true, true]);
     const off = modelOf(at, { priority: false }, ROSTER);
-    expect(off.notesLine).toEqual({ assigning: true, priority: false, roster: ROSTER });
+    expect(off.notesLine).toMatchObject({ assigning: true, priority: false });
     expect(off.lists[0].prioritizes).toBe(false);
-    // Anna's list is hers alone: its to-dos take no assignees, and the line is still kept hidden.
-    expect(annas.assigns).toBe(false);
+    // A profile's own list hands its to-dos out too (DESIGN §3), whatever the roster says of it.
+    expect(annas.assigns).toBe(true);
     expect(notesOf(annas.rows[0])).toBe('Batteries');
-    const row = household.rows[0];
-    expect(notesOf(row)).toBe('Blue bin');
-    expect(row.meta).toEqual({
-      notes: 'Blue bin',
-      assignees: ['person.anna', 'person.ben'],
-      priority: 3,
-      newer: false,
-    });
+    expect(household.rows[0].meta?.assignees).toEqual(['person.anna', 'person.ben']);
   });
 
-  it('does not assign without a person, a shared list, or a shared list keeping notes', async () => {
+  it('offers Assigned To only with two or more profiles, and assigns nothing without notes', async () => {
     const people = await setup(items);
-    expect(modelOf(people, {}, { ...ROSTER, people: [] }).notesLine).toBeUndefined();
-    expect(
-      modelOf(people, {}, { ...ROSTER, takesAssignees: () => false }).notesLine,
-    ).toBeUndefined();
+    const one = modelOf(people, {}, { ...ROSTER, people: ROSTER.people.slice(0, 1) });
+    expect(one.notesLine).toMatchObject({ assigning: true, offersAssignees: false });
+    expect(modelOf(people, {}, { ...ROSTER, people: [] }).notesLine).toMatchObject({
+      assigning: false,
+      offersAssignees: false,
+    });
     const noNotes = await setup(items, 127 - 64);
-    expect(modelOf(noNotes, {}, ROSTER).notesLine).toBeUndefined();
-    expect(
-      assigns(resolveTodos({}), ROSTER, [{ id: HOUSEHOLD, notes: true }]) &&
-        !assigns(resolveTodos({ assignees: false }), ROSTER, [{ id: HOUSEHOLD, notes: true }]),
-    ).toBe(true);
+    const without = modelOf(noNotes, {}, ROSTER);
+    expect(without.lists[0].assigns).toBe(false);
+    expect(without.lists[1].assigns).toBe(true);
+    expect(modelOf(people, { assignees: false }, ROSTER).notesLine).toMatchObject({
+      assigning: false,
+      offersAssignees: false,
+    });
   });
 
   it('reads priority alone where `priority` is on, on every list that keeps notes', async () => {
     const at = await setup(items);
     const model = modelOf(at, { priority: true });
-    expect(model.notesLine).toEqual({ assigning: false, priority: true, roster: NO_ROSTER });
+    expect(model.notesLine).toEqual({
+      assigning: false,
+      priority: true,
+      roster: NO_ROSTER,
+      offersAssignees: false,
+    });
     expect(model.lists.map((list) => [list.assigns, list.prioritizes])).toEqual([
       [false, true],
       [false, true],
@@ -538,7 +585,7 @@ describe('a write of the line', () => {
   it('edits new notes in, the line kept, and sends notes as written where the card reads no line', async () => {
     const at = await setup(items);
     at.ops.start(
-      editWrite(HOUSEHOLD, 'h1', editedNotes({ description: 'Green bin' }, 'Blue bin', true), 127),
+      editWrite(HOUSEHOLD, 'h1', editedNotes({ description: 'Green bin' }, 'Blue bin'), 127),
     );
     at.ops.start(editWrite(ANNAS, 'a1', { description: 'Green bin' }, 127));
     await settle();

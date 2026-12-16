@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Su lista ya no está en esta tarjeta.",
   "reasonUnknown": "No se indicó ningún motivo.",
   "descriptionNotKept": "{list} no guarda notas.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} no guarda horas.",
   "dateNotKept": "{list} no guarda fechas.",
   "clearProgress": "Eliminadas {done} de {total}",

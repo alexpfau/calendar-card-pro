@@ -499,15 +499,46 @@ describe('the rule for a row', () => {
     expect(rowShown(quiet, row(['person.ben']), { off: new Set(['person.ben']) })).toBe(true);
   });
 
-  it('under Only, shows a list of its own whole, and of others its person’s or nobody’s', () => {
+  it('under Only, shows its person’s to-dos anywhere, and its own lists’ untouched ones (A4)', () => {
     const maya = { off: new Set<string>(), only: { whole: new Set([ERRANDS]), assignedTo: 'm' } };
-    expect(rowShown({ ...list, id: ERRANDS }, row(['b']), maya)).toBe(true);
+    const errands = { ...list, id: ERRANDS };
+    // On Maya's own list: hers, and those nobody is assigned; never one given to Ben.
+    expect(rowShown(errands, row([]), maya)).toBe(true);
+    expect(rowShown(errands, row(['m']), maya)).toBe(true);
+    expect(rowShown(errands, row(['b']), maya)).toBe(false);
+    // On another list: hers alone.
     expect(rowShown(list, row(['m', 'b']), maya)).toBe(true);
     expect(rowShown(list, row(['b']), maya)).toBe(false);
     expect(rowShown(list, row([]), maya)).toBe(false);
     const nobody = { off: new Set<string>(), only: { whole: new Set<string>(), unassigned: true } };
     expect(rowShown(list, row([]), nobody)).toBe(true);
+    expect(rowShown(errands, row([]), nobody)).toBe(true);
     expect(rowShown(list, row(['b']), nobody)).toBe(false);
+  });
+
+  it('reads only the tokens the roster recognizes, an unknown one as nobody (A4)', () => {
+    const roster = {
+      people: [
+        { token: 'm', identity: 'm' },
+        { token: 'b', identity: 'b' },
+      ],
+      takesAssignees: () => true,
+    };
+    const maya = { off: new Set<string>(), only: { whole: new Set([ERRANDS]), assignedTo: 'm' } };
+    const nobody = { off: new Set<string>(), only: { whole: new Set<string>(), unassigned: true } };
+    const errands = { ...list, id: ERRANDS };
+    // Unknown only: reads as not assigned, so under its own list's profile and Not assigned.
+    expect(rowShown(errands, row(['zoe']), maya, roster)).toBe(true);
+    expect(rowShown(list, row(['zoe']), maya, roster)).toBe(false);
+    expect(rowShown(list, row(['zoe']), nobody, roster)).toBe(true);
+    expect(rowShown(list, row(['zoe', 'b']), nobody, roster)).toBe(false);
+    // A list that keeps no notes, or doesn't assign: every to-do reads as not assigned.
+    const quiet = { ...errands, assigns: false };
+    expect(rowShown(quiet, row(['b']), maya, roster)).toBe(true);
+    expect(rowShown({ ...list, assigns: false }, row(['m']), maya, roster)).toBe(false);
+    expect(rowShown({ ...list, assigns: false }, row(['m']), nobody, roster)).toBe(true);
+    // Chips: an unknown assignee never hides a row.
+    expect(rowShown(list, row(['zoe']), { off: new Set(['m', 'b']) }, roster)).toBe(true);
   });
 });
 

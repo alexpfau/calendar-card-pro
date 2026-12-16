@@ -54,6 +54,7 @@
   "reasonNotOnCard": "このToDoのリストはこのカードにありません。",
   "reasonUnknown": "理由は示されませんでした。",
   "descriptionNotKept": "{list}ではメモを保存できません。",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list}では時刻を保存できません。",
   "dateNotKept": "{list}では日付を保存できません。",
   "clearProgress": "{total}件中{done}件を削除済み",

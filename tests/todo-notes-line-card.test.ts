@@ -89,15 +89,16 @@ async function typeAndSave(card: Card, selector: string, value: string) {
 }
 
 describe('a card with both switches off', () => {
-  it('shows the line as the notes it is, and sends notes as written', async () => {
+  it('still hides the line, and keeps it when its notes are edited', async () => {
     const { at, card } = await onChores();
-    expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
+    expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
+    expect(card.shadowRoot!.innerHTML).not.toContain('CCP-META');
     await editPlumber(card);
     expect($<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes')!.value).toBe(
-      `Kitchen sink\n${LINE}`,
+      'Kitchen sink',
     );
     await typeAndSave(card, '.todo-add-notes', 'Bathroom');
-    expect(updates(at)).toEqual([{ item: 'p1', description: 'Bathroom' }]);
+    expect(updates(at)).toEqual([{ item: 'p1', description: `Bathroom\n${LINE}` }]);
   });
 });
 
@@ -255,9 +256,9 @@ describe('a café card: people with no calendars, and one shared list', () => {
     ]);
   });
 
-  it('reads none where `assignees: false` turns it off', async () => {
+  it('still hides the line where `assignees: false` turns assigning off', async () => {
     const { card } = await onChores({ ...CAFE, todos: { assignees: false } });
-    expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
+    expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
   });
 
   it('hands over no one on a card without people', async () => {

@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Listesi artık bu kartta değil.",
   "reasonUnknown": "Bir neden belirtilmedi.",
   "descriptionNotKept": "{list} listesi not saklamıyor.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} listesi saat saklamıyor.",
   "dateNotKept": "{list} listesi tarih saklamıyor.",
   "clearProgress": "{total} öğeden {done} tanesi kaldırıldı",

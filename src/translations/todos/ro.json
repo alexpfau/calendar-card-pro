@@ -60,6 +60,7 @@
   "reasonNotOnCard": "Lista ei nu mai este pe acest card.",
   "reasonUnknown": "Nu a fost indicat niciun motiv.",
   "descriptionNotKept": "{list} nu păstrează note.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} nu păstrează orele.",
   "dateNotKept": "{list} nu păstrează datele.",
   "clearProgress": "Eliminate {done} din {total}",

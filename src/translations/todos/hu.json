@@ -57,6 +57,7 @@
   "reasonNotOnCard": "A listája már nincs ezen a kártyán.",
   "reasonUnknown": "Nem volt megadva ok.",
   "descriptionNotKept": "A(z) {list} lista nem tárol jegyzeteket.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "A(z) {list} lista nem tárol időpontokat.",
   "dateNotKept": "A(z) {list} lista nem tárol dátumokat.",
   "clearProgress": "{done}/{total} eltávolítva",

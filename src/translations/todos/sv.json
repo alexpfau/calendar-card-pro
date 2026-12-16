@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Dess lista finns inte längre på det här kortet.",
   "reasonUnknown": "Ingen anledning angavs.",
   "descriptionNotKept": "{list} sparar inte anteckningar.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} sparar inte tider.",
   "dateNotKept": "{list} sparar inte datum.",
   "clearProgress": "{done} av {total} borttagna",

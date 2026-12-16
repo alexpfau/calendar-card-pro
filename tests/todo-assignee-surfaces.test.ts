@@ -231,9 +231,10 @@ describe('a person assigned by her identity’s id', () => {
 });
 
 describe('a person’s list', () => {
-  it('draws no faces under its own header, and her face where lists meet', async () => {
+  it('hands its to-dos out too: the assignee’s face under its own header', async () => {
     const page = await onDestination(`list:${ERRANDS}`);
-    expect(row(page.card, ERRANDS, 'e1')?.querySelector('.todo-faces')).toBeNull();
+    // Every list that keeps notes hands its to-dos out, a profile's own included (DESIGN §3).
+    expect(facesOf(row(page.card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
     document.body.replaceChildren();
     const { card } = await onDestination('today');
     // Hers by her list, whatever an assignment made elsewhere says (model A).
@@ -315,10 +316,8 @@ describe('a card without people', () => {
   it('takes no priority unless it sets one, since it assigns nothing', async () => {
     const unset = await onDestination(`list:${CHORES}`, { todos: { sidebar_min_rows: 2 } });
     expect(unset.card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
-    // Its notes line is notes like any other.
-    expect(text(row(unset.card, CHORES, 'y1')?.querySelector('.todo-notes'))).toContain(
-      'CCP-META/1',
-    );
+    // Its notes line is still read and hidden: every card does (DESIGN §3).
+    expect(text(row(unset.card, CHORES, 'y1')?.querySelector('.todo-notes'))).toBe('Double A');
     document.body.replaceChildren();
     const set = await onDestination(`list:${CHORES}`, {
       todos: { sidebar_min_rows: 2, priority: true },
@@ -383,12 +382,12 @@ describe('the details', () => {
     expect(updates(at)).toEqual([{ item: 'r1', description: null }]);
   });
 
-  it('offer no Assigned to on a person’s list, which is hers alone', async () => {
+  it('offer Assigned to on a person’s list too, which hands its to-dos out', async () => {
     const { root } = await details('r1', {
       config: { ...config, todo_lists: [{ entity: CHORES, belongs_to: 'ben' }] },
       chores: CHORES_NOW,
     });
-    expect(root.querySelector('.todo-pick:not(.todo-priority-pick)')).toBeNull();
+    expect(root.querySelector('.todo-pick:not(.todo-priority-pick)')).not.toBeNull();
     expect(root.querySelector('.todo-priority-pick')).not.toBeNull();
   });
 });

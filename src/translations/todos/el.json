@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Η λίστα της δεν βρίσκεται πλέον σε αυτήν την κάρτα.",
   "reasonUnknown": "Δεν δόθηκε αιτία.",
   "descriptionNotKept": "Η λίστα «{list}» δεν αποθηκεύει σημειώσεις.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "Η λίστα «{list}» δεν αποθηκεύει ώρες.",
   "dateNotKept": "Η λίστα «{list}» δεν αποθηκεύει ημερομηνίες.",
   "clearProgress": "Αφαιρέθηκαν {done} από {total}",

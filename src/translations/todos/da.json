@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Dens liste er ikke længere på dette kort.",
   "reasonUnknown": "Der blev ikke angivet nogen årsag.",
   "descriptionNotKept": "{list} gemmer ikke noter.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} gemmer ikke tidspunkter.",
   "dateNotKept": "{list} gemmer ikke datoer.",
   "clearProgress": "{done} af {total} fjernet",

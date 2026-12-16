@@ -57,6 +57,7 @@
   "reasonNotOnCard": "Sen lista ei ole enää tällä kortilla.",
   "reasonUnknown": "Syytä ei annettu.",
   "descriptionNotKept": "Lista {list} ei tallenna muistiinpanoja.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "Lista {list} ei tallenna kellonaikoja.",
   "dateNotKept": "Lista {list} ei tallenna päivämääriä.",
   "clearProgress": "Poistettu {done}/{total}",

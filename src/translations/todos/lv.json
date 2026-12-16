@@ -60,6 +60,7 @@
   "reasonNotOnCard": "Tā saraksts vairs nav šajā kartē.",
   "reasonUnknown": "Iemesls netika norādīts.",
   "descriptionNotKept": "Saraksts „{list}“ neglabā piezīmes.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "Saraksts „{list}“ neglabā laiku.",
   "dateNotKept": "Saraksts „{list}“ neglabā datumus.",
   "clearProgress": "Noņemti {done} no {total}",

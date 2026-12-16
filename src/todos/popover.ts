@@ -27,7 +27,7 @@ import {
   moveText,
   repeats,
 } from './move';
-import { type Priority, parseNotes, sameAssignees } from './notes-line';
+import { type Priority, sameAssignees } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import { personTile, priorityMarks } from './people';
 import type { Session } from './session';
@@ -41,6 +41,8 @@ import {
   deleteWrite,
   editWrite,
   editedNotes,
+  losesLine,
+  notesToSend,
   notesWith,
   sameDue,
 } from './writes';
@@ -1037,16 +1039,10 @@ export function itemSession(
       update();
       return;
     }
-    const description =
-      draft.description === undefined && !set.assignees && set.priority === undefined
-        ? row.item.description
-        : row.meta
-          ? notesWith(
-              draft.description !== undefined ? draft.description || null : notesOf(row),
-              row.item.description,
-              set,
-            )
-          : draft.description || null;
+    const description = notesToSend(row.item.description, {
+      ...set,
+      ...(draft.description !== undefined && { body: draft.description || null }),
+    });
     submitted = { summary, due, description };
     phase = 'moving';
     error = '';
@@ -1108,11 +1104,7 @@ export function itemSession(
     error = '';
     update();
     const later = laterOutcome(session, row.item.summary);
-    const edited = editedNotes(
-      change,
-      draftedFrom !== undefined ? draftedFrom : notesOf(row),
-      !!row.meta,
-    );
+    const edited = editedNotes(change, draftedFrom !== undefined ? draftedFrom : notesOf(row));
     // People and priority are parts of the notes line, each from what it showed (backlog item 817).
     const sent: Change = Object.keys(set).length
       ? {
@@ -1288,10 +1280,12 @@ export function itemSession(
       const moveLines: string[] = [];
       if (target || chosenGone) {
         const notes = draft.description !== undefined ? draft.description : notesOf(row);
-        // Assignees and priority are kept in the notes, and lost with them (backlog item 817).
-        const line = !!row.meta && parseNotes(row.item.description).line !== null;
-        if (target && (notes || line) && !target.keeps.notes) {
+        if (target && notes && !target.keeps.notes) {
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
+        }
+        // Assignees and priority are kept in the notes, and lost with them (DESIGN A3).
+        if (target && losesLine(row.item.description, target.keeps.notes)) {
+          moveLines.push(fill(strings.lineNotKept, { list: target.name }));
         }
         if (target && dueDraft.on && !target.keeps.date) {
           moveLines.push(fill(strings.dateNotKept, { list: target.name }));
@@ -1787,7 +1781,7 @@ export function addSession(
     }
     const kept = list.keeps.notes && notes.trim() ? notes.trim() : null;
     // On a card that reads the notes line, a line typed into new notes stays notes (backlog item 817).
-    const fields = addData(value, session.model().notesLine && kept ? notesWith(kept, null) : kept);
+    const fields = addData(value, kept ? notesWith(kept, null) : kept);
     phase = 'sending';
     error = '';
     update();

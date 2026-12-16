@@ -57,6 +57,7 @@
   "reasonNotOnCard": "De lijst ervan staat niet meer op deze kaart.",
   "reasonUnknown": "Er is geen reden opgegeven.",
   "descriptionNotKept": "{list} bewaart geen notities.",
+  "lineNotKept": "Its assignee and priority won't carry over to {list}.",
   "timeNotKept": "{list} bewaart geen tijden.",
   "dateNotKept": "{list} bewaart geen datums.",
   "clearProgress": "{done} van {total} verwijderd",
