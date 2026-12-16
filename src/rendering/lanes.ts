@@ -11,10 +11,12 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
+import { identityAvatar } from './avatar';
 import * as Leaves from './leaves';
 import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { type AvatarData, renderAvatar } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
@@ -49,6 +51,13 @@ export interface LaneHead {
 
   /** The accent color of the lane's first entry, which rings its label. */
   readonly accent: string;
+
+  /**
+   * The avatar of the one profile the lane is, which the header draws in place of a label, and
+   * that profile's id, whose rows in the lane then leave their avatar to the header (backlog item
+   * 821). Absent for a lane several profiles or calendars share, whose rows keep their own.
+   */
+  readonly avatar?: { readonly data: AvatarData; readonly profile: string };
 }
 
 /**
@@ -80,6 +89,33 @@ function identityLaneName(
 }
 
 /**
+ * The avatar of the profile a lane is, where it is one profile's.
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @param accent - The lane's color, the profile's where it has one
+ * @param hass - Home Assistant, for a person's picture
+ * @returns The avatar and the profile's id, or undefined
+ */
+function laneAvatar(
+  key: string,
+  config: Types.Config,
+  accent: string,
+  hass?: Types.Hass | null,
+): LaneHead['avatar'] {
+  const identity = Identities.identityOfKey(key, config);
+  if (identity === undefined) return undefined;
+  const data = identityAvatar(
+    identity,
+    config,
+    identity.color === undefined ? undefined : accent,
+    hass,
+    config.language,
+  );
+  return data === undefined ? undefined : { data, profile: identity.id };
+}
+
+/**
  * Resolves the name, label and color of each lane. A lane of a list's own (backlog item 494) is
  * named as its lists name it, and takes the label of its first list with one and the color of its
  * first, as `todos.js` draws them; until it has, the lane draws its initial in a neutral ring.
@@ -107,12 +143,15 @@ export function laneHeads(
         if (list?.label) labels = todoListLabelParts(list.label.members, list.label.entity, hass);
         if (labels.length > 0) break;
       }
+      const accent = drawn[0]?.color ?? LIST_LANE_ACCENT;
+      const avatar = laneAvatar(lane.key, config, accent, hass);
       return {
         key: lane.key,
         entityIds: lane.entityIds,
         name: identityLaneName(lane.key, config, hass) ?? lane.key,
         labels,
-        accent: drawn[0]?.color ?? LIST_LANE_ACCENT,
+        accent,
+        ...(avatar !== undefined && { avatar }),
       };
     }
     const first = lane.entries[0];
@@ -125,6 +164,20 @@ export function laneHeads(
       if (labels.length > 0) break;
     }
 
+    const accent = EventUtils.getEntityAccentColorWithOpacity(
+      first.entity,
+      config,
+      undefined,
+      admittedBy(first),
+      registryColors,
+      hass,
+    );
+    const avatar = laneAvatar(
+      lane.key,
+      config,
+      EventUtils.getEntryAccentColor(first, config, registryColors, hass),
+      hass,
+    );
     return {
       key: lane.key,
       entityIds: lane.entityIds,
@@ -132,14 +185,8 @@ export function laneHeads(
         identityLaneName(lane.key, config, hass) ??
         (named ? lane.key : calendarName(first.entity, config, hass)),
       labels,
-      accent: EventUtils.getEntityAccentColorWithOpacity(
-        first.entity,
-        config,
-        undefined,
-        admittedBy(first),
-        registryColors,
-        hass,
-      ),
+      accent,
+      ...(avatar !== undefined && { avatar }),
     };
   });
 }
@@ -217,6 +264,9 @@ export interface LaneOfEvent {
    * drawing the same value another way, as text where the header draws an icon.
    */
   readonly label?: { readonly value: string; readonly type: Helpers.LabelType };
+
+  /** The profile whose avatar the header draws, whose rows here leave theirs out. */
+  readonly avatarProfile?: string;
 }
 
 /**
@@ -231,9 +281,10 @@ export function laneOfEvent(head: LaneHead, index: number): LaneOfEvent {
   return {
     id: laneHeaderId(index),
     label:
-      head.labels.length === 1
+      head.avatar === undefined && head.labels.length === 1
         ? { value: only.value, type: Helpers.resolveLabelType(only.value, only.type) }
         : undefined,
+    ...(head.avatar !== undefined && { avatarProfile: head.avatar.profile }),
   };
 }
 
@@ -266,7 +317,7 @@ export function renderLaneHeader(
   gridRow?: number,
   slot?: DaySlot,
 ): TemplateResult {
-  const labels = head.labels.flatMap((label) => {
+  const labels = (head.avatar === undefined ? head.labels : []).flatMap((label) => {
     const drawn = Leaves.renderLabel(label.value, label.iconColor, label.type, '');
     return drawn === nothing ? [] : [drawn];
   });
@@ -282,7 +333,11 @@ export function renderLaneHeader(
   >
     <span class="lane-label" aria-hidden="true"
       >${
-        labels.length > 0 ? labels : html`<span class="lane-initial">${initialOf(head.name)}</span>`
+        head.avatar !== undefined
+          ? renderAvatar(html, head.avatar.data, { className: 'lane-avatar' })
+          : labels.length > 0
+            ? labels
+            : html`<span class="lane-initial">${initialOf(head.name)}</span>`
       }</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
   </div>`;

@@ -57,7 +57,7 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
-import { resolveAvatar } from './rendering/avatar';
+import { identityAvatar } from './rendering/avatar';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -80,7 +80,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import { type AvatarData, renderAvatar } from './todos/avatar';
+import { renderAvatar } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -15859,42 +15859,14 @@ class CalendarCardPro extends LitElement {
     identity: Types.Identity,
     color: string | undefined,
   ): TemplateResult | undefined {
-    const data = this._profileAvatar(identity, color);
-    return data === undefined ? undefined : renderAvatar(html, data, { size: '100%' });
-  }
-
-  /**
-   * A profile's avatar, resolved against Home Assistant now (`rendering/avatar.ts`).
-   *
-   * Reads today's identities through a narrow adapter until the profiles model lands: an
-   * identity's mark (`label`, its first part) is its `avatar`, `label_type: none` is `none`.
-   *
-   * @param identity - The profile
-   * @param color - Its color, resolved; undefined for none
-   * @returns The avatar, or undefined for none
-   */
-  private _profileAvatar(
-    identity: Types.Identity,
-    color: string | undefined,
-  ): AvatarData | undefined {
-    const mark = Helpers.labelParts(identity.label)[0];
-    const avatar =
-      identity.label_type === 'none'
-        ? 'none'
-        : mark === undefined && identity.kind !== 'person'
-          ? undefined
-          : mark;
-    return resolveAvatar(
-      {
-        name: Identities.identityName(identity, this.hass),
-        ...(identity.person !== undefined && { person: identity.person }),
-        ...(color !== undefined && { color }),
-        ...(avatar !== undefined && { avatar }),
-        iconSource: this.config._identities?.firstSource[identity.id],
-      },
+    const data = identityAvatar(
+      identity,
+      this.config,
+      color,
       this.safeHass,
       this.effectiveLanguage,
     );
+    return data === undefined ? undefined : renderAvatar(html, data, { size: '100%' });
   }
 
   /**

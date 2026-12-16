@@ -53,6 +53,11 @@ export const identityStyles: CSSResult = css`
     vertical-align: middle;
   }
 
+  /* A lane's header draws its profile's avatar as large as a picture label there. */
+  .lane-label > .ccp-avatar.lane-avatar {
+    --ccp-avatar-size: 2.25em;
+  }
+
   /* A face sits at the chip's start: the profile's avatar, as tall as the chip's text. */
   .legend-chip.faced {
     gap: 5px;

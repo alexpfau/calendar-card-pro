@@ -12,6 +12,7 @@
  * - One or two letters: drawn as written, upper case. Longer text draws its initials.
  */
 
+import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
 import { type AvatarData, type AvatarShape, NO_LETTERS_ICON, initialsOf } from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
@@ -143,4 +144,46 @@ function avatarShape(
     return { kind: 'initials', letters: upper(written, locale) };
   }
   return lettersShape(written, locale);
+}
+
+/**
+ * A profile's avatar, read through a narrow adapter until the profiles model lands: an identity's
+ * mark (its `label`, the first part) is its `avatar`, `label_type: none` is `none`, and a shared
+ * space without a mark draws none, as it drew no face before.
+ *
+ * @param identity - The profile
+ * @param config - The card's configuration, for its first source
+ * @param color - Its color, resolved; undefined for none, which draws the neutral disc
+ * @param hass - Home Assistant
+ * @param locale - The card's language
+ * @returns The avatar, or undefined
+ */
+export function identityAvatar(
+  identity: Types.Identity,
+  config: Pick<Types.Config, '_identities'>,
+  color: string | undefined,
+  hass?: Types.Hass | null,
+  locale?: string,
+): AvatarData | undefined {
+  const mark = Helpers.labelParts(identity.label)[0];
+  const avatar =
+    identity.label_type === 'none'
+      ? 'none'
+      : mark === undefined && identity.kind !== 'person'
+        ? undefined
+        : mark;
+  if (avatar === undefined && identity.kind !== 'person' && identity.color === undefined) {
+    return undefined;
+  }
+  return resolveAvatar(
+    {
+      name: Identities.identityName(identity, hass),
+      ...(identity.person !== undefined && { person: identity.person }),
+      ...(color !== undefined && { color }),
+      ...(avatar !== undefined && { avatar }),
+      iconSource: config._identities?.firstSource[identity.id],
+    },
+    hass,
+    locale,
+  );
 }
