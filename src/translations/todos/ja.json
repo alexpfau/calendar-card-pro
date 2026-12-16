@@ -108,7 +108,7 @@
   "reasonTooLong": "このリストにはメモが長すぎます。",
   "assignedTo": "担当者",
   "nobody": "なし",
-  "assignedToNames": "担当: {names}",
+  "assignedToNames": "担当：{names}",
   "unknownPerson": "不明",
   "priority": "優先度",
   "priorityNone": "なし",

@@ -22,6 +22,7 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
+import { normalizeIdentities } from '../src/config/identities';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import {
@@ -57,6 +58,7 @@ const ROOT_KEYS = new Set([
   ...Object.keys(TODO_DEFAULTS),
   'type',
   'config_version',
+  'identities',
   'list',
   'column',
   'time_grid',
@@ -123,6 +125,22 @@ function problems(card: Card): string[] {
     }
   }
 
+  // An identity's key must survive `normalizeIdentities` unchanged, or the card never reads it.
+  if (Array.isArray(card.identities)) {
+    const read = normalizeIdentities(card.identities);
+    (card.identities as Array<Record<string, unknown>>).forEach((identity, i) => {
+      const kept = read.find((each) => each.id === identity?.id) as
+        Record<string, unknown> | undefined;
+      if (!kept) out.push(`identities[${i}] is dropped`);
+      else
+        for (const [key, value] of Object.entries(identity)) {
+          if (kept[key] !== value) out.push(`identities[${i}].${key} is dropped`);
+        }
+    });
+  } else if (hasOwn(card, 'identities')) {
+    out.push('identities must be a list');
+  }
+
   // A per-calendar key must survive `normalizeEntities` unchanged, or it never reaches anything.
   // `tsc` already fails on a key missing from its projection (AGENTS.md, "A per-calendar option
   // missing from `normalizeEntities` is a compile error"); this also catches a value it rewrites.
@@ -182,9 +200,15 @@ describe('the Example Stories cards', () => {
       month: { time_position: 'title' },
       show_location: false,
       entities: [{ entity: 'calendar.a', hue: 'red', max_events_to_show: 1 }],
+      identities: [
+        { id: 'anna', kind: 'person', name: 'Anna', hue: 'red' },
+        { id: 'Ben', kind: 'person' },
+      ],
     });
     expect(planted.sort()).toEqual(
       [
+        'identities[0].hue is dropped',
+        'identities[1] is dropped',
         'deprecated max_events_to_show',
         'unknown tint',
         'unknown toolbar.labels',

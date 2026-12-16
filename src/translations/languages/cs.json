@@ -38,10 +38,10 @@
   "showOnly": "Zobrazit jen",
   "notAssigned": "Nepřiřazeno",
   "onlyName": "Jen {name}",
-  "showOnlyName": "Zobrazit jen {name}",
-  "onlyChosen": "Zobrazit vše nebo změnit výběr, zobrazeno jen {name}",
+  "showOnlyName": "Zobrazit jen: {name}",
+  "onlyChosen": "Zobrazit vše nebo změnit výběr, zobrazeno jen: {name}",
   "onlyEveryone": "Jen, zobrazeni všichni",
-  "onlyStatus": "Zobrazeno jen {name}.",
+  "onlyStatus": "Zobrazeno jen: {name}.",
   "everyoneShown": "Zobrazeni všichni.",
   "private": "Soukromé"
 }

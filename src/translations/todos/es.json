@@ -108,7 +108,7 @@
   "widthResetHint": "Haz doble clic para restablecer",
   "widthEnterHint": "Pulsa Intro para restablecer",
   "reasonChanged": "Mientras tanto, se cambió en otro lugar.",
-  "reasonNewer": "Una versión más reciente de la tarjeta guarda sus personas y su prioridad.",
+  "reasonNewer": "Una versión más reciente de la tarjeta guarda sus personas asignadas y su prioridad.",
   "reasonTooLong": "Las notas serían demasiado largas para esta lista.",
   "assignedTo": "Asignada a",
   "nobody": "Nadie",

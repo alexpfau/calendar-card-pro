@@ -105,7 +105,7 @@
   "widthEnterHint": "按 Enter 键重置",
   "reasonChanged": "在此期间它已在别处被更改。",
   "reasonNewer": "更新版本的卡片保存着它的负责人和优先级。",
-  "reasonTooLong": "备注对于此列表来说会过长。",
+  "reasonTooLong": "备注对此清单来说会过长。",
   "assignedTo": "分配给",
   "nobody": "无人",
   "assignedToNames": "分配给{names}",

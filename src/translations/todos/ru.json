@@ -121,7 +121,7 @@
   "assignedTo": "Назначено",
   "nobody": "Никто",
   "assignedToNames": "назначено: {names}",
-  "unknownPerson": "Неизвестно",
+  "unknownPerson": "Неизвестный",
   "priority": "Приоритет",
   "priorityNone": "Нет",
   "priorityLow": "Низкий",

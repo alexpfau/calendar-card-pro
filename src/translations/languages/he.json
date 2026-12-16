@@ -35,13 +35,13 @@
   "hideAll": "הסתרת הכל",
   "groupSources": "לוחות שנה: {names}",
   "only": "רק",
-  "showOnly": "הצג רק",
-  "notAssigned": "לא משויך",
+  "showOnly": "להציג רק",
+  "notAssigned": "ללא שיוך",
   "onlyName": "רק {name}",
-  "showOnlyName": "הצג רק את {name}",
-  "onlyChosen": "הצג הכל או שנה בחירה, מוצג רק {name}",
+  "showOnlyName": "הצגת {name} בלבד",
+  "onlyChosen": "הצגת הכל או שינוי הבחירה, בתצוגה: {name} בלבד",
   "onlyEveryone": "רק, כולם מוצגים",
-  "onlyStatus": "מוצג רק {name}.",
+  "onlyStatus": "בתצוגה: {name} בלבד.",
   "everyoneShown": "כולם מוצגים.",
   "private": "פרטי"
 }

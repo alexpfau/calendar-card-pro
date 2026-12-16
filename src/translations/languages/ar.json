@@ -48,13 +48,13 @@
   "hideAll": "إخفاء الكل",
   "groupSources": "من {names}",
   "only": "فقط",
-  "showOnly": "عرض فقط",
-  "notAssigned": "غير مُسند",
+  "showOnly": "إظهار فقط",
+  "notAssigned": "غير مُسندة",
   "onlyName": "{name} فقط",
-  "showOnlyName": "عرض {name} فقط",
-  "onlyChosen": "عرض الكل أو تغيير التحديد، يُعرض {name} فقط",
+  "showOnlyName": "إظهار {name} فقط",
+  "onlyChosen": "إظهار الكل أو تغيير التحديد، المعروض: {name} فقط",
   "onlyEveryone": "فقط، يُعرض الجميع",
-  "onlyStatus": "يُعرض {name} فقط.",
+  "onlyStatus": "المعروض: {name} فقط.",
   "everyoneShown": "يُعرض الجميع.",
   "private": "خاص"
 }

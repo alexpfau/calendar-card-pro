@@ -47,9 +47,9 @@
   "notAssigned": "Nicht zugewiesen",
   "onlyName": "Nur {name}",
   "showOnlyName": "Nur {name} anzeigen",
-  "onlyChosen": "Alle anzeigen oder Auswahl ändern, nur {name} angezeigt",
-  "onlyEveryone": "Nur, alle angezeigt",
-  "onlyStatus": "Nur {name} angezeigt.",
-  "everyoneShown": "Alle angezeigt.",
+  "onlyChosen": "Alle anzeigen oder Auswahl ändern, nur {name} wird angezeigt",
+  "onlyEveryone": "Nur, alle werden angezeigt",
+  "onlyStatus": "Nur {name} wird angezeigt.",
+  "everyoneShown": "Alle werden angezeigt.",
   "private": "Privat"
 }

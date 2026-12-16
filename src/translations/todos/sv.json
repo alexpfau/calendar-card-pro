@@ -108,7 +108,7 @@
   "widthResetHint": "Dubbelklicka för att återställa",
   "widthEnterHint": "Tryck på Enter för att återställa",
   "reasonChanged": "Den ändrades någon annanstans under tiden.",
-  "reasonNewer": "En nyare version av kortet hanterar dess personer och prioritet.",
+  "reasonNewer": "En nyare version av kortet hanterar dess tilldelade personer och prioritet.",
   "reasonTooLong": "Anteckningarna skulle bli för långa för den här listan.",
   "assignedTo": "Tilldelad",
   "nobody": "Ingen",

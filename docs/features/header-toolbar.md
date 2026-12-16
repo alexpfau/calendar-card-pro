@@ -416,7 +416,7 @@ chips and the filter button do nothing.
 **Only** shows one person's or one shared space's calendars and to-dos and hides everything else,
 so on a shared wall tablet each worker sees what is theirs in one press, and the next one switches
 in one more. It is part of the calendar filter on a card with
-[people or shared spaces](/features/core-settings#people-shared-spaces), and needs no option of its
+[people or shared spaces](/features/people), and needs no option of its
 own:
 
 ```yaml

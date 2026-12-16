@@ -46,10 +46,10 @@
   "showOnly": "Sýna aðeins",
   "notAssigned": "Ekki úthlutað",
   "onlyName": "Aðeins {name}",
-  "showOnlyName": "Sýna aðeins {name}",
-  "onlyChosen": "Sýna allt eða breyta vali, aðeins {name} sýnt",
-  "onlyEveryone": "Aðeins, allir sýndir",
-  "onlyStatus": "Aðeins {name} sýnt.",
-  "everyoneShown": "Allir sýndir.",
+  "showOnlyName": "Sýna aðeins: {name}",
+  "onlyChosen": "Sýna öll eða breyta vali, aðeins sýnt: {name}",
+  "onlyEveryone": "Aðeins, öll sýnd",
+  "onlyStatus": "Aðeins sýnt: {name}.",
+  "everyoneShown": "Öll sýnd.",
   "private": "Einka"
 }
