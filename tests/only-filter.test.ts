@@ -160,7 +160,7 @@ describe('per-to-do filtering', () => {
       return (
         face.querySelector('img')?.getAttribute('src') ??
         face.querySelector('ha-icon')?.getAttribute('icon') ??
-        text(face.querySelector('.legend-chip-initial'))
+        text(face.querySelector('.ccp-avatar-letters'))
       );
     };
     for (const where of [

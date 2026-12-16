@@ -749,36 +749,6 @@ export function withSecondaryDate(
 // EVENT LEAVES
 //-----------------------------------------------------------------------------
 /**
- * A pictographic character: emoji (as a surrogate pair) or a symbol/dingbat.
- *
- * The `\u2000-\u3300` range is deliberately coarse and overlaps several scripts
- * (Hiragana, Katakana, Bopomofo, Hangul Jamo). `PROSE_CHAR` is what vetoes those,
- * so the two constants have to be read together.
- */
-const GLYPH_CHAR =
-  /[\u2000-\u3300]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]/;
-
-/**
- * A character that makes a label prose rather than ornament: any letter, in any
- * script, plus whitespace.
- *
- * This must stay `\p{L}` and not `A-Za-z`. Matching only Latin letters classified
- * every non-Latin label as a glyph -- either when an emoji was joined directly to
- * a word (`🎉Отпуск`), or, because `GLYPH_CHAR` covers kana, for plain Japanese
- * labels with no emoji at all (`やすみ`). Those then got the single-glyph hanging
- * indent below sized for their full width. Digits are excluded on purpose: `①`
- * and other numeric glyphs are ornament, not prose.
- */
-const PROSE_CHAR = /[\s\p{L}]/u;
-
-/**
- * Whether a text label is a compact glyph (emoji, symbol) rather than prose.
- */
-function isGlyphLabel(label: string): boolean {
-  return GLYPH_CHAR.test(label) && !PROSE_CHAR.test(label);
-}
-
-/**
  * Render calendar label with support for text, emojis, images, and icons
  *
  * @param label - Label content from entity configuration
@@ -813,7 +783,11 @@ export function renderLabel(
     });
   }
 
-  const glyphClass = isGlyphLabel(label) ? ' label-emoji' : '';
+  const glyphClass = Helpers.isGlyphLabel(label)
+    ? ' label-emoji'
+    : type === 'tag'
+      ? ' label-tag'
+      : '';
   return html`<span class="calendar-label${glyphClass}">${label}</span>`;
 }
 
@@ -932,7 +906,11 @@ function renderPillLabels(run: readonly Types.ResolvedLabel[]): TemplateResult |
         }),
       ];
     }
-    const glyphClass = isGlyphLabel(entry.value) ? ' label-emoji' : '';
+    const glyphClass = Helpers.isGlyphLabel(entry.value)
+      ? ' label-emoji'
+      : type === 'tag'
+        ? ' label-tag'
+        : '';
     return [html`<span class="calendar-label${glyphClass}">${entry.value}</span>`];
   });
   if (parts.length === 0) return nothing;

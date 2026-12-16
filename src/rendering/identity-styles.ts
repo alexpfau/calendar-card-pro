@@ -1,36 +1,71 @@
 /**
- * The faces on the calendar filter's chips for people and shared spaces (`config/identities.ts`),
- * and the filter's Only (backlog item 823): apart from the card's own stylesheet, and adopted only
- * by a card with an identity
- * (`syncIdentityStyles`), so a card without one adopts exactly the sheets it always did.
+ * The profiles' stylesheet (backlog item 821): their avatars (`todos/avatar.ts`) wherever the
+ * card draws one, the tag a label can be drawn as, the faces on the calendar filter's chips, and
+ * the filter's Only (backlog item 823). Apart from the card's own stylesheet, and adopted only by
+ * a card with a profile or a tag (`syncIdentityStyles`), so a card with neither adopts exactly
+ * the sheets it always did.
  */
 
 import { type CSSResult, css } from 'lit';
 
+import type * as Types from '../config/types';
+import { avatarStyles } from '../todos/avatar';
+import * as Helpers from '../utils/helpers';
+
 export const identityStyles: CSSResult = css`
-  /* A face sits at the chip's start, a circle as tall as the chip's text, tinted in the chip's
-     color behind a picture that does not fill it, an icon or an initial. */
+  ${avatarStyles(css)}
+
+  /* A tag: a label's words in a neutral gray tag, the text color mixed 9% into nothing behind the
+     text color, smaller and medium weight. Compact lines and Grid inherit their smaller text. */
+  .calendar-label.label-tag {
+    display: inline-block;
+    padding: 0.06em 0.42em;
+    border-radius: 0.36em;
+    background: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+    color: var(--primary-text-color);
+    font-size: 0.78em;
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1.3;
+    text-indent: 0;
+    vertical-align: 0.08em;
+    white-space: nowrap;
+  }
+
+  .calendar-label.label-tag::after {
+    content: none;
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .calendar-label.label-tag {
+      background: var(--secondary-background-color, #e5e5e5);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .calendar-label.label-tag {
+      border: 1px solid CanvasText;
+    }
+  }
+
+  /* An avatar ahead of a title, as a label is: the same 4px gap, 3px on a compact line. */
+  .ccp-avatar.row-avatar {
+    margin-inline-end: 4px;
+    vertical-align: middle;
+  }
+
+  /* A face sits at the chip's start: the profile's avatar, as tall as the chip's text. */
   .legend-chip.faced {
     gap: 5px;
     padding-inline-start: 3px;
   }
 
   .legend-chip-face {
+    --ccp-avatar-size: 18px;
     display: inline-grid;
     flex: none;
     place-items: center;
     inline-size: 18px;
     block-size: 18px;
-    overflow: hidden;
-    border-radius: 50%;
-    background: color-mix(
-      in srgb,
-      var(--calendar-card-legend-color) 22%,
-      var(--card-background-color, #fff)
-    );
-    outline: 1px solid var(--calendar-card-legend-color);
-    font-size: 11px;
-    font-weight: 700;
     line-height: 1;
   }
 
@@ -39,30 +74,9 @@ export const identityStyles: CSSResult = css`
   }
 
   .large-controls .legend-chip-face {
+    --ccp-avatar-size: 24px;
     inline-size: 24px;
     block-size: 24px;
-    font-size: 13px;
-  }
-
-  .legend-chip-face > .label-image {
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-  }
-
-  .legend-chip-face > .label-icon {
-    --mdc-icon-size: 14px;
-    display: inline-flex;
-  }
-
-  .large-controls .legend-chip-face > .label-icon {
-    --mdc-icon-size: 18px;
-  }
-
-  .legend-chip-face > .calendar-label {
-    max-inline-size: 100%;
-    overflow: hidden;
-    font-size: inherit;
   }
 
   /* A faced chip with lists keeps the 8px ring that says so (todo-styles.ts), and its open, half
@@ -122,22 +136,6 @@ export const identityStyles: CSSResult = css`
   .legend-chip.hidden-calendar .legend-chip-face {
     filter: grayscale(1);
     opacity: 0.6;
-    outline-color: transparent;
-  }
-
-  @supports not (color: color-mix(in srgb, red, blue)) {
-    .legend-chip-face {
-      background: var(--card-background-color, #fff);
-    }
-  }
-
-  @media (forced-colors: active) {
-    .legend-chip-face {
-      forced-color-adjust: none;
-      background: Canvas;
-      color: CanvasText;
-      outline-color: CanvasText;
-    }
   }
 
   /* ===== ONLY (backlog item 823) ===== */
@@ -505,17 +503,52 @@ export const identityStyles: CSSResult = css`
 
 const adopted = new WeakSet<ShadowRoot>();
 
+/** The property the avatars' letters read to know the card is dark (`todos/avatar.ts`). */
+const DARK_PROPERTY = '--calendar-card-avatar-dark';
+
 /**
- * Adds the faces' stylesheet to a card's root while it has an identity, and takes it off again
- * once it has none; as a `<style>` element where constructable style sheets are missing. A root
- * that never had one is left alone.
+ * Whether a card needs the profiles' stylesheet: it has a profile, or a calendar or list whose
+ * label holds a tag.
+ *
+ * @param config - The card's configuration
+ * @returns True where it does
+ */
+export function needsIdentityStyles(config: Types.Config | undefined): boolean {
+  if (config === undefined) return false;
+  if (config._identities !== undefined) return true;
+  const known = needs.get(config);
+  if (known !== undefined) return known;
+  const tagged = (entry: unknown): boolean => {
+    if (entry === null || typeof entry !== 'object') return false;
+    const { label, label_type: type } = entry as { label?: unknown; label_type?: unknown };
+    return Helpers.labelPartsOf(label, type).some((part) => part.tag);
+  };
+  const lists = config.todo_lists;
+  const answer =
+    (Array.isArray(config.entities) && config.entities.some(tagged)) ||
+    (Array.isArray(lists) && lists.some(tagged));
+  needs.set(config, answer);
+  return answer;
+}
+
+/** The answer per configuration, which is never changed once read (AGENTS.md). */
+const needs = new WeakMap<Types.Config, boolean>();
+
+/**
+ * Adds the profiles' stylesheet to a card's root while it needs it, and takes it off again once
+ * it does not; as a `<style>` element where constructable style sheets are missing. A root that
+ * never had one is left alone. While it is on, the card's host says whether the card is dark, which
+ * the avatars' letters read.
  *
  * @param root - The card's shadow root
- * @param wanted - Whether the card has an identity
+ * @param wanted - Whether the card needs it ({@link needsIdentityStyles})
+ * @param dark - Whether the card is drawn dark
  */
-export function syncIdentityStyles(root: ShadowRoot, wanted: boolean): void {
+export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = false): void {
   const sheet = identityStyles.styleSheet;
+  const host = root.host as HTMLElement | undefined;
   if (wanted) {
+    host?.style?.setProperty(DARK_PROPERTY, dark ? '1' : '0');
     if (adopted.has(root)) return;
     adopted.add(root);
     if (sheet) {
@@ -529,6 +562,7 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean): void {
     return;
   }
   if (!adopted.delete(root)) return;
+  host?.style?.removeProperty(DARK_PROPERTY);
   if (sheet) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => each !== sheet);
   root.querySelector('style[data-identities]')?.remove();
 }

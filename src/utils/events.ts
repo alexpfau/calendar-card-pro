@@ -3244,8 +3244,13 @@ export function resolveEntityLabel(
   event?: Types.CalendarEventData,
   hass?: Types.Hass | null,
 ): string | undefined {
-  const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
-  if (parts.length === 1) return resolveLabelPart(parts[0], entityId, config, event, hass);
+  const parts = Helpers.labelPartsOf(
+    getEntityLabel(entityId, config, event),
+    getEntitySetting(entityId, 'label_type', config, event),
+  );
+  if (parts.length === 1 && !parts[0].tag) {
+    return resolveLabelPart(parts[0].value, entityId, config, event, hass);
+  }
   const drawn = resolveLabelParts(entityId, config, event, hass);
   return drawn.length === 1 ? drawn[0].value : undefined;
 }
@@ -3357,26 +3362,28 @@ export function resolveLabelParts(
   event?: Types.CalendarEventData,
   hass?: Types.Hass | null,
 ): Types.ResolvedLabel[] {
-  const parts = Helpers.labelParts(getEntityLabel(entityId, config, event));
+  const type = getEntitySetting(entityId, 'label_type', config, event);
+  const parts = Helpers.labelPartsOf(getEntityLabel(entityId, config, event), type);
   if (parts.length === 0) return [];
 
   const iconColor = TemplateValues.colorOf(
     getEntitySetting(entityId, 'label_icon_color', config, event),
     hass,
   );
-  const type = getEntitySetting(entityId, 'label_type', config, event);
 
-  return parts.flatMap((part) => {
-    const value = resolveLabelPart(part, entityId, config, event, hass);
+  return parts.flatMap((part): Types.ResolvedLabel[] => {
+    // A tag is words and only ever words: no sentinel or person id inside one is looked up.
+    if (part.tag) return [{ value: part.value, type: 'tag', alt: '', entityId }];
+    const value = resolveLabelPart(part.value, entityId, config, event, hass);
     if (!value) return [];
     return [
       {
         value,
         iconColor,
         type,
-        alt: labelPartAlt(part, hass),
+        alt: labelPartAlt(part.value, hass),
         entityId,
-        person: PersonPictures.isPersonEntityId(part) ? part : undefined,
+        person: PersonPictures.isPersonEntityId(part.value) ? part.value : undefined,
       },
     ];
   });
@@ -3432,8 +3439,10 @@ export function resolveMergedLabels(
     if (labels.length > 1) return labels;
   }
 
+  // A tag inside a list carries its shape only on its part, so a row with one draws through the
+  // parts as a longer list does.
   const own = resolveLabelParts(event._entityId, config, event, hass);
-  return own.length > 1 ? own : undefined;
+  return own.length > 1 || own.some((label) => label.type === 'tag') ? own : undefined;
 }
 
 /**

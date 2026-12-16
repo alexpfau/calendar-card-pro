@@ -1,0 +1,146 @@
+/**
+ * A profile's avatar, resolved by the card (backlog item 821): what `avatar` as written draws,
+ * read against Home Assistant at render time, so a new picture or icon there shows on its next
+ * state update. The shape and its markup are shared with `todos.js` (`todos/avatar.ts`); the card
+ * hands it the resolved {@link AvatarData}.
+ *
+ * - **Automatic** (unset): the linked Home Assistant person's picture, else the name's initials.
+ * - `none`: no avatar at all.
+ * - `person.*`: that person's picture, else the name's initials.
+ * - `home-assistant`: the icon Home Assistant holds for the profile's first calendar or list.
+ * - A picture's address, an `mdi:` icon or an emoji: drawn as written.
+ * - One or two letters: drawn as written, upper case. Longer text draws its initials.
+ */
+
+import type * as Types from '../config/types';
+import { type AvatarData, type AvatarShape, NO_LETTERS_ICON, initialsOf } from '../todos/avatar';
+import * as EntityIcons from '../utils/entity-icons';
+import * as Helpers from '../utils/helpers';
+import * as PersonPictures from '../utils/person-pictures';
+
+/** What resolving a profile's avatar reads of it. */
+export interface AvatarProfile {
+  /** Its name as the card shows it, which its initials come from. */
+  readonly name: string;
+  /** Its Home Assistant person, whose picture Automatic draws. */
+  readonly person?: string;
+  /** Its color, resolved to CSS; unset draws the neutral gray disc. */
+  readonly color?: string;
+  /** `avatar` as written. */
+  readonly avatar?: string;
+  /** The entity `home-assistant` reads its icon from: its first calendar or list. */
+  readonly iconSource?: string;
+}
+
+/** At most this many letters are drawn as written rather than as a name's initials. */
+const WRITTEN_LETTERS = /^\p{L}{1,2}$/u;
+
+/**
+ * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ *
+ * @param text - The text
+ * @param locale - The card's language
+ * @returns The text, upper case
+ */
+function upper(text: string, locale?: string): string {
+  try {
+    return text.toLocaleUpperCase(locale);
+  } catch {
+    return text.toLocaleUpperCase();
+  }
+}
+
+/**
+ * The letters a name draws, or the icon a name with no letter in it takes.
+ *
+ * @param name - The name
+ * @param locale - The card's language
+ * @returns The shape
+ */
+function lettersShape(name: string, locale?: string): AvatarShape {
+  const letters = initialsOf(name, locale);
+  return letters === '' ? { kind: 'icon', icon: NO_LETTERS_ICON } : { kind: 'initials', letters };
+}
+
+/**
+ * A person's picture, with the name's initials to fall back on, else the initials alone.
+ *
+ * @param person - The person's entity id
+ * @param name - The profile's name
+ * @param hass - Home Assistant
+ * @param locale - The card's language
+ * @returns The shape
+ */
+function personShape(
+  person: string | undefined,
+  name: string,
+  hass: Types.Hass | null | undefined,
+  locale?: string,
+): AvatarShape {
+  const src = PersonPictures.personPicture(person, hass);
+  const letters = lettersShape(name, locale);
+  if (src === undefined) return letters;
+  return { kind: 'picture', src, letters: letters.kind === 'initials' ? letters.letters : '' };
+}
+
+/**
+ * What a profile's avatar draws.
+ *
+ * @param profile - The profile
+ * @param hass - Home Assistant, which holds pictures and icons
+ * @param locale - The card's language, for upper case
+ * @returns The avatar; undefined for `avatar: none`
+ */
+export function resolveAvatar(
+  profile: AvatarProfile,
+  hass?: Types.Hass | null,
+  locale?: string,
+): AvatarData | undefined {
+  const shape = avatarShape(profile, hass, locale);
+  if (shape === undefined) return undefined;
+  return {
+    shape,
+    name: profile.name,
+    ...(profile.color !== undefined && { color: profile.color }),
+  };
+}
+
+/**
+ * The shape a profile's avatar takes.
+ *
+ * @param profile - The profile
+ * @param hass - Home Assistant
+ * @param locale - The card's language
+ * @returns The shape; undefined for `avatar: none`
+ */
+function avatarShape(
+  profile: AvatarProfile,
+  hass: Types.Hass | null | undefined,
+  locale?: string,
+): AvatarShape | undefined {
+  const written = typeof profile.avatar === 'string' ? profile.avatar.trim() : '';
+  if (written === '') return personShape(profile.person, profile.name, hass, locale);
+  if (written === 'none') return undefined;
+  if (PersonPictures.isPersonEntityId(written)) {
+    return personShape(written, profile.name, hass, locale);
+  }
+  if (EntityIcons.isEntityIconSentinel(written)) {
+    const icon = EntityIcons.entityIcon(profile.iconSource, hass);
+    return icon === undefined ? lettersShape(profile.name, locale) : { kind: 'icon', icon };
+  }
+  const type = Helpers.getLabelType(written);
+  if (type === 'icon') return { kind: 'icon', icon: written };
+  if (type === 'image') {
+    const letters = lettersShape(profile.name, locale);
+    return {
+      kind: 'picture',
+      src: written,
+      letters: letters.kind === 'initials' ? letters.letters : '',
+    };
+  }
+  if (Helpers.isGlyphLabel(written)) return { kind: 'emoji', text: written };
+  if (WRITTEN_LETTERS.test(written)) {
+    return { kind: 'initials', letters: upper(written, locale) };
+  }
+  return lettersShape(written, locale);
+}

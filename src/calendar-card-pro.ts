@@ -57,15 +57,16 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
+import { resolveAvatar } from './rendering/avatar';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
 import type * as Editor from './rendering/editor/index';
 import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
-import { syncIdentityStyles } from './rendering/identity-styles';
+import { needsIdentityStyles, syncIdentityStyles } from './rendering/identity-styles';
 import * as LaneRender from './rendering/lanes';
-import { isCssWideKeyword, renderLabel } from './rendering/leaves';
+import { isCssWideKeyword } from './rendering/leaves';
 import * as Legend from './rendering/legend';
 import * as Menu from './rendering/menu';
 import * as MonthRender from './rendering/month';
@@ -79,6 +80,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import { type AvatarData, renderAvatar } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -8790,9 +8792,11 @@ class CalendarCardPro extends LitElement {
       : null;
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
-    // The faces' stylesheet, on a card with people or shared spaces alone.
-    if (this.shadowRoot)
-      syncIdentityStyles(this.shadowRoot, this.config?._identities !== undefined);
+    // The profiles' stylesheet, on a card with a profile or a tag alone.
+    if (this.shadowRoot) {
+      const wanted = needsIdentityStyles(this.config);
+      syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
+    }
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -15831,39 +15835,66 @@ class CalendarCardPro extends LitElement {
       label_icon_color: identity.label_icon_color,
       _lookFrom: from,
     };
+    const color = EventUtils.getEntryAccentColor(
+      look,
+      this.effectiveConfig,
+      registryColors,
+      this.hass,
+    );
     return {
       ...chip,
-      color: EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass),
-      face: this._identityFace(identity, look),
+      color,
+      face: this._identityFace(identity, identity.color === undefined ? undefined : color),
     };
   }
 
   /**
-   * An identity's face on its chip: the first part of its mark that Home Assistant resolves,
-   * drawn as an event's label is, else a person's initial; nothing for a shared space without a
-   * mark, or one whose `label_type` is `none`.
+   * A profile's face on its chip: its avatar (`rendering/avatar.ts`), nothing for `avatar: none`.
    *
-   * @param identity - An identity with a look
-   * @param look - Its look, as an entry
+   * @param identity - A profile with a look
+   * @param color - Its color, resolved; undefined for none, which draws the neutral disc
    * @returns The face, or undefined
    */
   private _identityFace(
     identity: Types.Identity,
-    look: Types.EntityConfig,
+    color: string | undefined,
   ): TemplateResult | undefined {
-    const [part] = EventUtils.resolveLabelParts(
-      look.entity,
-      this.effectiveConfig,
-      { _entityId: look.entity, _matchedConfig: look } as Types.CalendarEventData,
+    const data = this._profileAvatar(identity, color);
+    return data === undefined ? undefined : renderAvatar(html, data, { size: '100%' });
+  }
+
+  /**
+   * A profile's avatar, resolved against Home Assistant now (`rendering/avatar.ts`).
+   *
+   * Reads today's identities through a narrow adapter until the profiles model lands: an
+   * identity's mark (`label`, its first part) is its `avatar`, `label_type: none` is `none`.
+   *
+   * @param identity - The profile
+   * @param color - Its color, resolved; undefined for none
+   * @returns The avatar, or undefined for none
+   */
+  private _profileAvatar(
+    identity: Types.Identity,
+    color: string | undefined,
+  ): AvatarData | undefined {
+    const mark = Helpers.labelParts(identity.label)[0];
+    const avatar =
+      identity.label_type === 'none'
+        ? 'none'
+        : mark === undefined && identity.kind !== 'person'
+          ? undefined
+          : mark;
+    return resolveAvatar(
+      {
+        name: Identities.identityName(identity, this.hass),
+        ...(identity.person !== undefined && { person: identity.person }),
+        ...(color !== undefined && { color }),
+        ...(avatar !== undefined && { avatar }),
+        iconSource: this.config._identities?.firstSource[identity.id],
+      },
       this.safeHass,
-    ).filter((label) => Helpers.resolveLabelType(label.value, label.type) !== 'none');
-    if (part) {
-      const drawn = renderLabel(part.value, part.iconColor, part.type, '');
-      if (drawn !== nothing) return html`${drawn}`;
-    }
-    if (identity.kind !== 'person' || identity.label_type === 'none') return undefined;
-    const initial = Identities.initialOf(Identities.identityName(identity, this.hass));
-    return html`<span class="legend-chip-initial">${initial}</span>`;
+      this.effectiveLanguage,
+    );
   }
 
   /**

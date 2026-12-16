@@ -512,7 +512,7 @@ describe('the chips of a card with identities', () => {
       identities: [{ id: 'leo', kind: 'person', name: 'leo' }],
       entities: [{ entity: BEN, belongs_to: 'leo' }],
     });
-    expect(chip(card, 'identity:leo')!.querySelector('.legend-chip-initial')?.textContent).toBe(
+    expect(chip(card, 'identity:leo')!.querySelector('.ccp-avatar-letters')?.textContent).toBe(
       'L',
     );
     expect(chip(card, 'identity:leo')!.getAttribute('style')).toContain(
