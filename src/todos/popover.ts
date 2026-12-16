@@ -12,7 +12,7 @@
 import type { TemplateResult } from 'lit';
 import type { ChildPart } from 'lit/directive.js';
 
-import { limitedGate, notesLimit } from './assignees';
+import { canonicalToken, limitedGate, notesLimit } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
@@ -608,9 +608,17 @@ interface Picks {
 function pickers(session: Session, row: RowModel, list: ListModel, picks: Picks): TemplateResult {
   const { html, svg, nothing } = session.kit.lit;
   const s = session.strings();
-  const held = picks.assignees ?? row.meta?.assignees ?? [];
+  const known = session.model().notesLine?.roster;
+  // Each by the token the card knows them by, so one assigned by her identity's id is her tile.
+  const held = [
+    ...new Set(
+      (picks.assignees ?? row.meta?.assignees ?? []).map((token) =>
+        known ? canonicalToken(known, token) : token,
+      ),
+    ),
+  ];
   const level = picks.priority !== undefined ? (picks.priority ?? undefined) : row.meta?.priority;
-  const roster = session.model().notesLine?.roster.people.map((person) => person.token) ?? [];
+  const roster = known?.people.map((person) => person.token) ?? [];
   // Someone the notes name whom the card does not is offered too, so they can be taken off.
   const people = [...roster, ...held.filter((token) => !roster.includes(token))];
   const icon = (path: string, className: string) =>

@@ -909,7 +909,11 @@ export function createView(
     // is, the line under the title then naming the list alone; on one list's, a shared list's
     // assigned rows only.
     const people = drawsPeople(model);
-    const who = people ? (gathered ? whoseRow(model, list, row) : assigneesShown(list, row)) : [];
+    const who = people
+      ? gathered
+        ? whoseRow(session, model, list, row)
+        : assigneesShown(session, list, row)
+      : [];
     return rowTemplate(session, list, shownRow(model, row, side), meta, {
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {

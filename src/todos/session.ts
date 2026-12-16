@@ -7,7 +7,7 @@
  * overlay's card makes none of its own, so its release flushes nothing.
  */
 
-import { limitedGate, rosterOf } from './assignees';
+import { canonicalToken, limitedGate, rosterOf } from './assignees';
 import { trackModality } from './checkoff';
 import { TODO_CHOICE_MEMBERS } from './choice';
 import { calendarColors, linkedColor } from './colors';
@@ -21,7 +21,7 @@ import {
   scaledFor,
   withIdentityLooks,
 } from './config';
-import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter } from './kit';
+import type { LaneLabel, TodoHost, TodoKit, TodoPeopleFilter, TodoRoster } from './kit';
 import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
@@ -44,10 +44,17 @@ const NO_LISTS: ReadonlySet<string> = new Set();
  * @param list - The row's list
  * @param row - The row
  * @param filter - The people filter
+ * @param roster - Whom the card can assign, by whose tokens an assignee is read
  * @returns Whether it shows
  */
-export function rowShown(list: ListModel, row: RowModel, filter: TodoPeopleFilter): boolean {
-  const assignees = list.assigns ? (row.meta?.assignees ?? []) : [];
+export function rowShown(
+  list: ListModel,
+  row: RowModel,
+  filter: TodoPeopleFilter,
+  roster?: TodoRoster,
+): boolean {
+  const held = list.assigns ? (row.meta?.assignees ?? []) : [];
+  const assignees = roster ? held.map((token) => canonicalToken(roster, token)) : held;
   const only = filter.only;
   if (only) {
     if (only.whole.has(list.id)) return true;
@@ -406,7 +413,7 @@ export class Session {
     const emptied = new Set<string>();
     let changed = false;
     const lists = model.lists.map((list): ListModel => {
-      const rows = list.rows.filter((row) => rowShown(list, row, filter));
+      const rows = list.rows.filter((row) => rowShown(list, row, filter, model.notesLine?.roster));
       if (rows.length === list.rows.length) return list;
       changed = true;
       if (rows.length === 0) emptied.add(list.id);

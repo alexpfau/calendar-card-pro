@@ -1489,7 +1489,7 @@ export function createSidebar(
     const people = drawsPeople(model);
     const peopleOf = (row: RowModel, of: ListModel): RowPeople | undefined => {
       if (!people) return undefined;
-      const tokens = labeled ? whoseRow(model, of, row) : assigneesShown(of, row);
+      const tokens = labeled ? whoseRow(session, model, of, row) : assigneesShown(session, of, row);
       return tokens.length ? { tokens, at: !labeled && oneLine ? 'due' : 'end' } : undefined;
     };
     const now = Date.now();
