@@ -388,6 +388,7 @@ describe('the details', () => {
     await draw();
     expect(people.row()!.getAttribute('aria-expanded')).toBe('true');
     expect(root.querySelector('.todo-pick-menu')?.getAttribute('role')).toBe('menu');
+    expect(people.option('Ben')!.getAttribute('role')).toBe('menuitemradio');
     expect(root.querySelector('.todo-pick-menu .todo-pick-sep')?.getAttribute('role')).toBe(
       'separator',
     );
@@ -433,6 +434,8 @@ describe('the details', () => {
       ['Ben', true],
       ['Maya', true],
     ]);
+    // Several held: its rows are checkboxes, since a radio holds one.
+    expect(people.option('Anna')!.getAttribute('role')).toBe('menuitemcheckbox');
     people.option('Ben')!.click();
     await draw();
     await press('Save');
@@ -469,6 +472,13 @@ describe('the details', () => {
     expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('None');
     await key('End');
     expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
+    // A press on the open menu's row closes it, focus on the row.
+    people.row()!.click();
+    await draw();
+    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(root.activeElement).toBe(people.row());
+    people.row()!.click();
+    await draw();
     const escape = await key('Escape');
     // The menu's Escape is its own: the popover's dialog never hears it as a cancel.
     expect(escape.defaultPrevented).toBe(true);

@@ -666,7 +666,10 @@ function fitMenu(root: ShadowRoot | undefined, menu: PickMenu): void {
       const at = row.getBoundingClientRect();
       const height = box.getBoundingClientRect().height;
       const below = room.bottom - at.bottom;
-      box.classList.toggle('above', height > below && at.top - room.top > below);
+      // Above only where it fits whole in the panel's content: what rises past its top cannot be
+      // scrolled to, while below it the panel scrolls.
+      const above = at.top - room.top + panel.scrollTop;
+      box.classList.toggle('above', height > below && height + 4 <= above);
       box.scrollIntoView?.({ block: 'nearest' });
     },
   );
@@ -708,6 +711,8 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
   // Kept on every write, never shown (DESIGN §3).
   const unknown = raw.filter((token) => !tokens.includes(canonical(token)));
   const level = picks.priority !== undefined ? (picks.priority ?? undefined) : picks.held.priority;
+  // Several held (A2): each checked, so its rows are checkboxes, as radios hold one.
+  const several = held.length > 1;
 
   /** Closes the open menu, focus back on its row. */
   const back = (menu: PickMenu) => picks.show(undefined, `[data-pick="${menu}"] > .todo-pick-row`);
@@ -772,7 +777,11 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
         aria-controls=${open ? ids.menu : nothing}
         aria-label=${`${label}, ${words}`}
         ?disabled=${!picks.editable}
-        @click=${() => picks.show(open ? undefined : menu, open ? '' : first)}
+        @click=${() =>
+          picks.show(
+            open ? undefined : menu,
+            open ? `[data-pick="${menu}"] > .todo-pick-row` : first,
+          )}
         @keydown=${(ev: KeyboardEvent) => {
           if (ev.key !== 'ArrowDown' || open) return;
           ev.preventDefault();
@@ -810,7 +819,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
       type="button"
       class=${checked ? 'todo-pick-option checked' : 'todo-pick-option'}
       data-key=${key}
-      role="menuitemradio"
+      role=${menu === 'assignees' && several ? 'menuitemcheckbox' : 'menuitemradio'}
       aria-checked=${checked ? 'true' : 'false'}
       tabindex="-1"
       @click=${() => {
