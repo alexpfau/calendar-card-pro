@@ -302,6 +302,51 @@ describe('a person’s page', () => {
   });
 });
 
+describe('a person with to-dos assigned', () => {
+  /** Home Assistant whose Chores holds a to-do assigned to whoever the line names. */
+  function withChores(line: string) {
+    const at = hass();
+    const asked: unknown[] = [];
+    (at as unknown as { callWS(message: unknown): Promise<unknown> }).callWS = (message) => {
+      asked.push(message);
+      return Promise.resolve({
+        items: [
+          { uid: 'a', summary: 'Water the plants' },
+          { uid: 'b', summary: 'Take out recycling', description: `Bins\n${line}` },
+        ],
+      });
+    };
+    return { at, asked };
+  }
+
+  const kinds = (editor: Editor) =>
+    ['identity-kind:shared', 'identity-kind:person'].map(
+      (focus) => (control(editor, focus) as HTMLInputElement | null)?.disabled,
+    );
+
+  it('stays a person, and says why, while a to-do on the card’s lists is assigned to her', async () => {
+    const { at, asked } = withChores('CCP-META/1: assignee=person.anna');
+    const editor = await mountEditor(FAMILY, { hass: at });
+    await press(editor, 'identity-row:anna');
+    await Promise.resolve();
+    await editor.updateComplete;
+    expect(asked).toEqual([{ type: 'todo/item/list', entity_id: 'todo.chores' }]);
+    expect(kinds(editor)).toEqual([true, true]);
+    expect(control(editor, 'identity-kind')?.querySelector('.hint')?.textContent?.trim()).toBe(
+      'To-dos are assigned to Anna, so this stays a person.',
+    );
+  });
+
+  it('can become shared while nothing is assigned to her', async () => {
+    const { at } = withChores('CCP-META/1: assignee=person.ben; priority=high');
+    const editor = await mountEditor(FAMILY, { hass: at });
+    await press(editor, 'identity-row:anna');
+    await Promise.resolve();
+    await editor.updateComplete;
+    expect(kinds(editor)).toEqual([false, false]);
+  });
+});
+
 describe('a calendar’s page while it belongs to someone', () => {
   it('says whose it is with Edit Anna, and leaves out the look it rests', async () => {
     const editor = await mountEditor(FAMILY, { hass: hass() });

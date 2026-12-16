@@ -313,16 +313,31 @@ export function firstLinking(
 
 /**
  * Whether anything is assigned to an identity, which keeps its kind from changing: a person with
- * to-dos assigned cannot become shared, which cannot be given one.
+ * to-dos assigned cannot become shared, which cannot be given one. A to-do's notes store a person
+ * by the Home Assistant person she links, else by her id (`identities.ts` › `rosterPeople`).
  *
- * Nothing is assigned to anyone until the card reads its to-dos' assignees, so this answers no for
- * now; it is the one place the identity's page asks.
- *
- * @param _id - The identity's id
+ * @param identity - The identity
+ * @param assigned - Every token the card's lists' to-dos are assigned to (`assignments.ts`)
  * @returns Whether the identity has to-dos assigned
  */
-export function hasAssignments(_id: string): boolean {
-  return false;
+export function hasAssignments(identity: Types.Identity, assigned: ReadonlySet<string>): boolean {
+  return identity.kind === 'person' && assigned.has(identity.person ?? identity.id);
+}
+
+/**
+ * The card's to-do lists, each once, as `todo_lists` writes them.
+ *
+ * @param raw - The configuration as written
+ * @returns Their entity ids
+ */
+export function listIdsOf(raw: Pick<Readable, 'todo_lists'>): string[] {
+  return [
+    ...new Set(
+      entriesOf(raw.todo_lists)
+        .map((entry) => entityOf(entry))
+        .filter((id): id is string => typeof id === 'string' && isListId(id)),
+    ),
+  ];
 }
 
 /**
