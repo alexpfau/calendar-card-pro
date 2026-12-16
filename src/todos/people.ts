@@ -89,9 +89,21 @@ export function assigneesShown(
   if (!tokens.length) return tokens;
   const roster = session.model().notesLine?.roster;
   const known = (roster ? tokens.map((token) => canonicalToken(roster, token)) : tokens).filter(
-    (token) => !faceOf(session, token).unknown,
+    (token) => canName(session, token),
   );
   return [...new Set(known)];
+}
+
+/**
+ * Whether the card can name someone a to-do's notes hold: one of its people, by their token or
+ * their identity's id, or a Home Assistant person.
+ *
+ * @param session - The surface's session
+ * @param token - Their token
+ * @returns Whether it can
+ */
+export function canName(session: Session, token: string): boolean {
+  return !faceOf(session, token).unknown;
 }
 
 /**

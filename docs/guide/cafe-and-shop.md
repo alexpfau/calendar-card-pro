@@ -90,8 +90,6 @@ todo_lists:
     belongs_to: cafe
   - entity: todo.shop
     belongs_to: shop
-todos:
-  priority: true
 column:
   lanes: true
 list:
@@ -113,7 +111,7 @@ each, and pick its list under **Calendars & Lists**. Add the shifts calendar on 
 | People & Shared Spaces › a person | `identities`, `kind: person`           | Maya, Ben and Leo, who hold no calendar or list but can be handed jobs          |
 | People & Shared Spaces › a space  | `kind: shared`, `color`, `label`       | The café and the shop, each with its own color, icon, lane and chip             |
 | To-do Lists › each list           | `belongs_to`                           | Each business's list under its space, so its jobs can go to anyone on the staff |
-| To-dos                            | `priority: true`                       | Low, medium or high on any job, shown as one to three marks before its title    |
+| To-dos                            | nothing: it comes on with assigning    | Low, medium or high on any job, shown as one to three marks before its title    |
 | A layout's page › Calendar Lanes  | `column: lanes: true`                  | A lane each for the shifts, the café and the shop across the week               |
 | Card & Header › Toolbar           | `show: true`, `legend: chips`, `reset` | The chips, **Only** before them, and Reset for whoever picks up the tablet next |
 
@@ -173,7 +171,7 @@ card or a calendar is not changed by any of this; that is each calendar's own
   accident, while checking off, adding and assigning still work. `allow_edit: false` also stops
   renaming, and assigning with it, since who does a job is part of its details. See
   [Locking a Wall Tablet](/features/todos#locking-a-wall-tablet).
-- **No priority.** Leave out `todos: priority: true`, and only who does what is kept.
+- **No priority.** `todos: priority: false` turns it off, and only who does what is kept.
 
 ## 📚 Next Steps
 

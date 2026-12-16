@@ -268,6 +268,24 @@ describe('Only', () => {
     expect(await titles(card)).toEqual(['Restock the shelf']);
   });
 
+  it('reads a to-do as its rows draw it: nobody’s for a stranger, hers by her identity’s id', async () => {
+    const { at, card } = await cafe();
+    at.fake.push(CHORES, [
+      ...JOBS,
+      pushed('z1', 'Water the fern', { description: line('zoe') }),
+      pushed('m2', 'Wipe the counter', { description: line('maya') }),
+    ]);
+    await settle([card]);
+    await onlyFromMenu(card, 'Not assigned');
+    expect(await titles(card)).toEqual(['Restock the shelf', 'Water the fern']);
+    await onlyFromMenu(card, 'Maya');
+    expect(await titles(card)).toEqual([
+      'Descale the machine',
+      'Prepare the party',
+      'Wipe the counter',
+    ]);
+  });
+
   it('shows a shared space’s whole list, and nothing else', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Café');

@@ -4105,6 +4105,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
         border-radius: 50%;
       }
+      /* A face in the mark's place takes this ring's size, in its font. */
+      .todo-cell .todo-title > .todo-faces-mark {
+        --todo-face: 0.85em;
+        font-size: var(--calendar-card-font-size-event, inherit);
+      }
       .todo-cell .todo-completed .todo-body::before {
         border: none;
         background: var(--calendar-card-todo-ring, var(--primary-color));

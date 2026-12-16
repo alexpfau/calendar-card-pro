@@ -474,6 +474,20 @@ describe('a face in a mark’s place', () => {
     const face = (selector: string) => ruleOf(sheet, selector)['--todo-face'];
     // A List or Columns day's row, a wide month's line and a Grid pill, each in its own font.
     expect(face('.todo-faces-mark')).toBe(ring('.column-events > .todo-cell .todo-check'));
+    // A Columns row too narrow for its check, whose ring is drawn before its body instead.
+    const narrow = (selector: string, property: string) =>
+      declarations(sheet).find(
+        (each) =>
+          each.at.some((at) => at.includes('todo-cell (width < 140px)')) &&
+          each.selectors.includes(selector) &&
+          each.property === property,
+      )?.value;
+    expect(narrow('.todo-cell .todo-title > .todo-faces-mark', '--todo-face')).toBe(
+      narrow('.todo-cell .todo-body::before', '--todo-ring-size'),
+    );
+    expect(narrow('.todo-cell .todo-title > .todo-faces-mark', 'font-size')).toBe(
+      narrow('.todo-cell .todo-body::before', 'font-size'),
+    );
     expect(face('.todo-faces-month')).toBe(ring('.todo-line > .todo-line-ring'));
     expect(face('.todo-grid-label > .todo-faces-mark')).toBe(ring('.todo-line-ring'));
   });

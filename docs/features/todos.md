@@ -1195,8 +1195,8 @@ todos:
 - Pick people and a priority in a to-do's details: **Assigned to** offers Nobody and each person,
   **Priority** None, Low, Medium and High. Save writes them with the rest of the details.
 - Someone the notes name whom the card can't name, neither one of its people nor a Home Assistant
-  person, gets no face on the to-do's rows. The details list them as Unknown, so they can be taken
-  off.
+  person, gets no face: the to-do reads as nobody's, under Only's **Not assigned** too. The details
+  list them as Unknown, so they can be taken off.
 
 Where a to-do lives stays its list's to say; who does it is shown as round faces, a picture or an
 initial, up to three and then "+N":

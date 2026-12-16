@@ -26,6 +26,7 @@ import type { ListModel, RowModel } from './model';
 import { type Model, buildModel, emptyOfOpen } from './model';
 import { type MoveDraft, type MoveOperation, startMove } from './move';
 import type { Reason } from './ops';
+import { canName } from './people';
 import type { TodoConsumer, TodoStore } from './store';
 import { type TodoStrings, todoStrings } from './strings';
 import type { Clock } from './text';
@@ -45,6 +46,7 @@ const NO_LISTS: ReadonlySet<string> = new Set();
  * @param row - The row
  * @param filter - The people filter
  * @param roster - Whom the card can assign, by whose tokens an assignee is read
+ * @param named - Whether the card can name an assignee, as its rows draw them
  * @returns Whether it shows
  */
 export function rowShown(
@@ -52,9 +54,12 @@ export function rowShown(
   row: RowModel,
   filter: TodoPeopleFilter,
   roster?: TodoRoster,
+  named?: (token: string) => boolean,
 ): boolean {
   const held = list.assigns ? (row.meta?.assignees ?? []) : [];
-  const assignees = roster ? held.map((token) => canonicalToken(roster, token)) : held;
+  const read = roster ? held.map((token) => canonicalToken(roster, token)) : held;
+  // Someone the card cannot name is left off the row, which then reads as nobody's here too.
+  const assignees = named ? read.filter(named) : read;
   const only = filter.only;
   if (only) {
     if (only.whole.has(list.id)) return true;
@@ -413,7 +418,9 @@ export class Session {
     const emptied = new Set<string>();
     let changed = false;
     const lists = model.lists.map((list): ListModel => {
-      const rows = list.rows.filter((row) => rowShown(list, row, filter, model.notesLine?.roster));
+      const rows = list.rows.filter((row) =>
+        rowShown(list, row, filter, model.notesLine?.roster, (token) => canName(this, token)),
+      );
       if (rows.length === list.rows.length) return list;
       changed = true;
       if (rows.length === 0) emptied.add(list.id);
