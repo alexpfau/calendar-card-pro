@@ -876,6 +876,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.add.open': 'Open {name}',
   'profiles.add.start_from': 'Start From a Calendar or List',
   'profiles.add.none_yet': 'Optional. Add any number, or none.',
+  'profiles.add.first':
+    'Your card has no calendars yet. Add one here, or keep this as a name only.',
   'profiles.add.moves': 'Under {owner} now. It moves here.',
   'profiles.add.cancel': 'Cancel',
   'profiles.pick': 'Add a calendar or list',

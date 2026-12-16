@@ -117,7 +117,7 @@ export function profileList(
             class="cal-group${row.grabbed ? ' grabbed' : ''}"
             style=${row.place === undefined ? nothing : `order: ${2 * row.place + 1}`}
             data-profile=${row.id}
-            data-reorder=${String(row.key)}
+            data-reorder=${row.id}
           >
             <div class="cal-row">
               ${row.handle ?? nothing}

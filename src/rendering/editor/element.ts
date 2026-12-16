@@ -504,6 +504,7 @@ type Grab = Reorder.GrabState & { readonly list: ReorderList };
  */
 function handleFocus(list: ReorderList, id: string | number): string {
   if (list === 'todo_list') return `handle:todo:${id}`;
+  if (list === 'profile') return `handle:profile:${id}`;
   return list === 'calendar' ? `handle:${id}` : `handle:button:${id}`;
 }
 
@@ -1751,6 +1752,7 @@ export class CalendarCardProEditor extends LitElement {
         this._migration.kind === 'ambiguous' ||
         WeatherMigration.convertsDrawnWeather(rawConfig) ||
         ((this._migration.kind === 'automatic' || this._migration.kind === 'stamp') &&
+          HiddenDetails.toldBefore(rawConfig) === false &&
           HiddenDetails.hiddenDetails(rawConfig).length > 0);
     }
     if (!isEcho) {
@@ -1929,8 +1931,9 @@ export class CalendarCardProEditor extends LitElement {
     const writes = keys.length > 0 || weatherDrawn;
     // Taken before writing: the upgrade keeps every entry where it was, and so its key.
     const entryKeys = this._entryKeysFor((this._config?.entities ?? []).length);
+    // A card saved at version 6 or later was told about hidden details already.
     const hidden =
-      writes || legacy
+      (writes || legacy) && !HiddenDetails.toldBefore(this._rawConfig ?? {})
         ? HiddenDetails.hiddenDetails(this._rawConfig ?? {}).map(({ entry, fields }) => ({
             key: entryKeys[entry],
             fields,
@@ -9140,7 +9143,10 @@ export class CalendarCardProEditor extends LitElement {
       this._grab = undefined;
       if (grab.at === grab.from) this._putBack(grab, true);
       else if (list === 'button') this._moveButton(grab.from, grab.at, handleFocus(list, key));
-      else if (list === 'todo_list') {
+      else if (list === 'profile') {
+        const id = this._profileList()[grab.from].id;
+        this._moveProfile(id, grab.at, handleFocus(list, id));
+      } else if (list === 'todo_list') {
         const entity = this._grabbedList(grab);
         this._moveTodoList(entity, grab.at, handleFocus(list, entity));
       } else {
@@ -9183,6 +9189,7 @@ export class CalendarCardProEditor extends LitElement {
   private _grabbedName(grab: Grab): string {
     if (grab.list === 'calendar') return this._calendarName(this._grabbedCalendar(grab));
     if (grab.list === 'todo_list') return this._listName(grab.key);
+    if (grab.list === 'profile') return this._profileName(this._profileList()[grab.from]);
     return Buttons.buttonTitle(
       Buttons.writtenButtons(this._config!)[grab.from],
       grab.from,
@@ -9248,7 +9255,9 @@ export class CalendarCardProEditor extends LitElement {
         ? this._grabbedCalendar(grab)
         : grab.list === 'todo_list'
           ? this._grabbedList(grab)
-          : String(grab.key);
+          : grab.list === 'profile'
+            ? this._profileList()[grab.from].id
+            : String(grab.key);
     this._grab = undefined;
     this._sayPutBack(name, grab.from, grab.total);
     if (refocus) {
@@ -9304,6 +9313,22 @@ export class CalendarCardProEditor extends LitElement {
           this._moveButton(
             from,
             Reorder.placeIn(keys, outcome.ids, id, outcome.at),
+            handleFocus(list, id),
+          );
+        }
+        return;
+      }
+      if (list === 'profile') {
+        const ids = this._profileList().map((profile) => profile.id);
+        const from = ids.indexOf(id);
+        // A profile a change from outside took off the card goes nowhere to be put back.
+        if (from < 0) return;
+        if (!outcome.dropped) {
+          this._sayPutBack(this._profileName(this._profileList()[from]), from, ids.length);
+        } else if (outcome.at !== outcome.from) {
+          this._moveProfile(
+            id,
+            Reorder.placeIn(ids, outcome.ids, id, outcome.at),
             handleFocus(list, id),
           );
         }
@@ -9633,7 +9658,15 @@ export class CalendarCardProEditor extends LitElement {
         <h3 class="heading">${this._string(ctx, 'profiles.heading.children')}</h3>
         ${
           picked.length === 0
-            ? html`<p class="hint">${this._string(ctx, 'profiles.add.none_yet')}</p>`
+            ? html`<p class="hint">
+                ${
+                  // A first-time card: a profile that holds nothing is rarely what was meant.
+                  (this._config?.entities ?? []).length === 0 &&
+                  TodoList.entriesOf(this._config?.todo_lists).length === 0
+                    ? this._string(ctx, 'profiles.add.first')
+                    : this._string(ctx, 'profiles.add.none_yet')
+                }
+              </p>`
             : ProfilesView.pickedRows(picked)
         }
         <div
