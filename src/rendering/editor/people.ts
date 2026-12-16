@@ -31,6 +31,7 @@ import {
   normalizeIdentities,
   paletteColor,
   readOwnership,
+  rosterPeople,
 } from '../../config/identities';
 import type * as Types from '../../config/types';
 import { CALENDAR_ID } from '../../todos/id';
@@ -314,14 +315,23 @@ export function firstLinking(
 /**
  * Whether anything is assigned to an identity, which keeps its kind from changing: a person with
  * to-dos assigned cannot become shared, which cannot be given one. A to-do's notes store a person
- * by the Home Assistant person she links, else by her id (`identities.ts` › `rosterPeople`).
+ * by the Home Assistant person she links, else by her id, and the first identity holding that token
+ * receives them (`identities.ts` › `rosterPeople`); a later one linking the same person is given
+ * none, so nothing keeps it a person.
  *
- * @param identity - The identity
+ * @param identities - The identities, in order
+ * @param id - This identity's id
  * @param assigned - Every token the card's lists' to-dos are assigned to (`assignments.ts`)
  * @returns Whether the identity has to-dos assigned
  */
-export function hasAssignments(identity: Types.Identity, assigned: ReadonlySet<string>): boolean {
-  return identity.kind === 'person' && assigned.has(identity.person ?? identity.id);
+export function hasAssignments(
+  identities: ReadonlyArray<Types.Identity>,
+  id: string,
+  assigned: ReadonlySet<string>,
+): boolean {
+  return rosterPeople(identities).some(
+    (person) => person.identity === id && assigned.has(person.token),
+  );
 }
 
 /**

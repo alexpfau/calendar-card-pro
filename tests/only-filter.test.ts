@@ -138,6 +138,43 @@ describe('per-to-do filtering', () => {
     ]);
   });
 
+  it('draws the look of a person who holds nothing, on her chip and in Only’s picker', async () => {
+    const at = home();
+    Object.assign(at.hass.states, {
+      'person.maya': {
+        entity_id: 'person.maya',
+        state: 'home',
+        attributes: { friendly_name: 'Maya', entity_picture: '/api/image/maya.png' },
+        last_changed: '2026-11-20T08:00:00Z',
+      },
+    });
+    const identities = [
+      { id: 'maya', kind: 'person', name: 'Maya', person: 'person.maya' },
+      { id: 'ben', kind: 'person', name: 'Ben', label: 'mdi:coffee' },
+      { id: 'leo', kind: 'person', name: 'Leo' },
+      { id: 'cafe', kind: 'shared', name: 'Café', color: '#8d6e63' },
+    ];
+    const { card } = await cafe({ identities, entities: [ANNA] }, at);
+    const faceOf = (selector: string) => {
+      const face = $(card, selector)!;
+      return (
+        face.querySelector('img')?.getAttribute('src') ??
+        face.querySelector('ha-icon')?.getAttribute('icon') ??
+        text(face.querySelector('.legend-chip-initial'))
+      );
+    };
+    for (const where of [
+      '.legend-chip[data-calendar="identity:%"] .legend-chip-face',
+      '.legend-only-choice[data-only="identity:%"] .legend-only-mark',
+    ]) {
+      expect(['maya', 'ben', 'leo'].map((who) => faceOf(where.replace('%', who)))).toEqual([
+        '/api/image/maya.png',
+        'mdi:coffee',
+        'L',
+      ]);
+    }
+  });
+
   it('gives none where the card assigns nothing', async () => {
     const { card } = await cafe({ todos: { sidebar_min_rows: 2, assignees: false } });
     expect(Object.keys(chips(card))).toEqual(['identity:ben', 'identity:cafe']);
