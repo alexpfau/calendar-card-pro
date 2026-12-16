@@ -868,6 +868,20 @@ function renderOwnLabelRun(
 }
 
 /**
+ * Whether a one-line entry leads with what gives way to its title (`utils/month-line-fit.ts`): an avatar,
+ * or a tag.
+ *
+ * @param parts - The line's content
+ * @returns True where it does
+ */
+export function givesWay(parts: EventContentParts): boolean {
+  return (
+    parts.avatar !== undefined ||
+    (parts.mergedLabels?.some((label) => label.type === 'tag') ?? false)
+  );
+}
+
+/**
  * The calendar names a row keeps for a screen reader while `show_labels: false` hides its label,
  * drawn as text nothing shows, ahead of the title as the label is, and worded as Grid's accessible
  * names are: each name isolated for direction, joined by a comma.

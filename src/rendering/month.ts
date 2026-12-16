@@ -1109,7 +1109,7 @@ function renderLine(
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? '-1' : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}
-      data-gives-way=${givesWay(parts) ? '' : nothing}
+      data-gives-way=${Leaves.givesWay(parts) ? '' : nothing}
       .calendarCardEventTap=${tap}
       .calendarCardDaySlot=${Activation.COVERED}
     >
@@ -1127,20 +1127,6 @@ function renderLine(
       ${time === null ? nothing : html`<span class="month-line-time">${time}</span>`}
     </div>
   `;
-}
-
-/**
- * Whether a line leads with what gives way to its title (`utils/month-line-fit.ts`): an avatar,
- * or a tag.
- *
- * @param parts - The line's content
- * @returns True where it does
- */
-function givesWay(parts: Leaves.EventContentParts): boolean {
-  return (
-    parts.avatar !== undefined ||
-    (parts.mergedLabels?.some((label) => label.type === 'tag') ?? false)
-  );
 }
 
 /**

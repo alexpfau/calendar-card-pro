@@ -1412,6 +1412,7 @@ export function renderBanner(
         ...presentation.textScaleProperties,
       })}
       id=${layout.id ?? nothing}
+      data-gives-way=${separateLabel && Leaves.givesWay(presentation.contentParts) ? '' : nothing}
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? (layout.tabIndex ?? '0') : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}

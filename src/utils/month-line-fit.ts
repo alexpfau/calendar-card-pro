@@ -1,7 +1,8 @@
 /**
- * A Month line's title keeps six characters (backlog item 821): where a line one line high is too
- * narrow for its avatar, its tags and six characters of its title, the tags give way first, then
- * the avatar. A title shorter than six characters keeps all of it.
+ * A Month line's or bar's title keeps six characters (backlog item 821): where an entry one line
+ * high is too narrow for its avatar, its tags and six characters of its title, the tags give way
+ * first, then the avatar. A title shorter than six characters keeps all of it; a longer one cut
+ * short keeps room for its "…" too.
  *
  * Only lines that lead with an avatar or a tag are marked for it (`data-gives-way`); every other
  * line is never read or written. Reads every line, then writes every line, twice at most, so a
@@ -50,8 +51,12 @@ function offsetAfter(text: string, count: number): number {
   return Array.from(text).slice(0, count).join('').length;
 }
 
+/** The title an entry keeps six characters of: a Month line's, or a Month bar's own. */
+const TITLE = ':scope > .month-line-title, :scope .month-bar-title';
+
 /**
- * How wide a title's first six characters are, or all of it where it is shorter.
+ * How wide a title's first six characters are, or all of it where it is shorter; a seventh's worth
+ * more where the title is cut short, for its "…".
  *
  * @param title - The title's element
  * @returns The width, in pixels; 0 where it holds no text
@@ -64,10 +69,13 @@ function keptWidth(title: Element): number {
   if (node === undefined) return 0;
   const text = node.textContent ?? '';
   if (text === '') return 0;
+  const end = offsetAfter(text, TITLE_KEEPS);
   const range = document.createRange();
   range.setStart(node, 0);
-  range.setEnd(node, offsetAfter(text, TITLE_KEEPS));
-  return range.getBoundingClientRect().width;
+  range.setEnd(node, end);
+  const width = range.getBoundingClientRect().width;
+  const cut = end < text.length && title.scrollWidth > title.clientWidth;
+  return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
 }
 
 /**
@@ -77,7 +85,7 @@ function keptWidth(title: Element): number {
  * @returns True where it does
  */
 function titleSqueezed(line: Element): boolean {
-  const title = line.querySelector(':scope > .month-line-title');
+  const title = line.querySelector(TITLE);
   if (title === null) return false;
   return inlineContentBox(title).width + SLACK < keptWidth(title);
 }
@@ -88,7 +96,7 @@ function titleSqueezed(line: Element): boolean {
  * @param root - The card's root
  */
 export function fitMonthLineLabels(root: ParentNode): void {
-  const lines = Array.from(root.querySelectorAll(`.month-line[${GIVES_WAY}]`));
+  const lines = Array.from(root.querySelectorAll(`[${GIVES_WAY}]`));
   if (lines.length === 0) return;
   for (const line of lines) line.removeAttribute(GIVEN);
   const squeezed = lines.filter(
