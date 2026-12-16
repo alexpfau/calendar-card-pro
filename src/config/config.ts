@@ -2215,7 +2215,9 @@ export function pickerStarter(calendars: readonly string[]): Record<string, unkn
   }
   return {
     ...plain,
-    entities: calendars.map((entity, index) => ({ entity, accent_color: PICKER_ACCENTS[index] })),
+    profiles: calendars.map((entity, index) => ({
+      calendars: [{ entity, color: PICKER_ACCENTS[index] }],
+    })),
     toolbar: { show: true, refresh: false },
     event_gap: '3px',
     event_spacing: '3px',

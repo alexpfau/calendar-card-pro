@@ -18,7 +18,13 @@ import {
   startedWith,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
+import * as Profiles from '../src/rendering/editor/profiles';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
+
+/** A configuration as the editor holds it once open (`profiles.ts` › `open`). */
+const opened = (raw: Record<string, unknown>) => Profiles.open(raw).working;
+/** The profiles a build writes, as the YAML holds them. */
+const profilesOf = (built: Record<string, unknown>) => Profiles.toNested(built).profiles;
 
 const OPENING: Record<string, unknown> = {
   type: 'custom:calendar-card-pro',
@@ -42,32 +48,41 @@ const ONE_WEATHER = { 'weather.home': {}, 'calendar.anna': {} };
 
 describe('buildQuickSetupConfig', () => {
   it('uses the story’s colors when a user chooses calendars that the picker suggested', () => {
-    const opening = pickerStarter(['calendar.anna', 'calendar.ben']);
+    const opening = opened(pickerStarter(['calendar.anna', 'calendar.ben']));
     const answers = initialAnswers(opening, 'family_hub', {});
     expect(answers.calendars).toEqual([]);
+    // Anna keeps the profile the picker gave her, and the story's color goes on it; Ben's
+    // profile, left holding nothing, goes with him.
     expect(
-      buildQuickSetupConfig(opening, { ...answers, calendars: ['calendar.anna'] }).entities,
-    ).toEqual([{ entity: 'calendar.anna', accent_color: '#ff6c92' }]);
+      profilesOf(buildQuickSetupConfig(opening, { ...answers, calendars: ['calendar.anna'] })),
+    ).toEqual([{ id: 'anna', color: '#ff6c92', calendars: ['calendar.anna'] }]);
   });
 
   it.each([
     ['todo_lists', ['todo.chores']],
     ['todos', { sidebar: 'open' }],
   ])('keeps the picker calendars after %s is added in YAML', (key, value) => {
-    const opening = { ...pickerStarter(['calendar.anna', 'calendar.ben']), [key]: value };
+    const opening = opened({ ...pickerStarter(['calendar.anna', 'calendar.ben']), [key]: value });
     const answers = initialAnswers(opening, 'simple_agenda', {});
     expect(isFreshCard(opening)).toBe(false);
     expect(startedWith(opening)).toEqual([]);
     expect(answers.calendars).toEqual(['calendar.anna', 'calendar.ben']);
     const built = buildQuickSetupConfig(opening, answers);
-    expect(built.entities).toEqual(opening.entities);
-    expect(built[key]).toEqual(value);
+    expect(profilesOf(built)).toEqual(profilesOf(opening));
+    // A list sits under a profile in the YAML now; the todos: block stays at the top.
+    if (key === 'todo_lists') {
+      const lists = (profilesOf(built) as Array<{ todo_lists?: unknown[] }>).flatMap(
+        (profile) => profile.todo_lists ?? [],
+      );
+      expect(lists.map((list) => Profiles.entityOf(list))).toEqual(value);
+    } else expect(Profiles.toNested(built)[key]).toEqual(value);
   });
 
   it('builds the Family Hub on this card’s calendars, keeping what the card does not own', () => {
-    const answers = initialAnswers(OPENING, 'family_hub', ONE_WEATHER);
+    const opening = opened(OPENING);
+    const answers = initialAnswers(opening, 'family_hub', ONE_WEATHER);
 
-    expect(buildQuickSetupConfig(OPENING, answers)).toEqual({
+    expect(Profiles.toNested(buildQuickSetupConfig(opening, answers))).toEqual({
       type: 'custom:calendar-card-pro',
       config_version: CURRENT_CONFIG_VERSION,
       title: 'Our Week',
@@ -80,12 +95,27 @@ describe('buildQuickSetupConfig', () => {
       toolbar: { show: true, legend: 'chips', reset: true },
       // Events open their details by default, so a "yes" writes no line for it.
       day_tap_action: { action: 'add-event' },
-      // Anna's two blocks stay together, in first-listed order; Ben keeps his own color.
-      entities: [
-        { entity: 'calendar.anna', accent_color: '#ff6c92' },
-        { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-        { entity: 'calendar.ben', accent_color: '#123456' },
-        { entity: 'calendar.leo', accent_color: '#03a9f4' },
+      // One profile per calendar, each block kept; the story's colors go on the profiles whose
+      // calendar had none, and Ben keeps his own.
+      profiles: [
+        {
+          id: 'anna',
+          color: '#ff6c92',
+          calendars: [
+            { entity: 'calendar.anna', show_avatar: false },
+            { entity: 'calendar.anna', show_avatar: false, event_type: 'all_day' },
+          ],
+        },
+        {
+          id: 'ben',
+          color: '#123456',
+          calendars: [{ entity: 'calendar.ben', show_avatar: false }],
+        },
+        {
+          id: 'leo',
+          color: '#03a9f4',
+          calendars: [{ entity: 'calendar.leo', show_avatar: false }],
+        },
       ],
       list: {
         days_to_show: 3,
@@ -120,8 +150,9 @@ describe('buildQuickSetupConfig', () => {
   it.each(STORIES.map((story) => story.id))(
     'writes every line of %s and nothing the story does not say',
     (id) => {
-      const answers = initialAnswers({ entities: ['calendar.anna'] }, id, ONE_WEATHER);
-      const built = buildQuickSetupConfig({ entities: ['calendar.anna'] }, answers);
+      const opening = opened({ entities: ['calendar.anna'] });
+      const answers = initialAnswers(opening, id, ONE_WEATHER);
+      const built = Profiles.toNested(buildQuickSetupConfig(opening, answers));
       const shell = storyById(id).shell();
       // A story's event tap that opens details is the default, which the card leaves unwritten.
       const opensByDefault = (key: string, value: unknown) =>
@@ -133,7 +164,7 @@ describe('buildQuickSetupConfig', () => {
         expect(built[key], key).toEqual(value);
       }
       expect(Object.keys(built).sort()).toEqual(
-        [...written.map(([key]) => key), 'config_version', 'entities'].sort(),
+        [...written.map(([key]) => key), 'config_version', 'profiles'].sort(),
       );
     },
   );
@@ -247,43 +278,66 @@ describe('buildQuickSetupConfig', () => {
   });
 
   it('keeps what belongs to a calendar on its blocks, show_in_legend and name included', () => {
-    const opening = {
+    const opening = opened({
       entities: [
         { entity: 'calendar.anna', name: 'Anna', show_in_legend: false },
         { entity: 'calendar.anna', event_type: 'all_day' },
         { entity: 'calendar.ben', show_in_legend: true, accent_color: '#123456' },
       ],
-    };
+    });
     const built = buildQuickSetupConfig(opening, initialAnswers(opening, 'family_hub', {}));
 
-    expect(built.entities).toEqual([
-      { entity: 'calendar.anna', name: 'Anna', show_in_legend: false, accent_color: '#ff6c92' },
-      { entity: 'calendar.anna', event_type: 'all_day', accent_color: '#ff6c92' },
-      { entity: 'calendar.ben', show_in_legend: true, accent_color: '#123456' },
+    // The chip is the profile's now, the name the calendar's.
+    expect(profilesOf(built)).toEqual([
+      {
+        id: 'anna',
+        show_in_legend: false,
+        color: '#ff6c92',
+        calendars: [
+          { entity: 'calendar.anna', show_avatar: false, name: 'Anna' },
+          { entity: 'calendar.anna', show_avatar: false, event_type: 'all_day' },
+        ],
+      },
+      {
+        id: 'ben',
+        show_in_legend: true,
+        color: '#123456',
+        calendars: [{ entity: 'calendar.ben', show_avatar: false }],
+      },
     ]);
   });
 
   it('brings a calendar’s blocks back when it is removed and added again', () => {
     // A story with no palette, so the only colors are the card's own.
-    const answers = initialAnswers(OPENING, 'simple_agenda', {});
-    const without = buildQuickSetupConfig(OPENING, {
+    const opening = opened(OPENING);
+    const answers = initialAnswers(opening, 'simple_agenda', {});
+    const without = buildQuickSetupConfig(opening, {
       ...answers,
       calendars: ['calendar.ben', 'calendar.leo'],
     });
-    const again = buildQuickSetupConfig(OPENING, {
+    const again = buildQuickSetupConfig(opening, {
       ...answers,
       calendars: ['calendar.ben', 'calendar.leo', 'calendar.anna'],
     });
 
-    expect(without.entities).toEqual([
-      { entity: 'calendar.ben', accent_color: '#123456' },
-      'calendar.leo',
-    ]);
-    expect(again.entities).toEqual([
-      { entity: 'calendar.ben', accent_color: '#123456' },
-      'calendar.leo',
-      'calendar.anna',
-      { entity: 'calendar.anna', event_type: 'all_day' },
+    const ben = {
+      id: 'ben',
+      color: '#123456',
+      calendars: [{ entity: 'calendar.ben', show_avatar: false }],
+    };
+    const leo = { id: 'leo', calendars: [{ entity: 'calendar.leo', show_avatar: false }] };
+    expect(profilesOf(without)).toEqual([ben, leo]);
+    // Anna comes back under her own profile, in its place, with both blocks.
+    expect(profilesOf(again)).toEqual([
+      {
+        id: 'anna',
+        calendars: [
+          { entity: 'calendar.anna', show_avatar: false },
+          { entity: 'calendar.anna', show_avatar: false, event_type: 'all_day' },
+        ],
+      },
+      ben,
+      leo,
     ]);
   });
 
@@ -326,17 +380,17 @@ describe('opensFullSize', () => {
 
 describe('storyColors', () => {
   it('stops when the story runs out of colors', () => {
-    const opening = { entities: ['calendar.a', 'calendar.b', 'calendar.c'] };
+    const opening = opened({ entities: ['calendar.a', 'calendar.b', 'calendar.c'] });
     const answers = initialAnswers(opening, 'birthdays_and_holidays', {});
 
     expect(storyColors(opening, answers)).toEqual([
       { calendar: 'calendar.a', color: '#f06292' },
       { calendar: 'calendar.b', color: '#26a69a' },
     ]);
-    expect(buildQuickSetupConfig(opening, answers).entities).toEqual([
-      { entity: 'calendar.a', accent_color: '#f06292' },
-      { entity: 'calendar.b', accent_color: '#26a69a' },
-      'calendar.c',
+    expect(profilesOf(buildQuickSetupConfig(opening, answers))).toEqual([
+      { id: 'a', color: '#f06292', calendars: [{ entity: 'calendar.a', show_avatar: false }] },
+      { id: 'b', color: '#26a69a', calendars: [{ entity: 'calendar.b', show_avatar: false }] },
+      { id: 'c', calendars: [{ entity: 'calendar.c', show_avatar: false }] },
     ]);
   });
 

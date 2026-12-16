@@ -21,12 +21,14 @@
 
 import { type AuditGroup, type AuditLine, auditGroups } from './audit';
 import * as Days from './calendar-days';
+import * as Profiles from './profiles';
 import { gridBand } from './split-review';
 import { type Story, type StoryId, storyById } from './stories';
 import * as Synthetic from './synthetic';
 import * as Value from './value';
 import * as Config from '../../config/config';
 import * as Constants from '../../config/constants';
+import { objectIdOf } from '../../config/profiles';
 import { resolveTodoSetup, viewFullSizeOnly } from '../../config/todo-config';
 import * as Types from '../../config/types';
 import * as ViewConfig from '../../config/view';
@@ -106,11 +108,57 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
 function isPlainFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
+  // One calendar holding nothing of its own, under at most one profile holding nothing but its
+  // id: what a calendar picked in Home Assistant's card picker reads as in the editor.
+  if (Array.isArray(entries) && entries.length === 1 && !isBareEntry(entries[0])) return false;
+  const profiles = raw.profiles;
+  if (profiles !== undefined) {
+    if (!Array.isArray(profiles) || profiles.length > 1) return false;
+    if (
+      profiles.some(
+        (head) => !Helpers.isConfigBlock(head) || Object.keys(head).some((key) => key !== 'id'),
+      )
+    ) {
+      return false;
+    }
+  }
   if (Helpers.hasOwn(raw, 'days_to_show') && raw.days_to_show !== Config.PICKER_DAYS) return false;
-  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return false;
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key) && !isNoLists(raw, key))) return false;
   return Object.keys(raw).every(
-    (key) => FRESH_KEYS.has(key) || key.startsWith('_') || !ownedByCard(key),
+    (key) => FRESH_KEYS.has(key) || key === 'profiles' || key.startsWith('_') || !ownedByCard(key),
   );
+}
+
+/** An entry naming its calendar and nothing else of its own. */
+function isBareEntry(entry: unknown): boolean {
+  if (typeof entry === 'string') return true;
+  if (!Helpers.isConfigBlock(entry)) return false;
+  return Object.entries(entry).every(
+    ([key, value]) =>
+      key === 'entity' || key === Profiles.OWNER || (key === 'show_avatar' && value === false),
+  );
+}
+
+/** The editor's working form writes `todo_lists: []` for a card holding no list. */
+function isNoLists(raw: Readonly<Record<string, unknown>>, key: string): boolean {
+  return key === 'todo_lists' && Array.isArray(raw.todo_lists) && raw.todo_lists.length === 0;
+}
+
+/**
+ * A configuration in the profile shape: the editor's working form nested back, or a configuration
+ * as written read the way the editor opens it, so a picker starter compares equal however it is
+ * held.
+ */
+function nestedOf(raw: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const working =
+    Array.isArray(raw.profiles) &&
+    (raw.profiles as unknown[]).every(
+      (head) => Helpers.isConfigBlock(head) && !('calendars' in head) && !('todo_lists' in head),
+    ) &&
+    Array.isArray(raw.entities)
+      ? raw
+      : Profiles.open(raw).working;
+  return Profiles.toNested(working);
 }
 
 /**
@@ -129,11 +177,13 @@ export function startedWith(raw: Readonly<Record<string, unknown>>): readonly st
     return [];
   }
   const [only] = raw.entities as unknown[];
-  return typeof only === 'string' && only === raw[Config.PICKER_CALENDAR_KEY] ? [only] : [];
+  const entity = Profiles.entityOf(only);
+  return entity !== undefined && entity === raw[Config.PICKER_CALENDAR_KEY] ? [entity] : [];
 }
 
-function pickerCalendars(raw: Readonly<Record<string, unknown>>): readonly string[] {
-  if (TODO_KEYS.some((key) => Helpers.hasOwn(raw, key))) return [];
+function pickerCalendars(written: Readonly<Record<string, unknown>>): readonly string[] {
+  if (TODO_KEYS.some((key) => Helpers.hasOwn(written, key) && !isNoLists(written, key))) return [];
+  const raw = nestedOf(written);
   const ids = raw[Config.PICKER_CALENDAR_KEY];
   if (
     !Array.isArray(ids) ||
@@ -144,7 +194,7 @@ function pickerCalendars(raw: Readonly<Record<string, unknown>>): readonly strin
   ) {
     return [];
   }
-  const expected = Config.pickerStarter(ids);
+  const expected = nestedOf(Config.pickerStarter(ids));
   if (
     !Object.keys(expected).every(
       (key) =>
@@ -260,7 +310,11 @@ export function storyColors(
 
   for (const calendar of answers.calendars) {
     if (given.length >= palette.length) break;
-    if (blocksOf(opening, calendar).some((entry) => hasColor(entry))) continue;
+    if (
+      blocksOf(opening, calendar).some((entry) => hasColor(entry) || ownerColored(opening, entry))
+    ) {
+      continue;
+    }
     given.push({ calendar, color: palette[given.length] });
   }
 
@@ -356,6 +410,11 @@ export function buildQuickSetupConfig(
     if (key !== 'type' && !ownedByCard(key)) desired[key] = structuredClone(value);
   }
   carryTodoChoices(opening, desired);
+  nestCalendars(
+    opening,
+    desired,
+    new Set(storyColors(opening, answers).map(({ calendar }) => calendar)),
+  );
 
   const merged = { ...Config.DEFAULT_CONFIG, ...desired } as unknown as Types.Config;
   return Value.toStoredConfig(merged, new Set(Object.keys(desired)), desired);
@@ -425,6 +484,117 @@ export function carryTodoChoices(
 }
 
 /**
+ * Puts every calendar Quick Setup writes under a profile (backlog item 821), in the editor's
+ * working form (`profiles.ts`): a calendar already under one stays there with every block it
+ * had; a calendar new to the card gets a profile of its own, after the others, named by Home
+ * Assistant, and the story's color goes on that profile, where its chip and lane read it. A
+ * story color for a calendar alone in its profile goes on the profile too; one sharing its
+ * profile keeps it as its own color, as before. A color the calendar already had stays where it
+ * was written. A profile whose calendars were all taken off
+ * and which holds no list goes with them; one that held none before stays.
+ *
+ * @param opening - The configuration as Quick Setup found it
+ * @param desired - The configuration being built, changed in place
+ * @param storyColored - The calendars the story gave a color (`storyColors`)
+ */
+export function nestCalendars(
+  opening: Readonly<Record<string, unknown>>,
+  desired: Record<string, unknown>,
+  storyColored: ReadonlySet<string> = new Set(),
+): void {
+  const before = Array.isArray(opening.profiles)
+    ? (opening.profiles as unknown[]).filter(Helpers.isConfigBlock)
+    : [];
+  const entries = Array.isArray(desired.entities) ? [...(desired.entities as unknown[])] : [];
+  if (before.length === 0 && entries.length === 0) return;
+  const heads = before.map((head) => ({ ...head }));
+  const known = new Set(heads.map((head) => head.id));
+  const taken = heads.map((head) => String(head.id));
+  const fresh = new Map<string, Record<string, unknown>>();
+  const lists = Array.isArray(desired.todo_lists) ? (desired.todo_lists as unknown[]) : [];
+  const listOwners = new Set(lists.map((item) => Profiles.ownerOf(item)));
+
+  const openingEntries = Array.isArray(opening.entities) ? (opening.entities as unknown[]) : [];
+  const keptOwners = new Set(
+    entries.map((entry) => Profiles.ownerOf(entry)).filter((id) => id !== undefined),
+  );
+  // A profile that held this one calendar alone and holds nothing now takes it back, so a
+  // calendar Quick Setup writes afresh (the card picker's, or one removed and added again)
+  // keeps the profile, and the id, it had.
+  const formerOf = (entity: string) =>
+    heads.find((head) => {
+      const id = String(head.id);
+      if (keptOwners.has(id) || listOwners.has(id) || [...fresh.values()].includes(head)) {
+        return false;
+      }
+      const held = openingEntries.filter((item) => Profiles.ownerOf(item) === id);
+      return held.length > 0 && held.every((item) => Profiles.entityOf(item) === entity);
+    });
+  const nested = entries.map((entry) => {
+    const block: Record<string, unknown> =
+      typeof entry === 'string' ? { entity: entry } : { ...(entry as Record<string, unknown>) };
+    const owner = Profiles.ownerOf(block);
+    if (owner !== undefined && known.has(owner)) return block;
+    const entity = String(block.entity);
+    let head = fresh.get(entity);
+    if (head === undefined) {
+      const former = formerOf(entity);
+      if (former !== undefined) {
+        fresh.set(entity, former);
+        block[Profiles.OWNER] = former.id;
+        return block;
+      }
+      const id = Profiles.mintId(objectIdOf(entity), taken, true);
+      taken.push(id);
+      head = { id };
+      fresh.set(entity, head);
+    }
+    block[Profiles.OWNER] = head.id;
+    return block;
+  });
+
+  // A story color for a calendar alone in its profile is the profile's color.
+  const byOwner = new Map<string, Record<string, unknown>[]>();
+  for (const block of nested) {
+    const owner = String(block[Profiles.OWNER]);
+    byOwner.set(owner, [...(byOwner.get(owner) ?? []), block]);
+  }
+  const allHeads = [...heads, ...[...fresh.values()].filter((head) => !heads.includes(head))];
+  for (const head of allHeads) {
+    const blocks = byOwner.get(String(head.id)) ?? [];
+    const entities = new Set(blocks.map((block) => block.entity));
+    if (entities.size !== 1 || listOwners.has(String(head.id)) || hasText(head.color)) continue;
+    if (!storyColored.has(String([...entities][0]))) continue;
+    const colors = new Set(blocks.map((block) => block.accent_color));
+    if (colors.size !== 1) continue;
+    const [color] = colors;
+    if (!hasText(color)) continue;
+    head.color = color;
+    for (const block of blocks) delete block.accent_color;
+  }
+
+  const held = new Set([...byOwner.keys(), ...listOwners]);
+  const kept = allHeads.filter((head) => {
+    if (held.has(String(head.id))) return true;
+    const had = Array.isArray(opening.entities)
+      ? (opening.entities as unknown[]).some((item) => Profiles.ownerOf(item) === head.id)
+      : false;
+    return !had;
+  });
+  const regrouped = Profiles.regroup({
+    config: { profiles: kept, entities: nested, todo_lists: lists },
+    keys: nested.map((_, at) => at),
+  });
+  desired.profiles = kept;
+  desired.entities = regrouped.config.entities;
+  if (lists.length > 0) desired.todo_lists = regrouped.config.todo_lists;
+}
+
+function hasText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
  * The options a story leaves as a block had them (`KEPT_OPTIONS`), each as written.
  *
  * @param block - The card's top level, or its `overlay:` block
@@ -487,6 +657,15 @@ function blocksOf(
 
 function asObject(entry: string | Types.EntityConfig): Types.EntityConfig {
   return typeof entry === 'string' ? { entity: entry } : entry;
+}
+
+/** Whether the profile an entry is under has a color, which its events take. */
+function ownerColored(
+  config: Readonly<Record<string, unknown>>,
+  entry: string | Types.EntityConfig,
+): boolean {
+  const owner = Profiles.ownerOf(entry);
+  return owner !== undefined && hasText(Profiles.headOf(config, owner).color);
 }
 
 function hasColor(entry: string | Types.EntityConfig): boolean {
