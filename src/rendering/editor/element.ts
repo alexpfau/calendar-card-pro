@@ -100,6 +100,7 @@ import {
 } from './pages';
 import { PANELS, type PanelExtra, type SchemaCtx, type SubformDef } from './panels';
 import * as People from './people';
+import * as Profiles from './profiles';
 import * as Pick from './pick';
 import * as Plan from './plan';
 import * as Prefs from './prefs';
@@ -1711,7 +1712,12 @@ export class CalendarCardProEditor extends LitElement {
    * @param config - Card configuration as stored
    */
   setConfig(config: Types.Config): void {
-    const rawConfig = config as unknown as Record<string, unknown>;
+    const incoming = config as unknown as Record<string, unknown>;
+    // The card in the profile shape, laid out flat (`profiles.ts`): every comparison and every key
+    // below reads the working form, and every write nests it again (`_send`).
+    const opened = Profiles.open(incoming);
+    const rawConfig = opened.working;
+    config = rawConfig as unknown as Types.Config;
 
     // Split previews on the card alone; the editor keeps what it opened on until Split writes.
     // Where the card draws the preview, Home Assistant never sees one to echo.
@@ -1731,7 +1737,7 @@ export class CalendarCardProEditor extends LitElement {
       isPreviewEcho ||
       Preview.unchangedUnder(session, rawConfig) ||
       Preview.unchangedUnder(this._split, rawConfig) ||
-      (this._lastDispatched !== undefined && Value.equalConfigs(rawConfig, this._lastDispatched));
+      (this._lastDispatched !== undefined && Value.equalConfigs(incoming, this._lastDispatched));
 
     // Anything else means the YAML changed under Quick Setup, which then has nothing to restore.
     if (session !== undefined && !isEcho) this._quickSetup = undefined;
@@ -1784,7 +1790,10 @@ export class CalendarCardProEditor extends LitElement {
       this._mintTodoListKey,
     );
 
-    if (!isEcho) this._authoredRootKeys = new Set(Object.keys(rawConfig));
+    if (!isEcho) {
+      this._authoredRootKeys = new Set(Object.keys(rawConfig));
+      this._profilesUpgrade = opened.upgraded;
+    }
     this._adopt(rawConfig, config);
     this._migration = this._migrationState(rawConfig);
     if (!isEcho) {
@@ -1826,10 +1835,8 @@ export class CalendarCardProEditor extends LitElement {
     // restored deprecated option would drop out of it, and the next echo of the same YAML would
     // read as a change from outside.
     if (isEcho) return;
-    this._lastDispatched = Value.toStoredConfig(
-      this._config!,
-      this._authoredRootKeys,
-      this._rawConfig,
+    this._lastDispatched = Profiles.toNested(
+      Value.toStoredConfig(this._config!, this._authoredRootKeys, this._rawConfig),
     );
   }
 
@@ -3703,7 +3710,7 @@ export class CalendarCardProEditor extends LitElement {
     // A pruned override must stop owning its value locally too, before any HA echo.
     this._adopt(stored);
 
-    if (Value.equalConfigs(stored, this._lastDispatched ?? {})) {
+    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) {
       return;
     }
 
@@ -3750,8 +3757,9 @@ export class CalendarCardProEditor extends LitElement {
    * @param config - The configuration
    */
   private _send(config: Record<string, unknown>): void {
-    this._lastDispatched = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config } }));
+    const nested = Profiles.toNested(config);
+    this._lastDispatched = nested;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: nested } }));
   }
 
   /**
@@ -8776,8 +8784,13 @@ export class CalendarCardProEditor extends LitElement {
    * @param next - The list
    */
   private _writeList(next: CalendarList.ListState): void {
-    this._entryKeys = [...next.keys];
-    this._config = { ...this._config!, entities: [...next.entities] };
+    // Entries stay grouped by profile, in profile order, as the card reads them (`profiles.ts`).
+    const tree = Profiles.regroup({
+      config: { ...this._config!, entities: [...next.entities] },
+      keys: next.keys,
+    });
+    this._entryKeys = [...tree.keys];
+    this._config = tree.config as unknown as Types.Config;
     this._report(this._config);
   }
 
@@ -9627,697 +9640,1078 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The People & Shared Spaces block (backlog item 821), on a card that has one: a row per person
-   * or shared space in the order written, its face, name and kind, and the calendars and lists it
-   * holds named under it, each row opening its page; then Add. A card without one draws nothing
-   * here, so its overview is the one it always was.
+   * The landing's Calendars & Lists block (backlog item 821, DESIGN §8): a row per profile in card
+   * order, which is the order of its chips, lanes and Assigned To, each with its handle, avatar,
+   * name and the calendars and lists it holds (a lock after a private calendar), a chevron to its
+   * page and its ⋮; the line a removal left where the row was; then what a card with lists needs
+   * said. Its header holds Add, Move & Copy and All Calendars & Lists.
    *
    * @param ctx - Schema context
-   * @returns The block, or nothing
+   * @returns The block
    */
-  private _renderPeople(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const config = this._config!;
-    const identities = People.identitiesOf(config);
-    if (identities.length === 0) return nothing;
-    const hass = this.hass ?? undefined;
-    const ownership = People.ownershipOf(config);
-    const entities = config.entities ?? [];
-    const rows = identities.map((identity): PeopleView.IdentityRowModel => {
-      const sources = People.sourcesOf(config, identity.id, ownership);
-      const calendars = [
-        ...new Set(sources.entries.map((index) => Synthetic.entityIdOf(entities[index]))),
-      ];
-      const count = [
-        calendars.length === 0
-          ? undefined
-          : calendars.length === 1
-            ? this._string(ctx, 'people.summary.calendars_one')
-            : this._string(ctx, 'people.summary.calendars', { count: calendars.length }),
-        sources.lists.length === 0
-          ? undefined
-          : sources.lists.length === 1
-            ? this._string(ctx, 'people.summary.lists_one')
-            : this._string(ctx, 'people.summary.lists', { count: sources.lists.length }),
-      ]
-        .filter((part) => part !== undefined)
-        .join(', ');
-      const name = People.nameOf(identity, hass);
-      const kind =
-        identity.kind === 'person'
-          ? this._string(ctx, 'people.kind.person')
-          : this._string(ctx, 'people.kind.shared');
-      const counted = count || this._string(ctx, 'people.summary.empty');
-      return {
-        id: identity.id,
-        name,
-        face: People.faceOf(identity, hass),
-        initial: Identities.initialOf(name),
-        kind,
-        count: counted,
-        sources: [
-          ...calendars.map((entity) => ({
-            kind: 'calendar' as const,
-            name: this._calendarName(entity),
-          })),
-          ...sources.lists.map((entity) => ({
-            kind: 'list' as const,
-            name: People.sourceName(config, entity, hass),
-          })),
-        ],
-        editName: this._string(ctx, 'people.edit', { name: `${name}, ${kind}, ${counted}` }),
-        onOpen: () =>
-          this._open({ kind: 'identity', id: identity.id }, `identity-row:${identity.id}`),
-      };
-    });
-    return html`<section class="page-group cal-block people-block" data-heading="people">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.title')}</h3>
-      ${PeopleView.identityRows(rows)} ${this._renderAdd(ctx)}
-    </section>`;
+  private _renderProfiles(ctx: SchemaCtx): TemplateResult {
+    const rows = this._profileRows(ctx);
+    const status = this._status;
+    const bar =
+      status?.kind === 'entry'
+        ? { at: status.at, bar: this._renderStatus(ctx, ['entry']) as TemplateResult }
+        : undefined;
+    const lists = Todos.todosApply(this._config!);
+    const kinds: ReadonlyArray<StatusLine['kind']> = lists ? ['story'] : ['story', 'todo_list'];
+    const body =
+      rows.length === 0 && bar === undefined
+        ? CalendarView.emptyCalendars(
+            this._string(ctx, 'profiles.empty'),
+            this._string(ctx, 'profiles.empty_note'),
+          )
+        : ProfilesView.profileList(rows, bar);
+    return html`<section class="page-group cal-block profiles-block" data-heading="calendars">
+        <div class="profiles-head">
+          <h3 class="heading" tabindex="-1">${this._string(ctx, CALENDARS_BLOCK.titleKey)}</h3>
+          <div class="profiles-actions">
+            ${CalendarView.textButton(
+              {
+                label: this._string(ctx, 'profiles.add'),
+                focus: 'add',
+                iconPath: mdiPlus,
+                onPress: () => this._openAdd('add'),
+              },
+              ' add-action',
+            )}
+            ${CalendarView.textButton(
+              {
+                label: this._string(ctx, 'profiles.move_copy'),
+                focus: 'move-copy',
+                iconPath: mdiSwapHorizontal,
+                onPress: () => this._openMoveCopy({ opener: 'move-copy' }),
+              },
+              ' link-button',
+            )}
+          </div>
+        </div>
+        ${this._renderStatus(ctx, kinds)} ${this._renderStartedWith(ctx)}
+        ${this._renderProfilesUpgrade(ctx)} ${body} ${this._renderGrabStatus(ctx, 'profile')}
+        ${
+          rows.length === 0
+            ? nothing
+            : CalendarView.textButton(
+                {
+                  label: this._string(ctx, 'profiles.all_sources'),
+                  focus: 'all-sources',
+                  iconPath: mdiChevronRight,
+                  onPress: () => this._openAllSources('all-sources'),
+                },
+                ' link-button profiles-all',
+              )
+        }
+        ${lists ? this._renderListProblems(ctx) : nothing}
+      </section>
+      ${lists ? this._renderListHints(ctx) : (this._renderListNotices(ctx) ?? nothing)}
+      ${this._renderAddDialog(ctx)}`;
   }
 
   /**
-   * The review of the calendars that look like people (backlog item 822), read off the YAML as
-   * stored, which is what Apply writes into.
-   *
-   * @returns The review
-   */
-  private _review(): Conversion.Review {
-    return Conversion.reviewOf(this._rawConfig, this.hass);
-  }
-
-  /**
-   * Under the Calendars heading, what it has always drawn there (a fresh card's note on the
-   * calendars it started with), then, while calendars on the card look like people and this browser
-   * has not declined them, the line saying how many, with Review and Not Now.
-   *
-   * @param ctx - Schema context
-   * @returns The lines, or nothing
-   */
-  private _renderCalendarsLead(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const started = this._renderStartedWith(ctx);
-    const line = this._renderConversionLine(ctx);
-    if (line === nothing) return started;
-    return started === nothing ? line : html`${started} ${line}`;
-  }
-
-  /**
-   * The landing's line (backlog item 822): "3 calendars look like people", Review and Not Now, while
-   * the review offers a calendar and this browser has not declined these candidates.
+   * The line an upgraded card shows while the editor is open on it (DESIGN §8): it was read from
+   * an older format, and Save writes the new one. A link explains what changed; there is nothing
+   * to undo, since nothing about the card changes.
    *
    * @param ctx - Schema context
    * @returns The line, or nothing
    */
-  private _renderConversionLine(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const review = this._review();
-    const calendars = Conversion.offeredCalendars(review);
-    if (calendars.length === 0 || Conversion.isDeclined(Conversion.signatureOf(review))) {
-      return nothing;
+  private _renderProfilesUpgrade(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    if (!this._profilesUpgrade) return nothing;
+    return html`<p class="profiles-upgrade" data-profiles-upgrade>
+      ${icon(mdiInformationOutline)}
+      <span>${this._string(ctx, 'profiles.upgrade')}</span>
+      <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
+        >${this._string(ctx, 'profiles.upgrade.link')}</a
+      >
+    </p>`;
+  }
+
+  /** A profile's key for reordering, by its id, made once per editor session. */
+  private _profileKeys = new Map<string, number>();
+  private _nextProfileKey = 0;
+
+  /**
+   * A profile's key for reordering.
+   *
+   * @param id - The profile's id
+   * @returns Its key
+   */
+  private _profileKeyFor(id: string): number {
+    let key = this._profileKeys.get(id);
+    if (key === undefined) {
+      key = this._nextProfileKey++;
+      this._profileKeys.set(id, key);
     }
-    return ConversionView.landingLine(
-      calendars.length === 1
-        ? this._string(ctx, 'conversion.line_one')
-        : this._string(ctx, 'conversion.line', { count: calendars.length }),
-      {
-        label: this._string(ctx, 'conversion.review'),
-        focus: 'conversion-review',
-        onPress: () => this._openConversion('conversion-review'),
-      },
-      {
-        label: this._string(ctx, 'conversion.not_now'),
-        focus: 'conversion-decline',
-        onPress: () => {
-          Conversion.decline(Conversion.signatureOf(this._review()));
-          this.requestUpdate();
-          this._focusSoon(['[data-heading="calendars"] .heading']);
-        },
-      },
+    return key;
+  }
+
+  /**
+   * The profiles as the editor holds them.
+   *
+   * @returns The profiles, in order
+   */
+  private _profiles(): ReadonlyArray<Types.Profile> {
+    return Profiles.profilesOf(this._config as unknown as Record<string, unknown>);
+  }
+
+  /**
+   * A profile's name, as the card shows it.
+   *
+   * @param profile - The profile
+   * @returns The name
+   */
+  private _profileName(profile: Types.Profile): string {
+    return Profiles.nameOf(
+      profile,
+      this._config as unknown as Record<string, unknown>,
+      this.hass ?? undefined,
     );
   }
 
   /**
-   * Under More, once this browser declined the landing's line, the row that opens the review again
-   * while calendars still look like people.
+   * A profile's avatar, drawn as the card draws it.
+   *
+   * @param profile - The profile
+   * @returns The avatar
+   */
+  private _profileAvatar(profile: Types.Profile): TemplateResult {
+    const name = this._profileName(profile);
+    const data = placeholderAvatar(profile, name, this.hass ?? undefined, this._ctx.language);
+    return ProfilesView.avatar(data, initialsOf(name, this._ctx.language));
+  }
+
+  /**
+   * The rows of the Calendars & Lists block.
    *
    * @param ctx - Schema context
-   * @returns The row, or none
+   * @returns The rows, in profile order
    */
-  private _conversionRow(ctx: SchemaCtx): TemplateResult[] {
-    const review = this._review();
-    if (Conversion.offeredCalendars(review).length === 0) return [];
-    if (!Conversion.isDeclined(Conversion.signatureOf(review))) return [];
+  private _profileRows(ctx: SchemaCtx): ProfilesView.ProfileRowModel[] {
+    const config = this._config as unknown as Record<string, unknown>;
+    const profiles = this._profiles();
+    const grab = this._grabbed('profile');
+    const keys = profiles.map((profile) => this._profileKeyFor(profile.id));
+    const preview = grab === undefined ? undefined : Reorder.order(keys, grab);
+    return profiles.map((profile, at) => {
+      const name = this._profileName(profile);
+      const secret = new Set(Profiles.privateCalendars(config, profile.id));
+      const children: ProfilesView.ChildName[] = [
+        ...profile.calendars.map((entity) => ({
+          kind: 'calendar' as const,
+          name: this._calendarName(entity),
+          private: secret.has(entity),
+        })),
+        ...profile.lists.map((entity) => ({
+          kind: 'list' as const,
+          name: TodoList.listName(
+            (this._config!.todo_lists as unknown[] | undefined)?.find(
+              (item) => Profiles.entityOf(item) === entity,
+            ) ?? entity,
+            this.hass ?? undefined,
+          ),
+        })),
+      ];
+      const said = [
+        name,
+        ...children.map((child) =>
+          child.private ? this._string(ctx, 'profiles.private_named', { name: child.name }) : child.name,
+        ),
+      ];
+      const rowKey = `profile:${profile.id}`;
+      const open = this._openStrip === rowKey;
+      const label = this._string(ctx, 'calendars.actions', { name });
+      return {
+        id: profile.id,
+        key: keys[at],
+        name,
+        avatar: this._profileAvatar(profile),
+        children,
+        empty: this._string(ctx, 'profiles.summary.empty'),
+        editName: this._string(ctx, 'profiles.edit', { row: said.join(', ') }),
+        handle: this._handle('profile', profile.id, keys[at], name, ctx),
+        more: { key: rowKey, name: label, open, onToggle: () => this._toggleStrip(rowKey) },
+        strip: open
+          ? CalendarView.strip(rowKey, label, this._profileStripActions(profile, ctx))
+          : undefined,
+        grabbed: grab?.key === keys[at],
+        place: preview?.indexOf(keys[at]),
+        onOpen: () => this._open({ kind: 'profile', id: profile.id }, `profile-row:${profile.id}`),
+      };
+    });
+  }
+
+  /**
+   * What a profile's ⋮ offers: Move Up, Down and to the Top, Duplicate, Copy and Paste Settings,
+   * Move To…, and Remove.
+   *
+   * @param profile - The profile
+   * @param ctx - Schema context
+   * @returns The actions
+   */
+  private _profileStripActions(
+    profile: Types.Profile,
+    ctx: SchemaCtx,
+  ): CalendarView.StripAction[] {
+    const profiles = this._profiles();
+    const place = profiles.findIndex((each) => each.id === profile.id);
+    const name = this._profileName(profile);
+    const focus = `strip:profile:${profile.id}:`;
+    const copied = this._copiedProfile;
     return [
-      Overview.navRow(
-        {
-          key: 'conversion-review',
-          iconPath: mdiAccountOutline,
-          title: this._string(ctx, 'conversion.title'),
-          summary: this._string(ctx, 'conversion.more'),
-        },
-        () => this._openConversion('conversion-review'),
-      ),
+      {
+        id: 'up',
+        label: this._string(ctx, 'toolbar.buttons.move_up'),
+        icon: mdiArrowUp,
+        name: this._string(ctx, 'strip.move_up', { name }),
+        disabled: place === 0,
+        onPress: () => this._moveProfile(profile.id, place - 1, `${focus}up`),
+      },
+      {
+        id: 'down',
+        label: this._string(ctx, 'toolbar.buttons.move_down'),
+        icon: mdiArrowDown,
+        name: this._string(ctx, 'strip.move_down', { name }),
+        disabled: place === profiles.length - 1,
+        onPress: () => this._moveProfile(profile.id, place + 1, `${focus}down`),
+      },
+      {
+        id: 'top',
+        label: this._string(ctx, 'strip.move_top_label'),
+        icon: mdiFormatVerticalAlignTop,
+        name: this._string(ctx, 'strip.move_top', { name }),
+        disabled: place === 0,
+        onPress: () => this._moveProfile(profile.id, 0, `${focus}top`),
+      },
+      {
+        id: 'duplicate',
+        label: this._string(ctx, 'entity.duplicate'),
+        icon: mdiContentDuplicate,
+        name: this._string(ctx, 'strip.duplicate', { name }),
+        onPress: () => this._duplicateProfile(profile.id),
+      },
+      {
+        id: 'copy',
+        label: this._string(ctx, 'entity.copy'),
+        icon: mdiContentCopy,
+        name: this._string(ctx, 'strip.copy', { name }),
+        onPress: () => this._copyProfile(profile.id),
+      },
+      {
+        id: 'paste',
+        label: this._string(ctx, 'entity.paste'),
+        icon: mdiContentPaste,
+        name: this._string(ctx, 'strip.paste', { name }),
+        note:
+          copied === undefined
+            ? this._string(ctx, 'strip.paste_empty')
+            : this._string(ctx, 'strip.paste_from', { name: copied.name }),
+        disabled: copied === undefined || copied.id === profile.id,
+        onPress: () => this._pasteProfile(profile.id),
+      },
+      {
+        id: 'move-to',
+        label: this._string(ctx, 'profiles.move_to'),
+        icon: mdiSwapHorizontal,
+        name: this._string(ctx, 'profiles.move_to_named', { name }),
+        disabled: profile.calendars.length === 0 && profile.lists.length === 0,
+        onPress: () => this._openMoveCopy({ opener: `${focus}move-to`, from: profile.id }),
+      },
+      {
+        id: 'remove',
+        label: this._string(ctx, 'entity.remove'),
+        icon: mdiDeleteOutline,
+        name: interpolate(this._string(ctx, 'strip.remove'), { name }),
+        danger: true,
+        onPress: () => this._removeProfile(profile.id),
+      },
     ];
   }
 
   /**
-   * Opens the review, every clean candidate picked and every picture on several calendars left as
-   * it is.
+   * Writes a change to the profiles, their calendar entries and lists as one, the entries' keys
+   * moved with them: the caller wraps it in its undo step.
    *
-   * @param focusKey - The `data-focus` key of what opened it
+   * @param make - The tree after the change, from the tree as it stands
    */
-  private _openConversion(focusKey: string): void {
-    this._open({ kind: 'conversion' }, focusKey);
-    this._conversion = this._freshPicks();
-  }
-
-  /** The review's choices as it opens: every clean candidate, and nothing shared. */
-  private _freshPicks(): ConversionPicks {
-    return { picks: new Set(Conversion.preselected(this._review())), shared: new Map() };
-  }
-
-  /**
-   * The candidates the review's choices convert, in the order their calendars are written.
-   *
-   * @param review - The review
-   * @param picks - Its choices
-   * @returns The candidates
-   */
-  private _chosenCandidates(
-    review: Conversion.Review,
-    picks: ConversionPicks,
-  ): Conversion.Candidate[] {
-    const shared = new Map(review.shared.map((group) => [group.person, group]));
-    const chosen = review.candidates.filter((candidate) => {
-      if (candidate.verdict === 'not_offered') return false;
-      const group = shared.get(candidate.units[0].person);
-      if (group === undefined) return picks.picks.has(candidate.key);
-      const pick = picks.shared.get(group.person) ?? 'leave';
-      return pick === 'one'
-        ? candidate.key === group.merge
-        : pick === 'each' && candidate.key !== group.merge;
-    });
-    return chosen.sort((a, b) => a.units[0].entries[0] - b.units[0].entries[0]);
-  }
-
-  /**
-   * A color as the review names it: the theme's, Home Assistant's, a template's, or as written.
-   *
-   * @param value - The color as written
-   * @param ctx - Schema context
-   * @returns Its words, and what to paint where the editor can
-   */
-  private _conversionColor(
-    value: string,
-    ctx: SchemaCtx,
-  ): { readonly color: string; readonly paint?: string } {
-    if (value === 'home-assistant') {
-      return { color: this._string(ctx, 'conversion.color.home_assistant') };
-    }
-    if (value.includes('{{') || value.includes('{%')) {
-      return { color: this._string(ctx, 'conversion.color.template') };
-    }
-    if (value === Conversion.BUILT_IN_ACCENT) {
-      return { color: this._string(ctx, 'conversion.color.theme'), paint: value };
-    }
-    return { color: value, paint: value };
-  }
-
-  /**
-   * A candidate as the review and the shortcuts show it: its before and after, what else it
-   * changes and the lists that come with it.
-   *
-   * @param candidate - The candidate
-   * @param ctx - Schema context
-   * @returns The parts
-   */
-  private _conversionModel(
-    candidate: Conversion.Candidate,
-    ctx: SchemaCtx,
-  ): Pick<ConversionView.CandidateModel, 'preview' | 'changes' | 'comes'> {
-    const hass = this.hass ?? undefined;
+  private _writeTree(make: (tree: Profiles.Tree) => Profiles.Tree | undefined): void {
+    if (!this._prepareForWrite()) return;
     const raw = this._rawConfig;
-    const name = String(candidate.identity.name);
-    const [first] = candidate.units;
-    const [identity] = Identities.normalizeIdentities([{ id: 'preview', ...candidate.identity }]);
-    const join = (names: ReadonlyArray<string>) =>
-      EditorLocalize.formatList(ctx.language, names, 'conjunction');
-    const listName = (entity: string) => People.sourceName(raw, entity, hass);
-    const now: ConversionView.PreviewSide = {
-      name: join(candidate.units.map((unit) => unit.name)),
-      ...this._conversionColor(first.color, ctx),
-      lane:
-        candidate.units.length === 1
-          ? first.lane
-          : join([...new Set(candidate.units.map((unit) => unit.lane))]),
-    };
-    const after: ConversionView.PreviewSide = {
-      name,
-      face: PeopleView.face(People.faceOf(identity, hass), Identities.initialOf(name)),
-      ...this._conversionColor(String(candidate.identity.color), ctx),
-      lane: name,
-    };
-    const unitName = (calendar: string) =>
-      candidate.units.find((unit) => unit.calendar === calendar)?.name ??
-      this._calendarName(calendar);
-    const changes = candidate.changes.flatMap((change): string[] => {
-      switch (change.kind) {
-        case 'label_parts':
-          return [this._string(ctx, 'conversion.change.label_parts')];
-        case 'entries_differ':
-          return [this._string(ctx, 'conversion.change.entries_differ', { name })];
-        case 'lane_name':
-          return [this._string(ctx, 'conversion.change.lane_name', change)];
-        case 'lane_shared':
-          return [this._string(ctx, 'conversion.change.lane_shared', { lane: change.lane, name })];
-        case 'list_look':
-          return [
-            this._string(ctx, 'conversion.change.list_look', { list: listName(change.list), name }),
-          ];
-        case 'list_color':
-          return [
-            this._string(ctx, 'conversion.change.list_color', {
-              list: listName(change.list),
-              name,
-            }),
-          ];
-        case 'viewer':
-          return [
-            this._string(ctx, 'conversion.change.viewer', {
-              calendar: first.name,
-              list: listName(change.list),
-              name,
-            }),
-          ];
-        case 'full_size':
-          return [this._string(ctx, 'conversion.change.full_size', { calendar: first.name })];
-        case 'merge':
-          return [
-            this._string(ctx, 'conversion.change.merge', {
-              calendars: join(change.calendars.map(unitName)),
-            }),
-          ];
-        // Shown by the choice the shared picture's calendars are grouped under.
-        case 'same_picture':
-          return [];
-      }
-    });
-    const comes = candidate.units.flatMap((unit) =>
-      unit.lists.map((list) =>
-        this._string(ctx, 'conversion.comes_with', { list: listName(list), name }),
-      ),
-    );
-    return {
-      preview: ConversionView.preview(
-        {
-          now: this._string(ctx, 'conversion.now'),
-          after: this._string(ctx, 'conversion.after'),
-          chip: this._string(ctx, 'conversion.row.chip'),
-          lane: this._string(ctx, 'conversion.row.lane'),
-          color: this._string(ctx, 'conversion.row.color'),
-        },
-        now,
-        after,
-      ),
-      changes,
-      comes,
-    };
+    const entities = Array.isArray(raw.entities) ? raw.entities : [];
+    const next = make({ config: raw, keys: this._entryKeysFor(entities.length) });
+    if (next === undefined) return;
+    this._entryKeys = [...next.keys];
+    this._writeYamlPrepared(() => ({ ...next.config }));
   }
 
   /**
-   * The review (backlog item 822): the calendars that look like people, those that change only
-   * their chip's face picked, those that change more with what they change, for each picture on
-   * several calendars a choice of none, a person each or one person, and those not offered with
-   * why; then what Apply does to every device's choices, and Apply, which writes the people as one
-   * undo step.
+   * Writes one of a profile's own settings, as one undo step; its id never changes.
    *
-   * @param ctx - Schema context
-   * @returns The page
-   */
-  private _renderConversionPage(ctx: SchemaCtx): TemplateResult {
-    const t = this._t(ctx);
-    const review = this._review();
-    const picks = this._conversion ?? this._freshPicks();
-    const shared = new Set(review.shared.map((group) => group.person));
-    const alone = review.candidates.filter(
-      (candidate) =>
-        candidate.units.length === 1 &&
-        (candidate.verdict === 'not_offered' || !shared.has(candidate.units[0].person)),
-    );
-    const toggled =
-      (key: string) =>
-      (checked: boolean): void => {
-        const next = new Set(picks.picks);
-        if (checked) next.add(key);
-        else next.delete(key);
-        this._conversion = { ...picks, picks: next };
-      };
-    const model = (candidate: Conversion.Candidate, toggle: boolean) => ({
-      key: candidate.key,
-      title: this._string(ctx, 'conversion.make', { name: String(candidate.identity.name) }),
-      checked: picks.picks.has(candidate.key),
-      ...this._conversionModel(candidate, ctx),
-      ...(toggle && { onToggle: toggled(candidate.key) }),
-    });
-    const group = (
-      heading: string,
-      hint: string | undefined,
-      body: TemplateResult,
-    ): TemplateResult =>
-      html`<section class="page-group" data-heading="conversion">
-        <h3 class="heading" tabindex="-1">${heading}</h3>
-        ${hint === undefined ? nothing : html`<p class="hint">${hint}</p>`} ${body}
-      </section>`;
-    const clean = alone.filter((candidate) => candidate.verdict === 'clean');
-    const changed = alone.filter((candidate) => candidate.verdict === 'offered');
-    const missing = alone.filter((candidate) => candidate.verdict === 'not_offered');
-    const chosen = this._chosenCandidates(review, picks);
-    const sections: TemplateResult[] = [];
-    if (clean.length > 0) {
-      sections.push(
-        group(
-          this._string(ctx, 'conversion.heading.ready'),
-          this._string(ctx, 'conversion.heading.ready_hint'),
-          ConversionView.candidates(clean.map((candidate) => model(candidate, true))),
-        ),
-      );
-    }
-    if (changed.length > 0) {
-      sections.push(
-        group(
-          this._string(ctx, 'conversion.heading.changes'),
-          this._string(ctx, 'conversion.heading.changes_hint'),
-          ConversionView.candidates(changed.map((candidate) => model(candidate, true))),
-        ),
-      );
-    }
-    if (review.shared.length > 0) {
-      const join = (names: ReadonlyArray<string>) =>
-        EditorLocalize.formatList(ctx.language, names, 'conjunction');
-      sections.push(
-        group(
-          this._string(ctx, 'conversion.heading.shared'),
-          undefined,
-          html`${review.shared.map((each) => {
-            const value = picks.shared.get(each.person) ?? 'leave';
-            const byKey = new Map(review.candidates.map((candidate) => [candidate.key, candidate]));
-            const merge = byKey.get(each.merge)!;
-            const shown =
-              value === 'one'
-                ? [merge]
-                : value === 'each'
-                  ? each.each.map((key) => byKey.get(key)!)
-                  : [];
-            return ConversionView.sharedChoice(
-              `conversion-shared-${each.person.replace(/^person\./, '')}`,
-              this._string(ctx, 'conversion.shared.legend', {
-                name: String(merge.identity.name),
-                calendars: join(merge.units.map((unit) => unit.name)),
-              }),
-              [
-                { value: 'leave', label: this._string(ctx, 'conversion.shared.leave') },
-                { value: 'each', label: this._string(ctx, 'conversion.shared.each') },
-                { value: 'one', label: this._string(ctx, 'conversion.shared.one') },
-              ],
-              value,
-              (picked) => {
-                const next = new Map(picks.shared);
-                next.set(each.person, picked as SharedPick);
-                this._conversion = { ...picks, shared: next };
-              },
-              shown.map((candidate) => model(candidate, false)),
-            );
-          })}`,
-        ),
-      );
-    }
-    if (missing.length > 0) {
-      sections.push(
-        group(
-          this._string(ctx, 'conversion.heading.not_offered'),
-          undefined,
-          html`<ul class="conversion-changes">
-            ${missing.map(
-              (candidate) =>
-                html`<li>
-                  ${this._string(ctx, 'conversion.not_offered.no_picture', {
-                    name: candidate.units[0].name,
-                    person: candidate.units[0].person,
-                  })}
-                </li>`,
-            )}
-          </ul>`,
-        ),
-      );
-    }
-    const offers = review.candidates.some((candidate) => candidate.verdict !== 'not_offered');
-    return html`<div class="page conversion-page" data-page="conversion">
-      ${PageView.pageHead(
-        this._string(ctx, 'conversion.title'),
-        t,
-        this._back,
-        undefined,
-        this._string(ctx, 'conversion.sub'),
-        this._string(ctx, 'entry.back'),
-      )}
-      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
-      <p class="page-line">
-        <span
-          >${
-            sections.length === 0
-              ? this._string(ctx, 'conversion.empty')
-              : this._string(ctx, 'conversion.intro')
-          }</span
-        >
-      </p>
-      ${
-        offers && this._firstPersonNote(ctx) !== undefined
-          ? html`<p class="page-line"><span>${this._firstPersonNote(ctx)}</span></p>`
-          : nothing
-      }
-      ${sections}
-      ${
-        offers
-          ? html`<div class="page-foot conversion-foot">
-              <p class="hint">${this._string(ctx, 'conversion.starts_over')}</p>
-              <div class="add-calendar-actions">
-                ${CalendarView.textButton({
-                  label: this._string(ctx, 'conversion.not_now'),
-                  focus: 'conversion-cancel',
-                  onPress: () => {
-                    Conversion.decline(Conversion.signatureOf(review));
-                    this._conversion = undefined;
-                    this._back();
-                  },
-                })}
-                ${CalendarView.textButton(
-                  {
-                    label: this._string(ctx, 'conversion.apply'),
-                    focus: 'conversion-apply',
-                    disabled: chosen.length === 0,
-                    onPress: () =>
-                      this._applyConversion(this._chosenCandidates(this._review(), picks)),
-                  },
-                  ' filled',
-                )}
-              </div>
-            </div>`
-          : nothing
-      }
-      ${PageView.footBack(t, this._back, docsUrl('entry'))}
-    </div>`;
-  }
-
-  /**
-   * What a card's first person brings beyond its chip, said once wherever one can be made: the
-   * calendar filter's Only (backlog item 823), and on a card with lists, assigning to-dos.
-   *
-   * @param ctx - Schema context
-   * @returns The line, or undefined on a card that has a person or a shared space already
-   */
-  private _firstPersonNote(ctx: SchemaCtx): string | undefined {
-    if (People.hasIdentities(this._rawConfig)) return undefined;
-    return TodoList.entriesOf(this._rawConfig.todo_lists).length > 0
-      ? this._string(ctx, 'conversion.first_person_lists')
-      : this._string(ctx, 'conversion.first_person');
-  }
-
-  /**
-   * Writes the candidates chosen as one undo step (backlog item 822): a person each, and
-   * `belongs_to` on its calendars and the lists that come with it. Then the overview opens, where
-   * the people now head the landing.
-   *
-   * @param chosen - The candidates
-   */
-  private _applyConversion(chosen: ReadonlyArray<Conversion.Candidate>): void {
-    if (chosen.length === 0) return;
-    let ids: ReadonlyArray<string> = [];
-    const first = String(chosen[0].identity.name);
-    const written = this._commit(
-      chosen.length === 1
-        ? this._string(this._ctx, 'conversion.history_one', { name: first })
-        : this._string(this._ctx, 'conversion.history', { count: chosen.length }),
-      undefined,
-      () =>
-        this._writeYaml((raw) => {
-          const applied = Conversion.applyCandidates(raw, chosen);
-          ids = applied.ids;
-          return ids.length === 0 ? undefined : { ...applied.raw };
-        }),
-      'people',
-    );
-    if (!written) return;
-    this._conversion = undefined;
-    this._nav = Navigation.OVERVIEW;
-    this._say(
-      ids.length === 1
-        ? this._string(this._ctx, 'conversion.applied_one', { name: first })
-        : this._string(this._ctx, 'conversion.applied', { count: ids.length }),
-    );
-    this._focusSoon([
-      Focus.byFocusKey(`identity-row:${ids[0]}`),
-      '[data-heading="people"] .heading',
-    ]);
-  }
-
-  /**
-   * On a calendar's page, where its calendar looks like a person (backlog item 822): its before and
-   * after, what else it changes, and Make Anna a Person, which converts it alone with the review's
-   * writer, as one undo step.
-   *
-   * @param index - The entry's place in `entities`
-   * @param ctx - Schema context
-   * @returns The block, or nothing
-   */
-  private _renderEntryConversion(index: number, ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const entry = (this._rawConfig.entities as unknown[] | undefined)?.[index];
-    const calendar = Synthetic.entityIdOf(entry as string | Types.EntityConfig);
-    if (typeof calendar !== 'string') return nothing;
-    const candidate = Conversion.candidateFor(this._review(), calendar);
-    if (candidate === undefined) return nothing;
-    const name = String(candidate.identity.name);
-    const model = this._conversionModel(candidate, ctx);
-    const first = this._firstPersonNote(ctx);
-    return ConversionView.shortcut(
-      this._string(ctx, 'conversion.shortcut.calendar', { name }),
-      first === undefined ? model : { ...model, changes: [...model.changes, first] },
-      {
-        label: this._string(ctx, 'conversion.make', { name }),
-        focus: 'conversion-make',
-        onPress: () => this._applyConversion([candidate]),
-      },
-    );
-  }
-
-  /**
-   * On a shared space's page, where it has no look of its own and every calendar under it shows
-   * one person's picture (backlog item 822): its before and after, and Make Ben a Person, which
-   * makes it that person, colored as its chip is drawn now, as one undo step.
-   *
-   * @param identity - The shared space
-   * @param ctx - Schema context
-   * @returns The block, or nothing
-   */
-  private _renderIdentityConversion(
-    identity: Types.Identity,
-    ctx: SchemaCtx,
-  ): TemplateResult | typeof nothing {
-    const found = Conversion.personPatchFor(this._rawConfig, identity.id);
-    if (found === undefined) return nothing;
-    const hass = this.hass ?? undefined;
-    const name = People.nameOf(identity, hass);
-    // A shared space without a name of its own keeps the one it shows, not its person's.
-    const patch = identity.name === undefined ? { name, ...found } : found;
-    const [after] = Identities.normalizeIdentities([
-      { ...this._writtenIdentity(identity.id), ...patch },
-    ]);
-    const sources = People.sourcesOf(this._config!, identity.id);
-    const entities = this._config!.entities ?? [];
-    const calendars = [
-      ...new Set(sources.entries.map((index) => Synthetic.entityIdOf(entities[index]))),
-    ].map((entity) => this._calendarName(entity));
-    const color = this._conversionColor(String(patch.color), ctx);
-    const preview = ConversionView.preview(
-      {
-        now: this._string(ctx, 'conversion.now'),
-        after: this._string(ctx, 'conversion.after'),
-        chip: this._string(ctx, 'conversion.row.chip'),
-        lane: this._string(ctx, 'conversion.row.lane'),
-        color: this._string(ctx, 'conversion.row.color'),
-      },
-      {
-        name,
-        ...color,
-        lane:
-          calendars.length > 1 ? this._string(ctx, 'conversion.lanes.own') : (calendars[0] ?? name),
-      },
-      {
-        name,
-        face: PeopleView.face(People.faceOf(after, hass), Identities.initialOf(name)),
-        ...color,
-        lane: name,
-      },
-    );
-    return ConversionView.shortcut(
-      this._string(ctx, 'conversion.shortcut.shared', { name }),
-      { preview, changes: [], comes: [] },
-      {
-        label: this._string(ctx, 'conversion.make', { name }),
-        focus: 'conversion-make',
-        onPress: () =>
-          this._commit(
-            this._string(this._ctx, 'conversion.history_one', { name }),
-            undefined,
-            () => this._writeYaml((raw) => ({ ...People.setIdentity(raw, identity.id, patch) })),
-            `identity:${identity.id}`,
-          ),
-      },
-    );
-  }
-
-  /**
-   * An identity's entry as written under `identities`.
-   *
-   * @param id - Its id
-   * @returns The entry, or an empty one where none is written
-   */
-  private _writtenIdentity(id: string): Record<string, unknown> {
-    const written = Array.isArray(this._rawConfig.identities)
-      ? (this._rawConfig.identities as unknown[]).find(
-          (entry) => Helpers.isConfigBlock(entry) && entry.id === id,
-        )
-      : undefined;
-    return Helpers.isConfigBlock(written) ? written : {};
-  }
-
-  /**
-   * Writes one of an identity's own settings, as one undo step.
-   *
-   * @param id - The identity's id
+   * @param id - The profile's id
    * @param setting - The setting's name, for the step's label
    * @param patch - What to write; `undefined` takes a key away
    * @param coalesceKey - The text field typed in, which later keystrokes join
    */
-  private _writeIdentity(
+  private _writeProfile(
     id: string,
     setting: string,
     patch: Readonly<Record<string, unknown>>,
     coalesceKey?: string,
   ): void {
-    const identity = People.identitiesOf(this._config!).find((each) => each.id === id);
-    if (identity === undefined) return;
+    const profile = this._profiles().find((each) => each.id === id);
+    if (profile === undefined) return;
     this._commit(
-      this._string(this._ctx, 'people.history.change', {
+      this._string(this._ctx, 'profiles.history.change', {
         setting,
-        name: People.nameOf(identity, this.hass),
+        name: this._profileName(profile),
       }),
       coalesceKey,
-      () => this._writeYaml((raw) => ({ ...People.setIdentity(raw, id, patch) })),
-      `identity:${id}`,
+      () => this._writeYaml((raw) => Profiles.setHead(raw, id, patch)),
+      `profile:${id}`,
     );
   }
 
   /**
-   * One field of a person's or a shared space's in a form of its own, inside the editor's own
-   * wrapper named after it, as Add draws them.
+   * Moves a profile, its calendars and lists with it, to another place, as one undo step: its
+   * chip, lane and place in Assigned To move with it.
+   *
+   * @param id - The profile's id
+   * @param to - Its new place, counting from zero
+   * @param focusKey - The control that moved it
+   */
+  private _moveProfile(id: string, to: number, focusKey?: string): void {
+    const profiles = this._profiles();
+    const from = profiles.findIndex((profile) => profile.id === id);
+    if (from < 0 || to < 0 || to >= profiles.length || to === from) return;
+    const name = this._profileName(profiles[from]);
+    const moved = this._commit(
+      this._string(this._ctx, 'history.move', { name }),
+      undefined,
+      () => this._writeTree((tree) => Profiles.moveProfile(tree, id, to)),
+      `profile:${id}`,
+    );
+    if (!moved) return;
+    this._say(
+      this._string(this._ctx, 'announce.moved', {
+        name,
+        position: to + 1,
+        total: profiles.length,
+      }),
+    );
+    void this.updateComplete.then(() => {
+      const root = this.renderRoot;
+      const target =
+        focusKey === undefined
+          ? undefined
+          : root.querySelector<HTMLButtonElement>(Focus.byFocusKey(focusKey));
+      Focus.focusFirst(root, [
+        Focus.byFocusKey(handleFocus('profile', id)),
+        ...(target && !target.disabled ? [Focus.byFocusKey(focusKey!)] : []),
+        Focus.byFocusKey(`profile-row:${id}`),
+      ]);
+    });
+  }
+
+  /**
+   * Adds a copy of a profile after it, as one undo step: its own settings under the next free
+   * name, and a copy of each of its calendar entries. Its lists stay where they are, since a list
+   * sits once on a card. The copy's page opens.
+   *
+   * @param id - The profile's id
+   */
+  private _duplicateProfile(id: string): void {
+    const profile = this._profiles().find((each) => each.id === id);
+    if (profile === undefined) return;
+    const config = this._config as unknown as Record<string, unknown>;
+    const name = this._profileName(profile);
+    const copyName = Profiles.nextName(config, name, this.hass ?? undefined);
+    let copy: string | undefined;
+    const done = this._commit(
+      this._string(this._ctx, 'history.duplicate', { name }),
+      undefined,
+      () =>
+        this._writeTree((tree) => {
+          const result = Profiles.duplicateProfile(tree, id, copyName, this._mintEntryKey);
+          copy = result.id;
+          return result.tree;
+        }),
+      `profile:${id}`,
+    );
+    if (!done || copy === undefined) return;
+    this._openStrip = undefined;
+    this._say(this._string(this._ctx, 'entry.duplicated', { name }));
+    this._open({ kind: 'profile', id: copy }, `profile-row:${id}`);
+  }
+
+  /** A profile's shared settings, copied for pasting into another (`Profiles.SHARED_HEAD_KEYS`). */
+  @state() private _copiedProfile?: {
+    readonly id: string;
+    readonly name: string;
+    readonly settings: Readonly<Record<string, unknown>>;
+  };
+
+  /**
+   * Copies a profile's shared settings: its color, avatar, lane, chip and Who Sees It, never its
+   * name, person or what it holds.
+   *
+   * @param id - The profile's id
+   */
+  private _copyProfile(id: string): void {
+    const profile = this._profiles().find((each) => each.id === id);
+    if (profile === undefined) return;
+    const head = Profiles.headOf(this._rawConfig, id);
+    const settings: Record<string, unknown> = {};
+    for (const key of Profiles.SHARED_HEAD_KEYS) {
+      if (head[key] !== undefined) settings[key] = structuredClone(head[key]);
+    }
+    this._copiedProfile = { id, name: this._profileName(profile), settings };
+    this._say(this._string(this._ctx, 'announce.copied', { name: this._profileName(profile) }));
+  }
+
+  /**
+   * Pastes the copied settings into a profile, as one undo step: every shared setting the copy
+   * leaves unset is taken away here too, so the two match.
+   *
+   * @param id - The profile's id
+   */
+  private _pasteProfile(id: string): void {
+    const copied = this._copiedProfile;
+    const profile = this._profiles().find((each) => each.id === id);
+    if (copied === undefined || profile === undefined) return;
+    const name = this._profileName(profile);
+    const patch: Record<string, unknown> = {};
+    for (const key of Profiles.SHARED_HEAD_KEYS) patch[key] = copied.settings[key];
+    const pasted = this._commit(
+      this._string(this._ctx, 'history.paste', { name }),
+      undefined,
+      () => this._writeYaml((raw) => Profiles.setHead(raw, id, patch)),
+      `profile:${id}`,
+    );
+    if (pasted) this._say(this._string(this._ctx, 'announce.pasted', { name }));
+  }
+
+  /**
+   * Removes a profile with every calendar and list under it, as one undo step: the landing shows
+   * the line naming what left, with Undo, where its row was. Nothing is deleted in Home Assistant.
+   *
+   * @param id - The profile's id
+   */
+  private _removeProfile(id: string): void {
+    const profiles = this._profiles();
+    const at = profiles.findIndex((each) => each.id === id);
+    if (at < 0) return;
+    const profile = profiles[at];
+    const ctx = this._ctx;
+    const name = this._profileName(profile);
+    const removed = this._commit(
+      this._string(ctx, 'history.remove', { name }),
+      undefined,
+      () => this._writeTree((tree) => Profiles.removeProfile(tree, id)),
+      `profile:${id}`,
+    );
+    if (!removed) return;
+    const text = this._removedWords(ctx, name, profile.calendars.length, profile.lists.length);
+    this._afterRemove(text, at, text);
+  }
+
+  /**
+   * "Removed Anna and her 2 calendars and 1 list from this card." for a removal.
+   *
+   * @param ctx - Schema context
+   * @param name - The profile's name
+   * @param calendars - How many calendars left with it
+   * @param lists - How many lists left with it
+   * @returns The words
+   */
+  private _removedWords(ctx: SchemaCtx, name: string, calendars: number, lists: number): string {
+    if (calendars === 0 && lists === 0) return this._string(ctx, 'profiles.removed_empty', { name });
+    return this._string(ctx, 'profiles.removed', {
+      name,
+      count: this._childCount(ctx, calendars, lists),
+    });
+  }
+
+  /**
+   * "2 calendars and 1 list".
+   *
+   * @param ctx - Schema context
+   * @param calendars - How many calendars
+   * @param lists - How many lists
+   * @returns The words
+   */
+  private _childCount(ctx: SchemaCtx, calendars: number, lists: number): string {
+    const parts = [
+      calendars === 0
+        ? undefined
+        : calendars === 1
+          ? this._string(ctx, 'people.summary.calendars_one')
+          : this._string(ctx, 'people.summary.calendars', { count: calendars }),
+      lists === 0
+        ? undefined
+        : lists === 1
+          ? this._string(ctx, 'people.summary.lists_one')
+          : this._string(ctx, 'people.summary.lists', { count: lists }),
+    ].filter((part): part is string => part !== undefined);
+    return EditorLocalize.formatList(ctx.language, parts, 'conjunction');
+  }
+
+  /**
+   * Opens Move & Copy (DESIGN §8, A9), which lane Q6 builds: until it lands, a no-op that names
+   * the opener, so the landing and a profile's ⋮ draw the control they will keep.
+   *
+   * @param options - The control that opened it, and the profile whose calendars and lists it
+   *   starts with
+   */
+  private _openMoveCopy(options: { readonly opener: string; readonly from?: string }): void {
+    this._moveCopyRequest = options;
+    this.requestUpdate();
+  }
+
+  /** What Move & Copy was last opened for, which its flow reads. */
+  private _moveCopyRequest?: { readonly opener: string; readonly from?: string };
+
+  /**
+   * Opens All Calendars & Lists (DESIGN §8), which lane Q6 builds: until it lands, a no-op.
+   *
+   * @param opener - The control that opened it
+   */
+  private _openAllSources(opener: string): void {
+    this._allSourcesRequest = opener;
+    this.requestUpdate();
+  }
+
+  /** The control All Calendars & Lists was last opened from, which its page reads. */
+  private _allSourcesRequest?: string;
+
+  /**
+   * A profile's page (DESIGN §8, RD6 P1): the profile first (Name, Home Assistant Person, Avatar,
+   * Color), then its calendars and lists with Add Here, then its chip and lane, Who Sees It, and
+   * Remove at its foot. Every control writes the profile's own keys as one undo step; its id
+   * never changes.
+   *
+   * @param id - The profile's id
+   * @param ctx - Schema context
+   * @returns The page
+   */
+  private _renderProfilePage(id: string, ctx: SchemaCtx): TemplateResult {
+    const t = this._t(ctx);
+    const config = this._config!;
+    const profile = this._profiles().find((each) => each.id === id)!;
+    const head = Profiles.headOf(this._rawConfig, id);
+    const name = this._profileName(profile);
+    const chassis = Subforms.chassisSchemas(ctx.language, config);
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    const others = this._profiles().filter((each) => each.id !== id);
+    const avatarKind = Profiles.avatarKindOf(head.avatar);
+    const avatarValue = typeof head.avatar === 'string' ? head.avatar : '';
+    const own = html`<section class="page-group" data-heading="profile-own">
+      <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.own')}</h3>
+      <div class="people-page-face">
+        ${this._profileAvatar(profile)}
+        <span class="cal-title">${name}</span>
+      </div>
+      ${this._renderPeopleField(
+        ctx,
+        'profile-name',
+        chassis.peopleName,
+        { name: typeof head.name === 'string' ? head.name : '' },
+        this._string(ctx, 'profiles.name'),
+        this._nameHelper(ctx, id, text(head.name)),
+        (value) =>
+          this._writeProfile(
+            id,
+            this._string(ctx, 'profiles.name'),
+            { name: text(value.name) || undefined },
+            `profile:${id}:name`,
+          ),
+      )}
+      ${this._renderPeopleField(
+        ctx,
+        'profile-person',
+        chassis.peoplePerson,
+        typeof head.person === 'string' ? { person: head.person } : {},
+        this._string(ctx, 'profiles.person'),
+        this._string(ctx, 'profiles.person.helper'),
+        (value) =>
+          this._writeProfile(id, this._string(ctx, 'profiles.person'), {
+            person: text(value.person) || undefined,
+          }),
+      )}
+      ${this._renderPeopleField(
+        ctx,
+        'profile-avatar-kind',
+        chassis.profileAvatarKind,
+        { avatar_kind: avatarKind },
+        this._string(ctx, 'profiles.avatar'),
+        this._string(ctx, `profiles.avatar.helper.${avatarKind}`),
+        (value) => {
+          const kind = value.avatar_kind as Profiles.AvatarKind;
+          if (kind === avatarKind) return;
+          this._writeProfile(id, this._string(ctx, 'profiles.avatar'), {
+            avatar: Profiles.avatarFor(kind, undefined),
+          });
+        },
+      )}
+      ${
+        Profiles.AVATAR_VALUE_KINDS.includes(avatarKind)
+          ? this._renderPeopleField(
+              ctx,
+              'profile-avatar',
+              chassis.profileAvatarValue[avatarKind]!,
+              { avatar: avatarKind === 'none' ? '' : avatarValue },
+              this._string(ctx, `profiles.avatar.value.${avatarKind}`),
+              '',
+              (value) =>
+                this._writeProfile(
+                  id,
+                  this._string(ctx, 'profiles.avatar'),
+                  { avatar: Profiles.avatarFor(avatarKind, text(value.avatar)) },
+                  `profile:${id}:avatar`,
+                ),
+            )
+          : nothing
+      }
+      ${
+        avatarKind === 'picture' || avatarKind === 'person'
+          ? this._renderPeopleField(
+              ctx,
+              'profile-avatar-size',
+              chassis.profileAvatarSize,
+              typeof head.avatar_size === 'string' ? { avatar_size: head.avatar_size } : {},
+              this._string(ctx, 'profiles.avatar_size'),
+              this._string(ctx, 'profiles.avatar_size.helper'),
+              (value) =>
+                this._writeProfile(
+                  id,
+                  this._string(ctx, 'profiles.avatar_size'),
+                  { avatar_size: text(value.avatar_size) || undefined },
+                  `profile:${id}:avatar_size`,
+                ),
+            )
+          : nothing
+      }
+      ${this._renderSwatches(
+        ctx,
+        'profile-color',
+        typeof head.color === 'string' ? head.color : undefined,
+        undefined,
+        (color) =>
+          this._writeProfile(id, this._string(ctx, 'profiles.color'), {
+            color: color || undefined,
+          }),
+      )}
+      <p class="hint">${this._string(ctx, 'profiles.color.helper')}</p>
+    </section>`;
+    const lane = Profiles.laneChoiceOf(head.lane, others.map((each) => each.id));
+    const filter = html`<section class="page-group" data-heading="profile-filter">
+      <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.filter')}</h3>
+      ${this._renderPeopleField(
+        ctx,
+        'profile-filter',
+        chassis.peopleFilter,
+        {
+          show_in_legend: head.show_in_legend !== false,
+          hidden_by_default: head.hidden_by_default === true,
+        },
+        (field) =>
+          field === 'show_in_legend'
+            ? this._string(ctx, 'people.show_in_legend')
+            : this._string(ctx, 'people.hidden_by_default'),
+        (field) =>
+          field === 'show_in_legend'
+            ? this._string(ctx, 'people.show_in_legend_hint', { name })
+            : this._string(ctx, 'people.hidden_by_default_hint', { name }),
+        (value) => {
+          // Only the switch that moved is written: the other keeps its line as written.
+          const patch: Record<string, unknown> = {};
+          if ((value.show_in_legend !== false) !== (head.show_in_legend !== false)) {
+            patch.show_in_legend = value.show_in_legend === false ? false : undefined;
+          }
+          if ((value.hidden_by_default === true) !== (head.hidden_by_default === true)) {
+            patch.hidden_by_default = value.hidden_by_default === true ? true : undefined;
+          }
+          if (Object.keys(patch).length > 0) {
+            this._writeProfile(id, this._string(ctx, 'profiles.heading.filter'), patch);
+          }
+        },
+      )}
+      ${this._renderPeopleField(
+        ctx,
+        'profile-lane',
+        Subforms.profileLaneSchema(
+          ctx.language,
+          others.map((each) => ({ value: each.id, label: this._profileName(each) })),
+          lane.mode,
+        ),
+        lane.mode === 'share' ? { lane_mode: 'share', lane_with: lane.with } : { lane_mode: lane.mode },
+        (field) =>
+          field === 'lane_with'
+            ? this._string(ctx, 'profiles.lane.with')
+            : this._string(ctx, 'profiles.lane'),
+        (field) =>
+          field === 'lane_with'
+            ? ''
+            : lane.mode === 'named'
+              ? this._string(ctx, 'profiles.lane.named', { lane: String(head.lane) })
+              : this._string(ctx, 'profiles.lane.helper'),
+        (value) => {
+          const next = Profiles.laneFor(
+            value.lane_mode as Profiles.LaneMode,
+            typeof value.lane_with === 'string' ? value.lane_with : others[0]?.id,
+            head.lane,
+          );
+          if (Value.deepEqual(next, head.lane)) return;
+          this._writeProfile(id, this._string(ctx, 'profiles.lane'), { lane: next });
+        },
+      )}
+    </section>`;
+    return html`<div class="page identity-page profile-page" data-page=${`profile:${id}`}>
+      ${PageView.pageHead(
+        name,
+        t,
+        this._back,
+        this._renderHeadActions(ctx, name),
+        this._string(ctx, 'profiles.page.sub'),
+        this._string(ctx, 'entry.back'),
+      )}
+      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)} ${own}
+      ${this._renderProfileChildren(profile, ctx)} ${filter}
+      ${this._renderProfileVisibility(profile, ctx)}
+      <div class="page-foot entry-remove">
+        <p class="hint">
+          ${
+            profile.calendars.length === 0 && profile.lists.length === 0
+              ? this._string(ctx, 'profiles.remove_hint_empty')
+              : this._string(ctx, 'profiles.remove_hint', {
+                  name,
+                  count: this._childCount(ctx, profile.calendars.length, profile.lists.length),
+                })
+          }
+        </p>
+        ${
+          profile.calendars.length === 0 && profile.lists.length === 0
+            ? nothing
+            : CalendarView.textButton(
+                {
+                  label: this._string(ctx, 'profiles.move_first'),
+                  focus: 'profile-move-first',
+                  iconPath: mdiSwapHorizontal,
+                  onPress: () => this._openMoveCopy({ opener: 'profile-move-first', from: id }),
+                },
+                ' link-button',
+              )
+        }
+        ${CalendarView.textButton(
+          {
+            label: this._string(ctx, 'people.remove', { name }),
+            focus: 'profile-remove',
+            iconPath: mdiDeleteOutline,
+            onPress: () => this._removeProfile(id),
+          },
+          ' destructive',
+        )}
+      </div>
+      ${PageView.footBack(t, this._back, docsUrl('profile'))}
+    </div>`;
+  }
+
+  /**
+   * The line under a profile's Name: that the name is taken where another profile already shows
+   * it (names are unique on a card where the editor writes them), else what it is for.
+   *
+   * @param ctx - Schema context
+   * @param id - The profile's id
+   * @param name - The name as written
+   * @returns The line
+   */
+  private _nameHelper(ctx: SchemaCtx, id: string, name: string): string {
+    const holder =
+      name === ''
+        ? undefined
+        : Profiles.holderOfName(
+            this._config as unknown as Record<string, unknown>,
+            name,
+            this.hass ?? undefined,
+            id,
+          );
+    return holder === undefined
+      ? this._string(ctx, 'profiles.name.helper')
+      : this._string(ctx, 'profiles.name.taken', { name: this._profileName(holder) });
+  }
+
+  /**
+   * A profile's Calendars & Lists on its page: a row per calendar entry and list it holds, each
+   * opening its own page, then Add Here, which puts a calendar under it as a new entry, or a list
+   * not on the card yet; a list already under another profile is offered Move Here.
+   *
+   * @param profile - The profile
+   * @param ctx - Schema context
+   * @returns The section
+   */
+  private _renderProfileChildren(profile: Types.Profile, ctx: SchemaCtx): TemplateResult {
+    const config = this._config as unknown as Record<string, unknown>;
+    const hass = this.hass ?? undefined;
+    const state = this._listState();
+    const children = Profiles.childrenOf(config, profile.id);
+    const listRows = TodoList.listRows(this._todoListState());
+    const rows: ProfilesView.ChildRowModel[] = [
+      ...children.entries.map((index): ProfilesView.ChildRowModel => {
+        const entry = state.entities[index];
+        const key = state.keys[index];
+        return {
+          key: `entry:${key}`,
+          kind: 'calendar',
+          name: CalendarList.rowName(state, index, ctx.language, hass),
+          summary: [Synthetic.entityIdOf(entry), ...this._rowParts(entry, ctx)].join(
+            Summary.SUMMARY_SEPARATOR,
+          ),
+          private: Entities.asEntityConfig(entry).private === true,
+          onOpen: () => this._open({ kind: 'entry', key }, `child:entry:${key}`),
+        };
+      }),
+      ...children.lists.flatMap((entity): ProfilesView.ChildRowModel[] => {
+        const row = listRows.find((each) => each.entity === entity);
+        if (row === undefined) return [];
+        return [
+          {
+            key: `list:${entity}`,
+            kind: 'list',
+            name: this._listName(row.key),
+            summary: entity,
+            onOpen: () => this._open({ kind: 'todo_list', key: row.key }, `child:list:${entity}`),
+          },
+        ];
+      }),
+    ];
+    const schema = this._keep(
+      'profile.pick.schema',
+      [profile.id],
+      () => Subforms.chassisSchemas().addCalendar,
+    );
+    const [pickHass, pickFeed] = this._feed(schema, ctx.language);
+    const note = this._attachNote?.id === profile.id ? this._attachNote : undefined;
+    return html`<section class="page-group" data-heading="profile-children">
+      <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.children')}</h3>
+      ${
+        rows.length === 0
+          ? html`<p class="hint">${this._string(ctx, 'profiles.children.none')}</p>`
+          : ProfilesView.childRows(rows)
+      }
+      <div
+        class="field"
+        data-focus="profile-picker"
+        tabindex="-1"
+        role="group"
+        aria-label=${this._string(ctx, 'profiles.add_here')}
+      >
+        <ha-form
+          class="people-form"
+          data-hass=${pickFeed}
+          .hass=${pickHass}
+          .data=${this._intern('profile.pick.data', {})}
+          .schema=${schema}
+          .computeLabel=${this._keep(
+            'profile.pick.label',
+            ctx.language,
+            () => () => this._string(ctx, 'profiles.add_here'),
+          )}
+          .computeHelper=${this._keep('profile.pick.helper', ctx.language, () => () => '')}
+          @value-changed=${(event: CustomEvent) => {
+            event.stopPropagation();
+            const pick = (event.detail?.value as { pick?: unknown } | undefined)?.pick;
+            if (typeof pick === 'string' && pick !== '') this._addHere(profile.id, pick);
+          }}
+        ></ha-form>
+      </div>
+      ${
+        note === undefined
+          ? nothing
+          : html`<p class="people-note" data-attach-note>
+              <span>${note.text}</span>
+              ${
+                note.moveHere === undefined
+                  ? nothing
+                  : CalendarView.textButton(
+                      {
+                        label: this._string(ctx, 'profiles.move_here'),
+                        focus: 'profile-move-here',
+                        onPress: () => this._moveListHere(profile.id, note.moveHere!),
+                      },
+                      ' link-button',
+                    )
+              }
+            </p>`
+      }
+    </section>`;
+  }
+
+  /** The line Add Here left on a profile's page, while it stands. */
+  @state() private _attachNote?: {
+    readonly id: string;
+    readonly text: string;
+    /** A list already under another profile, which Move Here moves. */
+    readonly moveHere?: string;
+  };
+
+  /**
+   * Add Here: a calendar joins the profile as a new entry of its own, a calendar already on the
+   * card included (one calendar can sit under several profiles); a list not on the card joins it;
+   * a list already under another profile is offered Move Here, since a list sits once on a card.
+   *
+   * @param id - The profile's id
+   * @param entity - The calendar or list picked
+   */
+  private _addHere(id: string, entity: string): void {
+    const config = this._config as unknown as Record<string, unknown>;
+    const profile = this._profiles().find((each) => each.id === id);
+    if (profile === undefined) return;
+    const ctx = this._ctx;
+    const name = this._profileName(profile);
+    if (TodoList.isListId(entity)) {
+      const holder = Profiles.holderOfList(config, entity);
+      const listName = TodoList.listName(entity, this.hass ?? undefined);
+      if (holder?.id === id) {
+        this._attachNote = { id, text: this._string(ctx, 'profiles.list_here', { name: listName }) };
+        return;
+      }
+      if (holder !== undefined) {
+        this._attachNote = {
+          id,
+          text: this._string(ctx, 'profiles.list_elsewhere', {
+            name: listName,
+            owner: this._profileName(holder),
+          }),
+          moveHere: entity,
+        };
+        this._focusSoon([Focus.byFocusKey('profile-move-here')]);
+        return;
+      }
+      this._attachNote = undefined;
+      this._commit(
+        this._string(ctx, 'history.add', { name: listName }),
+        undefined,
+        () =>
+          this._writeYaml((raw) => {
+            const added = TodoYaml.addTodoList(raw, entity);
+            if (added.before !== undefined) this._listsBefore = added.before;
+            const withList = added.raw as Record<string, unknown>;
+            return { ...Profiles.putList(withList, id, entity) };
+          }),
+        `profile:${id}`,
+      );
+      this._say(this._string(ctx, 'profiles.added_here', { name: listName, owner: name }));
+      return;
+    }
+    this._attachNote = undefined;
+    const calendar = Entities.entityDisplayName(entity, this.hass);
+    const key = this._mintEntryKey();
+    this._commit(
+      this._string(ctx, 'history.add', { name: calendar }),
+      undefined,
+      () => this._writeTree((tree) => Profiles.addCalendar(tree, id, entity, key)),
+      `entry:${key}`,
+    );
+    this._say(this._string(ctx, 'profiles.added_here', { name: calendar, owner: name }));
+  }
+
+  /**
+   * Move Here: a list under another profile moves under this one, keeping every setting of its
+   * own, as one undo step.
+   *
+   * @param id - The profile's id
+   * @param entity - The list's entity id
+   */
+  private _moveListHere(id: string, entity: string): void {
+    const profile = this._profiles().find((each) => each.id === id);
+    if (profile === undefined) return;
+    const listName = TodoList.listName(entity, this.hass ?? undefined);
+    this._attachNote = undefined;
+    this._commit(
+      this._string(this._ctx, 'history.move', { name: listName }),
+      undefined,
+      () => this._writeYaml((raw) => ({ ...Profiles.putList(raw, id, entity) })),
+      `profile:${id}`,
+    );
+    this._say(
+      this._string(this._ctx, 'profiles.added_here', {
+        name: listName,
+        owner: this._profileName(profile),
+      }),
+    );
+  }
+
+  /**
+   * A profile's Who Sees It: Home Assistant's own Visibility editor where it is defined and
+   * declares what the editor sets, else the conditions as YAML (AGENTS.md, the one exception).
+   * Its conditions hold for every calendar and list under it, its chip and its lane. The editor
+   * is told which calendar it edits against only where the profile holds exactly one.
+   *
+   * @param profile - The profile
+   * @param ctx - Schema context
+   * @returns The section
+   */
+  private _renderProfileVisibility(profile: Types.Profile, ctx: SchemaCtx): TemplateResult {
+    const id = profile.id;
+    const head = Profiles.headOf(this._rawConfig, id);
+    const written = head.visibility;
+    const conditions = Array.isArray(written) ? written : written === undefined ? [] : [written];
+    const only =
+      profile.calendars.length + profile.lists.length === 1
+        ? (profile.calendars[0] ?? profile.lists[0])
+        : undefined;
+    const write = (value: unknown) => {
+      const next = Array.isArray(value) && value.length > 0 ? value : undefined;
+      if (Value.deepEqual(next, written)) return;
+      this._writeProfile(id, this._string(ctx, 'heading.who_sees_it'), { visibility: next });
+    };
+    const editor = conditionsEditorDefined()
+      ? html`<div
+          class="field entity-visibility"
+          data-focus="profile-visibility"
+          tabindex="-1"
+          role="group"
+          aria-label=${this._string(ctx, 'heading.who_sees_it')}
+          @context-request=${(event: Event) => {
+            if (only !== undefined) provideCalendar(event, only);
+          }}
+        >
+          ${keyed(
+            id,
+            html`<ha-card-conditions-editor
+              data-hass="live"
+              .hass=${this.hass}
+              .conditions=${conditions}
+              @value-changed=${(event: CustomEvent) => {
+                event.stopPropagation();
+                write((event.detail as { value?: unknown } | undefined)?.value);
+              }}
+            ></ha-card-conditions-editor>`,
+          )}
+        </div>`
+      : (() => {
+          if (this.isConnected) awaitConditionsEditor(this);
+          return this._renderPeopleField(
+            ctx,
+            'profile-visibility',
+            [{ name: 'visibility', selector: { object: {} } }],
+            written === undefined ? {} : { visibility: written },
+            this._string(ctx, 'heading.who_sees_it'),
+            '',
+            (value) => write(value.visibility),
+          );
+        })();
+    return html`<section class="page-group" data-heading="profile-visibility">
+      <h3 class="heading" tabindex="-1">${this._string(ctx, 'heading.who_sees_it')}</h3>
+      <p class="hint">${this._string(ctx, 'profiles.visibility.helper')}</p>
+      ${editor}
+    </section>`;
+  }
+
+  /**
+   * One field of a profile's in a form of its own, inside the editor's own wrapper named after it,
+   * as Add draws them.
    *
    * @param ctx - Schema context
    * @param key - Its `data-focus` key
@@ -10371,735 +10765,43 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A person's or a shared space's page (backlog item 821): Name & Look (its name, Shared |
-   * Person, for a person their Home Assistant person, its icon and color), Calendars & Lists (what
-   * it holds, each opening its own page, ✕ to take one out, and Find a calendar or list to put
-   * another under it), Calendar Filter (its chip's two switches), then Remove at its foot. Every
-   * control writes the identity's own entry under `identities`, or a source's `belongs_to`, as one
-   * undo step; its `id` never changes.
-   *
-   * @param id - The identity's id
-   * @param ctx - Schema context
-   * @returns The page
-   */
-  private _renderIdentityPage(id: string, ctx: SchemaCtx): TemplateResult {
-    const t = this._t(ctx);
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const identities = People.identitiesOf(config);
-    const identity = identities.find((each) => each.id === id)!;
-    const written = this._writtenIdentity(id);
-    const name = People.nameOf(identity, hass);
-    const person = identity.kind === 'person';
-    const chassis = Subforms.chassisSchemas(ctx.language, config);
-    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-    const kindLabel = this._string(ctx, 'people.kind');
-    // Who the card's to-dos are assigned to, read from its lists while this page is open.
-    this._assignments.update(hass, People.listIdsOf(config));
-    const locked = People.hasAssignments(identities, id, this._assignments.assigned())
-      ? this._string(ctx, 'people.kind.locked', { name })
-      : undefined;
-    const label = typeof written.label === 'string' ? written.label : undefined;
-    const iconLabel = label !== undefined && /^mdi:/.test(label) ? label : undefined;
-    const keptLabel = label !== undefined && iconLabel === undefined ? label : undefined;
-    const first = People.firstLinking(identities, id);
-    const lookFace = People.faceOf(identity, hass);
-    const look = Identities.hasLook(identity);
-    const nameLook = html`<section class="page-group" data-heading="identity-look">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.heading.name_look')}</h3>
-      <div class="people-page-face">
-        ${PeopleView.face(lookFace, Identities.initialOf(name))}
-        <span class="cal-title">${name}</span>
-      </div>
-      ${this._renderPeopleField(
-        ctx,
-        'identity-name',
-        chassis.peopleName,
-        { name: typeof written.name === 'string' ? written.name : '' },
-        this._string(ctx, 'people.name'),
-        person
-          ? this._string(ctx, 'people.name_hint.person')
-          : this._string(ctx, 'people.name_hint.shared'),
-        (value) =>
-          this._writeIdentity(
-            id,
-            this._string(ctx, 'people.name'),
-            { name: text(value.name) || undefined },
-            `identity:${id}:name`,
-          ),
-      )}
-      ${PeopleView.kindChoice(
-        'identity-kind',
-        {
-          legend: kindLabel,
-          shared: this._string(ctx, 'people.kind.shared'),
-          person: this._string(ctx, 'people.kind.person'),
-        },
-        identity.kind,
-        person
-          ? this._string(ctx, 'people.kind_hint.person')
-          : this._string(ctx, 'people.kind_hint.shared'),
-        locked,
-        (kind) => {
-          this._writeIdentity(id, kindLabel, { kind });
-          this._focusSoon([Focus.byFocusKey(`identity-kind:${kind}`)]);
-        },
-      )}
-      ${
-        person
-          ? this._renderPeopleField(
-              ctx,
-              'identity-person',
-              chassis.peoplePerson,
-              identity.person === undefined ? {} : { person: identity.person },
-              this._string(ctx, 'people.person'),
-              this._string(ctx, 'people.person.helper'),
-              (value) =>
-                this._writeIdentity(id, this._string(ctx, 'people.person'), {
-                  person: text(value.person) || undefined,
-                }),
-            )
-          : nothing
-      }
-      ${
-        first === undefined
-          ? nothing
-          : PageView.pageLine(
-              this._string(ctx, 'people.same_person', { first: People.nameOf(first, hass) }),
-            )
-      }
-      ${this._renderPeopleField(
-        ctx,
-        'identity-icon',
-        chassis.peopleIcon,
-        iconLabel === undefined ? {} : { icon: iconLabel },
-        this._string(ctx, 'people.icon'),
-        person
-          ? this._string(ctx, 'people.icon_hint.person')
-          : this._string(ctx, 'people.icon_hint.shared'),
-        (value) =>
-          this._writeIdentity(id, this._string(ctx, 'people.icon'), {
-            label: text(value.icon) || undefined,
-          }),
-      )}
-      ${
-        keptLabel === undefined
-          ? nothing
-          : html`<p class="hint">
-              ${this._string(ctx, 'people.label_kept', { label: keptLabel })}
-            </p>`
-      }
-      ${this._renderSwatches(
-        ctx,
-        'identity-color',
-        typeof written.color === 'string' ? written.color : undefined,
-        person || identity.label !== undefined ? Identities.paletteColor(id) : undefined,
-        (color) =>
-          this._writeIdentity(id, this._string(ctx, 'people.color'), {
-            color: color || undefined,
-          }),
-      )}
-    </section>`;
-    return html`<div class="page identity-page" data-page=${`identity:${id}`}>
-      ${PageView.pageHead(
-        name,
-        t,
-        this._back,
-        this._renderHeadActions(ctx, name),
-        person
-          ? this._string(ctx, 'people.page.sub.person')
-          : this._string(ctx, 'people.page.sub.shared'),
-        this._string(ctx, 'entry.back'),
-      )}
-      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
-      ${this._renderIdentityConversion(identity, ctx)} ${nameLook}
-      ${this._renderIdentitySources(identity, ctx)}
-      <section class="page-group" data-heading="identity-filter">
-        <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.heading.filter')}</h3>
-        <p class="page-line">
-          <span
-            >${look ? this._string(ctx, 'people.where', { name }) : this._string(ctx, 'people.where_shared', { name })}</span
-          >
-        </p>
-        ${this._renderPeopleField(
-          ctx,
-          'identity-filter',
-          chassis.peopleFilter,
-          {
-            show_in_legend: written.show_in_legend !== false,
-            hidden_by_default: written.hidden_by_default === true,
-          },
-          (field) =>
-            field === 'show_in_legend'
-              ? this._string(ctx, 'people.show_in_legend')
-              : this._string(ctx, 'people.hidden_by_default'),
-          (field) =>
-            field === 'show_in_legend'
-              ? this._string(ctx, 'people.show_in_legend_hint', { name })
-              : this._string(ctx, 'people.hidden_by_default_hint', { name }),
-          (value) => {
-            // Only the switch that moved is written: the other keeps its line as written.
-            const patch: Record<string, unknown> = {};
-            if ((value.show_in_legend !== false) !== (written.show_in_legend !== false)) {
-              patch.show_in_legend = value.show_in_legend === false ? false : undefined;
-            }
-            if ((value.hidden_by_default === true) !== (written.hidden_by_default === true)) {
-              patch.hidden_by_default = value.hidden_by_default === true ? true : undefined;
-            }
-            if (Object.keys(patch).length > 0) {
-              this._writeIdentity(id, this._string(ctx, 'people.heading.filter'), patch);
-            }
-          },
-        )}
-      </section>
-      <div class="page-foot entry-remove">
-        <p class="hint">${this._string(ctx, 'people.remove_hint')}</p>
-        ${CalendarView.textButton(
-          {
-            label: this._string(ctx, 'people.remove', { name }),
-            focus: 'identity-remove',
-            iconPath: mdiDeleteOutline,
-            onPress: () => this._removeIdentity(id),
-          },
-          ' destructive',
-        )}
-      </div>
-      ${PageView.footBack(t, this._back, docsUrl('entry'))}
-    </div>`;
-  }
-
-  /**
-   * An identity's Calendars & Lists: a row per calendar entry and list it holds, each opening its
-   * own page with ✕ to take it out; a list that comes with a calendar (rule T) says so, with Put It
-   * Under… and Unlink It in place of ✕. Then Find a calendar or list, which puts one under it as
-   * one undo step: one not on the card joins it, one on it moves here and is never copied.
-   *
-   * @param identity - The identity
-   * @param ctx - Schema context
-   * @returns The section
-   */
-  private _renderIdentitySources(identity: Types.Identity, ctx: SchemaCtx): TemplateResult {
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const id = identity.id;
-    const name = People.nameOf(identity, hass);
-    const sources = People.sourcesOf(config, id);
-    const state = this._listState();
-    const listKeys = TodoList.listRows(this._todoListState());
-    const owner = { name, id };
-    const rows: PeopleView.SourceRowModel[] = [
-      ...sources.entries.map((index): PeopleView.SourceRowModel => {
-        const entity = Synthetic.entityIdOf(state.entities[index]);
-        const key = state.keys[index];
-        const entryName = CalendarList.rowName(state, index, ctx.language, hass);
-        return {
-          key: `entry:${key}`,
-          kind: 'calendar',
-          name: entryName,
-          entity,
-          onOpen: () => this._open({ kind: 'entry', key }, `source:entry:${key}`),
-          remove: {
-            name: this._string(ctx, 'people.sources.remove', { name: entryName }),
-            onRemove: () => this._setEntryOwner(key, undefined, `identity-picker`),
-          },
-        };
-      }),
-      ...sources.lists.map((entity): PeopleView.SourceRowModel => {
-        const key = listKeys.find((row) => row.entity === entity)?.key;
-        const listName = People.sourceName(config, entity, hass);
-        const following = sources.following.includes(entity);
-        const asks = following ? this._renderListAsks(entity, owner, ctx) : undefined;
-        return {
-          key: `list:${entity}`,
-          kind: 'list',
-          name: listName,
-          entity,
-          note: following ? asks!.note : undefined,
-          actions: asks?.actions,
-          after: asks?.after,
-          onOpen:
-            key === undefined
-              ? undefined
-              : () => this._open({ kind: 'todo_list', key }, `source:list:${entity}`),
-          remove: following
-            ? undefined
-            : {
-                name: this._string(ctx, 'people.sources.remove', { name: listName }),
-                onRemove: () => this._setListOwner(entity, undefined, 'identity-picker'),
-              },
-        };
-      }),
-    ];
-    const schema = this._keep(
-      'identity.pick.schema',
-      [id],
-      () => Subforms.chassisSchemas().addCalendar,
-    );
-    const [pickHass, pickFeed] = this._feed(schema, ctx.language);
-    const look = Identities.hasLook(identity);
-    return html`<section class="page-group" data-heading="identity-sources">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.heading.sources')}</h3>
-      ${
-        rows.length === 0
-          ? html`<p class="hint">${this._string(ctx, 'people.sources.none')}</p>`
-          : PeopleView.sourceRows(rows)
-      }
-      <div
-        class="field"
-        data-focus="identity-picker"
-        tabindex="-1"
-        role="group"
-        aria-label=${this._string(ctx, 'people.pick')}
-      >
-        <ha-form
-          class="people-form"
-          data-hass=${pickFeed}
-          .hass=${pickHass}
-          .data=${this._intern('identity.pick.data', {})}
-          .schema=${schema}
-          .computeLabel=${this._keep(
-            'identity.pick.label',
-            ctx.language,
-            () => () => this._string(ctx, 'people.pick'),
-          )}
-          .computeHelper=${this._keep('identity.pick.helper', ctx.language, () => () => '')}
-          @value-changed=${(event: CustomEvent) => {
-            event.stopPropagation();
-            const pick = (event.detail?.value as { pick?: unknown } | undefined)?.pick;
-            if (typeof pick === 'string' && pick !== '') this._attachSource(id, pick);
-          }}
-        ></ha-form>
-      </div>
-      ${this._renderAttachNote(id)}
-      <p class="page-line">
-        <span
-          >${
-            look
-              ? identity.kind === 'person'
-                ? this._string(ctx, 'people.sources.look', { name })
-                : this._string(ctx, 'people.sources.look_shared', { name })
-              : this._string(ctx, 'people.sources.chip_only')
-          }</span
-        >
-      </p>
-    </section>`;
-  }
-
-  /** The line an attach that could not move a calendar left on an identity's page, while it stands. */
-  @state() private _attachNote?: { readonly id: string; readonly text: string };
-
-  /**
-   * The line an attach left: a calendar with several entries is put under someone an entry at a
-   * time, from each entry's page.
-   *
-   * @param id - The identity whose page draws it
-   * @returns The line, or nothing
-   */
-  private _renderAttachNote(id: string): TemplateResult | typeof nothing {
-    return this._attachNote?.id !== id
-      ? nothing
-      : CalendarView.hintLine(this._attachNote.text, true, [], 'attach-note');
-  }
-
-  /**
-   * Puts a calendar or a list under an identity from its page, as one undo step. One not on the
-   * card joins it; one on it moves here. A calendar with several entries is not moved: the line
-   * under the picker says to use each entry's page.
-   *
-   * @param id - The identity's id
-   * @param entity - The calendar or the list
-   */
-  private _attachSource(id: string, entity: string): void {
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const name = People.sourceName(config, entity, hass);
-    if (!People.attachable(config, entity)) {
-      this._attachNote = {
-        id,
-        text: this._string(this._ctx, 'people.sources.entries', {
-          name,
-          count: People.placeOf(config, entity)?.entries.length ?? 0,
-        }),
-      };
-      return;
-    }
-    this._attachNote = undefined;
-    const identity = People.identitiesOf(config).find((each) => each.id === id);
-    if (identity === undefined) return;
-    this._commit(
-      this._string(this._ctx, 'people.history.move', {
-        name,
-        owner: People.nameOf(identity, hass),
-      }),
-      undefined,
-      () =>
-        this._writeYaml((raw) => {
-          if (TodoList.isListId(entity) && People.placeOf(raw, entity) === undefined) {
-            const before = TodoYaml.addTodoList(raw, entity).before;
-            if (before !== undefined) this._listsBefore = before;
-          }
-          return { ...People.attachSource(raw, entity, id) };
-        }),
-      `identity:${id}`,
-    );
-    this._focusSoon([Focus.byFocusKey('identity-picker')]);
-  }
-
-  /**
-   * Puts a calendar entry under an identity, or takes it out of the one it is under, as one undo
-   * step, by its key.
-   *
-   * @param key - The entry's key
-   * @param id - The identity's id, or undefined to take it out
-   * @param focusKey - What to focus once it is written
-   */
-  private _setEntryOwner(key: number, id: string | undefined, focusKey: string): void {
-    const config = this._config!;
-    const index = this._entryKeysFor((config.entities ?? []).length).indexOf(key);
-    if (index < 0) return;
-    const hass = this.hass ?? undefined;
-    const identities = People.identitiesOf(config);
-    const before = People.ownerOfEntry(config, index);
-    const target = identities.find((each) => each.id === id);
-    const name = this._entryName(key);
-    const label =
-      target !== undefined
-        ? this._string(this._ctx, 'people.history.move', {
-            name,
-            owner: People.nameOf(target, hass),
-          })
-        : this._string(this._ctx, 'people.history.take_out', {
-            name,
-            owner: before === undefined ? '' : People.nameOf(before, hass),
-          });
-    this._commit(
-      label,
-      undefined,
-      () =>
-        this._writeYaml((raw) => {
-          const at = this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key);
-          return at < 0 ? undefined : { ...People.setEntryOwner(raw, at, id) };
-        }),
-      `entry:${key}`,
-    );
-    this._focusSoon([Focus.byFocusKey(focusKey)]);
-  }
-
-  /**
-   * Puts a list under an identity, or takes it out of the one it names, as one undo step.
-   *
-   * @param entity - The list's entity id
-   * @param id - The identity's id, or undefined to take it out
-   * @param focusKey - What to focus once it is written
-   * @param fallback - What to focus where the page draws no `focusKey`
-   */
-  private _setListOwner(
-    entity: string,
-    id: string | undefined,
-    focusKey: string,
-    fallback = 'entry-owner',
-  ): void {
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const name = People.sourceName(config, entity, hass);
-    const target = People.identitiesOf(config).find((each) => each.id === id);
-    const before = People.ownerOfList(config, entity)?.identity;
-    const label =
-      target !== undefined
-        ? this._string(this._ctx, 'people.history.move', {
-            name,
-            owner: People.nameOf(target, hass),
-          })
-        : this._string(this._ctx, 'people.history.take_out', {
-            name,
-            owner: before === undefined ? '' : People.nameOf(before, hass),
-          });
-    this._putUnder = undefined;
-    this._commit(
-      label,
-      undefined,
-      () => this._writeYaml((raw) => ({ ...People.setListOwner(raw, entity, id) })),
-      'identity',
-    );
-    this._focusSoon([Focus.byFocusKey(focusKey), Focus.byFocusKey(fallback)]);
-  }
-
-  /**
-   * Rule T's line for a list that comes with its calendar: what that means, with Put It Under…
-   * and Unlink It, and while one of them asks, its choices or its question.
-   *
-   * @param entity - The list's entity id
-   * @param owner - The identity it comes with the calendar into
-   * @param ctx - Schema context
-   * @returns The line's words, its buttons and what follows them
-   */
-  private _renderListAsks(
-    entity: string,
-    owner: { readonly name: string; readonly id: string },
-    ctx: SchemaCtx,
-  ): {
-    readonly note: string;
-    readonly actions: ReadonlyArray<CalendarView.TextButton>;
-    readonly after?: TemplateResult;
-  } {
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const entry = TodoList.entriesOf(config.todo_lists).find(
-      (each) => TodoList.entityOf(each) === entity,
-    );
-    const link =
-      Helpers.isConfigBlock(entry) && typeof entry.link_calendar === 'string'
-        ? entry.link_calendar.trim()
-        : '';
-    const calendar = this._calendarName(link);
-    const listName = People.sourceName(config, entity, hass);
-    const identity = People.identitiesOf(config).find((each) => each.id === owner.id);
-    const consequence =
-      identity?.kind === 'person'
-        ? this._string(ctx, 'people.comes_with.person', { name: owner.name })
-        : this._string(ctx, 'people.comes_with.shared', { name: owner.name });
-    const note = `${this._string(ctx, 'people.comes_with', { list: listName, calendar })} ${consequence}`;
-    const putFocus = `put-under:${entity}`;
-    const unlinkFocus = `unlink:${entity}`;
-    const actions: CalendarView.TextButton[] = [
-      {
-        label: this._string(ctx, 'people.put_under'),
-        focus: putFocus,
-        onPress: () => {
-          this._unlinking = undefined;
-          this._putUnder = { entity, opener: putFocus };
-          this._focusSoon([`[data-put-under="${entity}"] button`]);
-        },
-      },
-      {
-        label: this._string(ctx, 'people.unlink'),
-        focus: unlinkFocus,
-        onPress: () => {
-          this._putUnder = undefined;
-          const loses = People.unlinkLoses(config, entity);
-          if (loses.conditions || loses.scale) {
-            this._unlinking = { entity, opener: unlinkFocus };
-            this._focusSoon([Focus.byFocusKey(`unlink-confirm:${entity}`)]);
-          } else this._unlinkList(entity);
-        },
-      },
-    ];
-    let after: TemplateResult | undefined;
-    if (this._putUnder?.entity === entity) {
-      const others = People.identitiesOf(config).filter((each) => each.id !== owner.id);
-      after = html`<div class="people-ask" data-put-under=${entity}>
-        <span>${this._string(ctx, 'people.put_under.choose', { name: listName })}</span>
-        ${others.map((other) =>
-          CalendarView.textButton({
-            label: People.nameOf(other, hass),
-            focus: `put-under:${entity}:${other.id}`,
-            name: this._string(ctx, 'people.put_under.named', {
-              name: listName,
-              owner: People.nameOf(other, hass),
-            }),
-            onPress: () =>
-              this._setListOwner(entity, other.id, 'identity-picker', `entry-owner:${other.id}`),
-          }),
-        )}
-        ${CalendarView.textButton({
-          label: this._string(ctx, 'people.cancel'),
-          focus: `put-under-cancel:${entity}`,
-          onPress: () => {
-            this._putUnder = undefined;
-            this._focusSoon([Focus.byFocusKey(putFocus)]);
-          },
-        })}
-      </div>`;
-    } else if (this._unlinking?.entity === entity) {
-      const loses = People.unlinkLoses(config, entity);
-      after = html`<div class="people-ask" data-unlink=${entity}>
-        ${
-          loses.conditions
-            ? html`<span
-                >${this._string(ctx, 'people.unlink.loses_conditions', { calendar })}</span
-              >`
-            : nothing
-        }
-        ${
-          loses.scale
-            ? html`<span>${this._string(ctx, 'people.unlink.loses_scale', { calendar })}</span>`
-            : nothing
-        }
-        ${CalendarView.textButton({
-          label: this._string(ctx, 'people.unlink.confirm'),
-          focus: `unlink-confirm:${entity}`,
-          onPress: () => this._unlinkList(entity),
-        })}
-        ${CalendarView.textButton({
-          label: this._string(ctx, 'people.cancel'),
-          focus: `unlink-cancel:${entity}`,
-          onPress: () => {
-            this._unlinking = undefined;
-            this._focusSoon([Focus.byFocusKey(unlinkFocus)]);
-          },
-        })}
-      </div>`;
-    }
-    return { note, actions, after };
-  }
-
-  /**
-   * Unlink It: takes a list's link to its calendar away, the look the link gave it written onto
-   * the list, as one undo step (`people.ts` › `unlinkList`).
-   *
-   * @param entity - The list's entity id
-   */
-  private _unlinkList(entity: string): void {
-    const name = People.sourceName(this._config!, entity, this.hass ?? undefined);
-    this._unlinking = undefined;
-    this._commit(
-      this._string(this._ctx, 'people.history.unlink', { name }),
-      undefined,
-      () => this._writeYaml((raw) => ({ ...People.unlinkList(raw, entity) })),
-      'identity',
-    );
-    this._focusSoon([Focus.byFocusKey('identity-picker'), Focus.byFocusKey('entry-owner')]);
-  }
-
-  /**
-   * Removes a person or a shared space, as one undo step: its calendars and lists stay on the card,
-   * each on its own again with the settings it kept. The overview opens, saying so.
-   *
-   * @param id - The identity's id
-   */
-  private _removeIdentity(id: string): void {
-    const config = this._config!;
-    const identity = People.identitiesOf(config).find((each) => each.id === id);
-    if (identity === undefined) return;
-    const name = People.nameOf(identity, this.hass);
-    const removed = this._commit(
-      this._string(this._ctx, 'people.history.remove', { name }),
-      undefined,
-      () => this._writeYaml((raw) => ({ ...People.removeIdentity(raw, id) })),
-      'identity',
-    );
-    if (!removed) return;
-    this._nav = Navigation.OVERVIEW;
-    this._say(this._string(this._ctx, 'people.removed', { name }));
-    this._focusSoon([Focus.byFocusKey('add'), '[data-heading="calendars"] .heading']);
-  }
-
-  /**
-   * What a calendar's or a list's page shows on a card with people or shared spaces (backlog item
-   * 821, D3): while it belongs to someone, whose it is and what it takes from them, with Edit
-   * Anna; for a list that comes with its calendar, that, with Put It Under… and Unlink It; and
-   * Person or Shared Space, whom it is under. The settings it rests while under someone are not
-   * drawn and stay written.
+   * What a calendar's or a list's page shows first (DESIGN §8): the profile it is under, what it
+   * takes from it (its avatar and color, its chip, its lane, who sees it), and Edit Anna. Moving
+   * it under another profile is Move & Copy's.
    *
    * @param source - The entry, by key, or the list, by entity id
    * @param ctx - Schema context
-   * @returns The block, or nothing on a card without people or shared spaces
+   * @returns The facts, or nothing for one under no profile
    */
   private _renderOwnerFacts(source: OwnerSource, ctx: SchemaCtx): TemplateResult | typeof nothing {
-    const config = this._config!;
-    const identities = People.identitiesOf(config);
-    const hass = this.hass ?? undefined;
-    const index =
-      source.kind === 'entry'
-        ? this._entryKeysFor((config.entities ?? []).length).indexOf(source.key)
-        : -1;
-    const written =
-      source.kind === 'entry'
-        ? Entities.asEntityConfig((config.entities ?? [])[index]).belongs_to
-        : (() => {
-            const entry = TodoList.entriesOf(config.todo_lists).find(
-              (each) => TodoList.entityOf(each) === source.entity,
-            );
-            return Helpers.isConfigBlock(entry) ? entry.belongs_to : undefined;
-          })();
-    const unknown =
-      typeof written === 'string' &&
-      written.trim() !== '' &&
-      !identities.some((each) => each.id === written.trim());
-    if (identities.length === 0) {
-      return unknown
-        ? CalendarView.entryNotice(
-            this._string(ctx, 'people.belongs.unknown', { id: written.trim() }),
-            true,
-          )
-        : nothing;
-    }
-    const listOwner =
-      source.kind === 'todo_list' ? People.ownerOfList(config, source.entity) : undefined;
+    const config = this._config as unknown as Record<string, unknown>;
     const owner =
-      source.kind === 'entry' ? People.ownerOfEntry(config, index) : listOwner?.identity;
-    let facts: TemplateResult | typeof nothing = nothing;
-    if (owner !== undefined) {
-      const name = People.nameOf(owner, hass);
-      const look = Identities.hasLook(owner);
-      const text = listOwner?.following
-        ? this._renderListAsks((source as { entity: string }).entity, { name, id: owner.id }, ctx)
-        : undefined;
-      const line =
-        text !== undefined
-          ? text.note
-          : source.kind === 'todo_list' && owner.kind === 'person'
-            ? `${this._string(ctx, 'people.belongs.look', { name })} ${this._string(ctx, 'people.belongs.list_person', { name })}`
-            : !look
-              ? this._string(ctx, 'people.belongs.chip', { name })
-              : owner.kind === 'person'
-                ? this._string(ctx, 'people.belongs.look', { name })
-                : this._string(ctx, 'people.belongs.look_shared', { name });
-      facts = html`${PeopleView.belongs({
-        face: People.faceOf(owner, hass),
-        initial: Identities.initialOf(name),
-        title: this._string(ctx, 'people.belongs', { name }),
-        text: line,
-        edit: {
-          label: this._string(ctx, 'people.edit', { name }),
-          focus: 'edit-owner',
-          onPress: () => this._open({ kind: 'identity', id: owner.id }, 'edit-owner'),
-        },
-      })}
-      ${
-        text === undefined
-          ? nothing
-          : html`<p class="people-note">
-                ${text.actions.map((action) => CalendarView.textButton(action, ' link-button'))}
-              </p>
-              ${text.after ?? nothing}`
-      }`;
-    }
-    const value = listOwner?.following ? '' : (owner?.id ?? '');
-    const choices: PeopleView.OwnerChoice[] = [
-      { value: '', label: this._string(ctx, 'people.owner.none') },
-      ...identities.map((identity) => ({
-        value: identity.id,
-        label: People.nameOf(identity, hass),
-      })),
-    ];
-    return html`${
-      unknown
-        ? CalendarView.entryNotice(
-            this._string(ctx, 'people.belongs.unknown', { id: (written as string).trim() }),
-            true,
+      source.kind === 'entry'
+        ? Profiles.ownerOfEntry(
+            config,
+            this._entryKeysFor((this._config?.entities ?? []).length).indexOf(source.key),
           )
-        : nothing
-    }
-    ${facts}
-    ${PeopleView.ownerChoice(
-      'entry-owner',
-      this._string(ctx, 'people.owner'),
-      this._string(ctx, 'people.owner_hint'),
-      choices,
-      value,
-      (picked) => {
-        const id = picked === '' ? undefined : picked;
-        if (source.kind === 'entry')
-          this._setEntryOwner(source.key, id, `entry-owner:${picked || 'none'}`);
-        else this._setListOwner(source.entity, id, `entry-owner:${picked || 'none'}`);
+        : Profiles.ownerOfList(config, source.entity);
+    if (owner === undefined) return nothing;
+    const name = this._profileName(owner);
+    return ProfilesView.fromFacts({
+      avatar: this._profileAvatar(owner),
+      title: this._string(ctx, 'profiles.from', { name }),
+      text: this._string(
+        ctx,
+        source.kind === 'entry' ? 'profiles.from.calendar' : 'profiles.from.list',
+        { name },
+      ),
+      edit: {
+        label: this._string(ctx, 'people.edit', { name }),
+        focus: 'edit-owner',
+        onPress: () => this._open({ kind: 'profile', id: owner.id }, 'edit-owner'),
       },
-    )}`;
+    });
   }
 
   /**
-   * A page's groups with the owner facts before them, in the one binding the groups had, so a page
-   * on a card without people draws the markup it always did.
+   * A page's groups with the owner facts before them.
    *
    * @param source - The entry, by key, or the list, by entity id
    * @param groups - The page's groups
@@ -11107,102 +10809,9 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The groups, after the facts where there are any
    */
   private _withOwnerFacts(source: OwnerSource, groups: unknown, ctx: SchemaCtx): unknown {
-    const owner = this._renderOwnerFacts(source, ctx);
-    // A calendar that looks like a person offers Make Anna a Person above them (backlog item 822).
-    const make =
-      source.kind === 'entry'
-        ? this._renderEntryConversion(
-            this._entryKeysFor((this._config?.entities ?? []).length).indexOf(source.key),
-            ctx,
-          )
-        : nothing;
-    const facts = make === nothing ? owner : owner === nothing ? make : html`${make} ${owner}`;
+    const facts = this._renderOwnerFacts(source, ctx);
     return facts === nothing ? groups : html`${facts} ${groups}`;
   }
-
-  /**
-   * The fields a calendar's or a list's page leaves out while it belongs to someone: those whose
-   * keys rest under them (`people.ts` › `LOOK_KEYS`, `CHIP_KEYS`), which stay written.
-   *
-   * @param fields - The page's fields
-   * @param owner - Whom it belongs to, if anyone
-   * @param list - Whether the page is a list's
-   * @returns The ids it leaves out
-   */
-  private _resting(
-    fields: ReadonlyMap<FieldId, IndexedField>,
-    owner: Types.Identity | undefined,
-    list: boolean,
-  ): ReadonlySet<FieldId> {
-    if (owner === undefined) return new Set();
-    const resting = People.restingKeys(owner, list);
-    const universe =
-      list || this._config === undefined
-        ? fields
-        : entityFieldIndex(buildEntitySchema({ ...this._ctx, config: this._config })).fields;
-    return new Set(
-      [...new Map([...universe, ...fields])]
-        .filter(([, field]) => People.rests(field.configKeys, resting))
-        .map(([id]) => id),
-    );
-  }
-
-  /**
-   * The Calendars block: its heading, the line an applied story left, Filter Calendars above a
-   * long list, the list with the line a removal left where the row was, or the empty state, and
-   * Add Calendar.
-   *
-   * Under Essentials Only or Customized Only the rows are those whose page keeps a field. Add
-   * Calendar stays under both, which a browser remembers, so a calendar can always be added. A
-   * query never narrows the list: it shows results in its place (`_renderResults`).
-   *
-   * @param ctx - Schema context
-   * @returns The block
-   */
-  private _renderCalendars(ctx: SchemaCtx): TemplateResult {
-    const entities = this._config?.entities ?? [];
-    const calendars = this._calendarModels(ctx);
-    const status = this._status;
-    const bar =
-      status?.kind === 'entry'
-        ? { at: status.at, bar: this._renderStatus(ctx, ['entry']) as TemplateResult }
-        : undefined;
-    // A card with lists alone draws Add Calendar and nothing in its place (spec §18.1).
-    const list =
-      entities.length === 0 && bar === undefined && Todos.todoOnly(this._config!)
-        ? nothing
-        : entities.length === 0 && bar === undefined
-          ? CalendarView.emptyCalendars(
-              this._string(ctx, 'calendars.empty'),
-              this._string(ctx, 'calendars.empty_note'),
-            )
-          : calendars.length === 0 && bar === undefined
-            ? html`<p class="hint">${this._string(ctx, 'calendars.no_match')}</p>`
-            : CalendarView.calendarList(calendars, bar);
-    // Add sits under People & Shared Spaces on a card that has one, else here.
-    const add = People.hasIdentities(this._config!) ? nothing : this._renderAdd(ctx);
-    // The line the last list's removal left stands where the To-do Lists block was, here.
-    const lists = Todos.todosApply(this._config!);
-    const kinds: ReadonlyArray<StatusLine['kind']> = lists ? ['story'] : ['story', 'todo_list'];
-    return html`<section class="page-group cal-block" data-heading="calendars">
-      <h3 class="heading" tabindex="-1">${this._string(ctx, CALENDARS_BLOCK.titleKey)}</h3>
-      ${this._renderStatus(ctx, kinds)} ${this._renderCalendarsLead(ctx)}
-      ${
-        // Kept while it holds a query, so a removal below eight rows cannot strand one.
-        entities.length >= CALENDAR_FILTER_ROWS || this._calendarQuery !== ''
-          ? CalendarView.calendarFilter(
-              this._string(ctx, 'calendars.filter'),
-              this._calendarQuery,
-              (value) => {
-                this._calendarQuery = value;
-              },
-            )
-          : nothing
-      }
-      ${list} ${this._renderGrabStatus(ctx, 'calendar')} ${add}
-    </section>`;
-  }
-
   /**
    * On a fresh card, point to the calendars Home Assistant selected. A single one opens its
    * Calendar field; several move focus to the list so the user can choose which to change.
@@ -11266,322 +10875,6 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Add (backlog item 821, D9): the one button that puts anything on the card, a calendar, a to-do
-   * list, a person or a shared space, or once pressed the Add panel in its place. It sits at the
-   * foot of the People & Shared Spaces block on a card that has one, else at the foot of
-   * Calendars.
-   *
-   * @param ctx - Schema context
-   * @returns The control
-   */
-  private _renderAdd(ctx: SchemaCtx): TemplateResult {
-    const adding = this._adding;
-    if (adding !== undefined) return this._renderAddPanel(ctx, adding);
-    return CalendarView.textButton(
-      {
-        label: this._string(ctx, 'people.add'),
-        focus: 'add',
-        iconPath: mdiPlus,
-        onPress: () => this._openAdd(),
-      },
-      ' add-action',
-    );
-  }
-
-  /**
-   * Opens Add, focus in its picker: Shared chosen, nothing written until Add is pressed.
-   *
-   * @param kind - The kind it opens on
-   */
-  private _openAdd(kind: People.Kind = 'shared'): void {
-    this._adding = { opener: 'add', kind, name: '', sources: [] };
-    void this.updateComplete.then(() => {
-      const picker = this.renderRoot.querySelector<HTMLElement>(Focus.byFocusKey('add-picker'));
-      if (picker) Focus.focusInto(picker);
-    });
-  }
-
-  /**
-   * The one Add panel (backlog item 821): Shared | Person, a name, for a person their Home
-   * Assistant person, Icon & Color folded to Automatic, then Calendars & Lists, any number or
-   * none, with Find a calendar or list under them, then Cancel and Add. Choosing writes nothing;
-   * Add does, as one undo step. A shared space with one source and nothing of its own writes that
-   * source alone, as Add Calendar always did, and opens its page; anything else writes a person or
-   * a shared space and opens theirs.
-   *
-   * @param ctx - Schema context
-   * @param adding - What it holds
-   * @returns The panel
-   */
-  private _renderAddPanel(ctx: SchemaCtx, adding: AddState): TemplateResult {
-    const config = this._config!;
-    const hass = this.hass ?? undefined;
-    const chassis = Subforms.chassisSchemas(ctx.language, config);
-    const draft: People.Draft = adding;
-    const plain = People.isPlain(draft);
-    const person = adding.kind === 'person';
-    const named = (entity: string) => People.sourceName(config, entity, hass);
-    const schema = this._keep('add.schema', adding.sources, () =>
-      chassis.addCalendar.map((node) =>
-        'selector' in node && 'entity' in node.selector
-          ? {
-              ...node,
-              selector: { entity: { ...node.selector.entity, exclude_entities: adding.sources } },
-            }
-          : node,
-      ),
-    );
-    const [pickHass, pickFeed] = this._feed(schema, ctx.language);
-    const chosen = plain ? adding.sources[0] : undefined;
-    const already =
-      chosen !== undefined && People.placeOf(config, chosen) !== undefined
-        ? {
-            line: TodoList.isListId(chosen)
-              ? this._string(ctx, 'todo_lists.already', { name: named(chosen) })
-              : this._string(ctx, 'calendars.already', { name: named(chosen) }),
-            open: {
-              label: TodoList.isListId(chosen)
-                ? this._string(ctx, 'todo_lists.open', { name: named(chosen) })
-                : this._string(ctx, 'calendars.open', { name: named(chosen) }),
-              focus: 'add-open',
-              onPress: () => {
-                this._adding = undefined;
-                this._openSource(chosen, 'add');
-              },
-            },
-          }
-        : undefined;
-    const field = (
-      key: string,
-      fieldSchema: ReadonlyArray<HaFormSchema>,
-      data: Record<string, unknown>,
-      label: string,
-      helper: string | undefined,
-      onChange: (value: Record<string, unknown>) => void,
-    ) => {
-      const [fieldHass, fieldFeed] = this._feed(fieldSchema, ctx.language);
-      return html`<div
-        class="field"
-        data-focus=${key}
-        tabindex="-1"
-        role="group"
-        aria-label=${label}
-      >
-        <ha-form
-          class="people-form"
-          data-hass=${fieldFeed}
-          .hass=${fieldHass}
-          .data=${this._intern(`${key}.data`, data)}
-          .schema=${fieldSchema}
-          .computeLabel=${this._keep(`${key}.label`, [ctx.language, label], () => () => label)}
-          .computeHelper=${this._keep(
-            `${key}.helper`,
-            [ctx.language, helper ?? ''],
-            () => () => helper ?? '',
-          )}
-          @value-changed=${(event: CustomEvent) => {
-            event.stopPropagation();
-            onChange((event.detail?.value ?? {}) as Record<string, unknown>);
-          }}
-        ></ha-form>
-      </div>`;
-    };
-    const update = (patch: Partial<AddState>) => {
-      if (this._adding !== undefined) this._adding = { ...this._adding, ...patch };
-    };
-    const text = (value: unknown) => (typeof value === 'string' ? value : '');
-    const birthdays =
-      !person && adding.sources.length === 0 && adding.name === ''
-        ? People.birthdayCalendars(hass)
-        : [];
-    const rows: PeopleView.SourceRowModel[] = adding.sources.map((entity) => {
-      const place = People.placeOf(config, entity);
-      const note =
-        plain || place === undefined
-          ? undefined
-          : !People.attachable(config, entity)
-            ? this._string(ctx, 'people.sources.entries', {
-                name: named(entity),
-                count: place.entries.length,
-              })
-            : place.owner !== undefined
-              ? this._string(ctx, 'people.sources.moves', {
-                  owner: People.nameOf(place.owner, hass),
-                })
-              : this._string(ctx, 'people.sources.moves_loose');
-      return {
-        key: entity,
-        kind: TodoList.isListId(entity) ? 'list' : 'calendar',
-        name: named(entity),
-        entity,
-        note,
-        remove: {
-          name: this._string(ctx, 'people.sources.remove', { name: named(entity) }),
-          onRemove: () => {
-            update({ sources: (this._adding?.sources ?? []).filter((each) => each !== entity) });
-            this._focusSoon([Focus.byFocusKey('add-picker')]);
-          },
-        },
-      };
-    });
-    const look = adding.look === true;
-    const lookValue =
-      adding.color === undefined && adding.label === undefined
-        ? this._string(ctx, 'people.look.automatic')
-        : this._string(ctx, 'people.look.custom');
-    const confirmName = plain
-      ? named(adding.sources[0])
-      : adding.name.trim() ||
-        (person && adding.person ? People.sourceName(config, adding.person, hass) : '');
-    // An `identities` written as something other than a list is the author's to correct.
-    const blocked = !plain && !People.identitiesWritable(config);
-    return html`<div class="add-calendar add-people" data-add-panel>
-      ${PeopleView.kindChoice(
-        'add-kind',
-        {
-          legend: this._string(ctx, 'people.kind'),
-          shared: this._string(ctx, 'people.kind.shared'),
-          person: this._string(ctx, 'people.kind.person'),
-        },
-        adding.kind,
-        person
-          ? this._string(ctx, 'people.kind_hint.person')
-          : this._string(ctx, 'people.kind_hint.shared'),
-        undefined,
-        (kind) => update({ kind }),
-      )}
-      ${field(
-        'add-name',
-        chassis.peopleName,
-        { name: adding.name },
-        this._string(ctx, 'people.name'),
-        person
-          ? this._string(ctx, 'people.name_hint.person')
-          : this._string(ctx, 'people.name_hint.shared'),
-        (value) => update({ name: text(value.name) }),
-      )}
-      ${
-        person
-          ? field(
-              'add-person',
-              chassis.peoplePerson,
-              adding.person === undefined ? {} : { person: adding.person },
-              this._string(ctx, 'people.person'),
-              this._string(ctx, 'people.person.helper'),
-              (value) => update({ person: text(value.person) || undefined }),
-            )
-          : nothing
-      }
-      <button
-        type="button"
-        class="text-button people-look-toggle"
-        data-focus="add-look"
-        aria-expanded=${look ? 'true' : 'false'}
-        @click=${() => update({ look: !look })}
-      >
-        ${icon(look ? mdiChevronDown : mdiChevronRight)}
-        <span>${this._string(ctx, 'people.look')}</span>
-        <span class="people-look-value">${lookValue}</span>
-      </button>
-      ${
-        look
-          ? html`${field(
-              'add-icon',
-              chassis.peopleIcon,
-              adding.label === undefined ? {} : { icon: adding.label },
-              this._string(ctx, 'people.icon'),
-              person
-                ? this._string(ctx, 'people.icon_hint.person')
-                : this._string(ctx, 'people.icon_hint.shared'),
-              (value) => update({ label: text(value.icon) || undefined }),
-            )}
-            ${this._renderSwatches(ctx, 'add-color', adding.color, undefined, (color) =>
-              update({ color: color || undefined }),
-            )}`
-          : nothing
-      }
-      <h4 class="people-subheading">${this._string(ctx, 'people.sources')}</h4>
-      ${rows.length === 0 ? nothing : PeopleView.sourceRows(rows)}
-      ${
-        birthdays.length > 0
-          ? CalendarView.hintLine(
-              this._string(ctx, 'people.birthdays.offer'),
-              false,
-              [
-                {
-                  label: this._string(ctx, 'people.birthdays.use'),
-                  focus: 'add-birthdays',
-                  onPress: () => {
-                    update({ name: this._string(ctx, 'people.birthdays'), sources: birthdays });
-                    this._focusSoon([Focus.byFocusKey('add-confirm')]);
-                  },
-                },
-              ],
-              'birthdays',
-            )
-          : nothing
-      }
-      <div
-        class="field"
-        data-focus="add-picker"
-        tabindex="-1"
-        role="group"
-        aria-label=${this._string(ctx, 'people.pick')}
-      >
-        <ha-form
-          class="add-calendar-form"
-          data-hass=${pickFeed}
-          .hass=${pickHass}
-          .data=${this._intern('add.data', {})}
-          .schema=${schema}
-          .computeLabel=${this._keep(
-            'add.label',
-            ctx.language,
-            () => () => this._string(ctx, 'people.pick'),
-          )}
-          .computeHelper=${this._keep(
-            'add.helper',
-            ctx.language,
-            () => () => this._string(ctx, 'people.pick.helper'),
-          )}
-          @value-changed=${this._addSourceChosen}
-        ></ha-form>
-      </div>
-      ${
-        already
-          ? html`<p class="page-line">
-              <span>${already.line}</span> ${CalendarView.textButton(already.open, ' link-button')}
-            </p>`
-          : nothing
-      }
-      ${
-        blocked
-          ? CalendarView.hintLine(this._string(ctx, 'people.not_a_list'), true, [], 'not-a-list')
-          : nothing
-      }
-      <div class="add-calendar-actions">
-        ${CalendarView.textButton({
-          label: this._string(ctx, 'calendars.cancel'),
-          focus: 'add-cancel',
-          onPress: this._cancelAdd,
-        })}
-        ${CalendarView.textButton(
-          {
-            label:
-              confirmName === ''
-                ? this._string(ctx, 'calendars.add_confirm')
-                : this._string(ctx, 'people.add_named', { name: confirmName }),
-            focus: 'add-confirm',
-            disabled: !People.canAdd(draft) || already !== undefined || blocked,
-            onPress: () => this._confirmAdd(),
-          },
-          ' filled',
-        )}
-      </div>
-    </div>`;
-  }
-
-  /**
    * A color as swatches: Automatic, then Home Assistant's colors, each writing
    * `var(--<token>-color)`. A color written in YAML that no swatch is stays, named under them.
    *
@@ -11626,81 +10919,6 @@ export class CalendarCardProEditor extends LitElement {
     );
   }
 
-  /** Closes Add, focus back on the button that opened it. */
-  private _cancelAdd = (): void => {
-    this._adding = undefined;
-    this._focusSoon([Focus.byFocusKey('add')]);
-  };
-
-  /**
-   * A calendar or a list was chosen in Add's picker: it joins what Add holds, and nothing is
-   * written yet. Says what Add will do and moves focus to it.
-   *
-   * @param event - The picker's `value-changed`
-   */
-  private _addSourceChosen = (event: CustomEvent): void => {
-    event.stopPropagation();
-    const adding = this._adding;
-    if (adding === undefined) return;
-    const value = (event.detail?.value as { pick?: unknown } | undefined)?.pick;
-    const chosen = typeof value === 'string' && value !== '' ? value : undefined;
-    if (chosen === undefined || adding.sources.includes(chosen)) return;
-    this._adding = { ...adding, sources: [...adding.sources, chosen] };
-    const name = People.sourceName(this._config!, chosen, this.hass ?? undefined);
-    this._say(
-      TodoList.isListId(chosen)
-        ? this._string(this._ctx, 'todo_lists.chose', { name })
-        : this._string(this._ctx, 'calendars.chose', { name }),
-    );
-    // Open where it is already on the card and Add is off.
-    this._focusSoon([Focus.byFocusKey('add-open'), Focus.byFocusKey('add-confirm')]);
-  };
-
-  /**
-   * Add: writes what the panel holds, as one undo step. A source on its own goes through Add
-   * Calendar's or Add To-do List's own write and opens its page; a person or a shared space is
-   * written with its sources under it and opens its page.
-   */
-  private _confirmAdd(): void {
-    const adding = this._adding;
-    if (adding === undefined || !this._config || !People.canAdd(adding)) return;
-    if (People.isPlain(adding)) {
-      const [entity] = adding.sources;
-      if (TodoList.isListId(entity)) this._addTodoList(entity, adding.opener);
-      else this._addCalendar(entity, adding.opener);
-      return;
-    }
-    let id: string | undefined;
-    const hass = this.hass ?? undefined;
-    const name =
-      adding.name.trim() ||
-      (adding.kind === 'person' && adding.person
-        ? People.sourceName(this._config, adding.person, hass)
-        : '');
-    const added = this._commit(
-      this._string(this._ctx, 'people.history.add', { name }),
-      undefined,
-      () =>
-        this._writeYaml((raw) => {
-          const first = adding.sources.find(
-            (entity) => TodoList.isListId(entity) && People.placeOf(raw, entity) === undefined,
-          );
-          if (first !== undefined) {
-            const before = TodoYaml.addTodoList(raw, first).before;
-            if (before !== undefined) this._listsBefore = before;
-          }
-          const result = People.applyDraft(raw, adding);
-          id = result.id;
-          return { ...result.raw };
-        }),
-      'identity',
-    );
-    if (!added || id === undefined) return;
-    this._adding = undefined;
-    this._say(this._string(this._ctx, 'people.added', { name }));
-    this._open({ kind: 'identity', id }, adding.opener);
-  }
-
   /**
    * Opens the page of a calendar or a list on the card: a calendar's first entry's.
    *
@@ -11743,31 +10961,6 @@ export class CalendarCardProEditor extends LitElement {
     if (!added) return;
     this._adding = undefined;
     this._open({ kind: 'entry', key }, opener);
-  }
-
-  /**
-   * The To-do Lists block (spec §18.1), on a card with a list: a row per list with its drag handle,
-   * dot, name and the line saying whether it shows on calendar days, the line a removal left where
-   * the row was, what `todo_lists` holds that the card reads otherwise, and Add To-do List at its
-   * foot. Under it, the hints a card with lists can need (spec §18.6). Nothing on a card without
-   * lists, whose Add To-do List sits beside Add Calendar.
-   *
-   * @param ctx - Schema context
-   * @returns The block and its hints, or nothing
-   */
-  private _renderTodoLists(ctx: SchemaCtx): TemplateResult | typeof nothing {
-    if (!Todos.todosApply(this._config!)) return nothing;
-    const status = this._status;
-    const bar =
-      status?.kind === 'todo_list'
-        ? { at: status.at, bar: this._renderStatus(ctx, ['todo_list']) as TemplateResult }
-        : undefined;
-    return html`<section class="page-group cal-block" data-heading="todo_lists">
-        <h3 class="heading" tabindex="-1">${this._string(ctx, 'todo_lists.title')}</h3>
-        ${CalendarView.todoListRows(this._todoListRowModels(ctx), bar)}
-        ${this._renderGrabStatus(ctx, 'todo_list')} ${this._renderListProblems(ctx)}
-      </section>
-      ${this._renderListHints(ctx)}`;
   }
 
   /**
@@ -13064,7 +12257,11 @@ export class CalendarCardProEditor extends LitElement {
       if (next !== session) {
         session = next;
         if (!session.onCard) {
-          this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: preview } }));
+          this.dispatchEvent(
+            new CustomEvent('config-changed', {
+              detail: { config: Profiles.toNested(preview as Record<string, unknown>) },
+            }),
+          );
         }
       }
     }
@@ -15543,8 +14740,10 @@ export class CalendarCardProEditor extends LitElement {
     // Always written, even where the last preview sent already is the result: a genuine restore of
     // an earlier preview reads as an echo of it (`Preview.isPreviewEcho`) and leaves Home Assistant
     // holding that one. The write sent as one more is read as the editor's own.
-    this._lastDispatched = stored;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: stored } }));
+    this._lastDispatched = Profiles.toNested(stored);
+    this.dispatchEvent(
+      new CustomEvent('config-changed', { detail: { config: this._lastDispatched } }),
+    );
   }
 
   /**
@@ -16462,7 +15661,7 @@ export class CalendarCardProEditor extends LitElement {
       }
     }
     this._adopt(stored);
-    if (Value.equalConfigs(stored, this._lastDispatched ?? {})) return;
+    if (Value.equalConfigs(Profiles.toNested(stored), this._lastDispatched ?? {})) return;
     this._send(stored);
   }
 

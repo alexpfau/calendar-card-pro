@@ -20,11 +20,12 @@ import { normalizeVisibility } from '../utils/visibility';
 //-----------------------------------------------------------------------------
 
 /**
- * The configuration format the editor writes. Version 6 changed no option's shape: it marks a
- * card whose calendars the editor has checked for the event details v6 shows (`hidden-details.ts`
- * in the editor), so a card saved by the v5 editor is told once.
+ * The configuration format the editor writes. Version 7 nests calendars and lists under
+ * `profiles:` (backlog item 821, `config/migrate.ts`). Version 6 changed no option's shape: it
+ * marks a card whose calendars the editor has checked for the event details v6 shows
+ * (`hidden-details.ts` in the editor), so a card saved by the v5 editor is told once.
  */
-export const CURRENT_CONFIG_VERSION = 6;
+export const CURRENT_CONFIG_VERSION = 7;
 
 /** The first format with layout blocks: a card at this version or later needs no list migration. */
 export const LAYERED_CONFIG_VERSION = 5;
@@ -2193,7 +2194,7 @@ function buildDefaultCardConfig(entities: ReadonlyArray<string>): Record<string,
   return {
     type: 'custom:calendar-card-pro-dev',
     config_version: CURRENT_CONFIG_VERSION,
-    entities: [...entities],
+    profiles: entities.map((entity) => ({ calendars: [entity] })),
     days_to_show: PICKER_DAYS,
   };
 }
