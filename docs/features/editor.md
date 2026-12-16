@@ -604,6 +604,31 @@ Column's two substitutions are listed in
 and Month's three in
 [Month Options That Start From a Different Default](/features/month-view#options-that-start-from-a-different-default).
 
+## 👥 People & Shared Spaces
+
+On a card with a person or a shared space, the overview's **People & Shared Spaces** block sits
+above Calendars, a row each in the order written, with its face, its kind and what it holds, such
+as **Person · 2 calendars, 1 to-do list**. **+ Add** sits at its foot. What a person or a shared
+space does on the card is on [People & Shared Spaces](/features/people).
+
+**+ Add** with **Person** chosen, or **Shared Space** and a name, adds one: its name, for a person
+their **Home Assistant Person**, **Icon & Color**, then any number of calendars and lists under
+**Calendars & Lists**, or none. A calendar or list already on the card says it moves there and is
+not copied; a calendar with several entries is moved an entry at a time, from each entry's page.
+
+A row opens the identity's page:
+
+| Heading               | What it holds                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Name & Look**       | Its name, **Shared Space** or **Person**, for a person their Home Assistant person, its icon and its color                |
+| **Calendars & Lists** | What belongs to it, each opening its own page, ✕ to take one out, and **Find a calendar or list** to put another under it |
+| **Calendar Filter**   | **Show in Calendar Filter** and **Hidden by Default**, for its one chip, and a line saying whether it has one lane        |
+
+**Remove Anna**, at the page's foot, leaves her calendars and lists on the card, each on its own
+again. While a calendar or a list belongs to Anna, its own page starts with **Belongs to Anna**,
+what she gives it and **Edit Anna**, and leaves out the settings she decides; **Person or Shared
+Space** there moves it to someone else, or back to **None**.
+
 ## 📅 Calendars
 
 The overview's **Calendars** block lists the calendars on the card, a row each, and opens a page
@@ -611,7 +636,9 @@ for each one. A row shows the calendar's color, [its label](#per-calendar-labels
 what it shows, such as **All-day events** or **Events with a time · Without: Private**, then how
 many of its settings it sets. Every kind of label shows, text, emoji, icon and picture alike, as
 the card draws it, and once any calendar has one, every row keeps room for it so the names line
-up. From eight calendars on, **Filter Calendars** above the list narrows it by name.
+up. A word list that matches as whole words says so, as in **Only: T, at the start**. From eight
+calendars on, **Filter Calendars** above the list narrows it by name. On a card with people or
+shared spaces, each row also names the one it belongs to, drawn in their color and mark.
 
 **+ Add** opens one panel for anything the card shows: a calendar, a to-do list, a person or a
 shared space. **Shared Space** is chosen, and focus is in **Find a calendar or list**, ready to
