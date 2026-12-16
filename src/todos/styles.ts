@@ -6439,6 +6439,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
     }
 
+    /* Above its row where the panel has no room for it below (popover.ts › fitMenu). */
+    .todo-pick-menu.above {
+      inset-block-start: auto;
+      inset-block-end: calc(100% + 4px);
+    }
+
     .light .todo-pick-menu {
       --menu-surface: #fff;
     }

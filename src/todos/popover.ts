@@ -647,6 +647,31 @@ interface Picks {
   show(menu: PickMenu | undefined, focus: string): void;
 }
 
+/**
+ * Fits a dropdown row's menu just opened into the panel: above its row where there is not room for
+ * it below and more above, then scrolled into the panel's view, so every row of it can be pressed
+ * (a menu at the panel's foot was cut off by the panel's own scrolling).
+ *
+ * @param root - The popover's root
+ * @param menu - The menu opened
+ */
+function fitMenu(root: ShadowRoot | undefined, menu: PickMenu): void {
+  void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
+    () => {
+      const box = root?.getElementById(PICK_IDS[menu].menu);
+      const row = box?.parentElement;
+      const panel = box?.closest('.panel');
+      if (!box || !row || !panel) return;
+      const room = panel.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      const height = box.getBoundingClientRect().height;
+      const below = room.bottom - at.bottom;
+      box.classList.toggle('above', height > below && at.top - room.top > below);
+      box.scrollIntoView?.({ block: 'nearest' });
+    },
+  );
+}
+
 /** The ids the dropdown rows' labels and menus are drawn under, for their names. */
 const PICK_IDS: Readonly<Record<PickMenu, { readonly label: string; readonly menu: string }>> = {
   assignees: { label: 'todo-pick-people', menu: 'todo-pick-people-menu' },
@@ -774,7 +799,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
       type="button"
       class=${checked ? 'todo-pick-option checked' : 'todo-pick-option'}
       data-key=${key}
-      role=${menu === 'priority' ? 'menuitemradio' : 'menuitemcheckbox'}
+      role="menuitemradio"
       aria-checked=${checked ? 'true' : 'false'}
       tabindex="-1"
       @click=${() => {
@@ -1703,6 +1728,7 @@ export function itemSession(
                   pickOpen = menu;
                   if (focus) updateFocusing(focus);
                   else update();
+                  if (menu) fitMenu(drawnIn, menu);
                 },
               })}`
             : lines)(
@@ -2290,6 +2316,7 @@ export function addSession(
                   pickOpen = menu;
                   if (focus) updateFocusing(focus);
                   else update();
+                  if (menu) fitMenu(drawnIn, menu);
                 },
               })
             : nothing
