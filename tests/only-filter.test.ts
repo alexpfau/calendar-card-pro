@@ -163,10 +163,7 @@ describe('per-to-do filtering', () => {
         text(face.querySelector('.legend-chip-initial'))
       );
     };
-    for (const where of [
-      '.legend-chip[data-calendar="identity:%"] .legend-chip-face',
-      '.legend-only-choice[data-only="identity:%"] .legend-only-mark',
-    ]) {
+    for (const where of ['.legend-chip[data-calendar="identity:%"] .legend-chip-face']) {
       expect(['maya', 'ben', 'leo'].map((who) => faceOf(where.replace('%', who)))).toEqual([
         '/api/image/maya.png',
         'mdi:coffee',
@@ -292,11 +289,11 @@ describe('Only', () => {
     expect(await titles(card)).toEqual(JOBS.map((job) => job.summary));
   });
 
-  it('leaves the chips’ own choices alone, and brings them back with Show all', async () => {
+  it('leaves the chips’ own choices alone, and brings them back once pressed again', async () => {
     const { card } = await cafe();
     await press(card, '.legend-chip[data-calendar="identity:leo"]');
-    await press(card, '.legend-only-choice[data-only="identity:maya"]');
-    await press(card, '.legend-only-menu [data-action="show-all"]');
+    await onlyFromMenu(card, 'Maya');
+    await onlyFromMenu(card, 'Maya');
     expect(chips(card)).toEqual({
       'identity:maya': true,
       'identity:leo': false,
@@ -327,30 +324,27 @@ describe('Only', () => {
     expect(chips(card)['identity:leo']).toBe(true);
   });
 
-  it('reads from its control, never a name, and says its state in its name', async () => {
+  it('is chosen in the filter’s menu, each row’s Only saying whether it is shown', async () => {
     const { card } = await cafe();
-    const control = $(card, '.legend-only')!;
-    expect(control.getAttribute('aria-label')).toBe('Only, everyone shown');
-    await press(card, '.legend-only-choice[data-only="identity:maya"]');
-    expect(control.getAttribute('aria-label')).toBe(
-      'Show all or change selection, only Maya shown',
-    );
+    // No control of its own on the strip; the filter's button is drawn wherever Only exists.
+    expect($(card, '.legend-only-control')).toBeNull();
+    expect($(card, '.legend-button')).not.toBeNull();
+    await onlyFromMenu(card, 'Maya');
     expect(text($(card, '.legend-only-status'))).toBe('Only Maya shown.');
     expect(
-      [...card.shadowRoot!.querySelectorAll('.legend-only-choice')].map((choice) => [
-        text(choice.querySelector('.legend-only-name')),
-        choice.getAttribute('aria-pressed'),
+      [...card.shadowRoot!.querySelectorAll('.legend-menu-only')].map((button) => [
+        button.getAttribute('aria-label'),
+        button.getAttribute('aria-pressed'),
       ]),
     ).toEqual([
-      ['Maya', 'true'],
-      ['Leo', 'false'],
-      ['Ben', 'false'],
-      ['Café', 'false'],
-      ['Not assigned', 'false'],
+      ['Show only Maya', 'true'],
+      ['Show only Leo', 'false'],
+      ['Show only Ben', 'false'],
+      ['Show only Café', 'false'],
+      ['Show only Not assigned', 'false'],
     ]);
     // The one shown, pressed again, shows everyone.
-    await press(card, '.legend-only-choice[data-only="identity:maya"]');
-    expect(control.getAttribute('aria-label')).toBe('Only, everyone shown');
+    await onlyFromMenu(card, 'Maya');
     expect(text($(card, '.legend-only-status'))).toBe('Everyone shown.');
   });
 

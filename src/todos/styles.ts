@@ -2537,11 +2537,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        says when it was completed where that is known (spec 11.1, 13.1). */
     .todo-done-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
       align-items: baseline;
       align-content: center;
-      column-gap: 12px;
+      column-gap: 10px;
       min-block-size: 44px;
+    }
+
+    .todo-done-row > .field-icon {
+      align-self: center;
     }
 
     label.todo-done-row {
@@ -2607,12 +2611,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-due-summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
       inline-size: 100%;
       text-align: start;
+    }
+
+    .todo-due-summary > .key {
+      color: inherit;
+    }
+
+    /* A field row's value in the details steps back, as Reminders' do; the List's keeps the text
+       color beside its dot. */
+    .todo-due-summary > .field-value:not(.todo-overdue) {
+      color: var(--dim-text);
     }
 
     .todo-panel .todo-overdue {
@@ -2637,7 +2647,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        control beside it, which its multi-row form needs, left this row's label indented and its
        switch stranded mid-row. */
     .todo-due.open > .row {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
     }
 
     .todo-due.open > .row > .key {
@@ -2646,6 +2656,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-due.open > .row > .key:empty {
       display: none;
+    }
+
+    .todo-due.open > .row > .fields {
+      grid-column: 2 / -1;
+      justify-self: start;
+      justify-content: flex-start;
     }
     .todo-status-line {
       padding-inline: 14px;
@@ -6363,121 +6379,202 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* The details' Assigned to and Priority (popover.ts, pickers): labeled tiles, 44px or more
-       where a finger presses them, a person's face over her name, a check on each one picked,
-       the priority's marks over its word; the one picked outlined in the accent's ink. Its tiles
-       share their class names with the To-dos view's rail, so each rule here is scoped to the
-       details: unscoped, they came after the rail's and took its tiles' fill, grid and wrapping.
-       The scope sits in :where(), so a picker tile keeps the specificity it had. */
+    /* The details' Assigned to and Priority (popover.ts › pickers, backlog item 827): dropdown
+       rows as Reminders draws them, the row a field row whose value shows the choice, and a menu
+       laid over what follows it, inside the panel, so nothing of the page shows through. Its rows
+       are 44px where a finger presses them: a check column, the face or the priority's marks,
+       then the word. */
     .todo-pick {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding-block: 8px;
-    }
-
-    .todo-pick > .key {
-      align-self: flex-start;
-      margin: 0;
-      text-align: start;
-      color: var(--secondary-text-color);
-    }
-
-    :where(.todo-pick) .todo-tiles {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-      gap: 4px;
-    }
-
-    :where(.todo-pick) .todo-tile {
       position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      min-block-size: 56px;
-      min-inline-size: 44px;
-      padding: 6px 4px;
-      border: 1.5px solid transparent;
-      border-radius: 10px;
-      background: none;
-      color: var(--text, var(--primary-text-color));
-      font: inherit;
-      font-size: 0.9em;
-      line-height: 1.2;
-      cursor: pointer;
     }
 
-    :where(.todo-pick) .todo-tile:disabled {
+    .todo-pick-row {
+      min-block-size: 44px;
+    }
+
+    .todo-pick-row:disabled {
       cursor: default;
-      opacity: 0.6;
     }
 
-    :where(.todo-pick) .todo-tile[aria-pressed='true'],
-    :where(.todo-pick) .todo-tile[aria-checked='true'] {
-      border-color: var(--accent-ink, var(--primary-color));
-      background: var(--ha-card-background, var(--card-background-color, Canvas));
+    .todo-pick-row .field-value {
+      color: var(--dim-text);
     }
 
-    :where(.todo-pick) .todo-tile-name {
-      max-inline-size: 100%;
+    .todo-pick-row .field-value > span {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    :where(.todo-pick) .todo-tile-face {
-      position: relative;
+    .todo-pick-row .todo-priority {
+      margin: 0;
+    }
+
+    .todo-pick-menu {
+      position: absolute;
+      inset-block-start: calc(100% + 4px);
+      inset-inline-end: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: min(240px, 100%);
+      max-inline-size: 100%;
+      max-block-size: 280px;
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--pop-edge, var(--divider-color));
+      border-radius: 11px;
+      box-sizing: border-box;
+      background: var(--menu-surface, var(--card-background-color, Canvas));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+
+    .light .todo-pick-menu {
+      --menu-surface: #fff;
+    }
+
+    .dark .todo-pick-menu {
+      --menu-surface: #2c2c2e;
+    }
+
+    .todo-pick-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 36px;
+      padding: 4px 10px 4px 4px;
+      border: 0;
+      border-radius: 7px;
+      background: none;
+      color: var(--text, var(--primary-text-color));
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    @media (pointer: coarse) {
+      .todo-pick-option {
+        min-block-size: 44px;
+      }
+    }
+
+    @media (hover: hover) {
+      .todo-pick-option:hover {
+        background: var(--cell-hover, rgba(127, 127, 127, 0.16));
+      }
+    }
+
+    .todo-pick-option:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
+    }
+
+    .todo-pick-option:focus-visible {
+      outline: 2px solid var(--accent-ink, var(--primary-color));
+      outline-offset: -2px;
+    }
+
+    .todo-pick-check {
       display: inline-flex;
+      flex: none;
+      inline-size: 18px;
+      block-size: 18px;
+    }
+
+    .todo-pick-check > .field-end {
+      fill: currentColor;
+    }
+
+    .todo-pick-face {
+      display: inline-flex;
+      flex: none;
+    }
+
+    .todo-pick-option > .todo-priority {
+      margin: 0;
+      min-inline-size: 1.6em;
+    }
+
+    .todo-pick-word {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .todo-pick-sep {
+      block-size: 1px;
+      margin: 4px 6px;
+      background: var(--pop-edge, var(--divider-color));
     }
 
     .todo-faces-tile {
-      --todo-face: 28px;
-    }
-
-    :where(.todo-pick) .todo-tile-icon {
-      inline-size: 28px;
-      block-size: 28px;
-      fill: var(--secondary-text-color);
-    }
-
-    :where(.todo-pick) .todo-tile-check {
-      display: none;
-      position: absolute;
-      inset-inline-end: -4px;
-      inset-block-end: -2px;
-      inline-size: 14px;
-      block-size: 14px;
-      padding: 1px;
-      border-radius: 50%;
-      fill: var(--text-primary-color, #fff);
-      background: var(--accent-ink, var(--primary-color));
-    }
-
-    :where(.todo-pick) .todo-tile[aria-pressed='true'] .todo-tile-check {
-      display: block;
-    }
-
-    :where(.todo-pick) .todo-tile > .todo-priority {
-      margin: 0;
-      font-size: 1.1em;
-      line-height: 28px;
-    }
-
-    .todo-priority-none {
-      color: var(--secondary-text-color);
+      --todo-face: 22px;
     }
 
     @media (forced-colors: active) {
-      :where(.todo-pick) .todo-tile[aria-pressed='true'],
-      :where(.todo-pick) .todo-tile[aria-checked='true'] {
-        border-color: Highlight;
+      .todo-pick-menu {
+        border-color: CanvasText;
       }
+    }
 
-      :where(.todo-pick) .todo-tile-check {
-        fill: HighlightText;
-        background: Highlight;
+    /* "Which list?" (popover.ts › whichList, RD8 §3): its question, then each list offered as a
+       choice of its own, its mark and its name, the one chosen outlined in the accent's ink. */
+    .todo-which {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .todo-which-label {
+      color: var(--dim-text);
+    }
+
+    .todo-which-choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .todo-which-choice {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 36px;
+      max-inline-size: 100%;
+      padding: 4px 12px;
+      border: 1.5px solid transparent;
+      border-radius: 18px;
+      background: var(--button, rgba(127, 127, 127, 0.16));
+      color: var(--text, var(--primary-text-color));
+      font: inherit;
+      cursor: pointer;
+    }
+
+    @media (pointer: coarse) {
+      .todo-which-choice {
+        min-block-size: 44px;
+      }
+    }
+
+    .todo-which-choice[aria-checked='true'] {
+      border-color: var(--accent-ink, var(--primary-color));
+    }
+
+    .todo-which-choice:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+
+    .todo-which-name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (forced-colors: active) {
+      .todo-which-choice[aria-checked='true'] {
+        border-color: Highlight;
       }
     }
 

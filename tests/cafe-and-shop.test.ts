@@ -50,7 +50,7 @@ async function cafe() {
     todoItems: ITEMS,
   });
   const root = shadow(card);
-  await vi.waitFor(() => expect(root.querySelector('.legend-only')).not.toBeNull(), {
+  await vi.waitFor(() => expect(root.querySelector('.legend-button')).not.toBeNull(), {
     timeout: 5_000,
   });
   return { card, root };
@@ -80,7 +80,7 @@ describe('the Café & Shop card behaves as its page describes', () => {
   });
 
   it(
-    'gives the staff chips ahead of the others, and Only before them',
+    'gives the staff chips ahead of the others, and Only in the filter’s menu',
     { timeout: 15_000 },
     async () => {
       const { root } = await cafe();
@@ -92,9 +92,9 @@ describe('the Café & Shop card behaves as its page describes', () => {
         'identity:cafe',
         'identity:shop',
       ]);
-      expect(root.querySelector('.legend-only')!.getAttribute('aria-label')).toBe(
-        'Only, everyone shown',
-      );
+      // Only lives in the filter's menu, whose button every card with Only draws (RD3 §8).
+      expect(root.querySelector('.legend-only-control')).toBeNull();
+      expect(root.querySelector('.legend-menu-only[aria-label="Show only Maya"]')).not.toBeNull();
     },
   );
 
@@ -103,7 +103,7 @@ describe('the Café & Shop card behaves as its page describes', () => {
     { timeout: 15_000 },
     async () => {
       const { card, root } = await cafe();
-      (root.querySelector('.legend-only-choice[data-only="identity:maya"]') as HTMLElement).click();
+      (root.querySelector('.legend-menu-only[aria-label="Show only Maya"]') as HTMLElement).click();
       await settle(card);
       (root.querySelector('[data-view="todos"]') as HTMLElement).click();
       await settle(card);

@@ -114,6 +114,30 @@ const facesOf = (element: Element | null | undefined) =>
     (face) => face.querySelector('img')?.getAttribute('src') ?? text(face),
   );
 
+/** A dropdown row of the details (`popover.ts` › pickers): its value, and its menu's rows. */
+function dropdown(root: ShadowRoot, which: 'assignees' | 'priority') {
+  const wrap = () => root.querySelector<HTMLElement>(`.todo-pick[data-pick="${which}"]`);
+  return {
+    row: () => wrap()?.querySelector<HTMLButtonElement>('.todo-pick-row') ?? null,
+    value: () =>
+      text(
+        wrap()?.querySelector('.field-value > span:last-child') ??
+          wrap()?.querySelector('.field-value'),
+      ),
+    options: () =>
+      [...(wrap()?.querySelectorAll<HTMLButtonElement>('.todo-pick-option') ?? [])].map(
+        (option) => [
+          text(option.querySelector('.todo-pick-word')),
+          option.getAttribute('aria-checked') === 'true',
+        ],
+      ),
+    option: (word: string) =>
+      [...(wrap()?.querySelectorAll<HTMLButtonElement>('.todo-pick-option') ?? [])].find(
+        (option) => text(option.querySelector('.todo-pick-word')) === word,
+      ),
+  };
+}
+
 describe('a shared list’s page', () => {
   it('draws the people assigned at the row’s end, and none on a to-do nobody has', async () => {
     const { card } = await onDestination(`list:${CHORES}`);
@@ -173,22 +197,36 @@ describe('someone the notes name whom the card does not know', () => {
     expect(cell?.querySelector('.todo-faces')).toBeNull();
   });
 
-  it('is still listed in the details, as “?” and Unknown, so they can be taken off', async () => {
-    const { root } = await details('o1', { config: PEOPLE, chores: [ODD, ...CHORE_ITEMS] });
-    const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
-    expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
-      'Nobody',
-      'Anna',
-      'Ben',
-      'Maya',
-      'Unknown',
-      'Unknown',
-    ]);
-    expect(tiles.slice(4).map((tile) => text(tile.querySelector('.todo-face')))).toEqual([
-      '?',
-      '?',
+  it('is silent in the details, shown nowhere, and kept when someone is picked', async () => {
+    const { at, root, draw, press } = await details('o1', {
+      config: PEOPLE,
+      chores: [ODD, ...CHORE_ITEMS],
+    });
+    const people = dropdown(root, 'assignees');
+    // Unknown tokens read as nobody: no face, no "?", no Unknown (DESIGN §3).
+    expect(people.value()).toBe('None');
+    people.row()!.click();
+    await draw();
+    expect(people.options()).toEqual([
+      ['None', true],
+      ['Anna', false],
+      ['Ben', false],
+      ['Maya', false],
     ]);
     expect(root.querySelector('img[src^="https://example.com"]')).toBeNull();
+    people.option('Ben')!.click();
+    await draw();
+    await press('Save');
+    expect(
+      at.fake.calls
+        .filter((call) => call.message.service === 'update_item')
+        .map((call) => call.message.service_data),
+    ).toEqual([
+      {
+        item: 'o1',
+        description: 'CCP-META/1: assignee=person.ben,https://example.com/t.gif,zoe',
+      },
+    ]);
   });
 });
 
@@ -217,16 +255,18 @@ describe('a person assigned by her identity’s id', () => {
     );
   });
 
-  it('is her own tile in the details, pressed, and not a second one', async () => {
-    const { root } = await details('m1', { config: LINKED, chores: [BY_ID, ...CHORE_ITEMS] });
-    const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
-    expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
-      'Nobody',
-      'Anna',
-      'Ben',
-      'Maya',
+  it('is her own row in the details, checked, and not a second one', async () => {
+    const { root, draw } = await details('m1', { config: LINKED, chores: [BY_ID, ...CHORE_ITEMS] });
+    const people = dropdown(root, 'assignees');
+    expect(people.value()).toBe('Maya');
+    people.row()!.click();
+    await draw();
+    expect(people.options()).toEqual([
+      ['None', false],
+      ['Anna', false],
+      ['Ben', false],
+      ['Maya', true],
     ]);
-    expect(tiles[3].getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -335,34 +375,112 @@ describe('the details', () => {
       .filter((call) => call.message.service === 'update_item')
       .map((call) => call.message.service_data);
 
-  it('pick people and a priority, and save them in the notes line', async () => {
+  it('pick one profile and a priority, and save them in the notes line (A2)', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
-    const tile = (name: string) =>
-      [...root.querySelectorAll<HTMLButtonElement>('.todo-tile')].find(
-        (each) => text(each.querySelector('.todo-tile-name')) === name,
-      )!;
-    const button = tile;
-    const tiles = [...root.querySelectorAll('.todo-pick .todo-tile')].map((tile) =>
-      text(tile.querySelector('.todo-tile-name')),
-    );
-    expect(tiles).toEqual(['Nobody', 'Anna', 'Ben', 'Maya', 'None', 'Low', 'Medium', 'High']);
-    expect(button('Ben')?.getAttribute('aria-pressed')).toBe('true');
-    expect(button('Nobody')?.getAttribute('aria-pressed')).toBe('false');
-    tile('Maya').click();
-    tile('Medium').click();
+    const people = dropdown(root, 'assignees');
+    const priority = dropdown(root, 'priority');
+    expect(people.value()).toBe('Ben');
+    expect(priority.value()).toBe('None');
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Ben');
+    expect(people.row()!.getAttribute('aria-expanded')).toBe('false');
+    people.row()!.click();
     await draw();
-    expect(button('Medium')?.getAttribute('aria-checked')).toBe('true');
+    expect(people.row()!.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('.todo-pick-menu')?.getAttribute('role')).toBe('menu');
+    expect(root.querySelector('.todo-pick-menu .todo-pick-sep')?.getAttribute('role')).toBe(
+      'separator',
+    );
+    expect(people.options()).toEqual([
+      ['None', false],
+      ['Anna', false],
+      ['Ben', true],
+      ['Maya', false],
+    ]);
+    // A pick replaces whom it is assigned to, and closes the menu.
+    people.option('Maya')!.click();
+    await draw();
+    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(people.value()).toBe('Maya');
+    priority.row()!.click();
+    await draw();
+    expect(priority.options()).toEqual([
+      ['None', true],
+      ['Low', false],
+      ['Medium', false],
+      ['High', false],
+    ]);
+    priority.option('Medium')!.click();
+    await draw();
+    expect(priority.value()).toBe('Medium');
+    expect(text(root.querySelector('[data-pick="priority"] .field-value .todo-priority'))).toBe(
+      '!!',
+    );
     await press('Save');
     expect(updates(at)).toEqual([
-      { item: 'r1', description: 'CCP-META/1: assignee=person.ben,maya; priority=medium' },
+      { item: 'r1', description: 'CCP-META/1: assignee=maya; priority=medium' },
     ]);
   });
 
-  it('stop a save where the people picked were changed elsewhere meanwhile', async () => {
+  it('show several assignees, each checked, and replace them all with one pick (A2)', async () => {
+    const { at, root, press, draw } = await details('y1', { config, chores: CHORES_NOW });
+    const people = dropdown(root, 'assignees');
+    expect(people.value()).toBe('Anna, Ben, Maya');
+    people.row()!.click();
+    await draw();
+    expect(people.options().filter(([, checked]) => checked)).toEqual([
+      ['Anna', true],
+      ['Ben', true],
+      ['Maya', true],
+    ]);
+    people.option('Ben')!.click();
+    await draw();
+    await press('Save');
+    expect(updates(at)).toEqual([
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=person.ben; priority=high' },
+    ]);
+  });
+
+  it('move through a menu with the keys, and close it with Escape back on its row', async () => {
+    const { root, draw } = await details('r1', { config, chores: CHORES_NOW });
+    const people = dropdown(root, 'assignees');
+    people
+      .row()!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }),
+      );
+    await draw();
+    // Focus lands on the row checked.
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Ben');
+    const key = async (name: string) => {
+      const escape = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      root.activeElement!.dispatchEvent(escape);
+      await draw();
+      return escape;
+    };
+    await key('ArrowDown');
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
+    await key('ArrowDown');
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('None');
+    await key('End');
+    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
+    const escape = await key('Escape');
+    // The menu's Escape is its own: the popover's dialog never hears it as a cancel.
+    expect(escape.defaultPrevented).toBe(true);
+    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(root.activeElement).toBe(people.row());
+  });
+
+  it('stop a save where the person picked was changed elsewhere meanwhile', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
-    [...root.querySelectorAll<HTMLButtonElement>('.todo-tile')]
-      .find((each) => text(each.querySelector('.todo-tile-name')) === 'Maya')!
-      .click();
+    const people = dropdown(root, 'assignees');
+    people.row()!.click();
+    await draw();
+    people.option('Maya')!.click();
     await draw();
     at.fake.push(CHORES, [
       { ...RECYCLING, description: 'CCP-META/1: assignee=person.anna' },
@@ -374,9 +492,12 @@ describe('the details', () => {
     expect(text(root.querySelector('.error'))).toBe(`Not saved: ${TODO_STRINGS.en.reasonChanged}`);
   });
 
-  it('take everyone off with Nobody', async () => {
+  it('take everyone off with None', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
-    root.querySelector<HTMLButtonElement>('.todo-pick .todo-tile')!.click();
+    const people = dropdown(root, 'assignees');
+    people.row()!.click();
+    await draw();
+    people.option('None')!.click();
     await draw();
     await press('Save');
     expect(updates(at)).toEqual([{ item: 'r1', description: null }]);
@@ -387,8 +508,17 @@ describe('the details', () => {
       config: { ...config, todo_lists: [{ entity: CHORES, belongs_to: 'ben' }] },
       chores: CHORES_NOW,
     });
-    expect(root.querySelector('.todo-pick:not(.todo-priority-pick)')).not.toBeNull();
-    expect(root.querySelector('.todo-priority-pick')).not.toBeNull();
+    expect(root.querySelector('.todo-pick[data-pick="assignees"]')).not.toBeNull();
+    expect(root.querySelector('.todo-pick[data-pick="priority"]')).not.toBeNull();
+  });
+
+  it('offer no Assigned to on a card with one profile, Priority all the same', async () => {
+    const { root } = await details('r1', {
+      config: { ...config, identities: PEOPLE.identities.slice(0, 1) },
+      chores: CHORES_NOW,
+    });
+    expect(root.querySelector('.todo-pick[data-pick="assignees"]')).toBeNull();
+    expect(root.querySelector('.todo-pick[data-pick="priority"]')).not.toBeNull();
   });
 });
 

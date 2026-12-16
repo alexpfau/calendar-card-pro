@@ -203,7 +203,10 @@ describe('a card that reads the line', () => {
     });
     expect(root.querySelector<HTMLTextAreaElement>('textarea.notes')!.value).toBe('');
     await pick('todo.shopping');
-    expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep notes.");
+    // No notes of its own to lose, only its line: the move says what goes (DESIGN A3).
+    const said = text(root.querySelector('.todo-move-line'));
+    expect(said).toContain("Its assignee and priority won't carry over to Shopping.");
+    expect(said).not.toContain("Shopping doesn't keep notes.");
   });
 });
 

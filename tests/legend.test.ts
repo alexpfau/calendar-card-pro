@@ -1591,13 +1591,14 @@ describe('the chips of a card with people, at tablet width', () => {
     ['a café’s', CAFE, 5],
     ['a family’s', FAMILY_OF_MANY, 5],
   ] as const) {
-    it(`scroll in a strip on ${shape} card, Only's control before them`, async () => {
+    it(`scroll in a strip on ${shape} card, the filter's button beside them`, async () => {
       const card = await mountAt(config);
 
       // Charging the strip both fades as well asked for 237px of its 219px, and drew no chips.
       expect(lane(card)!.className).toBe('toolbar-legend scrolls');
       expect(chips(card)).toHaveLength(count);
-      expect(headingRow(card).querySelector(':scope > .legend-only-control')).not.toBeNull();
+      // Only is chosen in the filter's menu, never from the strip (RD3 §8).
+      expect(headingRow(card).querySelector('.legend-only-control')).toBeNull();
       expect(legendButton(card)).not.toBeNull();
     });
   }

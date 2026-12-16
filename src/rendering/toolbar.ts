@@ -53,7 +53,6 @@ import {
   drawsFilterButton,
   renderLegendButton,
   renderLegendChips,
-  renderOnlyControl,
   renderOnlyLine,
 } from './legend';
 import * as Menu from './menu';
@@ -1938,8 +1937,8 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
     .filter((cls) => cls !== '')
     .join(' ');
 
-  // A card that offers Only draws its control before the chips, outside the strip's fade, and the
-  // line saying what it shows under the row while the chips are not drawn (backlog item 823). Two
+  // A card that offers Only draws the line saying what it shows under the row while the chips are
+  // not drawn (backlog item 823); Only itself is chosen in the filter's menu (RD3 §8). Two
   // templates, so a card without it draws the row node for node as it always did.
   const line = onlyLine(toolbar);
   if (toolbar.legend?.only) {
@@ -1947,7 +1946,7 @@ function renderHeadingRow(toolbar: HeaderToolbar, title: TemplateResult): Templa
         <div class="toolbar-identity">
           ${title}${heading ? renderMonth(heading, toolbar.navigation) : nothing}
         </div>
-        ${chips ? renderOnlyControl(chips) : nothing}${chips ? renderLegendChips(chips) : nothing}
+        ${chips ? renderLegendChips(chips) : nothing}
         <div class="toolbar-heading-end">
           ${toolbar.navigation ? renderDateNavigation(toolbar.navigation) : nothing}
           ${toolbar.close && !closeInActionRow(toolbar) ? renderCloseButton(toolbar.close) : nothing}

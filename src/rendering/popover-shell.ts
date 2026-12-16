@@ -885,6 +885,62 @@ export const cellStyles = css`
   textarea.cell {
     outline-offset: -1px;
   }
+  /* A field row (backlog item 827): its icon, its label at the start, its value toward the end,
+     then the chevron or the control that changes it. The icon is the dim ink, which holds 4.5:1 on
+     a cell, and a row without one of its own (a sub-row) keeps the column, so labels line up. */
+  .field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .field-icon {
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    fill: var(--dim-text);
+  }
+  .field-icon.blank {
+    visibility: hidden;
+  }
+  .field-label {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .field-value {
+    flex: 0 1 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+    text-align: end;
+  }
+  .field-end {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    fill: var(--dim-text);
+  }
+  /* A choice the browser draws: its select is laid over the whole row, unseen, so the row reads
+     as its label and value and a press anywhere on it opens the browser's own list. The row takes
+     the select's focus ring. */
+  .field > select.field-select {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: pointer;
+    appearance: none;
+    font: inherit;
+  }
+  .field:has(> select.field-select:focus-visible) {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 0;
+  }
 `;
 
 //-----------------------------------------------------------------------------

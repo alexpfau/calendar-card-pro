@@ -122,7 +122,7 @@ export function rowTemplate(
   const who = options.people?.tokens ?? [];
   const at = who.length ? options.people!.at : undefined;
   const priority = priorityShown(list, row);
-  const words = whoWords(session, who, priority);
+  const words = whoWords(session, who, priority, list);
   const name = `${overdue ? `${item.summary}, ${s.overdue}` : item.summary}${words}`;
   const classes = [
     'todo-row',

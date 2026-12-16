@@ -46,7 +46,7 @@ describe('the List row', () => {
   it('is a select of every other list that can take it, its own first, where the to-do can move', async () => {
     const { root } = await details('d1');
     const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect(select.getAttribute('aria-label')).toBe('To-do list');
+    expect(select.getAttribute('aria-label')).toBe('List');
     expect([...select.options].map((option) => [option.value, option.selected])).toEqual([
       [CHORES, true],
       [SHOPPING, false],
@@ -77,7 +77,7 @@ describe('the List row', () => {
     for (const todos of [{ allow_edit: false }, { allow_delete: false }]) {
       const { root } = await details('d1', { config: { todos } });
       expect(root.querySelector('.cell.calendar select')).toBeNull();
-      expect(text(root.querySelector('.cell.calendar'))).toBe('Chores');
+      expect(text(root.querySelector('.cell.calendar .field-value'))).toBe('Chores');
       expect(root.querySelector('.todo-move-line')).toBeNull();
       document.body.replaceChildren();
     }

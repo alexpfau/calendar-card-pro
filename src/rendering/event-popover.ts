@@ -11,8 +11,20 @@
  * Assistant's own (`hass.localize`), so it needs no translation of its own.
  */
 
-import { mdiChevronLeft, mdiClose, mdiMapMarkerOutline } from '@mdi/js';
-import { PropertyValues, TemplateResult, css, html, nothing } from 'lit';
+import {
+  mdiCalendarBlankOutline,
+  mdiCalendarEnd,
+  mdiCalendarStart,
+  mdiChevronLeft,
+  mdiChevronRight,
+  mdiClockOutline,
+  mdiClose,
+  mdiMapMarkerOutline,
+  mdiRepeat,
+  mdiUnfoldMoreHorizontal,
+  mdiWeatherSunny,
+} from '@mdi/js';
+import { PropertyValues, TemplateResult, css, html, nothing, svg } from 'lit';
 import { state } from 'lit/decorators.js';
 
 import { renderPicture } from './picture';
@@ -145,6 +157,34 @@ function oneLine(box: HTMLTextAreaElement): string {
   }
   fitHeight(box);
   return flat;
+}
+
+/**
+ * A field row's leading icon (backlog item 827), hidden from assistive technology, which reads the
+ * row's label; without a path, an empty slot of the same size, so a sub-row's label lines up.
+ *
+ * @param path - The icon's path data
+ * @returns The icon
+ */
+function fieldIcon(path?: string): TemplateResult {
+  return path
+    ? html`<svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        ${svg`<path d=${path}></path>`}
+      </svg>`
+    : html`<span class="field-icon blank" aria-hidden="true"></span>`;
+}
+
+/**
+ * A field row's end: the chevron of a row that opens something, or the up-and-down mark of one
+ * that opens a choice.
+ *
+ * @param path - The mark's path data
+ * @returns The mark
+ */
+function fieldEnd(path: string): TemplateResult {
+  return html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    ${svg`<path d=${path}></path>`}
+  </svg>`;
 }
 
 //-----------------------------------------------------------------------------
@@ -1507,10 +1547,18 @@ export class EventPopover extends Shell.PopoverShell {
               : nothing
         }`;
       return this._editable
-        ? html`<button class="cell time" aria-expanded="false" @click=${() => this._openTime()}>
-            ${summary}
+        ? html`<button
+            class="cell time field"
+            aria-expanded="false"
+            @click=${() => this._openTime()}
+          >
+            ${fieldIcon(mdiClockOutline)}<span class="field-label">${summary}</span>${fieldEnd(
+              mdiChevronRight,
+            )}
           </button>`
-        : html`<div class="cell time">${summary}</div>`;
+        : html`<div class="cell time field">
+            ${fieldIcon(mdiClockOutline)}<span class="field-label">${summary}</span>
+          </div>`;
     }
 
     const times = draft.times;
@@ -1574,7 +1622,7 @@ export class EventPopover extends Shell.PopoverShell {
     };
     return html`<div class="cell time open" role="group" aria-label=${span}>
       <label class="row">
-        <span class="key">${this._t('allDay')}</span>
+        ${fieldIcon(mdiWeatherSunny)}<span class="key">${this._t('allDay')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -1584,7 +1632,7 @@ export class EventPopover extends Shell.PopoverShell {
         />
       </label>
       <div class="row">
-        <span class="key">${this._t('start')}</span>
+        ${fieldIcon(mdiCalendarStart)}<span class="key">${this._t('start')}</span>
         <span class="fields">
           <input
             type="date"
@@ -1615,7 +1663,7 @@ export class EventPopover extends Shell.PopoverShell {
         </span>
       </div>
       <div class="row">
-        <span class="key">${this._t('end')}</span>
+        ${fieldIcon(mdiCalendarEnd)}<span class="key">${this._t('end')}</span>
         <span class="fields">
           <input
             type="date"
@@ -1654,7 +1702,7 @@ export class EventPopover extends Shell.PopoverShell {
       this._haKey(`ui.components.calendar.event.repeat.freq.${value}`, value);
 
     const picker = html`<label class="row">
-      <span class="key">${this._t('repeat')}</span>
+      ${fieldIcon(mdiRepeat)}<span class="key">${this._t('repeat')}</span>
       <select
         aria-label=${this._t('repeat')}
         @change=${(ev: Event) =>
@@ -1701,7 +1749,7 @@ export class EventPopover extends Shell.PopoverShell {
       ${
         unit
           ? html`<label class="row">
-              <span class="key">${this._t('interval')}</span>
+              ${fieldIcon()}<span class="key">${this._t('interval')}</span>
               <span class="fields">
                 <input
                   type="number"
@@ -1741,7 +1789,7 @@ export class EventPopover extends Shell.PopoverShell {
       ${
         monthly.length
           ? html`<label class="row">
-              <span class="key">${this._t('monthly')}</span>
+              ${fieldIcon()}<span class="key">${this._t('monthly')}</span>
               <select
                 aria-label=${this._t('monthly')}
                 @change=${(ev: Event) => this._setRule({ monthly: monthly[Number((ev.target as HTMLSelectElement).value)] })}
@@ -1757,7 +1805,7 @@ export class EventPopover extends Shell.PopoverShell {
           : nothing
       }
       <label class="row">
-        <span class="key">${this._t('endLabel')}</span>
+        ${fieldIcon()}<span class="key">${this._t('endLabel')}</span>
         <span class="fields">
           <select
             aria-label=${this._t('endLabel')}
@@ -1822,13 +1870,15 @@ export class EventPopover extends Shell.PopoverShell {
         : nothing;
     if (!this._editable) {
       return text
-        ? html`<div class="cell with-pin">
-            <span class="text">${this._lock('location')}${this._linked(text)}</span>${pin}
+        ? html`<div class="cell with-pin field">
+            ${fieldIcon(mdiMapMarkerOutline)}<span class="text"
+              >${this._lock('location')}${this._linked(text)}</span
+            >${pin}
           </div>`
         : nothing;
     }
-    return html`<div class="cell with-pin">
-      <input
+    return html`<div class="cell with-pin field">
+      ${fieldIcon(mdiMapMarkerOutline)}<input
         class="plain"
         .value=${text}
         placeholder=${this._t('location')}
@@ -1848,22 +1898,36 @@ export class EventPopover extends Shell.PopoverShell {
     const dot = (color: string) => html`<span class="dot" style="background:${color}"></span>`;
     // A merged duplicate is never editable, so its calendars are only ever named.
     if (params.merged && params.merged.length > 1) {
-      return html`<div class="cell calendar merged">
-        ${params.merged.map(
-          (calendar) =>
-            html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
-        )}
+      return html`<div class="cell calendar merged field">
+        ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label">${this._t('calendar')}</span
+        ><span class="field-value"
+          >${params.merged.map(
+            (calendar) =>
+              html`<span class="one">${dot(calendar.color)}<span>${calendar.name}</span></span>`,
+          )}</span
+        >
       </div>`;
     }
     if (!this._editable || params.calendars.length < 2) {
-      return html`<div class="cell calendar">
-        ${dot(current?.color ?? params.color ?? 'var(--primary-color)')}
-        <span>${current?.name ?? draft.calendarId}</span>
+      return html`<div class="cell calendar field">
+        ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label">${this._t('calendar')}</span
+        ><span class="field-value"
+          >${dot(current?.color ?? params.color ?? 'var(--primary-color)')}<span
+            >${current?.name ?? draft.calendarId}</span
+          ></span
+        >
       </div>`;
     }
-    return html`<label class="cell calendar popup">
-      ${dot(current?.color ?? 'var(--primary-color)')}
+    return html`<label class="cell calendar popup field">
+      ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label" aria-hidden="true"
+        >${this._t('calendar')}</span
+      ><span class="field-value" aria-hidden="true"
+        >${dot(current?.color ?? 'var(--primary-color)')}<span
+          >${current?.name ?? draft.calendarId}</span
+        ></span
+      >${fieldEnd(mdiUnfoldMoreHorizontal)}
       <select
+        class="field-select"
         aria-label=${this._t('calendar')}
         @change=${(ev: Event) => this._update({ calendarId: (ev.target as HTMLSelectElement).value })}
       >
@@ -2148,26 +2212,31 @@ export class EventPopover extends Shell.PopoverShell {
       flex-direction: column;
       gap: 8px;
     }
+    /* An open editor's row is a field row too (backlog item 827): its icon, its label at the
+       start, and its control toward the end. */
     .row {
       display: grid;
-      grid-template-columns: 76px minmax(0, 1fr);
+      grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr);
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       font-size: 14px;
+    }
+    .row > :last-child {
+      justify-self: end;
     }
     .key {
       color: var(--dim-text);
-      text-align: end;
+      text-align: start;
     }
     .fields {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 6px;
     }
     .open input:not(.switch),
-    .open select,
-    .calendar select {
+    .open select {
       height: 28px;
       padding: 0 8px;
       border: 0;
@@ -2228,7 +2297,7 @@ export class EventPopover extends Shell.PopoverShell {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
-      padding-inline-start: 84px;
+      padding-inline-start: 30px;
     }
     .day {
       min-width: 32px;
@@ -2301,14 +2370,13 @@ export class EventPopover extends Shell.PopoverShell {
       align-items: center;
       gap: 10px;
     }
-    .calendar select {
-      flex: 1;
-      background: transparent;
-      padding: 0;
+    .calendar .field-value {
+      color: var(--text);
     }
     /* A merged duplicate's calendars, each with its own dot, wrapping as a row of names does. */
-    .calendar.merged {
+    .calendar.merged .field-value {
       flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 6px 16px;
     }
     .calendar .one {

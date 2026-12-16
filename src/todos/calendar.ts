@@ -1041,6 +1041,7 @@ export function createCalendar(
       session,
       dayPeople(session, todo, false)?.tokens ?? [],
       priorityShown(todo.list, row),
+      todo.list,
     );
     return session.inDirection(
       [
