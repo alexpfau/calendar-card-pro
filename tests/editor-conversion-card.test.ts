@@ -97,6 +97,19 @@ const MORE: Readonly<Record<string, Fixture>> = {
     names: { 'calendar.leo': 'Leo', 'calendar.maya': 'Maya', 'calendar.ben': 'Ben' },
     pictures: ['person.leo', 'person.maya'],
   },
+  // A `belongs_to` naming an identity the card no longer has, which the new person must not claim.
+  'dangling-owner': {
+    config: {
+      toolbar: { show: true, legend: 'chips' },
+      entities: [
+        { entity: 'calendar.anna', label: 'person.anna', accent_color: '#e91e63' },
+        { entity: 'calendar.work', belongs_to: 'anna', accent_color: '#3f51b5' },
+      ],
+      todo_lists: [{ entity: 'todo.groceries', belongs_to: 'anna' }],
+    },
+    names: { 'calendar.anna': 'Anna', 'calendar.work': 'Work', 'todo.groceries': 'Groceries' },
+    pictures: ['person.anna'],
+  },
 };
 
 const CARDS: Readonly<Record<string, Fixture>> = { ...FIXTURES, ...MORE };
@@ -218,6 +231,7 @@ describe('the review', () => {
       'list-mark': { 'calendar.leo': 'offered' },
       'entries-differ': { 'calendar.leo': 'offered' },
       'chip-switches': { 'calendar.leo': 'clean', 'calendar.maya': 'clean' },
+      'dangling-owner': { 'calendar.anna': 'clean' },
     });
   });
 });
@@ -313,6 +327,41 @@ describe('Apply', () => {
     const none = FIXTURES['registry-accent'];
     const leoAgain = Conversion.reviewOf(none.config, home(none)).candidates[1];
     expect(leoAgain.identity.color).toBe('var(--primary-color, #03a9f4)');
+  });
+
+  it('never mints an id a calendar or a list already names', () => {
+    const fixture = MORE['dangling-owner'];
+    const review = Conversion.reviewOf(fixture.config, home(fixture));
+    const { ids } = Conversion.applyCandidates(fixture.config, review.candidates);
+    expect(ids).toEqual(['anna_2']);
+  });
+
+  it('says what one person does to a lane shared with a calendar outside them', () => {
+    const fixture: Fixture = {
+      config: {
+        lanes: true,
+        entities: [
+          {
+            entity: 'calendar.anna',
+            label: 'person.anna',
+            accent_color: '#e91e63',
+            lane: 'Family',
+          },
+          { entity: 'calendar.anna_work', label: 'person.anna', accent_color: '#e91e63' },
+          { entity: 'calendar.family', lane: 'Family' },
+        ],
+      },
+      names: { 'calendar.anna': 'Anna', 'calendar.anna_work': 'Work', 'calendar.family': 'Home' },
+      pictures: ['person.anna'],
+    };
+    const merge = Conversion.reviewOf(fixture.config, home(fixture)).candidates.find(
+      (each) => each.key === 'merge:person.anna',
+    )!;
+    expect(merge.changes).toEqual([
+      { kind: 'merge', calendars: ['calendar.anna', 'calendar.anna_work'] },
+      { kind: 'lane_name', from: 'Family', to: 'Anna' },
+      { kind: 'lane_shared', lane: 'Family' },
+    ]);
   });
 
   it('catches a planted wrong color', async () => {

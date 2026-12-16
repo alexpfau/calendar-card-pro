@@ -231,6 +231,31 @@ describe('the shortcuts', () => {
     expect(editor.shadowRoot!.querySelector('[data-conversion-shortcut]')).toBeNull();
   });
 
+  it('keeps the name a shared space without one shows', async () => {
+    const editor = await mountEditor(
+      {
+        config_version: V,
+        identities: [{ id: 'kids', kind: 'shared' }],
+        entities: [
+          { entity: 'calendar.ben', label: 'person.ben', belongs_to: 'kids' },
+          { entity: 'calendar.leo', label: 'person.ben', belongs_to: 'kids' },
+        ],
+      },
+      { hass: hass() },
+    );
+    await press(editor, 'identity-row:kids');
+    await press(editor, 'conversion-make');
+    expect(lastConfig(editor)!.identities).toEqual([
+      {
+        id: 'kids',
+        kind: 'person',
+        name: 'kids',
+        person: 'person.ben',
+        color: 'var(--primary-color, #03a9f4)',
+      },
+    ]);
+  });
+
   it('makes a shared space without a look its calendars’ person', async () => {
     const editor = await mountEditor(
       {

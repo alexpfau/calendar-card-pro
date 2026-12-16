@@ -238,9 +238,11 @@ export function unitsOf(raw: Raw, hass?: Types.Hass | null): Unit[] {
  *
  * @param raw - The YAML
  * @param unit - The calendar
+ * @param group - The calendars converted with it into one person, itself among them: a lane they
+ *   share with each other is no change, and the lane takes the first one's name
  * @returns The changes, in a fixed order
  */
-function changesOf(raw: Raw, unit: Unit): Change[] {
+function changesOf(raw: Raw, unit: Unit, group: ReadonlyArray<Unit> = [unit]): Change[] {
   const entities = (Array.isArray(raw.entities) ? (raw.entities as unknown[]) : []).map(block);
   const own = unit.entries.map((index) => entities[index]);
   const changes: Change[] = [];
@@ -252,19 +254,19 @@ function changesOf(raw: Raw, unit: Unit): Change[] {
   const head = own[0];
   const lane = laneKey(head as unknown as Types.EntityConfig);
   const named = text(head.lane);
-  if (named !== undefined && named !== unit.name) {
-    changes.push({ kind: 'lane_name', from: named, to: unit.name });
-  }
+  const to = group[0].name;
+  if (named !== undefined && named !== to) changes.push({ kind: 'lane_name', from: named, to });
   const configs = entities as unknown as Types.EntityConfig[];
   const lists = normalizeTodoLists(raw.todo_lists);
+  const entries = new Set(group.flatMap((each) => each.entries));
+  const coming = new Set(group.flatMap((each) => each.lists));
   const sharesEntry = entities.some(
     (entry, index) =>
-      !unit.entries.includes(index) && laneKey(entry as unknown as Types.EntityConfig) === lane,
+      !entries.has(index) && laneKey(entry as unknown as Types.EntityConfig) === lane,
   );
   const sharesList = lists.some(
     (list) =>
-      !unit.lists.includes(list.entity) &&
-      listLane(list.lane ?? list.link_calendar, configs) === lane,
+      !coming.has(list.entity) && listLane(list.lane ?? list.link_calendar, configs) === lane,
   );
   if (sharesEntry || sharesList) changes.push({ kind: 'lane_shared', lane: unit.lane });
 
@@ -374,13 +376,18 @@ export function reviewOf(raw: Raw, hass?: Types.Hass | null): Review {
   }
   for (const [person, group] of byPerson) {
     if (group.length < 2 || personPicture(person, hass) === undefined) continue;
+    // Each change once: two calendars in one shared lane name it alike.
+    const seen = new Set<string>();
     const changes: Change[] = [
       { kind: 'merge', calendars: group.map((unit) => unit.calendar) },
-      ...group.flatMap((unit) =>
-        changesOf(raw, unit).filter(
-          (change) => change.kind !== 'lane_shared' && change.kind !== 'lane_name',
-        ),
-      ),
+      ...group
+        .flatMap((unit) => changesOf(raw, unit, group))
+        .filter((change) => {
+          const key = JSON.stringify(change);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }),
     ];
     const key = `merge:${person}`;
     candidates.push({
@@ -496,9 +503,21 @@ export function applyCandidates(
     return { raw, ids: [] };
   }
   const identities = Array.isArray(raw.identities) ? [...(raw.identities as unknown[])] : [];
-  const taken = identities.flatMap((each) =>
-    Helpers.isConfigBlock(each) && typeof each.id === 'string' ? [each.id] : [],
-  );
+  // An id nothing reads yet may still be named: a `belongs_to` left from an identity removed by
+  // hand would put its calendar or list under the new person, so those are taken too.
+  const named = (entries: unknown): string[] =>
+    entriesOf(entries).flatMap((entry) => {
+      const id = Helpers.isConfigBlock(entry) ? text(entry.belongs_to) : undefined;
+      return id === undefined ? [] : [id];
+    });
+  const taken = [
+    ...identities.flatMap((each) => {
+      const id = Helpers.isConfigBlock(each) ? text(each.id) : undefined;
+      return id === undefined ? [] : [id];
+    }),
+    ...named(raw.entities),
+    ...named(raw.todo_lists),
+  ];
   const entities = Array.isArray(raw.entities) ? [...(raw.entities as unknown[])] : [];
   const lists = new Map<string, string>();
   const done = new Set<string>();

@@ -10175,10 +10175,12 @@ export class CalendarCardProEditor extends LitElement {
     identity: Types.Identity,
     ctx: SchemaCtx,
   ): TemplateResult | typeof nothing {
-    const patch = Conversion.personPatchFor(this._rawConfig, identity.id);
-    if (patch === undefined) return nothing;
+    const found = Conversion.personPatchFor(this._rawConfig, identity.id);
+    if (found === undefined) return nothing;
     const hass = this.hass ?? undefined;
     const name = People.nameOf(identity, hass);
+    // A shared space without a name of its own keeps the one it shows, not its person's.
+    const patch = identity.name === undefined ? { name, ...found } : found;
     const [after] = Identities.normalizeIdentities([
       { ...this._writtenIdentity(identity.id), ...patch },
     ]);
