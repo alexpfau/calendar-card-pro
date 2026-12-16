@@ -39,9 +39,9 @@
   "notAssigned": "Sin asignar",
   "onlyName": "Solo {name}",
   "showOnlyName": "Mostrar solo {name}",
-  "onlyChosen": "Mostrar todo o cambiar la selección, solo se muestra {name}",
-  "onlyEveryone": "Solo, se muestra a todos",
+  "onlyChosen": "Mostrar todos o cambiar la selección, solo se muestra {name}",
+  "onlyEveryone": "Solo, se muestran todos",
   "onlyStatus": "Solo se muestra {name}.",
-  "everyoneShown": "Se muestra a todos.",
+  "everyoneShown": "Se muestran todos.",
   "private": "Privado"
 }

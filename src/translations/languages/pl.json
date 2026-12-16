@@ -47,9 +47,9 @@
   "notAssigned": "Nieprzypisane",
   "onlyName": "Tylko {name}",
   "showOnlyName": "Pokaż tylko: {name}",
-  "onlyChosen": "Pokaż wszystko lub zmień wybór, widoczne tylko: {name}",
-  "onlyEveryone": "Tylko, widoczni wszyscy",
-  "onlyStatus": "Widoczne tylko: {name}.",
-  "everyoneShown": "Widoczni wszyscy.",
+  "onlyChosen": "Pokaż wszystko lub zmień wybór, pokazano tylko: {name}",
+  "onlyEveryone": "Tylko, pokazano wszystkich",
+  "onlyStatus": "Pokazano tylko: {name}.",
+  "everyoneShown": "Pokazano wszystkich.",
   "private": "Prywatne"
 }

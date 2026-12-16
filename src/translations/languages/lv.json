@@ -46,10 +46,10 @@
   "showOnly": "Rādīt tikai",
   "notAssigned": "Nav piešķirts",
   "onlyName": "Tikai {name}",
-  "showOnlyName": "Rādīt tikai {name}",
-  "onlyChosen": "Rādīt visus vai mainīt atlasi, rāda tikai {name}",
+  "showOnlyName": "Rādīt tikai: {name}",
+  "onlyChosen": "Rādīt visus vai mainīt atlasi, rāda tikai: {name}",
   "onlyEveryone": "Tikai, rāda visus",
-  "onlyStatus": "Rāda tikai {name}.",
+  "onlyStatus": "Rāda tikai: {name}.",
   "everyoneShown": "Rāda visus.",
   "private": "Privāts"
 }

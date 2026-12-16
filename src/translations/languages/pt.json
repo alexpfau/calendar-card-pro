@@ -47,7 +47,7 @@
   "notAssigned": "Não atribuído",
   "onlyName": "Apenas {name}",
   "showOnlyName": "Mostrar apenas {name}",
-  "onlyChosen": "Mostrar tudo ou alterar a seleção, apenas {name} visível",
+  "onlyChosen": "Mostrar todos ou alterar a seleção, apenas {name} visível",
   "onlyEveryone": "Apenas, todos visíveis",
   "onlyStatus": "Apenas {name} visível.",
   "everyoneShown": "Todos visíveis.",

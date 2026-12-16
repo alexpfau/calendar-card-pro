@@ -38,10 +38,10 @@
   "showOnly": "Prikaži samo",
   "notAssigned": "Nije dodeljeno",
   "onlyName": "Samo {name}",
-  "showOnlyName": "Prikaži samo {name}",
-  "onlyChosen": "Prikaži sve ili promeni izbor, prikazano samo {name}",
+  "showOnlyName": "Prikaži samo: {name}",
+  "onlyChosen": "Prikaži sve ili promeni izbor, prikazano samo: {name}",
   "onlyEveryone": "Samo, prikazani svi",
-  "onlyStatus": "Prikazano samo {name}.",
+  "onlyStatus": "Prikazano samo: {name}.",
   "everyoneShown": "Prikazani svi.",
   "private": "Privatno"
 }

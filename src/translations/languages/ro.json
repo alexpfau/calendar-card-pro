@@ -35,13 +35,13 @@
   "hideAll": "Ascunde toate",
   "groupSources": "Calendare: {names}",
   "only": "Doar",
-  "showOnly": "Afișează doar",
+  "showOnly": "Arată doar",
   "notAssigned": "Neatribuit",
   "onlyName": "Doar {name}",
-  "showOnlyName": "Afișează doar {name}",
-  "onlyChosen": "Afișează tot sau schimbă selecția, se afișează doar {name}",
-  "onlyEveryone": "Doar, se afișează toți",
+  "showOnlyName": "Arată doar {name}",
+  "onlyChosen": "Arată toate sau schimbă selecția, se afișează doar {name}",
+  "onlyEveryone": "Doar, se afișează toate",
   "onlyStatus": "Se afișează doar {name}.",
-  "everyoneShown": "Se afișează toți.",
+  "everyoneShown": "Se afișează toate.",
   "private": "Privat"
 }

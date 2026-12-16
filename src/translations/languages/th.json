@@ -49,7 +49,7 @@
   "groupSources": "จาก {names}",
   "only": "เฉพาะ",
   "showOnly": "แสดงเฉพาะ",
-  "notAssigned": "ยังไม่มอบหมาย",
+  "notAssigned": "ยังไม่ได้มอบหมาย",
   "onlyName": "เฉพาะ {name}",
   "showOnlyName": "แสดงเฉพาะ {name}",
   "onlyChosen": "แสดงทั้งหมดหรือเปลี่ยนการเลือก แสดงเฉพาะ {name}",

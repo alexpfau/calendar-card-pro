@@ -38,7 +38,7 @@
   "showOnly": "Yalnızca göster",
   "notAssigned": "Atanmamış",
   "onlyName": "Yalnızca {name}",
-  "showOnlyName": "Yalnızca {name} göster",
+  "showOnlyName": "Yalnızca göster: {name}",
   "onlyChosen": "Tümünü göster veya seçimi değiştir, yalnızca {name} gösteriliyor",
   "onlyEveryone": "Yalnızca, herkes gösteriliyor",
   "onlyStatus": "Yalnızca {name} gösteriliyor.",

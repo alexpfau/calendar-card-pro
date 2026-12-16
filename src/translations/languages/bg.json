@@ -51,10 +51,10 @@
   "showOnly": "Покажи само",
   "notAssigned": "Не е възложено",
   "onlyName": "Само {name}",
-  "showOnlyName": "Покажи само {name}",
-  "onlyChosen": "Покажи всички или промени избора, показано само {name}",
+  "showOnlyName": "Показване само на {name}",
+  "onlyChosen": "Показване на всички или промяна на избора, показва се само {name}",
   "onlyEveryone": "Само, показани са всички",
-  "onlyStatus": "Показано е само {name}.",
+  "onlyStatus": "Показва се само {name}.",
   "everyoneShown": "Показани са всички.",
   "private": "Частно"
 }

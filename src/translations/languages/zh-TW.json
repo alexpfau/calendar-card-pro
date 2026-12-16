@@ -50,11 +50,11 @@
   "only": "只看",
   "showOnly": "僅顯示",
   "notAssigned": "未指派",
-  "onlyName": "僅{name}",
-  "showOnlyName": "僅顯示{name}",
-  "onlyChosen": "全部顯示或變更選擇，僅顯示{name}",
-  "onlyEveryone": "只看，顯示全部",
-  "onlyStatus": "僅顯示{name}。",
-  "everyoneShown": "顯示全部。",
+  "onlyName": "只看 {name}",
+  "showOnlyName": "僅顯示 {name}",
+  "onlyChosen": "全部顯示或變更選擇，目前僅顯示 {name}",
+  "onlyEveryone": "只看，目前顯示全部",
+  "onlyStatus": "目前僅顯示 {name}。",
+  "everyoneShown": "目前顯示全部。",
   "private": "私人"
 }
