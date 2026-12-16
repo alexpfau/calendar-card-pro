@@ -26,7 +26,7 @@ import { itemSession } from './popover';
 import { rowTemplate, whenEnded } from './row';
 import { findRow } from './row-drag';
 import type { Session } from './session';
-import { todayBlocks } from './sidebar-model';
+import { profileTotals, todayBlocks } from './sidebar-model';
 import { countText, dueDay, dueText, laidOut, relativeDay, timeText, weekdayDay } from './text';
 import type { TodoPopoverSession } from '../interaction/popover-model';
 
@@ -309,12 +309,12 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
       const language = host.language();
       const now = session.shown();
       const at = live();
-      const members = profile ? now.lists.filter((each) => profile.lists.includes(each.id)) : [];
-      const overdue = at
-        ? at.overdueCount
-        : members.reduce((sum, each) => sum + (each.available ? each.overdueCount : 0), 0);
-      const count = profile
-        ? members.reduce((sum, each) => sum + (each.available ? each.openCount : 0), 0)
+      const totals = profile
+        ? profileTotals(now.lists.filter((each) => profile.lists.includes(each.id)))
+        : undefined;
+      const overdue = at ? at.overdueCount : (totals?.overdue ?? 0);
+      const count = totals
+        ? totals.count
         : at
           ? at.available
             ? at.openCount
@@ -326,7 +326,7 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
         countText(s.todoCount, language, count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
       ].filter(Boolean);
-      return html`${countsOf(overdue, count)}<span class="todo-visually-hidden"
+      return html`${countsOf(overdue, count, totals?.partial)}<span class="todo-visually-hidden"
           >${session.inDirection(said.join(', '))}</span
         >`;
     },

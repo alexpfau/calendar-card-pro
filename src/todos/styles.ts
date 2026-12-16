@@ -895,6 +895,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-block-start: 0;
     }
 
+    /* A folded group's row names the list shown, which it holds: "Anna · Work". */
+    .todo-rail-holding {
+      flex: 0 1 auto;
+      overflow: hidden;
+      min-inline-size: 0;
+      margin-inline-start: 0.35em;
+      color: var(--secondary-text-color);
+      font-weight: 400;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* A list's pane under a grouped profile names the profile first: "Anna · Work". */
     .todo-pane-sep {
       margin-inline: 0.35em;

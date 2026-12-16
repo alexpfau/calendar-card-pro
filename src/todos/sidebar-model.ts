@@ -154,6 +154,33 @@ export function floorOf(block: SidebarBlock, minimum: number): number {
   return [...held.values()].reduce((sum, count) => sum + Math.min(minimum, count), 0);
 }
 
+/** A profile's lists counted together. */
+export interface ProfileTotals {
+  /** Open to-dos, across the lists read. */
+  readonly count: number;
+  /** Overdue to-dos, across the lists read. */
+  readonly overdue: number;
+  /** Whether a list still loading or one that failed is left out: "12+". */
+  readonly partial: boolean;
+}
+
+/**
+ * A profile's lists counted together (backlog item 821), as its sidebar header, its rail row, its
+ * overview's title and its peek all count them: the lists read, a list still loading, waiting for
+ * a newer Home Assistant or one that failed left out and the count said to be open, "12+".
+ *
+ * @param lists - Its lists
+ * @returns The totals
+ */
+export function profileTotals(lists: readonly ListModel[]): ProfileTotals {
+  const read = lists.filter((list) => !UNREAD.has(list.status));
+  return {
+    count: read.reduce((sum, list) => sum + (list.available ? list.openCount : 0), 0),
+    overdue: read.reduce((sum, list) => sum + (list.available ? list.overdueCount : 0), 0),
+    partial: read.length < lists.length,
+  };
+}
+
 /**
  * A profile's block (backlog item 821): its lists' open rows in one queue, counted together; a
  * list that failed says so on a line of its own, and a list loading or failed leaves the count
@@ -176,15 +203,26 @@ function profileBlock(
     ready.filter((list) => list.status !== 'notFound'),
     rowsOf,
   );
-  const count = ready.reduce((sum, list) => sum + list.openCount, 0);
-  const failures = lists.filter((list) => list.status === 'failed');
-  const partial = ready.length < lists.length;
+  const { count, partial } = profileTotals(lists);
+  // A list that cannot be read says why on a line of its own, as a failed one does; where every
+  // list says the same, the block says it once, as a list's block does.
+  const said = lists.filter((list) => SAYS_WHY.has(list.status));
+  const alike =
+    rows.length === 0 &&
+    said.length === lists.length &&
+    new Set(said.map((list) => list.status)).size === 1;
+  if (alike)
+    return { key, profile, lists, rows, count, partial, status: said[0].status as BlockStatus };
+  const failures = lists.filter((list) => list.status === 'failed' || SAYS_WHY.has(list.status));
   const base = { key, profile, lists, rows, count, partial, failures };
   if (rows.length) return base;
   if (lists.some((list) => list.status === 'loading')) return { ...base, status: 'loading' };
   if (failures.length === lists.length) return base;
   return { ...base, status: lists.some((list) => list.available) ? 'allDone' : 'unavailable' };
 }
+
+/** The states in which a list says why it draws no rows, beside failing. */
+const SAYS_WHY: ReadonlySet<string> = new Set(['needsVersion', 'notSetUp']);
 
 /** The states in which a list holds no rows to draw yet. */
 const UNREAD: ReadonlySet<string> = new Set(['loading', 'needsVersion', 'notSetUp', 'failed']);

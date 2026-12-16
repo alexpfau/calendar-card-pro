@@ -150,7 +150,9 @@ export function avatarOf(
     color: profile.color,
     name: profile.name,
   };
-  return renderAvatar(session.kit.lit.html, data, { className: cls });
+  return renderAvatar({ html: session.kit.lit.html, picture: session.kit.picture }, data, {
+    className: cls,
+  });
 }
 
 /**
@@ -172,13 +174,17 @@ export function sourceOf(
   named = true,
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
-  const lead = profile ? avatarOf(session, profile, 'todo-source-avatar') : session.label(list);
+  const avatar = profile ? avatarOf(session, profile, 'todo-source-avatar') : nothing;
+  // The list's own label stands in for its name where narrow, after the profile's avatar where
+  // one leads; a list with no label keeps its name.
+  const label = named ? nothing : session.label(list);
   const name =
-    named || lead === nothing
+    label === nothing
       ? html`<bdi class="todo-source-name" dir="auto">${list.name}</bdi>`
       : html`<span class="todo-visually-hidden">${list.name}</span>`;
+  const own = named && !profile ? session.label(list) : nothing;
   return html`<span class="todo-source" style=${`--calendar-card-todo-ring:${list.color}`}
-    >${lead}${name}</span
+    >${avatar}${own}${label}${name}</span
   >`;
 }
 

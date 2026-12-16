@@ -15,7 +15,13 @@ import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { ListModel, RowModel } from '../src/todos/model';
 import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
-import { floorOf, listBlocks, mergedRows, pickRows } from '../src/todos/sidebar-model';
+import {
+  floorOf,
+  listBlocks,
+  mergedRows,
+  pickRows,
+  profileTotals,
+} from '../src/todos/sidebar-model';
 import * as Loader from '../src/utils/todos-loader';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
@@ -166,6 +172,29 @@ describe("a profile's queue", () => {
     expect(block.count).toBe(3);
     expect(block.failures?.map((each) => each.id)).toEqual(['todo.failed']);
     expect(block.status).toBeUndefined();
+  });
+
+  it('says why a list draws nothing, on a line of its own or once where every list says it', () => {
+    const old = list('todo.old', [], { status: 'needsVersion', available: true });
+    const unset = list('todo.unset', [], { status: 'notSetUp', available: true });
+    const anna = profile('anna', ['todo.work', 'todo.old']);
+    const [mixed] = listBlocks([work, old], () => anna);
+    expect(mixed.failures?.map((each) => each.id)).toEqual(['todo.old']);
+    const [alike] = listBlocks([old, { ...old, id: 'todo.old2' } as ListModel], () => anna);
+    expect(alike.status).toBe('needsVersion');
+    expect(alike.failures).toBeUndefined();
+    const [differ] = listBlocks([old, unset], () => anna);
+    expect(differ.status).toBeUndefined();
+    expect(differ.failures?.map((each) => each.id)).toEqual(['todo.old', 'todo.unset']);
+  });
+
+  it('counts a failed list holding an old snapshot nowhere, on every surface alike', () => {
+    const failed = list('todo.failed', [row('todo.failed', 'f', '2026-11-10', true)], {
+      status: 'failed',
+      available: true,
+    });
+    expect(profileTotals([work, failed])).toEqual({ count: 3, overdue: 0, partial: true });
+    expect(profileTotals([work, errands])).toEqual({ count: 7, overdue: 2, partial: false });
   });
 });
 
@@ -321,12 +350,13 @@ describe('the sidebar with several lists under one profile', () => {
     // The source follows the title on its line, before the due.
     const line = rows[0].querySelector('.todo-title-line')!;
     expect([...line.children].map((each) => each.className)).toEqual(['todo-title', 'todo-source']);
-    // Each list's undated rows are a run of their own, so they reorder as a list's do.
+    // Each list's undated rows are a run of their own, so they reorder as a list's do; the dated
+    // rows are the block's own group, so they drag onto another list.
     expect(
       [...anna.querySelectorAll<HTMLElement>('.todo-rows[data-group]')].map(
         (each) => each.dataset.group,
       ),
-    ).toEqual([`list:${WORK}`, `list:${ERRANDS}`]);
+    ).toEqual(['profile:anna', `list:${WORK}`, `list:${ERRANDS}`]);
     // A flat block names its list in its header, and its rows name nothing.
     expect($(card, `[data-block-key="list:${BEN}"] .todo-source`)).toBeNull();
   });
@@ -379,6 +409,21 @@ describe('the sidebar with several lists under one profile', () => {
       `list:${ERRANDS}`,
     ]);
     expect($(card, '.todo-source')).toBeNull();
+  });
+
+  it("keeps a list's label after the avatar where a Today row is narrow", async () => {
+    const card = await mount({ ...FAMILY, todos: { sidebar: 'open', sidebar_mode: 'today' } });
+    await measure(card, 150);
+    const sources = $$(card, '.todo-sb-scroll .todo-source');
+    const work = sources.find(
+      (each) => text(each.querySelector('.todo-visually-hidden')) === 'Work',
+    );
+    expect(work?.querySelector('.ccp-avatar')).not.toBeNull();
+    expect(text(work?.querySelector('.todo-label') ?? null)).toBe('💼');
+    // Errands has no label, so it keeps its name.
+    expect(
+      sources.some((each) => text(each.querySelector('.todo-source-name')) === 'Errands'),
+    ).toBe(true);
   });
 
   it("names each row's profile and list in Today mode, where profiles meet", async () => {

@@ -75,6 +75,7 @@ import {
   whichList,
 } from './profile-groups';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
+import { profileTotals } from './sidebar-model';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
 import {
@@ -551,9 +552,7 @@ export function createView(
 
   const paneCount = (model: Model, at: Destination): number | undefined => {
     const overview = overviewOf(model, at);
-    if (overview) {
-      return overview.lists.reduce((sum, list) => sum + (list.available ? list.openCount : 0), 0);
-    }
+    if (overview) return profileTotals(overview.lists).count;
     const counts = railCounts(model);
     if (at === 'today') return counts.today;
     if (at === 'scheduled') return counts.scheduled;
@@ -723,8 +722,8 @@ export function createView(
     // A profile's overview asks which of its lists (backlog item 821).
     const overview = overviewOf(model, destination);
     const among = overview?.lists.filter((each) => each.can.add).map((each) => each.id) ?? [];
-    if (overview && among.length > 1) {
-      if (!host.inert()) openAdd(whichList(among), anchor);
+    if (overview && among.length !== 1) {
+      if (among.length && !host.inert()) openAdd(whichList(among), anchor);
       return;
     }
     const list =
@@ -2336,14 +2335,13 @@ export function createView(
     const groupRow = (profile: GroupProfile, lists: readonly ListModel[]) => {
       const at: Destination = `profile:${profile.id}`;
       const selected = destination === at;
-      const ready = lists.filter((list) => list.available && list.status !== 'failed');
-      const partial = ready.length < lists.length;
-      const count = ready.reduce((sum, list) => sum + list.openCount, 0);
-      const overdue = ready.reduce((sum, list) => sum + list.overdueCount, 0);
+      const { count, overdue, partial } = profileTotals(lists);
       const open = !folds.has(profile.id);
+      // Folded over the list shown, it says which, as holding it, never as the current place.
+      const holding = open ? undefined : lists.find((list) => `list:${list.id}` === destination);
       const id = `todo-rail-lists-${encodeId(profile.id)}`;
       const label = [
-        profile.name,
+        holding ? `${profile.name} · ${holding.name}` : profile.name,
         partial ? `${count}+` : String(count),
         overdue ? countText(s.overdueCount, language, overdue) : '',
       ]
@@ -2362,6 +2360,7 @@ export function createView(
           >
             ${avatarOf(session, profile, 'todo-head-avatar')}
             <span class="todo-list-name" dir="auto">${profile.name}</span>
+            ${holding ? html`<span class="todo-rail-holding" dir="auto">· ${holding.name}</span>` : nothing}
             <span class="todo-counts" aria-hidden="true"
               >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
                 class="todo-count"
@@ -2765,7 +2764,7 @@ export function createView(
                       >${name}</span
                     >`
                 : html`<span class="todo-pane-name" dir="auto">${name}</span>`
-      }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
+      }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${count !== undefined ? html`<span class="todo-count">${overview && profileTotals(overview.lists).partial ? `${count}+` : count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
         @pointerdown=${(ev: Event) => {
