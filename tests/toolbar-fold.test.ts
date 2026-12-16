@@ -381,10 +381,10 @@ describe('collapsing the switcher', () => {
 });
 
 describe("the legend's chips: fit, scroll or fold", () => {
-  // Anna, Ben and Leo as Chromium draws them, 5px apart: three complete chips and a fade on
-  // either side need 229.34375px of strip.
+  // Anna, Ben and Leo as Chromium draws them, 5px apart: three complete chips need 197.34375px
+  // of strip. The fades mask its ends and take none of it.
   const THREE = [68.140625, 60.140625, 59.0625];
-  const MINIMUM = 68.140625 + 60.140625 + 59.0625 + 2 * 5 + 2 * 16;
+  const MINIMUM = 68.140625 + 60.140625 + 59.0625 + 2 * 5;
   const measure = (fitRoomPx: number, neededPx = 900, firstChipsPx = THREE) => ({
     neededPx,
     fitRoomPx,
@@ -407,6 +407,18 @@ describe("the legend's chips: fit, scroll or fold", () => {
     const exact = fitRoomFromStrip(MINIMUM);
     expect(chipStripPlan(measure(exact))).toEqual({ mode: 'scroll', shortPx: 0 });
     expect(chipStripPlan(measure(exact - 0.25))).toEqual({ mode: 'fold', shortPx: 0.25 });
+  });
+
+  it('scrolls the chips of a card with people at tablet width, its fades charged nothing', () => {
+    // Two cards' first three chips with their faces, as Chromium drew them beside a docked sidebar
+    // on a 960px card, Only's control taking its room first: 247px for chips that fit, 227px of
+    // strip, and three chips with their gaps in 205px and 214px. Charging both 16px fades too
+    // asked for 237px and 246px, and neither card drew a chip.
+    const row = { fitRoomPx: 247.015625, chipGapPx: 5 };
+    const cafe = { ...row, neededPx: 417.421875, firstChipsPx: [72.015625, 62.140625, 61.0625] };
+    const many = { ...row, neededPx: 884.203125, firstChipsPx: [72.015625, 70.140625, 62.140625] };
+    expect(chipStripPlan(cafe)).toEqual({ mode: 'scroll', shortPx: 0 });
+    expect(chipStripPlan(many)).toEqual({ mode: 'scroll', shortPx: 0 });
   });
 
   it('measures the first three chips, so long names fold where short ones scroll', () => {
