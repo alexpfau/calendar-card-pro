@@ -329,9 +329,13 @@ type Card = HTMLElement & {
 interface CardInternals {
   effectiveConfig: Types.Config;
   _shownLanes: ReadonlyArray<{ key: string }>;
-  _laneHeads(
-    lanes: unknown,
-  ): Array<{ key: string; name: string; accent: string; labels: Array<{ value: string }> }>;
+  _laneHeads(lanes: unknown): Array<{
+    key: string;
+    name: string;
+    accent: string;
+    labels: Array<{ value: string }>;
+    avatar?: { profile: string; data: { shape: unknown } };
+  }>;
   _shownEvents: Types.CalendarEventData[];
   _todos?: {
     chrome?(host: unknown): { lists: Array<{ id: string; color: string; label?: unknown }> };
@@ -513,9 +517,7 @@ describe('the chips of a card with identities', () => {
       identities: [{ id: 'leo', kind: 'person', name: 'leo' }],
       entities: [{ entity: BEN, belongs_to: 'leo' }],
     });
-    expect(chip(card, 'identity:leo')!.querySelector('.ccp-avatar-letters')?.textContent).toBe(
-      'L',
-    );
+    expect(chip(card, 'identity:leo')!.querySelector('.ccp-avatar-letters')?.textContent).toBe('L');
     expect(chip(card, 'identity:leo')!.getAttribute('style')).toContain(
       Identities.paletteColor('leo'),
     );

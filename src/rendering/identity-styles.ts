@@ -61,6 +61,13 @@ export const identityStyles: CSSResult = css`
     margin-inline-end: 3px;
   }
 
+  /* A Month line too narrow for six characters of its title gives way: its tags first, then its
+     avatar (utils/month-line-fit.ts). */
+  .month-line[data-given] .label-tag,
+  .month-line[data-given='all'] .row-avatar {
+    display: none;
+  }
+
   /* A wrapped title hangs after an avatar, as it does after an icon label: weighed as one class,
      so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
      own indent and a scrolling title's below still win. */

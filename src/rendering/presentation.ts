@@ -11,8 +11,8 @@ import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import type { AvatarData } from '../todos/avatar';
 import * as EventActions from '../interaction/event-actions';
+import type { AvatarData } from '../todos/avatar';
 import { getNowString } from '../translations/dayjs';
 import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
@@ -447,8 +447,9 @@ export function withoutLaneLabel(
   // another profile in a lane it shares keeps its own (backlog item 821).
   if (avatarProfile !== undefined && presentation.contentParts.avatar !== undefined) {
     if (avatarProfile !== ownerId) return presentation;
-    const { avatar: _drawn, ...rest } = presentation.contentParts;
-    return { ...presentation, contentParts: rest };
+    const contentParts = { ...presentation.contentParts };
+    delete contentParts.avatar;
+    return { ...presentation, contentParts };
   }
   const own = presentation.contentParts.entityLabel;
   if (

@@ -117,6 +117,7 @@ import * as Lanes from './utils/lanes';
 import * as LiveCalendars from './utils/live-calendars';
 import * as Logger from './utils/logger';
 import * as MonthDay from './utils/month-day';
+import * as MonthLineFit from './utils/month-line-fit';
 import * as MonthListFit from './utils/month-list-fit';
 import * as Paging from './utils/paging';
 import * as PrivateEvents from './utils/private-events';
@@ -6026,6 +6027,8 @@ class CalendarCardPro extends LitElement {
         this._scheduleWidthMeasurement(width);
       }
 
+      // A Month line's tags and avatar give way to its title as the card narrows.
+      this._fitMonthLineLabels();
       // A resize can change the time body's height, or a day column's width, without any
       // width threshold moving, so the grid's scale is re-read on every resize rather than
       // only after a re-render.
@@ -8968,6 +8971,7 @@ class CalendarCardPro extends LitElement {
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
+    this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
       if (changedProps.has('hass') || changedProps.has('config')) {
@@ -15846,6 +15850,15 @@ class CalendarCardPro extends LitElement {
       color,
       face: this._identityFace(identity, identity.color === undefined ? undefined : color),
     };
+  }
+
+  /**
+   * Gives way on a Month line's tags, then its avatar, where its title would keep fewer than six
+   * characters (`utils/month-line-fit.ts`); only on a card with a profile or a tag.
+   */
+  private _fitMonthLineLabels(): void {
+    if (this.effectiveView !== 'month' || !needsIdentityStyles(this.config)) return;
+    MonthLineFit.fitMonthLineLabels(this.renderRoot);
   }
 
   /**
