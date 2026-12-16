@@ -416,7 +416,7 @@
   "upgrade.make_private": "Hacerlo privado",
   "upgrade.made_private": "{name} ahora es privado.",
   "config_migration.future_title": "Esta tarjeta usa una configuración más reciente",
-  "config_migration.future_message": "Este editor admite la versión 5 de la configuración, pero la tarjeta usa la versión {version}. Actualiza Calendar Card Pro antes de editarla.",
+  "config_migration.future_message": "Este editor admite la versión {current} de la configuración, pero la tarjeta usa la versión {version}. Actualiza Calendar Card Pro antes de editarla.",
   "config_migration.invalid_title": "La versión de la configuración no es válida",
   "config_migration.invalid_message": "La tarjeta tiene una versión de configuración no válida ({value}). Corrígela en YAML antes de usar el editor visual.",
   "width_table.title": "Esta tarjeta se muestra",

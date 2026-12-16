@@ -1953,6 +1953,7 @@ class CalendarCardPro extends LitElement {
    * in, which the overlay builds its card's from (`_openOverlay`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
+  private _futureConfig?: Pick<Types.Config, 'language'>;
 
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
   private _todos?: TodoRuntime | null;
@@ -5648,7 +5649,7 @@ class CalendarCardPro extends LitElement {
         PointerFeedback.noteSources(runtime.styles);
         // The configuration may have lost its lists while the file loaded. A card removed
         // meanwhile draws nothing now; connecting again attaches and draws (`connectedCallback`).
-        if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+        if (this._futureConfig || this._todoSetup.kind === 'none' || !this.isConnected) return;
         if (this.shadowRoot) runtime.attachStyles(this.shadowRoot);
         runtime.sync?.(this._todoHost);
         this.requestUpdate();
@@ -5734,7 +5735,7 @@ class CalendarCardPro extends LitElement {
    * and a language already here, ask for nothing, and end a wait for a language asked for before.
    */
   private _askLanguage(): void {
-    if (!this.hass && !this.config.language) return;
+    if (!this.hass && !this._languageOption) return;
     const language = this._wantedLanguage();
     if (language === this._languageAsked) return;
     this._languageAsked = language;
@@ -5785,7 +5786,7 @@ class CalendarCardPro extends LitElement {
    * that first draws the card (spec §6.2). A width that moves later is handled as it always was.
    */
   private _beforeFirstPaint(): void {
-    if (this._todoSetup.kind === 'none' || !this.isConnected) return;
+    if (this._futureConfig || this._todoSetup.kind === 'none' || !this.isConnected) return;
     if (this.hass) this._todos?.sync?.(this._todoHost);
     if (this._cardWidthPx !== null) return;
     const width = Number.parseFloat(getComputedStyle(this).width);
@@ -5800,6 +5801,16 @@ class CalendarCardPro extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    if (this._futureConfig) {
+      if (!this.hasUpdated) this._languageAsked = '';
+      this._askLanguage();
+      this.requestUpdate();
+      return;
+    }
+    this._startCard();
+  }
+
+  private _startCard(): void {
     Logger.debug('Component connected');
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
@@ -5881,6 +5892,10 @@ class CalendarCardPro extends LitElement {
     // Put back before it drew, as a dashboard moving its cards does, it waits again for pending
     // files in `connectedCallback`, for what is left of the one timeout: the deadline stays.
     this._releaseFirstPaint?.();
+    if (!this._futureConfig) this._stopCard();
+  }
+
+  private _stopCard(): void {
     // WebKit fires no blur on a card taken off the page while it holds focus, so the tab stop its
     // focus gave it is given up here (`focusCardItself`).
     Render.releaseCardItself(this.renderRoot.querySelector<HTMLElement>('ha-card'));
@@ -6676,7 +6691,9 @@ class CalendarCardPro extends LitElement {
   protected override shouldUpdate(changedProps: PropertyValues): boolean {
     const bare = this._bareUpdatePending;
     this._bareUpdatePending = false;
-    if (changedProps.has('hass') && this.hass) LiveCalendars.observeStates(this.hass);
+    if (!this._futureConfig && changedProps.has('hass') && this.hass) {
+      LiveCalendars.observeStates(this.hass);
+    }
     // A card whose first draw was held never draws it off the page, as the update its removal
     // released would: put back while what it waits for still loads, it would show that frame,
     // without its to-dos or in English, and Lit's `hasUpdated` would end the hold it waits under
@@ -6685,7 +6702,9 @@ class CalendarCardPro extends LitElement {
       this._undrawnChanges = new Map([...changedProps, ...(this._undrawnChanges ?? [])]);
       return false;
     }
-    if (bare || changedProps.size !== 1 || !changedProps.has('hass')) return true;
+    if (this._futureConfig || bare || changedProps.size !== 1 || !changedProps.has('hass')) {
+      return true;
+    }
 
     const watched = HassRelevance.watchedEntityIds(this.config, this.hass);
     // An overlay's lists are its opener's, as the opener read them: a linked list's label can name
@@ -8756,6 +8775,10 @@ class CalendarCardPro extends LitElement {
 
   /** Resolve language before rendering so the current update uses the new strings. */
   protected willUpdate(changedProps: PropertyValues): void {
+    if (this._futureConfig) {
+      this._adoptLanguage();
+      return;
+    }
     if (this._previewSwitching && !this._previewCanSwitch) {
       // Home Assistant can change the flags without replacing the element.
       Menu.closeMenus(this.renderRoot, 'layout');
@@ -8838,6 +8861,10 @@ class CalendarCardPro extends LitElement {
     }
   }
 
+  private get _languageOption(): string | undefined {
+    return this._futureConfig ? this._futureConfig.language : this.config.language;
+  }
+
   /**
    * The language the configuration and Home Assistant name, resolved once per `hass` and
    * `language:`, so asking for it early reads Home Assistant no more often than drawing did.
@@ -8846,11 +8873,12 @@ class CalendarCardPro extends LitElement {
    */
   private _wantedLanguage(): string {
     const wanted = this._wanted;
-    if (wanted && wanted.hass === this.hass && wanted.option === this.config.language) {
+    const option = this._languageOption;
+    if (wanted && wanted.hass === this.hass && wanted.option === option) {
       return wanted.language;
     }
-    const language = Localize.getEffectiveLanguage(this.config.language, this.hass?.locale);
-    this._wanted = { hass: this.hass, option: this.config.language, language };
+    const language = Localize.getEffectiveLanguage(option, this.hass?.locale);
+    this._wanted = { hass: this.hass, option, language };
     return language;
   }
 
@@ -8931,6 +8959,7 @@ class CalendarCardPro extends LitElement {
   }
 
   updated(changedProps: PropertyValues) {
+    if (this._futureConfig) return;
     this._drawPointerFeedback();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
@@ -9958,7 +9987,7 @@ class CalendarCardPro extends LitElement {
     this._weatherSetupPending = true;
     queueMicrotask(() => {
       this._weatherSetupPending = false;
-      if (!this.isConnected) return;
+      if (!this.isConnected || this._futureConfig) return;
       this._setupWeatherSubscriptions();
     });
   }
@@ -12491,6 +12520,16 @@ class CalendarCardPro extends LitElement {
    * Handle configuration updates from Home Assistant
    */
   setConfig(config: Partial<Types.Config>): void {
+    const wasBlocked = this._futureConfig !== undefined;
+    if (Config.configVersionState(config).kind === 'future') {
+      if (!wasBlocked && this.isConnected) this._stopCard();
+      this._futureConfig = { language: config.language };
+      this._endFirstPaintWait('todos');
+      this._askLanguage();
+      this.requestUpdate();
+      return;
+    }
+    this._futureConfig = undefined;
     this._bodyArrival = undefined;
     this._swipeMotion?.cancel();
     this._swipeMotion = null;
@@ -12665,7 +12704,10 @@ class CalendarCardPro extends LitElement {
       ViewConfig.loadConfig(previousConfig, firstDayOfWeek(previousConfig), true, now),
       ViewConfig.loadConfig(this.config, firstDayOfWeek(this.config), true, now),
     );
-    if (configChanged) {
+    if (wasBlocked) {
+      this._languagePending = true;
+      if (this.isConnected) this._startCard();
+    } else if (configChanged) {
       Logger.debug('Configuration changed, refreshing data');
       // A card configured after it was attached has not had its appear load yet, so it
       // still gets to draw from the cache first.
@@ -12967,6 +13009,7 @@ class CalendarCardPro extends LitElement {
    * @param afterWrite For `reload`, the generation of the write it refreshes for
    */
   async updateEvents(mode: LoadMode | boolean = 'cache', afterWrite?: number): Promise<void> {
+    if (this._futureConfig) return;
     const load: LoadMode = mode === true ? 'network' : mode === false ? 'cache' : mode;
     Logger.debug(`Updating events (${load})`);
 
@@ -13609,6 +13652,13 @@ class CalendarCardPro extends LitElement {
    * Render method with consistent, stable DOM structure for card-mod
    */
   render() {
+    if (this._futureConfig) {
+      return html`
+        <ha-card
+          >${Render.renderCardContent('futureConfig', this.effectiveLanguage, this.hass)}</ha-card
+        >
+      `;
+    }
     const customStyles = this.getCustomStyles();
 
     const handlers = {

@@ -397,7 +397,7 @@
   "upgrade.details_both": "{name} paslēpj notikumu atrašanās vietas un aprakstus, bet notikuma informācijā tie tagad tiek rādīti.",
   "upgrade.make_private": "Padarīt privātu",
   "upgrade.made_private": "{name} tagad ir privāts.",
-  "config_migration.future_message": "Šis redaktors atbalsta konfigurācijas 5. versiju, bet karte izmanto versiju {version}. Pirms kartes rediģēšanas atjauniniet Calendar Card Pro.",
+  "config_migration.future_message": "Šis redaktors atbalsta konfigurācijas {current}. versiju, bet karte izmanto versiju {version}. Pirms kartes rediģēšanas atjauniniet Calendar Card Pro.",
   "config_migration.invalid_title": "Konfigurācijas versija nav derīga",
   "config_migration.invalid_message": "Kartes konfigurācijas versija ({value}) nav derīga. Pirms vizuālā redaktora izmantošanas izlabojiet to YAML konfigurācijā.",
   "width_table.title": "Šī karte tiek attēlota",
