@@ -6311,46 +6311,59 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* In a shared list's mark's place on a calendar day: outlined in the to-do's ring color, which
        tells an assigned shared to-do from a person's own, whose square mark it would otherwise
-       resemble; a stack takes a thinner outline, its overlap already saying it. */
+       resemble; a stack takes a thinner outline, its overlap already saying it. The outline is a
+       border inside the face, and the face is its ring's size, so it is no larger than the ring
+       beside it and nothing of it reaches past its box: drawn outside, as a shadow, it made the
+       face 3px larger than the ring and was cut off where a Grid pill's label clips. */
     .todo-faces-mark,
     .todo-faces-month {
+      --todo-face: 1.15em;
       margin-inline-end: 4px;
     }
 
     .todo-faces-mark > .todo-face,
     .todo-faces-month > .todo-face {
-      box-shadow: 0 0 0 1.5px var(--calendar-card-todo-ring, var(--secondary-text-color));
+      border: 1.5px solid var(--calendar-card-todo-ring, var(--secondary-text-color));
+      box-shadow: none;
     }
 
     .todo-faces-mark.todo-faces-stack > .todo-face,
     .todo-faces-month.todo-faces-stack > .todo-face {
-      box-shadow: 0 0 0 1px var(--calendar-card-todo-ring, var(--secondary-text-color));
+      border-width: 1px;
     }
 
     .todo-faces-mark > .todo-face + .todo-face {
       margin-inline-start: calc(var(--todo-face) * -0.15);
     }
 
+    /* A wide month's ring is 1.1em of the events' font (.todo-line > .todo-line-ring), the font
+       its label is set in (.month-line-label). */
     .todo-faces-month {
-      --todo-face: 1em;
+      --todo-face: 1.1em;
       margin-inline-start: 2px;
     }
 
+    /* A pill's ring is 0.85em of its font (.todo-line-ring). */
     .todo-grid-label > .todo-faces-mark {
-      --todo-face: 1.05em;
+      --todo-face: 0.85em;
     }
 
     @supports (block-size: 1lh) {
+      /* The title's line, its own line height inherited so 1lh is the title's, not a face's 1. */
       .todo-title > .todo-faces-mark {
         display: inline-flex;
         block-size: 1lh;
         vertical-align: top;
+        line-height: inherit;
       }
     }
 
     /* The details' Assigned to and Priority (popover.ts, pickers): labeled tiles, 44px or more
        where a finger presses them, a person's face over her name, a check on each one picked,
-       the priority's marks over its word; the one picked outlined in the accent's ink. */
+       the priority's marks over its word; the one picked outlined in the accent's ink. Its tiles
+       share their class names with the To-dos view's rail, so each rule here is scoped to the
+       details: unscoped, they came after the rail's and took its tiles' fill, grid and wrapping.
+       The scope sits in :where(), so a picker tile keeps the specificity it had. */
     .todo-pick {
       display: flex;
       flex-direction: column;
@@ -6365,13 +6378,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--secondary-text-color);
     }
 
-    .todo-tiles {
+    :where(.todo-pick) .todo-tiles {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
       gap: 4px;
     }
 
-    .todo-tile {
+    :where(.todo-pick) .todo-tile {
       position: relative;
       display: flex;
       flex-direction: column;
@@ -6391,25 +6404,25 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       cursor: pointer;
     }
 
-    .todo-tile:disabled {
+    :where(.todo-pick) .todo-tile:disabled {
       cursor: default;
       opacity: 0.6;
     }
 
-    .todo-tile[aria-pressed='true'],
-    .todo-tile[aria-checked='true'] {
+    :where(.todo-pick) .todo-tile[aria-pressed='true'],
+    :where(.todo-pick) .todo-tile[aria-checked='true'] {
       border-color: var(--accent-ink, var(--primary-color));
       background: var(--ha-card-background, var(--card-background-color, Canvas));
     }
 
-    .todo-tile-name {
+    :where(.todo-pick) .todo-tile-name {
       max-inline-size: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .todo-tile-face {
+    :where(.todo-pick) .todo-tile-face {
       position: relative;
       display: inline-flex;
     }
@@ -6418,13 +6431,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-face: 28px;
     }
 
-    .todo-tile-icon {
+    :where(.todo-pick) .todo-tile-icon {
       inline-size: 28px;
       block-size: 28px;
       fill: var(--secondary-text-color);
     }
 
-    .todo-tile-check {
+    :where(.todo-pick) .todo-tile-check {
       display: none;
       position: absolute;
       inset-inline-end: -4px;
@@ -6437,11 +6450,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       background: var(--accent-ink, var(--primary-color));
     }
 
-    .todo-tile[aria-pressed='true'] .todo-tile-check {
+    :where(.todo-pick) .todo-tile[aria-pressed='true'] .todo-tile-check {
       display: block;
     }
 
-    .todo-tile > .todo-priority {
+    :where(.todo-pick) .todo-tile > .todo-priority {
       margin: 0;
       font-size: 1.1em;
       line-height: 28px;
@@ -6452,12 +6465,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     @media (forced-colors: active) {
-      .todo-tile[aria-pressed='true'],
-      .todo-tile[aria-checked='true'] {
+      :where(.todo-pick) .todo-tile[aria-pressed='true'],
+      :where(.todo-pick) .todo-tile[aria-checked='true'] {
         border-color: Highlight;
       }
 
-      .todo-tile-check {
+      :where(.todo-pick) .todo-tile-check {
         fill: HighlightText;
         background: Highlight;
       }
