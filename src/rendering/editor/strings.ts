@@ -892,6 +892,68 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'people.history.move': 'Put {name} under {owner}',
   'people.history.take_out': 'Take {name} out of {owner}',
   'people.history.unlink': 'Unlink {name}',
+  // --- Converting an existing card (backlog item 822) -------------------------------
+  //
+  // The line under Calendars while calendars show a person's picture, the review it opens, and the
+  // one-press shortcut on a calendar's or a shared space's page. Every key is looked up by a
+  // literal in code.
+  'conversion.line_one': '1 calendar looks like a person',
+  'conversion.line': '{count} calendars look like people',
+  'conversion.review': 'Review',
+  'conversion.not_now': 'Not Now',
+  'conversion.title': 'People on This Card',
+  'conversion.sub': 'Calendars with a person’s picture',
+  'conversion.intro':
+    'These calendars show a person’s picture. Each can become that person on this card, with one chip that shows their face. Nothing is removed or moved, and the calendar keeps its own settings.',
+  'conversion.heading.ready': 'Ready',
+  'conversion.heading.ready_hint': 'Only the chip changes: it gains the person’s face.',
+  'conversion.heading.changes': 'With Other Changes',
+  'conversion.heading.changes_hint': 'Each says what else would change. Choose the ones you want.',
+  'conversion.heading.shared': 'One Picture on Several Calendars',
+  'conversion.heading.not_offered': 'Not Offered',
+  'conversion.make': 'Make {name} a Person',
+  'conversion.now': 'Now',
+  'conversion.after': 'After',
+  'conversion.row.chip': 'Chip',
+  'conversion.row.lane': 'Lane',
+  'conversion.row.color': 'Color',
+  'conversion.color.template': 'From a template',
+  'conversion.color.home_assistant': 'Home Assistant’s color',
+  'conversion.color.theme': 'Theme color',
+  'conversion.lanes.own': 'Each its own',
+  'conversion.comes_with': '{list} comes with it. Every to-do on it will be {name}’s.',
+  'conversion.change.label_parts': 'Its label shows more than the picture. Only the picture stays.',
+  'conversion.change.entries_differ':
+    'Its entries draw in different colors, marks or lanes. All of them take {name}’s.',
+  'conversion.change.lane_name': 'Its lane is called {from} now, and will be called {to}.',
+  'conversion.change.lane_shared':
+    'It shares the lane {lane} with others. They keep it, and {name} gets a lane of their own.',
+  'conversion.change.list_look': '{list} shows {name}’s picture and lane in place of its own.',
+  'conversion.change.list_color': '{list} takes {name}’s color in place of its own.',
+  'conversion.change.viewer':
+    'For someone who can’t see {calendar}, {list} shows under {name}’s chip rather than its own.',
+  'conversion.change.full_size':
+    'Full Size lists {calendar} in its own calendars, where it stays a calendar of its own.',
+  'conversion.change.merge':
+    '{calendars} become one person: one chip, one color and one lane for all of them.',
+  'conversion.shared.legend': '{name}’s picture is on {calendars}.',
+  'conversion.shared.leave': 'Leave As It Is',
+  'conversion.shared.each': 'One Person Each',
+  'conversion.shared.one': 'One Person',
+  'conversion.not_offered.no_picture':
+    '{name}: Home Assistant has no picture for {person}, so its chip would show an initial.',
+  'conversion.starts_over':
+    'Applying changes this card’s settings, so each device starts over once with which calendars are shown, the open layout, the to-do view and the sidebar.',
+  'conversion.apply': 'Apply',
+  'conversion.applied_one': 'Made {name} a person.',
+  'conversion.applied': 'Made {count} people.',
+  'conversion.history_one': 'Make {name} a Person',
+  'conversion.history': 'Make {count} People',
+  'conversion.empty': 'No calendar on this card shows a person’s picture.',
+  'conversion.more': 'Review the calendars that show a person’s picture.',
+  'conversion.shortcut.calendar': 'This calendar shows {name}’s picture.',
+  'conversion.shortcut.shared':
+    'Every calendar here shows {name}’s picture. As a person, {name} has one color and one lane for all of them.',
   // The To-do Lists block, on a card with a list, and Add To-do List beside Add Calendar until then
   // (spec §18.1). Every key is looked up by a literal in code.
   'todo_lists.title': 'To-do Lists',

@@ -49,6 +49,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_putUnder',
     '_unlinking',
     '_attachNote',
+    // The review's choices while it is open, which Apply writes as one step.
+    '_conversion',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',
