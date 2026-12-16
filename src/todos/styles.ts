@@ -3209,7 +3209,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb-due,
-    .todo-sb-due-long {
+    .todo-sb-due-long,
+    .todo-sb-source {
       position: absolute;
       white-space: nowrap;
     }
