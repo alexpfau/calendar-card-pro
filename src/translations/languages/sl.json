@@ -34,5 +34,14 @@
   "showAll": "Prikaži vse",
   "hideAll": "Skrij vse",
   "groupSources": "Koledarji: {names}",
+  "only": "Samo",
+  "showOnly": "Prikaži samo",
+  "notAssigned": "Ni dodeljeno",
+  "onlyName": "Samo {name}",
+  "showOnlyName": "Prikaži samo {name}",
+  "onlyChosen": "Prikaži vse ali spremeni izbiro, prikazano samo {name}",
+  "onlyEveryone": "Samo, prikazani vsi",
+  "onlyStatus": "Prikazano samo {name}.",
+  "everyoneShown": "Prikazani vsi.",
   "private": "Zasebno"
 }

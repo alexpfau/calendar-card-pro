@@ -48,6 +48,12 @@ export const VIEW_CHOICE_STORAGE_KEY = 'calendar_card_pro_view_choice';
 const STORAGE_VERSION = 1;
 
 /**
+ * What a stored `only` holds for the filter's Not assigned: a key no calendar, list or identity
+ * can have, since every one of theirs is an entity id or `identity:<id>`.
+ */
+export const ONLY_UNASSIGNED = '@unassigned';
+
+/**
  * Most choices kept. A choice belongs to a configuration, and every edit makes a new one, so
  * without a cap the map would only grow. The oldest choices go first.
  */
@@ -65,6 +71,12 @@ interface StoredChoice {
    * configuration starts hidden, empty once this device shows every calendar.
    */
   hidden?: string[];
+  /**
+   * What the filter's Only shows, a chip's key or {@link ONLY_UNASSIGNED}: absent while it shows
+   * everyone the chips do (backlog item 823). Kept beside `hidden`, never in it, so leaving Only
+   * brings back the chips as they were.
+   */
+  only?: string;
   /** When the choice was last changed, in milliseconds since the epoch; orders pruning. */
   at: number;
 }
@@ -201,10 +213,12 @@ function parseAll(text: string | null | undefined): Record<string, StoredChoice>
     if (!isConfigBlock(entry) || typeof entry.at !== 'number') continue;
     const view = isView(entry.view) ? entry.view : undefined;
     const hidden = hiddenIds(entry.hidden);
-    if (view === undefined && hidden === undefined) continue;
+    const only = typeof entry.only === 'string' && entry.only !== '' ? entry.only : undefined;
+    if (view === undefined && hidden === undefined && only === undefined) continue;
     valid[fingerprint] = {
       ...(view !== undefined ? { view } : {}),
       ...(hidden !== undefined ? { hidden } : {}),
+      ...(only !== undefined ? { only } : {}),
       at: entry.at,
     };
   }
@@ -262,7 +276,7 @@ function writeAll(storage: ChoiceStorage | null, choices: Record<string, StoredC
  */
 function updateChoice(
   fingerprint: string,
-  patch: Pick<StoredChoice, 'view'> | Pick<StoredChoice, 'hidden'>,
+  patch: Pick<StoredChoice, 'view'> | Pick<StoredChoice, 'hidden'> | Pick<StoredChoice, 'only'>,
   storage: ChoiceStorage | null,
   now: number,
 ): boolean {
@@ -271,8 +285,9 @@ function updateChoice(
   const next: StoredChoice = { ...previous, ...patch, at: now };
   if (next.view === undefined) delete next.view;
   if (next.hidden === undefined) delete next.hidden;
+  if (next.only === undefined) delete next.only;
 
-  if (next.view === undefined && next.hidden === undefined) {
+  if (next.view === undefined && next.hidden === undefined && next.only === undefined) {
     if (!previous) return storage !== null;
     delete choices[fingerprint];
   } else {
@@ -376,8 +391,42 @@ export function writeHiddenCalendars(
 }
 
 /**
- * Forgets everything this device chose for a configuration, the view and the hidden calendars
- * together, in one write. What the toolbar's reset does to storage.
+ * What the filter's Only shows on this device for a configuration (backlog item 823).
+ *
+ * @param fingerprint - From {@link configFingerprint}
+ * @param storage - Where choices are kept
+ * @returns A chip's key or {@link ONLY_UNASSIGNED}; undefined while it shows everyone, or where the
+ *   storage cannot be read
+ */
+export function readOnlyChoice(
+  fingerprint: string,
+  storage: ChoiceStorage | null = deviceStorage(),
+): string | undefined {
+  return readAll(storage)[fingerprint]?.only;
+}
+
+/**
+ * Remembers what the filter's Only shows for a configuration, or forgets it for everyone. The view
+ * and the hidden calendars are kept either way.
+ *
+ * @param fingerprint - From {@link configFingerprint}
+ * @param only - A chip's key or {@link ONLY_UNASSIGNED}, or undefined for everyone
+ * @param storage - Where choices are kept
+ * @param now - The time the choice is made
+ * @returns Whether the storage now holds it
+ */
+export function writeOnlyChoice(
+  fingerprint: string,
+  only: string | undefined,
+  storage: ChoiceStorage | null = deviceStorage(),
+  now: number = Date.now(),
+): boolean {
+  return updateChoice(fingerprint, { only }, storage, now);
+}
+
+/**
+ * Forgets everything this device chose for a configuration, the view, the hidden calendars and
+ * Only together, in one write. What the toolbar's reset does to storage.
  *
  * @param fingerprint - From {@link configFingerprint}
  * @param storage - Where choices are kept
@@ -420,4 +469,23 @@ export function hiddenCalendarsChange(
   const after = parseAll(change.newValue)[fingerprint]?.hidden ?? [...start];
   const same = before.length === after.length && before.every((id) => after.includes(id));
   return same ? undefined : after;
+}
+
+/**
+ * What the filter's Only shows now for a configuration, when another tab's write changed it, read
+ * from the event's own before and after as {@link hiddenCalendarsChange} reads the hidden set.
+ *
+ * @param change - A `storage` event from `window`
+ * @param fingerprint - From {@link configFingerprint}
+ * @returns `{ only }`, `only` undefined for everyone, or undefined where it is unchanged
+ */
+export function onlyChoiceChange(
+  change: ChoiceStorageChange,
+  fingerprint: string,
+): { only: string | undefined } | undefined {
+  if (change.key === null) return { only: undefined };
+  if (change.key !== VIEW_CHOICE_STORAGE_KEY) return undefined;
+  const before = parseAll(change.oldValue)[fingerprint]?.only;
+  const after = parseAll(change.newValue)[fingerprint]?.only;
+  return before === after ? undefined : { only: after };
 }

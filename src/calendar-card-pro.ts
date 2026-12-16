@@ -83,6 +83,7 @@ import type {
   TodoCalendar,
   TodoHost,
   TodoPeek,
+  TodoPeopleFilter,
   TodoRoster,
   TodoRuntime,
   TodoSurfaceHandle,
@@ -1358,6 +1359,7 @@ class CalendarCardPro extends LitElement {
     if (detail.fingerprint !== this._configFingerprint) return;
 
     this._adoptHiddenCalendars(detail.hidden);
+    if (detail.only !== undefined) this._adoptOnly(detail.only);
     this._hiddenMatchesStorage = detail.stored;
     if (detail.listsStored !== undefined) this._listsMatchStorage = detail.listsStored;
   };
@@ -1386,6 +1388,11 @@ class CalendarCardPro extends LitElement {
       if (lists.size === 0) return;
       hidden = [...current.filter((id) => !lists.has(id)), ...this._storedHiddenLists()];
     } else {
+      // Only rides the same entry (backlog item 823).
+      const only = this._wantsOnly
+        ? ViewChoice.onlyChoiceChange(change, this._configFingerprint)
+        : undefined;
+      if (only !== undefined) this._adoptOnly(only.only ?? null);
       hidden = ViewChoice.hiddenCalendarsChange(
         change,
         this._configFingerprint,
@@ -1420,6 +1427,9 @@ class CalendarCardPro extends LitElement {
       this._startHiddenCalendars(),
     );
     if (stored === undefined) return;
+    if (this._wantsOnly) {
+      this._adoptOnly(ViewChoice.readOnlyChoice(this._configFingerprint) ?? null);
+    }
 
     const calendars = new Set(this._filterIds);
     // Lists storage did not take stay as this card holds them, as the calendars would.
@@ -2069,8 +2079,9 @@ class CalendarCardPro extends LitElement {
       weekendDays: () => FormatUtils.getWeekendDays(this.hass),
       hiddenLists: () => {
         const lists = new Set(this._todoSetup.lists);
-        return [...this._activeHiddenCalendars].filter((id) => lists.has(id));
+        return [...this._drawnHidden].filter((id) => lists.has(id));
       },
+      peopleFilter: () => this._peopleFilter(),
       // Judged now where the card has not drawn yet: `todos.js` subscribes the lists it is told
       // of as it installs, and that comes before the first update judges them.
       goneLists: () => {
@@ -2473,6 +2484,38 @@ class CalendarCardPro extends LitElement {
 
   /** The strip's listeners, handed to the legend while its chips scroll (`chip-strip.ts`). */
   private readonly _chipStrip = new ChipStrip.ChipStrip();
+
+  /**
+   * What the filter's Only shows on this device (backlog item 823): a chip's key, the key of Not
+   * assigned (`ViewChoice.ONLY_UNASSIGNED`), or null for everyone the chips show. A selection of its
+   * own beside `_hiddenCalendars`, which it never changes, so leaving it brings the chips back as
+   * they were. Read and written beside them (`ViewChoice.readOnlyChoice`), reset with them, and
+   * taken up from another card or tab as they are. Read through `_onlyActive`, which drops one the
+   * card no longer offers.
+   */
+  private _only: string | null = null;
+
+  /** What Only last said in its picker's status region, after a press there. */
+  private _onlyStatus = '';
+
+  /** The hidden set Only makes for a key (`_onlyHidden`), and what it was made from. */
+  private _onlyHiddenMemo?: {
+    readonly key: string;
+    readonly from: unknown;
+    readonly setup: unknown;
+    readonly frame: unknown;
+    readonly hidden: ReadonlySet<string>;
+  };
+
+  /** The hidden set the card draws from (`_drawnHidden`), and the set it was made from. */
+  private _drawnHiddenMemo?: {
+    readonly hidden: ReadonlySet<string>;
+    readonly only: string | null;
+    readonly drawn: ReadonlySet<string>;
+  };
+
+  /** The people filter `_peopleFilter` last handed over, and its key. */
+  private _peopleFilterMemo?: { readonly key: string; readonly filter: TodoPeopleFilter };
 
   /**
    * The people whose split the viewer opened or closed in the filter's menu, by calendar id; one
@@ -3155,10 +3198,281 @@ class CalendarCardPro extends LitElement {
 
   /**
    * The calendars the legend hides now: none while the card is being edited, which shows
-   * the card as configured, or while it has no legend.
+   * the card as configured, or while it has no legend. Under Only (backlog item 823), everything
+   * but what Only shows (`_onlyHidden`); the chips' own choices stay in `_hiddenCalendars`.
    */
   private get _activeHiddenCalendars(): ReadonlySet<string> {
+    if (!this._wantsLegend || this._isBeingEdited) return NO_HIDDEN_CALENDARS;
+    const only = this._onlyActive;
+    return only === null ? this._hiddenCalendars : this._onlyHidden(only);
+  }
+
+  /**
+   * The chips' own choices now, as `_activeHiddenCalendars` reads them without Only: what the
+   * full-size card starts from, beside Only itself.
+   */
+  private get _activeChipChoices(): ReadonlySet<string> {
     return this._wantsLegend && !this._isBeingEdited ? this._hiddenCalendars : NO_HIDDEN_CALENDARS;
+  }
+
+  /**
+   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less the lists Only
+   * reads assigned to-dos from, which are shown in part (`_onlyReadsLists`). The same set where Only
+   * reads none, and the same object while neither moved.
+   */
+  private get _drawnHidden(): ReadonlySet<string> {
+    const hidden = this._activeHiddenCalendars;
+    const only = this._onlyActive;
+    if (only === null || !this._onlyReadsLists(only)) return hidden;
+    const memo = this._drawnHiddenMemo;
+    if (memo?.hidden === hidden && memo.only === only) return memo.drawn;
+    const config = this.config;
+    const drawn = new Set(
+      [...hidden].filter(
+        (id) => !this._todoSetup.lists.includes(id) || !Identities.takesAssignees(id, config),
+      ),
+    );
+    this._drawnHiddenMemo = { hidden, only, drawn };
+    return drawn;
+  }
+
+  /**
+   * Whether the card offers Only (backlog item 823): on a card with a legend and at least one
+   * person or shared space written, so no card without one ever changes.
+   */
+  private get _wantsOnly(): boolean {
+    return this._wantsLegend && (this.config._identities?.identities.length ?? 0) > 0;
+  }
+
+  /**
+   * What Only shows now: its choice where the card offers Only and the choice is still one it
+   * offers; null for everyone, and always while the card is edited.
+   */
+  private get _onlyActive(): string | null {
+    const only = this._only;
+    if (only === null || this._isBeingEdited || !this._wantsOnly) return null;
+    if (only === ViewChoice.ONLY_UNASSIGNED) return this._offersUnassigned ? only : null;
+    if (this._filterIds.includes(only)) return only;
+    // An identity whose lists are all it holds has a chip of theirs, keyed as the identity.
+    const identity = Identities.identityOfKey(only, this.config);
+    const lists = Object.values(this.config._identities?.lists ?? {});
+    return identity !== undefined &&
+      identity.show_in_legend !== false &&
+      lists.some((look) => look.owner === identity.id)
+      ? only
+      : null;
+  }
+
+  /**
+   * Whether Only's picker offers Not assigned, the to-dos nobody took: on a card that assigns to-dos
+   * to its people, which has a person and a list that takes assignees.
+   */
+  private get _offersUnassigned(): boolean {
+    const config = this.config;
+    if (Helpers.isConfigBlock(config.todos) && config.todos.assignees === false) return false;
+    const people = config._identities?.identities.some((identity) => identity.kind === 'person');
+    return !!people && this._todoSetup.lists.some((id) => Identities.takesAssignees(id, config));
+  }
+
+  /**
+   * Whether Only reads to-dos assigned to someone, or nobody, from the lists that take assignees:
+   * Only a person, and Not assigned, on a card that assigns.
+   *
+   * @param only - What Only shows
+   * @returns True where it does
+   */
+  private _onlyReadsLists(only: string): boolean {
+    if (!this._offersUnassigned) return false;
+    if (only === ViewChoice.ONLY_UNASSIGNED) return true;
+    return Identities.identityOfKey(only, this.config)?.kind === 'person';
+  }
+
+  /**
+   * What a chip shows and hides: its key, and the lists that share it, a person's or a shared
+   * space's own lists, or those linked to a calendar's own chip, as the legend draws them.
+   *
+   * @param key - A chip's key
+   * @returns The ids it holds
+   */
+  private _chipMembers(key: string): Set<string> {
+    const members = new Set([key]);
+    const projection = this.config._identities;
+    const lists = this._todoSetup.lists;
+    if (Identities.isIdentityUnit(key)) {
+      const id = key.slice(Identities.IDENTITY_PREFIX.length);
+      for (const list of lists) if (projection?.lists[list]?.owner === id) members.add(list);
+    } else if (!lists.includes(key)) {
+      const links = this._listLinks();
+      for (const list of lists) {
+        if (projection?.lists[list] === undefined && links.get(list) === key) members.add(list);
+      }
+    }
+    return members;
+  }
+
+  /**
+   * The calendar each list is linked to (`link_calendar`), as the legend reads it: the overlay's
+   * lists as its opener read them, once its frame carries them.
+   *
+   * @returns The links, by list
+   */
+  private _listLinks(): Map<string, string> {
+    const links = new Map<string, string>();
+    const resolved = this.overlayFrame?.todos?.lists;
+    const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
+    for (const id of this._todoSetup.lists) {
+      if (links.has(id)) continue;
+      const first = entries.find(
+        (item) =>
+          (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) === id,
+      );
+      const entry: Partial<Types.TodoListConfig> =
+        typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
+      const link = resolved
+        ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
+        : typeof entry.link_calendar === 'string' && entry.link_calendar.trim() !== ''
+          ? entry.link_calendar.trim()
+          : undefined;
+      if (link !== undefined) links.set(id, link);
+    }
+    return links;
+  }
+
+  /**
+   * What the filter hides under Only (backlog item 823): every calendar, list and person but those
+   * its chip holds, whether or not the filter lists them, so a calendar left out of it hides too.
+   * Not assigned holds none. The same set while the key and the configuration stay.
+   *
+   * @param only - What Only shows
+   * @returns The ids hidden
+   */
+  private _onlyHidden(only: string): ReadonlySet<string> {
+    const memo = this._onlyHiddenMemo;
+    const frame = this.overlayFrame?.todos?.lists;
+    if (
+      memo?.key === only &&
+      memo.from === this.config &&
+      memo.setup === this._todoSetup &&
+      memo.frame === frame
+    ) {
+      return memo.hidden;
+    }
+    const members =
+      only === ViewChoice.ONLY_UNASSIGNED ? new Set<string>() : this._chipMembers(only);
+    const every = [
+      ...Identities.filterUnits(this.config.entities).map((unit) => unit.key),
+      ...this._todoSetup.lists,
+      // An identity whose lists are all it holds: its chip is theirs.
+      ...Object.values(this.config._identities?.lists ?? {}).map((look) =>
+        Identities.identityKey(look.owner),
+      ),
+      ...this._sourcelessPeople(),
+    ];
+    const hidden = new Set(every.filter((id) => !members.has(id)));
+    this._onlyHiddenMemo = {
+      key: only,
+      from: this.config,
+      setup: this._todoSetup,
+      frame,
+      hidden,
+    };
+    return hidden;
+  }
+
+  /**
+   * The chips of the people who hold no calendar or list (concept §9): one each, on a card whose
+   * lists take assignees, so a café's staff can be shown and hidden as everyone else is. Never one
+   * left out with `show_in_legend: false`, or on a card that turns assigning off.
+   *
+   * @returns Their keys, in the order written
+   */
+  private _sourcelessPeople(): string[] {
+    const projection = this.config._identities;
+    if (!projection) return [];
+    const todos = this.config.todos;
+    if (Helpers.isConfigBlock(todos) && todos.assignees === false) return [];
+    if (!this._todoSetup.lists.some((id) => Identities.takesAssignees(id, this.config))) return [];
+    const sourced = new Set(
+      Identities.filterUnits(this.config.entities)
+        .map((unit) => unit.key)
+        .filter((key) => Identities.isIdentityUnit(key)),
+    );
+    for (const { owner } of Object.values(projection.lists)) {
+      sourced.add(Identities.identityKey(owner));
+    }
+    return projection.identities
+      .filter(
+        (identity) =>
+          identity.kind === 'person' &&
+          identity.show_in_legend !== false &&
+          !sourced.has(Identities.identityKey(identity.id)),
+      )
+      .map((identity) => Identities.identityKey(identity.id));
+  }
+
+  /**
+   * Whose to-dos the filter shows (backlog item 823), for `todos.js`: the people whose chips are
+   * off, by token, a person used by two identities off only while both are; and under Only, the
+   * lists it shows whole and whose to-dos it shows from the rest. Undefined on a card without
+   * people, while the filter hides none of them and Only is off, and while the card is edited. The
+   * same object while it stays the same, so the model's filtered rows keep their memo.
+   *
+   * @returns The filter, or undefined
+   */
+  private _peopleFilter(): TodoPeopleFilter | undefined {
+    if (!this._wantsLegend || this._isBeingEdited) return undefined;
+    const projection = this.config._identities;
+    if (!projection) return undefined;
+    const only = this._onlyActive;
+    let filter: TodoPeopleFilter | undefined;
+    if (only !== null) {
+      const members = this._chipMembers(only);
+      const whole = new Set(
+        only === ViewChoice.ONLY_UNASSIGNED
+          ? []
+          : this._todoSetup.lists.filter((id) => members.has(id)),
+      );
+      const identity = Identities.identityOfKey(only, this.config);
+      const reads = this._onlyReadsLists(only);
+      // Only a calendar or a shared space hides every list but its own whole: nothing for rows.
+      if (!reads) {
+        this._peopleFilterMemo = undefined;
+        return undefined;
+      }
+      filter = {
+        off: NO_HIDDEN_CALENDARS,
+        only: {
+          whole,
+          ...(identity?.kind === 'person' && { assignedTo: identity.person ?? identity.id }),
+          ...(only === ViewChoice.ONLY_UNASSIGNED && { unassigned: true }),
+        },
+      };
+    } else {
+      const hidden = this._hiddenCalendars;
+      const listed = new Set(this._filterIds);
+      const tokens = new Map<string, boolean>();
+      for (const identity of projection.identities) {
+        if (identity.kind !== 'person') continue;
+        const key = Identities.identityKey(identity.id);
+        const token = identity.person ?? identity.id;
+        const off = listed.has(key) && hidden.has(key);
+        tokens.set(token, (tokens.get(token) ?? true) && off);
+      }
+      const off = [...tokens].filter(([, isOff]) => isOff).map(([token]) => token);
+      if (off.length > 0) filter = { off: new Set(off) };
+    }
+    if (filter === undefined) {
+      this._peopleFilterMemo = undefined;
+      return undefined;
+    }
+    const chosen = filter.only;
+    const key = JSON.stringify([
+      [...filter.off],
+      chosen && [[...chosen.whole], chosen.assignedTo ?? '', chosen.unassigned === true],
+    ]);
+    if (this._peopleFilterMemo?.key === key) return this._peopleFilterMemo.filter;
+    this._peopleFilterMemo = { key, filter };
+    return filter;
   }
 
   /**
@@ -3453,7 +3767,7 @@ class CalendarCardPro extends LitElement {
    * without lists always is, and the same set while neither moved.
    */
   private get _laneHiddenIds(): ReadonlySet<string> {
-    const hidden = this._activeHiddenCalendars;
+    const hidden = this._drawnHidden;
     const veiled = this._todos?.veiledLists?.(this._todoHost);
     if (!veiled?.size) return hidden;
     const cache = this._laneHiddenCache;
@@ -3715,7 +4029,13 @@ class CalendarCardPro extends LitElement {
    * @returns Entity ids
    */
   private _startHiddenCalendars(): string[] {
-    return this._wantsLegend ? Legend.startHiddenCalendarIds(this.config.entities) : [];
+    if (!this._wantsLegend) return [];
+    const start = Legend.startHiddenCalendarIds(this.config.entities);
+    // A person who holds nothing starts hidden as their `hidden_by_default` says (backlog item 823).
+    const people = this._sourcelessPeople().filter(
+      (key) => Identities.identityOfKey(key, this.config)?.hidden_by_default === true,
+    );
+    return people.length === 0 ? start : [...people, ...start];
   }
 
   /**
@@ -3727,7 +4047,14 @@ class CalendarCardPro extends LitElement {
   private _legendCalendarIds(): string[] {
     const ids = this._filterIds;
     const gone = this._goneIds;
-    return gone.size === 0 ? ids : ids.filter((id) => !gone.has(id));
+    if (gone.size === 0) return ids;
+    // A person who holds nothing has a chip while a list this viewer sees takes assignees.
+    const config = this.config;
+    const assigned = this._todoSetup.lists.some(
+      (id) => !gone.has(id) && Identities.takesAssignees(id, config),
+    );
+    const people = assigned ? undefined : new Set(this._sourcelessPeople());
+    return ids.filter((id) => !gone.has(id) && !people?.has(id));
   }
 
   /**
@@ -3741,9 +4068,12 @@ class CalendarCardPro extends LitElement {
       this._todoSetup,
     );
     if (this.config._identities === undefined) return ids;
-    // An identity left out of the filter leaves its lists out with its calendars.
+    // An identity left out of the filter leaves its lists out with its calendars. The people who
+    // hold nothing lead, in the order written (backlog item 823).
     const out = new Set(Identities.listsByFlag(this.config, 'left_out'));
-    return out.size === 0 ? ids : ids.filter((id) => !out.has(id));
+    const people = this._sourcelessPeople();
+    const kept = out.size === 0 ? ids : ids.filter((id) => !out.has(id));
+    return people.length === 0 ? kept : [...people, ...kept];
   }
 
   /**
@@ -8431,6 +8761,9 @@ class CalendarCardPro extends LitElement {
     if (Menu.hasOpenMenu(this.renderRoot, 'legend') && !this._legendMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'legend');
     }
+    if (Menu.hasOpenMenu(this.renderRoot, 'only') && !this._onlyMenuMayStayOpen()) {
+      Menu.closeMenus(this.renderRoot, 'only');
+    }
     if (Menu.hasOpenMenu(this.renderRoot, 'overflow') && !this._startMenuMayStayOpen()) {
       Menu.closeMenus(this.renderRoot, 'overflow');
     }
@@ -11128,7 +11461,7 @@ class CalendarCardPro extends LitElement {
     const lists = this._shownLanes.find((candidate) => candidate.key === hit.lane)?.lists;
     if (!lists) return false;
     const chrome = this._todos?.chrome?.(this._todoHost).lists ?? [];
-    const hidden = this._activeHiddenCalendars;
+    const hidden = this._drawnHidden;
     return chrome.some(
       (list) => list.canAdd === true && lists.includes(list.id) && !hidden.has(list.id),
     );
@@ -12411,6 +12744,9 @@ class CalendarCardPro extends LitElement {
     );
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
     this._hiddenMatchesStorage = stored !== undefined;
+    // What Only shows on this device, read beside the chips' choices (backlog item 823).
+    this._only = this._wantsOnly ? (ViewChoice.readOnlyChoice(fingerprint) ?? null) : null;
+    this._onlyStatus = '';
     this._legendFold = null;
     this._legendStrip = null;
     return true;
@@ -12440,6 +12776,9 @@ class CalendarCardPro extends LitElement {
     const calendars = new Set(this._filterIds);
     const hidden = frame.hidden.filter((id) => calendars.has(id));
     this._hiddenCalendars = hidden.length > 0 ? new Set(hidden) : NO_HIDDEN_CALENDARS;
+    // The opener's Only, shown and never stored (backlog item 823).
+    this._only = frame.only ?? null;
+    this._onlyStatus = '';
     this._hiddenMatchesStorage = false;
     this._legendFold = null;
     this._legendStrip = null;
@@ -12515,7 +12854,7 @@ class CalendarCardPro extends LitElement {
         sidebarOpen: this._sidebarShown,
       }),
       sidebarWidth: this._storedSidebarWidth,
-      hiddenLists: [...this._activeHiddenCalendars].filter((id) => lists.has(id)),
+      hiddenLists: [...this._activeChipChoices].filter((id) => lists.has(id)),
       ...this._todos?.overlayState?.(this._todoHost),
     };
   }
@@ -12551,7 +12890,8 @@ class CalendarCardPro extends LitElement {
       cardTag: this.localName,
       config,
       day: this._dateInView(),
-      hidden: [...this._activeHiddenCalendars],
+      hidden: [...this._activeChipChoices],
+      ...(this._onlyActive !== null && { only: this._onlyActive }),
       ...(todos && { todos }),
       ...(this._drawsSidebar && { dockWidth: this.getBoundingClientRect().width }),
       label: this.effectiveTitle?.trim() || (firstId ? this._calendarName(firstId) : ''),
@@ -13562,7 +13902,9 @@ class CalendarCardPro extends LitElement {
     // A to-do-only card has no calendar body: no month, dates or filter (spec §8.5). Its search
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
-    const legend = todoOnly ? undefined : this._legend();
+    // A card with people or shared spaces draws its filter even with lists alone: its button, as
+    // the To-dos body does (backlog items 708, 823).
+    const legend = todoOnly && this.config._identities === undefined ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -15231,9 +15573,11 @@ class CalendarCardPro extends LitElement {
       .filter((id) => !listIds.has(id))
       .map((id) => {
         const unit = units.get(id);
-        const identity =
-          unit?.identity === undefined ? undefined : Identities.identityOfKey(id, this.config);
-        if (identity) return identityChip(identity, unit!.entries);
+        // A written identity's chip; a person who holds nothing has one too (backlog item 823).
+        const identity = Identities.isIdentityUnit(id)
+          ? Identities.identityOfKey(id, this.config)
+          : undefined;
+        if (identity) return identityChip(identity, unit?.entries ?? []);
         const parts = lists.filter(
           (list) => links.get(list.id) === id && owner(list.id) === undefined,
         );
@@ -15317,6 +15661,7 @@ class CalendarCardPro extends LitElement {
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,
       hideAllLabel: translations.hideAll,
+      ...(this._wantsOnly && { only: this._legendOnly(translations) }),
       onToggle: (id) => this._toggleCalendar(id),
       onSetMany: (many, shown) => this._showCalendars(many, shown),
       onDisclose: (id, open) => {
@@ -15324,6 +15669,31 @@ class CalendarCardPro extends LitElement {
         this.requestUpdate();
       },
       onSetAll: (shown) => this._setAllCalendars(shown),
+    };
+  }
+
+  /**
+   * The filter's Only, for the legend (backlog item 823): what it shows, whether its picker offers
+   * Not assigned, its words, and what a press does.
+   *
+   * @param translations - The card's strings
+   * @returns Only, for the legend
+   */
+  private _legendOnly(translations: Types.Translations): Legend.LegendOnly {
+    const chosen = this._onlyActive;
+    return {
+      ...(chosen !== null && { chosen }),
+      unassignedKey: ViewChoice.ONLY_UNASSIGNED,
+      unassigned: this._offersUnassigned,
+      label: translations.only,
+      heading: translations.showOnly,
+      notAssigned: translations.notAssigned,
+      onlyName: translations.onlyName,
+      showOnlyName: translations.showOnlyName,
+      everyoneName: translations.onlyEveryone,
+      chosenName: translations.onlyChosen,
+      status: this._onlyStatus,
+      onOnly: (key) => this._setOnly(key ?? null, true),
     };
   }
 
@@ -15488,6 +15858,18 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Whether an open Only picker still has its control after the coming render: the chips drawn in
+   * the calendar's heading row, on a card that offers Only (backlog item 823).
+   *
+   * @returns False when the control is going
+   */
+  private _onlyMenuMayStayOpen(): boolean {
+    if (!this._wantsOnly || this._isBeingEdited || this.hidden || this._showsTodos) return false;
+    const legend = this._legend();
+    return legend !== undefined && !legend.folded;
+  }
+
+  /**
    * Hides a calendar's events on this device, or shows them again, and remembers it there.
    *
    * Nothing is fetched: hidden calendars stay loaded, so this only redraws.
@@ -15496,10 +15878,13 @@ class CalendarCardPro extends LitElement {
    */
   private _toggleCalendar(id: string): void {
     const next = new Set(this._hiddenCalendars);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
+    // Under Only a chip turns from what it shows, and every other chip comes back as it was
+    // (backlog item 823): a press on a gray chip shows it.
+    const shown = this._onlyActive === null ? !next.has(id) : !this._activeHiddenCalendars.has(id);
+    if (shown) {
       next.add(id);
+    } else {
+      next.delete(id);
     }
     this._hideCalendars(next, `${next.has(id) ? 'Hid' : 'Showed'} ${id}`);
   }
@@ -15565,7 +15950,17 @@ class CalendarCardPro extends LitElement {
     }
     if (!this._wantsLegend) return;
 
+    // Any choice made on the chips leaves Only, the chips' own choices coming back with it.
+    const leftOnly = this._only !== null;
+    if (leftOnly) {
+      this._only = null;
+      this._onlyStatus = '';
+      if (this._configFingerprint !== null) {
+        ViewChoice.writeOnlyChoice(this._configFingerprint, undefined);
+      }
+    }
     this._adoptHiddenCalendars([...next]);
+    if (leftOnly) this._onlyChanged();
     if (this._configFingerprint !== null) {
       // The configured start is forgotten rather than stored, so a reset and a choice that came
       // back to it read alike, and a card that starts nothing hidden stores no empty list.
@@ -15592,6 +15987,55 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * Shows what Only shows on this device, or everyone for null, remembers it there and tells every
+   * other card with this configuration (backlog item 823). The chips' own choices stay as they
+   * are, for when it shows everyone again. Nothing while the card is edited.
+   *
+   * @param key - A chip's key, Not assigned's, or null for everyone
+   * @param said - Whether the picker's status says what it shows now, after a press there
+   */
+  private _setOnly(key: string | null, said = false): void {
+    if (this._isBeingEdited || !this._wantsOnly) return;
+    if (key === this._only) return;
+    this._only = key;
+    if (said) this._onlyStatus = this._onlyStatusText();
+    if (this._configFingerprint !== null) {
+      ViewChoice.writeOnlyChoice(this._configFingerprint, key ?? undefined);
+    }
+    this._announceHiddenCalendars([...this._hiddenCalendars], this._hiddenMatchesStorage);
+    Logger.debug(key === null ? 'Showed everyone' : `Showed only ${key}`);
+    this._onlyChanged();
+  }
+
+  /** What Only's status region says of what it shows now: "Only Anna shown.", "Everyone shown." */
+  private _onlyStatusText(): string {
+    const translations = Localize.getTranslations(this.effectiveLanguage);
+    const legend = this._legend();
+    const name = legend ? Legend.onlyChosenName(legend) : undefined;
+    return name === undefined
+      ? translations.everyoneShown
+      : translations.onlyStatus.replace('{name}', name);
+  }
+
+  /** Redraws for a change of Only, which changes what search and every surface show. */
+  private _onlyChanged(): void {
+    this._search?.visibilityChanged();
+    this.requestUpdate();
+  }
+
+  /**
+   * Takes up what Only shows from another card or tab with this configuration.
+   *
+   * @param only - What it shows there, or null for everyone
+   */
+  private _adoptOnly(only: string | null): void {
+    if (only === this._only) return;
+    this._only = only;
+    this._onlyStatus = '';
+    this._onlyChanged();
+  }
+
+  /**
    * Tells every other card with this configuration which calendars it hides now. They share
    * the remembered set, and take this one up at once (`_handleLegendChanged`).
    *
@@ -15603,6 +16047,7 @@ class CalendarCardPro extends LitElement {
     const change: Legend.LegendChange = {
       fingerprint: this._configFingerprint,
       hidden,
+      only: this._only,
       stored,
       ...(this._todoSetup.lists.length > 0 && { listsStored: this._listsMatchStorage }),
       source: this,
@@ -15761,8 +16206,17 @@ class CalendarCardPro extends LitElement {
     // The month's own margin pulls it back over the row's padding, as drawn.
     const monthBox = row.querySelector<HTMLElement>('.toolbar-month');
     const monthMargin = monthBox ? px(getComputedStyle(monthBox).marginInlineStart) : 0;
+    // Only's control before the chips, with the gap after it, which its margin holds to the row's
+    // narrower gap in both forms, so the room reads the same either way (backlog item 823).
+    const only = row.querySelector<HTMLElement>(':scope > .legend-only-control');
+    const onlyRoom = only
+      ? only.getBoundingClientRect().width +
+        px(rowStyle.columnGap) +
+        px(getComputedStyle(only).marginInlineEnd)
+      : 0;
     return (
       rowWidth -
+      onlyRoom -
       px(rowStyle.paddingLeft) -
       px(rowStyle.paddingRight) -
       (month + monthMargin) -
@@ -16715,6 +17169,7 @@ class CalendarCardPro extends LitElement {
       this._pageRequested !== null ||
       this._viewChoiceShows ||
       this._legendDiffersFromStart ||
+      this._onlyActive !== null ||
       this._todosDiffer ||
       (this._todosShown && !!this._todos?.chrome?.(this._todoHost).sortDiffers) ||
       // A held width can be cleared even while a narrow card has no divider.
@@ -16891,10 +17346,15 @@ class CalendarCardPro extends LitElement {
     if (this._todoSetup.kind !== 'none') this._reconcileDock();
 
     const start = [...this._startHiddenCalendars(), ...this._startHiddenLists()];
-    if (!sameCalendars(this._hiddenCalendars, start)) {
+    // Only goes with the chips' choices (backlog item 823), which `forgetChoice` forgot.
+    const leftOnly = this._only !== null;
+    this._only = null;
+    this._onlyStatus = '';
+    if (leftOnly || !sameCalendars(this._hiddenCalendars, start)) {
       this._hiddenCalendars = start.length > 0 ? new Set(start) : NO_HIDDEN_CALENDARS;
       this._announceHiddenCalendars(start, this._hiddenMatchesStorage);
     }
+    if (leftOnly) this._search?.visibilityChanged();
 
     this.isExpanded = false;
     this._monthSelection = null;

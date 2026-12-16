@@ -34,5 +34,14 @@
   "showAll": "Pokaži sve",
   "hideAll": "Sakrij sve",
   "groupSources": "Iz kalendara: {names}",
+  "only": "Samo",
+  "showOnly": "Prikaži samo",
+  "notAssigned": "Nije dodijeljeno",
+  "onlyName": "Samo {name}",
+  "showOnlyName": "Prikaži samo {name}",
+  "onlyChosen": "Prikaži sve ili promijeni odabir, prikazano samo {name}",
+  "onlyEveryone": "Samo, prikazani svi",
+  "onlyStatus": "Prikazano samo {name}.",
+  "everyoneShown": "Prikazani svi.",
   "private": "Privatno"
 }

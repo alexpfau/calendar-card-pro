@@ -34,5 +34,14 @@
   "showAll": "Tümünü göster",
   "hideAll": "Tümünü gizle",
   "groupSources": "Takvimler: {names}",
+  "only": "Yalnızca",
+  "showOnly": "Yalnızca göster",
+  "notAssigned": "Atanmamış",
+  "onlyName": "Yalnızca {name}",
+  "showOnlyName": "Yalnızca {name} göster",
+  "onlyChosen": "Tümünü göster veya seçimi değiştir, yalnızca {name} gösteriliyor",
+  "onlyEveryone": "Yalnızca, herkes gösteriliyor",
+  "onlyStatus": "Yalnızca {name} gösteriliyor.",
+  "everyoneShown": "Herkes gösteriliyor.",
   "private": "Özel"
 }

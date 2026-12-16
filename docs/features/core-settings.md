@@ -734,6 +734,10 @@ todo_lists:
 - **A list linked to a calendar comes along** when every entry of that calendar belongs to one
   identity, and its link keeps its conditions and text size. A list with its own `belongs_to`
   stays where that puts it.
+- **A person who holds no calendar or list** still has a chip, ahead of the others, on a card
+  whose lists [take assignees](/features/todos#assignees-priority), so a café's staff can be shown
+  and hidden as everyone else is, and shown alone with
+  [Only](/features/header-toolbar#showing-one-person-with-only).
 - **A calendar or list that belongs to no identity** reads exactly as it did before identities,
   Holidays here among them. A card without `identities` is unchanged.
 
