@@ -144,6 +144,10 @@ function settled(summary: unknown, keys: ReadonlyMap<string, string>): Summary {
   // A card's first person brings Only (backlog item 823), and on a card that assigns, the menu's
   // Not assigned row: card-wide, said once above the review rather than by any one set.
   read.menu = read.menu.filter((row) => !(row.id === undefined && row.label === 'Not assigned'));
+  // Only also draws the filter's button, whose menu holds Only's choices (RD3 §8), so a converted
+  // card has a menu where the card as written, whose chips all fit, had none: card-wide too, and
+  // the chips above still say what each converted calendar shows.
+  read.menu = [];
   for (const row of read.menu) row.id = key(row.id);
   read.filter = read.filter.map((id) => key(id) as string).sort();
   for (const lane of read.lanes) lane.key = key(lane.key);

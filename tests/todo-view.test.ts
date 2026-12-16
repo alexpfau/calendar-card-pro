@@ -1242,7 +1242,7 @@ describe('the To-dos view', () => {
     await press(card, '.toolbar-start .add-event-button');
     const after = await popover(card, at);
     expect(after.querySelector('select')).toBeNull();
-    expect(text(after.querySelector('.cell.calendar'))).toBe('Shopping');
+    expect(text(after.querySelector('.cell.calendar .field-value'))).toBe('Shopping');
   });
 
   it('draws one pane or two for the body’s height in the next frame, never inside the observer’s delivery', async () => {
@@ -1844,7 +1844,10 @@ describe('+ in the To-dos view', () => {
     const head = form.querySelector('.group.todo-pop-head')!;
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
     expect(head.querySelector('.todo-check, .todo-ring')).toBeNull();
-    expect(following(head).slice(0, 2)).toEqual(['cell calendar popup', 'cell notes todo-grow']);
+    expect(following(head).slice(0, 2)).toEqual([
+      'cell calendar popup field',
+      'cell notes todo-grow',
+    ]);
     // Cancel waits for a title, as Add does.
     expect(form.querySelector('.foot')).toBeNull();
     const title = form.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
@@ -2173,13 +2176,13 @@ describe('the to-do popover', () => {
       [...head.querySelector('.stack')!.children].map(
         (each) => `${each.tagName} ${each.className}`,
       ),
-    ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary']);
+    ).toEqual(['TEXTAREA cell title todo-grow', 'BUTTON cell todo-due-summary field']);
     expect(head.querySelector('input, .todo-check')).toBeNull();
     // Then completion, the list and the notes, in the event's order of calendar and description.
     // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
     expect(following(head).slice(0, 3)).toEqual([
-      'cell todo-done-row',
-      'cell calendar popup',
+      'cell todo-done-row field',
+      'cell calendar popup field',
       'cell notes todo-grow',
     ]);
   });
@@ -2625,9 +2628,13 @@ describe('the to-do popover', () => {
       .filter((d) => d.at.length === 0 && d.selectors.some((x) => x.startsWith('.todo-due.open >')))
       .map((d) => [d.selectors.join(), d.property, d.value]);
     expect(rows).toEqual([
-      ['.todo-due.open > .row', 'grid-template-columns', 'minmax(0, 1fr) auto'],
+      // Its icon first, as every field row's (backlog item 827).
+      ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
+      ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
+      ['.todo-due.open > .row > .fields', 'justify-self', 'start'],
+      ['.todo-due.open > .row > .fields', 'justify-content', 'flex-start'],
     ]);
   });
 

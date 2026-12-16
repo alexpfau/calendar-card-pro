@@ -221,7 +221,7 @@ export function whoWords(
   const people = tokens.length
     ? `, ${fill(s.assignedToNames, { names: peopleNames(session, tokens) })}`
     : list?.assigns && session.model().notesLine?.offersAssignees
-      ? `, ${s.notAssigned}`
+      ? `, ${s.notAssignedWords}`
       : '';
   const level =
     priority === undefined

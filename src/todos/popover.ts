@@ -714,7 +714,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
     if (picks.open === menu) picks.show(undefined, '');
   };
   /** A row that opens its menu with a press, Enter, Space or Arrow Down. */
-  const row = (
+  const dropdownRow = (
     menu: PickMenu,
     icon: string,
     label: string,
@@ -762,7 +762,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
     </div>`;
   };
   /** A menu's row: its check column, its mark, its word. */
-  const option = (
+  const menuOption = (
     menu: PickMenu,
     key: string,
     checked: boolean,
@@ -789,7 +789,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
 
   const names = held.map((token) => personTile(session, token));
   const assigned = picks.offersAssignees
-    ? row(
+    ? dropdownRow(
         'assignees',
         ICON_PERSON,
         s.assignedTo,
@@ -799,11 +799,11 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
               >`
           : s.assigneeNone,
         names.length ? names.map((each) => each.name).join(', ') : s.assigneeNone,
-        html`${option('assignees', '', held.length === 0, nothing, s.assigneeNone, () =>
+        html`${menuOption('assignees', '', held.length === 0, nothing, s.assigneeNone, () =>
           picks.set({ assignees: unknown }),
         )}${separator}${tokens.map((token) => {
           const tile = personTile(session, token);
-          return option(
+          return menuOption(
             'assignees',
             token,
             held.includes(token),
@@ -818,7 +818,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
   if (!picks.offersPriority) return assigned as TemplateResult;
   const words = [s.priorityLow, s.priorityMedium, s.priorityHigh];
   const levels: readonly Priority[] = [1, 2, 3];
-  const prioritized = row(
+  const prioritized = dropdownRow(
     'priority',
     ICON_PRIORITY,
     s.priority,
@@ -826,10 +826,10 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
       ? s.priorityNone
       : html`${priorityMarks(session, level)}<span>${words[level - 1]}</span>`,
     level === undefined ? s.priorityNone : words[level - 1],
-    html`${option('priority', '', level === undefined, nothing, s.priorityNone, () =>
+    html`${menuOption('priority', '', level === undefined, nothing, s.priorityNone, () =>
       picks.set({ priority: null }),
     )}${separator}${levels.map((each) =>
-      option(
+      menuOption(
         'priority',
         String(each),
         each === level,

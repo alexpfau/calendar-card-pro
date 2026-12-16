@@ -308,6 +308,10 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-entry:active | wash',
       'todos | button.todo-grid-overdue:active | wash',
       "todos | .todo-mark-overdue[role='button']:active | wash",
+      'todos | .todo-pick-option:hover | wash',
+      'todos | .todo-pick-option:active | wash',
+      'todos | .todo-which-choice:not(:disabled):hover | wash',
+      'todos | .todo-which-choice:not(:disabled):active | wash',
       // The Day Panel's title washes as its rows do; Close as the popover's buttons.
       'day panel | .day-panel-add:hover | wash',
       'day panel | .day-panel-add:active | wash',

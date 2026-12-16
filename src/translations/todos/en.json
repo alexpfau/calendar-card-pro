@@ -116,7 +116,7 @@
   "assignedTo": "Assigned to",
   "assigneeNone": "None",
   "assignedToNames": "assigned to {names}",
-  "notAssigned": "not assigned",
+  "notAssignedWords": "not assigned",
   "unknownPerson": "Unknown",
   "priority": "Priority",
   "priorityNone": "None",

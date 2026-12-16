@@ -6062,6 +6062,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue,
     .todo-mark-overdue,
     .todo-add-mode,
+    .todo-pick-option,
+    .todo-which-choice,
     .todo-row::before,
     .todo-edit-done::before,
     .todo-clear::before,
@@ -6099,6 +6101,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-overdue:hover,
       .todo-mark-overdue:hover,
       .todo-add-mode:hover,
+      .todo-pick-option:hover,
+      .todo-which-choice:hover,
       .todo-row:hover::before,
       .todo-edit-done:hover::before,
       .todo-clear:hover::before,
@@ -6132,6 +6136,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue:active,
     .todo-mark-overdue:active,
     .todo-add-mode:active,
+    .todo-pick-option:active,
+    .todo-which-choice:active,
     .todo-row:active::before,
     .todo-edit-done:active::before,
     .todo-clear:active::before,
@@ -6171,6 +6177,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         button.todo-grid-overdue:hover:not(:focus-visible),
         .todo-mark-overdue[role='button']:hover:not(:focus-visible),
         .todo-add-mode:hover:not(:focus-visible),
+        .todo-pick-option:hover:not(:focus-visible),
+        .todo-which-choice:hover:not(:focus-visible),
         .day-panel-back:hover:not(:focus-visible),
         .todo-sb-head button.todo-route:hover:not(:focus-visible),
         .todo-card-head button.todo-route:hover:not(:focus-visible),
@@ -6210,6 +6218,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-overdue:active:not(:focus-visible),
       .todo-mark-overdue[role='button']:active:not(:focus-visible),
       .todo-add-mode:active:not(:focus-visible),
+      .todo-pick-option:active:not(:focus-visible),
+      .todo-which-choice:active:not(:focus-visible),
       .day-panel-back:active:not(:focus-visible),
       .todo-sb-head button.todo-route:active:not(:focus-visible),
       .todo-card-head button.todo-route:active:not(:focus-visible),
@@ -6458,9 +6468,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
+    /* A menu row answers the pointer and a press as the add form's modes do, the popover's washes
+       over the menu's surface. */
     @media (hover: hover) {
       .todo-pick-option:hover {
-        background: var(--cell-hover, rgba(127, 127, 127, 0.16));
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
       }
     }
 
@@ -6558,6 +6570,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-which-choice[aria-checked='true'] {
       border-color: var(--accent-ink, var(--primary-color));
+    }
+
+    @media (hover: hover) {
+      .todo-which-choice:not(:disabled):hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+
+    .todo-which-choice:not(:disabled):active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
 
     .todo-which-choice:disabled {

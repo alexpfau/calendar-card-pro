@@ -164,6 +164,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   60: ['537db12e1db99bbf'],
   // The resolved `todos.priority` may be unset, for priority to follow assigning (backlog item 817).
   61: ['3f79432b4614e451'],
+  // The to-do strings gain the details' List row, Which list?, an assignee's None, not assigned
+  // in a row's words, and the warning a move loses its assignee and priority (DESIGN §3, §4).
+  62: ['c79d9300bc93e42d'],
 };
 
 describe('the kit version', () => {

@@ -184,8 +184,9 @@ describe('someone the notes name whom the card does not know', () => {
     const fern = row(card, CHORES, 'o1');
     expect(fern?.querySelector('.todo-faces')).toBeNull();
     expect(card.shadowRoot!.querySelector('img[src^="https://example.com"]')).toBeNull();
+    // Its words say nobody the card knows has it (DESIGN §3).
     expect(fern?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
-      'Water the fern',
+      'Water the fern, not assigned',
     );
     document.body.replaceChildren();
     // On a calendar day too, where the list's own mark stays.

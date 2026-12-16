@@ -472,6 +472,69 @@ describe('a card with lists alone and people', () => {
   });
 });
 
+describe('one Only table on every surface (DESIGN A4)', () => {
+  const day = { due: '2026-11-20' };
+  /** On Chores, Café's list, and Errands, Ben's own: each assigned, or not, as its title says. */
+  const CHORES_DAY = [
+    pushed('cm', 'Chores for Maya', { ...day, description: line('person.maya') }),
+    pushed('cb', 'Chores for Ben', { ...day, description: line('person.ben') }),
+    pushed('cn', 'Chores for nobody', day),
+    pushed('cz', 'Chores for a stranger', { ...day, description: line('person.zoe') }),
+  ];
+  const ERRANDS_DAY = [
+    pushed('en', 'Errand for nobody', day),
+    pushed('em', 'Errand for Maya', { ...day, description: line('person.maya') }),
+    pushed('eb', 'Errand for Ben', { ...day, description: line('person.ben') }),
+  ];
+
+  /** The to-dos each surface draws, by title, sorted: the To-dos view, the sidebar, List's days. */
+  async function surfaces(card: Card) {
+    // A title's words alone: a calendar day draws an assignee's face inside it.
+    const read = (selector: string) =>
+      [...card.shadowRoot!.querySelectorAll(selector)]
+        .map((each) => {
+          const words = each.cloneNode(true) as Element;
+          words.querySelectorAll('.todo-faces, .todo-priority').forEach((face) => face.remove());
+          return text(words);
+        })
+        .sort();
+    const days = read('.todo-cell[data-key] .todo-title');
+    const sidebar = read('.todo-sb .todo-row[data-key] .todo-title');
+    await press(card, '[data-view="todos"]');
+    await press(card, '.todo-rail [data-at="all"]');
+    const view = drawn(card).sort();
+    await press(card, '[data-view="list"]');
+    return { days, sidebar, view };
+  }
+
+  async function table(only: string) {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, ...CAFE }, at, CHORES_DAY, [], []);
+    at.fake.push(ERRANDS, ERRANDS_DAY);
+    await settle([card]);
+    await onlyFromMenu(card, only);
+    return surfaces(card);
+  }
+
+  it('Only Ben: his to-dos anywhere, and his own list’s untouched ones, never one given away', async () => {
+    const expected = ['Chores for Ben', 'Errand for Ben', 'Errand for nobody'];
+    const { days, sidebar, view } = await table('Ben');
+    expect(view).toEqual(expected);
+    expect(sidebar).toEqual(expected);
+    expect(days).toEqual(expected);
+  });
+
+  // Until the card reads every profile's list as one that hands its to-dos out (lane Q1), it hides
+  // Ben's own list under Not assigned whole. TODO(Q3): drop `.fails` once Q1 is merged in.
+  it.fails('Only Not assigned: every to-do no profile has, a stranger’s included', async () => {
+    const expected = ['Chores for a stranger', 'Chores for nobody', 'Errand for nobody'];
+    const { days, sidebar, view } = await table('Not assigned');
+    expect(view).toEqual(expected);
+    expect(sidebar).toEqual(expected);
+    expect(days).toEqual(expected);
+  });
+});
+
 describe('the rule for a row', () => {
   const list = { id: CHORES, assigns: true } as Parameters<typeof rowShown>[0];
   const row = (assignees: string[]) =>
