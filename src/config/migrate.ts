@@ -39,7 +39,8 @@
  * the card and the editor share it.
  */
 
-import { PROFILE_ID, objectIdOf, profileKey } from './profiles';
+import { PROFILE_ID, flattenProfiles, objectIdOf, profileKey } from './profiles';
+import { calendarColors, listColorTokens } from '../todos/colors';
 
 /** The configuration version the profile shape is. */
 export const PROFILES_CONFIG_VERSION = 7;
@@ -521,8 +522,12 @@ function migrateWith(
     });
     successors[each.key] = ids.map((id) => profileKey(id));
     if (pieces.length > 1) {
+      // A child keeps a color of its own, so color splits only where one piece has none.
       const by = (['color', 'lane', 'visibility'] as const).filter((key) =>
-        pieces.some((piece) => !same(piece.sig[key], pieces[0].sig[key])),
+        key === 'color'
+          ? pieces.some((piece) => piece.sig.color === undefined) &&
+            pieces.some((piece) => piece.sig.color !== undefined)
+          : pieces.some((piece) => !same(piece.sig[key], pieces[0].sig[key])),
       );
       if (flags.show_in_legend === false && pieces.some((piece) => piece.entries === 0)) {
         by.push('show_in_legend' as never);
@@ -531,32 +536,37 @@ function migrateWith(
     }
   }
 
-  // ---- lanes that named a calendar now name the profile holding it ----------------------------
+  // ---- lanes ------------------------------------------------------------------------------------
+  // A lane's name equal to an id would join that profile's lane: it takes a suffix instead.
   const all = [...kept, ...out];
-  const laneOfCalendar: Record<string, string> = {};
-  for (const profile of out) {
-    for (const child of (profile.calendars as Block[] | undefined) ?? []) {
-      const entity = typeof child === 'string' ? child : (child.entity as string);
-      if (laneOfCalendar[entity] === undefined) {
-        laneOfCalendar[entity] =
-          typeof profile.lane === 'string' && !profile.lane.startsWith('@')
-            ? profile.lane
-            : (profile.id as string);
-      }
-    }
-  }
   const ids = new Set(all.map((profile) => text(profile.id)).filter(Boolean));
   for (const profile of out) {
     const lane = profile.lane;
-    if (typeof lane !== 'string') continue;
-    if (lane.startsWith('@')) {
-      const named = laneOfCalendar[lane.slice(1)];
-      if (named === undefined || named === profile.id) delete profile.lane;
-      else profile.lane = named;
-    } else if (ids.has(lane) && !Object.values(laneOfCalendar).includes(lane)) {
-      // A lane's name equal to an id would join that profile's lane: it takes a suffix instead.
+    if (typeof lane === 'string' && !lane.startsWith('@') && ids.has(lane)) {
       profile.lane = `${lane} (lane)`;
     }
+  }
+  // `@calendar.x` is the lane a calendar drew in under its own entity id: the first profile
+  // holding its entries in it draws it as its own lane, and every other source in it shares that
+  // profile's lane by naming it.
+  const holds = (profile: Block, calendar: string) =>
+    ((profile.calendars as unknown[] | undefined) ?? []).some(
+      (child) => (typeof child === 'string' ? child : (child as Block).entity) === calendar,
+    );
+  const ownerOf = new Map<string, Block>();
+  for (const profile of out) {
+    const lane = profile.lane;
+    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
+    const calendar = lane.slice(1);
+    if (!ownerOf.has(calendar) && holds(profile, calendar)) ownerOf.set(calendar, profile);
+  }
+  for (const profile of out) {
+    const lane = profile.lane;
+    if (typeof lane !== 'string' || !lane.startsWith('@')) continue;
+    const calendar = lane.slice(1);
+    const owner = ownerOf.get(calendar) ?? out.find((each) => holds(each, calendar));
+    if (owner === undefined || owner === profile) delete profile.lane;
+    else profile.lane = owner.id;
   }
 
   const config: Block = {};
@@ -567,9 +577,12 @@ function migrateWith(
   }
   config.config_version = PROFILES_CONFIG_VERSION;
   config.profiles = all;
+  keepListPalette(raw, entries, lists, out, cardAccent);
   const before = lists.map((list) => list.entity);
   const after = out.flatMap((profile) =>
-    ((profile.todo_lists as Block[] | undefined) ?? []).map((list) => list.entity as string),
+    ((profile.todo_lists as unknown[] | undefined) ?? []).map((list) =>
+      typeof list === 'string' ? list : ((list as Block).entity as string),
+    ),
   );
   return {
     config,
@@ -725,26 +738,30 @@ function buildProfile(
   const sig = piece.sig;
   if (!look) {
     if (sig.color !== undefined) profile.color = sig.color;
-    if (sig.lane === false) profile.lane = false;
-    else if (!(sig.lane === `@${each.calendar}` && n === 0)) profile.lane = sig.lane;
+    // A calendar's own lane (`@calendar.x`) is settled once every piece is built.
+    profile.lane = sig.lane;
   }
   if (sig.visibility !== undefined) profile.visibility = clone(sig.visibility);
 
   // ---- the avatar ----------------------------------------------------------------------------
   const labels = look ? [] : sources.map(drawnLabel);
   const first = labels[0];
+  // A list draws its label at text height whatever a calendar's picture height says, so the
+  // height is compared among calendars alone.
+  const sized = labels.filter((_, at) => sources[at].kind === 'entry');
+  const shape = ({ label_image_size: _, ...rest }: Block) => rest;
   const agreed =
     first !== undefined &&
-    labels.every((label) => same(label, first)) &&
+    labels.every((label) => same(shape(label), shape(first))) &&
+    sized.every((label) => same(label.label_image_size, sized[0].label_image_size)) &&
     (first.parts as string[]).length === 1 &&
     !first.list
       ? avatarKind((first.parts as string[])[0], first.label_type)
       : undefined;
   if (agreed !== undefined) {
     profile.avatar = (first.parts as string[])[0];
-    if (agreed === 'picture' && first.label_image_size !== undefined) {
-      profile.avatar_size = first.label_image_size;
-    }
+    const size = sized[0]?.label_image_size;
+    if (agreed === 'picture' && size !== undefined) profile.avatar_size = size;
   }
 
   const carry = (
@@ -876,4 +893,61 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
     ? (migrateWith({ entities: loose }, ids).config.profiles as Block[])
     : [];
   return [...tree, ...extra];
+}
+
+/**
+ * Writes the palette color a list drew where the upgrade would move it. A list with no color of
+ * its own, and none from its calendar, takes the next free color of the lists' palette, in list
+ * order (`todos/colors.ts`); the tree can order the lists differently, which would hand it
+ * another, so such a list is given the one it drew, by name.
+ */
+function keepListPalette(
+  raw: Readonly<Block>,
+  entries: ReadonlyArray<Block & { entity: string }>,
+  lists: ReadonlyArray<Block & { entity: string }>,
+  out: ReadonlyArray<Block>,
+  cardAccent: string | undefined,
+): void {
+  if (lists.length === 0) return;
+  const first = (calendar: unknown) =>
+    typeof calendar === 'string' ? entries.find((entry) => entry.entity === calendar) : undefined;
+  const oldOwn = lists.map((list) => {
+    const linked = first(text(list.link_calendar));
+    return (
+      text(list.color) ??
+      (linked
+        ? (text(linked.accent_color) ?? (cardAccent === 'home-assistant' ? cardAccent : undefined))
+        : undefined)
+    );
+  });
+  const was = listColorTokens(
+    oldOwn,
+    calendarColors({ accent_color: raw.accent_color, entities: entries }),
+  );
+  const drew = new Map(lists.map((list, at) => [list.entity, was[at]]));
+  const flat = flattenProfiles(out);
+  const now = listColorTokens(
+    flat.todo_lists.map(
+      (list) => text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color,
+    ),
+    calendarColors({ accent_color: raw.accent_color, entities: flat.entities }),
+  );
+  flat.todo_lists.forEach((list, at) => {
+    const token = drew.get(list.entity as string);
+    // A list drawing a color of its own or its profile's takes none from the palette.
+    const own = text(list.color) ?? flat.projection.lists[list.entity as string]?.look.accent_color;
+    if (token === undefined || token === now[at] || own !== undefined) return;
+    for (const profile of out) {
+      const children = profile.todo_lists as unknown[] | undefined;
+      const index = children?.findIndex(
+        (child) => (typeof child === 'string' ? child : (child as Block).entity) === list.entity,
+      );
+      if (children === undefined || index === undefined || index < 0) continue;
+      const child = children[index];
+      children[index] = {
+        ...(typeof child === 'string' ? { entity: child } : (child as Block)),
+        color: `var(--${token}-color)`,
+      };
+    }
+  });
 }

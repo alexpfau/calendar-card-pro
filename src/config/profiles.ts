@@ -25,6 +25,7 @@
 import { avatarLabel } from './avatar-bridge';
 import type * as Types from './types';
 import { isTodoListId } from '../todos/id';
+import { type WrittenLabel, readLabel } from '../todos/label-parts';
 import type { LabelType } from '../utils/helpers';
 import type { VisibilityCondition } from '../utils/visibility';
 
@@ -81,12 +82,8 @@ const isBlock = (value: unknown): value is Record<string, unknown> =>
  * @param value - `label` as written
  * @returns The label, or undefined
  */
-function labelOf(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value;
-  if (!Array.isArray(value)) return undefined;
-  return value.filter(
-    (part) => (typeof part === 'string' && part !== '') || (isBlock(part) && text(part.tag)),
-  ) as string[];
+function labelOf(value: unknown): WrittenLabel | undefined {
+  return readLabel(value);
 }
 
 /** Viewer conditions as a calendar entry takes them: a list, one condition a list of one. */
@@ -465,7 +462,8 @@ export function flattenProfiles(
       entities.push(entry as unknown as Types.EntityConfig);
     }
     for (const child of children) {
-      const color = text(child.color) ?? profile.color;
+      const own = text(child.color);
+      const color = own ?? profile.color;
       const label = labelOf(child.label);
       const labelType = LABEL_TYPES.includes(child.label_type)
         ? (child.label_type as LabelType)
@@ -477,11 +475,15 @@ export function flattenProfiles(
           : undefined;
       const showAvatar = child.show_avatar !== false;
       const prefix = showAvatar ? avatarLabel(profile, child.label_type) : undefined;
-      const drawn = prefix === undefined ? label : [prefix, ...(label ? [label].flat() : [])];
+      // The avatar ahead of the list's own label, through the bridge (`config/avatar-bridge.ts`).
+      const drawn: WrittenLabel | undefined =
+        prefix === undefined ? label : label === undefined ? prefix : [prefix, ...[label].flat()];
       todoLists.push({
         entity: child.entity,
         ...(text(child.name) !== undefined && { name: text(child.name) }),
-        ...(color !== undefined && { color }),
+        // `home-assistant` follows the registry color of the profile's first source, which only
+        // the look can say (`look.entity`).
+        ...(own !== undefined && own !== 'home-assistant' && { color: own }),
         ...(label !== undefined && { label }),
         ...(labelType !== undefined && { label_type: labelType }),
         ...(iconColor !== undefined && { label_icon_color: iconColor }),
@@ -500,13 +502,10 @@ export function flattenProfiles(
         owner: profile.id,
         look: {
           entity: first ?? child.entity,
-          ...(drawn !== undefined && (drawn.length > 0 || typeof drawn === 'string')
-            ? { label: Array.isArray(drawn) && drawn.length === 1 ? drawn[0] : drawn }
-            : {}),
+          ...(drawn !== undefined && drawn.length > 0 && { label: drawn }),
           ...(labelType !== undefined && { label_type: labelType }),
           ...(iconColor !== undefined && { label_icon_color: iconColor }),
           ...(color !== undefined && { accent_color: color }),
-          ...(color === 'home-assistant' && first !== undefined && { lookFrom: child.entity }),
           ...(scale !== undefined && { text_scale: scale }),
         },
       };

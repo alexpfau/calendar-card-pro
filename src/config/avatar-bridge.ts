@@ -7,9 +7,10 @@
  * the same part ahead of its own label.
  *
  * Only what that renderer can already draw is bridged: a picture's address, a `person.*` (and an
- * Automatic avatar with a person, which is that person), an `mdi:` icon and an emoji. Initials
- * and `home-assistant` wait for the avatar renderer, and nothing is bridged where the child
- * forces a `label_type`, which would read the avatar part in that shape too.
+ * Automatic avatar with a person, which is that person), an `mdi:` icon, an emoji, and one or two
+ * letters written as the avatar, drawn as text. Automatic initials and `home-assistant` wait for
+ * the avatar renderer, and nothing is bridged where the child forces a `label_type`, which would
+ * read the avatar part in that shape too.
  *
  * Types only: the editor imports this through `config/profiles.ts`.
  */
@@ -44,7 +45,8 @@ export function avatarLabel(
   if (avatar === undefined) return profile.person;
   if (avatar === 'none' || avatar === 'home-assistant') return undefined;
   if (PICTURE.test(avatar) || PERSON.test(avatar) || ICON.test(avatar)) return avatar;
-  return PICTOGRAPH.test(avatar) ? avatar : undefined;
+  // One or two letters draw as text until the avatar renderer draws them in a circle.
+  return PICTOGRAPH.test(avatar) || [...avatar].length <= 2 ? avatar : undefined;
 }
 
 /**
