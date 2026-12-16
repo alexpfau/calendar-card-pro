@@ -204,25 +204,43 @@ function profileBlock(
     rowsOf,
   );
   const { count, partial } = profileTotals(lists);
-  // A list that cannot be read says why on a line of its own, as a failed one does; where every
-  // list says the same, the block says it once, as a list's block does.
-  const said = lists.filter((list) => SAYS_WHY.has(list.status));
+  // A list that cannot be read, or that Home Assistant reports unavailable, says why on a line of
+  // its own, as a failed one does, since the block's header names no list; where every list says
+  // the same, the block says it once, as a list's block does.
+  const said = lists.filter((list) => listStatus(list) && list.status !== 'failed');
   const alike =
-    rows.length === 0 &&
-    said.length === lists.length &&
-    new Set(said.map((list) => list.status)).size === 1;
-  if (alike)
-    return { key, profile, lists, rows, count, partial, status: said[0].status as BlockStatus };
-  const failures = lists.filter((list) => list.status === 'failed' || SAYS_WHY.has(list.status));
+    rows.length === 0 && said.length === lists.length && new Set(said.map(listStatus)).size === 1;
+  if (alike) return { key, profile, lists, rows, count, partial, status: listStatus(said[0]) };
+  const failures = lists.filter((list) => listStatus(list) !== undefined);
   const base = { key, profile, lists, rows, count, partial, failures };
   if (rows.length) return base;
   if (lists.some((list) => list.status === 'loading')) return { ...base, status: 'loading' };
   if (failures.length === lists.length) return base;
-  return { ...base, status: lists.some((list) => list.available) ? 'allDone' : 'unavailable' };
+  return { ...base, status: 'allDone' };
 }
 
-/** The states in which a list says why it draws no rows, beside failing. */
-const SAYS_WHY: ReadonlySet<string> = new Set(['needsVersion', 'notSetUp']);
+/**
+ * What a list of a profile's block says on a line of its own (backlog item 821): that it failed,
+ * needs a newer Home Assistant or is not set up, or that it is unavailable, gone from Home
+ * Assistant or kept from its last snapshot. Undefined for a list read, or loading.
+ *
+ * @param list - The list
+ * @returns Its line's status
+ */
+export function listStatus(list: ListModel): BlockStatus | undefined {
+  switch (list.status) {
+    case 'failed':
+    case 'needsVersion':
+    case 'notSetUp':
+      return list.status;
+    case 'notFound':
+      return 'unavailable';
+    case 'loading':
+      return undefined;
+    default:
+      return list.available ? undefined : 'unavailable';
+  }
+}
 
 /** The states in which a list holds no rows to draw yet. */
 const UNREAD: ReadonlySet<string> = new Set(['loading', 'needsVersion', 'notSetUp', 'failed']);

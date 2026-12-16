@@ -186,6 +186,11 @@ describe("a profile's queue", () => {
     const [differ] = listBlocks([old, unset], () => anna);
     expect(differ.status).toBeUndefined();
     expect(differ.failures?.map((each) => each.id)).toEqual(['todo.old', 'todo.unset']);
+    // Gone from Home Assistant, or kept from its last snapshot: Unavailable, on its own line.
+    const gone = list('todo.gone', [], { status: 'notFound', available: false });
+    const stale = list('todo.stale', [row('todo.stale', 's')], { available: false });
+    const [held] = listBlocks([work, gone, stale], () => anna);
+    expect(held.failures?.map((each) => each.id)).toEqual(['todo.gone', 'todo.stale']);
   });
 
   it('counts a failed list holding an old snapshot nowhere, on every surface alike', () => {

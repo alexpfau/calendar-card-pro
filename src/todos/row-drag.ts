@@ -612,11 +612,12 @@ export function createRowDrag(session: Session, options: RowDragOptions): RowDra
     const lists = new Set([
       ...[...takers].filter((id) => drawn.has(id)),
       // A profile's block takes the row where one of its lists can (backlog item 821).
-      ...[...drawn].filter(
-        (id) =>
-          id.startsWith('profile:') &&
-          !!options.profileLists?.(id.slice('profile:'.length)).some((list) => takers.has(list)),
-      ),
+      // Not the block it is in: a drop there reorders its run, or does nothing, as in a list's.
+      ...[...drawn].filter((id) => {
+        if (!id.startsWith('profile:')) return false;
+        const members = options.profileLists?.(id.slice('profile:'.length)) ?? [];
+        return !members.includes(list.id) && members.some((each) => takers.has(each));
+      }),
     ]);
     return run || lists.size ? { key: row.key, listId: list.id, run, lists } : undefined;
   };

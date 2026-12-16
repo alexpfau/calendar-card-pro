@@ -63,6 +63,7 @@ import {
   floorOf,
   listBlocks,
   offersToday,
+  listStatus,
   pickRows,
   profileTotals,
   shownLists,
@@ -2159,11 +2160,12 @@ export function createSidebar(
                               )
                         }
                         ${
-                          block.failures?.map((list) =>
-                            list.status === 'needsVersion' || list.status === 'notSetUp'
-                              ? statusRow(list.status, list, false, true)
-                              : statusRow('failed', list, true),
-                          ) ?? nothing
+                          block.failures?.map((list) => {
+                            const why = listStatus(list);
+                            return !block.lists || why === 'failed' || why === undefined
+                              ? statusRow('failed', list, true)
+                              : statusRow(why, list, false, true);
+                          }) ?? nothing
                         }
                         ${block.status ? statusRow(block.status, block.list) : nothing}
                         ${
