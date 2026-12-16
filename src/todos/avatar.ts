@@ -12,6 +12,8 @@
 
 import type { CSSResult, TemplateResult, css as cssTag, html as htmlTag } from 'lit';
 
+import type { renderPicture } from '../rendering/picture';
+
 /** What an avatar draws inside its circle. */
 export type AvatarShape =
   /** A picture filling the circle; `letters` take its place where it fails to load. */
@@ -30,6 +32,15 @@ export interface AvatarData {
   readonly color?: string;
   /** The profile's name, which the avatar never says aloud: it is decorative beside it. */
   readonly name: string;
+}
+
+/**
+ * What an avatar is drawn with: the html tag of the Lit drawing it, and the card's one picture
+ * template (`rendering/picture.ts`), the kit's `picture` in `todos.js`.
+ */
+export interface AvatarTags {
+  readonly html: typeof htmlTag;
+  readonly picture: typeof renderPicture;
 }
 
 /** How one surface draws an avatar. */
@@ -131,16 +142,17 @@ export function lettersAreWide(letters: string): boolean {
 /**
  * An avatar, round, hidden from assistive technology: its profile's name is said beside it.
  *
- * @param html - The html tag of the Lit drawing it
+ * @param tags - The html tag and the picture template it is drawn with
  * @param data - The avatar
  * @param options - How this surface draws it
  * @returns The avatar
  */
 export function renderAvatar(
-  html: typeof htmlTag,
+  tags: AvatarTags,
   data: AvatarData,
   options: AvatarOptions = {},
 ): TemplateResult {
+  const { html, picture } = tags;
   const { shape, color } = data;
   const small = options.small === true;
   const letters = shape.kind === 'picture' || shape.kind === 'initials' ? shape.letters : '';
@@ -168,14 +180,12 @@ export function renderAvatar(
   const lettersPart = html`<span class="ccp-avatar-letters">${drawn}</span>`;
   const inner =
     shape.kind === 'picture'
-      ? html`<img
-            class="ccp-avatar-img"
-            src=${shape.src}
-            alt=""
-            decoding="async"
-            @error=${pictureFailed}
-            @load=${pictureLoaded}
-          />${lettersPart}`
+      ? html`${picture(shape.src, {
+          className: 'ccp-avatar-img',
+          alt: '',
+          onError: pictureFailed,
+          onLoad: pictureLoaded,
+        })}${lettersPart}`
       : shape.kind === 'icon'
         ? html`<ha-icon class="ccp-avatar-mdi" icon=${shape.icon}></ha-icon>`
         : shape.kind === 'emoji'

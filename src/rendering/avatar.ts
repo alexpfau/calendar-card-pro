@@ -12,9 +12,20 @@
  * - One or two letters: drawn as written, upper case. Longer text draws its initials.
  */
 
+import { type TemplateResult, html } from 'lit';
+
+import { renderPicture } from './picture';
 import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
-import { type AvatarData, type AvatarShape, NO_LETTERS_ICON, initialsOf } from '../todos/avatar';
+import {
+  type AvatarData,
+  type AvatarOptions,
+  type AvatarShape,
+  type AvatarTags,
+  NO_LETTERS_ICON,
+  initialsOf,
+  renderAvatar,
+} from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
 import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
@@ -215,4 +226,19 @@ export function entryAvatar(
       ? undefined
       : EventUtils.getEntryAccentColor(entry, config, undefined, hass);
   return identityAvatar(identity, config, color, hass, locale);
+}
+
+/** The card's own tags an avatar is drawn with. */
+const CARD_TAGS: AvatarTags = { html, picture: renderPicture };
+
+/**
+ * An avatar as the card draws it (`todos/avatar.ts` › `renderAvatar`), with the card's Lit and its
+ * one picture template.
+ *
+ * @param data - The avatar
+ * @param options - How this surface draws it
+ * @returns The avatar
+ */
+export function drawAvatar(data: AvatarData, options?: AvatarOptions): TemplateResult {
+  return renderAvatar(CARD_TAGS, data, options);
 }

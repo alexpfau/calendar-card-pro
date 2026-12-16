@@ -9,12 +9,13 @@ import { TemplateResult, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { drawAvatar } from './avatar';
 import { renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type AvatarData, renderAvatar } from '../todos/avatar';
+import type { AvatarData } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -835,7 +836,7 @@ export function renderLabelRun(
   const own = renderOwnLabelRun(parts, matched, hass);
   if (parts.avatar === undefined) return own;
   // On a line one line of text high the circle is small, and initials draw one letter.
-  const avatar = renderAvatar(html, parts.avatar, { small: true, className: 'row-avatar' });
+  const avatar = drawAvatar(parts.avatar, { small: true, className: 'row-avatar' });
   return own === nothing ? avatar : [avatar, ...(Array.isArray(own) ? own : [own])];
 }
 
@@ -1688,7 +1689,7 @@ export function renderEventContent(
   const avatarEl =
     avatar === undefined
       ? undefined
-      : renderAvatar(html, avatar, { small: smallAvatar, className: 'row-avatar' });
+      : drawAvatar(avatar, { small: smallAvatar, className: 'row-avatar' });
 
   // The row's own words, in their language's direction where the dashboard runs the other way.
   const own = (text: string): string => TextDirection.inLanguageDirection(text, languageMark);

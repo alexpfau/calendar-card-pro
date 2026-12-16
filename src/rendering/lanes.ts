@@ -11,12 +11,12 @@ import { TemplateResult, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
-import { identityAvatar } from './avatar';
+import { drawAvatar, identityAvatar } from './avatar';
 import * as Leaves from './leaves';
 import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type AvatarData, renderAvatar } from '../todos/avatar';
+import type { AvatarData } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
@@ -334,7 +334,7 @@ export function renderLaneHeader(
     <span class="lane-label" aria-hidden="true"
       >${
         head.avatar !== undefined
-          ? renderAvatar(html, head.avatar.data, { className: 'lane-avatar' })
+          ? drawAvatar(head.avatar.data, { className: 'lane-avatar' })
           : labels.length > 0
             ? labels
             : html`<span class="lane-initial">${initialOf(head.name)}</span>`

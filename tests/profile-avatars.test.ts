@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { resolveAvatar } from '../src/rendering/avatar';
+import { renderPicture } from '../src/rendering/picture';
 import { identityStyles, needsIdentityStyles } from '../src/rendering/identity-styles';
 import { renderLabel } from '../src/rendering/leaves';
 import { withoutLaneLabel } from '../src/rendering/presentation';
@@ -102,7 +103,7 @@ describe('resolveAvatar', () => {
 describe('renderAvatar', () => {
   const draw = (data: AvatarData, small = false) => {
     const host = document.createElement('div');
-    render(renderAvatar(html, data, { small, size: '18px' }), host);
+    render(renderAvatar({ html, picture: renderPicture }, data, { small, size: '18px' }), host);
     return host.firstElementChild as HTMLElement;
   };
 

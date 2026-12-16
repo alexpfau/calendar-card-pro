@@ -11,6 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
+import { avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -22,6 +23,8 @@ import type { TodoKit } from './kit';
  */
 export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
   return css`
+    ${avatarStyles(css)}
+
     /* Every to-do surface sizes from its own box, so a long title never widens its column. */
     .todo-surface {
       box-sizing: border-box;

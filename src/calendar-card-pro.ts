@@ -57,7 +57,7 @@ import { RippleRelease } from './interaction/ripple-release';
 import * as ScrollEdge from './interaction/scroll-edge';
 import { type SearchHost, SearchSession } from './interaction/search-session';
 import * as Activation from './rendering/activation';
-import { identityAvatar } from './rendering/avatar';
+import { drawAvatar, identityAvatar } from './rendering/avatar';
 import * as CardSize from './rendering/card-size';
 import * as ChipStrip from './rendering/chip-strip';
 import * as DayPanel from './rendering/day-panel';
@@ -80,7 +80,6 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
-import { renderAvatar } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -15879,7 +15878,7 @@ class CalendarCardPro extends LitElement {
       this.safeHass,
       this.effectiveLanguage,
     );
-    return data === undefined ? undefined : renderAvatar(html, data, { size: '100%' });
+    return data === undefined ? undefined : drawAvatar(data);
   }
 
   /**
