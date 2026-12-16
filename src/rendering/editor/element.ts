@@ -10071,7 +10071,11 @@ export class CalendarCardProEditor extends LitElement {
       ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
       <p class="page-line">
         <span
-          >${this._string(ctx, sections.length === 0 ? 'conversion.empty' : 'conversion.intro')}</span
+          >${
+            sections.length === 0
+              ? this._string(ctx, 'conversion.empty')
+              : this._string(ctx, 'conversion.intro')
+          }</span
         >
       </p>
       ${sections}
