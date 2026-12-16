@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kaartstandaard",
   "widthResetHint": "Dubbelklik om te herstellen",
-  "widthEnterHint": "Druk op Enter om te herstellen"
+  "widthEnterHint": "Druk op Enter om te herstellen",
+  "reasonChanged": "Het is intussen ergens anders gewijzigd.",
+  "reasonNewer": "Een nieuwere versie van de kaart beheert de personen en prioriteit ervan.",
+  "reasonTooLong": "De notities zouden te lang worden voor deze lijst.",
+  "assignedTo": "Toegewezen aan",
+  "nobody": "Niemand",
+  "assignedToNames": "toegewezen aan {names}",
+  "unknownPerson": "Onbekend",
+  "priority": "Prioriteit",
+  "priorityNone": "Geen",
+  "priorityLow": "Laag",
+  "priorityMedium": "Gemiddeld",
+  "priorityHigh": "Hoog",
+  "lowPriority": "lage prioriteit",
+  "mediumPriority": "gemiddelde prioriteit",
+  "highPriority": "hoge prioriteit"
 }

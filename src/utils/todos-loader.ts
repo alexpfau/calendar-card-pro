@@ -31,6 +31,7 @@ import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
+import { renderPicture } from '../rendering/picture';
 import {
   KIT_VERSION,
   type LaneLabel,
@@ -151,6 +152,7 @@ const cardKit = (): TodoKit => ({
   supportsColorMix,
   entityColors,
   label: todoListLabel,
+  picture: renderPicture,
   search: { fold: foldText, monthHeading },
 });
 

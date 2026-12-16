@@ -12,10 +12,11 @@
 import type { TemplateResult } from 'lit';
 import type { ChildPart } from 'lit/directive.js';
 
-import { notesLimit } from './assignees';
+import { limitedGate, notesLimit } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
+import { ICON_CHECK, ICON_NOBODY } from './icons';
 import type { TodoKit } from './kit';
 import { type ListModel, type Model, type RowModel, notesOf } from './model';
 import {
@@ -26,8 +27,9 @@ import {
   moveText,
   repeats,
 } from './move';
-import { parseNotes } from './notes-line';
+import { type Priority, parseNotes, sameAssignees } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
+import { personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
@@ -234,6 +236,12 @@ export function reasonText(reason: Reason | undefined, strings: TodoStrings): st
       return strings.reasonEditing;
     case 'unconfigured':
       return strings.reasonNotOnCard;
+    case 'changed':
+      return strings.reasonChanged;
+    case 'newer':
+      return strings.reasonNewer;
+    case 'too_long':
+      return strings.reasonTooLong;
     default:
       return reason && !TOKEN.test(reason) ? reason : strings.reasonUnknown;
   }
@@ -573,6 +581,127 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
   );
 }
 
+/** What the details' Assigned to and Priority show, and how they change the draft. */
+interface Picks {
+  /** The people picked, where they differ from the to-do's. */
+  readonly assignees?: readonly string[];
+  /** The priority picked; null for none. */
+  readonly priority?: Priority | null;
+  /** Whether they can be changed here. */
+  readonly editable: boolean;
+  set(next: { assignees?: readonly string[]; priority?: Priority | null }): void;
+  focus(selector: string): void;
+}
+
+/**
+ * The details' Assigned to and Priority (backlog item 817), between the list and the notes, as
+ * labeled tiles: Nobody, then each person with her face and name, a check on each one picked; and
+ * None, Low, Medium and High, one of them chosen. Assigned to shows on a list that takes assignees,
+ * Priority where `todos.priority` is on; each is saved with the rest of the details.
+ *
+ * @param session - The surface's session
+ * @param row - The to-do's row
+ * @param list - The list it is saved on
+ * @param picks - What is picked, and how a pick changes it
+ * @returns The two cells
+ */
+function pickers(session: Session, row: RowModel, list: ListModel, picks: Picks): TemplateResult {
+  const { html, svg, nothing } = session.kit.lit;
+  const s = session.strings();
+  const held = picks.assignees ?? row.meta?.assignees ?? [];
+  const level = picks.priority !== undefined ? (picks.priority ?? undefined) : row.meta?.priority;
+  const roster = session.model().notesLine?.roster.people.map((person) => person.token) ?? [];
+  // Someone the notes name whom the card does not is offered too, so they can be taken off.
+  const people = [...roster, ...held.filter((token) => !roster.includes(token))];
+  const icon = (path: string, className: string) =>
+    svg`<svg class=${className} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d=${path}></path></svg>`;
+  const assigned = list.assigns
+    ? html`<div class="cell todo-pick" role="group" aria-labelledby="todo-pick-people">
+        <span class="key" id="todo-pick-people">${s.assignedTo}</span>
+        <div class="todo-tiles">
+          ${[undefined, ...people].map((token) => {
+            const pressed = token === undefined ? held.length === 0 : held.includes(token);
+            const tile = token === undefined ? undefined : personTile(session, token);
+            return html`<button
+              type="button"
+              class="todo-tile"
+              aria-pressed=${pressed ? 'true' : 'false'}
+              ?disabled=${!picks.editable}
+              @click=${() =>
+                picks.set({
+                  assignees:
+                    token === undefined
+                      ? []
+                      : held.includes(token)
+                        ? held.filter((each) => each !== token)
+                        : [...held, token],
+                })}
+            >
+              ${
+                tile
+                  ? html`<span class="todo-tile-face"
+                      >${tile.face}${icon(ICON_CHECK, 'todo-tile-check')}</span
+                    >`
+                  : icon(ICON_NOBODY, 'todo-tile-icon')
+              }<span class="todo-tile-name" dir="auto">${tile ? tile.name : s.nobody}</span>
+            </button>`;
+          })}
+        </div>
+      </div>`
+    : nothing;
+  if (!list.prioritizes) return assigned as TemplateResult;
+  const levels: ReadonlyArray<Priority | undefined> = [undefined, 1, 2, 3];
+  const words = [s.priorityNone, s.priorityLow, s.priorityMedium, s.priorityHigh];
+  const choose = (next: Priority | undefined) => {
+    picks.set({ priority: next ?? null });
+    picks.focus(`.todo-priority-pick [data-level="${next ?? 0}"]`);
+  };
+  // Arrows move the choice, as a radio group's do, mirrored where the details read right to left.
+  const keydown = (ev: KeyboardEvent) => {
+    const rtl = getComputedStyle(ev.currentTarget as Element).direction === 'rtl';
+    const step =
+      ev.key === 'ArrowDown' || ev.key === (rtl ? 'ArrowLeft' : 'ArrowRight')
+        ? 1
+        : ev.key === 'ArrowUp' || ev.key === (rtl ? 'ArrowRight' : 'ArrowLeft')
+          ? -1
+          : 0;
+    if (!step || !picks.editable) return;
+    ev.preventDefault();
+    const at = levels.indexOf(level);
+    choose(levels[(at + step + levels.length) % levels.length]);
+  };
+  return html`${assigned}
+    <div
+      class="cell todo-pick todo-priority-pick"
+      role="radiogroup"
+      aria-labelledby="todo-pick-priority"
+      @keydown=${keydown}
+    >
+      <span class="key" id="todo-pick-priority">${s.priority}</span>
+      <div class="todo-tiles">
+        ${levels.map(
+          (each, index) =>
+            html`<button
+              type="button"
+              class="todo-tile"
+              role="radio"
+              data-level=${each ?? 0}
+              aria-checked=${each === level ? 'true' : 'false'}
+              tabindex=${each === level ? '0' : '-1'}
+              ?disabled=${!picks.editable}
+              @click=${() => choose(each)}
+            >
+              ${
+                each === undefined
+                  ? html`<span class="todo-priority todo-priority-none" aria-hidden="true">–</span>`
+                  : priorityMarks(session, each)
+              }<span class="todo-tile-name">${words[index]}</span>
+            </button>`,
+        )}
+      </div>
+    </div>`;
+}
+
 /** What a row edited in place hands its details: the fields it changed, as it holds them. */
 export interface ItemSeed {
   readonly summary?: string;
@@ -637,6 +766,10 @@ export function itemSession(
     due?: DueDraft;
     /** The list chosen in the List row, which Save moves the to-do to. */
     list?: string;
+    /** Who it is assigned to, as picked in Assigned to (backlog item 817). */
+    assignees?: readonly string[];
+    /** Its priority as picked; null for none. */
+    priority?: Priority | null;
   } = { ...seeded, ...(moveTo !== undefined && { list: moveTo }) };
   /**
    * The notes as shown when typing in them began, on a card that reads the notes line: what a save
@@ -644,6 +777,11 @@ export function itemSession(
    */
   let draftedFrom: string | null | undefined =
     seeded.description !== undefined ? seededFrom : undefined;
+  /**
+   * The people and priority as Assigned to and Priority showed them when each was first picked: what
+   * a save checks they still are, so a change made elsewhere meanwhile stops it (backlog item 817).
+   */
+  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -750,6 +888,7 @@ export function itemSession(
   const close = (closeIt: () => void) => {
     draft = {};
     setAside = {};
+    pickedFrom = {};
     closeIt();
   };
 
@@ -827,6 +966,30 @@ export function itemSession(
   };
 
   /**
+   * The people and priority picked that differ from what the to-do holds, where the list they go
+   * to takes them (backlog item 817).
+   *
+   * @param row - Its row
+   * @param to - The list it is saved on
+   * @returns What changes; empty where nothing does
+   */
+  const picked = (
+    row: RowModel,
+    to: ListModel,
+  ): { assignees?: readonly string[]; priority?: Priority | null } => {
+    const held = row.meta?.assignees ?? [];
+    const level = row.meta?.priority;
+    return {
+      ...(draft.assignees !== undefined &&
+        to.assigns &&
+        !sameAssignees(draft.assignees, held) && { assignees: draft.assignees }),
+      ...(draft.priority !== undefined &&
+        to.prioritizes &&
+        (draft.priority ?? undefined) !== level && { priority: draft.priority }),
+    };
+  };
+
+  /**
    * Moves the to-do to the list chosen, with the draft's edits (spec §12.2, decision 27).
    *
    * @param list - Its list
@@ -849,12 +1012,32 @@ export function itemSession(
     // the form's wall time, a time in a clock change's repeated hour could land an hour off.
     const due = draft.due !== undefined ? gated : row.item.due;
     // Its notes as stored, line and all, where none were drafted; drafted notes take its line along
-    // on a card that reads one (backlog item 817).
+    // on a card that reads one, and so do the people and priority picked (backlog item 817).
+    const set = picked(row, target);
+    // People or a priority picked that changed elsewhere since stop the move, as they stop an edit.
+    if (
+      (set.assignees &&
+        pickedFrom.assignees &&
+        !sameAssignees(row.meta?.assignees ?? [], pickedFrom.assignees)) ||
+      (set.priority !== undefined &&
+        'priority' in pickedFrom &&
+        row.meta?.priority !== pickedFrom.priority)
+    ) {
+      error = fill(session.strings().saveFailed, {
+        reason: reasonText('changed', session.strings()),
+      });
+      update();
+      return;
+    }
     const description =
-      draft.description === undefined
+      draft.description === undefined && !set.assignees && set.priority === undefined
         ? row.item.description
         : row.meta
-          ? notesWith(draft.description || null, row.item.description)
+          ? notesWith(
+              draft.description !== undefined ? draft.description || null : notesOf(row),
+              row.item.description,
+              set,
+            )
           : draft.description || null;
     submitted = { summary, due, description };
     phase = 'moving';
@@ -906,7 +1089,8 @@ export function itemSession(
       }
       if (!sameDue(due, row.item.due)) change.due = due;
     }
-    if (!Object.keys(change).length) {
+    const set = picked(row, list);
+    if (!Object.keys(change).length && !Object.keys(set).length) {
       close(closeIt);
       return;
     }
@@ -916,11 +1100,37 @@ export function itemSession(
     error = '';
     update();
     const later = laterOutcome(session, row.item.summary);
+    const edited = editedNotes(
+      change,
+      draftedFrom !== undefined ? draftedFrom : notesOf(row),
+      !!row.meta,
+    );
+    // People and priority are parts of the notes line, each from what it showed (backlog item 817).
+    const sent: Change = Object.keys(set).length
+      ? {
+          ...edited,
+          notes: {
+            ...edited.notes,
+            ...(set.assignees && {
+              assignees: {
+                from: pickedFrom.assignees ?? row.meta?.assignees ?? [],
+                to: set.assignees,
+              },
+            }),
+            ...(set.priority !== undefined && {
+              priority: {
+                from: 'priority' in pickedFrom ? pickedFrom.priority : row.meta?.priority,
+                to: set.priority ?? undefined,
+              },
+            }),
+          },
+        }
+      : edited;
     ops.start({
       ...editWrite(
         listId,
         row.item.uid,
-        editedNotes(change, draftedFrom !== undefined ? draftedFrom : notesOf(row), !!row.meta),
+        sent,
         list.mask,
         session.gate(listId, 'allow_edit'),
         notesLimit(session.host.hass(), listId),
@@ -1058,6 +1268,7 @@ export function itemSession(
       const dueDraft = draft.due ?? draftOf(item.due, new Date(clock.now));
       const moveDue = target ? dueFrom(dueDraft, target) : undefined;
       const dirty =
+        Object.keys(picked(row, shape)).length > 0 ||
         (draft.summary !== undefined && draft.summary.trim() !== item.summary) ||
         (draftedNotes !== undefined && (draftedNotes || null) !== notesOf(row)) ||
         (draft.due !== undefined && !sameDue(dueFrom(draft.due, list) ?? NO_DUE, item.due)) ||
@@ -1315,13 +1526,31 @@ export function itemSession(
             ? html`<div class="sub todo-move-line">${strings.reopenToMove}</div>`
             : nothing
         }
-        ${
+        ${((lines) =>
+          shape.assigns || shape.prioritizes
+            ? html`${lines}${pickers(session, row, shape, {
+                assignees: draft.assignees,
+                priority: draft.priority,
+                editable: editable(FEATURE.notes) && !busy && !row.meta?.newer,
+                set: (next) => {
+                  if (next.assignees && draft.assignees === undefined) {
+                    pickedFrom = { ...pickedFrom, assignees: row.meta?.assignees ?? [] };
+                  }
+                  if (next.priority !== undefined && draft.priority === undefined) {
+                    pickedFrom = { ...pickedFrom, priority: row.meta?.priority };
+                  }
+                  draft = { ...draft, ...next };
+                  update();
+                },
+                focus: updateFocusing,
+              })}`
+            : lines)(
           moveLines.length
             ? html`<div class="sub todo-move-line" id="todo-move-lines">
                 ${moveLines.join(' ')}
               </div>`
-            : nothing
-        }
+            : nothing,
+        )}
         ${
           target && !target.keeps.notes
             ? nothing
@@ -1587,7 +1816,12 @@ export function addSession(
         title: title.trim(),
         data: fields.data,
         bits: fields.bits,
-        gate: session.gate(list.id),
+        gate: limitedGate(
+          session.host.hass(),
+          list.id,
+          fields.data.description as string | null | undefined,
+          session.gate(list.id),
+        ),
         onChange: follow,
       }),
     );

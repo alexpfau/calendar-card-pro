@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Standard for kortet",
   "widthResetHint": "Dobbeltklikk for å nullstille",
-  "widthEnterHint": "Trykk på Enter for å nullstille"
+  "widthEnterHint": "Trykk på Enter for å nullstille",
+  "reasonChanged": "Det vart endra ein annan stad i mellomtida.",
+  "reasonNewer": "Ein nyare versjon av kortet tek vare på personane og prioriteten.",
+  "reasonTooLong": "Notata ville vorte for lange for denne lista.",
+  "assignedTo": "Tildelt",
+  "nobody": "Ingen",
+  "assignedToNames": "tildelt {names}",
+  "unknownPerson": "Ukjend",
+  "priority": "Prioritet",
+  "priorityNone": "Ingen",
+  "priorityLow": "Låg",
+  "priorityMedium": "Middels",
+  "priorityHigh": "Høg",
+  "lowPriority": "låg prioritet",
+  "mediumPriority": "middels prioritet",
+  "highPriority": "høg prioritet"
 }

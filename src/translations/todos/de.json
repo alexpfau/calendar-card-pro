@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatisch",
   "widthCardDefault": "Kartenvorgabe",
   "widthResetHint": "Zum Zurücksetzen doppelklicken",
-  "widthEnterHint": "Zum Zurücksetzen die Eingabetaste drücken"
+  "widthEnterHint": "Zum Zurücksetzen die Eingabetaste drücken",
+  "reasonChanged": "Sie wurde inzwischen an anderer Stelle geändert.",
+  "reasonNewer": "Eine neuere Version der Karte verwaltet ihre Personen und Priorität.",
+  "reasonTooLong": "Die Notizen wären für diese Liste zu lang.",
+  "assignedTo": "Zugewiesen an",
+  "nobody": "Niemand",
+  "assignedToNames": "zugewiesen an {names}",
+  "unknownPerson": "Unbekannt",
+  "priority": "Priorität",
+  "priorityNone": "Keine",
+  "priorityLow": "Niedrig",
+  "priorityMedium": "Mittel",
+  "priorityHigh": "Hoch",
+  "lowPriority": "niedrige Priorität",
+  "mediumPriority": "mittlere Priorität",
+  "highPriority": "hohe Priorität"
 }

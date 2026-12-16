@@ -110,5 +110,20 @@
   "widthAutomatic": "Automatski",
   "widthCardDefault": "Podrazumevana širina kartice",
   "widthResetHint": "Kliknite dvaput za vraćanje podrazumevane širine",
-  "widthEnterHint": "Pritisnite Enter za vraćanje podrazumevane širine"
+  "widthEnterHint": "Pritisnite Enter za vraćanje podrazumevane širine",
+  "reasonChanged": "U međuvremenu je izmenjen negde drugde.",
+  "reasonNewer": "Novija verzija kartice čuva njegove osobe i prioritet.",
+  "reasonTooLong": "Beleške bi bile predugačke za ovu listu.",
+  "assignedTo": "Dodeljeno",
+  "nobody": "Niko",
+  "assignedToNames": "dodeljeno: {names}",
+  "unknownPerson": "Nepoznato",
+  "priority": "Prioritet",
+  "priorityNone": "Bez",
+  "priorityLow": "Nizak",
+  "priorityMedium": "Srednji",
+  "priorityHigh": "Visok",
+  "lowPriority": "nizak prioritet",
+  "mediumPriority": "srednji prioritet",
+  "highPriority": "visok prioritet"
 }

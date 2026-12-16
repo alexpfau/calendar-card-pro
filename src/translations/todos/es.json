@@ -106,5 +106,20 @@
   "widthAutomatic": "Automático",
   "widthCardDefault": "Valor predeterminado de la tarjeta",
   "widthResetHint": "Haz doble clic para restablecer",
-  "widthEnterHint": "Pulsa Intro para restablecer"
+  "widthEnterHint": "Pulsa Intro para restablecer",
+  "reasonChanged": "Mientras tanto, se cambió en otro lugar.",
+  "reasonNewer": "Una versión más reciente de la tarjeta guarda sus personas y su prioridad.",
+  "reasonTooLong": "Las notas serían demasiado largas para esta lista.",
+  "assignedTo": "Asignada a",
+  "nobody": "Nadie",
+  "assignedToNames": "asignada a {names}",
+  "unknownPerson": "Desconocido",
+  "priority": "Prioridad",
+  "priorityNone": "Ninguna",
+  "priorityLow": "Baja",
+  "priorityMedium": "Media",
+  "priorityHigh": "Alta",
+  "lowPriority": "prioridad baja",
+  "mediumPriority": "prioridad media",
+  "highPriority": "prioridad alta"
 }

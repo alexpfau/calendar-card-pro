@@ -2288,8 +2288,18 @@ class CalendarCardPro extends LitElement {
     if (memo && memo.from === config) return memo.roster;
     const projection = config?._identities;
     const roster: TodoRoster = {
-      people: projection ? Identities.rosterPeople(projection.identities) : [],
+      people: projection
+        ? Identities.rosterPeople(projection.identities).map((person) => {
+            const identity = projection.identities.find((each) => each.id === person.identity)!;
+            // A face shows the first part of the person's look that is a picture, else her initial.
+            const picture = Helpers.labelParts(Identities.lookLabel(identity)).find(
+              (part) => Helpers.resolveLabelType(part, identity.label_type) === 'image',
+            );
+            return picture === undefined ? person : { ...person, picture };
+          })
+        : [],
       takesAssignees: (listId) => !!config && Identities.takesAssignees(listId, config),
+      ownerOf: (listId) => (config ? Identities.listOwner(listId, config) : undefined),
     };
     this._rosterMemo = { from: config, roster };
     return roster;

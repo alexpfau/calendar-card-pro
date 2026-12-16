@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatikus",
   "widthCardDefault": "A kártya alapértéke",
   "widthResetHint": "Visszaállítás dupla kattintással",
-  "widthEnterHint": "Visszaállítás az Enter billentyűvel"
+  "widthEnterHint": "Visszaállítás az Enter billentyűvel",
+  "reasonChanged": "Közben máshol módosították.",
+  "reasonNewer": "A kártya egy újabb verziója tárolja a személyeit és a prioritását.",
+  "reasonTooLong": "A jegyzetei túl hosszúak lennének ehhez a listához.",
+  "assignedTo": "Hozzárendelve",
+  "nobody": "Senki",
+  "assignedToNames": "hozzárendelve: {names}",
+  "unknownPerson": "Ismeretlen",
+  "priority": "Prioritás",
+  "priorityNone": "Nincs",
+  "priorityLow": "Alacsony",
+  "priorityMedium": "Közepes",
+  "priorityHigh": "Magas",
+  "lowPriority": "alacsony prioritás",
+  "mediumPriority": "közepes prioritás",
+  "highPriority": "magas prioritás"
 }

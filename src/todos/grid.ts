@@ -29,6 +29,7 @@ import {
   samePlan,
 } from './grid-plan';
 import type { TodoKit } from './kit';
+import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
@@ -230,12 +231,28 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
    * A to-do's ring and title, as a pill and a marker draw them, its list's label between them as an
    * event's calendar label leads its title. Grid draws no lane header, so a lane keeps it.
    */
-  const face = (session: Session, todo: DayTodo, labeled: boolean, extra?: string) => {
-    const label = labeled ? session.label(todo.list) : nothing;
+  const face = (
+    session: Session,
+    todo: DayTodo,
+    labeled: boolean,
+    extra?: string,
+    single = true,
+  ) => {
+    // An assigned shared to-do's faces take its list's label (backlog item 817, decision D11); a
+    // collapsed marker, which names its first to-do for several, keeps the label rule.
+    const who = single && drawsPeople(session.model()) ? assigneesShown(todo.list, todo.row) : [];
+    const label = who.length
+      ? faces(session, who, 'mark')
+      : labeled
+        ? session.label(todo.list)
+        : nothing;
     const mark = h.rowMark(todo.row);
+    const priority = single ? priorityShown(todo.list, todo.row) : undefined;
+    const lead =
+      label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`;
     // One binding after the ring, so a pill or marker without a label keeps its markup.
     return html`<span class=${todo.row.done ? 'todo-line-ring done' : 'todo-line-ring'}></span>${
-        label === nothing ? mark : html`${mark}<span class="todo-grid-label">${label}</span>`
+        priority === undefined ? lead : html`${lead}${priorityMarks(session, priority)}`
       }<span class="todo-grid-title" dir="auto">${todo.row.item.summary}</span
       >${extra ? html`<span class="todo-grid-extra">${extra}</span>` : nothing}`;
   };
@@ -432,6 +449,7 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
         input.showLabels &&
           placed.ids.every((id) => todos.get(id)?.todo.list.id === first.todo.list.id),
         ` · ${more}`,
+        false,
       )}
     </button>`;
   };

@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatique",
   "widthCardDefault": "Valeur par défaut de la carte",
   "widthResetHint": "Double-cliquez pour réinitialiser",
-  "widthEnterHint": "Appuyez sur Entrée pour réinitialiser"
+  "widthEnterHint": "Appuyez sur Entrée pour réinitialiser",
+  "reasonChanged": "Elle a été modifiée ailleurs entre-temps.",
+  "reasonNewer": "Une version plus récente de la carte conserve ses personnes et sa priorité.",
+  "reasonTooLong": "Ses notes seraient trop longues pour cette liste.",
+  "assignedTo": "Attribuée à",
+  "nobody": "Personne",
+  "assignedToNames": "attribuée à {names}",
+  "unknownPerson": "Inconnu",
+  "priority": "Priorité",
+  "priorityNone": "Aucune",
+  "priorityLow": "Basse",
+  "priorityMedium": "Moyenne",
+  "priorityHigh": "Haute",
+  "lowPriority": "priorité basse",
+  "mediumPriority": "priorité moyenne",
+  "highPriority": "priorité haute"
 }

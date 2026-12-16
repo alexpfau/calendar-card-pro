@@ -106,5 +106,20 @@
   "widthAutomatic": "Automatisk",
   "widthCardDefault": "Kortets standard",
   "widthResetHint": "Dobbeltklik for at nulstille",
-  "widthEnterHint": "Tryk på Enter for at nulstille"
+  "widthEnterHint": "Tryk på Enter for at nulstille",
+  "reasonChanged": "Den blev ændret et andet sted i mellemtiden.",
+  "reasonNewer": "En nyere version af kortet gemmer dens personer og prioritet.",
+  "reasonTooLong": "Noterne ville blive for lange til denne liste.",
+  "assignedTo": "Tildelt",
+  "nobody": "Ingen",
+  "assignedToNames": "tildelt {names}",
+  "unknownPerson": "Ukendt",
+  "priority": "Prioritet",
+  "priorityNone": "Ingen",
+  "priorityLow": "Lav",
+  "priorityMedium": "Mellem",
+  "priorityHigh": "Høj",
+  "lowPriority": "lav prioritet",
+  "mediumPriority": "mellem prioritet",
+  "highPriority": "høj prioritet"
 }

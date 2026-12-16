@@ -39,6 +39,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { Announcer } from './announce';
+import { AssignmentRead } from './assignments';
 import * as Audit from './audit';
 import * as Buttons from './buttons';
 import * as CalendarList from './calendar-list';
@@ -9791,7 +9792,9 @@ export class CalendarCardProEditor extends LitElement {
     const chassis = Subforms.chassisSchemas(ctx.language, config);
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
     const kindLabel = this._string(ctx, 'people.kind');
-    const locked = People.hasAssignments(id)
+    // Who the card's to-dos are assigned to, read from its lists while this page is open.
+    this._assignments.update(hass, People.listIdsOf(config));
+    const locked = People.hasAssignments(identity, this._assignments.assigned())
       ? this._string(ctx, 'people.kind.locked', { name })
       : undefined;
     const label = typeof written.label === 'string' ? written.label : undefined;
@@ -12224,6 +12227,9 @@ export class CalendarCardProEditor extends LitElement {
   private _drawnColorTemplates = new Set<string>();
 
   /** The title template, rendered by Home Assistant only for what it says is wrong with it. */
+  /** Who the card's to-dos are assigned to, which an identity's page reads (`assignments.ts`). */
+  private readonly _assignments = new AssignmentRead(() => this.requestUpdate());
+
   private _titleCheck = new Templates.TemplateSubscription({
     onResult: () => {
       this._titleError = undefined;

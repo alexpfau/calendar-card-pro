@@ -303,17 +303,18 @@ export function editedNotes(change: Change, opened: string | null, reads: boolea
  *
  * @param notes - The notes shown, as drafted
  * @param stored - The to-do's notes as stored, whose line goes with it; null for a new to-do
- * @param set - Assignees and priority to give it, over its own
+ * @param set - Assignees and priority to give it, over its own; a null priority takes it off
  * @returns The notes to send; null for none
  */
 export function notesWith(
   notes: string | null,
   stored: string | null,
-  set: { readonly assignees?: readonly string[]; readonly priority?: Priority } = {},
+  set: { readonly assignees?: readonly string[]; readonly priority?: Priority | null } = {},
 ): string | null {
   let line = parseNotes(stored).line;
   if (set.assignees) line = withAssignees(line, set.assignees);
-  if (set.priority !== undefined) line = withPriority(line, set.priority);
+  // Null takes a priority off.
+  if (set.priority !== undefined) line = withPriority(line, set.priority ?? undefined);
   return composeNotes(notes, line);
 }
 
