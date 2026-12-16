@@ -35,6 +35,8 @@ export type Route =
    * once and keeps through renames: a page an outside change takes the identity from closes.
    */
   | { readonly kind: 'identity'; readonly id: string }
+  /** The review of the calendars that look like people (backlog item 822). */
+  | { readonly kind: 'conversion' }
   | { readonly kind: 'audit'; readonly group?: string }
   | { readonly kind: 'notices' };
 
@@ -147,6 +149,8 @@ export function parentOf(
       return { route: OVERVIEW.route, focusKey: `todo-row:${route.key}` };
     case 'identity':
       return { route: OVERVIEW.route, focusKey: `identity-row:${route.id}` };
+    case 'conversion':
+      return { route: OVERVIEW.route, focusKey: 'conversion-review' };
     case 'audit':
       return { route: OVERVIEW.route, focusKey: 'more:audit' };
     case 'notices':
