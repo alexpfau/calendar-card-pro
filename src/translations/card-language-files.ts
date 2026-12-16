@@ -17,9 +17,8 @@
 import { CARD_LANGUAGES } from './language-codes';
 import { importLanguageFile, keyFingerprint, siblingFileUrl, stampedValues } from './language-file';
 import enTranslations from './languages/en.json';
-import { TRANSLATIONS } from './localize';
+import { TRANSLATIONS, type CardTranslations } from './localize';
 import * as Constants from '../config/constants';
-import type * as Types from '../config/types';
 import * as Logger from '../utils/logger';
 
 /** Card languages the card holds itself, and so ships no file for. */
@@ -31,7 +30,7 @@ export const CARD_LANGUAGE_FILES: ReadonlyArray<string> = CARD_LANGUAGES.filter(
 );
 
 /** The card's own keys, in the order a file's card table follows. */
-const CARD_KEYS = Object.keys(enTranslations) as ReadonlyArray<keyof Types.Translations>;
+const CARD_KEYS = Object.keys(enTranslations) as ReadonlyArray<keyof CardTranslations>;
 
 /** A language file's to-do table, which `todos.js` checks against its own keys and reads. */
 export interface TodoLanguageTable {
@@ -137,7 +136,7 @@ async function fetchLanguage(code: string, cardUrl: string): Promise<void> {
 export function decodeCardLanguageFile(
   file: unknown,
   version: string = Constants.VERSION.CURRENT,
-): Types.Translations {
+): CardTranslations {
   const values = stampedValues(file, version, CARD_KEYS, 'the card');
   const table: Record<string, unknown> = { ...enTranslations };
   values.forEach((value, i) => {
@@ -151,7 +150,7 @@ export function decodeCardLanguageFile(
     if (!fits) throw new Error(`the file's value for ${CARD_KEYS[i]} is not shaped like English's`);
     table[CARD_KEYS[i]] = value;
   });
-  return table as unknown as Types.Translations;
+  return table as unknown as CardTranslations;
 }
 
 /**
