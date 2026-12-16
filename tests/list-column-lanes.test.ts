@@ -250,7 +250,7 @@ describe('a list drawing lanes', () => {
   });
 
   it('scrolls its lanes under the dates where they no longer fit, and stops swiping then', async () => {
-    // Two lanes need 24 + 45.5 + 30.5 + 2 × 112 + 12 = 336px; a fresh card enters at 352px.
+    // Two lanes need 24 + 45.5 + 30.5 + 2 × 116 + 12 = 344px; a fresh card enters at 360px.
     const toolbar = { show: true, navigation: true };
     const { card } = await mount({ toolbar }, 1200);
     const haCard = () => $(card, 'ha-card')!;
@@ -262,7 +262,10 @@ describe('a list drawing lanes', () => {
     expect($(card, '.content-container')!.hasAttribute('tabindex')).toBe(false);
 
     await resize(card, 260);
-    expect(tracks()).toBe('max-content repeat(2, minmax(112px, 1fr))');
+    expect(tracks()).toBe('max-content repeat(2, minmax(116px, 1fr))');
+    expect($(card, '.lane-matrix')!.style.getPropertyValue('--calendar-card-lane-start-room')).toBe(
+      '4px',
+    );
     expect($(card, '.lane-matrix')!.classList.contains('lane-matrix-scrolls')).toBe(true);
     expect(haCard().classList.contains('lanes-scroll')).toBe(true);
     expect(haCard().classList.contains('swipe-paging')).toBe(false);
@@ -303,13 +306,13 @@ describe('a list drawing lanes', () => {
     const { card } = await mount({}, 1200);
     const scrolls = () => $(card, 'ha-card')!.classList.contains('lanes-scroll');
 
-    await resize(card, 320);
+    await resize(card, 328);
     expect(scrolls()).toBe(false);
-    await resize(card, 319);
+    await resize(card, 327);
     expect(scrolls()).toBe(true);
-    await resize(card, 351);
+    await resize(card, 359);
     expect(scrolls()).toBe(true);
-    await resize(card, 352);
+    await resize(card, 360);
     expect(scrolls()).toBe(false);
   });
 

@@ -3662,28 +3662,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        where an event's accent bar stands, in a check target 26px wide and as tall as the row, at
        least 24px (WCAG 2.5.8), which takes 8px of the gutter before the bar, so its title starts
        4px past an event's. The Day Panel's and the Day List's rows are List's rows
-       (.month-day-table), and take the same (backlog item 519). How far the row reaches before the
-       day's content, its overhang, is named, so its wash can start where the content does
-       (below). */
+       (.month-day-table), and take the same (backlog item 519). The wash uses this overhang
+       without moving the check target or the title. */
     .day-table td.todo-cell > .todo-row,
     .month-day-table td.todo-cell > .todo-row,
     .column-events > .todo-cell > .todo-row {
       --todo-row-overhang: 8px;
       min-block-size: 24px;
       margin-inline-start: calc(-1 * var(--todo-row-overhang));
-      border-radius: 9999px;
+      border-radius: var(--calendar-card-event-border-radius, 5px);
       isolation: isolate;
     }
 
-    /* Its hover and press wash the row where an event's would, from the day's content edge, where
-       an event's box and bar start, to the row's end, which keeps the pill's round cap (backlog
-       item 525). The overhang before that edge, the half of the ring before the bar or the day
-       line and the rest of its check target, stays unwashed, so the wash never crosses the line
-       into the date's gutter; the targets, the ring and the focus ring are the row's as before
-       (RV3 19). A layer under the row's content, so its text stays on top; the row isolates it.
-       Where :has() is unknown the details button washes alone, which starts past the edge. The
-       leading edge is square, as an event's wash is at its bar: the day line or the bar runs along
-       it. */
+    /* Wash up to 8px before the event edge to cover the ring. Lane cells keep an extra leading
+       gutter for the wash; elsewhere the ring stays on the day line. The isolated layer keeps
+       the ink under the text. Where :has() is unknown the details button washes alone. */
     .day-table td.todo-cell > .todo-row::before,
     .month-day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
@@ -3691,9 +3684,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       position: absolute;
       z-index: -1;
       inset-block: 0;
-      inset-inline: max(0px, var(--todo-row-overhang)) 0;
-      border-start-end-radius: inherit;
-      border-end-end-radius: inherit;
+      inset-inline: max(0px, calc(var(--todo-row-overhang) - 8px)) 0;
+      border-radius: inherit;
       pointer-events: none;
     }
 
@@ -4622,11 +4614,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        of its rules (--todo-day-rule-width). The ring and its title stand left of the events' box,
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
-       lanes and the titles in them line up, and a page without to-dos moves nothing (backlog items
-       619 and 699). The card reads it in the ledger (--calendar-card-lane-start-room), and the
-       fits count the same room (ViewConfig.laneStartRoomPx). */
+       lanes and the titles in them line up (backlog items 619 and 699). The card reads this
+       room in addition to the leading gutter every lane keeps, and the fits count both. */
     .todo-days .lane-matrix {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
@@ -4645,7 +4636,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line .lane-matrix {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) *
@@ -4668,7 +4659,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days .column-grid.with-lanes {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) * var(--todo-day-ring-scale, 1) - 5px +
@@ -4681,7 +4672,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-days.day-line .column-grid.with-lanes {
-      --calendar-card-lane-start-room: max(
+      --calendar-card-todo-lane-start-room: max(
         0px,
         calc(
           0.575 * var(--todo-day-event-size, 14px) *

@@ -514,8 +514,8 @@ function placeLines(
 }
 
 /**
- * Where a wide month day's to-dos go (spec §4.5). They never enter the event layout: they take the
- * tracks it left free, the overdue entry first on today, then the day's to-dos in order. What
+ * Where a wide month day's to-dos go (spec §4.5). They take the tracks the event layout left free
+ * or yielded to the first timed to-do, the overdue entry first on today, then the day's to-dos in order. What
  * they cannot hold goes to the day's drawn "+N more" where an event is hidden, else to a "+N more"
  * on the last free track, else the day asks its week to keep its last line for "+N more" (`keep`),
  * which then counts them with the event it took that line from; at zero capacity, nowhere visible.

@@ -362,16 +362,13 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(mismatched).toEqual([]);
   });
 
-  it('starts a calendar to-do row’s wash at the day’s content edge, past its overhang (RV3 19)', () => {
+  it('extends the calendar to-do wash around the ring without moving its targets', () => {
     const todos = declarations(todoStyles(css).cssText);
     const ROWS = [
       '.day-table td.todo-cell > .todo-row',
       '.month-day-table td.todo-cell > .todo-row',
       '.column-events > .todo-cell > .todo-row',
     ];
-    // The row reaches before the edge by its overhang, whatever sets it, and the wash starts that
-    // far in, so the two cannot part: an overhang changed for the day line or the Day Panel's axis
-    // moves the wash with the row.
     const margins = todos.filter(
       (d) =>
         d.property === 'margin-inline-start' &&
@@ -389,15 +386,17 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'position: absolute',
       'z-index: -1',
       'inset-block: 0',
-      'inset-inline: max(0px, var(--todo-row-overhang)) 0',
-      'border-start-end-radius: inherit',
-      'border-end-end-radius: inherit',
+      'inset-inline: max(0px, calc(var(--todo-row-overhang) - 8px)) 0',
+      'border-radius: inherit',
       'pointer-events: none',
     ]);
     // The row stacks the layer under its own content.
     expect(
       todos.filter((d) => d.property === 'isolation' && d.selectors.includes(ROWS[0])),
     ).toHaveLength(1);
+    expect(
+      todos.find((d) => d.property === 'border-radius' && d.selectors.includes(ROWS[0]))?.value,
+    ).toBe('var(--calendar-card-event-border-radius, 5px)');
   });
 
   it('gives every control that answers the pointer a press too', () => {
@@ -1037,7 +1036,7 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       '--todo-row-wash-hover: var(--calendar-card-wash-hover)',
       '--todo-row-wash-pressed: var(--calendar-card-wash-pressed)',
     ]);
-    // A browser without color-mix keeps the neutral grey on the very same list (item 754).
+    // A browser without color-mix keeps the neutral gray on the very same list (item 754).
     const fallback = declarations(SHEETS.todos.cssText)
       .filter((d) => d.at.some((a) => /not\s*\(\s*color:\s*color-mix/.test(a)))
       .filter((d) => d.selectors.join(', ') === items)

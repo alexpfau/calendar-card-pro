@@ -1,7 +1,7 @@
 # list-lanes
 <div class="content-container">
   #comment "?lit$#$"
-  <div class="lane-matrix" style="--calendar-card-lane-date-justify: flex-start; --calendar-card-lane-gap: 12px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
+  <div class="lane-matrix" style="--calendar-card-lane-date-justify: flex-start; --calendar-card-lane-gap: 12px; --calendar-card-lane-separator-color: color-mix(in srgb, var(--divider-color) 75%, transparent); --calendar-card-lane-separator-width: 1px; --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room, 0px)); grid-template-columns: max-content repeat(2, minmax(0, 1fr))">
     #text "\n    "
     #comment "?lit$#$"
     #comment ""

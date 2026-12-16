@@ -146,8 +146,9 @@ across them, as Grid's all-day band draws it.
   layouts, as every title in the month's days is.
 - **Bars come first**, then each day's lines by their start time, so a bar keeps one line across
   its week.
-- **[To-dos](/features/todos#on-calendar-days) take the lines a day's events leave free**, never
-  an event's, and what does not fit joins the day's **+N more**.
+- **[To-dos](/features/todos#on-calendar-days) take the lines a day's events leave free.** If the
+  timed lines are full and the first to-do is due before the first timed event, it can take the
+  first timed line. The last visible timed event joins the day's **+N more**, and the bars stay put.
 
 Bars are filled, as Grid's banners are, so they start from two values of their own:
 
