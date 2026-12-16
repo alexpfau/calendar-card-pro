@@ -9243,15 +9243,28 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The name, whether they have a look, and the color and mark
    */
   private _ownerLook(identity: Types.Identity): OwnerLook {
-    const face = People.faceOf(identity, this.hass ?? undefined);
-    const label: CalendarView.RowLabel | undefined =
+    const hass = this.hass ?? undefined;
+    const face = People.faceOf(identity, hass);
+    // `home-assistant` reads the identity's first source's registry color and icon, as the card
+    // reads it (`config/identities.ts` › `firstSource`).
+    const source = People.ownershipOf(this._config!).firstSource.get(identity.id);
+    let label: CalendarView.RowLabel | undefined =
       face.type === 'image' || face.type === 'icon' || face.type === 'text'
         ? { type: face.type, value: face.value }
         : undefined;
+    if (label?.type === 'icon' && label.value === 'home-assistant') {
+      label =
+        source === undefined ? undefined : this._rowLabel({ entity: source, label: label.value });
+    }
+    let color: string | undefined;
+    if (EntityColors.isEntityColorSentinel(face.color)) {
+      this._registryWanted = true;
+      color = source === undefined ? undefined : EntityColors.entityColors().get(source);
+    } else if (face.color !== undefined) color = this._calendarColor(face.color);
     return {
-      name: People.nameOf(identity, this.hass),
+      name: People.nameOf(identity, hass),
       look: Identities.hasLook(identity),
-      color: face.color === undefined ? undefined : this._calendarColor(face.color),
+      color,
       label,
     };
   }
