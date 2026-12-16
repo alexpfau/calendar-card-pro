@@ -795,7 +795,7 @@ what the lists then do on the card.
 
 Choosing a list does nothing yet, and **Add** puts it on the card and opens its page. Once the
 card has a list, a **To-do Lists** block sits under Calendars, with a row per list: its color, its
-label where any list has one, its name and whether its dated to-dos show on calendar days. On a
+label where any list has one, its name and whether its dated to-dos show on calendar days. A list that belongs to a person or a shared space with a look draws in their color and mark, and its line leads with them, as in **Anna · On calendar days**. On a
 card of lists alone the block comes first, and the Layouts
 block waits for a calendar; **Card Height** is then under **Card & Header**'s **General**, where
 search finds it too, since such a card keeps its size without a layout.
