@@ -6,6 +6,7 @@
  */
 
 import {
+  mdiAccountOutline,
   mdiArrowDown,
   mdiArrowUp,
   mdiCallSplit,
@@ -45,6 +46,7 @@ import * as Buttons from './buttons';
 import * as CalendarList from './calendar-list';
 import * as Chips from './chips';
 import * as Colors from './colors';
+import * as Conversion from './conversion';
 import * as Deprecated from './deprecated';
 import { docsUrl } from './docs-pages';
 import * as Entities from './entities';
@@ -146,6 +148,7 @@ import * as AuditView from './views/audit';
 import * as CalendarView from './views/calendars';
 import * as ChipsView from './views/chips';
 import * as ColorView from './views/color';
+import * as ConversionView from './views/conversion';
 import * as Focus from './views/focus';
 import * as FullSizeView from './views/full-size';
 import * as HistoryView from './views/history';
@@ -491,6 +494,17 @@ interface OwnerLook {
 type OwnerSource =
   | { readonly kind: 'entry'; readonly key: number }
   | { readonly kind: 'todo_list'; readonly entity: string };
+
+/** How the calendars one picture is on are converted: left, a person each, or one person. */
+type SharedPick = 'leave' | 'each' | 'one';
+
+/** The review's choices while it is open (backlog item 822). */
+interface ConversionPicks {
+  /** The candidates picked, by key, among those chosen one at a time. */
+  readonly picks: ReadonlySet<string>;
+  /** For each picture on several calendars, by person, how they are converted. */
+  readonly shared: ReadonlyMap<string, SharedPick>;
+}
 
 /** The one Add panel while it is open (backlog item 821): what it holds, and what opened it. */
 interface AddState extends People.Draft {
@@ -1294,6 +1308,12 @@ export class CalendarCardProEditor extends LitElement {
 
   /** Put It Under…, while its choices are open on a list's row. */
   @state() private _putUnder?: SourceAsk;
+
+  /**
+   * The review of the calendars that look like people (backlog item 822), while it is open: the
+   * candidates picked, and for a picture on several calendars, how they are converted.
+   */
+  @state() private _conversion?: ConversionPicks;
 
   /** Unlink It, while it asks before taking a list's conditions or text size away. */
   @state() private _unlinking?: SourceAsk;
@@ -2393,6 +2413,7 @@ export class CalendarCardProEditor extends LitElement {
       return identity === undefined ? undefined : People.nameOf(identity, this.hass);
     }
     if (route.kind === 'layout') return this._layoutTitle(route.layout, this._ctx);
+    if (route.kind === 'conversion') return this._string(this._ctx, 'conversion.title');
     if (route.kind !== 'page') return undefined;
     const page = PAGES.find((each) => each.id === route.page);
     if (page === undefined) return undefined;
@@ -6102,7 +6123,8 @@ export class CalendarCardProEditor extends LitElement {
       route.kind === 'overview' ||
       route.kind === 'audit' ||
       route.kind === 'notices' ||
-      route.kind === 'layout'
+      route.kind === 'layout' ||
+      route.kind === 'conversion'
     ) {
       return true;
     }
@@ -6182,6 +6204,7 @@ export class CalendarCardProEditor extends LitElement {
     this._putUnder = undefined;
     this._unlinking = undefined;
     this._attachNote = undefined;
+    this._conversion = undefined;
     this._grab = undefined;
   }
 
@@ -7113,6 +7136,7 @@ export class CalendarCardProEditor extends LitElement {
         },
         () => this._open({ kind: 'audit' }, 'more:audit'),
       ),
+      ...this._conversionRow(ctx),
       Overview.exampleRow(t, this._openQuickSetup),
     ])}`;
   }
@@ -9672,6 +9696,584 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The review of the calendars that look like people (backlog item 822), read off the YAML as
+   * stored, which is what Apply writes into.
+   *
+   * @returns The review
+   */
+  private _review(): Conversion.Review {
+    return Conversion.reviewOf(this._rawConfig, this.hass);
+  }
+
+  /**
+   * Under the Calendars heading, what it has always drawn there (a fresh card's note on the
+   * calendars it started with), then, while calendars on the card look like people and this browser
+   * has not declined them, the line saying how many, with Review and Not Now.
+   *
+   * @param ctx - Schema context
+   * @returns The lines, or nothing
+   */
+  private _renderCalendarsLead(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const started = this._renderStartedWith(ctx);
+    const line = this._renderConversionLine(ctx);
+    if (line === nothing) return started;
+    return started === nothing ? line : html`${started} ${line}`;
+  }
+
+  /**
+   * The landing's line (backlog item 822): "3 calendars look like people", Review and Not Now, while
+   * the review offers a calendar and this browser has not declined these candidates.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or nothing
+   */
+  private _renderConversionLine(ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const review = this._review();
+    const calendars = Conversion.offeredCalendars(review);
+    if (calendars.length === 0 || Conversion.isDeclined(Conversion.signatureOf(review))) {
+      return nothing;
+    }
+    return ConversionView.landingLine(
+      calendars.length === 1
+        ? this._string(ctx, 'conversion.line_one')
+        : this._string(ctx, 'conversion.line', { count: calendars.length }),
+      {
+        label: this._string(ctx, 'conversion.review'),
+        focus: 'conversion-review',
+        onPress: () => this._openConversion('conversion-review'),
+      },
+      {
+        label: this._string(ctx, 'conversion.not_now'),
+        focus: 'conversion-decline',
+        onPress: () => {
+          Conversion.decline(Conversion.signatureOf(this._review()));
+          this.requestUpdate();
+          this._focusSoon(['[data-heading="calendars"] .heading']);
+        },
+      },
+    );
+  }
+
+  /**
+   * Under More, once this browser declined the landing's line, the row that opens the review again
+   * while calendars still look like people.
+   *
+   * @param ctx - Schema context
+   * @returns The row, or none
+   */
+  private _conversionRow(ctx: SchemaCtx): TemplateResult[] {
+    const review = this._review();
+    if (Conversion.offeredCalendars(review).length === 0) return [];
+    if (!Conversion.isDeclined(Conversion.signatureOf(review))) return [];
+    return [
+      Overview.navRow(
+        {
+          key: 'conversion-review',
+          iconPath: mdiAccountOutline,
+          title: this._string(ctx, 'conversion.title'),
+          summary: this._string(ctx, 'conversion.more'),
+        },
+        () => this._openConversion('conversion-review'),
+      ),
+    ];
+  }
+
+  /**
+   * Opens the review, every clean candidate picked and every picture on several calendars left as
+   * it is.
+   *
+   * @param focusKey - The `data-focus` key of what opened it
+   */
+  private _openConversion(focusKey: string): void {
+    this._open({ kind: 'conversion' }, focusKey);
+    this._conversion = this._freshPicks();
+  }
+
+  /** The review's choices as it opens: every clean candidate, and nothing shared. */
+  private _freshPicks(): ConversionPicks {
+    return { picks: new Set(Conversion.preselected(this._review())), shared: new Map() };
+  }
+
+  /**
+   * The candidates the review's choices convert, in the order their calendars are written.
+   *
+   * @param review - The review
+   * @param picks - Its choices
+   * @returns The candidates
+   */
+  private _chosenCandidates(
+    review: Conversion.Review,
+    picks: ConversionPicks,
+  ): Conversion.Candidate[] {
+    const shared = new Map(review.shared.map((group) => [group.person, group]));
+    const chosen = review.candidates.filter((candidate) => {
+      if (candidate.verdict === 'not_offered') return false;
+      const group = shared.get(candidate.units[0].person);
+      if (group === undefined) return picks.picks.has(candidate.key);
+      const pick = picks.shared.get(group.person) ?? 'leave';
+      return pick === 'one'
+        ? candidate.key === group.merge
+        : pick === 'each' && candidate.key !== group.merge;
+    });
+    return chosen.sort((a, b) => a.units[0].entries[0] - b.units[0].entries[0]);
+  }
+
+  /**
+   * A color as the review names it: the theme's, Home Assistant's, a template's, or as written.
+   *
+   * @param value - The color as written
+   * @param ctx - Schema context
+   * @returns Its words, and what to paint where the editor can
+   */
+  private _conversionColor(
+    value: string,
+    ctx: SchemaCtx,
+  ): { readonly color: string; readonly paint?: string } {
+    if (value === 'home-assistant') {
+      return { color: this._string(ctx, 'conversion.color.home_assistant') };
+    }
+    if (value.includes('{{') || value.includes('{%')) {
+      return { color: this._string(ctx, 'conversion.color.template') };
+    }
+    if (value === Conversion.BUILT_IN_ACCENT) {
+      return { color: this._string(ctx, 'conversion.color.theme'), paint: value };
+    }
+    return { color: value, paint: value };
+  }
+
+  /**
+   * A candidate as the review and the shortcuts show it: its before and after, what else it
+   * changes and the lists that come with it.
+   *
+   * @param candidate - The candidate
+   * @param ctx - Schema context
+   * @returns The parts
+   */
+  private _conversionModel(
+    candidate: Conversion.Candidate,
+    ctx: SchemaCtx,
+  ): Pick<ConversionView.CandidateModel, 'preview' | 'changes' | 'comes'> {
+    const hass = this.hass ?? undefined;
+    const raw = this._rawConfig;
+    const name = String(candidate.identity.name);
+    const [first] = candidate.units;
+    const [identity] = Identities.normalizeIdentities([{ id: 'preview', ...candidate.identity }]);
+    const join = (names: ReadonlyArray<string>) =>
+      EditorLocalize.formatList(ctx.language, names, 'conjunction');
+    const listName = (entity: string) => People.sourceName(raw, entity, hass);
+    const now: ConversionView.PreviewSide = {
+      name: join(candidate.units.map((unit) => unit.name)),
+      ...this._conversionColor(first.color, ctx),
+      lane:
+        candidate.units.length === 1
+          ? first.lane
+          : join([...new Set(candidate.units.map((unit) => unit.lane))]),
+    };
+    const after: ConversionView.PreviewSide = {
+      name,
+      face: PeopleView.face(People.faceOf(identity, hass), Identities.initialOf(name)),
+      ...this._conversionColor(String(candidate.identity.color), ctx),
+      lane: name,
+    };
+    const unitName = (calendar: string) =>
+      candidate.units.find((unit) => unit.calendar === calendar)?.name ??
+      this._calendarName(calendar);
+    const changes = candidate.changes.flatMap((change): string[] => {
+      switch (change.kind) {
+        case 'label_parts':
+          return [this._string(ctx, 'conversion.change.label_parts')];
+        case 'entries_differ':
+          return [this._string(ctx, 'conversion.change.entries_differ', { name })];
+        case 'lane_name':
+          return [this._string(ctx, 'conversion.change.lane_name', change)];
+        case 'lane_shared':
+          return [this._string(ctx, 'conversion.change.lane_shared', { lane: change.lane, name })];
+        case 'list_look':
+          return [
+            this._string(ctx, 'conversion.change.list_look', { list: listName(change.list), name }),
+          ];
+        case 'list_color':
+          return [
+            this._string(ctx, 'conversion.change.list_color', {
+              list: listName(change.list),
+              name,
+            }),
+          ];
+        case 'viewer':
+          return [
+            this._string(ctx, 'conversion.change.viewer', {
+              calendar: first.name,
+              list: listName(change.list),
+              name,
+            }),
+          ];
+        case 'full_size':
+          return [this._string(ctx, 'conversion.change.full_size', { calendar: first.name })];
+        case 'merge':
+          return [
+            this._string(ctx, 'conversion.change.merge', {
+              calendars: join(change.calendars.map(unitName)),
+            }),
+          ];
+        // Shown by the choice the shared picture's calendars are grouped under.
+        case 'same_picture':
+          return [];
+      }
+    });
+    const comes = candidate.units.flatMap((unit) =>
+      unit.lists.map((list) =>
+        this._string(ctx, 'conversion.comes_with', { list: listName(list), name }),
+      ),
+    );
+    return {
+      preview: ConversionView.preview(
+        {
+          now: this._string(ctx, 'conversion.now'),
+          after: this._string(ctx, 'conversion.after'),
+          chip: this._string(ctx, 'conversion.row.chip'),
+          lane: this._string(ctx, 'conversion.row.lane'),
+          color: this._string(ctx, 'conversion.row.color'),
+        },
+        now,
+        after,
+      ),
+      changes,
+      comes,
+    };
+  }
+
+  /**
+   * The review (backlog item 822): the calendars that look like people, those that change only
+   * their chip's face picked, those that change more with what they change, for each picture on
+   * several calendars a choice of none, a person each or one person, and those not offered with
+   * why; then what Apply does to every device's choices, and Apply, which writes the people as one
+   * undo step.
+   *
+   * @param ctx - Schema context
+   * @returns The page
+   */
+  private _renderConversionPage(ctx: SchemaCtx): TemplateResult {
+    const t = this._t(ctx);
+    const review = this._review();
+    const picks = this._conversion ?? this._freshPicks();
+    const shared = new Set(review.shared.map((group) => group.person));
+    const alone = review.candidates.filter(
+      (candidate) =>
+        candidate.units.length === 1 &&
+        (candidate.verdict === 'not_offered' || !shared.has(candidate.units[0].person)),
+    );
+    const toggled =
+      (key: string) =>
+      (checked: boolean): void => {
+        const next = new Set(picks.picks);
+        if (checked) next.add(key);
+        else next.delete(key);
+        this._conversion = { ...picks, picks: next };
+      };
+    const model = (candidate: Conversion.Candidate, toggle: boolean) => ({
+      key: candidate.key,
+      title: this._string(ctx, 'conversion.make', { name: String(candidate.identity.name) }),
+      checked: picks.picks.has(candidate.key),
+      ...this._conversionModel(candidate, ctx),
+      ...(toggle && { onToggle: toggled(candidate.key) }),
+    });
+    const group = (
+      heading: string,
+      hint: string | undefined,
+      body: TemplateResult,
+    ): TemplateResult =>
+      html`<section class="page-group" data-heading="conversion">
+        <h3 class="heading" tabindex="-1">${heading}</h3>
+        ${hint === undefined ? nothing : html`<p class="hint">${hint}</p>`} ${body}
+      </section>`;
+    const clean = alone.filter((candidate) => candidate.verdict === 'clean');
+    const changed = alone.filter((candidate) => candidate.verdict === 'offered');
+    const missing = alone.filter((candidate) => candidate.verdict === 'not_offered');
+    const chosen = this._chosenCandidates(review, picks);
+    const sections: TemplateResult[] = [];
+    if (clean.length > 0) {
+      sections.push(
+        group(
+          this._string(ctx, 'conversion.heading.ready'),
+          this._string(ctx, 'conversion.heading.ready_hint'),
+          ConversionView.candidates(clean.map((candidate) => model(candidate, true))),
+        ),
+      );
+    }
+    if (changed.length > 0) {
+      sections.push(
+        group(
+          this._string(ctx, 'conversion.heading.changes'),
+          this._string(ctx, 'conversion.heading.changes_hint'),
+          ConversionView.candidates(changed.map((candidate) => model(candidate, true))),
+        ),
+      );
+    }
+    if (review.shared.length > 0) {
+      const join = (names: ReadonlyArray<string>) =>
+        EditorLocalize.formatList(ctx.language, names, 'conjunction');
+      sections.push(
+        group(
+          this._string(ctx, 'conversion.heading.shared'),
+          undefined,
+          html`${review.shared.map((each) => {
+            const value = picks.shared.get(each.person) ?? 'leave';
+            const byKey = new Map(review.candidates.map((candidate) => [candidate.key, candidate]));
+            const merge = byKey.get(each.merge)!;
+            const shown =
+              value === 'one'
+                ? [merge]
+                : value === 'each'
+                  ? each.each.map((key) => byKey.get(key)!)
+                  : [];
+            return ConversionView.sharedChoice(
+              `conversion-shared-${each.person.replace(/^person\./, '')}`,
+              this._string(ctx, 'conversion.shared.legend', {
+                name: String(merge.identity.name),
+                calendars: join(merge.units.map((unit) => unit.name)),
+              }),
+              [
+                { value: 'leave', label: this._string(ctx, 'conversion.shared.leave') },
+                { value: 'each', label: this._string(ctx, 'conversion.shared.each') },
+                { value: 'one', label: this._string(ctx, 'conversion.shared.one') },
+              ],
+              value,
+              (picked) => {
+                const next = new Map(picks.shared);
+                next.set(each.person, picked as SharedPick);
+                this._conversion = { ...picks, shared: next };
+              },
+              shown.map((candidate) => model(candidate, false)),
+            );
+          })}`,
+        ),
+      );
+    }
+    if (missing.length > 0) {
+      sections.push(
+        group(
+          this._string(ctx, 'conversion.heading.not_offered'),
+          undefined,
+          html`<ul class="conversion-changes">
+            ${missing.map(
+              (candidate) =>
+                html`<li>
+                  ${this._string(ctx, 'conversion.not_offered.no_picture', {
+                    name: candidate.units[0].name,
+                    person: candidate.units[0].person,
+                  })}
+                </li>`,
+            )}
+          </ul>`,
+        ),
+      );
+    }
+    const offers = review.candidates.some((candidate) => candidate.verdict !== 'not_offered');
+    return html`<div class="page conversion-page" data-page="conversion">
+      ${PageView.pageHead(
+        this._string(ctx, 'conversion.title'),
+        t,
+        this._back,
+        undefined,
+        this._string(ctx, 'conversion.sub'),
+        this._string(ctx, 'entry.back'),
+      )}
+      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
+      <p class="page-line">
+        <span
+          >${
+            sections.length === 0
+              ? this._string(ctx, 'conversion.empty')
+              : this._string(ctx, 'conversion.intro')
+          }</span
+        >
+      </p>
+      ${
+        offers && this._firstPersonNote(ctx) !== undefined
+          ? html`<p class="page-line"><span>${this._firstPersonNote(ctx)}</span></p>`
+          : nothing
+      }
+      ${sections}
+      ${
+        offers
+          ? html`<div class="page-foot conversion-foot">
+              <p class="hint">${this._string(ctx, 'conversion.starts_over')}</p>
+              <div class="add-calendar-actions">
+                ${CalendarView.textButton({
+                  label: this._string(ctx, 'conversion.not_now'),
+                  focus: 'conversion-cancel',
+                  onPress: () => {
+                    Conversion.decline(Conversion.signatureOf(review));
+                    this._conversion = undefined;
+                    this._back();
+                  },
+                })}
+                ${CalendarView.textButton(
+                  {
+                    label: this._string(ctx, 'conversion.apply'),
+                    focus: 'conversion-apply',
+                    disabled: chosen.length === 0,
+                    onPress: () =>
+                      this._applyConversion(this._chosenCandidates(this._review(), picks)),
+                  },
+                  ' filled',
+                )}
+              </div>
+            </div>`
+          : nothing
+      }
+      ${PageView.footBack(t, this._back, docsUrl('entry'))}
+    </div>`;
+  }
+
+  /**
+   * What a card's first person brings beyond its chip, said once wherever one can be made: the
+   * calendar filter's Only (backlog item 823), and on a card with lists, assigning to-dos.
+   *
+   * @param ctx - Schema context
+   * @returns The line, or undefined on a card that has a person or a shared space already
+   */
+  private _firstPersonNote(ctx: SchemaCtx): string | undefined {
+    if (People.hasIdentities(this._rawConfig)) return undefined;
+    return TodoList.entriesOf(this._rawConfig.todo_lists).length > 0
+      ? this._string(ctx, 'conversion.first_person_lists')
+      : this._string(ctx, 'conversion.first_person');
+  }
+
+  /**
+   * Writes the candidates chosen as one undo step (backlog item 822): a person each, and
+   * `belongs_to` on its calendars and the lists that come with it. Then the overview opens, where
+   * the people now head the landing.
+   *
+   * @param chosen - The candidates
+   */
+  private _applyConversion(chosen: ReadonlyArray<Conversion.Candidate>): void {
+    if (chosen.length === 0) return;
+    let ids: ReadonlyArray<string> = [];
+    const first = String(chosen[0].identity.name);
+    const written = this._commit(
+      chosen.length === 1
+        ? this._string(this._ctx, 'conversion.history_one', { name: first })
+        : this._string(this._ctx, 'conversion.history', { count: chosen.length }),
+      undefined,
+      () =>
+        this._writeYaml((raw) => {
+          const applied = Conversion.applyCandidates(raw, chosen);
+          ids = applied.ids;
+          return ids.length === 0 ? undefined : { ...applied.raw };
+        }),
+      'people',
+    );
+    if (!written) return;
+    this._conversion = undefined;
+    this._nav = Navigation.OVERVIEW;
+    this._say(
+      ids.length === 1
+        ? this._string(this._ctx, 'conversion.applied_one', { name: first })
+        : this._string(this._ctx, 'conversion.applied', { count: ids.length }),
+    );
+    this._focusSoon([
+      Focus.byFocusKey(`identity-row:${ids[0]}`),
+      '[data-heading="people"] .heading',
+    ]);
+  }
+
+  /**
+   * On a calendar's page, where its calendar looks like a person (backlog item 822): its before and
+   * after, what else it changes, and Make Anna a Person, which converts it alone with the review's
+   * writer, as one undo step.
+   *
+   * @param index - The entry's place in `entities`
+   * @param ctx - Schema context
+   * @returns The block, or nothing
+   */
+  private _renderEntryConversion(index: number, ctx: SchemaCtx): TemplateResult | typeof nothing {
+    const entry = (this._rawConfig.entities as unknown[] | undefined)?.[index];
+    const calendar = Synthetic.entityIdOf(entry as string | Types.EntityConfig);
+    if (typeof calendar !== 'string') return nothing;
+    const candidate = Conversion.candidateFor(this._review(), calendar);
+    if (candidate === undefined) return nothing;
+    const name = String(candidate.identity.name);
+    const model = this._conversionModel(candidate, ctx);
+    const first = this._firstPersonNote(ctx);
+    return ConversionView.shortcut(
+      this._string(ctx, 'conversion.shortcut.calendar', { name }),
+      first === undefined ? model : { ...model, changes: [...model.changes, first] },
+      {
+        label: this._string(ctx, 'conversion.make', { name }),
+        focus: 'conversion-make',
+        onPress: () => this._applyConversion([candidate]),
+      },
+    );
+  }
+
+  /**
+   * On a shared space's page, where it has no look of its own and every calendar under it shows
+   * one person's picture (backlog item 822): its before and after, and Make Ben a Person, which
+   * makes it that person, colored as its chip is drawn now, as one undo step.
+   *
+   * @param identity - The shared space
+   * @param ctx - Schema context
+   * @returns The block, or nothing
+   */
+  private _renderIdentityConversion(
+    identity: Types.Identity,
+    ctx: SchemaCtx,
+  ): TemplateResult | typeof nothing {
+    const found = Conversion.personPatchFor(this._rawConfig, identity.id);
+    if (found === undefined) return nothing;
+    const hass = this.hass ?? undefined;
+    const name = People.nameOf(identity, hass);
+    // A shared space without a name of its own keeps the one it shows, not its person's.
+    const patch = identity.name === undefined ? { name, ...found } : found;
+    const [after] = Identities.normalizeIdentities([
+      { ...this._writtenIdentity(identity.id), ...patch },
+    ]);
+    const sources = People.sourcesOf(this._config!, identity.id);
+    const entities = this._config!.entities ?? [];
+    const calendars = [
+      ...new Set(sources.entries.map((index) => Synthetic.entityIdOf(entities[index]))),
+    ].map((entity) => this._calendarName(entity));
+    const color = this._conversionColor(String(patch.color), ctx);
+    const preview = ConversionView.preview(
+      {
+        now: this._string(ctx, 'conversion.now'),
+        after: this._string(ctx, 'conversion.after'),
+        chip: this._string(ctx, 'conversion.row.chip'),
+        lane: this._string(ctx, 'conversion.row.lane'),
+        color: this._string(ctx, 'conversion.row.color'),
+      },
+      {
+        name,
+        ...color,
+        lane:
+          calendars.length > 1 ? this._string(ctx, 'conversion.lanes.own') : (calendars[0] ?? name),
+      },
+      {
+        name,
+        face: PeopleView.face(People.faceOf(after, hass), Identities.initialOf(name)),
+        ...color,
+        lane: name,
+      },
+    );
+    return ConversionView.shortcut(
+      this._string(ctx, 'conversion.shortcut.shared', { name }),
+      { preview, changes: [], comes: [] },
+      {
+        label: this._string(ctx, 'conversion.make', { name }),
+        focus: 'conversion-make',
+        onPress: () =>
+          this._commit(
+            this._string(this._ctx, 'conversion.history_one', { name }),
+            undefined,
+            () => this._writeYaml((raw) => ({ ...People.setIdentity(raw, identity.id, patch) })),
+            `identity:${identity.id}`,
+          ),
+      },
+    );
+  }
+
+  /**
    * An identity's entry as written under `identities`.
    *
    * @param id - Its id
@@ -9909,7 +10511,8 @@ export class CalendarCardProEditor extends LitElement {
           : this._string(ctx, 'people.page.sub.shared'),
         this._string(ctx, 'entry.back'),
       )}
-      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)} ${nameLook}
+      ${this._jumpDrawn() ? nothing : this._renderReturn(ctx)}
+      ${this._renderIdentityConversion(identity, ctx)} ${nameLook}
       ${this._renderIdentitySources(identity, ctx)}
       <section class="page-group" data-heading="identity-filter">
         <h3 class="heading" tabindex="-1">${this._string(ctx, 'people.heading.filter')}</h3>
@@ -10504,7 +11107,16 @@ export class CalendarCardProEditor extends LitElement {
    * @returns The groups, after the facts where there are any
    */
   private _withOwnerFacts(source: OwnerSource, groups: unknown, ctx: SchemaCtx): unknown {
-    const facts = this._renderOwnerFacts(source, ctx);
+    const owner = this._renderOwnerFacts(source, ctx);
+    // A calendar that looks like a person offers Make Anna a Person above them (backlog item 822).
+    const make =
+      source.kind === 'entry'
+        ? this._renderEntryConversion(
+            this._entryKeysFor((this._config?.entities ?? []).length).indexOf(source.key),
+            ctx,
+          )
+        : nothing;
+    const facts = make === nothing ? owner : owner === nothing ? make : html`${make} ${owner}`;
     return facts === nothing ? groups : html`${facts} ${groups}`;
   }
 
@@ -10574,7 +11186,7 @@ export class CalendarCardProEditor extends LitElement {
     const kinds: ReadonlyArray<StatusLine['kind']> = lists ? ['story'] : ['story', 'todo_list'];
     return html`<section class="page-group cal-block" data-heading="calendars">
       <h3 class="heading" tabindex="-1">${this._string(ctx, CALENDARS_BLOCK.titleKey)}</h3>
-      ${this._renderStatus(ctx, kinds)} ${this._renderStartedWith(ctx)}
+      ${this._renderStatus(ctx, kinds)} ${this._renderCalendarsLead(ctx)}
       ${
         // Kept while it holds a query, so a removal below eight rows cannot strand one.
         entities.length >= CALENDAR_FILTER_ROWS || this._calendarQuery !== ''
@@ -14237,13 +14849,15 @@ export class CalendarCardProEditor extends LitElement {
                     ? this._renderTodoListPage(route.key, ctx)
                     : route.kind === 'identity'
                       ? this._renderIdentityPage(route.id, ctx)
-                      : route.kind === 'layout'
-                        ? this._renderLayoutPage(route.layout, ctx)
-                        : route.kind === 'audit'
-                          ? this._renderAudit(ctx)
-                          : route.kind === 'notices'
-                            ? this._renderNotices(ctx)
-                            : this._renderPage(page!, ctx),
+                      : route.kind === 'conversion'
+                        ? this._renderConversionPage(ctx)
+                        : route.kind === 'layout'
+                          ? this._renderLayoutPage(route.layout, ctx)
+                          : route.kind === 'audit'
+                            ? this._renderAudit(ctx)
+                            : route.kind === 'notices'
+                              ? this._renderNotices(ctx)
+                              : this._renderPage(page!, ctx),
               ),
         )}
         <div class="live-region" role="status" aria-live="polite">${this._spoken}</div>

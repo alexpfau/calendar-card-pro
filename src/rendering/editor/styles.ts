@@ -2718,6 +2718,85 @@ export default css`
     border: none;
   }
 
+  /* --- Converting an existing card (backlog item 822) ---------------------------
+     A candidate's before and after: a small table, its chip drawn as a dot or a face before its
+     name. The faces and dots are the people block's and the color control's, smaller. */
+  .conversion-line {
+    --mdc-icon-size: 18px;
+  }
+
+  .conversion-line > .icon {
+    fill: var(--secondary-text-color);
+  }
+
+  .conversion-candidates {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .conversion-candidate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .conversion-preview {
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .conversion-preview th,
+  .conversion-preview td {
+    padding: 4px 16px 4px 0;
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .conversion-preview th {
+    color: var(--secondary-text-color);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .conversion-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .conversion-chip .face,
+  .conversion-chip .color-dot {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+    font-size: 11px;
+    --mdc-icon-size: 14px;
+  }
+
+  .conversion-changes {
+    margin: 0;
+    padding-inline-start: 20px;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .conversion-shared {
+    gap: 12px;
+  }
+
+  .conversion-shortcut {
+    align-items: flex-start;
+  }
+
+  .conversion-shortcut .cal-text {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
   .add-calendar-actions,
   .entry-steps {
     display: flex;

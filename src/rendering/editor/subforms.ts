@@ -179,6 +179,8 @@ export const REFERENCED_STRINGS: ReadonlyArray<string> = [
   'todo_lists',
   // People and shared spaces: their block, Add, their pages and the lines naming them.
   'people',
+  // Converting a card's calendars into people: the line under Calendars, the review, a shortcut.
+  'conversion',
   'hint',
 ];
 
