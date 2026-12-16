@@ -108,13 +108,13 @@ each, and pick its list under **Calendars & Lists**. Add the shifts calendar on 
 
 ## 🧭 What It Adds
 
-| Editor                            | YAML                                   | What it adds                                                                      |
-| --------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------- |
-| People & Shared Spaces › a person | `identities`, `kind: person`           | Maya, Ben and Leo, who hold no calendar or list but can be handed jobs            |
-| People & Shared Spaces › a space  | `kind: shared`, `color`, `label`       | The café and the shop, each with its own color, icon, lane and chip               |
-| To-do Lists › each list           | `belongs_to`                           | Each business's list under its space, so its jobs can go to anyone on the staff   |
-| To-dos                            | `priority: true`                       | Low, medium or high on any job, shown as one to three marks before its title      |
-| A layout's page › Calendar Lanes  | `column: lanes: true`                  | A lane each for the shifts, the café and the shop across the week                 |
+| Editor                            | YAML                                   | What it adds                                                                    |
+| --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
+| People & Shared Spaces › a person | `identities`, `kind: person`           | Maya, Ben and Leo, who hold no calendar or list but can be handed jobs          |
+| People & Shared Spaces › a space  | `kind: shared`, `color`, `label`       | The café and the shop, each with its own color, icon, lane and chip             |
+| To-do Lists › each list           | `belongs_to`                           | Each business's list under its space, so its jobs can go to anyone on the staff |
+| To-dos                            | `priority: true`                       | Low, medium or high on any job, shown as one to three marks before its title    |
+| A layout's page › Calendar Lanes  | `column: lanes: true`                  | A lane each for the shifts, the café and the shop across the week               |
 | Card & Header › Toolbar           | `show: true`, `legend: chips`, `reset` | The chips, **Only** before them, and Reset for whoever picks up the tablet next |
 
 - **People with nothing under them.** Maya's chip shows her picture from Home Assistant, Ben's his
