@@ -210,6 +210,37 @@ and every to-do handed to her, and hides the rest. **Show all** brings back ever
 The full rules are under
 [Showing One Person With Only](/features/header-toolbar#showing-one-person-with-only).
 
+## 🔁 Turning Existing Calendars Into People
+
+A card written before people and shared spaces already shows each person's picture on their
+calendar. The visual editor offers to make each such calendar that person, so its chip gains the
+face while everything else looks as it did. Nothing is written until you press **Apply**.
+
+- **The line.** While calendars on the card show a `person.*` picture Home Assistant holds, the
+  overview says so under the Calendars heading, as in **2 calendars look like people**, with
+  **Review** and **Not Now**. Not Now is remembered in this browser until another calendar gains a
+  picture; the review stays under **More**.
+- **The review** shows each calendar's chip, lane and color now and after. Those under **Ready**
+  change only the chip's face, and are picked. Those under **With Other Changes** say what else
+  would change, such as a lane that would be renamed, and are not picked. A picture on several
+  calendars offers **Leave As It Is**, **One Person Each** or **One Person**.
+- **Apply** writes `identities` and a `belongs_to` on each calendar and on each list that comes
+  with it, as one step **Undo** takes back. The person takes the calendar's color as it is drawn
+  now, the card's accent where the calendar has none of its own. Nothing is removed or reordered.
+- **One calendar at a time**, a calendar's page with a person's picture offers **Make Ben a
+  Person**, and a shared space without a look whose calendars all show one picture offers **Make
+  Anna a Person**, each with the same before and after.
+
+::: details What Is Never Offered
+
+- A calendar whose picture Home Assistant does not hold: its chip would gain an initial instead.
+- A calendar with an entry already under someone, and a list on its own.
+- A calendar's name, lane or color is never taken as evidence of a person, only its picture.
+- Applying changes the card's configuration, so each device starts over once with which calendars
+  are shown, the open layout, the to-do view and the sidebar.
+
+:::
+
 ## 👯 One Home Assistant Person Twice
 
 Two identities may link the same Home Assistant person, such as **Anna** and **Anna · Work**,
