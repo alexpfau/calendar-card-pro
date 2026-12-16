@@ -88,6 +88,7 @@ import type {
   TodoRuntime,
   TodoSurfaceHandle,
 } from './todos/kit';
+import type { GroupProfile, ProfileHost } from './todos/profile-groups';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
 import * as CardLanguageFiles from './translations/card-language-files';
@@ -2016,7 +2017,7 @@ class CalendarCardPro extends LitElement {
    *
    * @returns The host
    */
-  private _makeTodoHost(): TodoHost {
+  private _makeTodoHost(): TodoHost & ProfileHost {
     const ownId = String((todoHosts += 1));
     const opener = () => this.overlayFrame?.todos?.openerCardId;
     const openersDrafts = () => this.overlayFrame?.todos?.draftOwner;
@@ -2090,6 +2091,7 @@ class CalendarCardPro extends LitElement {
         return this._visibility.lists;
       },
       roster: () => this._todoRoster(),
+      profiles: () => this._todoProfiles(),
       openTodos: (destination, headline) =>
         this._showTodos(
           true,
@@ -2271,7 +2273,45 @@ class CalendarCardPro extends LitElement {
   private _todoStatus: string | Text = '';
 
   /** This card as the to-do surfaces reach it. */
-  private readonly _todoHost: TodoHost = this._makeTodoHost();
+  private readonly _todoHost: TodoHost & ProfileHost = this._makeTodoHost();
+  /** The profiles `_todoProfiles` last built, and what they were built from. */
+  private _profilesMemo?: {
+    readonly from: Types.Config | undefined;
+    readonly names: string;
+    readonly profiles: ReadonlyArray<GroupProfile>;
+  };
+
+  /**
+   * The card's profiles as the sidebar and the To-dos view group their lists by (backlog item
+   * 821): each identity with a list, in order, its lists in the card's order. Provisional: read off
+   * the identities until the profiles model hands its own over through the kit. The same array
+   * while neither the configuration nor a name moved.
+   *
+   * @returns The profiles
+   */
+  private _todoProfiles(): ReadonlyArray<GroupProfile> {
+    const config = this.config as Types.Config | undefined;
+    const projection = config?._identities;
+    if (!projection) return [];
+    const order = this._todoSetup.lists;
+    const built = projection.identities.flatMap((identity): GroupProfile[] => {
+      const lists = order.filter((list) => projection.lists[list]?.owner === identity.id);
+      if (!lists.length) return [];
+      return [
+        {
+          id: identity.id,
+          name: Identities.identityName(identity, this.hass),
+          ...(identity.color !== undefined && { color: identity.color }),
+          lists,
+        },
+      ];
+    });
+    const names = built.map((profile) => `${profile.id}\u0000${profile.name}`).join('\n');
+    const memo = this._profilesMemo;
+    if (memo && memo.from === config && memo.names === names) return memo.profiles;
+    this._profilesMemo = { from: config, names, profiles: built };
+    return built;
+  }
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
   private _rosterMemo?: { readonly from: Types.Config | undefined; readonly roster: TodoRoster };
 

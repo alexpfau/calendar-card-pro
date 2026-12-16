@@ -11,6 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
+import { avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -827,6 +828,83 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin-block-start: 4px;
     }
 
+    /* A profile's group in My Lists (backlog item 821): its row and its fold control on one line,
+       the control a 36px square at the end that turns its chevron down while the group is open,
+       and its lists indented under it by the rings' axis. */
+    .todo-rail-group {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+    }
+
+    .todo-rail-group > .todo-rail-row {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .todo-rail-fold {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: 36px;
+      min-block-size: 36px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+    }
+
+    .todo-rail-fold > .todo-chevron {
+      margin: 0;
+      transition: transform 150ms ease;
+    }
+
+    .todo-rail-fold[aria-expanded='true'] > .todo-chevron {
+      transform: rotate(90deg);
+    }
+
+    .todo-rail-fold:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+
+    .todo-rail-children {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-block-start: 4px;
+      padding-inline-start: calc(var(--todo-axis, 18px) - 6px);
+    }
+
+    .todo-rail .todo-rail-children > .todo-rail-row + .todo-rail-row {
+      margin-block-start: 0;
+    }
+
+    .todo-rail .todo-rail-group,
+    .todo-rail .todo-rail-children + .todo-rail-row,
+    .todo-rail .todo-rail-row + .todo-rail-group,
+    .todo-rail .todo-rail-group + .todo-rail-row {
+      margin-block-start: 4px;
+    }
+
+    /* The title menu's choices are a column 4px apart already. */
+    .todo-menu-choices .todo-rail-group,
+    .todo-menu-choices .todo-rail-children {
+      margin-block-start: 0;
+    }
+
+    /* A list's pane under a grouped profile names the profile first: "Anna · Work". */
+    .todo-pane-sep {
+      margin-inline: 0.35em;
+      color: var(--secondary-text-color);
+    }
+
+    .todo-pane-profile {
+      flex: 0 1 auto;
+    }
+
     .todo-tile:focus-visible,
     .todo-rail-row:focus-visible,
     .todo-body:focus-visible,
@@ -980,6 +1058,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark) / 2);
     }
 
+    /* A profile's avatar where its name leads a line (backlog item 821): a grouped block's header in
+       the sidebar, a group's row in the rail and its overview's title, on the rings' axis as a
+       list's mark is, at the mark's size. */
+    .todo-route > .todo-head-avatar,
+    .todo-rail-row > .todo-head-avatar {
+      --ccp-avatar-size: var(--todo-mark);
+      margin-inline: calc(var(--todo-axis) - var(--todo-mark) / 2)
+        calc(var(--todo-lead) - var(--todo-axis) - var(--todo-mark) / 2);
+    }
+
     .todo-route > .todo-dot,
     .todo-rail-row > .todo-dot,
     .todo-group-heading > .todo-dot {
@@ -1048,6 +1136,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-title-words > .todo-head-label {
       align-self: center;
       margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
+    }
+
+    /* A profile's avatar before its overview's name, or before a grouped list's (backlog item 821),
+       at a list mark's size and place. */
+    .todo-pane-heading > .todo-head-avatar,
+    .todo-title-words > .todo-head-avatar {
+      --ccp-avatar-size: var(--todo-mark);
+      align-self: center;
+      margin-inline: 0 calc(var(--todo-lead) - var(--todo-mark) - 0.3333em);
+    }
+
+    /* A grouped list's own mark after the profile's name sits beside it, not on the rings' axis. */
+    .todo-pane-sep + .todo-head-label,
+    .todo-pane-sep + .todo-dot {
+      margin-inline: 0 0.3333em;
     }
 
     .todo-pane-heading > .todo-dot,
@@ -1566,6 +1669,44 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       text-overflow: ellipsis;
       white-space: nowrap;
       font-size: var(--calendar-card-font-size-event, inherit);
+    }
+
+    /* A row's title and the list it comes from, on one line, where rows of several lists share one
+       queue (backlog item 821): the source right after the title, in the line under it's size and
+       ink, the title cut short first and the source's name after it, the source never wider than
+       half the line. */
+    .todo-title-line {
+      display: flex;
+      align-items: baseline;
+      column-gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .todo-title-line > .todo-title {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+    }
+
+    .todo-source {
+      display: inline-flex;
+      flex: 0 1 auto;
+      align-items: center;
+      gap: 3px;
+      min-inline-size: 0;
+      max-inline-size: 50%;
+      font-size: var(--calendar-card-font-size-time, 0.85em);
+      color: var(--secondary-text-color);
+      white-space: nowrap;
+    }
+
+    .todo-source-name {
+      overflow: hidden;
+      min-inline-size: 0;
+      text-overflow: ellipsis;
+    }
+
+    .todo-source > .todo-source-avatar {
+      --ccp-avatar-size: 1.15em;
     }
 
     .todo-meta,
@@ -3109,8 +3250,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       display: flow-root;
     }
 
-    /* A section's header has no + at its end, so its count keeps a gap from the card's edge. */
-    .todo-sb-block:not([data-block-key^='list:']) > .todo-sb-head {
+    /* A section's header has no + at its end, so its count keeps a gap from the card's edge. A
+       list's block and a profile's are keyed list: and profile:, and only theirs hold a colon, which
+       the rules below select them both by (backlog item 821). */
+    .todo-sb-block:not([data-block-key*=':']) > .todo-sb-head {
       padding-inline-end: 8px;
     }
 
@@ -3156,7 +3299,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* A list's name, and its chevron, in the author's color where one is set, in place of each
        list's own; Today mode's section words keep theirs. */
-    .todo-sb-block[data-block-key^='list:'] > .todo-sb-head .todo-list-heading {
+    .todo-sb-block[data-block-key*=':'] > .todo-sb-head .todo-list-heading {
       color: var(--todo-sb-name-color, var(--todo-heading-ink));
     }
 
@@ -3183,9 +3326,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        leaves room, and otherwise wrap onto a line of their own, right-aligned, 1px under the name
        (about 5px between the two texts). The header keeps its least height, 32px plus what the
        sidebar's fill gives it, which a wrapped header's content outgrows. */
-    .todo-sidebar[data-narrow]
-      .todo-sb-block[data-block-key^='list:']
-      > .todo-sb-head[data-list-head] {
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key*=':'] > .todo-sb-head[data-list-head] {
       position: relative;
       box-sizing: border-box;
       padding-block: calc((var(--todo-sb-head) - 20px) / 2);
@@ -3198,7 +3339,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       row-gap: 1px;
     }
 
-    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-sb-head .todo-route {
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key*=':'] .todo-sb-head .todo-route {
       flex: 0 0 auto;
       max-inline-size: 100%;
       box-sizing: border-box;
@@ -3211,14 +3352,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        reaches past the name's lines to the same distance on both sides, which the header's padding
        leaves room for. */
     .todo-sidebar[data-narrow]
-      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-block[data-block-key*=':']
       .todo-sb-head
       button.todo-route::before {
       inset-block: min(0px, calc(50% - 12px));
     }
 
     .todo-sidebar[data-narrow]
-      .todo-sb-block[data-block-key^='list:']
+      .todo-sb-block[data-block-key*=':']
       .todo-sb-head
       button.todo-route::after {
       content: '';
@@ -3254,7 +3395,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-block: calc((var(--todo-sb-head) - 20px) / 2);
     }
 
-    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key^='list:'] .todo-list-name {
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key*=':'] .todo-list-name {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
@@ -3372,10 +3513,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-block-size: var(--todo-sb-head);
     }
 
-    .todo-sidebar[data-narrow]
-      .todo-sb-block[data-block-key^='list:']
-      > .todo-sb-head
-      > .todo-add-to {
+    .todo-sidebar[data-narrow] .todo-sb-block[data-block-key*=':'] > .todo-sb-head > .todo-add-to {
       position: absolute;
       inset-inline-end: 0;
       inset-block-end: 0;
@@ -3511,6 +3649,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       flex: none;
     }
 
+    /* A one-line row naming its source keeps the source beside its title, the due at the end. */
+    .todo-sb.one-line .todo-rows .todo-title-line {
+      flex: 1 1 0;
+    }
+
+    .todo-sb.one-line .todo-rows .todo-title-line > .todo-title {
+      flex: 0 1 auto;
+    }
+
     .todo-sb.one-line .todo-rows .todo-line-status {
       flex-basis: 100%;
     }
@@ -3587,6 +3734,29 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-sb .todo-meta > .todo-label {
       --calendar-card-label-image-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-source {
+      font-size: var(--todo-sb-meta-size);
+      line-height: var(--todo-sb-meta-leading);
+      color: var(--todo-sb-meta-color, var(--secondary-text-color));
+    }
+
+    .todo-sb .todo-source > .todo-label {
+      --calendar-card-label-image-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-source > .todo-label .label-image {
+      inline-size: var(--todo-sb-meta-mark);
+      block-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-source > .todo-label .label-icon {
+      --mdc-icon-size: var(--todo-sb-meta-mark);
+    }
+
+    .todo-sb .todo-source > .todo-source-avatar {
+      --ccp-avatar-size: var(--todo-sb-meta-mark);
     }
 
     .todo-sb .todo-meta > .todo-label .label-image {
@@ -6512,5 +6682,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         background: Canvas;
       }
     }
+
+    ${avatarStyles(css)}
   `;
 }

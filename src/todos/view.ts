@@ -36,7 +36,7 @@ import {
   ICON_SORT,
   ICON_TODAY,
 } from './icons';
-import type { TodoSurfaceHandle } from './kit';
+import type { TodoHost, TodoSurfaceHandle } from './kit';
 import {
   type Destination,
   type KeptRow,
@@ -66,6 +66,14 @@ import {
   itemSession,
   reasonText,
 } from './popover';
+import {
+  type GroupProfile,
+  avatarOf,
+  groupOf,
+  groupsOf,
+  sourceOf,
+  whichList,
+} from './profile-groups';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
@@ -202,6 +210,12 @@ export function firstFutureHeading(surface: ParentNode, now: number): HTMLElemen
 }
 
 /**
+ * The profiles whose groups each card's rail has folded (backlog item 821), by profile id: kept by
+ * the card's host, so a view made again for the card keeps them, and never stored.
+ */
+const railFolds = new WeakMap<TodoHost, Set<string>>();
+
+/**
  * Makes the To-dos view for a host.
  *
  * @param session - The host's session
@@ -239,7 +253,7 @@ export function createView(
     value === 'scheduled' ||
     value === 'all' ||
     value === 'completed' ||
-    (typeof value === 'string' && value.startsWith('list:'));
+    (typeof value === 'string' && (value.startsWith('list:') || value.startsWith('profile:')));
   // The first time on a device, and in the editor's preview, All (spec §7.8, R2-4).
   let destination: Destination =
     !host.inert() && known(stored.destination) ? stored.destination : 'all';
@@ -274,6 +288,30 @@ export function createView(
   /** Draws Today again at the next full hour (backlog item 546). */
   let hourly: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
+  /** The profiles whose groups the rail has folded (backlog item 821). */
+  const folds = railFolds.get(host) ?? new Set<string>();
+  railFolds.set(host, folds);
+  /**
+   * Folds a profile's group in the rail, or opens it. Focus on one of its lists, which folding
+   * takes away, goes to its fold control.
+   *
+   * @param id - The profile
+   */
+  const toggleFold = (id: string) => {
+    const control = root()?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`);
+    const inside = !!control?.parentElement?.nextElementSibling?.contains(deepActive());
+    if (folds.has(id)) folds.delete(id);
+    else folds.add(id);
+    if (inside) railStop = `fold:${id}` as Destination;
+    host.requestUpdate();
+    if (inside) {
+      void Promise.resolve().then(() =>
+        root()
+          ?.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"]`)
+          ?.focus(),
+      );
+    }
+  };
   /** The rail's one Tab stop where the arrows left it; the selected choice until they move it. */
   let railStop: Destination | undefined;
   let confirming: { listId: string; uids: string[] } | undefined;
@@ -486,10 +524,36 @@ export function createView(
     if (at === 'scheduled') return s.scheduled;
     if (at === 'all') return s.all;
     if (at === 'completed') return s.completed;
+    const overview = overviewOf(model, at);
+    if (overview) return overview.profile.name;
     return model.lists.find((list) => `list:${list.id}` === at)?.name ?? '';
   };
 
+  /**
+   * A profile's overview's profile and its lists drawn here (backlog item 821), where `at` names
+   * one whose lists group.
+   *
+   * @param model - The model
+   * @param at - The destination
+   * @returns The profile and its lists, or undefined
+   */
+  const overviewOf = (
+    model: Model,
+    at: Destination,
+  ): { readonly profile: GroupProfile; readonly lists: readonly ListModel[] } | undefined => {
+    if (!at.startsWith('profile:')) return undefined;
+    const groups = groupsOf(session);
+    const ids = groups.grouped.get(at.slice('profile:'.length));
+    if (!ids) return undefined;
+    const profile = groups.ownerOf.get(ids[0])!;
+    return { profile, lists: model.lists.filter((list) => ids.includes(list.id)) };
+  };
+
   const paneCount = (model: Model, at: Destination): number | undefined => {
+    const overview = overviewOf(model, at);
+    if (overview) {
+      return overview.lists.reduce((sum, list) => sum + (list.available ? list.openCount : 0), 0);
+    }
     const counts = railCounts(model);
     if (at === 'today') return counts.today;
     if (at === 'scheduled') return counts.scheduled;
@@ -656,7 +720,16 @@ export function createView(
    */
   const addHere = (anchor?: Element) => {
     const model = session.shown();
-    const list = defaultList(model, destination, session.veiled());
+    // A profile's overview asks which of its lists (backlog item 821).
+    const overview = overviewOf(model, destination);
+    const among = overview?.lists.filter((each) => each.can.add).map((each) => each.id) ?? [];
+    if (overview && among.length > 1) {
+      if (!host.inert()) openAdd(whichList(among), anchor);
+      return;
+    }
+    const list =
+      (among.length ? model.lists.find((each) => each.id === among[0]) : undefined) ??
+      defaultList(model, destination, session.veiled());
     if (!list) return;
     const now = new Date();
     const day = (offset: number) => ({
@@ -908,13 +981,18 @@ export function createView(
     // Who each row is for (backlog item 817), as the sidebar draws them: where lists meet, whose it
     // is, the line under the title then naming the list alone; on one list's, a shared list's
     // assigned rows only.
+    // Where the lists of several profiles meet, a row names its profile and list after its title
+    // (backlog item 821), so its faces are its assignees alone.
+    const groups = groupsOf(session);
+    const sourced = gathered && groups.meets;
     const people = drawsPeople(model);
     const who = people
-      ? gathered
+      ? gathered && !sourced
         ? whoseRow(session, model, list, row)
         : assigneesShown(session, list, row)
       : [];
     return rowTemplate(session, list, shownRow(model, row, side), meta, {
+      ...(sourced && { source: sourceOf(session, list, groups.ownerOf.get(list.id)) }),
       press: (ev) => press(ev, row, side),
       open: (anchor, ev) => {
         if (motion.moving(anchor, ev)) return;
@@ -936,7 +1014,7 @@ export function createView(
       keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
       // Rows gathered from several lists each name their list, its label beside its name under the
       // title.
-      label: gathered && !people ? session.label(list) : undefined,
+      label: gathered && !people && !sourced ? session.label(list) : undefined,
       labelInMeta: true,
       people: who.length ? { tokens: who, at: 'end' } : undefined,
       notes,
@@ -1034,6 +1112,8 @@ export function createView(
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
   const listMeta = (model: Model, row: RowModel, due: TemplateResult | string) => {
+    // Its source names the list after its title where profiles meet (backlog item 821).
+    if (groupsOf(session).meets) return due;
     const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
     return due ? html`<bdi dir="auto">${name}</bdi> · ${due}` : html`<bdi dir="auto">${name}</bdi>`;
   };
@@ -2188,15 +2268,144 @@ export function createView(
     // Where the arrows left the stop while it is still drawn, else the selected choice.
     const stop =
       railStop &&
-      [...tiles.map((tile) => tile.at), ...model.lists.map((list) => `list:${list.id}`)].includes(
-        railStop,
-      )
+      [
+        ...tiles.map((tile) => tile.at),
+        ...model.lists.map((list) => `list:${list.id}`),
+        ...[...groupsOf(session).grouped.keys()].flatMap((id) => [`profile:${id}`, `fold:${id}`]),
+      ].includes(railStop)
         ? railStop
         : destination;
     const selectedName = (name: string, count?: number, overdue?: boolean) =>
       session.inDirection(
         `${name}${count !== undefined ? `, ${count}` : ''}${overdue ? `, ${countText(s.overdueCount, language, counts.overdueCount)}` : ''}`,
       );
+    // A row of My Lists names its list as the sidebar's header does: its mark, its name in the
+    // list's ink, its overdue badge and its count (backlog items 559, 573). Under a profile's group
+    // it is indented, its own label or dot naming it (backlog item 821).
+    const listRow = (list: ListModel, child = false) => {
+      const at: Destination = `list:${list.id}`;
+      const selected = destination === at;
+      const ring = `--calendar-card-todo-ring:${list.color}`;
+      // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
+      // its overdue badge and its count (backlog items 559, 573).
+      const failed = list.status === 'failed';
+      const overdue = list.available && !failed ? list.overdueCount : 0;
+      const label = failed
+        ? `${session.t().loadFailed} ${list.name}`
+        : [
+            list.name,
+            list.available ? String(list.openCount) : s.unavailable,
+            overdue ? countText(s.overdueCount, language, overdue) : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+      return html`<button
+        type="button"
+        class=${`todo-rail-row${child ? ' todo-rail-child' : ''}${selected ? ' selected' : ''}`}
+        style=${ring}
+        data-at=${at}
+        tabindex=${inMenu || at === stop ? '0' : '-1'}
+        aria-current=${selected ? 'true' : nothing}
+        aria-label=${session.inDirection(label)}
+        ?autofocus=${inMenu && selected}
+        @click=${pick(at)}
+      >
+        ${session.mark(list)}
+        <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
+        ${
+          failed
+            ? nothing
+            : html`<span class="todo-counts" aria-hidden="true"
+                >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                  class="todo-count"
+                  >${list.available ? list.openCount : s.unavailable}</span
+                ></span
+              >`
+        }
+      </button>`;
+    };
+    /**
+     * A profile's group in My Lists (backlog item 821): a row opening its overview, its avatar and
+     * name and its lists' counts together; a fold control of its own beside it; and its lists,
+     * indented under it while it is open.
+     *
+     * @param profile - The profile
+     * @param lists - Its lists drawn here
+     * @returns The group
+     */
+    const groupRow = (profile: GroupProfile, lists: readonly ListModel[]) => {
+      const at: Destination = `profile:${profile.id}`;
+      const selected = destination === at;
+      const ready = lists.filter((list) => list.available && list.status !== 'failed');
+      const partial = ready.length < lists.length;
+      const count = ready.reduce((sum, list) => sum + list.openCount, 0);
+      const overdue = ready.reduce((sum, list) => sum + list.overdueCount, 0);
+      const open = !folds.has(profile.id);
+      const id = `todo-rail-lists-${encodeId(profile.id)}`;
+      const label = [
+        profile.name,
+        partial ? `${count}+` : String(count),
+        overdue ? countText(s.overdueCount, language, overdue) : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return html`<div class="todo-rail-group">
+          <button
+            type="button"
+            class=${selected ? 'todo-rail-row todo-rail-group-row selected' : 'todo-rail-row todo-rail-group-row'}
+            data-at=${at}
+            tabindex=${inMenu || at === stop || (!open && lists.some((list) => `list:${list.id}` === stop)) ? '0' : '-1'}
+            aria-current=${selected ? 'true' : nothing}
+            aria-label=${session.inDirection(label)}
+            ?autofocus=${inMenu && selected}
+            @click=${pick(at)}
+          >
+            ${avatarOf(session, profile, 'todo-head-avatar')}
+            <span class="todo-list-name" dir="auto">${profile.name}</span>
+            <span class="todo-counts" aria-hidden="true"
+              >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
+                class="todo-count"
+                >${partial ? `${count}+` : count}</span
+              ></span
+            >
+          </button>
+          <button
+            type="button"
+            class="todo-rail-fold"
+            data-fold=${profile.id}
+            data-at=${`fold:${profile.id}`}
+            tabindex=${inMenu || stop === `fold:${profile.id}` ? '0' : '-1'}
+            aria-expanded=${open ? 'true' : 'false'}
+            aria-controls=${open ? id : nothing}
+            aria-label=${session.inDirection(profile.name)}
+            @click=${() => toggleFold(profile.id)}
+          >
+            ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
+          </button>
+        </div>
+        ${
+          open
+            ? html`<div
+                class="todo-rail-children"
+                role="group"
+                id=${id}
+                aria-label=${session.inDirection(profile.name)}
+              >
+                ${lists.map((list) => listRow(list, true))}
+              </div>`
+            : nothing
+        }`;
+    };
+
+    // My Lists in order, a profile whose lists group drawn as one group where its first list is.
+    const groups = groupsOf(session);
+    const myLists: Array<{ profile?: GroupProfile; lists: ListModel[] }> = [];
+    for (const list of model.lists) {
+      const profile = groupOf(groups, list.id);
+      const entry = profile && myLists.find((each) => each.profile?.id === profile.id);
+      if (entry) entry.lists.push(list);
+      else myLists.push({ profile, lists: [list] });
+    }
     return html`<div class="todo-tiles">
         ${tiles.map((tile) => {
           const selected = destination === tile.at;
@@ -2224,48 +2433,7 @@ export function createView(
         })}
       </div>
       ${model.lists.length ? html`<h3 class="todo-rail-heading">${s.myLists}</h3>` : nothing}
-      ${model.lists.map((list) => {
-        const at: Destination = `list:${list.id}`;
-        const selected = destination === at;
-        const ring = `--calendar-card-todo-ring:${list.color}`;
-        // A row names its list as the sidebar's header does: its mark, its name in the list's ink,
-        // its overdue badge and its count (backlog items 559, 573).
-        const failed = list.status === 'failed';
-        const overdue = list.available && !failed ? list.overdueCount : 0;
-        const label = failed
-          ? `${session.t().loadFailed} ${list.name}`
-          : [
-              list.name,
-              list.available ? String(list.openCount) : s.unavailable,
-              overdue ? countText(s.overdueCount, language, overdue) : '',
-            ]
-              .filter(Boolean)
-              .join(', ');
-        return html`<button
-          type="button"
-          class=${selected ? 'todo-rail-row selected' : 'todo-rail-row'}
-          style=${ring}
-          data-at=${at}
-          tabindex=${inMenu || at === stop ? '0' : '-1'}
-          aria-current=${selected ? 'true' : nothing}
-          aria-label=${session.inDirection(label)}
-          ?autofocus=${inMenu && selected}
-          @click=${pick(at)}
-        >
-          ${session.mark(list)}
-          <span class="todo-list-name todo-list-heading" dir="auto">${list.name}</span>
-          ${
-            failed
-              ? nothing
-              : html`<span class="todo-counts" aria-hidden="true"
-                  >${overdue ? html`<span class="todo-badge">⊙ ${overdue}</span><span class="todo-count-sep" aria-hidden="true">·</span>` : nothing}<span
-                    class="todo-count"
-                    >${list.available ? list.openCount : s.unavailable}</span
-                  ></span
-                >`
-          }
-        </button>`;
-      })}`;
+      ${myLists.map((entry) => (entry.profile ? groupRow(entry.profile, entry.lists) : listRow(entry.lists[0])))}`;
   };
 
   /**
@@ -2276,7 +2444,9 @@ export function createView(
    */
   const railKeys = (ev: KeyboardEvent) => {
     const nav = ev.currentTarget as HTMLElement;
-    const items = [...nav.querySelectorAll<HTMLElement>('.todo-tile, .todo-rail-row')];
+    const items = [
+      ...nav.querySelectorAll<HTMLElement>('.todo-tile, .todo-rail-row, .todo-rail-fold'),
+    ];
     const tiles = nav.querySelectorAll('.todo-tile').length;
     const at = items.indexOf(ev.target as HTMLElement);
     if (at < 0) return;
@@ -2509,6 +2679,7 @@ export function createView(
       if (
         (destination.startsWith('list:') &&
           !model.lists.some((list) => `list:${list.id}` === destination)) ||
+        (destination.startsWith('profile:') && !overviewOf(model, destination)?.lists.length) ||
         ((destination === 'today' || destination === 'scheduled') && !offersDates(session.model()))
       ) {
         leaveClear();
@@ -2519,6 +2690,9 @@ export function createView(
       // ones are still the viewer's to find or remove there.
       const completedModel = destination === 'completed' ? rowDrag.project(session.shown()) : model;
       const list = model.lists.find((each) => `list:${each.id}` === destination);
+      const overview = overviewOf(model, destination);
+      // A list of a grouped profile names its profile before it (backlog item 821).
+      const groupedUnder = list ? groupOf(groupsOf(session), list.id) : undefined;
       const name = destinationName(completedModel, destination);
       const count = paneCount(completedModel, destination);
       const tag = list ? listTag(list) : '';
@@ -2557,21 +2731,40 @@ export function createView(
               ? renderCompleted(completedModel)
               : list
                 ? renderList(model, list)
-                : renderAll(model);
+                : overview
+                  ? renderAll({ ...model, lists: overview.lists })
+                  : renderAll(model);
       // A list's own pane names it as its rail row does: after its mark, its label or else its dot
       // (backlog item 559). Its rows carry none, so the pane is where the mark stays while the rail
       // is folded.
       const headingName = html`${
         nameless
           ? nothing
-          : list
-            ? html`${session.mark(list)}<span
-                  class="todo-pane-name todo-list-heading"
-                  style=${`--calendar-card-todo-ring:${list.color}`}
+          : overview
+            ? html`${avatarOf(session, overview.profile, 'todo-head-avatar')}<span
+                  class="todo-pane-name"
                   dir="auto"
                   >${name}</span
                 >`
-            : html`<span class="todo-pane-name" dir="auto">${name}</span>`
+            : list && groupedUnder
+              ? html`${avatarOf(session, groupedUnder, 'todo-head-avatar')}<span
+                    class="todo-pane-name todo-pane-profile"
+                    dir="auto"
+                    >${groupedUnder.name}</span
+                  ><span class="todo-pane-sep" aria-hidden="true">·</span>${session.mark(list)}<span
+                    class="todo-pane-name todo-list-heading"
+                    style=${`--calendar-card-todo-ring:${list.color}`}
+                    dir="auto"
+                    >${name}</span
+                  >`
+              : list
+                ? html`${session.mark(list)}<span
+                      class="todo-pane-name todo-list-heading"
+                      style=${`--calendar-card-todo-ring:${list.color}`}
+                      dir="auto"
+                      >${name}</span
+                    >`
+                : html`<span class="todo-pane-name" dir="auto">${name}</span>`
       }${!nameless && tag ? html`<span class="todo-tag"> · ${tag}</span>` : nothing}${count !== undefined ? html`<span class="todo-count">${count}</span>` : nothing}`;
       return html`<div
         class=${two ? 'todo-surface todo-view-surface two-panes' : 'todo-surface todo-view-surface'}
