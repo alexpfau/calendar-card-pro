@@ -2534,6 +2534,24 @@ export interface Translations {
    */
   groupSources: string;
   /**
+   * The filter's Only (backlog item 823). `only` is its control's word, "Only"; `showOnly` its
+   * picker's heading, "Show only"; `notAssigned` the picker's entry for the to-dos nobody took. With
+   * `{name}` where a person's or a shared space's name goes: `onlyName` the line that says what it
+   * shows where the chips fold ("Only Anna"); `showOnlyName` a menu row's Only button's name
+   * ("Show only Anna"); `onlyChosen` the control's name while it shows one ("Show all or change
+   * selection, only Anna shown"), `onlyEveryone` its name while it shows everyone; `onlyStatus` and
+   * `everyoneShown` what a status region says after a press ("Only Anna shown.", "Everyone shown.").
+   */
+  only: string;
+  showOnly: string;
+  notAssigned: string;
+  onlyName: string;
+  showOnlyName: string;
+  onlyChosen: string;
+  onlyEveryone: string;
+  onlyStatus: string;
+  everyoneShown: string;
+  /**
    * What a private calendar's event says in place of its title, and in its event popover in place
    * of its location and description, after a lock (`EntityConfig.private`). The adjective a
    * calendar app marks a private event with, not the noun for privacy.

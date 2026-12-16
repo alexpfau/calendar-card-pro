@@ -9,7 +9,7 @@ to-do list each, and any job on either list can be handed to someone.
 
 <!-- Still needed: .github/img/story_cafe_shop.png, the back-room tablet (about 1280 px) in
 Columns with a lane each for Shifts & Bookings, Café and Shop across Monday to Friday, the to-do
-sidebar docked on Today, and the toolbar's Only ⌄ before the chips Maya, Ben, Leo, Shifts &
+sidebar docked on Today, and the toolbar's Only before the chips Maya, Ben, Leo, Shifts &
 Bookings, Café and Shop. On Wednesday: "Prepare party" in the Café lane with Maya's face after
 the title, "Order oat milk" with Ben's, "Restock postcards" in the Shop lane with Maya's, and
 "Wipe the display case" in the Shop lane with no face. -->
@@ -18,11 +18,11 @@ The back-room tablet on the week: a lane each for the shifts and bookings, the c
 the shop's, and beside it the sidebar with today's jobs. A job handed to someone shows their face
 after its title; a job nobody has taken shows none.
 
-<!-- Still needed: .github/img/story_cafe_shop_only.png, the same tablet after Only ⌄ → Maya:
+<!-- Still needed: .github/img/story_cafe_shop_only.png, the same tablet after Only → Maya:
 the control reads Show all, every chip but Maya's is gray, the lanes hold only "Prepare party"
 and "Restock postcards", and the sidebar's Today only Maya's jobs. -->
 
-**Only Maya**, chosen from **Only ⌄**: her jobs on both lists, and nothing else, until **Show
+**Only Maya**, chosen from **Only**: her jobs on both lists, and nothing else, until **Show
 all**.
 
 <!-- Still needed: .github/img/story_cafe_shop_phone.png, two phones (about 390 px) side by side:
@@ -115,7 +115,7 @@ each, and pick its list under **Calendars & Lists**. Add the shifts calendar on 
 | To-do Lists › each list           | `belongs_to`                           | Each business's list under its space, so its jobs can go to anyone on the staff   |
 | To-dos                            | `priority: true`                       | Low, medium or high on any job, shown as one to three marks before its title      |
 | A layout's page › Calendar Lanes  | `column: lanes: true`                  | A lane each for the shifts, the café and the shop across the week                 |
-| Card & Header › Toolbar           | `show: true`, `legend: chips`, `reset` | The chips, **Only ⌄** before them, and Reset for whoever picks up the tablet next |
+| Card & Header › Toolbar           | `show: true`, `legend: chips`, `reset` | The chips, **Only** before them, and Reset for whoever picks up the tablet next |
 
 - **People with nothing under them.** Maya's chip shows her picture from Home Assistant, Ben's his
   coffee icon and Leo's his initial in his color. Their chips sit ahead of the others, and they
@@ -131,7 +131,7 @@ each, and pick its list under **Calendars & Lists**. Add the shifts calendar on 
 - **Filtering by person and by business read differently.** Ben's chip off hides the jobs that
   are his alone, and keeps one he shares with Maya. The Café's chip off hides the whole café
   list, whoever has its jobs.
-- **Only.** **Only ⌄** before the chips shows one of them, Maya say, and nothing else: her jobs on
+- **Only.** **Only** before the chips shows one of them, Maya say, and nothing else: her jobs on
   both lists, none of the shifts and none of the jobs nobody has taken. The next person picks
   themselves from the same list, and **Not assigned** at its end shows what is still free. **Show
   all**, any chip or Reset brings everyone back, and the chips are as they were. See

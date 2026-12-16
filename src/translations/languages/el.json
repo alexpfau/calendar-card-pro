@@ -42,5 +42,14 @@
   "showAll": "Εμφάνιση όλων",
   "hideAll": "Απόκρυψη όλων",
   "groupSources": "Ημερολόγια: {names}",
+  "only": "Μόνο",
+  "showOnly": "Εμφάνιση μόνο",
+  "notAssigned": "Χωρίς ανάθεση",
+  "onlyName": "Μόνο {name}",
+  "showOnlyName": "Εμφάνιση μόνο {name}",
+  "onlyChosen": "Εμφάνιση όλων ή αλλαγή επιλογής, εμφανίζεται μόνο {name}",
+  "onlyEveryone": "Μόνο, εμφανίζονται όλοι",
+  "onlyStatus": "Εμφανίζεται μόνο {name}.",
+  "everyoneShown": "Εμφανίζονται όλοι.",
   "private": "Ιδιωτικό"
 }

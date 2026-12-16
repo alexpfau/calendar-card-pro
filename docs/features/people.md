@@ -56,7 +56,8 @@ todo_lists:
 - **A plain calendar is added as before.** Leave **Shared Space** chosen, pick one calendar and no
   name, and **Add Holidays** puts it on the card on its own.
 - **A person needs no calendar or list.** Café staff who only take to-dos are people with nothing
-  under them; see [Assigning To-dos](#assigning-to-dos).
+  under them. They still get a chip, ahead of the others, on a card whose lists take assignees;
+  see [Assigning To-dos](#assigning-to-dos).
 - **Linking a Home Assistant person** gives a person that person's name and picture. It changes
   nothing about who can see the card or a calendar; that is each calendar's own
   [Who Sees It](/features/core-settings#showing-a-calendar-under-conditions).
@@ -198,7 +199,7 @@ todo_lists:
 
 ## 🎯 Showing One Person
 
-On a card with people, the calendar filter can show one person and nothing else: **Only ⌄** at
+On a card with people, the calendar filter can show one person and nothing else: **Only** at
 the start of the chips, or **Only** on a row of the filter menu, shows Maya's calendars and lists
 and every to-do handed to her, and hides the rest. **Show all** brings back everyone.
 

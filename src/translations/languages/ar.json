@@ -47,5 +47,14 @@
   "showAll": "إظهار الكل",
   "hideAll": "إخفاء الكل",
   "groupSources": "من {names}",
+  "only": "فقط",
+  "showOnly": "عرض فقط",
+  "notAssigned": "غير مُسند",
+  "onlyName": "{name} فقط",
+  "showOnlyName": "عرض {name} فقط",
+  "onlyChosen": "عرض الكل أو تغيير التحديد، يُعرض {name} فقط",
+  "onlyEveryone": "فقط، يُعرض الجميع",
+  "onlyStatus": "يُعرض {name} فقط.",
+  "everyoneShown": "يُعرض الجميع.",
   "private": "خاص"
 }

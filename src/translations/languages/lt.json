@@ -42,5 +42,14 @@
   "showAll": "Rodyti visus",
   "hideAll": "Slėpti visus",
   "groupSources": "Kalendoriai: {names}",
+  "only": "Tik",
+  "showOnly": "Rodyti tik",
+  "notAssigned": "Nepriskirta",
+  "onlyName": "Tik {name}",
+  "showOnlyName": "Rodyti tik {name}",
+  "onlyChosen": "Rodyti viską arba keisti pasirinkimą, rodoma tik {name}",
+  "onlyEveryone": "Tik, rodomi visi",
+  "onlyStatus": "Rodoma tik {name}.",
+  "everyoneShown": "Rodomi visi.",
   "private": "Privatus"
 }

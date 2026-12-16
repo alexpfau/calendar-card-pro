@@ -1,7 +1,7 @@
 /**
  * The toolbar's menus: a native `<dialog>` floating over the events beside the button that opens
- * it, placed, painted and closed by one controller. Three menus use it: the calendar filter's
- * (`legend.ts`), and on a narrow card the one the start of the action row folds its last controls
+ * it, placed, painted and closed by one controller. Four menus use it: the calendar filter's and
+ * its Only picker (`legend.ts`), and on a narrow card the one the start of the action row folds its last controls
  * into and the one the collapsed view switcher lists its views in (`toolbar.ts`).
  *
  * Each is opened with `showModal()`. That reaches the browser's top layer, so `ha-card`'s
@@ -20,7 +20,7 @@ import { setSurfaceColor, surfaceColor } from './surface';
 //-----------------------------------------------------------------------------
 
 /** Which menu a dialog is, so the card can close one without the other. */
-export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos';
+export type MenuKind = 'legend' | 'only' | 'overflow' | 'layout' | 'todos';
 
 /**
  * What the controller needs of a menu besides its dialog: which menu it is, and the classes of

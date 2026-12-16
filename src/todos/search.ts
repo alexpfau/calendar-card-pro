@@ -32,7 +32,8 @@ const UNSEARCHED: FoldedText = { text: '' };
  * @returns What it finds
  */
 export function searchTodos(session: Session): TodoSearch {
-  const model = session.model();
+  // The rows the people filter shows (backlog item 823), as the display draws them.
+  const model = session.filtered();
   const host = session.host;
   // A list `hide_when_empty` takes off is found as one the filter hides (#1365): a checked to-do
   // found there would point at a list nothing draws.

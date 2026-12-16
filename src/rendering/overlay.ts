@@ -40,6 +40,8 @@ export interface OverlayFrame {
   close(): void;
   /** The calendars the card that opened it hides with its legend, which it starts with hidden. */
   readonly hidden: ReadonlyArray<string>;
+  /** What the opener's Only shows, which it starts with (backlog item 823); absent for everyone. */
+  readonly only?: string;
   /** The opener's to-do state, set only by a card with lists; without it the card has none. */
   readonly todos?: OverlayTodos;
 }
@@ -66,6 +68,8 @@ export interface OverlayParams {
   day: Date | null;
   /** The calendars the card's legend hides. */
   hidden: ReadonlyArray<string>;
+  /** What the card's Only shows; absent for everyone. */
+  only?: string;
   /** The opener's to-do state, from a card with lists alone (`OverlayFrame.todos`). */
   todos?: OverlayTodos;
   /**
@@ -162,6 +166,7 @@ export class CardOverlay extends Shell.PopoverShell {
     card.overlayFrame = {
       close: () => this._close(),
       hidden: params.hidden,
+      ...(params.only !== undefined && { only: params.only }),
       ...(params.todos && { todos: params.todos }),
     };
     card.hass = this.hass;

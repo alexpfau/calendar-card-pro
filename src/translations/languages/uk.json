@@ -34,5 +34,14 @@
   "showAll": "Показати всі",
   "hideAll": "Сховати всі",
   "groupSources": "Календарі: {names}",
+  "only": "Лише",
+  "showOnly": "Показати лише",
+  "notAssigned": "Не призначено",
+  "onlyName": "Лише {name}",
+  "showOnlyName": "Показати лише {name}",
+  "onlyChosen": "Показати все або змінити вибір, показано лише {name}",
+  "onlyEveryone": "Лише, показано всіх",
+  "onlyStatus": "Показано лише {name}.",
+  "everyoneShown": "Показано всіх.",
   "private": "Приватне"
 }
