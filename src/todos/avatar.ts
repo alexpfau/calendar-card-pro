@@ -169,7 +169,7 @@ export function renderAvatar(
   const inner =
     shape.kind === 'picture'
       ? html`<img
-            class="ccp-avatar-picture"
+            class="ccp-avatar-img"
             src=${shape.src}
             alt=""
             decoding="async"
@@ -239,6 +239,10 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       font-family: inherit;
       font-weight: 700;
       line-height: 1;
+      text-align: center;
+      /* A title's hanging indent around it would push its letters out of the circle. */
+      text-indent: 0;
+      white-space: nowrap;
       vertical-align: middle;
       user-select: none;
     }
@@ -261,18 +265,18 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.38);
     }
 
-    .ccp-avatar-picture {
+    .ccp-avatar-img {
       inline-size: 100%;
       block-size: 100%;
       object-fit: cover;
       border-radius: 50%;
     }
 
-    .ccp-avatar-picture + .ccp-avatar-letters {
+    .ccp-avatar-img + .ccp-avatar-letters {
       visibility: hidden;
     }
 
-    .ccp-avatar[data-avatar-failed] .ccp-avatar-picture {
+    .ccp-avatar[data-avatar-failed] .ccp-avatar-img {
       display: none;
     }
 
