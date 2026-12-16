@@ -397,7 +397,7 @@
   "upgrade.details_both": "{name} ukrywa lokalizacje i opisy wydarzeń, ale szczegóły wydarzenia teraz je pokazują.",
   "upgrade.make_private": "Ustaw jako prywatne",
   "upgrade.made_private": "{name}: ustawiono jako prywatne.",
-  "config_migration.future_message": "Ten edytor obsługuje wersję 5 konfiguracji, ale karta używa wersji {version}. Zaktualizuj Calendar Card Pro przed edycją karty.",
+  "config_migration.future_message": "Ten edytor obsługuje wersję {current} konfiguracji, ale karta używa wersji {version}. Zaktualizuj Calendar Card Pro przed edycją karty.",
   "config_migration.invalid_title": "Nieprawidłowa wersja konfiguracji",
   "config_migration.invalid_message": "Karta ma nieprawidłową wersję konfiguracji ({value}). Popraw ją w YAML przed użyciem edytora wizualnego.",
   "width_table.title": "Ta karta wyświetla się jako",

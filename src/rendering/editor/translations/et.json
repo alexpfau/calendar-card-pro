@@ -397,7 +397,7 @@
   "upgrade.details_both": "{name} peidab sündmuste asukohad ja kirjeldused, kuid sündmuse üksikasjad näitavad neid nüüd.",
   "upgrade.make_private": "Muuda privaatseks",
   "upgrade.made_private": "{name} on nüüd privaatne.",
-  "config_migration.future_message": "See redaktor toetab seadistuse versiooni 5, kuid kaart kasutab versiooni {version}. Enne kaardi muutmist uuenda Calendar Card Pro versiooni.",
+  "config_migration.future_message": "See redaktor toetab seadistuse versiooni {current}, kuid kaart kasutab versiooni {version}. Enne kaardi muutmist uuenda Calendar Card Pro versiooni.",
   "config_migration.invalid_title": "Seadistuse versioon on vigane",
   "config_migration.invalid_message": "Kaardi seadistuse versioon ({value}) on vigane. Paranda see YAML-is enne visuaalse redaktori kasutamist.",
   "width_table.title": "See kaart kuvatakse",

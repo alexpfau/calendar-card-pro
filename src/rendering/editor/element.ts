@@ -12832,6 +12832,7 @@ export class CalendarCardProEditor extends LitElement {
         ctx,
         'config_migration.future_title',
         this._string(ctx, 'config_migration.future_message', {
+          current: Config.CURRENT_CONFIG_VERSION,
           version: this._migration.version,
         }),
       );

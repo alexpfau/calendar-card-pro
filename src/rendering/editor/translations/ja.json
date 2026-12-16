@@ -401,7 +401,7 @@
   "upgrade.make_private": "非公開にする",
   "upgrade.made_private": "{name}を非公開にしました。",
   "config_migration.future_title": "このカードは新しいバージョンの設定を使用しています",
-  "config_migration.future_message": "このエディタは設定バージョン5に対応していますが、このカードはバージョン{version}を使用しています。編集する前にCalendar Card Proを更新してください。",
+  "config_migration.future_message": "このエディタは設定バージョン{current}に対応していますが、このカードはバージョン{version}を使用しています。編集する前にCalendar Card Proを更新してください。",
   "config_migration.invalid_title": "設定バージョンが無効です",
   "config_migration.invalid_message": "カードの設定バージョン（{value}）が無効です。ビジュアルエディタを使う前にYAMLで修正してください。",
   "width_table.title": "カード幅ごとの表示",

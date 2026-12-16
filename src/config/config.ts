@@ -287,7 +287,7 @@ export type ConfigVersionState =
  * Classifies the authored configuration format without coercing it.
  *
  * @param config - Raw configuration before defaults are merged
- * @returns The version state the editor must honor
+ * @returns The version state the card and editor must honor
  */
 export function configVersionState(config: Readonly<Record<string, unknown>>): ConfigVersionState {
   if (!Object.prototype.hasOwnProperty.call(config, 'config_version')) {
