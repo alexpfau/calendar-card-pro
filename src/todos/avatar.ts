@@ -110,11 +110,15 @@ function upper(text: string, locale?: string): string {
  * @returns One or two letters; '' for a name with no letter at all
  */
 export function initialsOf(name: string, locale?: string): string {
-  const words = name
+  // Each letter is upper-cased on its own and kept to one character, so "ß" stays one letter
+  // rather than becoming "SS".
+  return name
     .split(WORD_BREAK)
     .map((word) => graphemes(word).find((each) => LETTER.test(each)))
-    .filter((first): first is string => first !== undefined);
-  return upper(words.slice(0, 2).join(''), locale);
+    .filter((first): first is string => first !== undefined)
+    .slice(0, 2)
+    .map((letter) => graphemes(upper(letter, locale))[0] ?? letter)
+    .join('');
 }
 
 /**

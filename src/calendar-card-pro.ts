@@ -7873,6 +7873,7 @@ class CalendarCardPro extends LitElement {
           // to-do axis, which the to-do stylesheet draws (`DayPanelSource.axis`).
           const root = this._todoDays ? this._dayPanel?.root() : null;
           if (root) this._todos?.attachStyles(root);
+          this._syncPanelIdentityStyles();
           return MonthRender.renderMonthDayRows(
             ring && ring.page === this._pageShown
               ? Search.ringRows(events, ring.target).rows
@@ -8041,6 +8042,7 @@ class CalendarCardPro extends LitElement {
       rows: () => {
         const root = this._dayPanel?.root();
         if (root) this._todos?.attachStyles(root);
+        this._syncPanelIdentityStyles();
         return peek.rows() as TemplateResult;
       },
       titleFit: () => ({ cutLines: 0, capped: false, oneLine: false }),
@@ -15828,6 +15830,17 @@ class CalendarCardPro extends LitElement {
       color,
       face: this._profileFace(profile),
     };
+  }
+
+  /**
+   * The profiles' stylesheet in the Day Panel's root too, which draws the card's rows apart from
+   * its shadow root: their avatars and tags (backlog item 821).
+   */
+  private _syncPanelIdentityStyles(): void {
+    const root = this._dayPanel?.root();
+    if (!root) return;
+    const wanted = needsIdentityStyles(this.config);
+    syncIdentityStyles(root, wanted, wanted && this._panelsDark());
   }
 
   /**

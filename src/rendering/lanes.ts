@@ -17,6 +17,7 @@ import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { AvatarData } from '../todos/avatar';
+import { laneIsOnly } from '../todos/lane-owners';
 import type { TodoChrome } from '../todos/kit';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
@@ -58,6 +59,9 @@ export interface LaneHead {
    * header (backlog item 821). Absent for a lane named by text.
    */
   readonly avatar?: { readonly data: AvatarData; readonly profile?: string };
+
+  /** A lane named by text that profiles' calendars or lists share: its header draws its name alone. */
+  readonly bare?: boolean;
 }
 
 /**
@@ -108,11 +112,7 @@ function laneAvatar(
   if (profile === undefined) return undefined;
   const data = profileAvatar(profile, config, hass, config.language);
   if (data === undefined) return undefined;
-  const owners = new Set([
-    ...lane.entries.map((entry) => entry._ownerId),
-    ...(lane.lists ?? []).map((list) => config._profiles?.lists[list]?.owner),
-  ]);
-  const alone = owners.size === 1 && owners.has(profile.id);
+  const alone = laneIsOnly(config, lane.key, profile.id);
   return { data, ...(alone && { profile: profile.id }) };
 }
 
@@ -174,15 +174,18 @@ export function laneHeads(
       hass,
     );
     const avatar = laneAvatar(lane, config, hass);
+    // A lane named by text holds profiles' children, none of whose marks speaks for the others.
+    const bare = named && !Profiles.isProfileUnit(lane.key) && first._ownerId !== undefined;
     return {
       key: lane.key,
       entityIds: lane.entityIds,
       name:
         identityLaneName(lane.key, config, hass) ??
         (named ? lane.key : calendarName(first.entity, config, hass)),
-      labels,
+      labels: bare ? [] : labels,
       accent,
       ...(avatar !== undefined && { avatar }),
+      ...(bare && { bare }),
     };
   });
 }
@@ -333,7 +336,9 @@ export function renderLaneHeader(
           ? drawAvatar(head.avatar.data, { className: 'lane-avatar' })
           : labels.length > 0
             ? labels
-            : html`<span class="lane-initial">${initialOf(head.name)}</span>`
+            : head.bare
+              ? nothing
+              : html`<span class="lane-initial">${initialOf(head.name)}</span>`
       }</span
     ><span class="lane-name" id=${laneHeaderId(index)}>${head.name}</span>
   </div>`;

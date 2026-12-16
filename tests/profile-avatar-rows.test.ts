@@ -130,6 +130,39 @@ describe('a profile’s avatar ahead of its calendars’ events', () => {
   });
 });
 
+describe('a shared lane', () => {
+  it('counts a list another profile draws in the lane, and draws a text lane by its name alone', async () => {
+    // Ben holds only a list, in Anna's lane: her events keep their avatar.
+    const mixed = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        lanes: true,
+        profiles: [
+          { ...PROFILES[0], todo_lists: [] },
+          { id: 'ben', name: 'Ben', lane: 'anna', todo_lists: ['todo.anna'] },
+        ],
+      },
+      ITEMS,
+    );
+    expect(leadOf(summaryOf(mixed.root, 'Dentist'))).toEqual(['avatar:picture']);
+    document.body.replaceChildren();
+    const text = await mount({
+      view: 'list',
+      days_to_show: 1,
+      lanes: true,
+      profiles: [
+        { ...PROFILES[0], lane: 'Family', todo_lists: [] },
+        { ...PROFILES[1], lane: 'Family' },
+      ],
+    });
+    const header = text.root.querySelector('.lane-header[data-lane="Family"]');
+    expect(header?.querySelector('.lane-label')?.children.length).toBe(0);
+    expect(header?.querySelector('.lane-name')?.textContent).toBe('Family');
+    expect(leadOf(summaryOf(text.root, 'Dentist'))).toEqual(['avatar:picture']);
+  });
+});
+
 describe('a profile’s avatar on its to-dos', () => {
   it('draws an assignee’s face as its profile’s avatar, which show_avatar: false never hides', async () => {
     const { root } = await mount(

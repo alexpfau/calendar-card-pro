@@ -47,6 +47,7 @@ describe('initials', () => {
     expect(initialsOf('🛒 Groceries')).toBe('G');
     expect(initialsOf('🛒')).toBe('');
     expect(initialsOf('Ölmühle Ärzte')).toBe('ÖÄ');
+    expect(initialsOf('ßarah Ben')).toBe('SB');
   });
 
   it('draw one letter in a small circle, and mark a wide script', () => {
@@ -211,6 +212,15 @@ describe('the tag label', () => {
     } as Types.EntityConfig;
     const event = { _entityId: entry.entity, _matchedConfig: entry } as Types.CalendarEventData;
     const parts = EventUtils.resolveLabelParts(entry.entity, config, event, hass);
+    const none = { ...entry, label_type: 'none' } as Types.EntityConfig;
+    expect(
+      EventUtils.resolveLabelParts(
+        none.entity,
+        config,
+        { _entityId: none.entity, _matchedConfig: none } as Types.CalendarEventData,
+        hass,
+      ).filter((part) => part.type !== 'none'),
+    ).toEqual([]);
     expect(parts.map((part) => [part.value, part.type ?? 'value'])).toEqual([
       ['home-assistant', 'tag'],
       ['person.anna', 'tag'],

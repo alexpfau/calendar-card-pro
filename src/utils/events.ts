@@ -3373,7 +3373,10 @@ export function resolveLabelParts(
 
   return parts.flatMap((part): Types.ResolvedLabel[] => {
     // A tag is words and only ever words: no sentinel or person id inside one is looked up.
-    if (part.tag) return [{ value: part.value, type: 'tag', alt: '', entityId }];
+    // `label_type: none` draws none, a tag part included.
+    if (part.tag) {
+      return type === 'none' ? [] : [{ value: part.value, type: 'tag', alt: '', entityId }];
+    }
     const value = resolveLabelPart(part.value, entityId, config, event, hass);
     if (!value) return [];
     return [

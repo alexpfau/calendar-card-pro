@@ -8,24 +8,8 @@
 import type { TemplateResult } from 'lit';
 
 import { renderAvatar } from './avatar';
+import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
-
-/** Starts a profile's own lane key, as `config/profiles.ts` › `profileKey` writes it. */
-const PROFILE_PREFIX = 'profile:';
-
-/**
- * Whether a lane is one profile's alone: its own, and no other profile shares it.
- *
- * @param session - The surface's session
- * @param lane - The lane's key
- * @param profile - The profile's id
- * @returns True where the lane's header draws this profile's avatar for its rows
- */
-function laneIsProfiles(session: Session, lane: string, profile: string): boolean {
-  if (lane !== PROFILE_PREFIX + profile) return false;
-  const profiles = session.host.config()._profiles?.profiles ?? [];
-  return !profiles.some((each) => each.id !== profile && each.lane === profile);
-}
 
 /**
  * A list's profile's avatar, as a to-do's row draws it ahead of its title.
@@ -45,7 +29,11 @@ export function listAvatar(
   }
   const profile = session.host.profiles?.().find((each) => each.lists.includes(listId));
   if (profile?.avatar === undefined) return undefined;
-  if (options.lane !== undefined && laneIsProfiles(session, options.lane, profile.id)) {
+  if (
+    options.lane !== undefined &&
+    options.lane === `profile:${profile.id}` &&
+    laneIsOnly(session.host.config(), options.lane, profile.id)
+  ) {
     return undefined;
   }
   return renderAvatar(
