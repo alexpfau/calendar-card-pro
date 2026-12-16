@@ -10,6 +10,7 @@
  */
 
 import { CALENDAR_ID, isTodoListId } from './id';
+import { readLabel } from './label-parts';
 import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
@@ -74,7 +75,7 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined;
 
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
-const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
+const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image', 'tag'];
 
 /** A `text_scale` a calendar's events are drawn at, as `TextScale.textScaleOf` reads one: 1 is none. */
 const scaleOf = (value: unknown): number | undefined =>
@@ -82,18 +83,8 @@ const scaleOf = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-/**
- * A list's `label` as the card reads a calendar's: a non-empty string, or a list of its non-empty
- * strings, which may be empty. Anything else is no label.
- *
- * @param value - `label` as written
- * @returns The label, or undefined
- */
-function labelOf(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value;
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((part): part is string => typeof part === 'string' && part !== '');
-}
+/** A list's `label` as the card reads a calendar's (`label-parts.ts` › `readLabel`). */
+const labelOf = readLabel;
 
 /**
  * The lists `todo_lists` names, normalized: each entry an object, its entity a `todo.*` id, the
