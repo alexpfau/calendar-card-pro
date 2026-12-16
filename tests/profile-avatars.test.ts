@@ -10,9 +10,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { resolveAvatar } from '../src/rendering/avatar';
-import { renderPicture } from '../src/rendering/picture';
 import { identityStyles, needsIdentityStyles } from '../src/rendering/identity-styles';
 import { renderLabel } from '../src/rendering/leaves';
+import { renderPicture } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
 import {
   type AvatarData,
