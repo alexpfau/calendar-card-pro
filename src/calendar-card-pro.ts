@@ -79,6 +79,7 @@ import * as TextScale from './rendering/text-scale';
 import { setTodoLeaves, todoLeaves } from './rendering/todo-seam';
 import { adoptTodoSeams, releaseTodoSeams, todoSeamStyles } from './rendering/todo-styles';
 import * as Toolbar from './rendering/toolbar';
+import { initialsOf } from './todos/avatar';
 import type {
   TodoCalendar,
   TodoHost,
@@ -88,7 +89,6 @@ import type {
   TodoRuntime,
   TodoSurfaceHandle,
 } from './todos/kit';
-import { initialsOf } from './todos/avatar';
 import type { GroupProfile, ProfileHost } from './todos/profile-groups';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';

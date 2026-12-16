@@ -75,9 +75,9 @@ import {
   whichList,
 } from './profile-groups';
 import { encodeId, inFlight, rowTemplate, whenEnded } from './row';
-import { profileTotals } from './sidebar-model';
 import { type RunMode, createRowDrag, findRow, inRun } from './row-drag';
 import type { Session } from './session';
+import { profileTotals } from './sidebar-model';
 import {
   completedDay,
   completedSection,
