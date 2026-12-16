@@ -52,8 +52,8 @@ import {
   keepsNoLayoutCopy,
 } from './pages';
 import type { SchemaCtx } from './panels';
-import * as People from './people';
 import * as Plan from './plan';
+import * as Profiles from './profiles';
 import * as Routing from './routing';
 import * as Shown from './shown';
 import { interpolate } from './strings';
@@ -933,15 +933,15 @@ function entryRows(owner: SearchOwner, ctx: SearchCtx): SearchEntry[] {
       ? ctx.data
       : Routing.workspaceFormData(ctx.plan.config as Types.Config, workspace, ctx.plan.pending);
   const data = Entities.toEntityFormData(owner.entry as Types.EntityConfig, entities);
-  // What the calendar's page leaves out while it belongs to someone (backlog item 821).
-  const resting = People.restingKeys(People.ownerOfEntry(ctx.config, owner.index), false);
+  // What the calendar's page leaves out: its profile's own settings (backlog item 821).
+  const resting = Profiles.CALENDAR_PROFILE_KEYS;
   const rows: SearchEntry[] = [];
   for (const group of ENTRY_GROUPS) {
     for (const [id, appearance] of group.fields) {
       const spec = absorbingSpec(id, ctx);
       if (spec?.value === id) continue;
       const found = standing({ id, appearance }, ctx, plan, present.fields, { card, entry: data });
-      if (!found || People.rests(found.field.configKeys, resting)) continue;
+      if (!found || found.field.configKeys.some((key) => resting.has(key))) continue;
       const { field, status, tag, needs } = found;
       const { name: key } = { name: field.node.name };
       const words = once(() => Plan.stateOf(field, plan));
@@ -1243,16 +1243,12 @@ function listFieldRows(
   const data = TodoList.listFormData(owner.entry, config);
   const present = todoListFieldIndex(ctx.language, TodoList.labelShape(data)).fields;
   const gateData: GateData = { card: ctx.data };
-  const entity = TodoList.entityOf(owner.entry);
-  const resting = People.restingKeys(
-    typeof entity === 'string' ? People.ownerOfList(config, entity)?.identity : undefined,
-    true,
-  );
+  const resting = Profiles.LIST_PROFILE_KEYS;
   const rows: SearchEntry[] = [];
   for (const heading of TODO_LIST_GROUPS) {
     for (const [id, appearance] of heading.fields) {
       const field = present.get(id);
-      if (field === undefined || People.rests(field.configKeys, resting)) continue;
+      if (field === undefined || field.configKeys.some((key) => resting.has(key))) continue;
       const withheld = Plan.todoListGate(id, config);
       const stored = withheld !== undefined && Plan.listStoresWithheld(id, owner.entry);
       const status: ResultStatus =

@@ -203,10 +203,7 @@ export function toNested(working: Raw): Block {
       owner !== undefined && byId.has(owner) ? byId.get(owner)! : looseFor(entity, true);
     push(profile, 'todo_lists', listChild(item));
   }
-  const profiles = [
-    ...[...byId.values()],
-    ...loose.map(({ _for: _drop, ...profile }) => profile),
-  ];
+  const profiles = [...[...byId.values()], ...loose.map(({ _for: _drop, ...profile }) => profile)];
   const out: Block = {};
   let placed = false;
   const place = () => {
@@ -573,8 +570,8 @@ export function addProfile(
   const named = text(added.head.name);
   const written = text(added.head.id);
   const id =
-    written !== undefined && PROFILE_ID.test(written) && !taken.includes(written)
-      ? written
+    written !== undefined && PROFILE_ID.test(written)
+      ? mintId(written, taken, true)
       : mintId(
           named ?? (added.calendars?.[0] ? objectIdOf(added.calendars[0].entity) : 'profile'),
           taken,
@@ -740,12 +737,17 @@ export function duplicateProfile(
   const all = heads(tree.config);
   const at = all.findIndex((head) => head.id === id);
   if (at < 0) return { tree, id };
-  const copy = mintId(name, all.map((head) => head.id as string));
+  const copy = mintId(
+    name,
+    all.map((head) => head.id as string),
+  );
   const head: Block = { ...structuredClone(all[at]), id: copy, name };
   const profiles = [...all];
   profiles.splice(at + 1, 0, head);
   const entities = entitiesOf(tree.config);
-  const copies = entities.filter((item) => ownerOf(item) === id).map((item) => withOwner(structuredClone(item), copy));
+  const copies = entities
+    .filter((item) => ownerOf(item) === id)
+    .map((item) => withOwner(structuredClone(item), copy));
   return {
     tree: regroup({
       config: { ...tree.config, profiles, entities: [...entities, ...copies] },
@@ -763,7 +765,11 @@ export function duplicateProfile(
  * @param hass - Home Assistant
  * @returns The name
  */
-export function nextName(config: Raw, name: string, hass?: Pick<Types.Hass, 'states'> | null): string {
+export function nextName(
+  config: Raw,
+  name: string,
+  hass?: Pick<Types.Hass, 'states'> | null,
+): string {
   for (let n = 2; ; n++) {
     const candidate = `${name} ${n}`;
     if (holderOfName(config, candidate, hass) === undefined) return candidate;
@@ -780,3 +786,118 @@ export function nextName(config: Raw, name: string, hass?: Pick<Types.Hass, 'sta
 export function isUpgrade(kind: string): boolean {
   return kind === 'upgraded';
 }
+
+//-----------------------------------------------------------------------------
+// A PROFILE'S OWN SETTINGS
+//-----------------------------------------------------------------------------
+
+/** What a profile's Avatar choice names: what `avatar` holds, read by its shape. */
+export type AvatarKind = 'automatic' | 'icon' | 'emoji' | 'letters' | 'picture' | 'person' | 'none';
+
+/** Every Avatar choice, in the order its control offers them. */
+export const AVATAR_KINDS: ReadonlyArray<AvatarKind> = [
+  'automatic',
+  'person',
+  'picture',
+  'icon',
+  'emoji',
+  'letters',
+  'none',
+];
+
+/** The choices that hold a value of their own, which a second field writes. */
+export const AVATAR_VALUE_KINDS: ReadonlyArray<AvatarKind> = [
+  'person',
+  'picture',
+  'icon',
+  'emoji',
+  'letters',
+];
+
+const PICTURE = /^(\/|https?:\/\/|data:image\/)/i;
+const PERSON = /^person\.[a-z0-9_]+$/;
+const ICON = /^[a-z][a-z0-9-]*:[a-z0-9-]+$/;
+const PICTOGRAPH = /\p{Extended_Pictographic}/u;
+
+/**
+ * Which Avatar choice a written `avatar` is, by its shape, as the card reads it.
+ *
+ * @param avatar - `avatar` as written
+ * @returns The choice; unset is Automatic
+ */
+export function avatarKindOf(avatar: unknown): AvatarKind {
+  if (typeof avatar !== 'string' || avatar.trim() === '') return 'automatic';
+  const value = avatar.trim();
+  if (value === 'none') return 'none';
+  if (PERSON.test(value)) return 'person';
+  if (PICTURE.test(value)) return 'picture';
+  if (ICON.test(value) || value === 'home-assistant') return 'icon';
+  if (PICTOGRAPH.test(value)) return 'emoji';
+  return 'letters';
+}
+
+/**
+ * The `avatar` a choice writes: nothing for Automatic, `none` for None, else the value given,
+ * where it has the choice's shape. A choice changed without a value yet writes nothing, so the
+ * avatar stays Automatic until one is given.
+ *
+ * @param kind - The choice
+ * @param value - Its value, where the choice holds one
+ * @returns The value to write; `undefined` takes `avatar` away
+ */
+export function avatarFor(kind: AvatarKind, value: string | undefined): string | undefined {
+  if (kind === 'none') return 'none';
+  if (kind === 'automatic' || value === undefined || value === '') return undefined;
+  if (kind === 'letters') return [...value].slice(0, 2).join('');
+  return value;
+}
+
+/** What a profile's lane choice names. */
+export type LaneMode = 'own' | 'share' | 'none' | 'named';
+
+/**
+ * A profile's lane as its choice reads it: its own, another profile's it shares, none, or a lane
+ * named in YAML, which is shown and kept but never offered.
+ *
+ * @param lane - `lane` as written
+ * @param others - The other profiles' ids
+ * @returns The choice, and the profile shared with
+ */
+export function laneChoiceOf(
+  lane: unknown,
+  others: ReadonlyArray<string>,
+): { readonly mode: LaneMode; readonly with?: string } {
+  if (lane === false) return { mode: 'none' };
+  if (typeof lane !== 'string' || lane.trim() === '') return { mode: 'own' };
+  return others.includes(lane.trim()) ? { mode: 'share', with: lane.trim() } : { mode: 'named' };
+}
+
+/**
+ * The `lane` a choice writes.
+ *
+ * @param mode - The choice
+ * @param share - The profile shared with, for Share
+ * @param written - `lane` as written now, which a named lane keeps
+ * @returns The value; `undefined` takes `lane` away
+ */
+export function laneFor(mode: LaneMode, share: string | undefined, written: unknown): unknown {
+  if (mode === 'none') return false;
+  if (mode === 'share') return share;
+  if (mode === 'named') return written;
+  return undefined;
+}
+
+/** A calendar entry's keys its profile holds in the profile model, set on the profile's page. */
+export const CALENDAR_PROFILE_KEYS: ReadonlySet<string> = new Set([
+  'lane',
+  'show_in_legend',
+  'hidden_by_default',
+  'visibility',
+]);
+
+/** A list's keys its profile holds, or that v7.1 named and the profile model has no use for. */
+export const LIST_PROFILE_KEYS: ReadonlySet<string> = new Set([
+  'lane',
+  'link_calendar',
+  'visibility',
+]);

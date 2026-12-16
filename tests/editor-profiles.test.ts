@@ -1,0 +1,125 @@
+/**
+ * The editor on profiles (backlog item 821, DESIGN §8): an older card opens upgraded in memory,
+ * the landing draws a row per profile, a profile's page writes its own keys, Add puts a profile on
+ * the card with what it holds, and every write is the nested shape at the current version.
+ */
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
+import type { EditorElement } from './helpers/editor-host';
+
+const roots: HTMLElement[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) root.remove();
+});
+
+const hass = fakeHass({
+  states: {
+    'calendar.anna': {
+      entity_id: 'calendar.anna',
+      state: 'off',
+      attributes: { friendly_name: 'Anna' },
+    },
+    'calendar.work': {
+      entity_id: 'calendar.work',
+      state: 'off',
+      attributes: { friendly_name: 'Work' },
+    },
+    'person.ben': { entity_id: 'person.ben', state: 'home', attributes: { friendly_name: 'Ben' } },
+  },
+} as never);
+
+async function mount(config: unknown): Promise<EditorElement & HTMLElement> {
+  const editor = (await mountEditor(config, { hass })) as unknown as EditorElement & HTMLElement;
+  roots.push(editor);
+  return editor;
+}
+
+const root = (editor: EditorElement) => (editor as HTMLElement).shadowRoot!;
+const rows = (editor: EditorElement) =>
+  [...root(editor).querySelectorAll<HTMLElement>('[data-profile]')].map((row) =>
+    row.querySelector('.cal-title')?.textContent?.trim(),
+  );
+
+describe('opening an older card', () => {
+  it('reads v7.1 calendars as profiles and says the card was upgraded, writing nothing', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna', { entity: 'calendar.work', private: true }],
+    });
+    expect(rows(editor)).toEqual(['Anna', 'Work']);
+    expect(root(editor).querySelector('[data-profiles-upgrade]')).not.toBeNull();
+    expect(lastConfig(editor)).toBeUndefined();
+    // The lock marks the private calendar in its profile's second line.
+    const work = root(editor).querySelector('[data-profile="work"]')!;
+    expect(work.querySelector('.profile-lock')).not.toBeNull();
+  });
+
+  it('draws no upgrade line on a card already in the profile shape', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+    });
+    expect(rows(editor)).toEqual(['Anna']);
+    expect(root(editor).querySelector('[data-profiles-upgrade]')).toBeNull();
+  });
+});
+
+describe('writing', () => {
+  it('writes the nested shape at version 7, every id written, on the first change', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna', 'calendar.work'],
+    });
+    const more = root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!;
+    more.click();
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    expect(lastConfig(editor)).toEqual({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      // The upgrade keeps titles as they drew: no avatar before them yet.
+      profiles: [
+        { id: 'work', calendars: [{ entity: 'calendar.work', show_avatar: false }] },
+        { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+      ],
+    });
+    expect(rows(editor)).toEqual(['Work', 'Anna']);
+  });
+
+  it('adds a profile through Add, its name typed and a calendar picked', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+    });
+    const element = editor as unknown as {
+      _openAdd(opener: string, sources?: string[]): void;
+      _adding?: { name: string };
+      _confirmAdd(): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._openAdd('add', ['calendar.work']);
+    await element.updateComplete;
+    expect(root(editor).querySelector('[data-add-dialog]')).not.toBeNull();
+    element._adding = { ...element._adding!, name: 'Anna' };
+    await element.updateComplete;
+    // A name the card already shows offers Open Anna, and Add stays off.
+    expect(root(editor).querySelector('[data-add-holder]')).not.toBeNull();
+    expect(
+      root(editor).querySelector<HTMLButtonElement>('[data-focus="add-confirm"]')!.disabled,
+    ).toBe(true);
+    element._adding = { ...element._adding!, name: 'Anna Work' };
+    await element.updateComplete;
+    element._confirmAdd();
+    await element.updateComplete;
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
+      { id: 'anna_work', name: 'Anna Work', calendars: ['calendar.work'] },
+    ]);
+    expect(root(editor).querySelector('[data-page="profile:anna_work"]')).not.toBeNull();
+  });
+});

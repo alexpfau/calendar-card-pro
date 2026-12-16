@@ -1382,7 +1382,6 @@ function knownIds(): ReadonlySet<FieldId> {
     ...[
       chassis.peopleName,
       chassis.peoplePerson,
-      chassis.peopleIcon,
       chassis.peopleFilter,
       chassis.addCalendar,
     ].map((schema) => ['people', schema] as const),

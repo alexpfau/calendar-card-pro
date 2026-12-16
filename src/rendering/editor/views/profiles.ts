@@ -7,14 +7,16 @@
 
 import {
   mdiCalendarBlankOutline,
+  mdiCheck,
   mdiChevronRight,
+  mdiClose,
   mdiFormatListChecks,
   mdiLockOutline,
 } from '@mdi/js';
 import { type TemplateResult, html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { type MoreButton, moreButton } from './calendars';
+import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
 import { icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
 
@@ -29,7 +31,10 @@ import { type AvatarData, renderAvatar } from '../../../todos/avatar';
  */
 export function avatar(data: AvatarData | undefined, fallback: string): TemplateResult {
   if (data === undefined) {
-    return html`<span class="ccp-avatar ccp-avatar-neutral ccp-avatar-none" aria-hidden="true"></span>`;
+    return html`<span
+      class="ccp-avatar ccp-avatar-neutral ccp-avatar-none"
+      aria-hidden="true"
+    ></span>`;
   }
   const drawn: AvatarData =
     data.shape.kind === 'icon' && customElements.get('ha-icon') === undefined
@@ -188,4 +193,161 @@ export function childRows(rows: ReadonlyArray<ChildRowModel>): TemplateResult {
         </div>`,
     )}
   </div>`;
+}
+
+/** What a calendar's or a list's page says first: the profile it is under. */
+export interface FromFactsModel {
+  readonly avatar: TemplateResult;
+  /** "From Anna". */
+  readonly title: string;
+  /** "Takes Anna's avatar, color, chip, lane and Who Sees It." */
+  readonly text: string;
+  readonly edit: TextButton;
+}
+
+/**
+ * The From Anna facts: whose it is and what it takes from them, as words, and Edit Anna.
+ *
+ * @param model - What it shows
+ * @returns The block
+ */
+export function fromFacts(model: FromFactsModel): TemplateResult {
+  return html`<div class="people-belongs" data-belongs>
+    ${model.avatar}
+    <span class="cal-text">
+      <span class="cal-title">${model.title}</span>
+      <span class="cal-summary">${model.text}</span>
+    </span>
+    ${textButton(model.edit, ' link-button')}
+  </div>`;
+}
+
+/** A calendar or list picked in Add. */
+export interface PickedRowModel {
+  readonly key: string;
+  readonly kind: 'calendar' | 'list';
+  readonly name: string;
+  readonly entity: string;
+  /** "Moves here from Family", for a list another profile holds. */
+  readonly note?: string;
+  readonly remove: { readonly name: string; readonly onRemove: () => void };
+}
+
+/**
+ * What Add holds: a row per calendar or list picked, its name, entity id and the line about it,
+ * with ✕ to take it out.
+ *
+ * @param rows - The picks, in order
+ * @returns The rows
+ */
+export function pickedRows(rows: ReadonlyArray<PickedRowModel>): TemplateResult {
+  return html`<div class="people-sources-list add-picked">
+    ${repeat(
+      rows,
+      (row) => row.key,
+      (row) =>
+        html`<div class="people-source-row" data-picked=${row.entity}>
+          <div class="cal-row">
+            <span class="cal-body static">
+              ${icon(
+                row.kind === 'list' ? mdiFormatListChecks : mdiCalendarBlankOutline,
+                'people-source-icon',
+              )}
+              <span class="cal-text">
+                <span class="cal-title">${row.name}</span>
+                <span class="cal-summary">${row.entity}</span>
+              </span>
+            </span>
+            <button
+              type="button"
+              class="icon-button"
+              data-focus=${`picked-remove:${row.entity}`}
+              aria-label=${row.remove.name}
+              title=${row.remove.name}
+              @click=${row.remove.onRemove}
+            >
+              ${icon(mdiClose)}
+            </button>
+          </div>
+          ${row.note ? html`<p class="people-note"><span>${row.note}</span></p>` : nothing}
+        </div>`,
+    )}
+  </div>`;
+}
+
+/** One swatch of a color choice. */
+export interface Swatch {
+  readonly value: string;
+  readonly name: string;
+  readonly color: string;
+  readonly checked: boolean;
+}
+
+/**
+ * A color as the color control's panel draws its choices: Automatic as a row, then Home
+ * Assistant's swatches, each a radio named for its color.
+ *
+ * @param name - The radios' name, unique on the page
+ * @param legend - The group's name: "Color"
+ * @param automatic - Automatic's words, the color it stands for and whether it is chosen
+ * @param swatches - Each color
+ * @param kept - A line naming a color written in YAML that no swatch is, where one is
+ * @param onPick - A choice was made: its value, empty for Automatic
+ * @returns The group
+ */
+export function swatchChoice(
+  name: string,
+  legend: string,
+  automatic: { readonly label: string; readonly color?: string; readonly checked: boolean },
+  swatches: ReadonlyArray<Swatch>,
+  kept: string | undefined,
+  onPick: (value: string) => void,
+): TemplateResult {
+  return html`<fieldset class="color-panel people-color" data-focus=${name} tabindex="-1">
+    <legend class="label">${legend}</legend>
+    <label class="color-row" data-color-row="automatic">
+      <input
+        type="radio"
+        name=${name}
+        data-focus=${`${name}:auto`}
+        .checked=${automatic.checked}
+        @change=${() => onPick('')}
+      />
+      ${
+        automatic.color === undefined
+          ? html`<span class="color-dot crossed" aria-hidden="true"></span>`
+          : html`<span
+              class="color-dot"
+              style="--dot: ${automatic.color}"
+              aria-hidden="true"
+            ></span>`
+      }
+      <span class="display-text"><span class="color-row-label">${automatic.label}</span></span>
+      ${automatic.checked ? icon(mdiCheck, 'color-check') : nothing}
+    </label>
+    <div class="color-swatches">
+      ${swatches.map(
+        (swatch) =>
+          html`<label
+            class="color-swatch"
+            data-swatch=${swatch.value}
+            style="--dot: ${swatch.color}"
+          >
+            <input
+              type="radio"
+              name=${name}
+              aria-label=${swatch.name}
+              data-focus=${`${name}:${swatch.value}`}
+              .checked=${swatch.checked}
+              @change=${() => onPick(swatch.value)}
+            />
+            <span class="color-dot" aria-hidden="true">
+              ${swatch.checked ? icon(mdiCheck) : nothing}
+            </span>
+            <span class="color-tip" aria-hidden="true">${swatch.name}</span>
+          </label>`,
+      )}
+    </div>
+    ${kept ? html`<p class="hint">${kept}</p>` : nothing}
+  </fieldset>`;
 }
