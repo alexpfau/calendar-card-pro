@@ -559,13 +559,13 @@ export function renderFetchErrorNotice(
  * language, which a line running the other way moves to its start, and two languages end the
  * error message so.
  *
- * @param state Card state (loading, error)
+ * @param state Card state (loading, error, or unsupported configuration)
  * @param language Language code for translations
  * @param hass Home Assistant instance, which says which way the dashboard runs
  * @returns Template result for card content
  */
 export function renderCardContent(
-  state: 'loading' | 'error',
+  state: 'loading' | 'error' | 'futureConfig',
   language: string,
   hass?: Types.Hass | null,
 ): TemplateResult {
@@ -582,7 +582,7 @@ export function renderCardContent(
 
   return html`
     <div class="calendar-card">
-      <div class="error">${TextDirection.inLanguageDirection(translations.error, mark)}</div>
+      <div class="error">${TextDirection.inLanguageDirection(translations[state], mark)}</div>
     </div>
   `;
 }

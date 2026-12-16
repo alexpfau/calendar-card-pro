@@ -398,7 +398,7 @@
   "upgrade.details_both": "{name} slepia įvykių vietas ir aprašymus, bet įvykio informacijoje jie dabar rodomi.",
   "upgrade.make_private": "Padaryti privatų",
   "upgrade.made_private": "{name} dabar privatus.",
-  "config_migration.future_message": "Šis redaktorius palaiko 5 konfigūracijos versiją, o kortelė naudoja {version} versiją. Prieš redaguodami kortelę atnaujinkite Calendar Card Pro.",
+  "config_migration.future_message": "Šis redaktorius palaiko {current} konfigūracijos versiją, o kortelė naudoja {version} versiją. Prieš redaguodami kortelę atnaujinkite Calendar Card Pro.",
   "config_migration.invalid_title": "Konfigūracijos versija netinkama",
   "config_migration.invalid_message": "Kortelės konfigūracijos versija ({value}) yra netinkama. Prieš naudodami vaizdinį redaktorių pataisykite ją YAML konfigūracijoje.",
   "width_table.title": "Ši kortelė rodoma taip",

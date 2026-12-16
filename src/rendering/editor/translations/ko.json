@@ -453,7 +453,7 @@
   "upgrade.make_private": "비공개로 설정",
   "upgrade.made_private": "{name}이(가) 이제 비공개입니다.",
   "config_migration.future_title": "이 카드는 더 새로운 구성을 사용합니다",
-  "config_migration.future_message": "이 편집기는 구성 버전 5를 지원하지만, 이 카드는 버전 {version}을(를) 사용합니다. 편집하기 전에 Calendar Card Pro를 업데이트하세요.",
+  "config_migration.future_message": "이 편집기는 구성 버전 {current}를 지원하지만, 이 카드는 버전 {version}을(를) 사용합니다. 편집하기 전에 Calendar Card Pro를 업데이트하세요.",
   "config_migration.invalid_title": "구성 버전이 잘못되었습니다",
   "config_migration.invalid_message": "카드의 구성 버전({value})이 잘못되었습니다. 비주얼 편집기를 사용하기 전에 YAML에서 수정하세요.",
   "calendars.started_with": "Home Assistant가 {name}(으)로 이 카드를 시작했습니다.",

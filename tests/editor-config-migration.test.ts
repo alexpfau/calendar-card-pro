@@ -427,6 +427,11 @@ describe('configuration version states', () => {
       editor.setConfig({ language, config_version: 7 });
       await editor.updateComplete;
       expect(blocker(editor)!.textContent).toContain(expected('config_migration.future_title'));
+      expect(blocker(editor)!.textContent).toContain(
+        expected('config_migration.future_message')
+          .replace('{current}', String(Config.CURRENT_CONFIG_VERSION))
+          .replace('{version}', '7'),
+      );
       expect(formsOf(editor)).toHaveLength(0);
 
       editor.setConfig({ language, config_version: '5' });
@@ -489,6 +494,9 @@ describe('configuration version states', () => {
   it('blocks a newer integer marker without rewriting it', async () => {
     const { editor, reports } = await mount({ config_version: 7 });
     expect(blocker(editor)!.textContent).toContain('Newer Configuration');
+    expect(blocker(editor)!.textContent).toContain(
+      `This editor supports configuration version ${Config.CURRENT_CONFIG_VERSION}, but the card uses version 7.`,
+    );
     expect(formsOf(editor)).toHaveLength(0);
     expect(reports).toEqual([]);
   });

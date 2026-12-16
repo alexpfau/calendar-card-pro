@@ -654,7 +654,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'upgrade.made_private': '{name} is private now.',
   'config_migration.future_title': 'This Card Uses a Newer Configuration',
   'config_migration.future_message':
-    'This editor supports configuration version 5, but the card uses version {version}. Update Calendar Card Pro before editing it.',
+    'This editor supports configuration version {current}, but the card uses version {version}. Update Calendar Card Pro before editing it.',
   'config_migration.invalid_title': 'Configuration Version Is Invalid',
   'config_migration.invalid_message':
     'The card has an invalid configuration version ({value}). Correct it in YAML before using the visual editor.',

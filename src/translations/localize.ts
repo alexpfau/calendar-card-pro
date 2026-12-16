@@ -6,6 +6,9 @@ import { DEFAULT_LANGUAGE } from './language-codes';
 import enTranslations from './languages/en.json';
 import * as Types from '../config/types';
 
+/** Includes the notice drawn before the card starts; the to-do kit uses `Types.Translations`. */
+export type CardTranslations = Types.Translations & { futureConfig: string };
+
 /**
  * The card's strings in each language it holds right now, by lowercase language code.
  *
@@ -18,7 +21,7 @@ import * as Types from '../config/types';
  * Every language's table, for the tests and the gates, is in `registry.ts`; the card does not
  * import it.
  */
-export const TRANSLATIONS: Record<string, Types.Translations> = {
+export const TRANSLATIONS: Record<string, CardTranslations> = {
   en: enTranslations,
   'en-gb': enTranslations,
 };
@@ -36,7 +39,7 @@ export { DEFAULT_LANGUAGE, getEffectiveLanguage } from './language-codes';
  * @param language - Language code to get translations for
  * @returns Translations object for the requested language
  */
-export function getTranslations(language: string): Types.Translations {
+export function getTranslations(language: string): CardTranslations {
   const lang = language?.toLowerCase() || DEFAULT_LANGUAGE;
   return TRANSLATIONS[lang] || TRANSLATIONS[DEFAULT_LANGUAGE];
 }
