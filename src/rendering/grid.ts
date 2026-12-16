@@ -1085,6 +1085,7 @@ function renderTimedEvent(
           hass,
           splitTimeEnd: true,
           titleWords: true,
+          smallAvatar: true,
         })}
       </div>
     </div>

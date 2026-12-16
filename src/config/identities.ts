@@ -375,10 +375,8 @@ export function projectEntities(
       ...entry,
       ...chip,
       accent_color: lookColor(identity),
-      label: lookLabel(identity),
-      label_type: identity.label !== undefined ? identity.label_type : undefined,
-      label_icon_color: identity.label_icon_color,
-      label_image_size: identity.label_image_size,
+      // The calendar keeps its own label; its profile's mark draws as the avatar ahead of it
+      // (`rendering/avatar.ts` › `entryAvatar`).
       lane: identityKey(identity.id),
       _lookFrom: ownership.firstSource.get(identity.id) ?? entry.entity,
     };

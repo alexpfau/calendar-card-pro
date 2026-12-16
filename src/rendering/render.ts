@@ -1801,7 +1801,13 @@ function renderEvent(
 ): TemplateResult {
   const built = Presentation.buildEventPresentation(event, config, language, hass);
   const presented = lane
-    ? Presentation.withoutLaneLabel(built, lane.label, event._matchedConfig?.label_type)
+    ? Presentation.withoutLaneLabel(
+        built,
+        lane.label,
+        event._matchedConfig?.label_type,
+        lane.avatarProfile,
+        event._matchedConfig?._ownerId,
+      )
     : built;
   const presentation = countdownRepeated ? Presentation.withoutCountdown(presented) : presented;
   const tap = Activation.eventTapTarget(event, presentation.entityAccentColor, eventsTappable);

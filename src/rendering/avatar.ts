@@ -16,6 +16,7 @@ import * as Identities from '../config/identities';
 import type * as Types from '../config/types';
 import { type AvatarData, type AvatarShape, NO_LETTERS_ICON, initialsOf } from '../todos/avatar';
 import * as EntityIcons from '../utils/entity-icons';
+import * as EventUtils from '../utils/events';
 import * as Helpers from '../utils/helpers';
 import * as PersonPictures from '../utils/person-pictures';
 
@@ -186,4 +187,32 @@ export function identityAvatar(
     hass,
     locale,
   );
+}
+
+/**
+ * The avatar ahead of a calendar entry's events: its profile's, unless the entry turns it off with
+ * `show_avatar: false` (backlog item 821). Read through the adapter until the profiles model lands.
+ *
+ * @param entry - The entry that admitted the event, as the card stamped it
+ * @param config - The card's configuration
+ * @param hass - Home Assistant
+ * @param locale - The card's language
+ * @returns The avatar, or undefined
+ */
+export function entryAvatar(
+  entry: Types.EntityConfig | undefined,
+  config: Types.Config,
+  hass?: Types.Hass | null,
+  locale?: string,
+): AvatarData | undefined {
+  const owner = entry?._ownerId;
+  if (entry === undefined || owner === undefined) return undefined;
+  if ((entry as { show_avatar?: unknown }).show_avatar === false) return undefined;
+  const identity = config._identities?.identities.find((each) => each.id === owner);
+  if (identity === undefined || !Identities.hasLook(identity)) return undefined;
+  const color =
+    identity.color === undefined
+      ? undefined
+      : EventUtils.getEntryAccentColor(entry, config, undefined, hass);
+  return identityAvatar(identity, config, color, hass, locale);
 }

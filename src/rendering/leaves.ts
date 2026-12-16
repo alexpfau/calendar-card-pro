@@ -14,6 +14,7 @@ import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import { type AvatarData, renderAvatar } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -827,6 +828,26 @@ export const PICTURE_FAILED = 'data-label-failed';
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
+  parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt' | 'avatar'>,
+  matched: Types.EntityConfig | undefined,
+  hass?: Types.Hass | null,
+): TemplateResult | TemplateResult[] | typeof nothing {
+  const own = renderOwnLabelRun(parts, matched, hass);
+  if (parts.avatar === undefined) return own;
+  // On a line one line of text high the circle is small, and initials draw one letter.
+  const avatar = renderAvatar(html, parts.avatar, { small: true, className: 'row-avatar' });
+  return own === nothing ? avatar : [avatar, ...(Array.isArray(own) ? own : [own])];
+}
+
+/**
+ * The calendar's own label run of {@link renderLabelRun}, without the avatar.
+ *
+ * @param parts - The event's shared content
+ * @param matched - Its calendar's entry
+ * @param hass - Connection whose template values are drawn
+ * @returns The run
+ */
+function renderOwnLabelRun(
   parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt'>,
   matched: Types.EntityConfig | undefined,
   hass?: Types.Hass | null,
@@ -940,6 +961,7 @@ function renderEventTitle(
   entityLabelAlt = '',
   hass?: Types.Hass | null,
   aside?: TemplateResult,
+  avatar?: TemplateResult,
 ): TemplateResult {
   const isEmptyDay = !!event._isEmptyDay;
   const showEmptyDayCheckmark = isEmptyDay && !event._isCustomEmptyText;
@@ -1048,7 +1070,7 @@ function renderEventTitle(
   // A title pill takes the whole run inside it instead, ahead of the title; see
   // `renderPillLabels`. Nothing is drawn before such a title, so it takes the unlabeled markup
   // below, as a pilled title without a label always has.
-  const labels = titlePill
+  const ownLabels = titlePill
     ? nothing
     : mergedLabels
       ? mergedLabels.map((entry) =>
@@ -1057,6 +1079,12 @@ function renderEventTitle(
       : entityLabel
         ? renderLabel(entityLabel, labelIconColor, labelType, entityLabelAlt)
         : nothing;
+  // The profile's avatar leads the calendar's own label (backlog item 821); a row without one
+  // keeps the very binding it had.
+  const labels =
+    avatar === undefined || titlePill
+      ? ownLabels
+      : [avatar, ...(Array.isArray(ownLabels) ? ownLabels : [ownLabels])];
   // Asked of what renders rather than of the configuration: a label whose type resolves to
   // `none` draws nothing, and its title takes the unlabeled markup below.
   const hasCalendarLabel = Array.isArray(labels)
@@ -1076,7 +1104,11 @@ function renderEventTitle(
     mergedLabels ??
     (entityLabel ? [{ value: entityLabel, type: labelType, alt: entityLabelAlt }] : []);
   const pillLead = titlePill
-    ? [renderPillLabels(pillRun), event._privateTitle ? PrivateLock.renderRowLock() : nothing]
+    ? [
+        avatar ?? nothing,
+        renderPillLabels(pillRun),
+        event._privateTitle ? PrivateLock.renderRowLock() : nothing,
+      ]
     : nothing;
 
   // prettier-ignore
@@ -1459,6 +1491,13 @@ export interface EventContentParts {
   mergedLabels?: Types.ResolvedLabel[];
 
   /**
+   * The avatar of the profile whose calendar admitted the event, drawn ahead of its labels
+   * (backlog item 821); absent where it has none, where `show_avatar: false` turns it off, and
+   * on a row whose lane's header draws it.
+   */
+  avatar?: AvatarData;
+
+  /**
    * The names of the calendars whose label `show_labels: false` left out, for a screen reader
    * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
    * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
@@ -1512,6 +1551,8 @@ export interface EventContentParts {
  */
 export interface EventContentOptions {
   weatherForecasts?: Types.WeatherForecasts;
+  /** Whether the row's avatar is a small one, as on a Grid block, where initials draw one letter. */
+  smallAvatar?: boolean;
   /**
    * Where the event weather badge goes. `'title'` uses the summary row; `'row'`
    * gives the badge its own row beneath the time, as Columns and Grid always do and List does
@@ -1614,6 +1655,7 @@ export function renderEventContent(
     titleWords = false,
     links = false,
     timePosition = 'below',
+    smallAvatar = false,
   } = options;
   // Beside the title nothing trails the time: the countdown folds into its text and the bar
   // takes a row of its own, in list view as column view always draws them.
@@ -1641,7 +1683,12 @@ export function renderEventContent(
     hiddenLabelNames,
     nowLabel,
     languageMark = '',
+    avatar,
   } = parts;
+  const avatarEl =
+    avatar === undefined
+      ? undefined
+      : renderAvatar(html, avatar, { small: smallAvatar, className: 'row-avatar' });
 
   // The row's own words, in their language's direction where the dashboard runs the other way.
   const own = (text: string): string => TextDirection.inLanguageDirection(text, languageMark);
@@ -1824,6 +1871,7 @@ export function renderEventContent(
           entityLabelAlt,
           hass,
           aside,
+          avatarEl,
         ),
       hiddenLabelNames,
       shouldShowTime,
@@ -1847,7 +1895,7 @@ export function renderEventContent(
   // prettier-ignore
   return html`
     <div class="event-content">
-      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass))}
+      ${withHiddenLabelNames(hiddenLabelNames, renderEventTitle(event, config, entityLabel, titleForecasts, titlePill, mergedLabels, titleWords, entityLabelAlt, hass, undefined, avatarEl))}
       <div class="time-location">
         ${progressRow}
         ${shouldShowTime

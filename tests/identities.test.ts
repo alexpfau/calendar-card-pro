@@ -22,6 +22,7 @@ import * as Config from '../src/config/config';
 import * as Identities from '../src/config/identities';
 import { overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
+import { entryAvatar } from '../src/rendering/avatar';
 import { identityStyles } from '../src/rendering/identity-styles';
 import * as EventUtils from '../src/utils/events';
 import * as TemplateValues from '../src/utils/template-values';
@@ -170,10 +171,10 @@ describe('reading a configuration', () => {
     };
     const copy = structuredClone(written);
     const [anna, work, family, holidays] = entries(read(written));
+    // The calendar keeps its own label; the identity's mark draws as its avatar ahead of it.
     expect(anna).toMatchObject({
       accent_color: '#e91e63',
-      label: 'person.anna',
-      label_type: undefined,
+      label: 'mdi:x',
       lane: 'identity:anna',
       show_in_legend: undefined,
       _ownerId: 'anna',
@@ -570,7 +571,12 @@ describe('lanes and looks', () => {
       ['identity:household', 'Household'],
     ]);
     expect(heads[0].accent).toBe('#e91e63');
-    expect(heads[0].labels.map((label) => label.value)).toEqual(['/api/image/anna.png']);
+    // The header draws the profile's avatar, her picture, which her rows then leave out.
+    expect(heads[0].avatar?.profile).toBe('anna');
+    expect(heads[0].avatar?.data.shape).toMatchObject({
+      kind: 'picture',
+      src: '/api/image/anna.png',
+    });
   });
 
   it('colors a list under an identity with its look, and every other list as before (rule P)', async () => {
@@ -615,13 +621,9 @@ describe('lanes and looks', () => {
     ]);
     for (const entry of config.entities as Types.EntityConfig[]) {
       expect(EventUtils.getEntryAccentColor(entry, config, registry)).toBe('purple');
-      const admitted = {
-        _entityId: entry.entity,
-        _matchedConfig: entry,
-      } as Types.CalendarEventData;
-      expect(EventUtils.resolveEntityLabel(entry.entity, config, admitted, card.hass)).toBe(
-        'mdi:account',
-      );
+      // Its mark is its avatar now: the icon of its first source, for every entry under it.
+      const avatar = entryAvatar(entry, config, card.hass);
+      expect(avatar?.shape).toEqual({ kind: 'icon', icon: 'mdi:account' });
     }
   });
 
@@ -643,7 +645,7 @@ describe('lanes and looks', () => {
     expect(config._identities!.lists[ANNA_LIST].look?.accent_color).toBe('#8d6e63');
   });
 
-  it('draws a label’s modifiers from the identity', () => {
+  it('keeps a calendar’s own label and its modifiers under an identity', () => {
     const [entry] = entries(
       read({
         identities: [
@@ -659,12 +661,8 @@ describe('lanes and looks', () => {
         entities: [{ entity: ANNA, belongs_to: 'garden', label_icon_color: 'black' }],
       }),
     );
-    expect(entry).toMatchObject({
-      label: 'mdi:flower',
-      label_type: 'icon',
-      label_icon_color: 'white',
-      label_image_size: '28px',
-    });
+    expect(entry.label).toBeUndefined();
+    expect(entry.label_icon_color).toBe('black');
   });
 });
 
@@ -796,7 +794,8 @@ describe('a linked list’s home-assistant look', () => {
         ]),
       ),
     ).toBe('purple');
-    expect(listLabel(list)?.from).toBe(ANNA);
+    // The identity's mark is its avatar, not its calendars' label, so the link carries none.
+    expect(listLabel(list)).toBeUndefined();
   });
 });
 

@@ -5,11 +5,13 @@
  */
 
 import * as AccentText from './accent-text';
+import { entryAvatar } from './avatar';
 import type { EventContentParts } from './leaves';
 import * as TextScale from './text-scale';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
+import type { AvatarData } from '../todos/avatar';
 import * as EventActions from '../interaction/event-actions';
 import { getNowString } from '../translations/dayjs';
 import * as EntityColors from '../utils/entity-colors';
@@ -438,7 +440,16 @@ export function withoutLaneLabel(
   presentation: EventPresentation,
   label: { readonly value: string; readonly type: Helpers.LabelType } | undefined,
   labelType: unknown,
+  avatarProfile?: string,
+  ownerId?: string,
 ): EventPresentation {
+  // A lane one profile has heads itself with its avatar, which its rows then leave out; a row of
+  // another profile in a lane it shares keeps its own (backlog item 821).
+  if (avatarProfile !== undefined && presentation.contentParts.avatar !== undefined) {
+    if (avatarProfile !== ownerId) return presentation;
+    const { avatar: _drawn, ...rest } = presentation.contentParts;
+    return { ...presentation, contentParts: rest };
+  }
   const own = presentation.contentParts.entityLabel;
   if (
     label === undefined ||
@@ -451,6 +462,27 @@ export function withoutLaneLabel(
     ...presentation,
     contentParts: { ...presentation.contentParts, entityLabel: undefined, entityLabelAlt: '' },
   };
+}
+
+/**
+ * The avatar ahead of an event: its profile's (`rendering/avatar.ts` › `entryAvatar`), as a part
+ * to spread into the content, so a row without one carries no key at all.
+ *
+ * @param event - The event
+ * @param config - Card configuration
+ * @param language - The card's language
+ * @param hass - Home Assistant
+ * @returns `{ avatar }`, or nothing
+ */
+function avatarOf(
+  event: Types.CalendarEventData,
+  config: Types.Config,
+  language: string,
+  hass?: Types.Hass | null,
+): { avatar: AvatarData } | undefined {
+  if (event._isEmptyDay) return undefined;
+  const avatar = entryAvatar(event._matchedConfig, config, hass, language);
+  return avatar === undefined ? undefined : { avatar };
 }
 
 /**
@@ -683,6 +715,8 @@ export function buildEventPresentation(
       ? EventUtils.resolveLabelAlt(event._entityId, config, event, hass)
       : undefined,
     mergedLabels: labelsShown ? EventUtils.resolveMergedLabels(event, config, hass) : undefined,
+    // Hidden with the labels: `show_labels: false` takes the whole run ahead of a title away.
+    ...(labelsShown && avatarOf(event, config, language, hass)),
     hiddenLabelNames: labelsShown ? undefined : hiddenLabelNames(event, config, hass),
     shouldShowTime,
     countdownStr,

@@ -47,9 +47,34 @@ export const identityStyles: CSSResult = css`
     }
   }
 
-  /* An avatar ahead of a title, as a label is: the same 4px gap, 3px on a compact line. */
+  /* An avatar ahead of a title, as a label is: the same 4px gap, 1.2em of the event's text on a
+     row, the line's own height on a Month line or a Grid block, where it is 14px. */
   .ccp-avatar.row-avatar {
     margin-inline-end: 4px;
+    vertical-align: middle;
+  }
+
+  .month-line .ccp-avatar.row-avatar,
+  .grid-event .ccp-avatar.row-avatar,
+  .grid-banner .ccp-avatar.row-avatar {
+    --ccp-avatar-size: 14px;
+    margin-inline-end: 3px;
+  }
+
+  /* A wrapped title hangs after an avatar, as it does after an icon label: weighed as one class,
+     so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
+     own indent and a scrolling title's below still win. */
+  .summary:where(:has(> .ccp-avatar.row-avatar)) {
+    text-indent: calc(-1 * (1.2em + 4px));
+    padding-inline-start: calc(1.2em + 4px + var(--calendar-card-summary-inline-room, 0px));
+  }
+
+  .summary.summary-scroll:where(:has(> .ccp-avatar.row-avatar)) {
+    text-indent: 0;
+    padding-inline-start: var(--calendar-card-summary-inline-room, 0px);
+  }
+
+  .summary:where(:has(> .ccp-avatar.row-avatar)) > .event-title {
     vertical-align: middle;
   }
 
