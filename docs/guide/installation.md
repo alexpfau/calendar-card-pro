@@ -91,7 +91,7 @@ couldn't load, and the rest of the card works.
 Home Assistant serves a pre-compressed `.gz` beside a file when it finds one. HACS writes one
 for every file it installs; a manual install has none, so the card transfers at its full
 size of about 922 KB, its language file at up to 9 KB, the editor at 711 KB, an editor language
-file at up to 78 KB and the to-do file at 418 KB, once per version before the browser caches
+file at up to 85 KB and the to-do file at 418 KB, once per version before the browser caches
 them.
 
 For a smaller transfer, create the `.gz` files beside the originals:
