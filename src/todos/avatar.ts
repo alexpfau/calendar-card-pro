@@ -10,7 +10,7 @@
  * sits in both graphs (`rollup.config.mjs` › `todosGraph`).
  */
 
-import type { CSSResult, TemplateResult } from 'lit';
+import type { CSSResult, TemplateResult, css as cssTag, html as htmlTag } from 'lit';
 
 /** What an avatar draws inside its circle. */
 export type AvatarShape =
@@ -137,7 +137,7 @@ export function lettersAreWide(letters: string): boolean {
  * @returns The avatar
  */
 export function renderAvatar(
-  html: (strings: TemplateStringsArray, ...values: unknown[]) => TemplateResult,
+  html: typeof htmlTag,
   data: AvatarData,
   options: AvatarOptions = {},
 ): TemplateResult {
@@ -213,9 +213,7 @@ function pictureLoaded(ev: Event): void {
  *   backtick after the word as a stylesheet opening)
  * @returns The stylesheet
  */
-export function avatarStyles(
-  css: (strings: TemplateStringsArray, ...values: unknown[]) => CSSResult,
-): CSSResult {
+export function avatarStyles(css: typeof cssTag): CSSResult {
   return css`
     /* One circle for every kind. A surface sets --ccp-avatar-size; 1.2em beside text otherwise.
        The ring is drawn inside the box, so a picture and a disc are the same size. Letters sit on

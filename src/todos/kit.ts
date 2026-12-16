@@ -161,9 +161,9 @@ export interface TodoRoster {
    */
   readonly people: ReadonlyArray<RosterPerson>;
   /**
-   * Whether a list takes assignees: every list of a card with two or more profiles, none of a card
-   * with one (there is nobody else to give a to-do to). Whether its integration keeps notes is the
-   * model's to add.
+   * Whether a list takes assignees: one whose integration keeps notes, which hold them, on a card
+   * with two or more profiles; none on a card with one, where there is nobody else to give a to-do
+   * to.
    *
    * @param listId - The list
    */

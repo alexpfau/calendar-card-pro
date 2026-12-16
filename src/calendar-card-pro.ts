@@ -143,6 +143,9 @@ import * as Visibility from './utils/visibility';
 import * as Weather from './utils/weather';
 import * as WeatherI18n from './utils/weather-i18n';
 
+/** The feature bit of a to-do list that keeps notes, as `todos/writes.ts` › `FEATURE.notes`. */
+const TODO_NOTES_FEATURE = 64;
+
 //-----------------------------------------------------------------------------
 // GLOBAL TYPE DECLARATIONS
 //-----------------------------------------------------------------------------
@@ -2307,7 +2310,16 @@ class CalendarCardPro extends LitElement {
         avatar: placeholderAvatar(profile, name, this.hass, this.effectiveLanguage),
       };
     });
-    const key = JSON.stringify(named.map(({ name, avatar }) => [name, avatar]));
+    // A list's to-dos are handed out where its integration keeps notes, which hold the assignees
+    // (`todos/writes.ts` › `FEATURE.notes`).
+    const notes = new Set(
+      Object.keys(projection?.lists ?? {}).filter(
+        (id) =>
+          (Number(this.hass?.states?.[id]?.attributes?.supported_features) & TODO_NOTES_FEATURE) !==
+          0,
+      ),
+    );
+    const key = JSON.stringify([named.map(({ name, avatar }) => [name, avatar]), [...notes]]);
     const memo = this._rosterMemo;
     if (memo && memo.from === config && memo.key === key) return memo.roster;
     const many = profiles.length > 1;
@@ -2319,7 +2331,7 @@ class CalendarCardPro extends LitElement {
         name,
         ...(avatar !== undefined && { avatar }),
       })),
-      takesAssignees: (listId) => many && projection?.lists[listId] !== undefined,
+      takesAssignees: (listId) => many && notes.has(listId),
       ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
     this._rosterMemo = { from: config, key, roster };
@@ -3744,9 +3756,9 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The lists drawn into an identity's lane, by lane, without those this viewer's conditions
-   * hide or that stay off calendar days: what keeps the lane while its calendars are hidden.
-   * None on a card without identities.
+   * The lists drawn into a profile's lane, by lane, without those this viewer's conditions hide or
+   * that stay off calendar days: what keeps the lane while its calendars are hidden. A list whose
+   * profile draws no lane (`lane: false`) keeps none.
    *
    * @param gone - The lists this viewer's conditions hide
    * @returns The lists, by lane key
@@ -3757,21 +3769,17 @@ class CalendarCardPro extends LitElement {
     const projection = this.config._profiles;
     if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
     // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
-    const offDays = new Set<string>();
+    const lanes = new Map<string, string[]>();
     const seen = new Set<string>();
     for (const item of [this.config.todo_lists ?? []].flat()) {
       const entry = typeof item === 'string' ? { entity: item } : item;
       const id = entry?.entity;
       if (typeof id !== 'string' || seen.has(id)) continue;
       seen.add(id);
-      if (entry.show_in_calendar === false) offDays.add(id);
-    }
-    const lanes = new Map<string, string[]>();
-    for (const [list, { owner, look }] of Object.entries(projection.lists)) {
-      if (look === undefined || gone.has(list) || offDays.has(list)) continue;
-      if (!this._todoSetup.lists.includes(list)) continue;
-      const key = Profiles.profileKey(owner);
-      lanes.set(key, [...(lanes.get(key) ?? []), list]);
+      const key = typeof entry.lane === 'string' ? entry.lane : undefined;
+      if (key === undefined || entry.show_in_calendar === false || gone.has(id)) continue;
+      if (projection.lists[id] === undefined || !this._todoSetup.lists.includes(id)) continue;
+      lanes.set(key, [...(lanes.get(key) ?? []), id]);
     }
     return lanes;
   }
@@ -12766,8 +12774,14 @@ class CalendarCardPro extends LitElement {
    * @returns True when the configuration is a different one from the last
    */
   private _syncDeviceChoice(rawConfig: unknown): boolean {
-    const fingerprint = ViewChoice.configFingerprint(rawConfig);
+    // Keyed by the profile shape, so a card keeps its device's choices across the save that
+    // writes that shape; an older card's first load carries them over once (backlog item 821).
+    const migration = this._migration;
+    const fingerprint = ViewChoice.configFingerprint(migration?.config ?? rawConfig);
     if (this.overlayFrame) return this._adoptOverlayChoice(fingerprint, this.overlayFrame);
+    if (migration && migration.config !== rawConfig && !this._isBeingEdited) {
+      this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
+    }
     this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;
 
@@ -12812,6 +12826,27 @@ class CalendarCardPro extends LitElement {
     this._legendFold = null;
     this._legendStrip = null;
     return true;
+  }
+
+  /**
+   * Carries this device's choices for a card written in an older shape over to its profile shape,
+   * once: the layout, the hidden chips mapped to the profiles that hold them now, Only where its
+   * chip did not split, the to-do choices and the sidebar's width (`ViewChoice.importChoice`,
+   * `TodoChoice.importTodoChoice`). Nothing where the profile shape already has a choice.
+   *
+   * @param from - The fingerprint of the configuration as written
+   * @param to - The fingerprint of its profile shape
+   * @param migration - What reading it as profiles did
+   */
+  private _importDeviceChoice(from: string, to: string, migration: Migrate.Migration): void {
+    const successors = migration.receipt.successors;
+    ViewChoice.importChoice(from, to, successors);
+    const path = this.ownerDocument.location?.pathname;
+    TodoChoice.importTodoChoice(
+      { fingerprint: from, widthKey: JSON.stringify([path, from]) },
+      { fingerprint: to, widthKey: JSON.stringify([path, to]) },
+      successors,
+    );
   }
 
   /**
