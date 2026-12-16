@@ -25,7 +25,7 @@
  */
 
 import * as EventDetails from './event-details';
-import * as Identities from '../config/identities';
+import * as Profiles from '../config/profiles';
 import * as Types from '../config/types';
 import type { SearchPanelHandle, SearchSource } from '../rendering/search-panel';
 import type { TodoSearch } from '../todos/kit';
@@ -416,7 +416,7 @@ export class SearchSession implements SearchSource {
       ...(answered.length > 0 ? EventUtils.processEvents(answered, host.config) : []),
     ].filter(
       (event) =>
-        !host.hidden.has(Identities.filterUnit(event._matchedConfig) || (event._entityId ?? '')) &&
+        !host.hidden.has(Profiles.filterUnit(event._matchedConfig) || (event._entityId ?? '')) &&
         !Visibility.entryHidden(event, host.visibility),
     );
 

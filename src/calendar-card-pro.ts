@@ -35,7 +35,10 @@ import { styleMap } from 'lit/directives/style-map.js';
 import * as Config from './config/config';
 import * as Constants from './config/constants';
 import * as DayLine from './config/day-line';
-import * as Identities from './config/identities';
+import * as Migrate from './config/migrate';
+import * as Profiles from './config/profiles';
+import { avatarLabel } from './config/avatar-bridge';
+import { placeholderAvatar } from './rendering/avatar-placeholder';
 import * as OverlayConfig from './config/overlay';
 import * as TodoConfig from './config/todo-config';
 import * as Types from './config/types';
@@ -84,6 +87,7 @@ import type {
   TodoHost,
   TodoPeek,
   TodoPeopleFilter,
+  TodoProfile,
   TodoRoster,
   TodoRuntime,
   TodoSurfaceHandle,
@@ -1194,7 +1198,7 @@ class CalendarCardPro extends LitElement {
    */
   private get _addEventHiddenIds(): ReadonlySet<string> {
     const verdicts = this._visibility;
-    return Identities.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
+    return Profiles.hiddenEntityIds(this.config.entities, this._activeHiddenCalendars, (entry) =>
       Visibility.configEntryHidden(entry as Types.EntityConfig | string, verdicts),
     );
   }
@@ -1953,6 +1957,8 @@ class CalendarCardPro extends LitElement {
    * in, which the overlay builds its card's from (`_openOverlay`).
    */
   private _rawConfig: Readonly<Record<string, unknown>> = {};
+  /** What reading the configuration as profiles did (`config/migrate.ts`). */
+  private _migration: Migrate.Migration | undefined;
   private _futureConfig?: Pick<Types.Config, 'language'>;
 
   /** `todos.js`'s runtime, once a card with lists has loaded it; `null` once it was refused. */
@@ -2090,6 +2096,7 @@ class CalendarCardPro extends LitElement {
         return this._visibility.lists;
       },
       roster: () => this._todoRoster(),
+      profiles: () => this._todoProfiles(),
       openTodos: (destination, headline) =>
         this._showTodos(
           true,
@@ -2273,37 +2280,77 @@ class CalendarCardPro extends LitElement {
   /** This card as the to-do surfaces reach it. */
   private readonly _todoHost: TodoHost = this._makeTodoHost();
   /** The roster `_todoRoster` last built, and the configuration it was built for. */
-  private _rosterMemo?: { readonly from: Types.Config | undefined; readonly roster: TodoRoster };
+  private _rosterMemo?: {
+    readonly from: Types.Config | undefined;
+    readonly key: string;
+    readonly roster: TodoRoster;
+  };
 
   /**
-   * Whom the card's to-dos can be assigned to (backlog item 817): its people, each once, and which
-   * of its lists take assignees, a person's own never. The same object while the configuration
-   * stays, so `todos.js` builds its model again only when it moves. The full-size card holds the
-   * card's people too (`overlayConfig`), so it assigns as its opener does.
+   * Whom the card's to-dos can be assigned to (backlog items 817, 821): every profile, once each,
+   * in profile order, its id the token, and every list where the card has two or more. The same
+   * object while the configuration and the names and pictures it reads stay, so `todos.js` builds
+   * its model again only when they move. The full-size card holds the card's profiles too
+   * (`overlayConfig`), so it assigns as its opener does.
    *
    * @returns The roster
    */
   private _todoRoster(): TodoRoster {
     const config = this.config as Types.Config | undefined;
+    const projection = config?._profiles;
+    const profiles = projection?.profiles ?? [];
+    const named = profiles.map((profile) => {
+      const name = Profiles.profileNameOn(profile, config!, this.hass);
+      return {
+        profile,
+        name,
+        avatar: placeholderAvatar(profile, name, this.hass, this.effectiveLanguage),
+      };
+    });
+    const key = JSON.stringify(named.map(({ name, avatar }) => [name, avatar]));
     const memo = this._rosterMemo;
-    if (memo && memo.from === config) return memo.roster;
-    const projection = config?._identities;
+    if (memo && memo.from === config && memo.key === key) return memo.roster;
+    const many = profiles.length > 1;
     const roster: TodoRoster = {
-      people: projection
-        ? Identities.rosterPeople(projection.identities).map((person) => {
-            const identity = projection.identities.find((each) => each.id === person.identity)!;
-            // A face shows the first part of the person's look that is a picture, else her initial.
-            const picture = Helpers.labelParts(Identities.lookLabel(identity)).find(
-              (part) => Helpers.resolveLabelType(part, identity.label_type) === 'image',
-            );
-            return picture === undefined ? person : { ...person, picture };
-          })
-        : [],
-      takesAssignees: (listId) => !!config && Identities.takesAssignees(listId, config),
-      ownerOf: (listId) => (config ? Identities.listOwner(listId, config) : undefined),
+      people: named.map(({ profile, name, avatar }) => ({
+        token: profile.id,
+        profile: profile.id,
+        ...(profile.person !== undefined && { person: profile.person }),
+        name,
+        ...(avatar !== undefined && { avatar }),
+      })),
+      takesAssignees: (listId) => many && projection?.lists[listId] !== undefined,
+      ownerOf: (listId) => (config ? Profiles.listOwner(listId, config) : undefined),
     };
-    this._rosterMemo = { from: config, roster };
+    this._rosterMemo = { from: config, key, roster };
     return roster;
+  }
+
+  /** The profiles `_todoProfiles` last built, and what they were built from. */
+  private _profilesMemo?: { readonly key: string; readonly profiles: ReadonlyArray<TodoProfile> };
+
+  /**
+   * The card's profiles as the to-do surfaces group by them (backlog item 821): each with its
+   * name, color, avatar and the lists under it this viewer's conditions show. The same array
+   * while they stay.
+   *
+   * @returns The profiles
+   */
+  private _todoProfiles(): ReadonlyArray<TodoProfile> {
+    const roster = this._todoRoster();
+    const gone = this._visibility.lists;
+    const lists = this._todoSetup.lists;
+    const profiles = (this.config?._profiles?.profiles ?? []).map((profile, index) => ({
+      id: profile.id,
+      name: roster.people[index].name,
+      ...(profile.color !== undefined && { color: profile.color }),
+      lists: profile.lists.filter((list) => lists.includes(list) && !gone.has(list)),
+      ...(roster.people[index].avatar !== undefined && { avatar: roster.people[index].avatar }),
+    }));
+    const key = JSON.stringify(profiles);
+    if (this._profilesMemo?.key === key) return this._profilesMemo.profiles;
+    this._profilesMemo = { key, profiles };
+    return profiles;
   }
 
   /** The card's own width, where `_measuredWidthPx` is its layout's beside a docked sidebar. */
@@ -3237,10 +3284,9 @@ class CalendarCardPro extends LitElement {
     if (only === null || !this._onlyReadsLists(only)) return hidden;
     const memo = this._drawnHiddenMemo;
     if (memo?.hidden === hidden && memo.only === only) return memo.drawn;
-    const config = this.config;
     const drawn = new Set(
       [...hidden].filter(
-        (id) => !this._todoSetup.lists.includes(id) || !Identities.takesAssignees(id, config),
+        (id) => !this._todoSetup.lists.includes(id) || !this._todoRoster().takesAssignees(id),
       ),
     );
     this._drawnHiddenMemo = { hidden, only, drawn };
@@ -3248,11 +3294,11 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * Whether the card offers Only (backlog item 823): on a card with a legend and at least one
-   * person or shared space written, so no card without one ever changes.
+   * Whether the card offers Only (backlog items 823, 821): on a card with a legend and two or more
+   * profiles, where one of them can be shown alone.
    */
   private get _wantsOnly(): boolean {
-    return this._wantsLegend && (this.config._identities?.identities.length ?? 0) > 0;
+    return this._wantsLegend && (this.config._profiles?.profiles.length ?? 0) > 1;
   }
 
   /**
@@ -3265,10 +3311,10 @@ class CalendarCardPro extends LitElement {
     if (only === ViewChoice.ONLY_UNASSIGNED) return this._offersUnassigned ? only : null;
     // Only a chip the filter draws for this viewer: one its conditions took away shows everyone.
     if (this._legendCalendarIds().includes(only)) return only;
-    // An identity whose lists are all it holds has a chip of theirs, keyed as the identity.
-    const identity = Identities.identityOfKey(only, this.config);
+    // A profile whose lists are all it holds has a chip of theirs, keyed as the profile.
+    const identity = Profiles.profileOfKey(only, this.config);
     const gone = this._goneIds;
-    const lists = Object.entries(this.config._identities?.lists ?? {});
+    const lists = Object.entries(this.config._profiles?.lists ?? {});
     return identity !== undefined &&
       identity.show_in_legend !== false &&
       lists.some(([list, look]) => look.owner === identity.id && !gone.has(list))
@@ -3278,13 +3324,13 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Whether Only's picker offers Not assigned, the to-dos nobody took: on a card that assigns to-dos
-   * to its people, which has a person and a list that takes assignees.
+   * to its profiles, which has two or more and a list that takes assignees.
    */
   private get _offersUnassigned(): boolean {
     const config = this.config;
     if (Helpers.isConfigBlock(config.todos) && config.todos.assignees === false) return false;
-    const people = config._identities?.identities.some((identity) => identity.kind === 'person');
-    return !!people && this._todoSetup.lists.some((id) => Identities.takesAssignees(id, config));
+    const roster = this._todoRoster();
+    return this._todoSetup.lists.some((id) => roster.takesAssignees(id));
   }
 
   /**
@@ -3297,58 +3343,26 @@ class CalendarCardPro extends LitElement {
   private _onlyReadsLists(only: string): boolean {
     if (!this._offersUnassigned) return false;
     if (only === ViewChoice.ONLY_UNASSIGNED) return true;
-    return Identities.identityOfKey(only, this.config)?.kind === 'person';
+    return Profiles.profileOfKey(only, this.config) !== undefined;
   }
 
   /**
-   * What a chip shows and hides: its key, and the lists that share it, a person's or a shared
-   * space's own lists, or those linked to a calendar's own chip, as the legend draws them.
+   * What a chip shows and hides: its key, and the lists under its profile, as the legend draws
+   * them.
    *
    * @param key - A chip's key
    * @returns The ids it holds
    */
   private _chipMembers(key: string): Set<string> {
     const members = new Set([key]);
-    const projection = this.config._identities;
-    const lists = this._todoSetup.lists;
-    if (Identities.isIdentityUnit(key)) {
-      const id = key.slice(Identities.IDENTITY_PREFIX.length);
-      for (const list of lists) if (projection?.lists[list]?.owner === id) members.add(list);
-    } else if (!lists.includes(key)) {
-      const links = this._listLinks();
-      for (const list of lists) {
-        if (projection?.lists[list] === undefined && links.get(list) === key) members.add(list);
+    const projection = this.config._profiles;
+    if (Profiles.isProfileUnit(key)) {
+      const id = key.slice(Profiles.PROFILE_PREFIX.length);
+      for (const list of this._todoSetup.lists) {
+        if (projection?.lists[list]?.owner === id) members.add(list);
       }
     }
     return members;
-  }
-
-  /**
-   * The calendar each list is linked to (`link_calendar`), as the legend reads it: the overlay's
-   * lists as its opener read them, once its frame carries them.
-   *
-   * @returns The links, by list
-   */
-  private _listLinks(): Map<string, string> {
-    const links = new Map<string, string>();
-    const resolved = this.overlayFrame?.todos?.lists;
-    const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
-    for (const id of this._todoSetup.lists) {
-      if (links.has(id)) continue;
-      const first = entries.find(
-        (item) =>
-          (typeof item === 'string' ? item : (item as Types.TodoListConfig | null)?.entity) === id,
-      );
-      const entry: Partial<Types.TodoListConfig> =
-        typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
-      const link = resolved
-        ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
-        : typeof entry.link_calendar === 'string' && entry.link_calendar.trim() !== ''
-          ? entry.link_calendar.trim()
-          : undefined;
-      if (link !== undefined) links.set(id, link);
-    }
-    return links;
   }
 
   /**
@@ -3373,11 +3387,11 @@ class CalendarCardPro extends LitElement {
     const members =
       only === ViewChoice.ONLY_UNASSIGNED ? new Set<string>() : this._chipMembers(only);
     const every = [
-      ...Identities.filterUnits(this.config.entities).map((unit) => unit.key),
+      ...Profiles.filterUnits(this.config.entities).map((unit) => unit.key),
       ...this._todoSetup.lists,
-      // An identity whose lists are all it holds: its chip is theirs.
-      ...Object.values(this.config._identities?.lists ?? {}).map((look) =>
-        Identities.identityKey(look.owner),
+      // A profile whose lists are all it holds: its chip is theirs.
+      ...Object.values(this.config._profiles?.lists ?? {}).map((look) =>
+        Profiles.profileKey(look.owner),
       ),
       ...this._sourcelessPeople(),
     ];
@@ -3393,34 +3407,27 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The chips of the people who hold no calendar or list (concept §9): one each, on a card whose
+   * The chips of the profiles that hold no calendar or list (concept §9): one each, on a card whose
    * lists take assignees, so a café's staff can be shown and hidden as everyone else is. Never one
    * left out with `show_in_legend: false`, or on a card that turns assigning off.
    *
-   * @returns Their keys, in the order written
+   * @returns Their keys, in order
    */
   private _sourcelessPeople(): string[] {
-    const projection = this.config._identities;
+    const projection = this.config._profiles;
     if (!projection) return [];
     const todos = this.config.todos;
     if (Helpers.isConfigBlock(todos) && todos.assignees === false) return [];
-    if (!this._todoSetup.lists.some((id) => Identities.takesAssignees(id, this.config))) return [];
-    const sourced = new Set(
-      Identities.filterUnits(this.config.entities)
-        .map((unit) => unit.key)
-        .filter((key) => Identities.isIdentityUnit(key)),
-    );
-    for (const { owner } of Object.values(projection.lists)) {
-      sourced.add(Identities.identityKey(owner));
-    }
-    return projection.identities
+    const roster = this._todoRoster();
+    if (!this._todoSetup.lists.some((id) => roster.takesAssignees(id))) return [];
+    return projection.profiles
       .filter(
-        (identity) =>
-          identity.kind === 'person' &&
-          identity.show_in_legend !== false &&
-          !sourced.has(Identities.identityKey(identity.id)),
+        (profile) =>
+          profile.calendars.length === 0 &&
+          profile.lists.length === 0 &&
+          profile.show_in_legend !== false,
       )
-      .map((identity) => Identities.identityKey(identity.id));
+      .map((profile) => Profiles.profileKey(profile.id));
   }
 
   /**
@@ -3434,7 +3441,7 @@ class CalendarCardPro extends LitElement {
    */
   private _peopleFilter(): TodoPeopleFilter | undefined {
     if (!this._wantsLegend || this._isBeingEdited) return undefined;
-    const projection = this.config._identities;
+    const projection = this.config._profiles;
     if (!projection) return undefined;
     const only = this._onlyActive;
     let filter: TodoPeopleFilter | undefined;
@@ -3445,37 +3452,29 @@ class CalendarCardPro extends LitElement {
           ? []
           : this._todoSetup.lists.filter((id) => members.has(id)),
       );
-      const identity = Identities.identityOfKey(only, this.config);
-      const reads = this._onlyReadsLists(only);
-      // Only a calendar or a shared space hides every list but its own whole: nothing for rows.
-      if (!reads) {
-        this._peopleFilterMemo = undefined;
-        return undefined;
-      }
+      const profile = Profiles.profileOfKey(only, this.config);
+      // Every profile's Only names its lists and its token, whether or not the card assigns, so
+      // one predicate reads both (`todos/only.ts`).
       filter = {
         off: NO_HIDDEN_CALENDARS,
         only: {
           whole,
-          ...(identity?.kind === 'person' && { assignedTo: identity.person ?? identity.id }),
+          ...(profile !== undefined && { assignedTo: profile.id }),
           ...(only === ViewChoice.ONLY_UNASSIGNED && { unassigned: true }),
         },
       };
     } else {
       const hidden = this._hiddenCalendars;
       const listed = new Set(this._filterIds);
-      const tokens = new Map<string, boolean>();
-      for (const identity of projection.identities) {
-        if (identity.kind !== 'person') continue;
+      const off: string[] = [];
+      for (const profile of projection.profiles) {
         // Off while everything their chip holds is off: their calendars and lists, or a chip of
         // lists alone, its lists. A chip the filter does not list is never off.
-        const members = [...this._chipMembers(Identities.identityKey(identity.id))].filter((id) =>
+        const members = [...this._chipMembers(Profiles.profileKey(profile.id))].filter((id) =>
           listed.has(id),
         );
-        const off = members.length > 0 && members.every((id) => hidden.has(id));
-        const token = identity.person ?? identity.id;
-        tokens.set(token, (tokens.get(token) ?? true) && off);
+        if (members.length > 0 && members.every((id) => hidden.has(id))) off.push(profile.id);
       }
-      const off = [...tokens].filter(([, isOff]) => isOff).map(([token]) => token);
       if (off.length > 0) filter = { off: new Set(off) };
     }
     if (filter === undefined) {
@@ -3533,7 +3532,7 @@ class CalendarCardPro extends LitElement {
     event: Types.CalendarEventData,
     hidden: ReadonlySet<string> = this._activeHiddenCalendars,
   ): boolean {
-    const unit = Identities.filterUnit(event._matchedConfig) || (event._entityId ?? '');
+    const unit = Profiles.filterUnit(event._matchedConfig) || (event._entityId ?? '');
     return !hidden.has(unit) && !Visibility.entryHidden(event, this._visibility);
   }
 
@@ -3611,8 +3610,8 @@ class CalendarCardPro extends LitElement {
    */
   private _identitiesGone(visibility: Visibility.EntryVerdicts, ids: Set<string>): void {
     const entities = this.config?.entities;
-    if (!Identities.hasOwnedEntries(entities)) return;
-    for (const unit of Identities.filterUnits(entities)) {
+    if (!Profiles.hasOwnedEntries(entities)) return;
+    for (const unit of Profiles.filterUnits(entities)) {
       const gone = unit.entries.every((entry) =>
         Visibility.configEntryHidden(entry as Types.EntityConfig | string, visibility),
       );
@@ -3755,7 +3754,7 @@ class CalendarCardPro extends LitElement {
   private _identityLaneLists(
     gone: ReadonlySet<string>,
   ): ReadonlyMap<string, ReadonlyArray<string>> | undefined {
-    const projection = this.config._identities;
+    const projection = this.config._profiles;
     if (projection === undefined || this._todoSetup.kind === 'none') return undefined;
     // Read as `normalizeTodoLists` reads it: the first entry naming a list decides.
     const offDays = new Set<string>();
@@ -3771,7 +3770,7 @@ class CalendarCardPro extends LitElement {
     for (const [list, { owner, look }] of Object.entries(projection.lists)) {
       if (look === undefined || gone.has(list) || offDays.has(list)) continue;
       if (!this._todoSetup.lists.includes(list)) continue;
-      const key = Identities.identityKey(owner);
+      const key = Profiles.profileKey(owner);
       lanes.set(key, [...(lanes.get(key) ?? []), list]);
     }
     return lanes;
@@ -4050,7 +4049,7 @@ class CalendarCardPro extends LitElement {
     const start = Legend.startHiddenCalendarIds(this.config.entities);
     // A person who holds nothing starts hidden as their `hidden_by_default` says (backlog item 823).
     const people = this._sourcelessPeople().filter(
-      (key) => Identities.identityOfKey(key, this.config)?.hidden_by_default === true,
+      (key) => Profiles.profileOfKey(key, this.config)?.hidden_by_default === true,
     );
     return people.length === 0 ? start : [...people, ...start];
   }
@@ -4066,10 +4065,8 @@ class CalendarCardPro extends LitElement {
     const gone = this._goneIds;
     if (gone.size === 0) return ids;
     // A person who holds nothing has a chip while a list this viewer sees takes assignees.
-    const config = this.config;
-    const assigned = this._todoSetup.lists.some(
-      (id) => !gone.has(id) && Identities.takesAssignees(id, config),
-    );
+    const roster = this._todoRoster();
+    const assigned = this._todoSetup.lists.some((id) => !gone.has(id) && roster.takesAssignees(id));
     const people = assigned ? undefined : new Set(this._sourcelessPeople());
     return ids.filter((id) => !gone.has(id) && !people?.has(id));
   }
@@ -4084,10 +4081,10 @@ class CalendarCardPro extends LitElement {
       Legend.legendCalendarIds(this.config.entities),
       this._todoSetup,
     );
-    if (this.config._identities === undefined) return ids;
+    if (this.config._profiles === undefined) return ids;
     // An identity left out of the filter leaves its lists out with its calendars. The people who
     // hold nothing lead, in the order written (backlog item 823).
-    const out = new Set(Identities.listsByFlag(this.config, 'left_out'));
+    const out = new Set(Profiles.listsByFlag(this.config, 'left_out'));
     const people = this._sourcelessPeople();
     const kept = out.size === 0 ? ids : ids.filter((id) => !out.has(id));
     return people.length === 0 ? kept : [...people, ...kept];
@@ -4119,9 +4116,9 @@ class CalendarCardPro extends LitElement {
    * @returns Entity ids
    */
   private _startHiddenLists(): string[] {
-    if (!this._wantsLegend || this.config._identities === undefined) return [];
+    if (!this._wantsLegend || this.config._profiles === undefined) return [];
     const lists = new Set(this._todoSetup.lists);
-    return Identities.listsByFlag(this.config, 'hidden_by_default').filter((id) => lists.has(id));
+    return Profiles.listsByFlag(this.config, 'hidden_by_default').filter((id) => lists.has(id));
   }
 
   /**
@@ -8791,8 +8788,7 @@ class CalendarCardPro extends LitElement {
     this._refreshVisibility();
     this._returnFocusFromTodos = !!focusedTodos && !this._showsTodos;
     // The faces' stylesheet, on a card with people or shared spaces alone.
-    if (this.shadowRoot)
-      syncIdentityStyles(this.shadowRoot, this.config?._identities !== undefined);
+    if (this.shadowRoot) syncIdentityStyles(this.shadowRoot, this.config?._profiles !== undefined);
 
     // A modal menu outliving its button would leave the page inert, so it closes before a
     // render that takes the button away: the legend unfolding or going, every control of the
@@ -12521,7 +12517,8 @@ class CalendarCardPro extends LitElement {
    */
   setConfig(config: Partial<Types.Config>): void {
     const wasBlocked = this._futureConfig !== undefined;
-    if (Config.configVersionState(config).kind === 'future') {
+    // The card reads every shape up to the profile shape (`config_version: 7`, backlog item 821).
+    if (Migrate.shapeOf(config as Readonly<Record<string, unknown>>) === 'future') {
       if (!wasBlocked && this.isConnected) this._stopCard();
       this._futureConfig = { language: config.language };
       this._endFirstPaintWait('todos');
@@ -12536,11 +12533,18 @@ class CalendarCardPro extends LitElement {
     if (this._previewChoice !== undefined) this._setPreviewChoice(undefined);
     const previousConfig = this.config;
     const previousInstanceId = this._instanceId;
-    this._rawConfig = config as Readonly<Record<string, unknown>>;
 
     for (const message of Config.findDeprecatedKeys(config)) {
       Logger.deprecation(message);
     }
+    // Every shape is read as profiles (backlog item 821): an older card is migrated in memory, and
+    // from here on `config` is the profile shape, with its calendars and lists flattened into the
+    // `entities` and `todo_lists` every reader takes.
+    const written = config;
+    const read = Config.readProfileConfig(config as Readonly<Record<string, unknown>>);
+    config = read.config as Partial<Types.Config>;
+    this._migration = read.migration;
+    this._rawConfig = config as Readonly<Record<string, unknown>>;
 
     // Deep rather than a plain spread: a nested block the user writes partly — a
     // `weather:` naming only `entity:` — must keep the defaults for everything it does
@@ -12553,7 +12557,7 @@ class CalendarCardPro extends LitElement {
 
     this.config = mergedConfig;
     this.config.entities = Config.normalizeEntities(this.config.entities);
-    Config.applyIdentities(this.config);
+    Config.applyProfiles(this.config, read.profiles);
     const todos = TodoConfig.resolveTodoSetup(config, mergedConfig, this.overlayFrame);
     const dropsTodos = this._todoSetup.kind !== 'none' && todos.kind === 'none';
     this._todoSetup = todos;
@@ -12664,7 +12668,7 @@ class CalendarCardPro extends LitElement {
     // measured column card back to the list view at an unchanged width and leave
     // it there until the next resize. Only seed from a fit that a real
     // measurement produced — the optimistic pre-measurement answer must not.
-    const replaced = this._syncDeviceChoice(config);
+    const replaced = this._syncDeviceChoice(written);
     // Any other configuration starts at home, as a reload does. The days on screen stay until
     // home's events are committed, so nothing is drawn under the wrong dates meanwhile.
     const leftPage = replaced && this._pageRequested !== null;
@@ -12939,8 +12943,8 @@ class CalendarCardPro extends LitElement {
     const config = OverlayConfig.overlayConfig(this._rawConfig);
     const todos = this._todoSetup.kind === 'none' ? undefined : this._overlayTodos();
     if (todos && !todos.lists) {
-      // A cold overlay resolves the opener's lists and settings until the frame can carry them.
-      config.todo_lists = this._rawConfig.todo_lists;
+      // A cold overlay resolves the opener's lists and settings until the frame can carry them:
+      // its profiles hold the lists, and its `todos:` block the settings.
       if ('todos' in this._rawConfig) config.todos = this._rawConfig.todos;
       else delete config.todos;
     }
@@ -13970,7 +13974,7 @@ class CalendarCardPro extends LitElement {
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with people or shared spaces draws its filter even with lists alone: its button, as
     // the To-dos body does (backlog items 708, 823).
-    const legend = todoOnly && this.config._identities === undefined ? undefined : this._legend();
+    const legend = todoOnly && this.config._profiles === undefined ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -15593,13 +15597,9 @@ class CalendarCardPro extends LitElement {
     );
     const written = (value: unknown) =>
       typeof value === 'string' && value.trim() !== '' ? value : undefined;
-    // A list that belongs to a calendar the legend lists shares its chip, a person's; one whose
-    // calendar has no chip here, left out of the legend or hidden by its conditions, keeps its own
-    // (backlog item 563).
-    const links = new Map<string, string>();
-    // The overlay's lists are its opener's, links resolved as the opener read them, once the frame
-    // carries them: its own `todo_lists` is the opener's with the `overlay:` block's on top, which
-    // reaches nothing else.
+    // The overlay's lists are its opener's, as the opener read them, once the frame carries them:
+    // its own `todo_lists` is the opener's with the `overlay:` block's on top, which reaches
+    // nothing else.
     const resolved = this.overlayFrame?.todos?.lists;
     const entries: readonly unknown[] = resolved ?? [this.config.todo_lists].flat();
     const lists = ids
@@ -15612,11 +15612,6 @@ class CalendarCardPro extends LitElement {
         );
         const entry: Partial<Types.TodoListConfig> =
           typeof first === 'object' && first ? (first as Types.TodoListConfig) : {};
-        // Read as the lists' model reads it (`todos/config.ts` › `normalizeTodoLists`).
-        const link = resolved
-          ? (entry as Partial<Types.ResolvedTodoList>).linked?.entity
-          : written(entry.link_calendar)?.trim();
-        if (link !== undefined) links.set(id, link);
         return {
           id,
           name:
@@ -15627,64 +15622,54 @@ class CalendarCardPro extends LitElement {
           shown: !hidden.has(id),
         };
       });
-    const projection = this.config._identities;
+    const projection = this.config._profiles;
     const units = new Map(
-      Identities.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
+      Profiles.filterUnits(this.config.entities).map((unit) => [unit.key, unit]),
     );
-    // A list under a written identity shares its chip; never a calendar's it merely links.
+    // A list shares its profile's chip.
     const owner = (listId: string) => projection?.lists[listId]?.owner;
-    const identityChip = (identity: Types.Identity, entries: ReadonlyArray<unknown>) =>
-      this._identityChip(identity, entries, lists, hidden, registryColors, translations);
+    const profileChip = (profile: Types.Profile, entries: ReadonlyArray<unknown>) =>
+      this._profileChip(profile, entries, lists, hidden, registryColors);
     const calendars: Legend.LegendCalendar[] = ids
       .filter((id) => !listIds.has(id))
       .map((id) => {
         const unit = units.get(id);
-        // A written identity's chip; a person who holds nothing has one too (backlog item 823).
-        const identity = Identities.isIdentityUnit(id)
-          ? Identities.identityOfKey(id, this.config)
-          : undefined;
-        if (identity) return identityChip(identity, unit?.entries ?? []);
-        const parts = lists.filter(
-          (list) => links.get(list.id) === id && owner(list.id) === undefined,
-        );
+        // A profile's chip; one that holds nothing has one too (backlog item 823).
+        const profile = Profiles.profileOfKey(id, this.config);
+        if (profile) return profileChip(profile, unit?.entries ?? []);
         return {
           id,
           name: this._calendarName(id),
-          // A calendar's chip keeps the color of its first entry as written, under an identity or
-          // not, as it always had (`_identities.entities`).
           color: EventUtils.getEntityAccentColorWithOpacity(
             id,
-            projection
-              ? { ...this.effectiveConfig, entities: [...projection.entities] }
-              : this.effectiveConfig,
+            this.effectiveConfig,
             undefined,
             undefined,
             registryColors,
             this.hass,
           ),
           shown: !hidden.has(id),
-          ...(parts.length > 0 && { parts }),
         };
       });
     // An identity whose calendars this viewer's conditions hide keeps its chip where they would
     // be, while a list of it shows; one with only lists draws its chip among the lists, where its
     // first list is.
     const placed = new Set(calendars.map((calendar) => calendar.id));
-    const order = Identities.listedUnits(this.config.entities);
-    const listed = new Set(order.filter((key) => Identities.isIdentityUnit(key)));
+    const order = Profiles.listedUnits(this.config.entities);
+    const listed = new Set(order.filter((key) => Profiles.isProfileUnit(key)));
     const own: Legend.LegendCalendar[] = [];
     for (const list of lists) {
       const id = owner(list.id);
       if (id !== undefined) {
-        const key = Identities.identityKey(id);
+        const key = Profiles.profileKey(id);
         if (placed.has(key)) continue;
-        const identity = Identities.identityOfKey(key, this.config);
+        const identity = Profiles.profileOfKey(key, this.config);
         // Left out of the filter with `show_in_legend: false` on a calendar of its own, its lists
         // keep their own chips, as a linked list does whose calendar is left out.
         const leftOut = units.has(key) ? !listed.has(key) : identity?.show_in_legend === false;
         if (identity && !leftOut) {
           placed.add(key);
-          const chip = { ...identityChip(identity, []), bare: true };
+          const chip = { ...profileChip(identity, []), bare: true };
           if (listed.has(key)) {
             calendars.push(chip);
             calendars.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -15694,9 +15679,6 @@ class CalendarCardPro extends LitElement {
           continue;
         }
         if (identity?.show_in_legend === false) continue;
-      }
-      if (calendars.some((calendar) => calendar.id === links.get(list.id))) {
-        if (id === undefined) continue;
       }
       own.push(list);
     }
@@ -15764,93 +15746,66 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The chip of a written identity: one for everything under it, its lists split from its
-   * calendars in the menu as a person's always were.
+   * The chip of a profile: one for everything under it, its lists split from its calendars in the
+   * menu. Named as the profile, colored in its color (else its first calendar's, as a calendar's
+   * chip always was), and drawing its avatar.
    *
-   * With a look of its own (a person, or a shared space with a color or mark) it is named and
-   * colored as the identity, and draws its face: its picture, icon or mark, a person's initial
-   * where there is nothing else. Without one it is faceless, in the color of its first entry
-   * this viewer sees, with a From line naming what it holds.
-   *
-   * @param identity - The identity
-   * @param entries - Its calendar entries the filter lists, in the order written
+   * @param profile - The profile
+   * @param entries - Its calendar entries the filter lists, in order
    * @param lists - The lists the legend lists
    * @param hidden - The filter's hidden set
    * @param registryColors - Colors Home Assistant holds
-   * @param translations - The card's strings
    * @returns The chip
    */
-  private _identityChip(
-    identity: Types.Identity,
+  private _profileChip(
+    profile: Types.Profile,
     entries: ReadonlyArray<unknown>,
     lists: ReadonlyArray<Legend.LegendCalendar>,
     hidden: ReadonlySet<string>,
     registryColors: ReadonlyMap<string, string>,
-    translations: Types.Translations,
   ): Legend.LegendCalendar {
-    const id = Identities.identityKey(identity.id);
-    const projection = this.config._identities;
-    const parts = lists.filter((list) => projection?.lists[list.id]?.owner === identity.id);
-    const visible = entries.filter(
-      (entry) =>
-        !Visibility.configEntryHidden(entry as Types.EntityConfig | string, this._visibility),
-    ) as Types.EntityConfig[];
-    const name = Identities.identityName(identity, this.hass);
-    const chip = {
+    const id = Profiles.profileKey(profile.id);
+    const projection = this.config._profiles;
+    const parts = lists.filter((list) => projection?.lists[list.id]?.owner === profile.id);
+    const name = Profiles.profileNameOn(profile, this.config, this.hass);
+    const from = projection?.firstSource[profile.id] ?? '';
+    const first = entries[0] as Types.EntityConfig | undefined;
+    const look: Types.EntityConfig = {
+      entity: from,
+      accent_color: profile.color ?? first?.accent_color,
+      label: avatarLabel(profile),
+      _lookFrom: from,
+    };
+    const color =
+      profile.color === undefined && first === undefined && parts.length > 0
+        ? parts[0].color
+        : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
+    return {
       id,
       name,
       shown: !hidden.has(id),
       ...(parts.length > 0 && { parts }),
-    };
-    if (!Identities.hasLook(identity)) {
-      // Grouping: the calendars and lists it holds that this viewer sees, named once each.
-      const names = [
-        ...new Set([
-          ...visible.map((entry) => this._calendarName(entry.entity)),
-          ...parts.map((part) => part.name),
-        ]),
-      ];
-      const first = visible[0] ?? (entries[0] as Types.EntityConfig | undefined);
-      return {
-        ...chip,
-        color: first
-          ? EventUtils.getEntryAccentColor(first, this.effectiveConfig, registryColors, this.hass)
-          : (parts[0]?.color ?? 'var(--primary-color)'),
-        sources: translations.groupSources.replace(
-          '{names}',
-          FormatUtils.formatNameList(names, this.effectiveLanguage),
-        ),
-      };
-    }
-    const from = projection?.firstSource[identity.id] ?? '';
-    const look: Types.EntityConfig = {
-      entity: from,
-      accent_color: Identities.lookColor(identity),
-      label: Identities.lookLabel(identity),
-      label_type: identity.label !== undefined ? identity.label_type : undefined,
-      label_icon_color: identity.label_icon_color,
-      _lookFrom: from,
-    };
-    return {
-      ...chip,
-      color: EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass),
-      face: this._identityFace(identity, look),
+      color,
+      face: this._profileFace(profile, look, name),
     };
   }
 
   /**
-   * An identity's face on its chip: the first part of its mark that Home Assistant resolves,
-   * drawn as an event's label is, else a person's initial; nothing for a shared space without a
-   * mark, or one whose `label_type` is `none`.
+   * A profile's face on its chip: its avatar where today's label renderer draws it (a picture, a
+   * person's picture, an icon or an emoji), else its initials; nothing for `avatar: none`. The
+   * avatar lane's renderer replaces this.
    *
-   * @param identity - An identity with a look
+   * @param profile - The profile
    * @param look - Its look, as an entry
+   * @param name - Its name as the chip shows it
    * @returns The face, or undefined
    */
-  private _identityFace(
-    identity: Types.Identity,
+  private _profileFace(
+    profile: Types.Profile,
     look: Types.EntityConfig,
+    name: string,
   ): TemplateResult | undefined {
+    if (profile.avatar === 'none') return undefined;
     const [part] = EventUtils.resolveLabelParts(
       look.entity,
       this.effectiveConfig,
@@ -15861,9 +15816,9 @@ class CalendarCardPro extends LitElement {
       const drawn = renderLabel(part.value, part.iconColor, part.type, '');
       if (drawn !== nothing) return html`${drawn}`;
     }
-    if (identity.kind !== 'person' || identity.label_type === 'none') return undefined;
-    const initial = Identities.initialOf(Identities.identityName(identity, this.hass));
-    return html`<span class="legend-chip-initial">${initial}</span>`;
+    const avatar = placeholderAvatar(profile, name, this.hass, this.effectiveLanguage);
+    const letters = avatar?.shape.kind === 'initials' ? avatar.shape.letters : '';
+    return letters ? html`<span class="legend-chip-initial">${letters}</span>` : undefined;
   }
 
   /**
@@ -15990,16 +15945,21 @@ class CalendarCardPro extends LitElement {
 
   /**
    * Shows every list the filter hides, and leaves hidden calendars hidden: the sidebar's Show
-   * Lists, where the filter hides every list (spec §6.8). On a card whose people's chips hide their
-   * to-dos (backlog item 823), it shows the people too, whose calendars come back with their chips,
-   * so the lists they emptied show again; and it leaves Only.
+   * Lists, where the filter hides every list (spec §6.8). A list shares its profile's chip, so it
+   * shows the profiles holding a list too, and those holding nothing whose chips hide their
+   * assigned to-dos (backlog item 823), whose calendars come back with their chips; and it leaves
+   * Only.
    */
   private _showLists(): void {
     const lists = new Set(this._todoSetup.lists);
     const people = new Set(
-      (this.config._identities?.identities ?? [])
-        .filter((identity) => identity.kind === 'person')
-        .map((identity) => Identities.identityKey(identity.id)),
+      (this.config._profiles?.profiles ?? [])
+        .filter(
+          (profile) =>
+            profile.lists.length > 0 ||
+            (profile.calendars.length === 0 && profile.lists.length === 0),
+        )
+        .map((profile) => Profiles.profileKey(profile.id)),
     );
     this._hideCalendars(
       new Set([...this._hiddenCalendars].filter((id) => !lists.has(id) && !people.has(id))),

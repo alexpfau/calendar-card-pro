@@ -1,7 +1,7 @@
 /**
- * Assigning to-dos to people, and their priority (backlog item 817): whom a card can assign, when
- * its switch is on, and how long a list's notes may grow. The card resolves its people and shared
- * spaces (`TodoHost.roster`); `todos.js` only reads the result, so there is one resolver.
+ * Assigning to-dos to profiles, and their priority (backlog item 817): whom a card can assign, when
+ * its switch is on, and how long a list's notes may grow. The card resolves its profiles
+ * (`TodoHost.roster`); `todos.js` only reads the result, so there is one resolver.
  */
 
 import type { ResolvedTodos } from './config';
@@ -26,9 +26,10 @@ export function rosterOf(host: Pick<TodoHost, 'roster'>): TodoRoster {
 }
 
 /**
- * The token the card knows a person by: the roster's own, else that of the roster person whose
- * identity's id it is, so a to-do assigned by an identity's id before it was linked to a Home
- * Assistant person is still hers; any other token as it is.
+ * The token the card knows someone by: a profile's id as it is; a `person.*` an older build
+ * stored, the first profile in order linking that person, read only and never rewritten on load
+ * (the notes keep it until that to-do's Assigned To is edited); any other token as it is, which
+ * no profile answers to and every surface passes over.
  *
  * @param roster - Whom the card can assign
  * @param token - A token a to-do's notes hold
@@ -36,12 +37,24 @@ export function rosterOf(host: Pick<TodoHost, 'roster'>): TodoRoster {
  */
 export function canonicalToken(roster: TodoRoster, token: string): string {
   if (roster.people.some((person) => person.token === token)) return token;
-  return roster.people.find((person) => person.identity === token)?.token ?? token;
+  return roster.people.find((person) => person.person === token)?.token ?? token;
 }
 
 /**
- * Whether a card assigns to-dos (decision D12): on by itself once it has a person and a list that
- * takes assignees and keeps notes; `todos.assignees: false` turns it off.
+ * Whether a token names one of the card's profiles, directly or as an older build's `person.*`.
+ *
+ * @param roster - Whom the card can assign
+ * @param token - A token a to-do's notes hold
+ * @returns Whether it does
+ */
+export function knownToken(roster: TodoRoster, token: string): boolean {
+  const canonical = canonicalToken(roster, token);
+  return roster.people.some((person) => person.token === canonical);
+}
+
+/**
+ * Whether a card assigns to-dos (decision D12): on by itself once it has two or more profiles and
+ * a list that keeps notes; `todos.assignees: false` turns it off.
  *
  * @param todos - The `todos:` block
  * @param roster - Whom the card can assign

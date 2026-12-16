@@ -1,4 +1,9 @@
 /**
+ * 🚨 Legacy, editor only: v7.2's flat identities as the editor before profiles reads them. The
+ * card reads every shape through `config/migrate.ts` and `config/profiles.ts`; the editor lane
+ * that rebuilds the editor on profiles deletes this file with the People section and the
+ * conversion that use it.
+ *
  * People and shared spaces: the identities the card's calendars and lists belong to.
  *
  * `identities:` lists them, each with an `id`, a `kind` (person or shared), a name and a look;
@@ -32,9 +37,16 @@
  * locale into `editor.js`, which `check:bundle` refuses. Types only.
  */
 
-import type * as Types from './types';
-import { CALENDAR_ID, isTodoListId } from '../todos/id';
-import type { LabelType } from '../utils/helpers';
+import type * as Core from '../../config/types';
+import type * as Types from '../../config/types';
+import { CALENDAR_ID, isTodoListId } from '../../todos/id';
+import type { LabelType } from '../../utils/helpers';
+
+/** The v7.2 shapes this file reads, which only it and the editor still name. */
+type Config = Core.Config & {
+  readonly identities?: unknown;
+  readonly _identities?: Core.IdentityProjection;
+};
 
 /** Starts the key of a written identity's unit; an entity id always reads `domain.object`. */
 export const IDENTITY_PREFIX = 'identity:';
@@ -248,7 +260,7 @@ export function isIdentityUnit(key: string): boolean {
  */
 export function identityOfKey(
   key: string,
-  config: Pick<Types.Config, '_identities'>,
+  config: Pick<Config, '_identities'>,
 ): Types.Identity | undefined {
   if (!isIdentityUnit(key)) return undefined;
   const id = key.slice(IDENTITY_PREFIX.length);
@@ -644,7 +656,7 @@ export function entryUnits(entries: ReadonlyArray<unknown>): string[] {
  * @returns The lists, by entity id
  */
 export function listsByFlag(
-  config: Pick<Types.Config, '_identities'>,
+  config: Pick<Config, '_identities'>,
   flag: 'hidden_by_default' | 'left_out',
 ): string[] {
   const projection = config._identities;
@@ -704,7 +716,7 @@ export function rosterPeople(identities: ReadonlyArray<Types.Identity>): RosterP
  * @param config - The card's configuration
  * @returns False for a list under a person
  */
-export function takesAssignees(listId: string, config: Pick<Types.Config, '_identities'>): boolean {
+export function takesAssignees(listId: string, config: Pick<Config, '_identities'>): boolean {
   const projection = config._identities;
   const owner = projection?.lists[listId]?.owner;
   if (owner === undefined) return true;
@@ -719,10 +731,7 @@ export function takesAssignees(listId: string, config: Pick<Types.Config, '_iden
  * @param config - The card's configuration
  * @returns Her token, or undefined for a list that is no one's
  */
-export function listOwner(
-  listId: string,
-  config: Pick<Types.Config, '_identities'>,
-): string | undefined {
+export function listOwner(listId: string, config: Pick<Config, '_identities'>): string | undefined {
   const projection = config._identities;
   const owner = projection?.lists[listId]?.owner;
   if (owner === undefined) return undefined;
