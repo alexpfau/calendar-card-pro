@@ -181,6 +181,7 @@ const BEN = 'todo.ben';
 type Card = HTMLElement & {
   setConfig(config: Record<string, unknown>): void;
   hass?: Types.Hass;
+  updateComplete: Promise<unknown>;
 };
 
 const LISTS = {
@@ -400,7 +401,9 @@ describe('the To-dos view with several lists under one profile', () => {
     const card = await mount({ ...FAMILY, view: 'todos' });
     const rail = $(card, '.todo-rail');
     if (!rail) return expect.unreachable('the rail is drawn');
-    expect(rail.querySelector('.todo-rail-group-row')?.dataset.at).toBe('profile:anna');
+    expect(rail.querySelector<HTMLElement>('.todo-rail-group-row')?.dataset.at).toBe(
+      'profile:anna',
+    );
     expect(
       [...rail.querySelectorAll<HTMLElement>('.todo-rail-children .todo-rail-row')].map(
         (each) => each.dataset.at,

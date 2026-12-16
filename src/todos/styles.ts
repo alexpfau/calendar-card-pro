@@ -1672,9 +1672,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A row's title and the list it comes from, on one line, where rows of several lists share one
-       queue (backlog item 821): the source right after the title, in the line under it's size and
-       ink, the title cut short first and the source's name after it, the source never wider than
-       half the line. */
+       queue (backlog item 821): the source right after the title, in the size and ink of the line
+       under the title; where the line runs out, its name is cut short faster than the title. */
     .todo-title-line {
       display: flex;
       align-items: baseline;
@@ -1689,11 +1688,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-source {
       display: inline-flex;
-      flex: 0 1 auto;
+      flex: 0 3 auto;
       align-items: center;
       gap: 3px;
       min-inline-size: 0;
-      max-inline-size: 50%;
       font-size: var(--calendar-card-font-size-time, 0.85em);
       color: var(--secondary-text-color);
       white-space: nowrap;
@@ -3756,7 +3754,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-sb .todo-source > .todo-source-avatar {
-      --ccp-avatar-size: var(--todo-sb-meta-mark);
+      --ccp-avatar-size: calc(var(--todo-sb-meta-mark) + 2px);
     }
 
     .todo-sb .todo-meta > .todo-label .label-image {
@@ -5955,7 +5953,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-ring.done::before,
       input.todo-ring,
       .todo-row .todo-title,
-      .todo-fold .todo-chevron {
+      .todo-fold .todo-chevron,
+      .todo-rail-fold > .todo-chevron {
         transition: none;
       }
       input.todo-ring:active {

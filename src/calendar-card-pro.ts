@@ -88,6 +88,7 @@ import type {
   TodoRuntime,
   TodoSurfaceHandle,
 } from './todos/kit';
+import { initialsOf } from './todos/avatar';
 import type { GroupProfile, ProfileHost } from './todos/profile-groups';
 import type { SidebarResize } from './todos/resize';
 import { SIDEBAR_MIN_WIDTH } from './todos/sidebar-width';
@@ -2297,16 +2298,34 @@ class CalendarCardPro extends LitElement {
     const built = projection.identities.flatMap((identity): GroupProfile[] => {
       const lists = order.filter((list) => projection.lists[list]?.owner === identity.id);
       if (!lists.length) return [];
+      const name = Identities.identityName(identity, this.hass);
+      // A linked person's picture, where Home Assistant holds one; her initials otherwise.
+      const picture = identity.person
+        ? this.hass?.states?.[identity.person]?.attributes?.entity_picture
+        : undefined;
       return [
         {
           id: identity.id,
-          name: Identities.identityName(identity, this.hass),
+          name,
           ...(identity.color !== undefined && { color: identity.color }),
           lists,
+          ...(typeof picture === 'string' &&
+            picture !== '' && {
+              avatar: {
+                shape: { kind: 'picture', src: picture, letters: initialsOf(name) || '?' },
+                ...(identity.color !== undefined && { color: identity.color }),
+                name,
+              },
+            }),
         },
       ];
     });
-    const names = built.map((profile) => `${profile.id}\u0000${profile.name}`).join('\n');
+    const names = built
+      .map((profile) => {
+        const shape = profile.avatar?.shape;
+        return `${profile.id}\u0000${profile.name}\u0000${shape?.kind === 'picture' ? shape.src : ''}`;
+      })
+      .join('\n');
     const memo = this._profilesMemo;
     if (memo && memo.from === config && memo.names === names) return memo.profiles;
     this._profilesMemo = { from: config, names, profiles: built };

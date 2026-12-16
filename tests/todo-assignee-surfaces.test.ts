@@ -231,16 +231,23 @@ describe('a person assigned by her identity’s id', () => {
 });
 
 describe('a person’s list', () => {
-  it('draws no faces under its own header, and her face where lists meet', async () => {
+  it('draws no faces under its own header, and her avatar before her list where lists meet', async () => {
     const page = await onDestination(`list:${ERRANDS}`);
     expect(row(page.card, ERRANDS, 'e1')?.querySelector('.todo-faces')).toBeNull();
     document.body.replaceChildren();
     const { card } = await onDestination('today');
-    // Hers by her list, whatever an assignment made elsewhere says (model A).
-    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([BEN_PICTURE]);
-    // Where faces say who, the line under the title names the list alone.
-    expect(row(card, ERRANDS, 'e1')?.querySelector('.todo-meta .todo-label')).toBeNull();
-    expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
+    // Where the lists of several profiles meet, a row names its profile and list after its title
+    // (backlog item 821): hers by her list, her avatar there, and no face at the row's end.
+    const own = row(card, ERRANDS, 'e1');
+    expect(own?.querySelector('.todo-source img')?.getAttribute('src')).toBe(BEN_PICTURE);
+    expect(text(own?.querySelector('.todo-source-name'))).toBe('Errands');
+    expect(own?.querySelector('.todo-faces-hold')).toBeNull();
+    // The line under the title no longer names the list.
+    expect(own?.querySelector('.todo-meta .todo-label')).toBeNull();
+    // An assignee's face still says who does it.
+    expect(facesOf(row(card, CHORES, 'r1')?.querySelector('.todo-faces-hold'))).toEqual([
+      BEN_PICTURE,
+    ]);
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
 });
