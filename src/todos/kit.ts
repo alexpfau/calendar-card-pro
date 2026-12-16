@@ -30,6 +30,7 @@ import type {
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
+import type { renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
 import type { LabelType } from '../utils/helpers';
 import type { FoldedText, SearchRow } from '../utils/search';
@@ -132,6 +133,11 @@ export interface TodoKit {
     hass: Hass | undefined,
     omit?: LaneLabel,
   ): TemplateResult | typeof nothing;
+  /**
+   * A picture as the card draws every picture, decoded as it paints (`rendering/picture.ts`):
+   * a person's face (backlog item 817).
+   */
+  readonly picture: typeof renderPicture;
   /**
    * Words folded for matching as the card's search folds them (`utils/search.ts` › `foldText`), and
    * a month's heading as its results head a month (`utils/paging.ts` › `monthHeading`), so a to-do

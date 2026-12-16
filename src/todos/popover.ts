@@ -777,6 +777,11 @@ export function itemSession(
    */
   let draftedFrom: string | null | undefined =
     seeded.description !== undefined ? seededFrom : undefined;
+  /**
+   * The people and priority as Assigned to and Priority showed them when each was first picked: what
+   * a save checks they still are, so a change made elsewhere meanwhile stops it (backlog item 817).
+   */
+  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -881,6 +886,7 @@ export function itemSession(
   const close = (closeIt: () => void) => {
     draft = {};
     setAside = {};
+    pickedFrom = {};
     closeIt();
   };
 
@@ -1006,6 +1012,21 @@ export function itemSession(
     // Its notes as stored, line and all, where none were drafted; drafted notes take its line along
     // on a card that reads one, and so do the people and priority picked (backlog item 817).
     const set = picked(row, target);
+    // People or a priority picked that changed elsewhere since stop the move, as they stop an edit.
+    if (
+      (set.assignees &&
+        pickedFrom.assignees &&
+        !sameAssignees(row.meta?.assignees ?? [], pickedFrom.assignees)) ||
+      (set.priority !== undefined &&
+        'priority' in pickedFrom &&
+        row.meta?.priority !== pickedFrom.priority)
+    ) {
+      error = fill(session.strings().saveFailed, {
+        reason: reasonText('changed', session.strings()),
+      });
+      update();
+      return;
+    }
     const description =
       draft.description === undefined && !set.assignees && set.priority === undefined
         ? row.item.description
@@ -1089,10 +1110,16 @@ export function itemSession(
           notes: {
             ...edited.notes,
             ...(set.assignees && {
-              assignees: { from: row.meta?.assignees ?? [], to: set.assignees },
+              assignees: {
+                from: pickedFrom.assignees ?? row.meta?.assignees ?? [],
+                to: set.assignees,
+              },
             }),
             ...(set.priority !== undefined && {
-              priority: { from: row.meta?.priority, to: set.priority ?? undefined },
+              priority: {
+                from: 'priority' in pickedFrom ? pickedFrom.priority : row.meta?.priority,
+                to: set.priority ?? undefined,
+              },
             }),
           },
         }
@@ -1504,6 +1531,12 @@ export function itemSession(
                 priority: draft.priority,
                 editable: editable(FEATURE.notes) && !busy && !row.meta?.newer,
                 set: (next) => {
+                  if (next.assignees && draft.assignees === undefined) {
+                    pickedFrom = { ...pickedFrom, assignees: row.meta?.assignees ?? [] };
+                  }
+                  if (next.priority !== undefined && draft.priority === undefined) {
+                    pickedFrom = { ...pickedFrom, priority: row.meta?.priority };
+                  }
                   draft = { ...draft, ...next };
                   update();
                 },

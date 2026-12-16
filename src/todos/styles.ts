@@ -6213,7 +6213,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        neutral disc, overlapping where there are several, a fourth place saying "+N". Where a to-do
        lives stays its list's mark, color and name; a face only ever says who does it. */
     .todo-faces {
-      --todo-face: 1.25em;
+      --todo-face: 1.1em;
       display: inline-flex;
       flex: none;
       align-items: center;
@@ -6235,9 +6235,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border-radius: 50%;
       color: var(--primary-text-color);
       background: var(--secondary-background-color, #e5e5e5);
-      font-size: calc(var(--todo-face) * 0.48);
       font-weight: 500;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* The letter takes its size inside the face, so the face's own em, which --todo-face is
+       resolved against, stays the text's around it. */
+    .todo-face > span {
+      font-size: calc(var(--todo-face) * 0.48);
     }
 
     @supports (color: color-mix(in srgb, red, blue)) {
@@ -6268,6 +6273,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       min-inline-size: var(--todo-face);
       padding-inline: 2px;
       border-radius: calc(var(--todo-face) / 2);
+    }
+
+    .todo-face-more > bdi {
       font-size: calc(var(--todo-face) * 0.42);
     }
 
@@ -6282,6 +6290,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-faces-end {
       --todo-face: 1.75em;
+    }
+
+    /* In the sidebar faces take its titles' size, which the author can set, not its smaller
+       secondary text's. */
+    .todo-sb .todo-faces {
+      font-size: var(--todo-sb-title-size, 1em);
     }
 
     /* Before the due beside a one-line row's title, so every due keeps its column. */
@@ -6345,12 +6359,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     .todo-pick > .key {
+      align-self: flex-start;
+      margin: 0;
+      text-align: start;
       color: var(--secondary-text-color);
     }
 
     .todo-tiles {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
       gap: 4px;
     }
 

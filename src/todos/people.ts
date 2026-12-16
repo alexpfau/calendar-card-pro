@@ -53,6 +53,8 @@ export interface RowPeople {
 interface Face {
   readonly name: string;
   readonly picture?: string;
+  /** Someone the card cannot name, drawn as "?". */
+  readonly unknown?: boolean;
 }
 
 /**
@@ -109,8 +111,12 @@ function faceOf(session: Session, token: string): Face {
     id && PERSON_ID.test(id) ? hass?.states?.[id]?.attributes : undefined;
   const own = attributes(token);
   const friendly = typeof own?.friendly_name === 'string' ? own.friendly_name.trim() : '';
-  const name = person?.name ?? (friendly || person?.identity) ?? session.strings().unknownPerson;
-  const source = person ? person.picture : token;
+  const known = person?.name ?? (friendly || person?.identity);
+  const name = known ?? session.strings().unknownPerson;
+  // Only the card's own people can name a picture's address; a token the notes hold beyond them
+  // shows a picture only as a Home Assistant person's, never as an address of its own, which
+  // anyone who edits the list could otherwise make every viewer fetch.
+  const source = person ? person.picture : PERSON_ID.test(token) ? token : undefined;
   const shown = attributes(source);
   const picture =
     source && PERSON_ID.test(source)
@@ -118,11 +124,11 @@ function faceOf(session: Session, token: string): Face {
         ? shown.entity_picture
         : undefined
       : source;
-  return { name, ...(picture && { picture }) };
+  return { name, ...(picture && { picture }), ...(known === undefined && { unknown: true }) };
 }
 
 /**
- * A person's initial, for a face with no picture: "?" for someone the card cannot name.
+ * A person's initial, for a face with no picture.
  *
  * @param name - Their name
  * @returns One character, in upper case
@@ -234,8 +240,10 @@ export function faces(
     >${shown.map((token) => {
       const face = faceOf(session, token);
       return face.picture
-        ? html`<span class="todo-face"><img src=${face.picture} alt="" loading="lazy" /></span>`
-        : html`<span class="todo-face todo-face-initial">${initialOf(face.name)}</span>`;
+        ? html`<span class="todo-face">${session.kit.picture(face.picture, { alt: '' })}</span>`
+        : html`<span class="todo-face todo-face-initial"
+            ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
+          >`;
     })}${more ? html`<span class="todo-face todo-face-more"><bdi dir="ltr">+${more}</bdi></span>` : nothing}</span
   >`;
 }

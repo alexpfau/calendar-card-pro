@@ -138,6 +138,27 @@ describe('a shared list’s page', () => {
   });
 });
 
+describe('someone the notes name whom the card does not know', () => {
+  it('is drawn as “?”, named Unknown, and never fetched as an address', async () => {
+    const odd = pushed('o1', 'Water the fern', {
+      due: '2026-11-20',
+      description: 'CCP-META/1: assignee=https://example.com/t.gif,zoe',
+    });
+    const at = homeWithPeople();
+    const card = await mount({ ...LIST_CARD, ...PEOPLE }, at, [odd, ...CHORE_ITEMS]);
+    $(card, '[data-view="todos"]')!.click();
+    await settle([card]);
+    $(card, `.todo-rail [data-at="list:${CHORES}"]`)!.click();
+    await settle([card]);
+    const fern = row(card, CHORES, 'o1');
+    expect(fern?.querySelector('.todo-faces img')).toBeNull();
+    expect(facesOf(fern)).toEqual(['?', '?']);
+    expect(fern?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
+      'Water the fern, assigned to Unknown and Unknown',
+    );
+  });
+});
+
 describe('a person’s list', () => {
   it('draws no faces under its own header, and her face where lists meet', async () => {
     const page = await onDestination(`list:${ERRANDS}`);
@@ -249,6 +270,22 @@ describe('the details', () => {
     expect(updates(at)).toEqual([
       { item: 'r1', description: 'CCP-META/1: assignee=person.ben,maya; priority=medium' },
     ]);
+  });
+
+  it('stop a save where the people picked were changed elsewhere meanwhile', async () => {
+    const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
+    [...root.querySelectorAll<HTMLButtonElement>('.todo-tile')]
+      .find((each) => text(each.querySelector('.todo-tile-name')) === 'Maya')!
+      .click();
+    await draw();
+    at.fake.push(CHORES, [
+      { ...RECYCLING, description: 'CCP-META/1: assignee=person.anna' },
+      ...CHORES_NOW.slice(1),
+    ]);
+    await draw();
+    await press('Save');
+    expect(updates(at)).toEqual([]);
+    expect(text(root.querySelector('.error'))).toBe(`Not saved: ${TODO_STRINGS.en.reasonChanged}`);
   });
 
   it('take everyone off with Nobody', async () => {
