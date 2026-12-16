@@ -35,7 +35,7 @@ todos: policy and lock: dom 1, activity 1
             <div class="toolbar-start">
               #comment "?lit$#$"
               #comment ""
-              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="My calendars" title="My calendars">
+              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="Calendar filter, 2 calendars" title="My calendars">
                 #text "\n      "
                 <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   #text "\n        "
@@ -1625,7 +1625,7 @@ todos: policy and lock: dom 1, activity 1
             <div class="toolbar-start">
               #comment "?lit$#$"
               #comment ""
-              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="My calendars" title="My calendars">
+              <button type="button" aria-haspopup="dialog" aria-expanded="false" class="toolbar-button legend-button" aria-label="Calendar filter, 2 calendars" title="My calendars">
                 #text "\n      "
                 <svg class="toolbar-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   #text "\n        "

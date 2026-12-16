@@ -134,9 +134,9 @@ export interface CalendarLegend {
   /** The strip's listeners, bound to the chips' box while they scroll (`chip-strip.ts`). */
   strip?: ChipStrip;
   /**
-   * The filter's button's name while the chips scroll, with every calendar and list it lists
-   * counted ("Calendar filter, 10 calendars"): a strip shows some of them, and its fade says
-   * nothing to a screen reader.
+   * The filter's button's name while the chips are folded into it or scroll beside it, with every
+   * calendar and list it lists counted ("Calendar filter, 10 calendars"): folded, it shows none of
+   * them, and a strip shows some, its fade saying nothing to a screen reader.
    */
   totalName?: string;
   /** True while the card is being edited: everything is drawn, and nothing toggles or opens. */
@@ -623,7 +623,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
       class=${className}
       aria-haspopup="dialog"
       aria-expanded="false"
-      aria-label=${(legend.scrolls && legend.totalName) || name}
+      aria-label=${legend.totalName ?? name}
       title=${legend.name ?? nothing}
       @pointerdown=${stopCardGesture}
       @click=${onClick}

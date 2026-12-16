@@ -5,8 +5,10 @@
  * card with no people draws none of it. Only Home Assistant is a fake.
  */
 
+import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -23,10 +25,13 @@ import {
   useMoveCard,
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
+import { identityStyles } from '../src/rendering/identity-styles';
+import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { limitedGate } from '../src/todos/assignees';
 import { parseNotes, priorityOf } from '../src/todos/notes-line';
 import { reasonText } from '../src/todos/popover';
 import { TODO_STRINGS } from '../src/todos/strings';
+import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -122,14 +127,15 @@ describe('a shared list’s page', () => {
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
 
-  it('draws no priority while `todos.priority` is off, and its marks once it is on', async () => {
-    const off = await onDestination(`list:${CHORES}`);
+  it('draws priority marks wherever it assigns, and none with `todos.priority: false`', async () => {
+    const off = await onDestination(`list:${CHORES}`, {
+      ...PEOPLE,
+      todos: { sidebar_min_rows: 2, priority: false },
+    });
     expect(row(off.card, CHORES, 'y1')?.querySelector('.todo-priority')).toBeNull();
     document.body.replaceChildren();
-    const { card } = await onDestination(`list:${CHORES}`, {
-      ...PEOPLE,
-      todos: { sidebar_min_rows: 2, priority: true },
-    });
+    // Unset, priority follows assigning, which this card does.
+    const { card } = await onDestination(`list:${CHORES}`);
     const batteries = row(card, CHORES, 'y1');
     expect(text(batteries?.querySelector('.todo-title .todo-priority'))).toBe('!!!');
     expect(batteries?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
@@ -139,23 +145,88 @@ describe('a shared list’s page', () => {
 });
 
 describe('someone the notes name whom the card does not know', () => {
-  it('is drawn as “?”, named Unknown, and never fetched as an address', async () => {
-    const odd = pushed('o1', 'Water the fern', {
-      due: '2026-11-20',
-      description: 'CCP-META/1: assignee=https://example.com/t.gif,zoe',
-    });
+  const ODD = pushed('o1', 'Water the fern', {
+    due: '2026-11-20',
+    description: 'CCP-META/1: assignee=https://example.com/t.gif,zoe',
+  });
+
+  it('is left off its rows, which draw as nobody’s, and never fetched as an address', async () => {
     const at = homeWithPeople();
-    const card = await mount({ ...LIST_CARD, ...PEOPLE }, at, [odd, ...CHORE_ITEMS]);
+    const card = await mount({ ...LIST_CARD, ...PEOPLE }, at, [ODD, ...CHORE_ITEMS]);
     $(card, '[data-view="todos"]')!.click();
     await settle([card]);
     $(card, `.todo-rail [data-at="list:${CHORES}"]`)!.click();
     await settle([card]);
     const fern = row(card, CHORES, 'o1');
-    expect(fern?.querySelector('.todo-faces img')).toBeNull();
-    expect(facesOf(fern)).toEqual(['?', '?']);
+    expect(fern?.querySelector('.todo-faces')).toBeNull();
+    expect(card.shadowRoot!.querySelector('img[src^="https://example.com"]')).toBeNull();
     expect(fern?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
-      'Water the fern, assigned to Unknown and Unknown',
+      'Water the fern',
     );
+    document.body.replaceChildren();
+    // On a calendar day too, where the list's own mark stays.
+    const day = await mount({ ...LIST_CARD, ...PEOPLE, view: 'list' }, homeWithPeople(), [
+      ODD,
+      ...CHORE_ITEMS,
+    ]);
+    const cell = $(day, `.todo-cell[data-key="${CSS.escape(key(CHORES, 'o1'))}"]`);
+    expect(cell?.querySelector('.todo-faces')).toBeNull();
+  });
+
+  it('is still listed in the details, as “?” and Unknown, so they can be taken off', async () => {
+    const { root } = await details('o1', { config: PEOPLE, chores: [ODD, ...CHORE_ITEMS] });
+    const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
+    expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
+      'Nobody',
+      'Anna',
+      'Ben',
+      'Maya',
+      'Unknown',
+      'Unknown',
+    ]);
+    expect(tiles.slice(4).map((tile) => text(tile.querySelector('.todo-face')))).toEqual([
+      '?',
+      '?',
+    ]);
+    expect(root.querySelector('img[src^="https://example.com"]')).toBeNull();
+  });
+});
+
+describe('a person assigned by her identity’s id', () => {
+  // Maya, given her Home Assistant person after a to-do was assigned to her by her id.
+  const LINKED = {
+    ...PEOPLE,
+    identities: PEOPLE.identities.map((identity) =>
+      identity.id === 'maya' ? { ...identity, person: 'person.maya' } : identity,
+    ),
+  };
+  const BY_ID = pushed('m1', 'Mop the floor', {
+    due: '2026-11-20',
+    description: 'CCP-META/1: assignee=maya',
+  });
+
+  it('is drawn as herself, not as someone the card does not know', async () => {
+    const card = await mount({ ...LIST_CARD, ...LINKED, view: 'list' }, homeWithPeople(), [
+      BY_ID,
+      ...CHORE_ITEMS,
+    ]);
+    const cell = $(card, `.todo-cell[data-key="${CSS.escape(key(CHORES, 'm1'))}"]`);
+    expect(facesOf(cell?.querySelector('.todo-faces-mark'))).toEqual(['M']);
+    expect(cell?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
+      'Mop the floor, assigned to Maya',
+    );
+  });
+
+  it('is her own tile in the details, pressed, and not a second one', async () => {
+    const { root } = await details('m1', { config: LINKED, chores: [BY_ID, ...CHORE_ITEMS] });
+    const tiles = [...root.querySelectorAll('.todo-pick:not(.todo-priority-pick) .todo-tile')];
+    expect(tiles.map((tile) => text(tile.querySelector('.todo-tile-name')))).toEqual([
+      'Nobody',
+      'Anna',
+      'Ben',
+      'Maya',
+    ]);
+    expect(tiles[3].getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -239,6 +310,22 @@ describe('a card without people', () => {
     });
     expect(card.shadowRoot!.querySelector('.todo-faces')).toBeNull();
     expect(card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
+  });
+
+  it('takes no priority unless it sets one, since it assigns nothing', async () => {
+    const unset = await onDestination(`list:${CHORES}`, { todos: { sidebar_min_rows: 2 } });
+    expect(unset.card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
+    // Its notes line is notes like any other.
+    expect(text(row(unset.card, CHORES, 'y1')?.querySelector('.todo-notes'))).toContain(
+      'CCP-META/1',
+    );
+    document.body.replaceChildren();
+    const set = await onDestination(`list:${CHORES}`, {
+      todos: { sidebar_min_rows: 2, priority: true },
+    });
+    expect(text(row(set.card, CHORES, 'y1')?.querySelector('.todo-title .todo-priority'))).toBe(
+      '!!!',
+    );
   });
 });
 
@@ -349,5 +436,87 @@ describe('a priority this card does not know', () => {
     const parsed = parseNotes('Milk\nCCP-META/1: assignee=person.ben; priority=urgent');
     expect(parsed.body).toBe('Milk');
     expect(priorityOf(parsed.line)).toBeUndefined();
+  });
+});
+
+describe('the To-dos view’s rail beside the details’ picker', () => {
+  it('keeps its tiles’ own look: a filled grid, its names wrapping', async () => {
+    const { card } = await onDestination('today');
+    const tile = $(card, '.todo-rail .todo-tile[data-at="scheduled"]')!;
+    const style = getComputedStyle(tile);
+    expect(style.display).toBe('grid');
+    expect(style.backgroundColor === '' || style.backgroundColor === 'transparent').toBe(false);
+    expect(style.borderRadius).toBe('10px');
+    expect(getComputedStyle(tile.querySelector('.todo-tile-name')!).whiteSpace).not.toBe('nowrap');
+  });
+});
+
+/**
+ * What a stylesheet's rules outside any at-rule set for a selector, the later winning, read as text.
+ *
+ * @param sheet - The stylesheet's text
+ * @param selector - One selector, as written
+ * @returns Each property's value
+ */
+function ruleOf(sheet: string, selector: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const each of declarations(sheet)) {
+    if (each.at.length === 0 && each.selectors.includes(selector)) out[each.property] = each.value;
+  }
+  return out;
+}
+
+describe('a face in a mark’s place', () => {
+  const sheet = todoStyles(css).cssText;
+
+  it('is its ring’s size in every layout, so it is never the larger of the two', () => {
+    const ring = (selector: string) => ruleOf(sheet, selector)['--todo-ring-size'];
+    const face = (selector: string) => ruleOf(sheet, selector)['--todo-face'];
+    // A List or Columns day's row, a wide month's line and a Grid pill, each in its own font.
+    expect(face('.todo-faces-mark')).toBe(ring('.column-events > .todo-cell .todo-check'));
+    expect(face('.todo-faces-month')).toBe(ring('.todo-line > .todo-line-ring'));
+    expect(face('.todo-grid-label > .todo-faces-mark')).toBe(ring('.todo-line-ring'));
+  });
+
+  it('draws its outline inside its box, where a clipping label cannot cut it off', () => {
+    for (const selector of ['.todo-faces-mark > .todo-face', '.todo-faces-month > .todo-face']) {
+      const rule = ruleOf(sheet, selector);
+      expect(rule.border, selector).toMatch(/solid/);
+      expect(rule['box-shadow'], selector).toBe('none');
+    }
+    expect(ruleOf(sheet, '.todo-face')['box-sizing']).toBe('border-box');
+  });
+});
+
+describe('a faced chip with lists', () => {
+  const px = (value: string | undefined) => Number.parseFloat(value ?? 'NaN');
+
+  it('carries its lists’ ring on the face’s rim, not over its initial or icon', () => {
+    const seams = todoSeamStyles.cssText;
+    const faces = identityStyles.cssText;
+    const ring = ruleOf(seams, '.legend-chip.person::after');
+    for (const large of [false, true]) {
+      const at = large ? '.large-controls ' : '';
+      const face = {
+        ...ruleOf(faces, '.legend-chip-face'),
+        ...ruleOf(faces, `${at}.legend-chip-face`),
+      };
+      const chip = {
+        ...ruleOf(faces, '.legend-chip.faced.person'),
+        ...ruleOf(faces, `${at}.legend-chip.faced.person`),
+      };
+      const badge = {
+        ...ring,
+        ...ruleOf(faces, '.legend-chip.faced.person::after'),
+        ...ruleOf(faces, `${at}.legend-chip.faced.person::after`),
+      };
+      const radius = px(face['inline-size']) / 2;
+      const faceX = px(chip['padding-inline-start']) + radius;
+      // The ring stands from 50% of the chip's height, as the face is centered on it.
+      const ringX = px(badge['inset-inline-start']) + px(badge.width) / 2;
+      const ringY = px(badge['margin-top']) + px(badge.height) / 2;
+      const off = Math.hypot(ringX - faceX, ringY);
+      expect(Math.abs(off - radius), large ? 'large' : 'default').toBeLessThanOrEqual(1.5);
+    }
   });
 });

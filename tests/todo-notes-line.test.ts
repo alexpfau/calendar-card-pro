@@ -353,9 +353,13 @@ describe('a card reading the line', () => {
   it('assigns on its own once it has a person and a shared list that keeps notes', async () => {
     const at = await setup(items);
     const model = modelOf(at, {}, ROSTER);
-    expect(model.notesLine).toEqual({ assigning: true, priority: false, roster: ROSTER });
+    // Priority, unset, comes on with assigning; `false` keeps it off.
+    expect(model.notesLine).toEqual({ assigning: true, priority: true, roster: ROSTER });
     const [household, annas] = model.lists;
-    expect([household.assigns, household.prioritizes]).toEqual([true, false]);
+    expect([household.assigns, household.prioritizes]).toEqual([true, true]);
+    const off = modelOf(at, { priority: false }, ROSTER);
+    expect(off.notesLine).toEqual({ assigning: true, priority: false, roster: ROSTER });
+    expect(off.lists[0].prioritizes).toBe(false);
     // Anna's list is hers alone: its to-dos take no assignees, and the line is still kept hidden.
     expect(annas.assigns).toBe(false);
     expect(notesOf(annas.rows[0])).toBe('Batteries');

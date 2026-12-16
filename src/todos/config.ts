@@ -49,7 +49,7 @@ export const TODO_DEFAULTS = {
     allow_delete: true,
     view_in: 'card',
     assignees: true,
-    priority: false,
+    priority: undefined,
   },
   toolbar: {
     todos: true,

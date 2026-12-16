@@ -72,13 +72,16 @@ export interface ListModel {
    * notes (backlog item 817). Absent on a card that reads no notes line.
    */
   readonly assigns?: boolean;
-  /** Whether its to-dos take a priority here: `todos.priority`, on a list that keeps notes. */
+  /**
+   * Whether its to-dos take a priority here: `todos.priority`, else on wherever the card assigns,
+   * on a list that keeps notes.
+   */
   readonly prioritizes?: boolean;
 }
 
 /**
  * What a card reads off a to-do's notes line (`notes-line.ts`, backlog item 817), on a card that
- * reads it: one that assigns, or has `todos.priority` on.
+ * reads it: one that assigns, or takes a priority.
  */
 export interface RowMeta {
   /** The notes without the line, as the card shows them; null where nothing is left. */
@@ -204,8 +207,10 @@ export function buildModel(input: ModelInput): Model {
     roster,
     input.lists.map((list) => ({ id: list.entity, notes: keepsNotes(list.entity) })),
   );
+  // Priority follows assigning unless the card sets it.
+  const prioritizing = todos.priority ?? assigning;
   // Off, the card neither reads nor hides the line: it is notes like any other (backlog item 817).
-  const reads = assigning || todos.priority === true;
+  const reads = assigning || prioritizing;
   const lists = input.lists.map((config, order): ListModel => {
     const id = config.entity;
     const state = hass?.states?.[id];
@@ -273,14 +278,14 @@ export function buildModel(input: ModelInput): Model {
       fresh: list?.fresh ?? false,
       ...(reads && {
         assigns: assigning && has(FEATURE.notes) && roster.takesAssignees(id),
-        prioritizes: todos.priority === true && has(FEATURE.notes),
+        prioritizes: prioritizing && has(FEATURE.notes),
       }),
     };
   });
   return {
     lists,
     now,
-    ...(reads && { notesLine: { assigning, priority: todos.priority === true, roster } }),
+    ...(reads && { notesLine: { assigning, priority: prioritizing, roster } }),
   };
 }
 

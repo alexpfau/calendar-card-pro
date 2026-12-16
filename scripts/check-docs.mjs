@@ -298,6 +298,8 @@ const TODO_RUNTIME_FALLBACKS = new Map([
   ['sidebar_secondary_font_size', 'from `sidebar_density`'],
   ['sidebar_secondary_color', '`var(--secondary-text-color)`'],
   ['sidebar_row_height', 'from `sidebar_density`'],
+  // todos/model.ts `buildModel` — unset, priority follows whether the card assigns to-dos.
+  ['priority', 'from `assignees`'],
 ]);
 
 /**
