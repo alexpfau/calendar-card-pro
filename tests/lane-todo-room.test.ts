@@ -205,7 +205,7 @@ describe('a laned List on a card whose lists put to-dos on its days', () => {
     const plain = await mount({});
     expect(
       plain.shadowRoot!.querySelector<HTMLElement>('.lane-matrix')!.style.gridTemplateColumns,
-    ).toBe('max-content repeat(2, minmax(116px, 1fr))');
+    ).toBe('max-content repeat(2, minmax(112px, 1fr))');
   });
 });
 

@@ -3674,9 +3674,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       isolation: isolate;
     }
 
-    /* Wash up to 8px before the event edge to cover the ring. Lane cells keep an extra leading
-       gutter for the wash; elsewhere the ring stays on the day line. The isolated layer keeps
-       the ink under the text. Where :has() is unknown the details button washes alone. */
+    /* Outside lanes the wash starts at the event edge, where the row's overhang ends. The
+       isolated layer keeps the ink under the text. Where :has() is unknown the details button
+       washes alone. */
     .day-table td.todo-cell > .todo-row::before,
     .month-day-table td.todo-cell > .todo-row::before,
     .column-events > .todo-cell > .todo-row::before {
@@ -3684,9 +3684,14 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       position: absolute;
       z-index: -1;
       inset-block: 0;
-      inset-inline: max(0px, calc(var(--todo-row-overhang) - 8px)) 0;
+      inset-inline: max(0px, var(--todo-row-overhang)) 0;
       border-radius: inherit;
       pointer-events: none;
+    }
+
+    .lane-matrix .lane-cell td.todo-cell > .todo-row::before,
+    .column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before {
+      inset-inline-start: max(0px, calc(var(--todo-row-overhang) - 8px));
     }
 
     /* A read-only row is one button the width of the row, so where :has() is unknown its own wash
@@ -4614,8 +4619,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        of its rules (--todo-day-rule-width). The ring and its title stand left of the events' box,
        as far as the box's gap leaves them, and a title still starts where an event's does, since
        both are placed from the box. Every lane alike, whether it holds a to-do or not, so the
-       lanes and the titles in them line up (backlog items 619 and 699). The card reads this
-       room in addition to the leading gutter every lane keeps, and the fits count both. */
+       lanes and the titles in them line up (backlog items 619 and 699). Add 4px for the wash
+       only when the card puts to-dos on its days. The fit counts both (ViewConfig.laneStartRoomPx). */
+    .todo-days .lane-matrix,
+    .todo-days .column-grid.with-lanes {
+      --calendar-card-lane-start-room: calc(4px + var(--calendar-card-todo-lane-start-room));
+    }
+
     .todo-days .lane-matrix {
       --calendar-card-todo-lane-start-room: max(
         0px,

@@ -392,10 +392,10 @@ describe('fitting a grid that draws lanes', () => {
   it('keeps Grid’s own 40px whatever the card says, which sizes List’s lanes', () => {
     const card = buildConfig({ view: 'grid', entities: people, lanes: true, min_lane_width: 60 });
     expect(ViewConfig.laneFit(card, 'grid')).toEqual({ count: 4, width: 40 });
-    expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 64 });
+    expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 60 });
     expect(ViewConfig.laneFit(buildConfig({ entities: people, lanes: true }), 'list')).toEqual({
       count: 4,
-      width: 116,
+      width: 112,
     });
   });
 
@@ -412,7 +412,7 @@ describe('fitting a grid that draws lanes', () => {
       } as unknown as Partial<Types.Config>);
       expect(ViewConfig.laneFit(card, 'grid')).toEqual({ count: 4, width: 40 });
       expect(ViewConfig.resolveEffectiveConfig(card, 'grid').min_lane_width).toBe(40);
-      expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 124 });
+      expect(ViewConfig.laneFit(card, 'list')).toEqual({ count: 4, width: 120 });
     }
   });
 });
@@ -432,14 +432,14 @@ describe('fitting a list that draws lanes', () => {
 
   it('draws them side by side, else scrolling, with the hysteresis every fit has', () => {
     // A fresh card pays half the band to enter.
-    expect(ViewConfig.resolveListLaneMode(lanes, 616, null)).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 615, null)).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, null)).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, null)).toBe('scroll');
     // One drawing them side by side keeps them down to half the band below.
-    expect(ViewConfig.resolveListLaneMode(lanes, 584, 'matrix')).toBe('matrix');
-    expect(ViewConfig.resolveListLaneMode(lanes, 583, 'matrix')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 568, 'matrix')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 567, 'matrix')).toBe('scroll');
     // One scrolling regains them only at the entering width.
-    expect(ViewConfig.resolveListLaneMode(lanes, 615, 'scroll')).toBe('scroll');
-    expect(ViewConfig.resolveListLaneMode(lanes, 616, 'scroll')).toBe('matrix');
+    expect(ViewConfig.resolveListLaneMode(lanes, 599, 'scroll')).toBe('scroll');
+    expect(ViewConfig.resolveListLaneMode(lanes, 600, 'scroll')).toBe('matrix');
     // Before the first measurement, side by side, as a day-column view draws every day.
     expect(ViewConfig.resolveListLaneMode(lanes, null, null)).toBe('matrix');
   });
@@ -502,7 +502,7 @@ describe('fitting a list that draws lanes', () => {
 describe('fitting columns that draw lanes', () => {
   const people = [ANNA, BEN, 'calendar.clara'];
 
-  it('reserves the name track and its gutter, plus 4px per day rather than per lane', () => {
+  it('reserves the track naming the lanes and its gutter, and nothing per lane', () => {
     const plain = buildConfig({ view: 'column', days_to_show: 7, entities: people });
     const lanes = buildConfig({ view: 'column', days_to_show: 7, entities: people, lanes: true });
     expect(ViewConfig.laneFit(lanes, 'column')).toEqual({ count: 3, width: 112 });
@@ -510,11 +510,11 @@ describe('fitting columns that draw lanes', () => {
       expect(
         ViewConfig.computeColumnThresholdPxFor(lanes, days, 'column') -
           ViewConfig.computeColumnThresholdPxFor(plain, days, 'column'),
-      ).toBe(72 + 10 + 4 * days);
+      ).toBe(72 + 10);
     }
-    // Three columns at the default 140px: 566px with the track and gutters, 472px without.
+    // Three columns at the default 140px: 554px with the track, 472px without.
     expect(ViewConfig.computeColumnThresholdPxFor(plain, 3, 'column')).toBe(472);
-    expect(ViewConfig.computeColumnThresholdPxFor(lanes, 3, 'column')).toBe(566);
+    expect(ViewConfig.computeColumnThresholdPxFor(lanes, 3, 'column')).toBe(554);
   });
 });
 
@@ -649,52 +649,52 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
       view,
     );
 
-  it('is what a ring needs beyond the events’ 8px to keep 1.5px from the line (backlog item 699)', () => {
+  it('adds 4px for the wash after accounting for the ring’s clearance', () => {
     // A ring is 1.15em of the event font, 16.1px at the default 14px, centered on the bar's axis,
     // so it reaches 7.05px past an untinted bar's edge on the day line: 8 - 7.05 = 0.95px short of
     // the line, 0.55px short of the 1.5px it keeps.
-    expect(room({ _todoDays: todoDays })).toBeCloseTo(0.55, 10);
-    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBe(0);
-    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(4, 10);
-    // A tinted event holds its bar 4px in, which is room enough.
-    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBe(0);
+    expect(room({ _todoDays: todoDays })).toBeCloseTo(4.55, 10);
+    expect(room({ _todoDays: todoDays, vertical_line_width: '4px' })).toBe(4);
+    expect(room({ _todoDays: todoDays, event_font_size: '20px' })).toBeCloseTo(8, 10);
+    // A tinted event holds its bar 4px in, so only the wash needs more room.
+    expect(room({ _todoDays: todoDays, event_background_opacity: 15 })).toBe(4);
     // Without the line, the ring stands in the middle of a 26px check cell that starts 8px early.
     const noLine = { dayLine: { list: false, column: false }, scale: 1 };
-    expect(room({ _todoDays: noLine })).toBe(0);
-    expect(room({ _todoDays: noLine, event_font_size: '40px' }, 'column')).toBeCloseTo(11.5, 10);
+    expect(room({ _todoDays: noLine })).toBe(4);
+    expect(room({ _todoDays: noLine, event_font_size: '40px' }, 'column')).toBeCloseTo(15.5, 10);
     // A size the fits cannot read as pixels is read at the shipped one, as every fit does.
-    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(0.55, 10);
+    expect(room({ _todoDays: todoDays, event_font_size: '1.1em' })).toBeCloseTo(4.55, 10);
   });
 
   it('grows with a wider line, a larger linked text_scale and a narrower gap, and shrinks with a wider one', () => {
     // A line wider than 1px takes half its excess from the ring's clearance.
-    expect(room({ _todoDays: todoDays, lane_separator_width: '5px' })).toBeCloseTo(2.55, 10);
+    expect(room({ _todoDays: todoDays, lane_separator_width: '5px' })).toBeCloseTo(6.55, 10);
     // `calc()` of a pixel length reads as that length; another unit as the shipped 1px.
-    expect(room({ _todoDays: todoDays, lane_separator_width: 'calc(9px)' })).toBeCloseTo(4.55, 10);
-    expect(room({ _todoDays: todoDays, lane_separator_width: '0.5em' })).toBeCloseTo(0.55, 10);
+    expect(room({ _todoDays: todoDays, lane_separator_width: 'calc(9px)' })).toBeCloseTo(8.55, 10);
+    expect(room({ _todoDays: todoDays, lane_separator_width: '0.5em' })).toBeCloseTo(4.55, 10);
     // The rail before the first lane stays 1px where the rule between lanes is none.
-    expect(room({ _todoDays: todoDays, lane_separator_width: '0px' })).toBeCloseTo(0.55, 10);
+    expect(room({ _todoDays: todoDays, lane_separator_width: '0px' })).toBeCloseTo(4.55, 10);
     // Columns' widest rule: a day's, a week's or a month's.
     expect(room({ _todoDays: todoDays, day_separator_width: '5px' }, 'column')).toBeCloseTo(
-      2.55,
+      6.55,
       10,
     );
     expect(room({ _todoDays: todoDays, week_separator_width: '5px' }, 'column')).toBeCloseTo(
-      2.55,
+      6.55,
       10,
     );
     expect(room({ _todoDays: todoDays, month_separator_width: '5px' }, 'column')).toBeCloseTo(
-      2.55,
+      6.55,
       10,
     );
     // A ring drawn at 1.25 the size reaches 2.0125px further.
-    expect(room({ _todoDays: { ...todoDays, scale: 1.25 } })).toBeCloseTo(0.55 + 2.0125, 10);
-    expect(room({ _todoDays: { ...todoDays, scale: 1.25 } }, 'column')).toBeCloseTo(2.5625, 10);
+    expect(room({ _todoDays: { ...todoDays, scale: 1.25 } })).toBeCloseTo(4.55 + 2.0125, 10);
+    expect(room({ _todoDays: { ...todoDays, scale: 1.25 } }, 'column')).toBeCloseTo(6.5625, 10);
     // Columns' gap is day_spacing: past 17px the events already stand further than the ring needs.
-    expect(room({ _todoDays: todoDays, day_spacing: '24px' }, 'column')).toBe(0);
+    expect(room({ _todoDays: todoDays, day_spacing: '24px' }, 'column')).toBe(4);
     expect(
       room({ _todoDays: todoDays, day_spacing: '24px', event_font_size: '40px' }, 'column'),
-    ).toBeCloseTo(0.575 * 40 - 1 + 1.5 - 11.5, 10);
+    ).toBeCloseTo(4 + 0.575 * 40 - 1 + 1.5 - 11.5, 10);
   });
 
   /** A length in the stylesheet's own arithmetic, with the given custom properties substituted. */
@@ -721,29 +721,38 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
   it('widens a list’s narrowest lane by it, and a Columns day only where Columns draws lanes', () => {
     const lanes = buildConfig({ lanes: true, entities: [ANNA, BEN] });
     const stamped = { ...lanes, _todoDays: todoDays } as Types.Config;
-    expect(ViewConfig.laneFit(lanes, 'list')).toEqual({ count: 2, width: 116 });
+    expect(ViewConfig.laneFit(lanes, 'list')).toEqual({ count: 2, width: 112 });
     expect(ViewConfig.laneFit(stamped, 'list')!.width).toBeCloseTo(116.55, 10);
     expect(
       ViewConfig.listLaneThresholdPx(stamped, ViewConfig.laneFit(stamped, 'list')!, 40) -
         ViewConfig.listLaneThresholdPx(lanes, ViewConfig.laneFit(lanes, 'list')!, 40),
-    ).toBeCloseTo(2 * 0.55, 10);
+    ).toBeCloseTo(2 * 4.55, 10);
     // Grid's slices take no room: its lanes are labeled blocks, with no line or ring beside them.
     expect(ViewConfig.laneFit(stamped, 'grid')).toEqual(ViewConfig.laneFit(lanes, 'grid'));
     const columns = (config: Types.Config) =>
       ViewConfig.computeColumnThresholdPxFor(config, 3, 'column');
-    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 0.55, 10);
+    expect(columns(stamped) - columns(lanes)).toBeCloseTo(3 * 4.55, 10);
     const plain = buildConfig({ entities: [ANNA, BEN] });
     expect(columns({ ...plain, _todoDays: todoDays } as Types.Config)).toBe(columns(plain));
   });
 
   /** The room's declaration for a layout, with and without the day line. */
   const sheetRoom = (list: boolean, dayLine: boolean) => {
-    const selector = `.todo-days${dayLine ? '.day-line' : ''} ${list ? '.lane-matrix' : '.column-grid.with-lanes'}`;
-    return declarations(todoStyles(css).cssText).find(
+    const layout = list ? '.lane-matrix' : '.column-grid.with-lanes';
+    const selector = `.todo-days${dayLine ? '.day-line' : ''} ${layout}`;
+    const sheet = declarations(todoStyles(css).cssText);
+    const ring = sheet.find(
       (decl) =>
         decl.property === '--calendar-card-todo-lane-start-room' &&
         decl.selectors.includes(selector),
     )!.value;
+    return sheet
+      .find(
+        (decl) =>
+          decl.property === '--calendar-card-lane-start-room' &&
+          decl.selectors.includes(`.todo-days ${layout}`),
+      )!
+      .value.replace('var(--calendar-card-todo-lane-start-room)', ring);
   };
 
   /** Every custom property the room's declaration reads, for one combination of settings. */
@@ -851,7 +860,7 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
           const room = evaluate(sheetRoom(list, dayLine), sizes);
           const vars = {
             ...sizes,
-            '--calendar-card-lane-start-room': `${room + 4}px`,
+            '--calendar-card-lane-start-room': `${room}px`,
             '--calendar-card-column-gap': gap,
           };
           // The rail before the first lane is 1px wide where the rule between lanes is none.
@@ -867,8 +876,8 @@ describe('the room a lane keeps for a to-do’s ring (backlog items 619 and 699)
             : ring - 5;
           const clearance = before - Math.max(0, reach);
           expect(clearance, label).toBeGreaterThanOrEqual(5.5 - 1e-9);
-          expect(before - after, label).toBeCloseTo(room + 4, 10);
-          if (room > 0) expect(clearance, label).toBeCloseTo(5.5, 10);
+          expect(before - after, label).toBeCloseTo(room, 10);
+          if (room > 4) expect(clearance, label).toBeCloseTo(5.5, 10);
           // Where the default ring needs no more than a pixel, that is all it adds to the gutter.
           if (setting.rule === '1px' && setting.scale === 1 && reach <= 8.5)
             expect(before - after, label).toBeLessThanOrEqual(5);

@@ -1503,14 +1503,13 @@ function renderLaneMatrix(
   // whatever length the lane rule is written in. A size or a width that is blank or reads a custom
   // property has no length the room's arithmetic can rely on, and would drop the tracks with it, so
   // the fit's pixels stand there.
-  const laneWidth = config.min_lane_width + ViewConfig.LANE_LEADING_GAP_PX;
   const narrowest = !lanes.scrolls
     ? '0'
     : config._todoDays &&
         safeLength(config.event_font_size) &&
         safeLength(config.lane_separator_width)
       ? `calc(${config.min_lane_width}px + var(--calendar-card-lane-start-room, 0px))`
-      : `${laneWidth + ViewConfig.laneStartRoomPx(config, 'list')}px`;
+      : `${config.min_lane_width + ViewConfig.laneStartRoomPx(config, 'list')}px`;
 
   return html`<div
     class=${lanes.scrolls ? 'lane-matrix lane-matrix-scrolls' : 'lane-matrix'}

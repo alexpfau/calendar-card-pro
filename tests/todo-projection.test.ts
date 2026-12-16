@@ -1973,7 +1973,7 @@ describe('a wide month', () => {
     ]);
   });
 
-  it.each(['2026-06-18T09:00:00Z', '2026-06-18T09:00:20Z', '2026-06-18T10:00:00Z', '2026-06-18'])(
+  it.each(['2026-06-18T09:00:00Z', '2026-06-18T10:00:00Z', '2026-06-18'])(
     'keeps the first timed event ahead of a to-do due %s',
     async (due) => {
       const card = await month(3, [pushed('not-before', 'Water basil', { due })]);
@@ -1981,6 +1981,36 @@ describe('a wide month', () => {
       expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
     },
   );
+
+  it('keeps the event first when the to-do is earlier by seconds in the same minute', async () => {
+    calendarEvents = EVENTS.map((event) =>
+      event.summary === 'Review'
+        ? {
+            ...timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00'),
+            start: { dateTime: '2026-06-18T09:00:40Z' },
+          }
+        : event,
+    );
+    const card = await month(3, [
+      pushed('same-minute', 'Water basil', { due: '2026-06-18T09:00:20Z' }),
+    ]);
+    expect(text($(card, '#month-item-2026-06-18-0 .month-line-title'))).toBe('Review');
+    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+  });
+
+  it.each([
+    pushed('date-only', 'Buy seeds', { due: '2026-06-18' }),
+    pushed('completed', 'Buy seeds', { due: '2026-06-18T06:00:00Z', status: 'completed' }),
+  ])('does not skip the first to-do to promote a later open timed one ($uid)', async (first) => {
+    const card = await month(3, [
+      first,
+      pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' }),
+    ]);
+    const title = '#month-item-2026-06-18';
+    expect(text($(card, `${title}-0 .month-line-title`))).toBe('Review');
+    expect($(card, `${title}-more`)?.getAttribute('aria-label')).toContain('2 to-dos');
+    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+  });
 
   it('uses the first timed track without displacing a bar or changing its other day', async () => {
     calendarEvents = [

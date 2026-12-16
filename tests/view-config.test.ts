@@ -1724,8 +1724,9 @@ describe('resolveColumnFit — reduction', () => {
   });
 
   it('keeps Columns with lanes on a phone, one day with a row per calendar', () => {
-    // The lane name track and the 4px inset per day make two days need 412px, entered at 428.
-    // One day needs 258px, entered at 274, so a phone still draws Columns (backlog item 663).
+    // Backlog item 663: a lane track of 72px and its gap make two days need 404px, entered at
+    // 420, wider than a phone; the card used to draw the list there while its switcher said
+    // Columns. One day needs 254px, entered at 270.
     const config = buildConfig({
       ...PAGING,
       days_to_show: 7,
@@ -1734,12 +1735,12 @@ describe('resolveColumnFit — reduction', () => {
     });
 
     for (const [width, fit] of [
-      [428, { view: 'column', columns: 2 }],
-      [427, { view: 'column', columns: 1 }],
+      [420, { view: 'column', columns: 2 }],
+      [419, { view: 'column', columns: 1 }],
       [390, { view: 'column', columns: 1 }],
       [360, { view: 'column', columns: 1 }],
-      [274, { view: 'column', columns: 1 }],
-      [273, { view: 'list', columns: 0 }],
+      [270, { view: 'column', columns: 1 }],
+      [269, { view: 'list', columns: 0 }],
     ] as const) {
       expect(resolveColumnFit('column', config, width, null), `${width}px`).toEqual(fit);
     }

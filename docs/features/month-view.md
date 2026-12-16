@@ -149,6 +149,8 @@ across them, as Grid's all-day band draws it.
 - **[To-dos](/features/todos#on-calendar-days) take the lines a day's events leave free.** If the
   timed lines are full and the first to-do is due before the first timed event, it can take the
   first timed line. The last visible timed event joins the day's **+N more**, and the bars stay put.
+  If the first to-do has no due time, is completed, or needs more than one line, no to-do takes
+  an event's line.
 
 Bars are filled, as Grid's banners are, so they start from two values of their own:
 

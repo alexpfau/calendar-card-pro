@@ -125,7 +125,8 @@ export function laneHeads(
 }
 
 /**
- * The lane's rules and its leading gutter, including any extra room a to-do ring needs.
+ * The custom properties a layout drawing lanes paints its lines with: the line between two lanes
+ * (`lane_separator_*`), its color floored where `color-mix()` is unknown, as every rule's is.
  *
  * @param config - Configuration resolved for the layout
  * @returns The properties, for the element holding the lanes
@@ -134,13 +135,9 @@ export function laneRuleProperties(config: Types.Config): Record<string, string>
   // Where to-dos stand on the days, the lane's room does arithmetic with the width, which a blank
   // one would make invalid; it draws nothing, as `0px` does.
   const blank = config._todoDays !== undefined && config.lane_separator_width.trim() === '';
-  const gutter = `${ViewConfig.LANE_LEADING_GAP_PX}px`;
   return {
     '--calendar-card-lane-separator-width': blank ? '0px' : config.lane_separator_width,
     '--calendar-card-lane-separator-color': ColorMix.floorColor(config.lane_separator_color),
-    '--calendar-card-lane-start-room': config._todoDays
-      ? `calc(${gutter} + var(--calendar-card-todo-lane-start-room, 0px))`
-      : gutter,
   };
 }
 

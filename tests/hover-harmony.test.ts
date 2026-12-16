@@ -362,7 +362,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(mismatched).toEqual([]);
   });
 
-  it('extends the calendar to-do wash around the ring without moving its targets', () => {
+  it('extends the rounded to-do wash around the ring only in lanes', () => {
     const todos = declarations(todoStyles(css).cssText);
     const ROWS = [
       '.day-table td.todo-cell > .todo-row',
@@ -386,7 +386,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'position: absolute',
       'z-index: -1',
       'inset-block: 0',
-      'inset-inline: max(0px, calc(var(--todo-row-overhang) - 8px)) 0',
+      'inset-inline: max(0px, var(--todo-row-overhang)) 0',
       'border-radius: inherit',
       'pointer-events: none',
     ]);
@@ -397,6 +397,21 @@ describe('every hover and press, by family (backlog item 558)', () => {
     expect(
       todos.find((d) => d.property === 'border-radius' && d.selectors.includes(ROWS[0]))?.value,
     ).toBe('var(--calendar-card-event-border-radius, 5px)');
+    expect(
+      todos
+        .filter(
+          (d) => d.property === 'inset-inline-start' && d.value.includes('--todo-row-overhang'),
+        )
+        .map((d) => [d.selectors, d.value]),
+    ).toEqual([
+      [
+        [
+          '.lane-matrix .lane-cell td.todo-cell > .todo-row::before',
+          '.column-grid.with-lanes .lane-cell .column-events > .todo-cell > .todo-row::before',
+        ],
+        'max(0px, calc(var(--todo-row-overhang) - 8px))',
+      ],
+    ]);
   });
 
   it('gives every control that answers the pointer a press too', () => {

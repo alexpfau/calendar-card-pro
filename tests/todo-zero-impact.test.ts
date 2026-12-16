@@ -403,6 +403,8 @@ const CASES: ReadonlyArray<Case> = [
     width: 800,
   },
   { name: 'columns', config: { view: 'column', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
+  { name: 'list-lanes', config: { view: 'list', days_to_show: 3, lanes: true }, width: 800 },
+  { name: 'column-lanes', config: { view: 'column', days_to_show: 3, lanes: true }, width: 900 },
   { name: 'grid', config: { view: 'grid', days_to_show: 3, toolbar: TOOLBAR }, width: 900 },
   { name: 'month-wide', config: { view: 'month', toolbar: TOOLBAR }, width: 900 },
   { name: 'month-narrow-day-list', config: { view: 'month', toolbar: TOOLBAR }, width: 360 },
