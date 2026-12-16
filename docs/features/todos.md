@@ -1170,7 +1170,8 @@ the visual editor says so.
 A to-do on a shared list can be assigned to the card's
 [people](/features/people#assigning-to-dos), so a household or a small team sees who is doing
 what, and any to-do can take a priority. Assigning turns itself on once the card has a person and a
-shared list that keeps notes; priority is turned on with `priority`.
+shared list that keeps notes, and priority turns on with it; `priority` turns it on or off by
+itself.
 
 ```yaml
 todos:
@@ -1178,10 +1179,10 @@ todos:
   priority: true # low, medium or high on every list that keeps notes
 ```
 
-| Option              | Type    | Default | Description                                                                                      |
-| ------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------ |
-| `todos → assignees` | boolean | `true`  | Whether to-dos on shared lists can be assigned, once the card has a person; `false` turns it off |
-| `todos → priority`  | boolean | `false` | Whether to-dos take a priority, low, medium or high, on every list that keeps notes              |
+| Option              | Type    | Default          | Description                                                                                                              |
+| ------------------- | ------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `todos → assignees` | boolean | `true`           | Whether to-dos on shared lists can be assigned, once the card has a person; `false` turns it off                         |
+| `todos → priority`  | boolean | from `assignees` | Whether to-dos take a priority, low, medium or high, on every list that keeps notes; unset, on wherever the card assigns |
 
 - Only a shared list takes assignees. A person's own list is hers alone, so its to-dos are never
   assigned to someone else.
@@ -1193,6 +1194,9 @@ todos:
 - With both off, the card reads no such line: it shows as part of the notes, as in other apps.
 - Pick people and a priority in a to-do's details: **Assigned to** offers Nobody and each person,
   **Priority** None, Low, Medium and High. Save writes them with the rest of the details.
+- Someone the notes name whom the card can't name, neither one of its people nor a Home Assistant
+  person, gets no face: the to-do reads as nobody's, under Only's **Not assigned** too. The details
+  list them as Unknown, so they can be taken off.
 
 Where a to-do lives stays its list's to say; who does it is shown as round faces, a picture or an
 initial, up to three and then "+N":

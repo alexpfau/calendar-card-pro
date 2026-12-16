@@ -21,6 +21,7 @@
 
 import type { TemplateResult } from 'lit';
 
+import { canonicalToken } from './assignees';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import type { ListModel, Model, RowModel } from './model';
@@ -68,35 +69,68 @@ export const drawsPeople = (model: Model): boolean => !!model.notesLine?.assigni
 
 /**
  * The people a shared list's to-do is assigned to, as drawn: none on a list that takes no
- * assignees here, a person's list included, whatever its notes hold.
+ * assignees here, a person's list included, whatever its notes hold; each by the token the card
+ * knows them by, once; and only those the card can name. Someone it cannot is left off its rows,
+ * which then draw as they do while nobody is assigned; the details still list them, so they can
+ * be taken off.
  *
+ * @param session - The surface's session
  * @param list - Its list
  * @param row - The row
  * @returns Their tokens
  */
-export function assigneesShown(list: ListModel, row: RowModel): readonly string[] {
-  return list.assigns ? (row.meta?.assignees ?? []) : [];
+export function assigneesShown(
+  session: Session,
+  list: ListModel,
+  row: RowModel,
+): readonly string[] {
+  if (!list.assigns) return [];
+  const tokens = row.meta?.assignees ?? [];
+  if (!tokens.length) return tokens;
+  const roster = session.model().notesLine?.roster;
+  const known = (roster ? tokens.map((token) => canonicalToken(roster, token)) : tokens).filter(
+    (token) => canName(session, token),
+  );
+  return [...new Set(known)];
+}
+
+/**
+ * Whether the card can name someone a to-do's notes hold: one of its people, by their token or
+ * their identity's id, or a Home Assistant person.
+ *
+ * @param session - The surface's session
+ * @param token - Their token
+ * @returns Whether it can
+ */
+export function canName(session: Session, token: string): boolean {
+  return !faceOf(session, token).unknown;
 }
 
 /**
  * Whose a row is where rows of several lists meet: its list's person on her own list (model A),
  * else the people it is assigned to.
  *
+ * @param session - The surface's session
  * @param model - The model
  * @param list - Its list
  * @param row - The row
  * @returns Their tokens; none on a card that draws no people
  */
-export function whoseRow(model: Model, list: ListModel, row: RowModel): readonly string[] {
+export function whoseRow(
+  session: Session,
+  model: Model,
+  list: ListModel,
+  row: RowModel,
+): readonly string[] {
   if (!drawsPeople(model)) return [];
   const owner = model.notesLine!.roster.ownerOf?.(list.id);
   if (owner !== undefined) return [owner];
-  return assigneesShown(list, row);
+  return assigneesShown(session, list, row);
 }
 
 /**
- * A person as the card knows them: the roster's, else a Home Assistant person the notes name
- * though the card does not, else "Unknown".
+ * A person as the card knows them: the roster's, by their token or their identity's id, else a
+ * Home Assistant person the notes name though the card does not, else "Unknown".
  *
  * @param session - The surface's session
  * @param token - Their token
@@ -104,19 +138,19 @@ export function whoseRow(model: Model, list: ListModel, row: RowModel): readonly
  */
 function faceOf(session: Session, token: string): Face {
   const hass = session.host.hass();
-  const person: RosterPerson | undefined = session
-    .model()
-    .notesLine?.roster.people.find((each) => each.token === token);
+  const roster = session.model().notesLine?.roster;
+  const canonical = roster ? canonicalToken(roster, token) : token;
+  const person: RosterPerson | undefined = roster?.people.find((each) => each.token === canonical);
   const attributes = (id: string | undefined) =>
     id && PERSON_ID.test(id) ? hass?.states?.[id]?.attributes : undefined;
-  const own = attributes(token);
+  const own = attributes(canonical);
   const friendly = typeof own?.friendly_name === 'string' ? own.friendly_name.trim() : '';
   const known = person?.name ?? (friendly || person?.identity);
   const name = known ?? session.strings().unknownPerson;
   // Only the card's own people can name a picture's address; a token the notes hold beyond them
   // shows a picture only as a Home Assistant person's, never as an address of its own, which
   // anyone who edits the list could otherwise make every viewer fetch.
-  const source = person ? person.picture : PERSON_ID.test(token) ? token : undefined;
+  const source = person ? person.picture : PERSON_ID.test(canonical) ? canonical : undefined;
   const shown = attributes(source);
   const picture =
     source && PERSON_ID.test(source)

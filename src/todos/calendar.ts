@@ -772,7 +772,7 @@ export function createCalendar(
    */
   const dayPeople = (session: Session, todo: DayTodo, laned: boolean): RowPeople | undefined => {
     if (!drawsPeople(session.model())) return undefined;
-    const tokens = assigneesShown(todo.list, todo.row);
+    const tokens = assigneesShown(session, todo.list, todo.row);
     return tokens.length ? { tokens, at: laned ? 'after' : 'mark' } : undefined;
   };
 

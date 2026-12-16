@@ -1115,7 +1115,8 @@ describe('chips too wide for the heading row', () => {
     const button = legendButton(card)!;
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.getAttribute('aria-label')).toBe('My calendars');
+    // Folded, it shows none of them, so its name counts every calendar it lists.
+    expect(button.getAttribute('aria-label')).toBe('Calendar filter, 3 calendars');
     expect(button.getAttribute('title')).toBe('My calendars');
     // A calendar with a funnel: it says what it filters, where a bare funnel did not.
     expect(button.querySelector('path')!.getAttribute('d')).toBe(mdiCalendarFilter);
@@ -1356,7 +1357,7 @@ describe('chips too wide for the heading row', () => {
     expect(legendButton(card)!.classList).toContain('filtered');
   });
 
-  it('leave a button that stays an icon however wide the card, named by its tooltip', async () => {
+  it('leave a button that stays an icon however wide the card, counting what it lists', async () => {
     const card = await mountFolded();
     // Keep the fold while the card grows: the chips are wider than any card here.
     layout.chips = 5000;
@@ -1364,7 +1365,7 @@ describe('chips too wide for the heading row', () => {
     for (const width of [400, 2000]) {
       await measure(card, width);
       expect(legendButton(card)!.querySelector('.toolbar-button-label'), `${width}px`).toBeNull();
-      expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
+      expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 3 calendars');
       expect(legendButton(card)!.getAttribute('title')).toBe('My calendars');
     }
   });
@@ -1447,7 +1448,8 @@ describe('chips that do not all fit, while three of them do', () => {
     await measure(card, 300);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
-    expect(legendButton(card)!.getAttribute('aria-label')).toBe('My calendars');
+    // Folded, the button keeps the count it had beside the strip.
+    expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
 
     await measure(card, 307);
     await nextFrame(card);

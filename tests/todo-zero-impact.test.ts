@@ -100,6 +100,11 @@
  * calendar's state and of `localize`, since a folded card's frame pass asks the legend whether
  * it may unfold and a strip already drawn asks nothing.
  *
+ * The filter's button, folded, then took the name it had beside a strip, "Calendar filter, 2
+ * calendars" where it was "My calendars", since folded it shows none of what it lists. That is the
+ * one line that moved, in every record whose card draws the button folded, its title left as it
+ * was; nothing else in them moved.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

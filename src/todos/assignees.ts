@@ -26,6 +26,20 @@ export function rosterOf(host: Pick<TodoHost, 'roster'>): TodoRoster {
 }
 
 /**
+ * The token the card knows a person by: the roster's own, else that of the roster person whose
+ * identity's id it is, so a to-do assigned by an identity's id before it was linked to a Home
+ * Assistant person is still hers; any other token as it is.
+ *
+ * @param roster - Whom the card can assign
+ * @param token - A token a to-do's notes hold
+ * @returns The token
+ */
+export function canonicalToken(roster: TodoRoster, token: string): string {
+  if (roster.people.some((person) => person.token === token)) return token;
+  return roster.people.find((person) => person.identity === token)?.token ?? token;
+}
+
+/**
  * Whether a card assigns to-dos (decision D12): on by itself once it has a person and a list that
  * takes assignees and keeps notes; `todos.assignees: false` turns it off.
  *

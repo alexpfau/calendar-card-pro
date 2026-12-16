@@ -162,7 +162,8 @@ describe('resolveTodos', () => {
       allow_delete: true,
       view_in: 'card',
       assignees: true,
-      priority: false,
+      // Unset, priority follows assigning (todos/model.ts).
+      priority: undefined,
     });
     expect(warn).not.toHaveBeenCalled();
   });

@@ -65,6 +65,60 @@ export const identityStyles: CSSResult = css`
     font-size: inherit;
   }
 
+  /* A faced chip with lists keeps the 8px ring that says so (todo-styles.ts), and its open, half
+     and gray states, as a badge on the face's lower end edge, on a disc of the card so it reads
+     over a picture; drawn at a list chip's place it stood on the face's initial or icon. The face
+     keeps its own start padding. */
+  .legend-chip.faced.todo-list,
+  .legend-chip.faced.person {
+    padding-inline-start: 3px;
+  }
+
+  .legend-chip.faced.todo-list::after,
+  .legend-chip.faced.person::after {
+    inset-inline-start: 14px;
+    margin-top: 2px;
+    background-color: var(--card-background-color, #fff);
+    box-shadow: 0 0 0 1px var(--card-background-color, #fff);
+  }
+
+  .large-controls .legend-chip.faced.todo-list,
+  .large-controls .legend-chip.faced.person {
+    padding-inline-start: 4px;
+  }
+
+  .large-controls .legend-chip.faced.todo-list::after,
+  .large-controls .legend-chip.faced.person::after {
+    inset-inline-start: 20px;
+    margin-top: 4px;
+  }
+
+  .legend-chip.faced.person[aria-checked='mixed']::after {
+    background: linear-gradient(
+        to var(--calendar-card-legend-lead),
+        var(--calendar-card-legend-mark) 50%,
+        transparent 50%
+      )
+      border-box var(--card-background-color, #fff);
+  }
+
+  @media (forced-colors: active) {
+    .legend-chip.faced.todo-list::after,
+    .legend-chip.faced.person::after {
+      background-color: Canvas;
+      box-shadow: 0 0 0 1px Canvas;
+    }
+
+    .legend-chip.faced.person[aria-checked='mixed']::after {
+      background: linear-gradient(
+          to var(--calendar-card-legend-lead),
+          ButtonText 50%,
+          transparent 50%
+        )
+        border-box Canvas;
+    }
+  }
+
   .legend-chip.hidden-calendar .legend-chip-face {
     filter: grayscale(1);
     opacity: 0.6;

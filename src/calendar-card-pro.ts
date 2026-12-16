@@ -15704,6 +15704,10 @@ class CalendarCardPro extends LitElement {
     const folded = !this._wantsLegendChips || this._legendFoldedFor(signature);
     // A strip is judged for these chips at the width they were measured at (`_syncLegendFit`).
     const scrolls = !folded && this._legendStrip === signature;
+    // Folded, or beside a strip, the button counts what it lists, since neither shows them all;
+    // one alone keeps the plain name, which "1 calendars" would read worse than.
+    const counts = calendars.length + own.length;
+    const counted = (folded || scrolls) && counts > 1;
 
     return {
       calendars,
@@ -15716,13 +15720,9 @@ class CalendarCardPro extends LitElement {
       }),
       name: this._haString('ui.components.calendar.my_calendars'),
       folded,
-      ...(scrolls && {
-        scrolls,
-        strip: this._chipStrip,
-        totalName: translations.filterTotal.replace(
-          '{count}',
-          String(calendars.length + own.length),
-        ),
+      ...(scrolls && { scrolls, strip: this._chipStrip }),
+      ...(counted && {
+        totalName: translations.filterTotal.replace('{count}', String(counts)),
       }),
       inert: this._isBeingEdited,
       showAllLabel: translations.showAll,

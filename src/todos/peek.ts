@@ -345,8 +345,8 @@ export function createPeek(session: Session, spec: PeekSpec): TodoPeek {
               const people = drawsPeople(now);
               const who = people
                 ? list
-                  ? assigneesShown(owner, row)
-                  : whoseRow(now, owner, row)
+                  ? assigneesShown(session, owner, row)
+                  : whoseRow(session, now, owner, row)
                 : [];
               return rowTemplate(session, owner, row, meta(row), {
                 label: list || people ? undefined : session.label(owner),

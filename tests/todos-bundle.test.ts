@@ -162,6 +162,8 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The roster names each person, her picture and whose a person's list is, and the kit draws
   // pictures as the card does (backlog item 817).
   60: ['537db12e1db99bbf'],
+  // The resolved `todos.priority` may be unset, for priority to follow assigning (backlog item 817).
+  61: ['3f79432b4614e451'],
 };
 
 describe('the kit version', () => {

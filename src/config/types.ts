@@ -1667,8 +1667,8 @@ export type TodoSidebarStyleKey =
 
 /** The `todos:` block resolved; the styles and fixed width stay unset unless written. */
 export type ResolvedTodosConfig = Readonly<
-  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>> &
-    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width'>
+  Required<Omit<TodosConfig, TodoSidebarStyleKey | 'sidebar_width' | 'priority'>> &
+    Pick<TodosConfig, TodoSidebarStyleKey | 'sidebar_width' | 'priority'>
 >;
 
 /** The `todos:` block. */
@@ -1723,7 +1723,10 @@ export interface TodosConfig {
    * card has a person and a shared list that keeps notes; `false` turns it off.
    */
   assignees?: boolean;
-  /** Whether to-dos take a priority, low, medium or high, on every list that keeps notes. */
+  /**
+   * Whether to-dos take a priority, low, medium or high, on every list that keeps notes: on by
+   * itself wherever the card assigns to-dos (`assignees`); `true` or `false` sets it.
+   */
   priority?: boolean;
 }
 
