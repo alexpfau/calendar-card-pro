@@ -259,8 +259,10 @@ describe('a clean conversion', () => {
 });
 
 describe('an offered conversion', () => {
-  // A change only another viewer, or Full Size, sees: the summary of this one cannot show it.
-  const unseen = new Set(['viewer', 'full_size', 'same_picture']);
+  // A change only another viewer, or Full Size, sees: the summary of this one cannot show it. A
+  // label of several parts no longer changes either: a calendar keeps its own label under a
+  // profile, whose mark draws as the avatar ahead of it (backlog item 821).
+  const unseen = new Set(['viewer', 'full_size', 'same_picture', 'label_parts']);
   for (const [name, fixture] of Object.entries(CARDS)) {
     const review = Conversion.reviewOf(fixture.config, home(fixture));
     for (const candidate of review.candidates) {
