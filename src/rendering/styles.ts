@@ -2690,13 +2690,14 @@ export const cardStyles = css`
     --date-pad-start: 8px;
     --date-pad-end: 12px;
     --date-room: calc(var(--date-pad-end) - 4px);
+    --date-pair-max: max(-3px, calc(var(--date-room) - 6px));
+    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) / 2);
     padding-inline: var(--date-pad-start) var(--date-pad-end);
   }
 
   /* The marker measures from the padded cell, the pair from its content. Keep the pair's
      ordinary width and leave room before the event accent even when a large marker needs more. */
   .list-date-line.paired-marker > :first-child {
-    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) / 2);
     inset-block: 0;
     inset-inline-start: clamp(
       -3px,
@@ -2704,13 +2705,29 @@ export const cardStyles = css`
         15% + (var(--date-pad-start) + var(--date-pad-end)) * 0.15 - var(--date-pad-start) +
           var(--date-marker-radius) + 1px
       ),
-      calc(var(--date-room) - 6px)
+      var(--date-pair-max)
     );
     inline-size: calc(100% + 6px);
   }
 
-  .list-date-line.paired-pulse > :first-child {
+  :is(.date-column, .day-anchor):has(.paired-pulse) {
     --date-marker-radius: calc(var(--calendar-card-today-indicator-size) * 0.55);
+  }
+
+  /* If the pair reaches its limit, move the marker only by the shortfall. In lanes a Day
+     Line anchor starts inside the date cell, so its edge is not the bound for the marker.
+     The circle paints 20 of the MDI icon's 24 units; its transparent edges need no room. */
+  :is(.date-column, .day-anchor):has(.paired-marker)
+    > .today-indicator-container
+    > .today-indicator {
+    --date-circle-radius: calc(var(--date-marker-radius) * 5 / 6);
+    margin-inline-start: min(
+      0px,
+      max(
+        calc(var(--date-marker-edge, 0px) + var(--date-circle-radius) - 15%),
+        calc(var(--date-pad-start) + var(--date-pair-max) - var(--date-circle-radius) - 1px - 15%)
+      )
+    );
   }
 
   /* List-view today indicators are positioned inside the full date cell.
@@ -7208,6 +7225,7 @@ export const cardStyles = css`
     justify-content: var(--calendar-card-lane-date-justify, center);
     --date-pad-start: 16px;
     --date-pad-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    --date-anchor-edge: calc(var(--day-anchor-start, 8px) - var(--date-pad-start));
     --date-room: calc(
       var(--date-pad-end) +
         max(
@@ -7221,6 +7239,7 @@ export const cardStyles = css`
   .lane-matrix > .lane-day > .date-column > .day-anchor {
     --date-pad-start: var(--day-anchor-start, 8px);
     --date-pad-end: var(--day-anchor-end, 12px);
+    --date-marker-edge: var(--date-anchor-edge);
   }
 
   .lane-matrix > .lane-day > .lane-cell {
