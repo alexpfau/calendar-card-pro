@@ -17,9 +17,9 @@ import type { Session } from './session';
 const fold = (name: string) => name.trim().toLocaleLowerCase();
 
 /**
- * Whether a profile is its list and nothing more: it holds no calendar and no other list, and goes
- * by the list's own name, as an older card's list read as a profile of its own does. Its avatar
- * would only repeat the list's name, so none leads its rows.
+ * Whether a profile is its list and nothing more: it holds no calendar and no other list, writes no
+ * avatar and links no person, and goes by the list's own name, as an older card's list read as a
+ * profile of its own does. Its initials would only repeat the list's name, so none leads its rows.
  *
  * @param session - The surface's session
  * @param profile - The list's profile
@@ -31,6 +31,9 @@ function standsForList(session: Session, profile: TodoProfile, listId: string): 
   if ((own?.calendars.length ?? 0) > 0 || (own?.lists.length ?? profile.lists.length) > 1) {
     return false;
   }
+  // An avatar written or a person linked, a picture an older list's label moved to included, is
+  // the profile's own, never a repeat of its name.
+  if (own?.avatar !== undefined || own?.person !== undefined) return false;
   const list = session.model().lists.find((each) => each.id === listId);
   return list !== undefined && fold(list.name) === fold(profile.name);
 }

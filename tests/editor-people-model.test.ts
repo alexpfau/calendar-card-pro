@@ -9,8 +9,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { paletteColor } from '../src/rendering/editor/legacy-identities';
 import type * as Types from '../src/config/types';
+import { paletteColor } from '../src/rendering/editor/legacy-identities';
 import * as People from '../src/rendering/editor/people';
 
 const ANNA = 'calendar.anna';

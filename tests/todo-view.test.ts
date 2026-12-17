@@ -3750,7 +3750,7 @@ describe('the To-dos view’s groups', () => {
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-tile[data-at="completed"]');
     const group = () => $(card, `[data-group="completed:${SHOPPING}"]`);
-    const picture = () => group()?.querySelector('.todo-group-heading .todo-label img');
+    const picture = () => group()?.querySelector('.todo-group-heading .todo-head-label img');
     const before = { group: group()!, picture: picture()! };
     expect(before.picture.getAttribute('src')).toBe('/local/ben.png');
     expect($(card, `[data-group="completed:${CHORES}"]`)).not.toBeNull();

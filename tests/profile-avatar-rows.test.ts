@@ -197,6 +197,10 @@ describe('a profile’s avatar on its to-dos', () => {
     const list = { entity: 'todo.anna', name: 'Chores' };
     // An older card's list, read as a profile of its own: its name is the list's.
     expect(await rows({ id: 'chores', name: ' chores ', todo_lists: [list] })).toBeNull();
+    // A picture an older list's label moved to is the profile's own avatar, and leads its rows.
+    expect(
+      await rows({ id: 'chores', name: 'Chores', avatar: 'person.anna', todo_lists: [list] }),
+    ).not.toBeNull();
     // A profile of its own name, or one that holds a calendar too, leads its list's rows.
     expect(await rows({ id: 'anna', name: 'Anna', todo_lists: [list] })).not.toBeNull();
     expect(

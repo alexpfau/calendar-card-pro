@@ -186,22 +186,24 @@ describe('a list drawing lanes', () => {
     expect($(plain.card, '.lane-matrix')).toBeNull();
   });
 
-  it('leaves out the label its header shows, and keeps a calendar’s own', async () => {
+  it('heads a lane two calendars share by its name alone, and keeps each row’s own label', async () => {
+    // A lane named in free text is shared: each calendar is a profile of its own there, so the
+    // header names the lane and no row gives its label up to it (backlog item 821, A12).
     const { card } = await mount();
     const head = $$(card, '.lane-heads > .lane-header')[0];
-    expect(text(head.querySelector('.lane-label'))).toBe('🎒');
-    // Anna's own events carry no 🎒 under the header that shows it; her work's keep 💼.
+    expect(text(head.querySelector('.lane-label'))).toBe('');
+    expect(head.querySelector('.lane-initial, .ccp-avatar')).toBeNull();
+    expect(text(head.querySelector('.lane-name'))).toBe('Anna');
     const anna = $$(card, '.lane-day.today > .lane-cell')[0];
     const labelOf = (title: string) =>
       Array.from(anna.querySelectorAll('.event'))
         .find((event) => text(event.querySelector('.event-title')) === title)!
         .querySelector('.calendar-label');
-    expect(labelOf('Dentist')).toBeNull();
+    expect(text(labelOf('Dentist'))).toBe('🎒');
     expect(text(labelOf('Standup'))).toBe('💼');
-    // Ben has no label: his header draws his initial.
-    expect(text($$(card, '.lane-heads > .lane-header')[1].querySelector('.lane-initial'))).toBe(
-      'B',
-    );
+    // Ben has no label: his lane is his alone, so his header draws his avatar, his initial.
+    const ben = $$(card, '.lane-heads > .lane-header')[1];
+    expect(text(ben.querySelector('.ccp-avatar-letters'))).toBe('B');
   });
 
   it('lays a day’s notice across the empty lanes, which a press reaches through it', async () => {
@@ -405,9 +407,10 @@ describe('a list drawing lanes', () => {
     expect(empty.hasAttribute('aria-labelledby')).toBe(false);
   });
 
-  it('heads a lane with the first label it can draw, and leaves out only that, drawn alike', async () => {
+  it('keeps each row’s own label in a shared lane, drawn alike, and none its calendar hides', async () => {
     const icon = 'mdi:briefcase';
-    // The first entry draws no label, so the header takes the second's icon.
+    // A lane named in free text heads with its name alone (backlog item 821, A12), so no row's
+    // label moves to its header, the one drawing none included.
     const skipped = await mount({
       entities: [
         { entity: ANNA, lane: 'Anna', label: icon, label_type: 'none' },
@@ -416,10 +419,16 @@ describe('a list drawing lanes', () => {
       ],
     });
     const head = $$(skipped.card, '.lane-heads > .lane-header')[0];
-    expect(head.querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
-    expect(head.querySelector('.lane-initial')).toBeNull();
+    expect(head.querySelector('ha-icon, .lane-initial')).toBeNull();
+    const cell = $$(skipped.card, '.lane-day.today > .lane-cell')[0];
+    const rowOf = (title: string) =>
+      Array.from(cell.querySelectorAll('.event')).find(
+        (event) => text(event.querySelector('.event-title')) === title,
+      )!;
+    expect(rowOf('Dentist').querySelector('.calendar-label')).toBeNull();
+    expect(rowOf('Standup').querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
 
-    // The header draws the value as text; the work calendar's icon is another label, and stays.
+    // A calendar drawing the value as text keeps it as text; the work calendar's stays an icon.
     const text_ = await mount({
       entities: [
         { entity: ANNA, lane: 'Anna', label: icon, label_type: 'text' },
@@ -433,7 +442,8 @@ describe('a list drawing lanes', () => {
         (event) => text(event.querySelector('.event-title')) === title,
       )!;
     expect(eventOf('Standup').querySelector('ha-icon')?.getAttribute('icon')).toBe(icon);
-    expect(eventOf('Dentist').querySelector('.calendar-label')).toBeNull();
+    expect(text(eventOf('Dentist').querySelector('.calendar-label'))).toBe(icon);
+    expect(eventOf('Dentist').querySelector('.summary ha-icon')).toBeNull();
   });
 
   it('is each layout’s own: lanes in List alone, none in Columns or Month', async () => {

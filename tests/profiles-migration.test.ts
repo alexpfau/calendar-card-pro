@@ -16,8 +16,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import corpus from './fixtures/profile-corpus.json';
 import record from './fixtures/profile-corpus-v72.json';
+import corpus from './fixtures/profile-corpus.json';
 import {
   type Allowed,
   type DrawnCard,

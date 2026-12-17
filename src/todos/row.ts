@@ -142,7 +142,13 @@ export function rowTemplate(
   // keeps the markup it always had.
   // On a calendar day an assigned shared to-do's faces take its list's mark (decision D11).
   // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
-  const lead = at === 'mark' ? faces(session, who, 'mark') : (options.avatar ?? nothing);
+  // The avatar sits in a box of its own, centered on the title's line as a picture label is (570).
+  const lead =
+    at === 'mark'
+      ? faces(session, who, 'mark')
+      : options.avatar === undefined || options.avatar === nothing
+        ? nothing
+        : html`<span class="todo-avatar-lead">${options.avatar}</span>`;
   const own = options.label ?? nothing;
   const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
   const info = options.info

@@ -4,8 +4,8 @@
 
 import * as Constants from './constants';
 import * as Migrate from './migrate';
-import * as Profiles from './profiles';
 import { toMinuteStep } from './minute-step';
+import * as Profiles from './profiles';
 import { simpleAgenda, todayTomorrowGrid } from './starter-recipes';
 import { NO_TODOS, type TodoSetup, resolveTodoSetup } from './todo-config';
 import * as Types from './types';

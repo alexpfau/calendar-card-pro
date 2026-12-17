@@ -602,7 +602,10 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
     if (adopted.has(root)) return;
     adopted.add(root);
     if (sheet) {
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      // Right after the root's own sheet, ahead of the to-do seams' and the to-dos', which are
+      // adopted later and come last, so a to-do surface's own rules win the cascade over these.
+      const [own, ...rest] = root.adoptedStyleSheets;
+      root.adoptedStyleSheets = own === undefined ? [sheet] : [own, sheet, ...rest];
       return;
     }
     const style = document.createElement('style');
