@@ -11,6 +11,7 @@
 
 import type { CSSResult } from 'lit';
 
+import { avatarStyles } from './avatar';
 import type { TodoKit } from './kit';
 
 /**
@@ -919,7 +920,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        with words in it keeps its place on the baseline, as a row of words cannot wrap. */
     @supports (block-size: 1lh) {
       .todo-title > .todo-label:has(> .label-image):not(:has(> .calendar-label)),
-      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)) {
+      .todo-title > .todo-label:has(> .label-icon):not(:has(> .calendar-label)),
+      .todo-title > .todo-avatar-lead {
         display: inline-flex;
         align-items: center;
         block-size: 1lh;
@@ -967,6 +969,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-head-label .calendar-label {
       margin: 0;
       font-size: calc(var(--todo-mark) * 0.8);
+    }
+
+    /* A list's profile's avatar fills the mark as its picture did (backlog item 821), its own
+       label after it at a label's gap. */
+    .todo-head-label > .ccp-avatar {
+      --ccp-avatar-size: var(--todo-mark);
+    }
+
+    .todo-head-label > .ccp-avatar + .todo-label {
+      margin-inline-start: 2px;
     }
 
     /* Where a list's name leads a line, a header's route, a rail row and a Completed group's
@@ -1028,7 +1040,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        place, as on a calendar day (the 1lh rule above). */
     @supports (block-size: 1lh) {
       .todo-grid-label:has(> .todo-label > .label-image):not(:has(.calendar-label)),
-      .todo-grid-label:has(> .todo-label > .label-icon):not(:has(.calendar-label)) {
+      .todo-grid-label:has(> .todo-label > .label-icon):not(:has(.calendar-label)),
+      .todo-grid-label:has(> .ccp-avatar):not(:has(.calendar-label)) {
         align-self: flex-start;
         block-size: 1lh;
       }
@@ -3881,6 +3894,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* A wrapped title hangs under its first line's text, after a list's picture, icon or emoji
        label, as an event's title does (the card's "Hanging indent for glyph labels"). A label of
        words takes too much of a narrow row to hang from, as an event's does. */
+    /* After a profile's avatar (backlog item 821), weighed as one class, so a glyph label beside it
+       hangs the title by its own rule below, as it always did. */
+    .day-table td.todo-cell .todo-title:where(:not(.todo-title-split):has(> .todo-avatar-lead)),
+    .month-day-table
+      td.todo-cell
+      .todo-title:where(:not(.todo-title-split):has(> .todo-avatar-lead)),
+    .column-events
+      > .todo-cell
+      .todo-title:where(:not(.todo-title-split):has(> .todo-avatar-lead)) {
+      text-indent: calc(-1 * (var(--ccp-avatar-size, 1.2em) + 4px));
+      padding-inline-start: calc(var(--ccp-avatar-size, 1.2em) + 4px);
+    }
+
     .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
     .month-day-table
       td.todo-cell
@@ -6638,5 +6664,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         background: Canvas;
       }
     }
+
+    /* A profile's avatar (todos/avatar.ts), last: tests read this sheet's first forced-colors
+       block as its own. */
+    ${avatarStyles(css)}
   `;
 }

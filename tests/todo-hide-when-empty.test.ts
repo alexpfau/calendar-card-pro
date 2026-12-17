@@ -472,9 +472,12 @@ describe('a list that hides while empty (#1365)', () => {
     const head = () => $(card, '.lane-header[data-lane="Errands"]');
     expect(head()).not.toBeNull();
     expect(text(head())).not.toContain('🛒');
+    // Each list is a profile of its own, so the lane is shared: it is named alone, and the hiding
+    // list's label stays on its rows rather than heading the lane (backlog item 821, A12).
     at.fake.push(GROCERIES, [...BOUGHT, pushed('g2', 'Bread', { due: '2026-11-21' })]);
     await settle([card]);
-    expect(text(head())).toContain('🛒');
+    expect(text(head())).not.toContain('🛒');
+    expect(text(head()?.querySelector('.lane-name'))).toBe('Errands');
   });
 
   it('makes no to-do session again for its lanes once the lists are taken off', async () => {

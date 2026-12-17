@@ -1935,11 +1935,13 @@ describe('the seams’ stylesheet', () => {
     await settle([card]);
     const sheets = card.shadowRoot!.adoptedStyleSheets;
     expect(sheets.filter((sheet) => sheet === todoSeamStyles.styleSheet)).toHaveLength(1);
-    // After every sheet of the card's own; only the chips' faces' sheet follows it, which a card
-    // with a filter adopts once it is drawn, since every chip draws its profile's avatar.
-    expect(sheets.slice(sheets.indexOf(todoSeamStyles.styleSheet!) + 1)).toEqual([
-      identityStyles.styleSheet,
-    ]);
+    expect(sheets[sheets.length - 1]).toBe(todoSeamStyles.styleSheet);
+    // A card drawing avatars, as every chip does, adopts the profiles' sheet right after the
+    // card's own and ahead of the seams', so the seams' rules still win a tie (backlog item 821).
+    const chips = await mount({ ...LIST_CARD, toolbar: { show: true, legend: 'chips' } });
+    const drawn = chips.shadowRoot!.adoptedStyleSheets;
+    expect(drawn[drawn.length - 1]).toBe(todoSeamStyles.styleSheet);
+    expect(drawn.indexOf(identityStyles.styleSheet!)).toBe(1);
   });
 });
 

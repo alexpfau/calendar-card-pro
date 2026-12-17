@@ -331,9 +331,9 @@ describe('Pick From Preview part map', () => {
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
       // A chip and its face, the profile's emoji or icon: the chip, never the labels' page.
-      '.legend-chip ⊃ ha-icon.label-icon',
-      '.legend-chip ⊃ span.calendar-label.label-emoji',
+      '.legend-chip ⊃ ha-icon.ccp-avatar-mdi',
       '.legend-chip ⊃ span.legend-chip-label',
+      '.legend-chip ⊃ svg.ccp-avatar-glyph',
       // The filter's menu: its two buttons, each calendar's row and its Only, and its frame; and
       // Only's picker, a menu too, its heading, each profile's name and its status line.
       '.legend-menu ⊃ button.legend-menu-action',

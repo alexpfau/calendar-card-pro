@@ -781,14 +781,17 @@ describe('List', () => {
     );
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
     expect(heads.map((head) => head.dataset.lane)).toEqual([ANNA_LANE, BEN_LANE, 'Household']);
-    // Headed by its name, the label of its first list with one and the color of its first.
+    // Headed by its name and the color of its first list. Each list is a profile of its own, so
+    // the lane is shared and named alone, and each row keeps its own label (backlog item 821, A12).
     const own = heads[2];
     expect(text(own.querySelector('.lane-name'))).toBe('Household');
-    expect(text(own.querySelector('.lane-label'))).toBe('🧹');
+    expect(text(own.querySelector('.lane-label'))).toBe('');
     expect(own.style.getPropertyValue('--calendar-card-lane-accent')).toBe('#8d6e63');
-    // Both lists' to-dos in it, the label its header draws left off their rows.
-    expect(rowsOf(laneCell(card, '2026-06-17', 'Household')!)).toContain('○ Call the dentist');
-    expect(laneCell(card, '2026-06-17', 'Household')!.querySelector('.todo-label')).toBeNull();
+    // Both lists' to-dos in it, the chores' keeping their 🧹.
+    expect(rowsOf(laneCell(card, '2026-06-17', 'Household')!)).toContain('○ 🧹Call the dentist');
+    expect(text(laneCell(card, '2026-06-17', 'Household')!.querySelector('.todo-label'))).toBe(
+      '🧹',
+    );
     expect(rowsOf(laneCell(card, '2026-06-20', 'Household')!)).toEqual(['○ Bread']);
     expect(acrossOf(card, '2026-06-20')).toBeNull();
   });

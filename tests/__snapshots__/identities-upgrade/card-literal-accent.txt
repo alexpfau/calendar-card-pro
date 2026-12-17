@@ -18,15 +18,10 @@
     {
       "entity": "calendar.leo",
       "accent": "#009ac7",
-      "marks": [
-        [
-          "/api/image/person.leo.png",
-          null,
-          "#ffffff"
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.leo.png",
       "lane": "profile:leo",
-      "size": "28px",
+      "size": null,
       "scale": null
     }
   ],

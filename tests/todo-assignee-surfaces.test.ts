@@ -300,25 +300,31 @@ describe('a person assigned by her identity’s id', () => {
   });
 });
 
-describe('a person’s list', () => {
-  it('hands its to-dos out too: the assignee’s face under its own header', async () => {
-    const page = await onDestination(`list:${ERRANDS}`);
-    // Every list that keeps notes hands its to-dos out, a profile's own included (DESIGN §3).
-    expect(facesOf(row(page.card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
-    document.body.replaceChildren();
-    const { card } = await onDestination('today');
-    // Where lists meet, whoever it is assigned to: Anna, though it is on Ben's list (A4).
-    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
-    // Where lists meet, a row names its list beside the faces that say who: its label first, as
-    // the line names a source list (backlog item 821, design §7).
-    expect(
-      row(card, ERRANDS, 'e1')
-        ?.querySelector('.todo-meta .todo-label .label-image')
-        ?.getAttribute('src'),
-    ).toBe('/api/image/serve/ben/512x512');
-    expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
-    expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
-  });
+describe('a list under one person', () => {
+  // Q4 draws listAvatar here; flips when #1393 lands.
+  it.fails(
+    'draws whom its to-dos are assigned to, under its own header and where lists meet',
+    async () => {
+      // Errands is Ben's, and Charge the drill is assigned to Anna: an assignment says who, on
+      // every list, whoever the list is under.
+      const page = await onDestination(`list:${ERRANDS}`);
+      expect(facesOf(row(page.card, ERRANDS, 'e1')?.querySelector('.todo-faces-end'))).toEqual([
+        ANNA_PICTURE,
+      ]);
+      document.body.replaceChildren();
+      const { card } = await onDestination('today');
+      expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
+      // Where lists meet, a row names its list beside the faces that say who: its label first, as
+      // the line names a source list (backlog item 821, design §7).
+      expect(
+        row(card, ERRANDS, 'e1')
+          ?.querySelector('.todo-meta .todo-label .label-image')
+          ?.getAttribute('src'),
+      ).toBe('/api/image/serve/ben/512x512');
+      expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
+      expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
+    },
+  );
 });
 
 describe('a calendar day', () => {

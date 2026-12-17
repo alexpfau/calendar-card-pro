@@ -444,6 +444,8 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/utils/grid-title-fit.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reads a time zone's offset from a format's parts; the text is never shown.
   { file: 'src/utils/live-calendars.ts', call: 'Intl.DateTimeFormat', locales: "'en-US'" },
+  // Splits a Month line's title into graphemes to measure six of them; it writes nothing.
+  { file: 'src/utils/month-line-fit.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Canonicalizes the card language for lower-casing search text, which no Intl data changes.
   { file: 'src/utils/search.ts', call: 'Intl.getCanonicalLocales', locales: 'language' },
   // Splits a title into words where it wraps; it writes nothing.

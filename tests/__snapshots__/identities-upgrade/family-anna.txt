@@ -102,44 +102,37 @@
       "key": "Anna",
       "name": "Anna",
       "accent": "#e91e63",
-      "marks": [
-        "/api/image/person.anna.png"
-      ]
+      "marks": [],
+      "avatar": null
     },
     {
       "key": "Leo",
       "name": "Leo",
       "accent": "#43a047",
-      "marks": []
+      "marks": [],
+      "avatar": "initials F #43a047"
     },
     {
       "key": "Home",
       "name": "Home",
       "accent": "#8d6e63",
-      "marks": [
-        "mdi:home"
-      ]
+      "marks": [],
+      "avatar": null
     },
     {
       "key": "profile:maya",
       "name": "Maya",
       "accent": "#ff9800",
-      "marks": [
-        "/api/image/person.maya.png"
-      ]
+      "marks": [],
+      "avatar": "picture /api/image/person.maya.png #ff9800"
     }
   ],
   "entries": [
     {
       "entity": "calendar.anna",
       "accent": "#e91e63",
-      "marks": [
-        [
-          "/api/image/person.anna.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #e91e63",
       "lane": "Anna",
       "size": null,
       "scale": null
@@ -147,13 +140,8 @@
     {
       "entity": "calendar.anna_work",
       "accent": "#757575",
-      "marks": [
-        [
-          "/api/image/person.anna.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.anna.png #757575",
       "lane": "Anna",
       "size": null,
       "scale": null
@@ -161,13 +149,8 @@
     {
       "entity": "calendar.ben",
       "accent": "#3f51b5",
-      "marks": [
-        [
-          "/api/image/person.ben.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.ben.png #3f51b5",
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -176,6 +159,7 @@
       "entity": "calendar.family",
       "accent": "#43a047",
       "marks": [],
+      "avatar": "initials F #43a047",
       "lane": "Leo",
       "size": null,
       "scale": null
@@ -190,6 +174,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "Home",
       "size": null,
       "scale": null
@@ -197,13 +182,8 @@
     {
       "entity": "calendar.maya",
       "accent": "#ff9800",
-      "marks": [
-        [
-          "/api/image/person.maya.png",
-          null,
-          null
-        ]
-      ],
+      "marks": [],
+      "avatar": "picture /api/image/person.maya.png #ff9800",
       "lane": "profile:maya",
       "size": null,
       "scale": 1.2
@@ -214,23 +194,15 @@
       "id": "todo.anna",
       "name": "Anna",
       "color": "#e91e63",
-      "label": {
-        "members": {
-          "label": "person.anna"
-        },
-        "entity": "calendar.anna"
-      }
+      "label": null,
+      "avatar": "picture /api/image/person.anna.png #e91e63"
     },
     {
       "id": "todo.maya",
       "name": "Maya",
       "color": "#ff9800",
-      "label": {
-        "members": {
-          "label": "person.maya"
-        },
-        "entity": "calendar.maya"
-      }
+      "label": null,
+      "avatar": "picture /api/image/person.maya.png #ff9800"
     },
     {
       "id": "todo.household",
@@ -241,7 +213,8 @@
           "label": "mdi:home"
         },
         "entity": "todo.household"
-      }
+      },
+      "avatar": null
     }
   ]
 }

@@ -230,6 +230,7 @@ const sources = new WeakMap<CSSStyleSheet, string>();
 const copies = new WeakMap<CSSStyleSheet, Map<string, CSSStyleSheet>>();
 /** The stylesheet each copy was made from. */
 const originals = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
+
 /** Each `<style>` element's own text, where constructable stylesheets are missing. */
 const styleTexts = new WeakMap<HTMLStyleElement, string>();
 /** The answers each `<style>` element was last drawn with (`keyOf`), so it is rewritten once. */

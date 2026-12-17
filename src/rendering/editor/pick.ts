@@ -74,8 +74,8 @@ export function fullSizeTarget(target: PickTarget): PickTarget {
  * the card's size, and anywhere else on the card Card & Header.
  */
 export const PICK_PARTS: ReadonlyArray<readonly [selectors: string, target: PickTarget]> = [
-  // A chip, its face included, whose emoji or icon would otherwise open the labels below.
-  ['.legend-chip, .legend-chip .calendar-label, .legend-chip .label-icon', { calendar: true }],
+  // A chip, its face, its profile's avatar, included.
+  ['.legend-chip', { calendar: true }],
   ['.custom-button', { page: 'card_header', heading: 'toolbar.buttons.heading' }],
   ['.card-header', { page: 'card_header', heading: 'heading.general' }],
   // The switcher opens Layouts in Switcher, under the Controls that hold its on and off, in

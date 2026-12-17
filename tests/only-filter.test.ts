@@ -156,7 +156,7 @@ describe('per-to-do filtering', () => {
       return (
         face.querySelector('img')?.getAttribute('src') ??
         face.querySelector('ha-icon')?.getAttribute('icon') ??
-        text(face.querySelector('.legend-chip-initial'))
+        text(face.querySelector('.ccp-avatar-letters'))
       );
     };
     for (const where of ['.legend-chip[data-calendar="profile:%"] .legend-chip-face']) {
@@ -527,12 +527,15 @@ describe('one Only table on every surface (DESIGN A4)', () => {
 
   /** The to-dos each surface draws, by title, sorted: the To-dos view, the sidebar, List's days. */
   async function surfaces(card: Card) {
-    // A title's words alone: a calendar day draws an assignee's face inside it.
+    // A title's words alone: a calendar day draws an assignee's face, or its list's avatar where
+    // nobody is assigned, inside it.
     const read = (selector: string) =>
       [...card.shadowRoot!.querySelectorAll(selector)]
         .map((each) => {
           const words = each.cloneNode(true) as Element;
-          words.querySelectorAll('.todo-faces, .todo-priority').forEach((face) => face.remove());
+          words
+            .querySelectorAll('.todo-faces, .todo-priority, .ccp-avatar')
+            .forEach((face) => face.remove());
           return text(words);
         })
         .sort();

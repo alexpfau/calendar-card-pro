@@ -28,7 +28,7 @@ export function labelWords(
   return labels.flatMap(({ value, type, entityId, person }) => {
     const shape = resolveLabelType(value, type);
     if (shape === 'none') return [];
-    if (shape === 'text') return [value];
+    if (shape === 'text' || shape === 'tag') return [value];
     // A person's picture is named by the person, whose name is their own; any other icon or
     // picture stands for its calendar, named as the card names it everywhere else.
     if (person !== undefined) {

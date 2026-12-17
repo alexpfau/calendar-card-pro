@@ -296,11 +296,15 @@ describe('every picture a card draws is decoded before it paints', () => {
       { view: 'column', lanes: true },
       { 'lane-label': 2, 'today-indicator-container': 1 },
     ],
-    ['List', { view: 'list' }, { summary: 2, 'pill-labels': 1, 'today-indicator-container': 1 }],
+    [
+      'List',
+      { view: 'list' },
+      { summary: 2, 'allday-title-pill': 1, 'today-indicator-container': 1 },
+    ],
     [
       'Columns',
       { view: 'column' },
-      { summary: 2, 'pill-labels': 1, 'today-indicator-container': 1 },
+      { summary: 2, 'allday-title-pill': 1, 'today-indicator-container': 1 },
     ],
     [
       'Grid',
@@ -313,7 +317,9 @@ describe('every picture a card draws is decoded before it paints', () => {
     const pictures = picturesIn(card.shadowRoot!);
     const where: Record<string, number> = {};
     for (const img of pictures) {
-      const place = img.parentElement!.classList[0];
+      // A profile's avatar is drawn where a picture label was (backlog item 821): its place is
+      // the avatar's.
+      const place = (img.closest('.ccp-avatar') ?? img).parentElement!.classList[0];
       where[place] = (where[place] ?? 0) + 1;
     }
     // Each picture expected where it is drawn, so a check of an empty layout proves nothing.

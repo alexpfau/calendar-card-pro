@@ -1,0 +1,171 @@
+/**
+ * A one-line Month or Grid entry's title keeps six characters (backlog item 821): where an entry one line
+ * high is too narrow for its avatar, its tags and six characters of its title, the tags give way
+ * first, then the avatar. A title shorter than six characters keeps all of it; a longer one cut
+ * short keeps room for its "…" too.
+ *
+ * Only lines that lead with an avatar or a tag are marked for it (`data-gives-way`); every other
+ * line is never read or written. Reads every line, then writes every line, twice at most, so a
+ * pass forces layout twice whatever the number of lines.
+ */
+
+import { inlineContentBox } from './content-box';
+
+/** Marks a line that leads with an avatar or a tag. */
+export const GIVES_WAY = 'data-gives-way';
+
+/** What a line has given way: `tag`, its tags; `all`, its tags and its avatar. */
+export const GIVEN = 'data-given';
+
+/** Characters a title keeps before anything ahead of it gives way. */
+export const TITLE_KEEPS = 6;
+
+/** Rounding a measurement can carry. */
+const SLACK = 0.5;
+
+type GraphemeSegmenter = { segment(text: string): Iterable<{ index: number }> };
+
+const Segmenter = (
+  Intl as unknown as {
+    Segmenter?: new (locales?: string, options?: { granularity: 'grapheme' }) => GraphemeSegmenter;
+  }
+).Segmenter;
+const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/**
+ * Where a text's first `count` characters end, as a reader counts them.
+ *
+ * @param text - The text
+ * @param count - How many
+ * @returns The offset after them; the text's length for a shorter text
+ */
+function offsetAfter(text: string, count: number): number {
+  if (GRAPHEMES) {
+    let seen = 0;
+    for (const { index } of GRAPHEMES.segment(text)) {
+      if (seen === count) return index;
+      seen++;
+    }
+    return text.length;
+  }
+  return Array.from(text).slice(0, count).join('').length;
+}
+
+/**
+ * The title an entry keeps six characters of: a Month line's, a Month or Grid bar's, or a Grid
+ * to-do pill's. A Grid bar holds its labels inside its title, which are measured apart.
+ */
+const TITLE = ':scope > .month-line-title, :scope .grid-banner-title, :scope > .todo-grid-title';
+
+/** Labels drawn inside a title, which take none of its characters' room. */
+const INNER_LABEL = '.grid-banner-label';
+
+/** A canvas to measure text on, made once; null where the browser has none. */
+let measure: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Text's width in an element's font, from the text rather than its layout: WebKit measures a range
+ * across a title cut by its ellipsis only as far as the glyphs it still draws, so a title cut to
+ * three characters measured its first six as three and never gave way.
+ *
+ * @param text - The text
+ * @param element - The element whose font it is drawn in
+ * @returns The width, or undefined where nothing can measure it
+ */
+function textWidth(text: string, element: Element | null): number | undefined {
+  if (measure === undefined) {
+    try {
+      measure = document.createElement('canvas').getContext('2d');
+    } catch {
+      measure = null;
+    }
+  }
+  if (!measure || element === null) return undefined;
+  const style = getComputedStyle(element);
+  const font =
+    style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if (!font.trim()) return undefined;
+  measure.font = font;
+  const spacing = Number.parseFloat(style.letterSpacing);
+  const extra = Number.isFinite(spacing) ? spacing * Array.from(text).length : 0;
+  return measure.measureText(text).width + extra;
+}
+
+/**
+ * The width of a text node's start as laid out, where no canvas can measure it.
+ *
+ * @param node - The text node
+ * @param end - The offset its start ends at
+ * @returns The width
+ */
+function rangeWidth(node: Node, end: number): number {
+  const range = document.createRange();
+  range.setStart(node, 0);
+  range.setEnd(node, end);
+  return range.getBoundingClientRect().width;
+}
+
+/**
+ * How wide a title's first six characters are, or all of it where it is shorter; a seventh's worth
+ * more where the title is cut short, for its "…".
+ *
+ * @param title - The title's element
+ * @returns The width, in pixels; 0 where it holds no text
+ */
+function keptWidth(title: Element): number {
+  // Lit's markers are comments beside the text, so the text is looked for among them, and in a
+  // bar's own title span, past the labels a bar holds inside its title.
+  const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+  let node: Node | null = walker.nextNode();
+  while (
+    node !== null &&
+    ((node.textContent ?? '').trim() === '' || node.parentElement?.closest(INNER_LABEL))
+  ) {
+    node = walker.nextNode();
+  }
+  if (node === null) return 0;
+  const text = node.textContent ?? '';
+  if (text === '') return 0;
+  const end = offsetAfter(text, TITLE_KEEPS);
+  const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end);
+  const cut = end < text.length && title.scrollWidth > title.clientWidth;
+  return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
+}
+
+/**
+ * Whether a line's title shows less than it keeps.
+ *
+ * @param line - The line
+ * @returns True where it does
+ */
+function titleSqueezed(line: Element): boolean {
+  const title = line.querySelector(TITLE);
+  if (title === null) return false;
+  const labels = Array.from(title.querySelectorAll(INNER_LABEL)).reduce(
+    (sum, label) => sum + label.getBoundingClientRect().width,
+    0,
+  );
+  return inlineContentBox(title).width - labels + SLACK < keptWidth(title);
+}
+
+/**
+ * Gives way on every marked line under a root as far as its title needs.
+ *
+ * @param root - The card's root
+ */
+export function fitMonthLineLabels(root: ParentNode): void {
+  const lines = Array.from(root.querySelectorAll(`[${GIVES_WAY}]`));
+  if (lines.length === 0) return;
+  for (const line of lines) line.removeAttribute(GIVEN);
+  const squeezed = lines.filter(
+    (line) => line.querySelector('.label-tag, .row-avatar') !== null && titleSqueezed(line),
+  );
+  if (squeezed.length === 0) return;
+  for (const line of squeezed) {
+    line.setAttribute(GIVEN, line.querySelector('.label-tag') === null ? 'all' : 'tag');
+  }
+  const still = squeezed.filter(
+    (line) => line.getAttribute(GIVEN) === 'tag' && titleSqueezed(line),
+  );
+  for (const line of still) line.setAttribute(GIVEN, 'all');
+}

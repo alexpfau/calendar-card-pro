@@ -1085,6 +1085,7 @@ function renderTimedEvent(
           hass,
           splitTimeEnd: true,
           titleWords: true,
+          smallAvatar: true,
         })}
       </div>
     </div>
@@ -1411,6 +1412,7 @@ export function renderBanner(
         ...presentation.textScaleProperties,
       })}
       id=${layout.id ?? nothing}
+      data-gives-way=${Leaves.givesWay(presentation.contentParts) ? '' : nothing}
       role=${tap ? 'button' : nothing}
       tabindex=${tap ? (layout.tabIndex ?? '0') : nothing}
       aria-describedby=${tap && dayLabelId ? dayLabelId : nothing}

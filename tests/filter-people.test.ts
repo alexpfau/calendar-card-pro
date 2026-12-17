@@ -195,7 +195,7 @@ describe('a list that belongs to a calendar, in the filter', () => {
     const card = await mount(CHIPS);
     const chips = $$(card, '.legend-chip').map((element) => [
       element.dataset.calendar,
-      element.querySelector('.legend-chip-initial')?.textContent,
+      element.querySelector('.legend-chip-initial, .ccp-avatar-letters')?.textContent,
       element.querySelector('.legend-chip-label')!.textContent!.trim(),
       element.className,
       element.getAttribute('role'),

@@ -19,6 +19,7 @@
       "entity": "calendar.anna",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
+      "avatar": null,
       "lane": "profile:anna",
       "size": null,
       "scale": null

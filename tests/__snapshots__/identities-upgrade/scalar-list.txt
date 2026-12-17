@@ -43,6 +43,7 @@
       "entity": "calendar.ben",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
+      "avatar": null,
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -53,7 +54,8 @@
       "id": "todo.shopping",
       "name": "Shopping",
       "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
-      "label": null
+      "label": null,
+      "avatar": null
     }
   ]
 }
