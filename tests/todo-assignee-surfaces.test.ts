@@ -799,10 +799,25 @@ describe('All’s rows under their header (backlog item 846)', () => {
     expect(44 - 2 * px(value(`${plus}::before`, 'inset-block'))).toBe(circle);
     expect(value('.todo-info::before', 'inset')).toBe(`calc(50% - ${circle / 2}px)`);
     expect(value('.todo-info::before', 'border-radius')).toBe('50%');
+    // Forced colors outline the same circle, never the whole target.
+    const outlined = all
+      .filter((each) => each.at.some((at) => at.includes('forced-colors')))
+      .flatMap((each) => each.selectors)
+      .filter((selector) => selector.startsWith('.todo-info:'));
+    expect([...new Set(outlined)].sort()).toEqual([
+      '.todo-info:active:not(:focus-visible)::before',
+      '.todo-info:hover:not(:focus-visible)::before',
+    ]);
   });
 
   it('ends the faces where the header’s count ends, with the (i) drawn and without', () => {
-    expect(value(faces, 'margin-inline-end', '@media (hover: hover)')).toBe('0');
-    expect(value(faces, 'margin-inline-end')).toBe(value(plus, 'inline-size'));
+    // With the (i) drawn the faces end at its column; without it their box fills that column.
+    expect(value(faces, 'margin-inline-end')).toBe('0');
+    expect(value(faces, 'padding-inline-end')).toBe(value(plus, 'inline-size'));
+    expect(value(faces, 'padding-inline-end', '@media (hover: hover)')).toBe('0');
+    // A card with no + keeps its column, so its count ends where every card's does.
+    expect(value('.todo-card-head > .todo-card-heading:last-child', 'padding-inline-end')).toBe(
+      value(plus, 'inline-size'),
+    );
   });
 });

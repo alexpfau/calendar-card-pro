@@ -2508,9 +2508,18 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     /* On All's list cards a row's (i) takes the header's + column, 36px wide, so its circle stands
        right under the +'s, and the faces before it end where the header's count ends (backlog
-       item 846). Where no hover draws the (i), the faces keep that place. */
+       item 846). A list that can't add keeps that column empty, so its count stays over the faces.
+       Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
+       and fills the column, so the faces keep their place and a press beside them still lands. */
+    .todo-card-head > .todo-card-heading:last-child {
+      padding-inline-end: 36px;
+    }
+
     .todo-board-card .todo-row > .todo-faces-hold {
-      margin-inline-end: 36px;
+      align-self: stretch;
+      align-items: center;
+      margin-inline-end: 0;
+      padding-inline-end: 36px;
     }
 
     @media (hover: hover) {
@@ -2519,7 +2528,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
 
       .todo-board-card .todo-row > .todo-faces-hold {
-        margin-inline-end: 0;
+        align-self: center;
+        padding-inline-end: 0;
       }
     }
 
@@ -6526,7 +6536,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         .todo-add-send:hover:not(:focus-visible),
         .todo-view-surface button.todo-row.todo-failed:hover:not(:focus-visible),
         .todo-rail-row:hover:not(:focus-visible),
-        .todo-info:hover:not(:focus-visible),
+        .todo-info:hover:not(:focus-visible)::before,
         .todo-add-info:hover:not(:focus-visible),
         button.todo-sb-more:hover:not(:focus-visible),
         .todo-more:hover:not(:focus-visible),
@@ -6567,7 +6577,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-add-send:active:not(:focus-visible),
       .todo-view-surface button.todo-row.todo-failed:active:not(:focus-visible),
       .todo-rail-row:active:not(:focus-visible),
-      .todo-info:active:not(:focus-visible),
+      .todo-info:active:not(:focus-visible)::before,
       .todo-add-info:active:not(:focus-visible),
       button.todo-sb-more:active:not(:focus-visible),
       .todo-more:active:not(:focus-visible),
