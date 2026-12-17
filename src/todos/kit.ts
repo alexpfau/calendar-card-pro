@@ -39,7 +39,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 62;
+export const KIT_VERSION = 63;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -206,6 +206,8 @@ export interface TodoProfile {
   /** Its lists, in order, those Who Sees It hides left out. */
   readonly lists: ReadonlyArray<string>;
   readonly avatar?: AvatarData;
+  /** Its `avatar_size` as written, which a to-do row draws its avatar at as an event row does. */
+  readonly avatarSize?: string;
 }
 
 /**

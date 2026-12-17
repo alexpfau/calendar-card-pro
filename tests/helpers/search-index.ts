@@ -109,6 +109,9 @@ export function searchIndex(
 export function hitIds(index: ReadonlyArray<SearchEntry>, query: string): string[] {
   return search(index, query).flatMap(({ entry: { target } }) => {
     if (!('id' in target)) return [];
-    return [target.kind === 'field' ? target.id : `${target.id}@${target.key}`];
+    if (target.kind === 'field') return [target.id];
+    // A profile's row names its profile, and the setting it opens where it opens one.
+    if (target.kind === 'profile') return [`profile:${target.id}${target.setting ? `.${target.setting}` : ''}`];
+    return [`${target.id}@${target.key}`];
   });
 }

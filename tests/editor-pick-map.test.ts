@@ -285,10 +285,11 @@ describe('Pick From Preview part map', () => {
     }
     // The denominator: eleven renders of four layouts drew a card worth checking.
     expect(elements).toBeGreaterThan(300);
-    // Each selector of a group on its own, so one gone stale beside a live one still fails.
+    // Each selector of a group on its own, so one gone stale beside a live one still fails. Only is
+    // drawn only on a card with lists, which `editor-pick-todos.test.ts` draws and picks.
     expect(
       PICK_PARTS.flatMap(([selectors]) => selectors.split(', ')).filter(
-        (each) => !matched.has(each),
+        (each) => !matched.has(each) && each !== '.legend-only-control',
       ),
     ).toEqual([]);
     expect([...new Set(unmapped)]).toEqual([]);
@@ -330,22 +331,18 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
-      // Every chip is a profile's, which opens the profile (backlog item 821).
+      // Every chip is a profile's, which opens the profile (backlog item 821), its face, the
+      // profile's emoji or icon, included: the chip, never the labels' page.
+      '.legend-chip[data-calendar^="profile:"] ⊃ ha-icon.label-icon',
+      '.legend-chip[data-calendar^="profile:"] ⊃ span.calendar-label.label-emoji',
       '.legend-chip[data-calendar^="profile:"] ⊃ span.legend-chip-label',
-      // The filter's menu: its two buttons, each calendar's row, and its frame.
+      // The filter's menu: its two buttons and its frame.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
-      '.legend-menu ⊃ button.legend-menu-only',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
-      '.legend-menu ⊃ span.legend-only-heading',
-      '.legend-menu ⊃ span.legend-only-name',
-      '.legend-menu ⊃ span.legend-only-status',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ input.legend-menu-check',
       '.legend-menu-row[data-calendar^="profile:"] ⊃ span.legend-menu-label',
-      // Only's control beside the chips, its words included: Calendar Filter's (backlog item 821).
-      '.legend-only-control ⊃ span.legend-only-word.unseen',
-      '.legend-only-control ⊃ svg.legend-only-chevron',
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

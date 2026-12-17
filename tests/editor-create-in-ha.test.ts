@@ -69,7 +69,7 @@ describe('creating in Home Assistant', () => {
       path: 'config/config_entries/flow/f1',
       body: { todo_list_name: 'Family Chores' },
     });
-    expect(calls.at(-1)?.body).toEqual({
+    expect(calls[calls.length - 1]?.body).toEqual({
       type: 'config/entity_registry/update',
       entity_id: 'todo.family_chores',
       icon: 'mdi:broom',
@@ -133,7 +133,7 @@ describe('creating in Home Assistant', () => {
       kind: 'failed',
       message: 'invalid_name',
     });
-    expect(calls.at(-1)).toEqual({
+    expect(calls[calls.length - 1]).toEqual({
       how: 'DELETE',
       path: 'config/config_entries/flow/f1',
       body: undefined,

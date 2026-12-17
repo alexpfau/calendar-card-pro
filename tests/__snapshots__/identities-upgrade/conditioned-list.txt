@@ -9,17 +9,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:anna_2",
-      "label": "Anna",
-      "color": "#e91e63"
-    },
-    {
-      "label": "Not assigned",
-      "color": ""
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:anna",
     "todo.anna"

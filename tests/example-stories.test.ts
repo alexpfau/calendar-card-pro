@@ -22,7 +22,6 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
-import { normalizeIdentities } from '../src/rendering/editor/legacy-identities';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import {
@@ -35,6 +34,7 @@ import {
   reachableViews,
   viewBlockFor,
 } from '../src/config/view';
+import { normalizeIdentities } from '../src/rendering/editor/legacy-identities';
 import { ambiguousRootKeys } from '../src/rendering/editor/value';
 import { TODO_DEFAULTS, normalizeTodoLists, resolveTodos } from '../src/todos/config';
 import { hasOwn, isConfigBlock } from '../src/utils/helpers';

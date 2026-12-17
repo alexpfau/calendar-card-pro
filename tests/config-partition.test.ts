@@ -119,10 +119,11 @@ const CARD_LEVEL_REASONS = {
   todos: ['todo_lists'],
 
   /**
-   * The people and shared spaces the calendars and lists belong to: the card's, as `entities` is,
-   * so a calendar keeps one owner and one look whichever layout draws it.
+   * The profiles every calendar and list belongs to, and the v7.2 people and shared spaces a card
+   * is still read from: the card's, as `entities` is, so a calendar keeps one owner and one look
+   * whichever layout draws it.
    */
-  people: ['identities'],
+  people: ['identities', 'profiles'],
 
   /**
    * What touching the card does. Stored whole rather than option by option; reconciled
