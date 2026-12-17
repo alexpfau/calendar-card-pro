@@ -31,7 +31,7 @@ import {
 import type { TodoKit } from './kit';
 import { labelPartsOf } from './label-parts';
 import { listAvatar } from './list-avatar';
-import { assigneesShown, drawsPeople, faces, priorityMarks, priorityShown } from './people';
+import { assigneesShown, drawsPeople, priorityMarks, priorityShown, slotAvatar } from './people';
 import type { DayTodo } from './project';
 import { ringChecks, ringClicked, ringDown, ringHover } from './ring';
 import type { Session } from './session';
@@ -245,11 +245,10 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
     const who =
       single && drawsPeople(session.model()) ? assigneesShown(session, todo.list, todo.row) : [];
     // The faces take the avatar's place, and the list's own label follows either.
+    const unassigned = labeled ? listAvatar(session, todo.list.id, { small: true }) : undefined;
     const head = who.length
-      ? faces(session, who, 'mark')
-      : labeled
-        ? (listAvatar(session, todo.list.id, { small: true }) ?? nothing)
-        : nothing;
+      ? (slotAvatar(session, who, todo.list.id, true, unassigned) ?? nothing)
+      : (unassigned ?? nothing);
     const own = labeled ? session.label(todo.list) : nothing;
     const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const mark = h.rowMark(todo.row);

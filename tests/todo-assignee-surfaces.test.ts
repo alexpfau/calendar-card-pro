@@ -34,7 +34,6 @@ import { avatarStyles } from '../src/todos/avatar';
 import { parseNotes, priorityOf } from '../src/todos/notes-line';
 import { reasonText } from '../src/todos/popover';
 import { TODO_STRINGS } from '../src/todos/strings';
-import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
@@ -137,6 +136,16 @@ const facesOf = (element: Element | null | undefined) =>
   [...(element?.querySelectorAll('.todo-face') ?? [])].map(
     (face) => face.querySelector('img')?.getAttribute('src') ?? text(face),
   );
+
+/**
+ * Who stands in a list's avatar's place on a calendar day (`people.ts` › slotAvatar): the
+ * assignee's avatar, a picture's address or its letters, then "+N".
+ */
+const slotOf = (element: Element | null | undefined) =>
+  [
+    ...(element?.querySelectorAll(':scope > .ccp-avatar.row-avatar, :scope > .todo-slot-more') ??
+      []),
+  ].map((each) => each.querySelector('img')?.getAttribute('src') ?? text(each));
 
 /** A dropdown row of the details (`popover.ts` › pickers): its value, and its menu's rows. */
 function dropdown(root: ShadowRoot, which: 'assignees' | 'priority') {
@@ -275,7 +284,7 @@ describe('a person assigned by her identity’s id', () => {
       ...CHORE_ITEMS,
     ]);
     const cell = $(card, `.todo-cell[data-key="${CSS.escape(key(CHORES, 'm1'))}"]`);
-    expect(facesOf(cell?.querySelector('.todo-faces-mark'))).toEqual(['M']);
+    expect(slotOf(cell?.querySelector('.todo-avatar-lead'))).toEqual(['M']);
     expect(cell?.querySelector('input.todo-ring')?.getAttribute('aria-label')).toBe(
       'Mop the floor, assigned to Maya',
     );
@@ -326,13 +335,13 @@ describe('a list under one person', () => {
 });
 
 describe('a calendar day', () => {
-  it('draws an assigned shared to-do’s first face in its mark’s place in Month, then "+N"', async () => {
+  it('draws an assigned shared to-do’s first assignee in its list avatar’s place in Month, then "+N"', async () => {
     const at = homeWithPeople();
     const card = await mount({ ...LIST_CARD, ...PEOPLE }, at, CHORES_NOW);
     const line = (uid: string) =>
       $(card, `.month-line[data-key="${CSS.escape(key(CHORES, uid))}"]`);
-    const lead = line('y1')?.querySelector('.month-line-label .todo-faces-month');
-    expect(facesOf(lead)).toEqual([ANNA_PICTURE, '+2']);
+    const lead = line('y1')?.querySelector('.month-line-label');
+    expect(slotOf(lead)).toEqual([ANNA_PICTURE, '+2']);
     expect(line('y1')?.getAttribute('aria-label')).toContain(
       'Buy batteries, assigned to Anna, Ben, and Maya',
     );
@@ -345,17 +354,37 @@ describe('a List day', () => {
   const cell = (card: Card, uid: string) =>
     $(card, `.todo-cell[data-key="${CSS.escape(key(CHORES, uid))}"]`);
 
-  it('puts an assigned shared to-do’s faces in its mark’s place, outlined, up to three', async () => {
+  it('puts an assigned shared to-do’s first assignee in its list avatar’s place, then "+N"', async () => {
     const at = homeWithPeople();
     const card = await mount({ ...LIST_CARD, ...PEOPLE, view: 'list' }, at, CHORES_NOW);
-    const mark = cell(card, 'r1')?.querySelector('.todo-title > .todo-faces-mark');
-    expect(facesOf(mark)).toEqual([BEN_PICTURE]);
-    expect(facesOf(cell(card, 'y1')?.querySelector('.todo-faces-mark'))).toEqual([
+    const lead = cell(card, 'r1')?.querySelector('.todo-title > .todo-avatar-lead');
+    expect(slotOf(lead)).toEqual([BEN_PICTURE]);
+    expect(slotOf(cell(card, 'y1')?.querySelector('.todo-avatar-lead'))).toEqual([
       ANNA_PICTURE,
-      BEN_PICTURE,
-      'M',
+      '+2',
     ]);
-    expect(cell(card, 'f1')?.querySelector('.todo-faces')).toBeNull();
+    expect(cell(card, 'f1')?.querySelector('.todo-faces, .todo-slot-more')).toBeNull();
+  });
+
+  it('draws an assignee exactly as the list’s own avatar, so assigning a list’s owner changes nothing', async () => {
+    // Errands is Ben's: a to-do on it given to Ben looks as one given to nobody (A17).
+    const at = homeWithPeople();
+    const card = await mount({ ...LIST_CARD, ...PEOPLE, view: 'list' }, at, CHORES_NOW);
+    at.fake.push(ERRANDS, [
+      pushed('e2', 'Oil the hinges', {
+        due: '2026-11-20',
+        description: 'CCP-META/1: assignee=ben',
+      }),
+      pushed('e3', 'Wash the car', { due: '2026-11-20' }),
+    ]);
+    await settle([card]);
+    const lead = (uid: string) =>
+      $(
+        card,
+        `.todo-cell[data-key="${CSS.escape(key(ERRANDS, uid))}"] .todo-avatar-lead`,
+      )?.innerHTML.replace(/<!--[^>]*-->/g, '');
+    expect(lead('e3')).toContain(BEN_PICTURE);
+    expect(lead('e2')).toBe(lead('e3'));
   });
 
   it('draws them after the title in a lane, whose header says where it lives', async () => {
@@ -366,7 +395,7 @@ describe('a List day', () => {
       CHORES_NOW,
     );
     const title = cell(card, 'r1')?.querySelector('.todo-title');
-    expect(title?.querySelector('.todo-faces-mark')).toBeNull();
+    expect(title?.querySelector(':scope > .todo-avatar-lead')).toBeNull();
     expect(facesOf(title?.querySelector('.todo-faces-after'))).toEqual([BEN_PICTURE]);
   });
 });
@@ -376,9 +405,7 @@ describe('a Grid day', () => {
     const at = homeWithPeople();
     const card = await mount({ ...LIST_CARD, ...PEOPLE, view: 'grid' }, at, CHORES_NOW);
     const pill = $(card, `.todo-grid-pill[data-key="${CSS.escape(key(CHORES, 'r1'))}"]`);
-    expect(facesOf(pill?.querySelector('.todo-grid-label > .todo-faces-mark'))).toEqual([
-      BEN_PICTURE,
-    ]);
+    expect(slotOf(pill?.querySelector('.todo-grid-label'))).toEqual([BEN_PICTURE]);
     expect(pill?.getAttribute('aria-label')).toContain('Take out recycling, assigned to Ben');
   });
 });
@@ -663,39 +690,40 @@ function ruleOf(sheet: string, selector: string): Record<string, string> {
   return out;
 }
 
-describe('a face in a mark’s place', () => {
-  const sheet = todoStyles(css).cssText;
+describe('an avatar’s ring', () => {
+  const avatars = avatarStyles(css).cssText;
+  const rule = (selector: string) => {
+    const out: Record<string, string> = {};
+    for (const each of declarations(avatars)) {
+      if (each.at.length === 0 && each.selectors.includes(selector))
+        out[each.property] = each.value;
+    }
+    return out;
+  };
 
-  it('is its ring’s size in every layout, so it is never the larger of the two', () => {
-    const ring = (selector: string) => ruleOf(sheet, selector)['--todo-ring-size'];
-    const face = (selector: string) => ruleOf(sheet, selector)['--todo-face'];
-    // A List or Columns day's row, a wide month's line and a Grid pill, each in its own font.
-    expect(face('.todo-faces-mark')).toBe(ring('.column-events > .todo-cell .todo-check'));
-    // A Columns row too narrow for its check, whose ring is drawn before its body instead.
-    const narrow = (selector: string, property: string) =>
-      declarations(sheet).find(
-        (each) =>
-          each.at.some((at) => at.includes('todo-cell (width < 140px)')) &&
-          each.selectors.includes(selector) &&
-          each.property === property,
-      )?.value;
-    expect(narrow('.todo-cell .todo-title > .todo-faces-mark', '--todo-face')).toBe(
-      narrow('.todo-cell .todo-body::before', '--todo-ring-size'),
+  it('is one hairline, drawn above whatever the circle holds, its width one token', () => {
+    const ring = rule('.ccp-avatar::after');
+    expect(ring.position).toBe('absolute');
+    expect(ring['box-shadow']).toBe(
+      'inset 0 0 0 var(--ccp-avatar-ring, 0px) var(--ccp-avatar-ring-color)',
     );
-    expect(narrow('.todo-cell .todo-title > .todo-faces-mark', 'font-size')).toBe(
-      narrow('.todo-cell .todo-body::before', 'font-size'),
-    );
-    expect(face('.todo-faces-month')).toBe(ring('.todo-line > .todo-line-ring'));
-    expect(face('.todo-grid-label > .todo-faces-mark')).toBe(ring('.todo-line-ring'));
+    // No other rule draws a ring or a border on an avatar, the chips' faces included.
+    for (const each of declarations(avatars)) {
+      if (each.at.some((at) => at.includes('forced-colors'))) continue;
+      if (each.property === 'box-shadow' || each.property.startsWith('border')) {
+        expect(each.selectors, each.property).toEqual(
+          each.property === 'box-shadow' ? ['.ccp-avatar::after'] : expect.anything(),
+        );
+      }
+    }
+    expect(identityStyles.cssText).not.toContain('.legend-chip-face > .ccp-avatar::after');
   });
 
-  it('draws its outline inside its box, where a clipping label cannot cut it off', () => {
-    for (const selector of ['.todo-faces-mark > .todo-face', '.todo-faces-month > .todo-face']) {
-      const rule = ruleOf(sheet, selector);
-      expect(rule.border, selector).toMatch(/solid/);
-      expect(rule['box-shadow'], selector).toBe('none');
-    }
-    expect(ruleOf(sheet, '.todo-face')['box-sizing']).toBe('border-box');
+  it('paints nothing behind a picture, which the circle alone clips', () => {
+    expect(rule('.ccp-avatar.ccp-avatar-picture:not([data-avatar-failed])').background).toBe(
+      'transparent',
+    );
+    expect(rule('.ccp-avatar-img')['border-radius']).toBeUndefined();
   });
 });
 
@@ -722,12 +750,6 @@ describe('a faced chip', () => {
     expect(
       ruleOf(faces, ".legend-chip.faced.person[aria-checked='false'] .legend-chip-face").filter,
     ).toBe('grayscale(1)');
-  });
-
-  it('rims every face with a hairline drawn above a picture, in the chip’s color', () => {
-    const rim = ruleOf(faces, '.legend-chip-face > .ccp-avatar::after');
-    expect(rim.position).toBe('absolute');
-    expect(rim['box-shadow']).toMatch(/^inset 0 0 0 1px var\(--calendar-card-legend-color\)$/);
   });
 
   it('centers an icon on its circle, with none of the margin the card gives every ha-icon', () => {

@@ -15,7 +15,7 @@ import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import { type AvatarData, isSmallAvatarSize } from '../todos/avatar';
+import { type AvatarData, isSmallRowAvatar } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -1748,7 +1748,7 @@ export function renderEventContent(
   // Each read as the picture label it took over was, by its profile's name.
   const drawRowAvatar = (each: AvatarData) =>
     drawAvatar(each, {
-      small: smallAvatar || isSmallAvatarSize(avatarSize),
+      small: smallAvatar || isSmallRowAvatar(avatarSize),
       className: 'row-avatar',
       label: each.name,
     });

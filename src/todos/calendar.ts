@@ -30,9 +30,9 @@ import {
   type RowPeople,
   assigneesShown,
   drawsPeople,
-  faces,
   priorityMarks,
   priorityShown,
+  slotAvatar,
   whoWords,
 } from './people';
 import { checkoffPress, checkoffText, itemSession } from './popover';
@@ -896,7 +896,7 @@ export function createCalendar(
         }
         const label = rows.showLabels ? day.session.label(item.todo.list, omit) : nothing;
         const avatar = rows.showLabels
-          ? listAvatar(day.session, item.todo.list.id, { lane: rows.lane })
+          ? listAvatar(day.session, item.todo.list.id, { lane: rows.lane, row: true })
           : undefined;
         const people = dayPeople(day.session, item.todo, !!rows.lane);
         const content = html`${todoContent(day, item.todo, prefix, inPanel, label, time, people, avatar)}${at === firstTodo ? edit : nothing}`;
@@ -995,11 +995,10 @@ export function createCalendar(
     const mark = rowMark(todo.row);
     const who = dayPeople(session, todo, false)?.tokens;
     // The faces take the avatar's place, and the list's own label follows either.
+    const unassigned = showLabels ? listAvatar(session, todo.list.id, { small: true }) : undefined;
     const head = who
-      ? faces(session, who, 'month', 1)
-      : showLabels
-        ? (listAvatar(session, todo.list.id, { small: true }) ?? nothing)
-        : nothing;
+      ? (slotAvatar(session, who, todo.list.id, true, unassigned) ?? nothing)
+      : (unassigned ?? nothing);
     const own = showLabels ? session.label(todo.list) : nothing;
     const label = head === nothing ? own : own === nothing ? head : html`${head}${own}`;
     const priority = priorityShown(todo.list, todo.row);

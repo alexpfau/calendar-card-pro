@@ -48,9 +48,12 @@ export const identityStyles: CSSResult = css`
     }
   }
 
-  /* An avatar ahead of a title, as a label is: the same 4px gap, 1.2em of the event's text on a
-     row, the line's own height on a Month line or a Grid block, where it is 14px. */
+  /* An avatar ahead of a title, in a label's place and at a label's size: the same 4px gap, and
+     1em of the event's text, a picture label's height, on a row, on a Month line and on a Grid
+     block, whatever the profile writes on a line one line of text high. An all-day title pill
+     draws it as large as a picture label there. */
   .ccp-avatar.row-avatar {
+    --ccp-avatar-diameter: var(--ccp-avatar-size, 1em);
     margin-inline-end: 4px;
     vertical-align: middle;
   }
@@ -58,16 +61,19 @@ export const identityStyles: CSSResult = css`
   .month-line .ccp-avatar.row-avatar,
   .grid-event .ccp-avatar.row-avatar,
   .grid-banner .ccp-avatar.row-avatar {
-    --ccp-avatar-size: 14px;
+    --ccp-avatar-size: 1em;
     margin-inline-end: 3px;
+  }
+
+  .allday-title-pill .ccp-avatar.row-avatar {
+    --ccp-avatar-size: 1.16em;
   }
 
   /* A Month line or bar too narrow for six characters of its title gives way: its tags first, then its
      avatar (utils/month-line-fit.ts). */
   [data-gives-way][data-given] .label-tag,
   [data-gives-way][data-given='all'] .row-avatar,
-  [data-gives-way][data-given='all'] .todo-faces-month,
-  [data-gives-way][data-given='all'] .todo-faces-mark {
+  [data-gives-way][data-given='all'] .todo-slot-more {
     display: none;
   }
 
@@ -75,9 +81,9 @@ export const identityStyles: CSSResult = css`
      so an icon, a picture or an emoji label beside it hangs the title as it always did, and Grid's
      own indent and a scrolling title's below still win. */
   .summary:where(:has(> .ccp-avatar.row-avatar)) {
-    text-indent: calc(-1 * (var(--ccp-avatar-size, 1.2em) + 4px));
+    text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) + 4px));
     padding-inline-start: calc(
-      var(--ccp-avatar-size, 1.2em) + 4px + var(--calendar-card-summary-inline-room, 0px)
+      var(--ccp-avatar-size, 1em) + 4px + var(--calendar-card-summary-inline-room, 0px)
     );
   }
 
@@ -151,35 +157,6 @@ export const identityStyles: CSSResult = css`
   .legend-chip.faced.person[aria-checked='false'] .legend-chip-face {
     filter: grayscale(1);
     opacity: 0.6;
-  }
-
-  /* A hairline round every face in a chip, above a picture, so its edge meets the chip's tint on a
-     line of the chip's color rather than on its own anti-aliased pixels. */
-  .legend-chip-face > .ccp-avatar::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1px var(--calendar-card-legend-color);
-    pointer-events: none;
-  }
-
-  @supports (color: color-mix(in srgb, red, blue)) {
-    .legend-chip-face > .ccp-avatar::after {
-      box-shadow: inset 0 0 0 1px
-        color-mix(
-          in srgb,
-          var(--calendar-card-legend-color) 55%,
-          var(--card-background-color, #fff)
-        );
-    }
-  }
-
-  /* Forced colors draw the face's own CanvasText ring (todos/avatar.ts), which this would cover. */
-  @media (forced-colors: active) {
-    .legend-chip-face > .ccp-avatar::after {
-      box-shadow: none;
-    }
   }
 
   .legend-chip.hidden-calendar .legend-chip-face {

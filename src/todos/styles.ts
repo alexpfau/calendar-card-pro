@@ -4177,8 +4177,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .column-events
       > .todo-cell
       .todo-title:where(:not(.todo-title-split):has(> .todo-avatar-lead)) {
-      text-indent: calc(-1 * (var(--ccp-avatar-size, 1.2em) + 4px));
-      padding-inline-start: calc(var(--ccp-avatar-size, 1.2em) + 4px);
+      text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) + 4px));
+      padding-inline-start: calc(var(--ccp-avatar-size, 1em) + 4px);
     }
 
     .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
@@ -4417,11 +4417,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         font-size: var(--calendar-card-font-size-event, inherit);
         border: 2px solid var(--calendar-card-todo-ring, var(--primary-color));
         border-radius: 50%;
-      }
-      /* A face in the mark's place takes this ring's size, in its font. */
-      .todo-cell .todo-title > .todo-faces-mark {
-        --todo-face: 0.85em;
-        font-size: var(--calendar-card-font-size-event, inherit);
       }
       .todo-cell .todo-completed .todo-body::before {
         border: none;
@@ -6652,58 +6647,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       align-self: center;
     }
 
-    /* After a lane's title. */
+    /* After a lane's title, at a row avatar's size (A17). */
     .todo-faces-after {
+      --todo-face: 1em;
       margin-inline-start: 0.35em;
     }
 
-    /* In a shared list's mark's place on a calendar day: outlined in the to-do's ring color, which
-       tells an assigned shared to-do from a person's own, whose square mark it would otherwise
-       resemble; a stack takes a thinner outline, its overlap already saying it. The outline is a
-       border inside the face, and the face is its ring's size, so it is no larger than the ring
-       beside it and nothing of it reaches past its box: drawn outside, as a shadow, it made the
-       face 3px larger than the ring and was cut off where a Grid pill's label clips. */
-    .todo-faces-mark,
-    .todo-faces-month {
-      --todo-face: 1.15em;
+    /* "+N" after an assignee's avatar in its list's avatar's place on a calendar day, for the
+       people an older build gave a to-do beyond the first (people.ts › slotAvatar): the line's
+       secondary words, set in the run as a label's are. */
+    .todo-slot-more {
       margin-inline-end: 4px;
-    }
-
-    .todo-faces-mark > .todo-face,
-    .todo-faces-month > .todo-face {
-      border: 1.5px solid var(--calendar-card-todo-ring, var(--secondary-text-color));
-      box-shadow: none;
-    }
-
-    .todo-faces-mark.todo-faces-stack > .todo-face,
-    .todo-faces-month.todo-faces-stack > .todo-face {
-      border-width: 1px;
-    }
-
-    .todo-faces-mark > .todo-face + .todo-face {
-      margin-inline-start: calc(var(--todo-face) * -0.15);
-    }
-
-    /* A wide month's ring is 1.1em of the events' font (.todo-line > .todo-line-ring), the font
-       its label is set in (.month-line-label). */
-    .todo-faces-month {
-      --todo-face: 1.1em;
-      margin-inline-start: 2px;
-    }
-
-    /* A pill's ring is 0.85em of its font (.todo-line-ring). */
-    .todo-grid-label > .todo-faces-mark {
-      --todo-face: 0.85em;
-    }
-
-    @supports (block-size: 1lh) {
-      /* The title's line, its own line height inherited so 1lh is the title's, not a face's 1. */
-      .todo-title > .todo-faces-mark {
-        display: inline-flex;
-        block-size: 1lh;
-        vertical-align: top;
-        line-height: inherit;
-      }
+      color: var(--secondary-text-color);
+      font-size: 0.85em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      text-indent: 0;
     }
 
     /* The details' Assigned to and Priority (popover.ts › pickers, backlog item 827): dropdown
@@ -6947,8 +6906,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         color: CanvasText;
       }
 
-      /* A face's round rim still tells it from a list's square mark where no color shows. */
-      .todo-face {
+      /* A face's round rim still tells it from a list's square mark where no color shows. An
+         avatar draws its own (todos/avatar.ts), which this would double. */
+      .todo-face:not(.ccp-avatar) {
         border: 1px solid CanvasText;
         color: CanvasText;
         background: Canvas;
