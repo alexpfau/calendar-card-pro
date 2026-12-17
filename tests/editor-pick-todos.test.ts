@@ -746,8 +746,9 @@ describe('Pick From Preview’s to-do parts', () => {
 
   it('opens the card’s own pages from the full-size card, but for its toolbar’s parts', () => {
     // The overlay takes its to-dos from its opener (spec §8.6), so those parts open the card's;
-    // the switcher's segment and the sidebar's button are its own toolbar's (backlog item 608).
-    const own = new Set(['.todos-entry', '.todos-button']);
+    // the switcher's segment, the sidebar's button and Only beside the chips are its own toolbar's
+    // (backlog item 608).
+    const own = new Set(['.todos-entry', '.todos-button', '.legend-only-control']);
     expect(
       TODO_PICK_PARTS.map(([selector, target]) => [selector, fullSizeTarget(target) === target]),
     ).toEqual(TODO_PICK_PARTS.map(([selector]) => [selector, !own.has(selector)]));

@@ -294,6 +294,29 @@ places and things they belong to, each with one chip, lane, color and avatar. An
 | `profiles → todo_lists`          | list            | -                                         | Its to-do lists, each an entity id or an entry with the list's options and `text_scale`                                                  |
 | `show_avatar` (calendar or list) | boolean         | `true`                                    | Whether the profile's avatar leads this calendar's or list's titles                                                                      |
 
+::: details Older Configurations
+
+An older card is read as profiles each time it loads, and nothing is written back until it is
+saved from the editor. Each calendar becomes a profile of its own, with its linked lists under it,
+and a list linked to nothing becomes a profile too. Two entries of one calendar stay one profile
+unless they differ in lane, Who Sees It, chip or color, which splits them. A device's hidden chips,
+Only, layout and to-do choices carry over once.
+
+What changes on screen:
+
+- Each chip draws its profile's avatar: a picture, a person's picture, an icon or emoji written as
+  its calendar's label, else its initials.
+- Lists are listed in profile order: under the calendar they link to, then the lists linked to
+  nothing.
+- Two calendars that shared a lane by name, such as `lane: Anna`, stay two profiles in that lane.
+  The lane's header reads the name, and each row keeps its own label.
+- A list's `label: home-assistant` reads the icon of its profile's first calendar, where a list
+  linked to a calendar read its own.
+- A profile's `id` is derived from its name, else its first calendar or list, until the editor
+  saves it. Renaming a profile, or reordering two that would take the same `id`, changes it.
+
+:::
+
 **→ [People & Shared Spaces](/features/people)** — profiles, their chips, lanes and avatars.
 
 ## 👥 People & Shared Spaces
