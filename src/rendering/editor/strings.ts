@@ -852,16 +852,16 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.flow.review.who': 'Who Sees It',
   'profiles.flow.review.who_same': 'No change.',
   'profiles.flow.review.who_change':
-    '{items} leave {from}’s Who Sees It and take {to}’s, so other people may see them.',
-  'profiles.flow.review.acknowledge': 'I understand other people may see them.',
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see these events.',
+  'profiles.flow.review.acknowledge': 'I understand other people may see these events.',
   'profiles.flow.review.todos': 'To-dos',
   'profiles.flow.review.todos_owner':
     'The to-dos on {lists} count as {to}’s under Only. No to-do is changed, and each keeps its assignees.',
   'profiles.flow.review.look': 'Look',
   'profiles.flow.review.look_same': 'No change.',
-  'profiles.flow.review.look_change': '{items} take {to}’s {looks}.',
+  'profiles.flow.review.look_change': '{items} will use {to}’s {looks}.',
   'profiles.flow.review.stays': 'What Stays',
-  'profiles.flow.review.move_stays': '{items} keep every setting of their own.',
+  'profiles.flow.review.move_stays': 'The settings of {items} stay as they are.',
   'profiles.flow.review.twice_stays':
     'The new entry starts with the settings of {items}. Both show the same events until you change one.',
   'profiles.flow.review.keep_label': 'Keep {label} before {name}’s titles as its own label',

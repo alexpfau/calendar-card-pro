@@ -9540,10 +9540,11 @@ export class CalendarCardProEditor extends LitElement {
       data-add-dialog
       aria-labelledby="add-dialog-title"
       ${ref((element) => {
-        const dialog = element as HTMLDialogElement | undefined;
-        if (dialog !== undefined && !dialog.open && typeof dialog.showModal === 'function') {
-          dialog.showModal();
-        }
+        const node = element as HTMLDialogElement | undefined;
+        if (node === undefined) return;
+        queueMicrotask(() => {
+          if (node.isConnected && !node.open) node.showModal();
+        });
       })}
       @cancel=${(event: Event) => {
         event.preventDefault();

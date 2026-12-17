@@ -88,9 +88,11 @@ export function createDialog(dialog: CreateDialog): TemplateResult {
     aria-busy=${dialog.busy ? 'true' : 'false'}
     ${ref((element) => {
       const node = element as HTMLDialogElement | undefined;
-      if (node !== undefined && !node.open && typeof node.showModal === 'function') {
-        node.showModal();
-      }
+      if (node === undefined) return;
+      // Lit hands the element over before it inserts a new template: open it once inserted.
+      queueMicrotask(() => {
+        if (node.isConnected && !node.open) node.showModal();
+      });
     })}
     @cancel=${(event: Event) => {
       event.preventDefault();
