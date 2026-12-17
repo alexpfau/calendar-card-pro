@@ -42,6 +42,8 @@
   "error": "錯誤：找不到日曆實體或配置不正確",
   "loadFailed": "無法載入：",
   "newEvent": "新活動",
+  "eventTitle": "標題",
+  "eventNotes": "備註",
   "movedTo": "已移至 {time}",
   "undo": "復原",
   "filterTotal": "日曆篩選，{count} 個日曆",

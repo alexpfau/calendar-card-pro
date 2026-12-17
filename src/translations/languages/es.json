@@ -29,6 +29,8 @@
   "error": "Error: La entidad del calendario no se encontró o está mal configurada",
   "loadFailed": "No se pudo cargar:",
   "newEvent": "Nuevo evento",
+  "eventTitle": "Título",
+  "eventNotes": "Notas",
   "movedTo": "Nueva hora: {time}",
   "undo": "Deshacer",
   "filterTotal": "Filtro de calendarios, {count} calendarios",
