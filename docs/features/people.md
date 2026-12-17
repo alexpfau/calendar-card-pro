@@ -166,7 +166,8 @@ profiles:
   characters: a tag gives way first, then the avatar.
 - **Completed to-dos** keep their avatar and labels.
 - **`show_labels: false`** in a layout hides the avatars before titles there too. A to-do's
-  assignee faces stay; see [Assigning To-dos](#assigning-to-dos).
+  assignee faces stay, apart from a to-do given only to its list's own profile, which looks as one
+  given to nobody; see [Assigning To-dos](#assigning-to-dos).
 - **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
   avatars.
 

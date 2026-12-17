@@ -103,7 +103,8 @@ profiles:
 
 - The avatar is the profile's: its person's picture, else its initials, or the picture, icon, emoji
   or letters its `avatar` writes; see [Name, Color & Avatar](/features/people#name-color-avatar).
-  `show_avatar: false` leaves it out for this list alone, and never hides an assignee's face.
+  `show_avatar: false` leaves it out for this list alone, and hides an assignee's face only where
+  that profile alone is assigned.
 - `label` takes what a calendar's does: text, a tag, an emoji, an icon such as `mdi:broom`, a
   picture's address, or a list of those, each drawn in turn. `home-assistant` follows the icon Home
   Assistant holds for the profile's first calendar, else for its first list.
@@ -1365,10 +1366,12 @@ assignee's avatar, several overlapping with nothing drawn between them, up to th
   cards, faces sit at the end of an assigned to-do's row, or before the due of a row of one line.
 - **On calendar days without lanes**, the assignees' avatars take the list's avatar's place before
   the title, each at the same size and in the same circle, so a to-do on Anna's list assigned to
-  Anna looks the same as one assigned to nobody. The list's own label follows them. The list's
+  Anna looks the same as one assigned to nobody. Among several, the list's own profile is drawn as
+  anyone else where its list draws no avatar there. The list's own label follows them. The list's
   avatar comes back once nobody is assigned.
 - **In lanes**, the faces follow the title.
-- `show_avatar: false` on a list hides its profile's avatar, never an assignee's face.
+- `show_avatar: false` on a list hides its profile's avatar, and an assignee's face only where
+  that profile alone is assigned, so the to-do looks as one assigned to nobody.
 
 Priority shows as one to three marks before the title, `!` low to `!!!` high, in a blue that
 `--calendar-card-todo-priority-color` overrides.

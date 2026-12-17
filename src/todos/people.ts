@@ -320,7 +320,7 @@ export function slotAvatar(
   const drawn = (token: string): unknown => {
     const canonical = roster ? canonicalToken(roster, token) : token;
     // Among several, an owner whose list draws nothing there is drawn as anyone else, so the
-    // stack names everyone it is for (`show_avatar: false` never hides an assignee).
+    // stack names everyone it is for; alone, the owner draws as the to-do given to nobody (A17).
     if (isListOwner(session, listId, canonical) && (!several || drawable(unassigned))) {
       return drawable(unassigned) ? unassigned : undefined;
     }
