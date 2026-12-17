@@ -8979,11 +8979,12 @@ class CalendarCardPro extends LitElement {
 
   updated(changedProps: PropertyValues) {
     if (this._futureConfig) return;
+    // Before the pointer's answers, which rewrite every sheet the root has adopted.
+    this._syncIdentitySheet();
     this._drawPointerFeedback();
     this._syncNewShown();
     if (this._syncBodyArrival()) this._formFade = false;
     this._keepTapFocus();
-    this._syncIdentitySheet();
     this._fitMonthLineLabels();
     // A detached card's queued update syncs no session: `todos.js` makes none for it (`onPage`).
     if (this._todoSetup.kind !== 'none' && this._todos) {
@@ -15849,14 +15850,13 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * The profiles' stylesheet, on a card that draws the filter, a tag or an avatar alone: every card
-   * has profiles, so one that draws none of them adopts exactly the sheets it always did. Read
-   * after each render, before it paints, so what the render drew decides.
+   * The profiles' stylesheet, on a card that draws an avatar or a tag alone: every card has
+   * profiles, so one that draws neither adopts exactly the sheets it always did. Read after each
+   * render, before it paints, so what the render drew decides.
    */
   private _syncIdentitySheet(): void {
     if (!this.shadowRoot) return;
     const wanted =
-      (this.config?._profiles !== undefined && this._wantsLegend) ||
       needsIdentityStyles(this.config) ||
       this.shadowRoot.querySelector('.ccp-avatar, .label-tag') !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());

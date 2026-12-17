@@ -230,6 +230,17 @@ const sources = new WeakMap<CSSStyleSheet, string>();
 const copies = new WeakMap<CSSStyleSheet, Map<string, CSSStyleSheet>>();
 /** The stylesheet each copy was made from. */
 const originals = new WeakMap<CSSStyleSheet, CSSStyleSheet>();
+
+/**
+ * The stylesheet an adopted one stands for: itself, or the one it is a copy of, drawn without the
+ * pointer's states, so a sheet taken off a root is found in either form.
+ *
+ * @param sheet - An adopted stylesheet
+ * @returns The stylesheet as written
+ */
+export function originalSheet(sheet: CSSStyleSheet): CSSStyleSheet {
+  return originals.get(sheet) ?? sheet;
+}
 /** Each `<style>` element's own text, where constructable stylesheets are missing. */
 const styleTexts = new WeakMap<HTMLStyleElement, string>();
 /** The answers each `<style>` element was last drawn with (`keyOf`), so it is rewritten once. */

@@ -8,6 +8,7 @@
 
 import { type CSSResult, css } from 'lit';
 
+import { originalSheet } from './pointer-feedback';
 import type * as Types from '../config/types';
 import { avatarStyles } from '../todos/avatar';
 import * as Helpers from '../utils/helpers';
@@ -612,6 +613,10 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean, dark = fal
   }
   if (!adopted.delete(root)) return;
   host?.style?.removeProperty(DARK_PROPERTY);
-  if (sheet) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => each !== sheet);
+  if (sheet) {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+      (each) => originalSheet(each) !== sheet,
+    );
+  }
   root.querySelector('style[data-identities]')?.remove();
 }
