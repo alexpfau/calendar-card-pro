@@ -85,6 +85,9 @@
  * in `grid`, `detached-and-reattached` and `overlay-open` the pill's anchor moved, unchanged, from
  * the end of the axis into that track, the grid container's next child. Nothing else moved.
  *
+ * The paired List date's marker clearance (issue #155) changes only the card's stylesheet
+ * fingerprint; these fixtures have no paired date beside a marker.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

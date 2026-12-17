@@ -12,8 +12,6 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { renderPicture } from './picture';
 import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
-import { UI } from '../config/constants';
-import type { SecondaryCalendar } from '../config/secondary-calendars';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
@@ -483,27 +481,10 @@ export function datePartStyle(declarations: Record<string, string | undefined>) 
     : nothing;
 }
 
-interface ListDatePair {
-  day: string;
-  full: Secondary.SecondaryText;
-}
-
-function listDatePair(
-  date: Date,
-  calendar: SecondaryCalendar | null,
-  language: string,
-): ListDatePair | null {
-  if (!calendar) return null;
-  const day = Secondary.secondaryDate(date, calendar, language, 'day');
-  const full = day && Secondary.secondaryDate(date, calendar, language, 'full');
-  return day && full ? { day: day.text, full } : null;
-}
-
-function pairedMarkerLayout(config: Types.Config, lanes: boolean) {
+function pairedMarker(config: Types.Config): 'dot' | 'pulse' | 'glow' | null {
   if (
     !config.today_indicator ||
-    config.date_vertical_alignment !== 'middle' ||
-    config._dayLine?.anchorToday
+    (config.date_vertical_alignment !== 'middle' && !config._dayLine?.anchorToday)
   ) {
     return null;
   }
@@ -517,43 +498,7 @@ function pairedMarkerLayout(config: Types.Config, lanes: boolean) {
     return null;
   }
 
-  const start = lanes ? UI.LANE_DATE_PADDING_START : UI.LIST_DATE_PADDING_START;
-  const end = lanes
-    ? `max(0px, calc(${UI.LANE_DATE_PADDING_END}px - (var(--calendar-card-lane-gap) - 1px) / 2))`
-    : `${UI.LIST_DATE_PADDING_END}px`;
-  const room = lanes
-    ? `calc(${end} + max(0px, calc((var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width))) / 2 - 1px)))`
-    : end;
-  const radius = `calc(var(--calendar-card-today-indicator-size) * ${type === 'pulse' ? 0.55 : 0.5})`;
-  // The marker measures from the padded cell, the pair from its content. Shift the line at a
-  // fixed width so no second date that fit before can wrap. Move the marker toward the edge
-  // when the usable room beyond the date's content is not enough for that shift.
-  const leading = `clamp(-3px, calc(15% + (${start}px + ${end}) * 0.15 - ${start}px + ${radius} + 1px), calc(${room} - 6px))`;
-  return {
-    inset: leading,
-    position: `clamp(${radius}, 15%, calc(${start}px + ${room} - 7px - ${radius}))`,
-  };
-}
-
-/** Render the date and marker from the same paired-date geometry for either List cell. */
-export function renderListDateContent(
-  date: Date,
-  config: Types.Config,
-  language: string,
-  isToday: boolean,
-  weatherContent: TemplateResult | typeof nothing,
-  hass: Types.Hass | null | undefined,
-  lanes: boolean,
-): { date: TemplateResult; indicator: TemplateResult | typeof nothing } {
-  const inline = listDatePair(date, Secondary.secondaryCalendarOf(config), language);
-  const layout = inline && isToday ? pairedMarkerLayout(config, lanes) : null;
-  return {
-    date: renderDateContent(date, config, language, isToday, weatherContent, hass, 'list', {
-      inline,
-      inset: layout?.inset,
-    }),
-    indicator: renderTodayIndicator(config, isToday, 'absolute', layout?.position),
-  };
+  return type;
 }
 
 /**
@@ -567,7 +512,6 @@ export function renderListDateContent(
  * @param hass Home Assistant instance, whose country decides which days are the weekend,
  *   or its language when no country is set
  * @param place Where the block is drawn: the List's date column, or a Columns or Grid header
- * @param pair The List column's alternate date and any marker clearance already resolved
  * @returns Rendered date block contents
  */
 export function renderDateContent(
@@ -578,7 +522,6 @@ export function renderDateContent(
   weatherContent: TemplateResult | typeof nothing = nothing,
   hass?: Types.Hass | null,
   place: 'list' | 'header' = 'list',
-  pair?: { inline: ListDatePair | null; inset?: string },
 ): TemplateResult {
   const isWeekendDay = FormatUtils.isWeekendDate(date, hass);
   const { isPast } = classifyDay(date.getTime());
@@ -615,11 +558,12 @@ export function renderDateContent(
     opacity,
   };
   const calendar = Secondary.secondaryCalendarOf(config);
-  const inline = pair
-    ? pair.inline
-    : place === 'list'
-      ? listDatePair(date, calendar, language)
-      : null;
+  const alternate =
+    place === 'list' && calendar ? Secondary.secondaryDate(date, calendar, language, 'day') : null;
+  const full =
+    alternate && calendar ? Secondary.secondaryDate(date, calendar, language, 'full') : null;
+  const inline = alternate && full ? { day: alternate.text, full } : null;
+  const marker = inline && isToday ? pairedMarker(config) : null;
 
   // Prettier 3.9 would put the `${…}` below on lines of its own and re-indent the month
   // template inside it, which moves the whitespace beside its text node and with it the
@@ -638,11 +582,11 @@ export function renderDateContent(
       ${weekday}
     </div>
     <div
-      class=${inline ? 'list-date-line' : dayClass}
+      class=${inline ? `list-date-line${marker ? ' paired-marker' : ''}${marker === 'pulse' ? ' paired-pulse' : ''}` : dayClass}
       style=${inline ? 'position:relative' : datePartStyle(dayStyle)}
     >
       ${inline
-        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size), pair?.inset)
+        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size), marker !== null)
         : day}
     </div>
     ${config.show_month
@@ -676,16 +620,15 @@ function renderListDay(
   alternate: string,
   title: string,
   fontSize: string | undefined,
-  markerInset: string | undefined,
+  besideMarker: boolean,
 ): TemplateResult {
   // The strut sizes the block from the Gregorian day, so the flex line's two font sizes
   // resolve independently. An alternate that wraps is clipped a line below the visible one.
   return html`<div
       style=${styleMap({
         position: 'absolute',
-        inset: '0',
-        'inset-inline': markerInset ? `${markerInset} auto` : '-3px',
-        'inline-size': markerInset ? 'calc(100% + 6px)' : undefined,
+        inset: besideMarker ? undefined : '0',
+        'inset-inline': besideMarker ? undefined : '-3px',
         display: 'flex',
         'flex-wrap': 'wrap',
         'align-items': 'baseline',
@@ -2172,14 +2115,12 @@ function parseIndicatorPosition(position: string): Record<string, string> {
  * @param layout Placement strategy — `absolute` positions by percentage from
  *   `today_indicator_position` (list view), `inline` ignores that option and lets the
  *   indicator flow inside the column-view day header.
- * @param pairedPosition The default circle's inline placement when a second List date needs room
  * @returns TemplateResult or nothing
  */
 export function renderTodayIndicator(
   config: Types.Config,
   isToday: boolean,
   layout: 'absolute' | 'inline' = 'absolute',
-  pairedPosition?: string,
 ): TemplateResult | typeof nothing {
   if (!config.today_indicator || !isToday) {
     return nothing;
@@ -2195,7 +2136,6 @@ export function renderTodayIndicator(
 
   const positionStyles =
     layout === 'inline' ? {} : parseIndicatorPosition(config.today_indicator_position);
-  if (pairedPosition !== undefined) positionStyles['inset-inline-start'] = pairedPosition;
 
   return html`
     <div class="today-indicator-container${layout === 'inline' ? ' inline' : ''}">

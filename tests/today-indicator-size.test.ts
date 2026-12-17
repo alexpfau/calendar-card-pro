@@ -430,13 +430,16 @@ describe('the rendered card', () => {
       expect(today.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 28');
       expect(tomorrow.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 29');
       expect(tomorrow.style.insetInline).toBe('-3px');
-      expect(today.style.insetInline.includes(PROPERTY)).toBe(reserved);
-      expect(today.style.inlineSize).toBe(reserved ? 'calc(100% + 6px)' : '');
+      expect(tomorrow.parentElement?.classList.contains('paired-marker')).toBe(false);
+      expect(today.parentElement?.classList.contains('paired-marker')).toBe(reserved);
+      expect(today.parentElement?.classList.contains('paired-pulse')).toBe(
+        name === 'pulse at an equivalent position',
+      );
+      expect(today.style.insetInline).toBe(reserved ? '' : '-3px');
       const marker = today.closest('.date-column')!.querySelector<HTMLElement>('.today-indicator');
-      expect(marker?.style.insetInlineStart.includes(PROPERTY)).toBe(reserved);
+      expect(marker?.style.insetInlineStart).toBe(name === 'horizontal override' ? '30%' : '15%');
       if (name === 'lanes') {
         expect(today.closest('.lane-day')).not.toBeNull();
-        expect(today.style.insetInline).toContain('--calendar-card-lane-gap');
       }
     },
   );

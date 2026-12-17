@@ -4164,6 +4164,26 @@ describe('the day line (backlog item 493)', () => {
     expect(anchor(without)).toBeNull();
   });
 
+  it('leaves room beside the paired date only where the Day Line anchors the top-aligned dot', async () => {
+    const config = {
+      view: 'list',
+      days_to_show: 3,
+      today_indicator: 'dot',
+      secondary_calendar: 'hebrew',
+    };
+    const anchored = await mount(config);
+    expect($(anchored, '.day-anchor .list-date-line.paired-marker')).not.toBeNull();
+    expect($(anchored, '.day-anchor ha-icon.today-indicator')?.getAttribute('style')).toContain(
+      'inset-inline-start:15%',
+    );
+    expect($$(anchored, '.list-date-line.paired-marker')).toHaveLength(1);
+    anchored.remove();
+
+    const unanchored = await mount({ ...config, today_indicator_position: '15% 50%' });
+    expect($(unanchored, '.list-date-line .secondary-date')).not.toBeNull();
+    expect($(unanchored, '.list-date-line.paired-marker')).toBeNull();
+  });
+
   it('gives tinted events a 4px gap where event_gap is unwritten, to-dos with them', async () => {
     const gap = (card: Card) => card$(card).style.getPropertyValue('--calendar-card-event-gap');
     const tinted = await mount({ view: 'list', days_to_show: 3, event_background_opacity: 20 });

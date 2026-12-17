@@ -5,7 +5,6 @@ import { css } from 'lit';
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
 import * as Config from '../config/config';
-import { UI } from '../config/constants';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 // Imported by name rather than reached through ViewConfig so that the one declaration
@@ -16,9 +15,6 @@ import * as ViewConfig from '../config/view';
 import { GRID_AXIS_PADDING_END_PX, GRID_AXIS_PADDING_START_PX } from '../config/view';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
-
-// Keep the full declaration below on one line so its CSS matches the unpaired List's capture.
-const { LANE_DATE_PADDING_END: LANE_END } = UI;
 
 /**
  * The grid disclosure ladder can reveal one, two, or three title lines as the block grows.
@@ -2691,8 +2687,30 @@ export const cardStyles = css`
     text-align: center;
     position: relative;
 
-    padding-inline-start: ${UI.LIST_DATE_PADDING_START}px;
-    padding-inline-end: ${UI.LIST_DATE_PADDING_END}px;
+    --date-pad-start: 8px;
+    --date-pad-end: 12px;
+    --date-room: calc(var(--date-pad-end) - 4px);
+    padding-inline: var(--date-pad-start) var(--date-pad-end);
+  }
+
+  /* The marker measures from the padded cell, the pair from its content. Keep the pair's
+     ordinary width and leave room before the event accent even when a large marker needs more. */
+  .list-date-line.paired-marker > :first-child {
+    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) / 2);
+    inset-block: 0;
+    inset-inline-start: clamp(
+      -3px,
+      calc(
+        15% + (var(--date-pad-start) + var(--date-pad-end)) * 0.15 - var(--date-pad-start) +
+          var(--date-marker-radius) + 1px
+      ),
+      calc(var(--date-room) - 6px)
+    );
+    inline-size: calc(100% + 6px);
+  }
+
+  .list-date-line.paired-pulse > :first-child {
+    --date-marker-radius: calc(var(--calendar-card-today-indicator-size) * 0.55);
   }
 
   /* List-view today indicators are positioned inside the full date cell.
@@ -7188,8 +7206,21 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     justify-content: var(--calendar-card-lane-date-justify, center);
-    padding-inline-start: ${UI.LANE_DATE_PADDING_START}px;
-    padding-inline-end: max(0px, calc(${LANE_END}px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    --date-pad-start: 16px;
+    --date-pad-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    --date-room: calc(
+      var(--date-pad-end) +
+        max(
+          0px,
+          (var(--calendar-card-lane-gap) - max(1px, var(--calendar-card-lane-separator-width))) /
+            2 - 1px
+        )
+    );
+  }
+
+  .lane-matrix > .lane-day > .date-column > .day-anchor {
+    --date-pad-start: var(--day-anchor-start, 8px);
+    --date-pad-end: var(--day-anchor-end, 12px);
   }
 
   .lane-matrix > .lane-day > .lane-cell {
