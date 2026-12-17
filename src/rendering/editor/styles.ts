@@ -789,6 +789,17 @@ export default css`
     outline: none;
   }
 
+  /* Headings and titles take focus only when the editor moves it there, and show its ring only
+     after the keyboard. WebKit matches focus-visible on that focus after a press or a tap too, so
+     the editor marks a pointer as the last input itself (pointer, set in element.ts). */
+  :host([pointer]) .heading:focus,
+  :host([pointer]) .page-title:focus,
+  :host([pointer]) .wizard-title:focus,
+  :host([pointer]) .field:focus,
+  :host([pointer]) .add-dialog-head h2:focus {
+    outline: none;
+  }
+
   .label {
     padding: 0;
     color: var(--primary-text-color);
@@ -2928,6 +2939,187 @@ export default css`
     inline-size: 20px;
     block-size: 20px;
     margin: 0;
+  }
+
+  /* The review: Who Sees It and the to-dos as tinted boxes, the warning one in the warning color
+     with its checkbox inside, a line between it and its checkbox. */
+  .move-review {
+    gap: 12px;
+  }
+
+  .move-review-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .move-review-text {
+    margin: 0;
+  }
+
+  .move-callout {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    background: var(--secondary-background-color);
+  }
+
+  .move-callout .move-review-text {
+    color: var(--secondary-text-color);
+  }
+
+  .move-callout.warning {
+    background: rgba(var(--rgb-warning-color, 255, 166, 0), 0.24);
+  }
+
+  .move-callout.warning .move-review-text {
+    color: var(--primary-text-color);
+  }
+
+  .move-callout-icon {
+    --mdc-icon-size: 22px;
+    flex: none;
+    color: color-mix(in oklab, var(--warning-color, #ffa600) 55%, var(--primary-text-color));
+  }
+
+  .move-callout .move-check {
+    margin-block-start: 4px;
+    border-block-start: 1px solid var(--divider-color);
+  }
+
+  .move-review-line {
+    margin: 0;
+    color: var(--secondary-text-color);
+  }
+
+  .move-review-line strong {
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+
+  /* Each calendar or list moved: its name, then its looks under the profile it leaves and the one
+     it goes to, the new side tinted, as the design's review draws them. */
+  .move-compare {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .move-compare-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .move-compare-table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .move-compare-table th,
+  .move-compare-table td {
+    padding: 8px;
+    border-block-end: 1px solid var(--divider-color);
+    text-align: start;
+    vertical-align: middle;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  .move-compare-table tbody tr:last-child > * {
+    border-block-end: none;
+  }
+
+  .move-compare-table thead th,
+  .move-compare-table thead td {
+    vertical-align: bottom;
+  }
+
+  .move-compare-table tbody th {
+    inline-size: 30%;
+    padding-inline-start: 0;
+    color: var(--secondary-text-color);
+  }
+
+  .move-compare-table .to {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.1);
+  }
+
+  .move-compare-table thead .to {
+    border-start-start-radius: 12px;
+    border-start-end-radius: 12px;
+  }
+
+  .move-compare-table tbody tr:last-child .to {
+    border-end-start-radius: 12px;
+    border-end-end-radius: 12px;
+  }
+
+  .move-compare-table tr.same td {
+    color: var(--secondary-text-color);
+  }
+
+  .move-compare-table tr.changed td.to {
+    font-weight: 500;
+  }
+
+  .move-compare-side {
+    display: block;
+    color: var(--secondary-text-color);
+    font-size: 13px;
+  }
+
+  .move-compare-who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+
+  .move-compare-who .ccp-avatar {
+    --ccp-avatar-size: 28px;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .move-compare-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .move-prefix .ccp-avatar {
+    --ccp-avatar-size: 24px;
+    font-size: 11px;
+    flex: none;
+  }
+
+  .move-prefix .cal-badge {
+    inline-size: auto;
+    min-inline-size: 24px;
+    max-inline-size: 100%;
+    font-size: 15px;
+    text-overflow: ellipsis;
+  }
+
+  .move-swatch {
+    flex: none;
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: 50%;
+  }
+
+  .move-swatch.neutral {
+    box-sizing: border-box;
+    border: 2px solid var(--secondary-text-color);
   }
 
   .create-offers {

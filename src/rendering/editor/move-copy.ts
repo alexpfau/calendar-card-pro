@@ -23,6 +23,7 @@
 
 import { OWNER, type Tree, entityOf, mintId, ownerOf, profilesOf } from './profiles';
 import * as Profiles from './profiles';
+import { PROFILE_PREFIX, isProfileUnit, profileLane } from '../../config/profiles';
 import type * as Types from '../../config/types';
 
 type Block = Record<string, unknown>;
@@ -460,11 +461,36 @@ export interface CopyChange {
   readonly after: unknown;
 }
 
+/**
+ * One calendar entry or list a move or Show Twice puts under another profile, as it is now and as
+ * it will be, which the review draws side by side.
+ */
+export interface Compared {
+  readonly source: Source;
+  readonly kind: 'calendar' | 'list';
+  readonly entity: string;
+  /**
+   * Its block, which a move carries over unchanged and Show Twice copies: its own color and label,
+   * the same before and after.
+   */
+  readonly block: Readonly<Block>;
+  /** The profile it is under now, by id, in the working form. */
+  readonly from: string;
+  /** The profile it will be under, by id, in {@link Review.after}: a profile made on the way too. */
+  readonly to: string;
+  /** What it looks like differently there, in {@link LOOKS} order. */
+  readonly changes: ReadonlyArray<Look>;
+}
+
 /** What the review step says. */
 export interface Review {
   readonly action: Action;
   /** Move: what moves from each profile, and what it changes. */
   readonly from: ReadonlyArray<FromProfile>;
+  /** Move and Show Twice: each calendar entry and list, compared, in the order picked. */
+  readonly items: ReadonlyArray<Compared>;
+  /** The working form as applying would leave it, where {@link Compared.to} is read. */
+  readonly after: Tree;
   /**
    * Whether more people may see something than before: a calendar or list leaving a profile with
    * conditions for one with other conditions or none, which asks to be acknowledged.
@@ -496,6 +522,12 @@ function sourceBlock(tree: Tree, item: Item | undefined): Block | undefined {
   const value = all[item.index];
   return typeof value === 'string' ? { entity: value } : isBlock(value) ? value : undefined;
 }
+
+/** The key of a calendar's and a list's own color, which wins over its profile's. */
+export const OWN_COLOR: Readonly<Record<Item['kind'], string>> = {
+  calendar: 'accent_color',
+  list: 'color',
+};
 
 /** What a calendar or list is, and never copied: its entity, name and profile. */
 const NOT_COPIED: ReadonlySet<string> = new Set([
@@ -548,6 +580,80 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 
+/** Home Assistant, as far as names are read from it. */
+type Names = Pick<Types.Hass, 'states'> | null | undefined;
+
+/** A name as two names are compared: trimmed, in one case (`todos/list-avatar.ts`). */
+const fold = (name: string) => name.trim().toLocaleLowerCase();
+
+/** A list's name as the card draws it: written on it, else Home Assistant's, else its entity id. */
+function listName(block: Readonly<Block>, hass: Names): string {
+  if (typeof block.name === 'string' && block.name.trim() !== '') return block.name;
+  const entity = String(block.entity ?? '');
+  const friendly = hass?.states?.[entity]?.attributes?.friendly_name;
+  return typeof friendly === 'string' && friendly.trim() !== '' ? friendly : entity;
+}
+
+/**
+ * Whether a calendar's or a list's titles carry its profile's avatar, as the card draws them: not
+ * with Show Avatar off, nor under a profile whose avatar is None, nor, for a list Show Avatar does
+ * not turn on, under a profile that is that list alone under its name, with no avatar or person
+ * written (`todos/list-avatar.ts` › `standsForList`).
+ *
+ * @param block - The calendar's or the list's block
+ * @param config - The working form it is read in
+ * @param id - The profile it is under there
+ * @param kind - A calendar or a list
+ * @param hass - Home Assistant, for the names compared
+ * @returns Whether the avatar is drawn
+ */
+export function drawsAvatar(
+  block: Readonly<Block>,
+  config: Raw,
+  id: string,
+  kind: Item['kind'],
+  hass?: Names,
+): boolean {
+  if (block.show_avatar === false || Profiles.headOf(config, id).avatar === 'none') return false;
+  if (kind === 'calendar' || block.show_avatar === true) return true;
+  const profile = profilesOf(config).find((each) => each.id === id);
+  if (profile === undefined || profile.calendars.length > 0 || profile.lists.length > 1) {
+    return true;
+  }
+  if (profile.avatar !== undefined || profile.person !== undefined) return true;
+  return fold(listName(block, hass)) !== fold(Profiles.nameOf(profile, config, hass));
+}
+
+/**
+ * The lane a calendar's or a list's rows draw in under a profile, as the card resolves it
+ * (`config/profiles.ts` › `profileLane`): a profile's own lane by its id, a lane named in YAML by
+ * its text, or `false` for none.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @param kind - A calendar's lane, or a list's, which a profile's `lane: false` leaves out
+ * @returns The lane
+ */
+export function laneOf(
+  config: Raw,
+  id: string,
+  kind: Item['kind'],
+): { readonly profile: string } | { readonly text: string } | false {
+  const profiles = profilesOf(config);
+  const profile = profiles.find((each) => each.id === id);
+  if (profile === undefined) return { profile: id };
+  const lane = profileLane(profile, new Map(profiles.map((each) => [each.id, each])));
+  // A profile written `lane: false` draws its calendars in its own lane and its lists in none.
+  if (kind !== 'calendar' && !lane.lists) return false;
+  return isProfileUnit(lane.key)
+    ? { profile: lane.key.slice(PROFILE_PREFIX.length) }
+    : { text: lane.key };
+}
+
+/** The chip a profile's calendars and lists answer to: none, or its own, hidden at first or not. */
+const chipOf = (id: string, head: Readonly<Block>): unknown =>
+  head.show_in_legend === false ? false : [id, head.hidden_by_default === true];
+
 /**
  * What the review step says, for the flow as chosen.
  *
@@ -555,12 +661,14 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
  * @param tree - The working form and its keys
  * @returns The review
  */
-export function reviewOf(flow: Flow, tree: Tree): Review {
+export function reviewOf(flow: Flow, tree: Tree, hass?: Names): Review {
   const items = itemsOf(tree);
   const action = flow.action ?? 'move';
   const empty: Review = {
     action,
     from: [],
+    items: [],
+    after: tree,
     widens: false,
     lists: [],
     firstChanges: [],
@@ -602,8 +710,11 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
     const owner = item.owner ?? '';
     byOwner.set(owner, [...(byOwner.get(owner) ?? []), item]);
   }
-  const after = applied(flow, tree, () => -1).tree;
+  const result = applied(flow, tree, () => -1);
+  const after = result.tree;
   const targetId = flow.target === NEW_TARGET ? NEW_TARGET : (flow.target ?? '');
+  const landed = result.made ?? flow.target ?? '';
+  const landedHead = Profiles.headOf(after.config, landed);
   const from: FromProfile[] = [];
   let widens = false;
   for (const [owner, moved] of byOwner) {
@@ -646,9 +757,56 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       }
     }
   }
+  const compared: Compared[] = picked.flatMap((item) => {
+    const owner = item.owner;
+    // A calendar shown twice under its own profile is compared too: its second entry, alike.
+    if (owner === undefined || (action === 'move' && owner === flow.target)) return [];
+    const block = sourceBlock(tree, item) ?? { entity: item.entity };
+    const head = Profiles.headOf(tree.config, owner);
+    const changes = LOOKS.filter((look) => {
+      if (look === 'color') {
+        // A color of its own stays with it, whatever its profile's.
+        const own = block[OWN_COLOR[item.kind]];
+        return own === undefined && !same(head.color, landedHead.color);
+      }
+      // Under another profile it answers to that profile's chip, even where both chips are alike.
+      if (look === 'chip') return !same(chipOf(owner, head), chipOf(landed, landedHead));
+      if (look === 'lane') {
+        return !same(
+          laneOf(tree.config, owner, item.kind),
+          laneOf(after.config, landed, item.kind),
+        );
+      }
+      // An avatar it never draws, with Show Avatar off or under a profile drawing none, is no
+      // change, whichever profile it is under.
+      if (look === 'avatar') {
+        const before = drawsAvatar(block, tree.config, owner, item.kind, hass);
+        const now = drawsAvatar(block, after.config, landed, item.kind, hass);
+        if (!before && !now) return false;
+        if (before !== now) return true;
+      }
+      return !same(
+        effectiveLook(look, owner, head, tree),
+        effectiveLook(look, landed, landedHead, after),
+      );
+    });
+    return [
+      {
+        source: item.source,
+        kind: item.kind,
+        entity: item.entity,
+        block,
+        from: owner,
+        to: landed,
+        changes,
+      },
+    ];
+  });
   return {
     action,
     from,
+    items: compared,
+    after,
     widens,
     lists:
       action === 'move' ? picked.filter((i) => i.kind !== 'calendar').map((i) => i.entity) : [],
@@ -821,8 +979,6 @@ export interface FlowWords {
   readonly why: Readonly<Record<Why, string>>;
   /** The type chips' names. */
   readonly only: Readonly<Record<Flow['only'], string>>;
-  /** What a move takes, as the review names it. */
-  readonly looks: Readonly<Record<Look, string>>;
   /** All Calendars & Lists' Select, and Done while it selects. */
   readonly select: { readonly select: string; readonly done: string };
 }
@@ -879,13 +1035,6 @@ export function flowWords(t: Translate): FlowWords {
       all: t('profiles.flow.only.all'),
       calendar: t('profiles.flow.only.calendar'),
       list: t('profiles.flow.only.list'),
-    },
-    looks: {
-      color: t('profiles.flow.look.color'),
-      avatar: t('profiles.flow.look.avatar'),
-      visibility: t('profiles.flow.look.visibility'),
-      chip: t('profiles.flow.look.chip'),
-      lane: t('profiles.flow.look.lane'),
     },
     select: { select: t('profiles.sources.select'), done: t('profiles.sources.done') },
   };
