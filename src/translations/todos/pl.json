@@ -64,7 +64,7 @@
   "reasonNotOnCard": "Jego lista nie jest już na tej karcie.",
   "reasonUnknown": "Nie podano przyczyny.",
   "descriptionNotKept": "{list} nie przechowuje notatek.",
-  "lineNotKept": "Osoba przypisana i priorytet nie zostaną przeniesione do listy {list}.",
+  "lineNotKept": "Przypisanie i priorytet nie zostaną przeniesione do listy {list}.",
   "timeNotKept": "{list} nie przechowuje godzin.",
   "dateNotKept": "{list} nie przechowuje dat.",
   "clearProgress": "Usunięto {done} z {total}",

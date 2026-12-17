@@ -11,7 +11,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken, limitedGate, notesLimit } from './assignees';
+import { canonicalToken, limitedGate, notesLimit, toggleAssignee } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
@@ -36,7 +36,7 @@ import {
 } from './move';
 import { type Priority, sameAssignees } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
-import { faces, personTile, priorityMarks } from './people';
+import { faces, peopleNames, personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
@@ -636,16 +636,16 @@ interface Picks {
 }
 
 /**
- * The details' Assigned To and Priority (backlog item 817, DESIGN §3, A2) as dropdown rows, as
+ * The details' Assigned To and Priority (backlog item 817, DESIGN §3) as dropdown rows, as
  * Reminders draws its own: a field row with its icon, its label, its value and the up-and-down
  * mark, which opens a menu under it. Assigned To's menu is None, a line, then every profile with
  * its face and name, in the card's order; Priority's is None, a line, then Low, Medium and High.
  *
- * Assigned To is one choice: a pick replaces whom the to-do is assigned to with that one, and None
- * clears it. A to-do whose line names several recognized profiles shows them all, closed and in
- * its menu, each checked. Tokens the card does not know are never shown and are kept on every
- * write. The menu follows the add row's menus: Arrow keys move between its rows, Home and End to
- * its ends, Escape and Tab close it, and focus returns to the row.
+ * Assigned To takes any number of profiles (backlog item 849): a press on a profile adds or takes
+ * it off and the menu stays open, the line keeping the order they were picked in; None takes
+ * everyone off and closes it. Its value is one face and name, or the faces of several, every name
+ * in its accessible name and tooltip. Tokens the card does not know are never shown and are kept
+ * on every write. The menus are the card's one dropdown (`kit.menu.choice`).
  *
  * @param session - The surface's session
  * @param picks - What is held and picked, and how a pick changes it
@@ -675,6 +675,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
     words: string,
     options: readonly ChoiceOption[],
     pick: (key: string) => void,
+    title?: string,
   ) =>
     html`<div class="todo-pick" data-pick=${menu}>
       ${session.kit.menu.choice({
@@ -683,9 +684,11 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
         align: 'end',
         options,
         pick,
+        ...(menu === 'assignees' && { multiple: true }),
         trigger: {
           className: 'cell field todo-pick-row',
           label: `${label}, ${words}`,
+          ...(title !== undefined && { title }),
           disabled: !picks.editable,
           content: html`${fieldIcon(lit, icon)}<span class="field-label">${label}</span
             ><span class="field-value">${value}</span>${fieldEnd(lit, ICON_UPDOWN)}`,
@@ -693,20 +696,21 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
       })}
     </div>`;
 
-  const names = held.map((token) => personTile(session, token));
+  // One assignee reads as her face and name; several as their faces, every name in the words.
+  const names = held.length ? peopleNames(session, held) : '';
   const assigned = picks.offersAssignees
     ? dropdownRow(
         'assignees',
         ICON_PERSON,
         s.assignedTo,
-        names.length
-          ? html`${faces(session, held, 'tile', 3)}<span dir="auto"
-                >${names.map((each) => each.name).join(', ')}</span
-              >`
-          : s.assigneeNone,
-        names.length ? names.map((each) => each.name).join(', ') : s.assigneeNone,
+        held.length > 1
+          ? faces(session, held, 'tile', 3)
+          : held.length
+            ? html`${faces(session, held, 'tile', 3)}<span dir="auto">${names}</span>`
+            : s.assigneeNone,
+        held.length ? names : s.assigneeNone,
         [
-          { key: '', label: s.assigneeNone, selected: held.length === 0 },
+          { key: '', label: s.assigneeNone, selected: held.length === 0, closes: true },
           ...tokens.map((token, index) => {
             const tile = personTile(session, token);
             return {
@@ -718,7 +722,9 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
             };
           }),
         ],
-        (token) => picks.set({ assignees: token ? [token, ...unknown] : unknown }),
+        (token) =>
+          picks.set({ assignees: token ? [...toggleAssignee(held, token), ...unknown] : unknown }),
+        held.length > 1 ? session.inDirection(`${s.assignedTo}, ${names}`) : undefined,
       )
     : nothing;
   if (!picks.offersPriority) return assigned as TemplateResult;

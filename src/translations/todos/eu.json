@@ -58,7 +58,7 @@
   "reasonNotOnCard": "Haren zerrenda ez dago txartel honetan jada.",
   "reasonUnknown": "Ez da arrazoirik eman.",
   "descriptionNotKept": "{list} zerrendak ez ditu oharrak gordetzen.",
-  "lineNotKept": "Esleitutako pertsona eta lehentasuna ez dira {list} zerrendara eramango.",
+  "lineNotKept": "Esleipena eta lehentasuna ez dira {list} zerrendara eramango.",
   "timeNotKept": "{list} zerrendak ez ditu orduak gordetzen.",
   "dateNotKept": "{list} zerrendak ez ditu datak gordetzen.",
   "clearProgress": "Kenduta: {done}/{total}",

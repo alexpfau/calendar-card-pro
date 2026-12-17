@@ -18,9 +18,9 @@
  *   and Completed by date, the Overdue peek): faces at the row's end, up to three, then "+N".
  * - **Under one list's header** (the sidebar's Lists, a list's page, All's cards): faces at the
  *   row's end, or before the due on the sidebar's one-line rows.
- * - **On calendar days without lanes**: the first assignee's avatar takes the place of the list's,
- *   drawn exactly as it is ({@link slotAvatar}), ahead of the list's own label, then "+N" for any
- *   more; the list's avatar comes back once nobody is assigned.
+ * - **On calendar days without lanes**: the assignee's avatar takes the place of the list's, drawn
+ *   exactly as it is ({@link slotAvatar}), ahead of the list's own label; several overlap there, up
+ *   to three, then "+N" (backlog item 849); the list's avatar comes back once nobody is assigned.
  * - **In lanes**: faces after the title.
  *
  * A row's name says its assignees and priority in words, "not assigned" included where the card
@@ -293,15 +293,17 @@ export function faces(
  * given to nobody, `unassigned`, nothing included, so a to-do on Anna's list given to Anna looks the
  * same whatever hides her avatar there (`avatar: none`, `show_avatar: false`, `show_labels: false`).
  * Anyone else is drawn by their own avatar, or their initials on the neutral disc where their
- * profile writes `avatar: none` (A12). The first who draws something leads, and "+N" counts the
- * people after them that an older build gave it.
+ * profile writes `avatar: none` (A12). Several overlap, each drawn as the place would draw them
+ * alone, up to three, then "+N" on a neutral disc of the same size for everyone else it names
+ * (backlog item 849), the list's own profile counted only where the place draws it; one is drawn
+ * exactly as the place draws the list's avatar, with nothing around it.
  *
  * @param session - The surface's session
  * @param tokens - Their tokens, never empty
  * @param listId - The to-do's list, whose profile's `avatar_size` the place is drawn at
  * @param small - Whether the place is a one-line entry's, under about 16px
  * @param unassigned - What the place draws for the to-do given to nobody; undefined for nothing
- * @returns The avatar, and "+N"; undefined where nobody it names draws anything there
+ * @returns The avatar, or the stack and "+N"; undefined where nobody it names draws anything there
  */
 export function slotAvatar(
   session: Session,
@@ -327,17 +329,24 @@ export function slotAvatar(
       className: 'row-avatar',
     });
   };
-  for (const [at, token] of tokens.entries()) {
-    const avatar = drawn(token);
-    if (avatar === undefined) continue;
-    const more = tokens.length - at - 1;
-    return more > 0
-      ? html`${avatar}<span class="todo-slot-more" aria-hidden="true"
-            ><bdi dir="ltr">+${more}</bdi></span
-          >`
-      : html`${avatar}`;
-  }
-  return undefined;
+  // Four people read as three avatars and "+1", never as a fourth squeezed in. The list's own
+  // profile, where the place draws nothing for it, is not counted, as it is not drawn alone.
+  const avatars = tokens.map(drawn).filter((avatar) => avatar !== undefined);
+  if (avatars.length === 0) return undefined;
+  const shown = avatars.slice(0, 3);
+  const more = avatars.length - shown.length;
+  if (shown.length === 1 && more === 0) return html`${shown[0]}`;
+  const rest =
+    more > 0
+      ? renderAvatar(
+          { html, picture: session.kit.picture },
+          { shape: { kind: 'initials', letters: `+${more}` }, name: `+${more}` },
+          { className: 'row-avatar todo-slot-more' },
+        )
+      : nothing;
+  return html`<span class="todo-slot-stack" data-count=${shown.length + (more > 0 ? 1 : 0)}
+    >${shown}${rest}</span
+  >`;
 }
 
 /**

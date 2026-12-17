@@ -58,7 +58,7 @@
   "reasonNotOnCard": "Списъкът ѝ вече не е в тази карта.",
   "reasonUnknown": "Не беше посочена причина.",
   "descriptionNotKept": "{list} не съхранява бележки.",
-  "lineNotKept": "Възложеното лице и приоритетът ѝ няма да бъдат пренесени в {list}.",
+  "lineNotKept": "Възлагането и приоритетът няма да бъдат пренесени в {list}.",
   "timeNotKept": "{list} не съхранява час.",
   "dateNotKept": "{list} не съхранява дати.",
   "clearProgress": "Премахнати {done} от {total}",

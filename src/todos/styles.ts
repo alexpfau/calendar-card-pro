@@ -1150,7 +1150,8 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     @supports (block-size: 1lh) {
       .todo-grid-label:has(> .todo-label > .label-image):not(:has(.calendar-label)),
       .todo-grid-label:has(> .todo-label > .label-icon):not(:has(.calendar-label)),
-      .todo-grid-label:has(> .ccp-avatar):not(:has(.calendar-label)) {
+      .todo-grid-label:has(> .ccp-avatar):not(:has(.calendar-label)),
+      .todo-grid-label:has(> .todo-slot-stack):not(:has(.calendar-label)) {
         align-self: flex-start;
         block-size: 1lh;
       }
@@ -4362,8 +4363,23 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .column-events
       > .todo-cell
       .todo-title:where(:not(.todo-title-split):has(> .todo-avatar-lead)) {
-      text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) + 4px));
-      padding-inline-start: calc(var(--ccp-avatar-size, 1em) + 4px);
+      text-indent: calc(-1 * (var(--ccp-avatar-size, 1em) * var(--todo-slot-span, 1) + 4px));
+      padding-inline-start: calc(var(--ccp-avatar-size, 1em) * var(--todo-slot-span, 1) + 4px);
+    }
+
+    /* Several assignees overlapping in the avatar's place (people.ts › slotAvatar, backlog item
+       849) are as wide as one avatar plus 0.77 of one for each after it, which the hanging indent
+       above takes in. */
+    .todo-title:has(> .todo-avatar-lead > .todo-slot-stack[data-count='2']) {
+      --todo-slot-span: 1.77;
+    }
+
+    .todo-title:has(> .todo-avatar-lead > .todo-slot-stack[data-count='3']) {
+      --todo-slot-span: 2.54;
+    }
+
+    .todo-title:has(> .todo-avatar-lead > .todo-slot-stack[data-count='4']) {
+      --todo-slot-span: 3.31;
     }
 
     .day-table td.todo-cell .todo-title:not(.todo-title-split):has(> .todo-label > .label-icon),
@@ -6789,10 +6805,9 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       object-fit: cover;
     }
 
-    /* Several faces overlap, each kept apart from the one under it by a rim of the card. */
+    /* Several faces overlap, nothing drawn between them (backlog item 849). */
     .todo-face + .todo-face {
       margin-inline-start: calc(var(--todo-face) * -0.23);
-      box-shadow: 0 0 0 1.5px var(--ha-card-background, var(--card-background-color, #fff));
     }
 
     .todo-face-more {
@@ -6837,16 +6852,22 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       margin-inline-start: 0.35em;
     }
 
-    /* "+N" after an assignee's avatar in its list's avatar's place on a calendar day, for the
-       people an older build gave a to-do beyond the first (people.ts › slotAvatar): the line's
-       secondary words, set in the run as a label's are. */
-    .todo-slot-more {
-      margin-inline-end: 4px;
-      color: var(--secondary-text-color);
-      font-size: 0.85em;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+    /* Several assignees in the list's avatar's place on a calendar day (people.ts › slotAvatar,
+       backlog item 849): each the size one draws there, overlapping as faces do, nothing between
+       them, the gap after the last as after one; "+N" is a neutral avatar of the same size. */
+    .todo-slot-stack,
+    .month-line-label > .todo-slot-stack {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      margin-inline-end: 0;
+      vertical-align: middle;
       text-indent: 0;
+      isolation: isolate;
+    }
+
+    .todo-slot-stack > .ccp-avatar.row-avatar:not(:last-child) {
+      margin-inline-end: calc(var(--ccp-avatar-diameter) * -0.23);
     }
 
     /* The details' Assigned to and Priority (popover.ts › pickers, backlog item 827): dropdown
