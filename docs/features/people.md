@@ -352,8 +352,9 @@ What changes on screen:
 - **Chips draw avatars.** Each chip leads with its profile's avatar: a picture, a person's
   picture, an icon or an emoji its calendar drew as a label, else its initials.
 - **Labels that became avatars turn round.** A picture label that became the avatar is drawn in a
-  circle, an icon or an emoji on a disc filled in the profile's color, wherever the label drew;
-  a `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
+  circle, an icon or an emoji on a disc filled in the profile's color, ahead of the titles where
+  the label drew, or in a lane's header where the lane is the profile's alone; a
+  `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
   without a picture shows their initials where it showed nothing.
 - **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
   to nothing, rather than in the order `todo_lists` gave them.
