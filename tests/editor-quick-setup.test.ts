@@ -173,7 +173,8 @@ describe('Quick Setup', () => {
     expect(lastConfig(editor)?.profiles).toEqual([
       { id: 'anna', calendars: ['calendar.anna'] },
       // Home Assistant names no calendar here, so its id is the name Add shows, slugged.
-      { id: 'calendar_ben', calendars: ['calendar.ben'] },
+      // Automatic: the swatch farthest from the default accent, the card's only color (DESIGN A21).
+      { id: 'calendar_ben', color: 'var(--pink-color)', calendars: ['calendar.ben'] },
     ]);
     await goOverview(editor);
     const kept = root(editor).querySelector<HTMLElement>('.quick-setup-entry');

@@ -70,6 +70,12 @@ function listProfile(item: unknown): Record<string, unknown> {
   return { id: entity.replace(/^todo\./, ''), todo_lists: [item] };
 }
 
+/** A profile with a color, written after its id as Add writes it. */
+function colored(profile: Record<string, unknown>, color: string): Record<string, unknown> {
+  const { id, ...rest } = profile;
+  return { id, color, ...rest };
+}
+
 /** A card in the profile shape: Anna's, then a profile for each list given, beside the options. */
 function profiled(lists: unknown[] = [], extra: Record<string, unknown> = {}) {
   return { config_version: V, profiles: [ANNA, ...lists.map(listProfile)], ...extra };
@@ -1170,6 +1176,9 @@ describe('a list action leaves the rest of the YAML as written', () => {
     const add = await mountEditor(yaml(LISTS), { hass: hass() });
     await addList(add, 'todo.inbox');
     const added = yaml([...LISTS, 'todo.inbox']);
+    // Add's Automatic color (DESIGN A21): the swatch farthest from the accent, Groceries' red and
+    // Chores' palette purple.
+    added.profiles[3] = colored(added.profiles[3], 'var(--light-green-color)');
     expect(lastConfig(add)).toEqual(added);
     expect(exactly(lastConfig(add))).toBe(exactly(added));
 
@@ -1231,7 +1240,8 @@ describe('a list action leaves the rest of the YAML as written', () => {
         if (Array.isArray(toolbar?.view_switcher_layouts)) {
           toolbar.view_switcher_layouts = [...toolbar.view_switcher_layouts, 'todos'];
         }
-        return { ...yaml, profiles: [ANNA, listProfile(item)] };
+        // Add's Automatic color (DESIGN A21): the swatch farthest from the card's accent.
+        return { ...yaml, profiles: [ANNA, colored(listProfile(item), 'var(--pink-color)')] };
       };
       const editor = await mountEditor(structuredClone(original), { hass: hass() });
 

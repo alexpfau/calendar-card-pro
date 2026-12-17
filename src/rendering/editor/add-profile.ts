@@ -31,7 +31,7 @@ export interface Draft {
   readonly name: string;
   /** A `person.*` id. */
   readonly person?: string;
-  /** The color picked; unset is neutral. */
+  /** The color picked; unset is Automatic, the color {@link toNewProfile} is handed. */
   readonly color?: string;
   /** The avatar as `avatar` writes it; unset is Automatic (`profiles.ts` › `avatarFor`). */
   readonly avatar?: string;
@@ -184,23 +184,31 @@ export function takeAll(draft: Draft, offers: ReadonlyArray<Offer>): Draft {
 /**
  * The profile Add writes: its name only where typed (so an unnamed one keeps reading Home
  * Assistant's live name), its person and color, its calendars each a new entry, and its lists,
- * one already on the card moved here.
+ * one already on the card moved here. Automatic writes the color it picks (DESIGN A21); the
+ * calendars and lists write none, so they draw in the profile's.
  *
  * @param draft - The draft
  * @param mint - Makes a key for each calendar entry
  * @param hass - Home Assistant, for the name it shows
+ * @param automatic - The color Automatic picks (`colors.ts` › `mostDistinctSwatch`)
  * @returns The profile
  */
-export function toNewProfile(draft: Draft, mint: () => number, hass: States): Profiles.NewProfile {
+export function toNewProfile(
+  draft: Draft,
+  mint: () => number,
+  hass: States,
+  automatic?: string,
+): Profiles.NewProfile {
   const name = draft.name.trim();
   const shown = nameOf(draft, hass);
+  const color = draft.color ?? automatic;
   return {
     head: {
       // The id from the name it shows, written once (§2), though the name itself may stay unset.
       ...(shown !== '' && { id: slugId(shown) }),
       ...(name !== '' && { name }),
       ...(draft.person !== undefined && { person: draft.person }),
-      ...(draft.color !== undefined && { color: draft.color }),
+      ...(color !== undefined && { color }),
       ...(draft.avatar !== undefined && { avatar: draft.avatar }),
     },
     calendars: draft.sources

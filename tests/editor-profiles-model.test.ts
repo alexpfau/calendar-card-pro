@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { migrate } from '../src/config/migrate';
 import * as AddProfile from '../src/rendering/editor/add-profile';
+import * as Colors from '../src/rendering/editor/colors';
 import * as Entities from '../src/rendering/editor/entities';
 import * as Profiles from '../src/rendering/editor/profiles';
 
@@ -211,6 +212,19 @@ describe('Add', () => {
     });
   });
 
+  it('writes the color Automatic picks where none was chosen, and a chosen one over it', () => {
+    const draft = { ...AddProfile.fresh('add'), name: 'Mia', sources: ['todo.mia'] };
+    expect(AddProfile.toNewProfile(draft, () => 1, hass, 'var(--teal-color)').head).toEqual({
+      id: 'mia',
+      name: 'Mia',
+      color: 'var(--teal-color)',
+    });
+    expect(
+      AddProfile.toNewProfile({ ...draft, color: '#123456' }, () => 1, hass, 'var(--teal-color)')
+        .head.color,
+    ).toBe('#123456');
+  });
+
   it('offers Open Anna for a name the card shows already', () => {
     const config = Profiles.toWorking(NESTED);
     const draft = { ...AddProfile.fresh('add'), name: 'ANNA' };
@@ -283,5 +297,38 @@ describe('an operation within one profile', () => {
     expect(added.keys).toEqual([1, 2, 9, 3, 4]);
     expect(added.entities[2]).toEqual({ entity: 'calendar.d', _ownerId: 'anna' });
     expect(Profiles.withinProfile(state, 'anna', () => undefined)).toBeUndefined();
+  });
+});
+
+describe('the swatch a new profile’s Automatic picks', () => {
+  const ACCENT = 'var(--primary-color, #03a9f4)';
+
+  it('never picks a gray or one of the palest, even where it would be farthest', () => {
+    // Over the whole palette, yellow is farthest from light blue and pink; the next is light green.
+    expect(Colors.mostDistinctSwatch([ACCENT, 'var(--pink-color)'])).toBe(
+      'var(--light-green-color)',
+    );
+  });
+
+  it('leaves out colors it cannot read, and reads the colors the card writes', () => {
+    expect(Colors.mostDistinctSwatch([ACCENT, 'home-assistant', '{{ states("x") }}'])).toBe(
+      'var(--pink-color)',
+    );
+    const config = Profiles.toWorking({
+      config_version: 7,
+      accent_color: '#ff0000',
+      profiles: [
+        {
+          id: 'anna',
+          color: 'var(--teal-color)',
+          calendars: [{ entity: 'calendar.a', color: 'blue' }],
+        },
+        { id: 'ben', todo_lists: [{ entity: 'todo.b', color: '#00ff00' }] },
+      ],
+    });
+    expect(Colors.colorsOnCard(config).sort()).toEqual(
+      ['#ff0000', 'var(--teal-color)', 'blue', '#00ff00'].sort(),
+    );
+    expect(Colors.colorsOnCard({})).toEqual(['var(--primary-color, #03a9f4)']);
   });
 });

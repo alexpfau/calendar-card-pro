@@ -30,6 +30,7 @@ import * as Synthetic from './synthetic';
 import type { WriteOwner } from './write-frames';
 import * as Config from '../../config/config';
 import type * as Types from '../../config/types';
+import { distance, parseColor } from '../../todos/colors';
 import {
   ACCENT_TEXT_SENTINEL,
   ENTITY_COLOR_SENTINEL,
@@ -556,6 +557,71 @@ export function freeSwatch(
   }
   const token = SWATCH_TOKENS.find((each) => !used.has(swatchValue(each))) ?? SWATCH_TOKENS[0];
   return swatchValue(token);
+}
+
+/**
+ * Swatches a new profile's Automatic never picks: the two grays, which read as no color, and the
+ * three palest, which wash out on a light card.
+ */
+const AUTOMATIC_SKIPS: ReadonlySet<string> = new Set([
+  'grey',
+  'blue-grey',
+  'yellow',
+  'lime',
+  'amber',
+]);
+
+/**
+ * The colors a card's working form writes, as the card draws them: its accent (the default where it
+ * writes none), every profile's color, every calendar's own and title color, and every list's own.
+ *
+ * @param config - The working form (`profiles.ts` › `toWorking`)
+ * @returns The colors, as written
+ */
+export function colorsOnCard(config: Readonly<Record<string, unknown>>): string[] {
+  const used: string[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === 'string' && value.trim() !== '') used.push(value);
+  };
+  add(config.accent_color ?? Config.DEFAULT_CONFIG.accent_color);
+  for (const key of ['profiles', 'entities', 'todo_lists'] as const) {
+    const items = config[key];
+    if (!Array.isArray(items)) continue;
+    for (const item of items as unknown[]) {
+      if (typeof item !== 'object' || item === null) continue;
+      const block = item as Record<string, unknown>;
+      add(block.color);
+      if (key === 'entities') add(block.accent_color);
+    }
+  }
+  return used;
+}
+
+/**
+ * The swatch a new profile's Automatic picks (DESIGN A21): the one whose nearest color on the card
+ * is farthest away, measured as Oklab ΔE (`todos/colors.ts` › `distance`), so the most distinct
+ * one. Colors it cannot read are left out; a tie goes to the swatch the picker shows first.
+ *
+ * @param used - The colors on the card, as written
+ * @returns A swatch's value, `var(--teal-color)`
+ */
+export function mostDistinctSwatch(used: ReadonlyArray<string>): string {
+  const taken = used
+    .map(parseColor)
+    .filter((rgb): rgb is readonly [number, number, number] => rgb !== null);
+  let best = '';
+  let farthest = -1;
+  for (const token of SWATCH_TOKENS) {
+    if (AUTOMATIC_SKIPS.has(token)) continue;
+    const own = parseColor(swatchValue(token));
+    if (own === null) continue;
+    const nearest = Math.min(Infinity, ...taken.map((rgb) => distance(rgb, own)));
+    if (nearest > farthest) {
+      farthest = nearest;
+      best = token;
+    }
+  }
+  return swatchValue(best);
 }
 
 /**
