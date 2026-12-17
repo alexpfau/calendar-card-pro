@@ -6360,7 +6360,11 @@ export const cardStyles = css`
      the day holds moves for it. A pinned column header (Column view) paints the same property
      over its ground. */
   @media (hover: hover) {
-    .date-column:has(.day-add-button):hover,
+    .date-column:has(.day-add-button):hover {
+      --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
+    }
+
+    /* Apart from the date's, which a browser without :has() drops with any list holding it. */
     .column-day-header.day-add-button:hover {
       --calendar-card-day-add-wash: ${EVENT_WASH_HOVER};
     }
@@ -6617,6 +6621,31 @@ export const cardStyles = css`
       right top,
       left bottom,
       left bottom;
+  }
+
+  /* In forced colors a gradient is not drawn, and the strip would lose the ground that covers the
+     lanes passing under it: there it stays as it stands at rest, and the date's outline (HOVER
+     MOTION) answers the pointer and the press. */
+  @media (forced-colors: active) {
+    @media (hover: hover) {
+      .lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::after {
+        inset-block-start: 0;
+        inset-inline-start: auto;
+        inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+        border-inline-end-color: var(--calendar-card-lane-head-rule);
+        background-color: var(--calendar-card-lane-paper);
+        background-image: none;
+      }
+    }
+
+    .lane-matrix-scrolls > .lane-day[data-add-pressed] > .date-column:has(.day-add-button)::after {
+      inset-block-start: 0;
+      inset-inline-start: auto;
+      inline-size: calc(0.5 * (var(--calendar-card-lane-gap) + 1px));
+      border-inline-end-color: var(--calendar-card-lane-head-rule);
+      background-color: var(--calendar-card-lane-paper);
+      background-image: none;
+    }
   }
 
   /* A header's layer needs no stacking of its own: everything a header holds is its date's box,

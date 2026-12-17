@@ -245,6 +245,20 @@ describe("the day's wash (backlog items 842 and 854)", () => {
       expect(block(rtl[0], rtl[1])).toEqual({
         'background-position': 'right top, left bottom, left bottom',
       });
+    // In forced colors no gradient is drawn, so the strip stays as it stands at rest there.
+    const FORCED = '@media (forced-colors: active)';
+    const atRest = {
+      'inset-block-start': '0',
+      'inset-inline-start': 'auto',
+      'inline-size': 'calc(0.5 * (var(--calendar-card-lane-gap) + 1px))',
+      'border-inline-end-color': 'var(--calendar-card-lane-head-rule)',
+      'background-color': 'var(--calendar-card-lane-paper)',
+      'background-image': 'none',
+    };
+    expect(block(hovered, [FORCED, '@media (hover: hover)'])).toEqual(atRest);
+    expect(block(pressed, [FORCED])).toEqual(atRest);
+    const forced = ALL.find((d) => d.at.join() === FORCED && d.selectors.includes(pressed))!;
+    expect(forced.index).toBeGreaterThan(ALL.find((d) => d.selectors.includes(pressed))!.index);
     // The tail under the date goes behind its content with the strip, which then paints over it.
     expect(
       block('.lane-matrix-scrolls > .lane-day > .date-column:has(.day-add-button):hover::before', [
@@ -297,6 +311,13 @@ describe("the day's wash (backlog items 842 and 854)", () => {
         d.at.length === 0,
     );
     expect(content.map((d) => d.selectors)).toEqual([['.column-day-header.day-add-button::after']]);
+    // So does the header's hover: a browser with color-mix() but no :has() (Firefox before 121)
+    // would drop it beside the date's, and with it the only hover a header there has.
+    const hovers = ALL.filter(
+      (d) => d.property === WASH && d.selectors.includes('.column-day-header.day-add-button:hover'),
+    );
+    expect(hovers.length).toBeGreaterThan(0);
+    expect(hovers.filter((d) => d.selectors.some((sel) => sel.includes(':has(')))).toEqual([]);
     // And a pressed date washes its whole cell there, as it did before the layer, and Grid's
     // header, which keeps its own layer there, is pressed itself.
     const fallback = ALL.filter((d) => d.at.includes('@supports not selector(:has(a))'));
