@@ -119,7 +119,8 @@ profiles:
   [A Profile With Several Lists](#a-profile-with-several-lists).
 - A picture is drawn round, at the text's height beside a title, or at the profile's
   `avatar_size`.
-- On a day without lanes, an assigned to-do's faces take the avatar's place; see
+- On a day without lanes, an assigned to-do's assignee takes the avatar's place, drawn exactly as
+  the avatar is; see
   [Assignees & Priority](#assignees-priority).
 
 ::: details In a Lane
@@ -1348,9 +1349,10 @@ assignee's avatar, up to three and then "+N":
   Completed by date, faces sit at the row's end, after the list named after the title.
 - **Under one list or one profile's block**, the sidebar's Lists, a list's own page and All's
   cards, faces sit at the end of an assigned to-do's row, or before the due of a row of one line.
-- **On calendar days without lanes**, an assigned to-do's faces take the profile's avatar's place
-  before the title, the list's own label after them; the avatar comes back once nobody is
-  assigned. Month shows one face and "+N".
+- **On calendar days without lanes**, the first assignee's avatar takes the list's avatar's place
+  before the title, at the same size and in the same circle, so a to-do on Anna's list assigned to
+  Anna looks the same as one assigned to nobody. The list's own label follows it, and "+N" counts
+  anyone else a to-do names. The list's avatar comes back once nobody is assigned.
 - **In lanes**, the faces follow the title.
 - `show_avatar: false` on a list hides its profile's avatar, never an assignee's face.
 

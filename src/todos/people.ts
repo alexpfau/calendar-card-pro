@@ -18,8 +18,9 @@
  *   and Completed by date, the Overdue peek): faces at the row's end, up to three, then "+N".
  * - **Under one list's header** (the sidebar's Lists, a list's page, All's cards): faces at the
  *   row's end, or before the due on the sidebar's one-line rows.
- * - **On calendar days without lanes**: faces take the place of the list's avatar, ahead of its own
- *   label; the avatar comes back once nobody is assigned. Month draws one face.
+ * - **On calendar days without lanes**: the first assignee's avatar takes the place of the list's,
+ *   drawn exactly as it is ({@link slotAvatar}), ahead of the list's own label, then "+N" for any
+ *   more; the list's avatar comes back once nobody is assigned.
  * - **In lanes**: faces after the title.
  *
  * A row's name says its assignees and priority in words, "not assigned" included where the card
@@ -30,9 +31,10 @@
 import type { TemplateResult } from 'lit';
 
 import { canonicalToken, knownToken } from './assignees';
-import { type AvatarData, renderAvatar } from './avatar';
+import { type AvatarData, initialsOf, isSmallRowAvatar, renderAvatar } from './avatar';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
+import { isListOwner, listAvatarSize } from './list-avatar';
 import type { ListModel, Model, RowModel } from './model';
 import type { Priority } from './notes-line';
 import type { Session } from './session';
@@ -46,7 +48,7 @@ export type FacesAt =
   | 'due'
   /** After the title: a lane's to-dos. */
   | 'after'
-  /** In the list's mark's place before the title: calendar days without lanes. */
+  /** In the list's avatar's place before the title: calendar days without lanes ({@link slotAvatar}). */
   | 'mark';
 
 /** Who a row is for, and where it draws them. */
@@ -251,14 +253,14 @@ export function priorityMarks(session: Session, priority: Priority): TemplateRes
  *
  * @param session - The surface's session
  * @param tokens - Their tokens
- * @param at - Where they stand, which sets their size and outline
+ * @param at - Where they stand, which sets their size
  * @param most - The most faces drawn before "+N"
  * @returns The faces
  */
 export function faces(
   session: Session,
   tokens: readonly string[],
-  at: FacesAt | 'month' | 'tile',
+  at: Exclude<FacesAt, 'mark'> | 'tile',
   most = 3,
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
@@ -274,13 +276,68 @@ export function faces(
       return face.avatar
         ? renderAvatar({ html, picture: session.kit.picture }, face.avatar, {
             className: 'todo-face',
-            small: at === 'mark' || at === 'month',
+            // After a lane's title, a row avatar's 1em: one letter, as the row's own draws.
+            small: at === 'after',
           })
         : html`<span class="todo-face todo-face-initial"
             ><span>${face.unknown ? '?' : initialOf(face.name)}</span></span
           >`;
     })}${more ? html`<span class="todo-face todo-face-more"><bdi dir="ltr">+${more}</bdi></span>` : nothing}</span
   >`;
+}
+
+/**
+ * Whoever a to-do is assigned to, in its list's avatar's place on a calendar day without lanes
+ * (decision D11), drawn exactly as that place draws the list's avatar (`list-avatar.ts`): the same
+ * call, size and shape. The list's own profile takes exactly what the place draws for the to-do
+ * given to nobody, `unassigned`, nothing included, so a to-do on Anna's list given to Anna looks the
+ * same whatever hides her avatar there (`avatar: none`, `show_avatar: false`, `show_labels: false`).
+ * Anyone else is drawn by their own avatar, or their initials on the neutral disc where their
+ * profile writes `avatar: none` (A12). The first who draws something leads, and "+N" counts the
+ * people after them that an older build gave it.
+ *
+ * @param session - The surface's session
+ * @param tokens - Their tokens, never empty
+ * @param listId - The to-do's list, whose profile's `avatar_size` the place is drawn at
+ * @param small - Whether the place is a one-line entry's, under about 16px
+ * @param unassigned - What the place draws for the to-do given to nobody; undefined for nothing
+ * @returns The avatar, and "+N"; undefined where nobody it names draws anything there
+ */
+export function slotAvatar(
+  session: Session,
+  tokens: readonly string[],
+  listId: string,
+  small: boolean,
+  unassigned: unknown,
+): TemplateResult | undefined {
+  const { html, nothing } = session.kit.lit;
+  const roster = session.model().notesLine?.roster;
+  const drawn = (token: string): unknown => {
+    const canonical = roster ? canonicalToken(roster, token) : token;
+    if (isListOwner(session, listId, canonical)) {
+      return unassigned === nothing ? undefined : unassigned;
+    }
+    const face = faceOf(session, token);
+    const data: AvatarData = face.avatar ?? {
+      shape: { kind: 'initials', letters: initialsOf(face.name) || initialOf(face.name) },
+      name: face.name,
+    };
+    return renderAvatar({ html, picture: session.kit.picture }, data, {
+      small: small || isSmallRowAvatar(listAvatarSize(session, listId)),
+      className: 'row-avatar',
+    });
+  };
+  for (const [at, token] of tokens.entries()) {
+    const avatar = drawn(token);
+    if (avatar === undefined) continue;
+    const more = tokens.length - at - 1;
+    return more > 0
+      ? html`${avatar}<span class="todo-slot-more" aria-hidden="true"
+            ><bdi dir="ltr">+${more}</bdi></span
+          >`
+      : html`${avatar}`;
+  }
+  return undefined;
 }
 
 /**

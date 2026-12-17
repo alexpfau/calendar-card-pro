@@ -8,7 +8,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { isSmallAvatarSize, renderAvatar } from './avatar';
+import { isSmallAvatarSize, isSmallRowAvatar, renderAvatar } from './avatar';
 import type { TodoProfile } from './kit';
 import { laneIsOnly } from './lane-owners';
 import type { Session } from './session';
@@ -43,13 +43,14 @@ function standsForList(session: Session, profile: TodoProfile, listId: string): 
  *
  * @param session - The surface's session
  * @param listId - The to-do's list
- * @param options - Whether it is drawn small, a Month line's; and the lane the row is in
+ * @param options - Whether it is drawn small, a Month line's; the lane the row is in; and whether
+ *   it leads a row's title, where it is a label's 1em unless the profile writes a size
  * @returns The avatar, or undefined where none leads the row
  */
 export function listAvatar(
   session: Session,
   listId: string,
-  options: { readonly small?: boolean; readonly lane?: string } = {},
+  options: { readonly small?: boolean; readonly lane?: string; readonly row?: boolean } = {},
 ): TemplateResult | undefined {
   const shown = session.everyList().find((list) => list.entity === listId)?.show_avatar;
   if (shown === false) return undefined;
@@ -66,10 +67,24 @@ export function listAvatar(
     { html: session.kit.lit.html, picture: session.kit.picture },
     profile.avatar,
     {
-      small: options.small === true || isSmallAvatarSize(profile.avatarSize),
+      small:
+        options.small === true ||
+        (options.row === true ? isSmallRowAvatar : isSmallAvatarSize)(profile.avatarSize),
       className: 'row-avatar',
     },
   );
+}
+
+/**
+ * Whether someone a to-do is assigned to is its list's own profile.
+ *
+ * @param session - The surface's session
+ * @param listId - The to-do's list
+ * @param token - The assignee's profile id
+ * @returns True where the list sits under that profile
+ */
+export function isListOwner(session: Session, listId: string, token: string): boolean {
+  return session.host.profiles?.().find((each) => each.lists.includes(listId))?.id === token;
 }
 
 /**

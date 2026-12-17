@@ -10,7 +10,14 @@ import type { TemplateResult } from 'lit';
 import { ICON_INFO } from './icons';
 import { listAvatarSize } from './list-avatar';
 import { type ListModel, type RowModel, notesOf } from './model';
-import { type RowPeople, faces, priorityMarks, priorityShown, whoWords } from './people';
+import {
+  type RowPeople,
+  faces,
+  priorityMarks,
+  priorityShown,
+  slotAvatar,
+  whoWords,
+} from './people';
 import { checkoffText } from './popover';
 import type { Session } from './session';
 import { dueText } from './text';
@@ -154,16 +161,14 @@ export function rowTemplate(
     .join(' ');
   // The label joins the title's one binding rather than taking one of its own, so a row without one
   // keeps the markup it always had.
-  // On a calendar day an assigned shared to-do's faces take its list's mark (decision D11).
+  // On a calendar day an assigned shared to-do's avatar takes its list's (decision D11).
   // The list's own label follows, so a calendar's or list's label stays beside whoever does it.
   // The avatar sits in a box of its own, centered on the title's line as a picture label is (570).
-  const avatarLed = at !== 'mark' && options.avatar !== undefined && options.avatar !== nothing;
-  const lead =
-    at === 'mark'
-      ? faces(session, who, 'mark')
-      : avatarLed
-        ? html`<span class="todo-avatar-lead">${options.avatar}</span>`
-        : nothing;
+  // The assignee's avatar is drawn as the list's, in the same box (A17).
+  const slot =
+    at === 'mark' ? slotAvatar(session, who, list.id, false, options.avatar) : options.avatar;
+  const avatarLed = slot !== undefined && slot !== nothing;
+  const lead = avatarLed ? html`<span class="todo-avatar-lead">${slot}</span>` : nothing;
   const own = options.label ?? nothing;
   const label = lead === nothing ? own : own === nothing ? lead : html`${lead}${own}`;
   const info = options.info
