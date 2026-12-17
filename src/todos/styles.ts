@@ -1368,7 +1368,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       vertical-align: calc(0.35em - var(--todo-ring-size, 1.25em) / 2);
     }
 
-    .todo-done-row > .todo-ring,
     .todo-line-ring,
     .todo-cell .todo-body::before {
       align-self: baseline;
@@ -1381,7 +1380,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         vertical-align: calc(0.5cap - var(--todo-ring-size, 1.25em) / 2);
       }
 
-      .todo-done-row > .todo-ring,
       .todo-line-ring,
       .todo-cell .todo-body::before {
         inset-block-start: calc(var(--todo-ring-size, 1.25em) / 2 - 0.5cap);
@@ -1392,7 +1390,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-cell .todo-body > .todo-text,
     .todo-add-row > .todo-check,
     .todo-add-field,
-    .todo-done-row > span:not(.todo-ring),
     .todo-line > .month-line-title,
     .todo-grid-pill > .todo-grid-title,
     .todo-grid-marker > .todo-grid-title {
@@ -1625,7 +1622,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @media (hover: hover) {
       label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
-      label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
       .todo-checkable[data-ring-hover] > .todo-line-ring::after {
         background: color-mix(
           in srgb,
@@ -1638,7 +1634,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
-    label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
     .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
       background: color-mix(
         in srgb,
@@ -1652,14 +1647,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     @supports not (color: color-mix(in srgb, red, blue)) {
       @media (hover: hover) {
         label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after,
-        label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after,
         .todo-checkable[data-ring-hover] > .todo-line-ring::after {
           background: rgba(128, 128, 128, 0.16);
         }
       }
 
       label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
-      label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
       .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
         background: rgba(128, 128, 128, 0.28);
       }
@@ -2693,6 +2686,50 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       field-sizing: content;
     }
 
+    /* The title and the notes in one tile beside the list's bar, a hairline between them, as
+       Reminders draws them. The fields inside take the tile's fill, never their own. In the
+       details, Completed is the ring beside the title, drawn as a row's check cell: its target
+       runs the head's height at the tile's start. The hairline and the notes run from the
+       tile's padding, under the ring too. */
+    .todo-joined {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+    }
+
+    .todo-joined .cell {
+      background: transparent;
+    }
+
+    .todo-joined-head {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+    }
+
+    /* The check cell takes the title's first line, its size and its padding above, so the ring sits
+       on that line however many the title wraps to, as a row's does; the ring keeps its own size. */
+    .todo-joined-head > .todo-check {
+      --todo-ring-size: 20px;
+      flex: none;
+      padding-block-start: 12px;
+      font-size: 21px;
+    }
+
+    .todo-joined-head > .cell.title {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+
+    .todo-joined-head > .todo-check + .cell.title {
+      padding-inline-start: 0;
+    }
+
+    .todo-joined-rule {
+      margin-inline-start: 14px;
+      border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+    }
+
     /* Notes grow with their words to about ten lines, then scroll; nothing to drag. */
     .todo-panel textarea.notes {
       display: block;
@@ -2700,25 +2737,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       overflow-y: auto;
       field-sizing: content;
       max-block-size: 15em;
-    }
-
-    /* Completed: a whole row, its ring at the end, that checks the to-do off or reopens it, and
-       says when it was completed where that is known (spec 11.1, 13.1). */
-    .todo-done-row {
-      display: grid;
-      grid-template-columns: 20px minmax(0, 1fr) auto;
-      align-items: baseline;
-      align-content: center;
-      column-gap: 10px;
-      min-block-size: 44px;
-    }
-
-    .todo-done-row > .field-icon {
-      align-self: center;
-    }
-
-    label.todo-done-row {
-      cursor: pointer;
     }
 
     /* The add form's Event | To-do switch (spec 10.1): a track in the cells' fill, the shown
@@ -6049,7 +6067,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
       /* A checkbox's disc is dropped too, so its press outlines the disc as the + does. */
       label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after,
-      label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after,
       .todo-checkable[data-ring-hover]:active > .todo-line-ring::after {
         outline: 1px solid Highlight;
       }

@@ -343,10 +343,9 @@ const PLACES: [string, () => Promise<Card>, number][] = [
 ];
 
 describe('one hover for every to-do checkbox (backlog items 731 and 732)', () => {
-  it('reads three targets from the stylesheet: a row’s check cell, a Done row and a dense line', () => {
+  it('reads two targets from the stylesheet: a check cell, a details’ ring among them, and a dense line', () => {
     expect(hoverRules()).toEqual([
       "label.todo-check[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
-      "label.todo-done-row[data-hovered] > input.todo-ring:not([aria-disabled='true'])",
       '.todo-checkable[data-ring-hover] > .todo-line-ring',
     ]);
   });

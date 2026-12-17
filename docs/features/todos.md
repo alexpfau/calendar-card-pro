@@ -354,7 +354,7 @@ todos:
 - The circle [checks a to-do off](#checking-off-editing), and its title opens its details; in the
   day's panel, both leave the panel open. On Month's and Grid's narrow lines, a mouse click on the
   ring checks the to-do off, and any other press, a finger's on the ring included, opens its
-  details, where the **Completed** row checks it off. A list hidden with the
+  details, where the ring beside its title checks it off. A list hidden with the
   [filter](#hiding-lists-with-the-filter) leaves the days too.
 
 ::: details When a To-do Is Not on Its Day
@@ -1092,8 +1092,9 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
 - Use **×** to close Details, or **Back** to return to the Day Panel when you opened Details
   from there. When Details opens, **Tab** goes to that button first. Unsaved changes are discarded
   when you exit this way.
-- In a to-do's details, the **Completed** row checks it off or reopens it, with the same 3 seconds
-  to take that back, and says when it was completed where the list records that.
+- In a to-do's details, the ring beside its title checks it off or reopens it, with the same 3
+  seconds to take that back. Where the list records when it was completed, pointing at the ring
+  says when.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.
   **Clear**, at the end of that row and of each list's name on the Completed page, deletes them
   all, folded or not, after asking. It counts them as it goes, such as **Removed 3 of 7**.
