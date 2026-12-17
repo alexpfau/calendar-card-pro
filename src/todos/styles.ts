@@ -2689,7 +2689,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     /* The title and the notes in one tile beside the list's bar, a hairline between them, as
        Reminders draws them. The fields inside take the tile's fill, never their own. In the
        details, Completed is the ring beside the title, drawn as a row's check cell: its target
-       runs the title line's height at the tile's start. The hairline and the notes run from the
+       runs the head's height at the tile's start. The hairline and the notes run from the
        tile's padding, under the ring too. */
     .todo-joined {
       display: flex;
@@ -2704,12 +2704,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     .todo-joined-head {
       position: relative;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
     }
 
+    /* The check cell takes the title's first line, its size and its padding above, so the ring sits
+       on that line however many the title wraps to, as a row's does; the ring keeps its own size. */
     .todo-joined-head > .todo-check {
+      --todo-ring-size: 20px;
       flex: none;
-      font-size: inherit;
+      padding-block-start: 12px;
+      font-size: 21px;
     }
 
     .todo-joined-head > .cell.title {

@@ -1508,12 +1508,14 @@ export function itemSession(
         update();
       };
       // The completion ring's name: when it was completed where that is known, else "Completed".
-      const doneWords =
+      // Where that is known, pointing at the ring shows it too.
+      const completedTime =
         row.done && item.completedAt !== undefined
           ? session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
               datetime: completedText(item.completedAt, clock),
             })
-          : strings.completed;
+          : undefined;
+      const doneWords = completedTime ?? strings.completed;
       const shownDue =
         settledMove && submitted
           ? submitted.due
@@ -1574,7 +1576,7 @@ export function itemSession(
                   // Completed is the ring beside the title, as a row draws it; its name says when it
                   // was completed where that is known.
                   row.checkable && !gone && !settledMove
-                    ? html`<label class="todo-check"
+                    ? html`<label class="todo-check" title=${completedTime ?? nothing}
                         ><input
                           type="checkbox"
                           aria-label=${doneWords}
@@ -1585,7 +1587,7 @@ export function itemSession(
                           @click=${check}
                       /></label>`
                     : row.done
-                      ? html`<span class="todo-check"
+                      ? html`<span class="todo-check" title=${completedTime ?? nothing}
                           ><span
                             class="todo-ring thin done"
                             role="img"

@@ -2269,6 +2269,8 @@ describe('the to-do popover', () => {
     expect(box.style.getPropertyValue('--calendar-card-todo-ring')).toBe(onCard);
     expect([box.getAttribute('aria-label'), box.checked]).toEqual(['Completed', false]);
     expect(box.closest('label')).toBe(done);
+    // Open, it has no completion time to point at.
+    expect(done.hasAttribute('title')).toBe(false);
     done.click();
     await settle([card]);
     expect(box.checked).toBe(true);
@@ -2315,6 +2317,10 @@ describe('the to-do popover', () => {
     const done = root.querySelector('.todo-joined-head > label.todo-check')!;
     expect(done.querySelector('input')!.getAttribute('aria-label')).toMatch(
       /^Completed .*19, 8:04$/,
+    );
+    // Pointing at the ring shows it too.
+    expect(done.getAttribute('title')).toBe(
+      done.querySelector('input')!.getAttribute('aria-label'),
     );
     expect(done.querySelector<HTMLInputElement>('input')!.checked).toBe(true);
     expect(root.querySelector('.todo-status-line')).toBeNull();
