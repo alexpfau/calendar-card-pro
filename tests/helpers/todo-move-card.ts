@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import '../../src/calendar-card-pro';
+import { choose } from './choice';
 import { fakeTodoHass, pushed } from './todo-fakes';
 import { Recorder, deliverWidth, settle } from './zero-impact';
 import * as Constants from '../../src/config/constants';
@@ -235,9 +236,7 @@ export async function details(
   const root = element.shadowRoot!;
   const draw = () => settle([element, card]);
   const pick = async (listId: string) => {
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    select.value = listId;
-    select.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    choose(root, '.cell.calendar', listId);
     await draw();
   };
   const button = (words: string) =>

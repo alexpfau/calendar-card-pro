@@ -246,21 +246,8 @@ export interface SectionPlace {
   readonly lists: readonly SectionList[];
 }
 
-/** An option a pill's menu offers (backlog item 847). */
-interface ChooserOption {
-  readonly word: string;
-  /** What leads its word: a priority's marks, a profile's face. */
-  readonly mark?: TemplateResult;
-  readonly chosen: boolean;
-  /** A line after it, as between None and the rest. */
-  readonly rule?: boolean;
-  /** Whether its word is a name, read in its own direction. */
-  readonly own?: boolean;
-  readonly pick: () => void;
-}
-
-/** A row's pill that opens a menu, in the order the pill bar draws them (backlog item 847). */
-type Pill = 'date' | 'time' | 'list' | 'priority' | 'assignees';
+/** A row's pill that opens one of the row's own menus. */
+type Pill = 'date' | 'time' | 'list';
 
 /** Why a section's draft is not sent as it stands: its time or day passed, or its list left. */
 type Stale = 'time' | 'day' | 'list';
@@ -667,8 +654,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     });
   };
 
-  const svg = (path: string, cls = 'todo-icon') =>
+  /** An icon; one standing alone for a pill's words carries them as its tooltip. */
+  const svg = (path: string, cls = 'todo-icon', tip?: string) =>
     html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      ${tip === undefined ? nothing : kit.lit.svg`<title>${tip}</title>`}
       <path d=${path}></path>
     </svg>`;
   /** A date menu row's calendar, the day of the month written in it. */
@@ -1113,6 +1102,23 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
+   * Heard as a Priority or Assigned to menu closes (`kit.menu.choice`), whose close does not
+   * bubble: once the menu put focus back, the row closes if focus is elsewhere, as after its own
+   * menus (`menu`).
+   *
+   * @param state - How the row is drawn
+   * @returns The listener, heard on the way down
+   */
+  const choiceClosed = (state: RowState) => ({
+    capture: true,
+    handleEvent: (ev: Event) => {
+      if (!(ev.target as Element).classList?.contains('choice-menu')) return;
+      const row = ev.currentTarget as HTMLElement;
+      setTimeout(() => leave(row, state), 0);
+    },
+  });
+
+  /**
    * Picks a menu's row: the menu closes as the card's do, and a key's pick puts focus back on the
    * button that opened it once the card drew.
    *
@@ -1131,10 +1137,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
   };
 
-  /**
-   * A menu's row: its icon, its word, what it means at its end, and a check where chosen. A word
-   * that is a name, as a profile's is, reads in its own direction (`own`).
-   */
+  /** A menu's row: its icon, its word, what it means at its end, and a check where chosen. */
   const choice = (
     chosen: boolean,
     icon: TemplateResult | typeof nothing,
@@ -1142,7 +1145,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
     hint: string,
     onPick: (ev: MouseEvent) => void,
     name = word,
-    own = false,
   ) =>
     html`<button
       type="button"
@@ -1152,8 +1154,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ?autofocus=${chosen}
       @click=${onPick}
     >
-      ${icon}<span class="layout-menu-label" dir=${own ? 'auto' : nothing}>${word}</span
-      ><span class="todo-add-hint">${hint}</span
+      ${icon}<span class="layout-menu-label">${word}</span><span class="todo-add-hint">${hint}</span
       ><span class="todo-add-mark">${chosen ? svg(ICON_CHECK, 'layout-menu-check') : nothing}</span>
     </button>`;
 
@@ -1348,41 +1349,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
     </button>`;
 
   /**
-   * The menu a Priority or Assigned to pill opens (backlog item 847). Every option those pills
-   * offer goes through here and nowhere else, so the card's one dropdown menu can take its place in
-   * a single change.
-   *
-   * @param rowKey - The row
-   * @param which - Which pill
-   * @param label - The menu's name
-   * @param options - What it offers, in order
-   * @returns The menu
-   */
-  const chooser = (
-    rowKey: string,
-    which: 'priority' | 'assignees',
-    label: string,
-    options: readonly ChooserOption[],
-  ) =>
-    menu(
-      rowKey,
-      which,
-      label,
-      html`${options.map(
-        (option) =>
-          html`${choice(
-            option.chosen,
-            option.mark ?? nothing,
-            option.word,
-            '',
-            (ev) => pick(ev, rowKey, which, option.pick),
-            option.word,
-            option.own,
-          )}${option.rule ? html`<span class="todo-add-sep" role="separator"></span>` : nothing}`,
-      )}`,
-    );
-
-  /**
    * What a row's Priority and Assigned to pills show and offer (backlog item 847), as the details'
    * Assigned to and Priority do (DESIGN §3, A2): whom it holds that the card recognizes, once each
    * in the order the line names them; its priority; and which of the two its list offers here.
@@ -1437,103 +1403,95 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
-   * A row's Priority and Assigned to pills, in the details' order (backlog item 847): each its icon
-   * alone while nothing is picked, and its value once something is, the priority's marks or an
-   * assignee's face standing in for its icon.
+   * A row's Priority and Assigned to pills, in the details' order (backlog item 847), each the
+   * card's one dropdown (`kit.menu.choice`, backlog item 843): its icon alone while nothing is
+   * picked, and its value once something is, the priority's marks or an assignee's face standing
+   * in for its icon. Priority offers None, a line, then Low, Medium and High; Assigned to None, a
+   * line, then every profile with its face and name in the card's order. Assigned to is one
+   * choice: a pick replaces whom the to-do is assigned to with that one, and None clears it.
    *
    * @param rowKey - The row
    * @param picks - What they show
-   * @returns The pills
+   * @returns The pills, each with its menu
    */
   const pickPills = (rowKey: string, picks: ReturnType<typeof picksOf>) => {
     const s = session.strings();
     const words = [s.priorityLow, s.priorityMedium, s.priorityHigh];
+    const levels: readonly Priority[] = [1, 2, 3];
+    const id = `todo-pill-${encodeId(rowKey)}`;
+    const pill = (which: 'priority' | 'assignees', set: boolean, more = '') =>
+      ['todo-picker', `todo-picker-${which}`, set ? 'is-set' : 'todo-picker-bare', more]
+        .filter(Boolean)
+        .join(' ');
+    const level = picks.level;
     const priority = !picks.offersPriority
       ? nothing
-      : picks.level === undefined
-        ? pickerButton(rowKey, 'priority', 'todo-picker', ICON_PRIORITY, undefined, {
-            label: `${s.priority}, ${s.priorityNone}`,
-            title: s.priority,
-          })
-        : pickerButton(
-            rowKey,
-            'priority',
-            'todo-picker is-set',
-            priorityMarks(session, picks.level),
-            words[picks.level - 1],
-            { label: `${s.priority}, ${words[picks.level - 1]}` },
-          );
+      : kit.menu.choice({
+          id: `${id}-priority`,
+          name: s.priority,
+          options: [
+            { key: '', label: s.priorityNone, selected: level === undefined },
+            ...levels.map((each, at) => ({
+              key: String(each),
+              label: words[each - 1],
+              lead: html`<span class="todo-add-marks">${priorityMarks(session, each)}</span>`,
+              selected: level === each,
+              lineBefore: at === 0,
+            })),
+          ],
+          pick: (key) => write(rowKey, { priority: key ? (Number(key) as Priority) : null }),
+          trigger:
+            level === undefined
+              ? {
+                  className: pill('priority', false),
+                  content: svg(ICON_PRIORITY, 'todo-icon', s.priority),
+                  label: `${s.priority}, ${s.priorityNone}`,
+                }
+              : {
+                  className: pill('priority', true),
+                  content: html`${priorityMarks(session, level)}<span class="todo-picker-words"
+                      >${words[level - 1]}</span
+                    >`,
+                  label: `${s.priority}, ${words[level - 1]}`,
+                },
+        });
     const names = picks.people.map((token) => personTile(session, token).name).join(', ');
     const assigned = !picks.offersAssignees
       ? nothing
-      : picks.people.length
-        ? pickerButton(
-            rowKey,
-            'assignees',
-            'todo-picker is-set todo-picker-people',
-            faces(session, picks.people, 'tile', 3),
-            html`<span dir="auto">${names}</span>`,
-            { label: session.inDirection(`${s.assignedTo}, ${names}`) },
-          )
-        : pickerButton(rowKey, 'assignees', 'todo-picker', ICON_PERSON, undefined, {
-            label: `${s.assignedTo}, ${s.assigneeNone}`,
-            title: s.assignedTo,
-          });
-    return html`${priority}${assigned}`;
-  };
-
-  /**
-   * The Priority and Assigned to menus: None, a line, then Low, Medium and High, or every profile
-   * with its face and name in the card's order. Assigned to is one choice: a pick replaces whom the
-   * to-do holds with that one, and None clears it; the tokens the card does not know stay.
-   *
-   * @param rowKey - The row
-   * @param picks - What the pills show
-   * @returns The menus
-   */
-  const pickMenus = (rowKey: string, picks: ReturnType<typeof picksOf>) => {
-    const s = session.strings();
-    const words = [s.priorityLow, s.priorityMedium, s.priorityHigh];
-    const levels: readonly Priority[] = [1, 2, 3];
-    return html`${
-      picks.offersPriority
-        ? chooser(rowKey, 'priority', s.priority, [
-            {
-              word: s.priorityNone,
-              chosen: picks.level === undefined,
-              rule: true,
-              pick: () => write(rowKey, { priority: null }),
-            },
-            ...levels.map((level) => ({
-              word: words[level - 1],
-              mark: html`<span class="todo-add-marks">${priorityMarks(session, level)}</span>`,
-              chosen: picks.level === level,
-              pick: () => write(rowKey, { priority: level }),
-            })),
-          ])
-        : nothing
-    }${
-      picks.offersAssignees
-        ? chooser(rowKey, 'assignees', s.assignedTo, [
-            {
-              word: s.assigneeNone,
-              chosen: picks.people.length === 0,
-              rule: true,
-              pick: () => write(rowKey, { assignees: [] }),
-            },
-            ...picks.tokens.map((token) => {
+      : kit.menu.choice({
+          id: `${id}-assignees`,
+          name: s.assignedTo,
+          options: [
+            { key: '', label: s.assigneeNone, selected: picks.people.length === 0 },
+            ...picks.tokens.map((token, at) => {
               const tile = personTile(session, token);
               return {
-                word: tile.name,
-                mark: tile.face,
-                own: true,
-                chosen: picks.people.includes(token),
-                pick: () => write(rowKey, { assignees: [token] }),
+                key: token,
+                label: tile.name,
+                lead: tile.face,
+                selected: picks.people.includes(token),
+                lineBefore: at === 0,
               };
             }),
-          ])
-        : nothing
-    }`;
+          ],
+          pick: (key) => write(rowKey, { assignees: key ? [key] : [] }),
+          trigger: picks.people.length
+            ? {
+                className: pill('assignees', true, 'todo-picker-people'),
+                content: html`${faces(session, picks.people, 'tile', 3)}<span
+                    class="todo-picker-words"
+                    dir="auto"
+                    >${names}</span
+                  >`,
+                label: session.inDirection(`${s.assignedTo}, ${names}`),
+              }
+            : {
+                className: pill('assignees', false),
+                content: svg(ICON_PERSON, 'todo-icon', s.assignedTo),
+                label: `${s.assignedTo}, ${s.assigneeNone}`,
+              },
+        });
+    return html`${priority}${assigned}`;
   };
 
   /**
@@ -1941,6 +1899,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         data-list=${list.id}
         data-row=${rowKey}
         @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
+        @close=${choiceClosed(state)}
         @focusin=${() => {
           if (state.open || quietFocus || host.inert()) return;
           state.open = true;
@@ -2097,8 +2056,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       ? dateMenu(list, rowKey, draft)
                       : nothing
                 }
-                ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing}
-                ${pickMenus(rowKey, picks)}`
+                ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing} `
             : nothing
         }
       </div>
@@ -2473,6 +2431,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       )}
       style="--calendar-card-todo-ring:${list.ring}"
       @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
+      @close=${choiceClosed(state)}
       @pointerdown=${(ev: PointerEvent) => {
         const element = ev.currentTarget as HTMLElement;
         pressing += 1;
@@ -2580,7 +2539,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
       </button>
       ${list.keeps.date ? dateMenu(list, rowKey, draft) : nothing}
       ${list.keeps.date && list.keeps.time && draft.due.on ? timeMenu(list, rowKey, draft) : nothing}
-      ${pickMenus(rowKey, picks)}
     </div>`;
   };
 

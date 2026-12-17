@@ -8,6 +8,7 @@
 
 import { type MockInstance, afterEach, describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -1012,7 +1013,7 @@ describe('a pointer', () => {
     document.body.appendChild(element);
     await settle([element, card]);
     const root = element.shadowRoot!;
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
   });
 
@@ -1036,7 +1037,7 @@ describe('a pointer', () => {
     const first = root.querySelector<HTMLInputElement>('input[type="time"]');
     expect(first?.value).toBe('10:00');
     await settle([element, card]);
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(REPAIRS);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(REPAIRS);
     // Due on the 22nd, two days from now at 10:00: this hour, on its day, ready to save.
     expect(root.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('10:00');
     const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(

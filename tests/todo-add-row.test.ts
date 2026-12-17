@@ -183,7 +183,7 @@ const picker = (card: Card, which: 'date' | 'time') =>
   $(card, `.todo-picker[data-picker="${which}"], .todo-add-${which}`);
 
 /** The pills Priority and Assigned to are not: the date and time, the list and the notes. */
-const DUE_PILLS = '.todo-add-pickers > :not([data-picker="priority"], [data-picker="assignees"])';
+const DUE_PILLS = '.todo-add-pickers > :not(.todo-picker-priority, .todo-picker-assignees, dialog)';
 
 /**
  * A pill's words, or its name where it is its icon alone (backlog item 847), or a native field's
@@ -359,8 +359,8 @@ describe('the add row opens with what its list keeps', () => {
       'todo-add-field',
       'todo-add-notes',
       'todo-picker',
-      'todo-picker todo-picker-bare',
-      'todo-picker todo-picker-bare',
+      'todo-picker todo-picker-priority todo-picker-bare',
+      'todo-picker todo-picker-assignees todo-picker-bare',
       'todo-add-cancel',
       'todo-add-send',
       'todo-add-info',

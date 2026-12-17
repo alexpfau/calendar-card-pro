@@ -30,6 +30,7 @@ import type {
   Translations,
 } from '../config/types';
 import type { AddMode, SharedAdd, TodoPopoverSession } from '../interaction/popover-model';
+import type { renderChoice } from '../rendering/choice-menu';
 import type { CloseReason, MenuKind, MenuParts } from '../rendering/menu';
 import type { renderPicture } from '../rendering/picture';
 import type { TodoLeaves } from '../rendering/todo-seam';
@@ -39,7 +40,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 65;
+export const KIT_VERSION = 66;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -69,6 +70,13 @@ export interface TodoKit {
     closeOnPressOutside(ev: MouseEvent): void;
     closeMenu(dialog: HTMLDialogElement, reason: CloseReason, pressed?: boolean): void;
     closeMenus(root: ParentNode, kind?: MenuKind): void;
+    /**
+     * The one dropdown every popover choice opens (`rendering/choice-menu.ts`, backlog item 843):
+     * a button and its listbox menu, drawn and answering keys as the card's own.
+     */
+    readonly choice: typeof renderChoice;
+    /** That menu's look, which the to-do stylesheet carries for the card's own surfaces. */
+    readonly choiceStyles: CSSResult;
   };
   /** The calendar switcher's motion and direction, shared with the sidebar. */
   readonly arriveFrom: typeof arriveFrom;

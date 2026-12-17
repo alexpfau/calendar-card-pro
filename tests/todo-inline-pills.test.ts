@@ -10,6 +10,7 @@
 import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -90,32 +91,37 @@ async function edit(card: Card, uid: string): Promise<HTMLElement> {
   return $(card, '.todo-edit-row')!;
 }
 
-/** The pills in order: which menu each opens, and its words or, alone, its name. */
+/** Which a pill is: the menu of the row's own it opens, else Priority or Assigned to. */
+const kindOf = (pill: HTMLElement) =>
+  pill.dataset.picker ??
+  (pill.classList.contains('todo-picker-priority') ? 'priority' : 'assignees');
+
+/** The pills in order: which each is, and its words or, alone, its name. */
 const pills = (row: Element) =>
-  [...row.querySelectorAll<HTMLElement>('.todo-add-pickers > [data-picker]')].map((pill) => [
-    pill.dataset.picker,
+  [...row.querySelectorAll<HTMLElement>('.todo-add-pickers > .todo-picker')].map((pill) => [
+    kindOf(pill),
     pill.classList.contains('todo-picker-bare')
       ? `(${pill.getAttribute('aria-label')})`
       : text(pill.querySelector('.todo-picker-words')),
   ]);
 
-/** Picks a row in a pill's menu, by its words, as a press does. */
+/** A Priority or Assigned to pill, the card's dropdown (`kit.menu.choice`). */
+const pickPill = (row: Element, which: string) => choiceAt(row, `.todo-picker-${which}`)!;
+
+/** Picks an option of a Priority or Assigned to pill's menu, by its words, as a press does. */
 async function choose(card: Card, row: Element, which: string, words: string) {
-  row.querySelector<HTMLElement>(`.todo-picker[data-picker="${which}"]`)!.click();
+  pickPill(row, which).trigger.click();
   await settle([card]);
-  const dialog = row.querySelector<HTMLDialogElement>(`dialog[data-menu="${which}"]`)!;
-  expect(dialog.open, which).toBe(true);
-  const option = [...dialog.querySelectorAll<HTMLElement>('.layout-menu-row')].find(
-    (each) => text(each.querySelector('.layout-menu-label')) === words,
-  );
+  const choice = pickPill(row, which);
+  expect(choice.menu.open, which).toBe(true);
+  const option = choice.options.find((each) => each.dataset.label === words);
   expect(option, words).toBeDefined();
   option!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
   await settle([card]);
 }
 
-/** A menu's rows' words, in order. */
-const menuWords = (row: Element, which: string) =>
-  [...row.querySelectorAll(`dialog[data-menu="${which}"] .layout-menu-label`)].map(text);
+/** A menu's options' words, in order. */
+const menuWords = (row: Element, which: string) => pickPill(row, which).labels;
 
 const writes = (at: Opened['at'], service: string) =>
   at.fake.calls
@@ -133,10 +139,10 @@ describe('a to-do edited in place', () => {
       ['assignees', 'Ben'],
     ]);
     // The level's own marks stand in for the icon, as the row draws them before its title.
-    const priority = row.querySelector('.todo-picker[data-picker="priority"]')!;
+    const priority = pickPill(row, 'priority').trigger;
     expect(text(priority.querySelector('.todo-priority'))).toBe('!!!');
     expect(priority.querySelector('svg.todo-icon')).toBeNull();
-    const assigned = row.querySelector('.todo-picker[data-picker="assignees"]')!;
+    const assigned = pickPill(row, 'assignees').trigger;
     expect(assigned.getAttribute('aria-label')).toBe('Assigned to, Ben');
     expect(assigned.querySelector('.todo-face img')?.getAttribute('src')).toBe(BEN_PICTURE);
     expect(assigned.querySelector('svg.todo-icon')).toBeNull();
@@ -149,10 +155,13 @@ describe('a to-do edited in place', () => {
     expect(menuWords(row, 'priority')).toEqual(['None', 'Low', 'Medium', 'High']);
     // A profile's name reads in its own direction in a right-to-left menu.
     expect(
-      [...row.querySelectorAll('dialog[data-menu="assignees"] .layout-menu-label')].map((each) =>
-        each.getAttribute('dir'),
+      pickPill(row, 'assignees').options.map((each) =>
+        each.querySelector('.choice-word')?.getAttribute('dir'),
       ),
-    ).toEqual([null, 'auto', 'auto', 'auto', 'auto']);
+    ).toEqual(['auto', 'auto', 'auto', 'auto', 'auto']);
+    // Ben is held, and the line parts None from the profiles.
+    expect(pickPill(row, 'assignees').value).toBe('ben');
+    expect(pickPill(row, 'priority').value).toBe('3');
   });
 
   it('draws a pill with nothing picked as its icon alone, Add Time only once dated', async () => {
@@ -164,10 +173,10 @@ describe('a to-do edited in place', () => {
       ['assignees', '(Assigned to, None)'],
     ]);
     for (const which of ['priority', 'assignees']) {
-      const pill = row.querySelector(`.todo-picker[data-picker="${which}"]`)!;
+      const pill = pickPill(row, which).trigger;
       expect(pill.querySelector('.todo-picker-words'), which).toBeNull();
       expect(pill.querySelector('svg.todo-icon'), which).not.toBeNull();
-      expect(pill.getAttribute('title'), which).toBe(
+      expect(text(pill.querySelector('svg.todo-icon title')), which).toBe(
         which === 'priority' ? 'Priority' : 'Assigned to',
       );
     }
@@ -411,7 +420,7 @@ describe('a to-do added inline', () => {
     shopping.focus();
     shopping.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
     await settle([card]);
-    expect($(card, `.todo-add-row[data-list="${SHOPPING}"] [data-picker]`)).toBeNull();
+    expect($(card, `.todo-add-row[data-list="${SHOPPING}"] .todo-picker`)).toBeNull();
     document.body.replaceChildren();
     ({ card } = await onChores({ ...PROFILES, todos: { sidebar_min_rows: 2, priority: false } }));
     const row = await edit(card, 'd1');
