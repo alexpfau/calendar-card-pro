@@ -640,6 +640,27 @@ describe('the details', () => {
     expect(text(root.querySelector('.error'))).toBe(`Not saved: ${TODO_STRINGS.en.reasonChanged}`);
   });
 
+  it('save a change of order alone, the token it does not know kept last', async () => {
+    const sweep = pushed('g2', 'Sweep the yard', {
+      due: '2026-11-20',
+      description: 'CCP-META/1: assignee=anna,ben,zoe',
+    });
+    const { at, root, press, draw } = await details('g2', {
+      config,
+      chores: [sweep, ...CHORES_NOW],
+    });
+    const people = dropdown(root, 'assignees');
+    people.row()!.click();
+    await draw();
+    people.option('Anna')!.click();
+    await draw();
+    people.option('Anna')!.click();
+    await draw();
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Ben and Anna');
+    await press('Save');
+    expect(updates(at)).toEqual([{ item: 'g2', description: 'CCP-META/1: assignee=ben,anna,zoe' }]);
+  });
+
   it('take everyone off with None, which closes the menu', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
     const people = dropdown(root, 'assignees');

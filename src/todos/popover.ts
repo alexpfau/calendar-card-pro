@@ -34,7 +34,7 @@ import {
   moveText,
   repeats,
 } from './move';
-import { type Priority, sameAssignees } from './notes-line';
+import { type Priority, sameAssigneeOrder, sameAssignees } from './notes-line';
 import type { AddOperation, Operation, Outcome, Reason } from './ops';
 import { faces, peopleNames, personTile, priorityMarks } from './people';
 import type { Session } from './session';
@@ -1046,7 +1046,7 @@ export function itemSession(
     return {
       ...(draft.assignees !== undefined &&
         to.assigns &&
-        !sameAssignees(draft.assignees, held) && { assignees: draft.assignees }),
+        !sameAssigneeOrder(draft.assignees, held) && { assignees: draft.assignees }),
       ...(draft.priority !== undefined &&
         to.prioritizes &&
         (draft.priority ?? undefined) !== level && { priority: draft.priority }),

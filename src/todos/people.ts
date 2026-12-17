@@ -295,8 +295,9 @@ export function faces(
  * Anyone else is drawn by their own avatar, or their initials on the neutral disc where their
  * profile writes `avatar: none` (A12). Several overlap, each drawn as the place would draw them
  * alone, up to three, then "+N" on a neutral disc of the same size for everyone else it names
- * (backlog item 849), the list's own profile counted only where the place draws it; one is drawn
- * exactly as the place draws the list's avatar, with nothing around it.
+ * (backlog item 849), the list's own profile among them drawn as anyone else where the place
+ * draws nothing for it; one is drawn exactly as the place draws the list's avatar, with nothing
+ * around it.
  *
  * @param session - The surface's session
  * @param tokens - Their tokens, never empty
@@ -314,10 +315,14 @@ export function slotAvatar(
 ): TemplateResult | undefined {
   const { html, nothing } = session.kit.lit;
   const roster = session.model().notesLine?.roster;
+  const several = tokens.length > 1;
+  const drawable = (place: unknown) => place !== undefined && place !== nothing;
   const drawn = (token: string): unknown => {
     const canonical = roster ? canonicalToken(roster, token) : token;
-    if (isListOwner(session, listId, canonical)) {
-      return unassigned === nothing ? undefined : unassigned;
+    // Among several, an owner whose list draws nothing there is drawn as anyone else, so the
+    // stack names everyone it is for (`show_avatar: false` never hides an assignee).
+    if (isListOwner(session, listId, canonical) && (!several || drawable(unassigned))) {
+      return drawable(unassigned) ? unassigned : undefined;
     }
     const face = faceOf(session, token);
     const data: AvatarData = face.avatar ?? {
@@ -329,8 +334,7 @@ export function slotAvatar(
       className: 'row-avatar',
     });
   };
-  // Four people read as three avatars and "+1", never as a fourth squeezed in. The list's own
-  // profile, where the place draws nothing for it, is not counted, as it is not drawn alone.
+  // Four people read as three avatars and "+1", never as a fourth squeezed in.
   const avatars = tokens.map(drawn).filter((avatar) => avatar !== undefined);
   if (avatars.length === 0) return undefined;
   const shown = avatars.slice(0, 3);

@@ -52,7 +52,7 @@ import {
 } from './icons';
 import { type ListModel, type RowModel, notesOf } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
-import { type Priority, sameAssignees } from './notes-line';
+import { type Priority, sameAssigneeOrder } from './notes-line';
 import type { AddOperation, Operation } from './ops';
 import { drawsPeople, faces, peopleNames, personTile, priorityMarks } from './people';
 import {
@@ -2328,7 +2328,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const { held } = edit;
     const to = assigneesTo(draft.assignees, held.assignees);
     const assigned =
-      to !== undefined && !!list.assigns && !row.meta?.newer && !sameAssignees(to, held.assignees);
+      to !== undefined &&
+      !!list.assigns &&
+      !row.meta?.newer &&
+      !sameAssigneeOrder(to, held.assignees);
     const level = draft.priority === undefined ? held.priority : (draft.priority ?? undefined);
     const prioritized =
       draft.priority !== undefined &&
@@ -2398,7 +2401,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // Each from what the row opened on, which the details' Save checks the to-do still holds.
     const pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
     const to = assigneesTo(draft.assignees, edit.held.assignees);
-    if (to !== undefined && !sameAssignees(to, edit.held.assignees)) {
+    if (to !== undefined && !sameAssigneeOrder(to, edit.held.assignees)) {
       seed.assignees = to;
       pickedFrom.assignees = edit.held.assignees;
     }

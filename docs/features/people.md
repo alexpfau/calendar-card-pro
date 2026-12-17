@@ -266,8 +266,8 @@ profiles:
 
 Every profile on a card can be handed to-dos, the café's staff and its own lists alike. A to-do's
 details offer **Assigned to** with **None** and then every profile, by avatar and name, in profile
-order. A press checks or unchecks a profile, so a to-do can go to one profile or several, and each
-one's face then shows on the to-do wherever it is drawn.
+order. A press checks or unchecks a profile, so a to-do can go to one profile or several, and their
+faces then show on the to-do wherever it is drawn, overlapping, up to three and then "+N".
 
 ```yaml
 profiles:

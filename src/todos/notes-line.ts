@@ -297,6 +297,19 @@ export function sameAssignees(a: readonly string[], b: readonly string[]): boole
 }
 
 /**
+ * Whether two lists of assignees are the same, in the same order: what decides whether an edit
+ * changed them, since the line keeps the order they were picked in (backlog item 849). Whether a
+ * change elsewhere meanwhile stops a write is {@link sameAssignees}'s, in any order.
+ *
+ * @param a - Tokens
+ * @param b - Other tokens
+ * @returns Whether they are
+ */
+export function sameAssigneeOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((token, at) => token === b[at]);
+}
+
+/**
  * Whether two notes hold the same notes and the same line, spaces aside: what a snapshot must show
  * of notes sent, so an integration that dropped the line, or cut it short, never reads as done.
  *

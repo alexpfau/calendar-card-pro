@@ -1346,8 +1346,8 @@ todos:
   order they were picked. Every card reads that
   line and hides it, whether or not it assigns, and writes it back as it was whenever the to-do's
   title, due date or notes change. Other apps that show notes show it as text.
-- A name in that line that no profile on the card has is passed over: no face and no notice, and
-  the to-do reads as not assigned. It stays in the line on every write, so a card that knows it
+- A name in that line that no profile on the card has is passed over: no face and no notice. A
+  to-do whose line names no profile on the card reads as not assigned. It stays in the line on every write, so a card that knows it
   keeps reading it.
 - A list that keeps no notes takes neither. Moving a to-do to one says so before **Save**:
   **Assigned to and Priority won't carry over to Groceries.** A move between two lists that keep
