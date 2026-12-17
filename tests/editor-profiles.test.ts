@@ -297,4 +297,80 @@ describe('writing', () => {
       condition,
     ]);
   });
+
+  it('edits one profile without moving a calendar another profile holds too', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'anna', name: 'Anna', calendars: ['calendar.a', 'calendar.b'] },
+        { id: 'work', name: 'Work', calendars: ['calendar.c', 'calendar.a'] },
+      ],
+    });
+    const element = editor as unknown as {
+      _entryKeys: number[];
+      _removeEntry(key: number): void;
+      _duplicateEntry(key: number): void;
+      updateComplete: Promise<unknown>;
+    };
+    const work = () =>
+      ((lastConfig(editor)?.profiles as Array<Record<string, unknown>>) ?? [])[1]?.calendars;
+    element._duplicateEntry(element._entryKeys[1]);
+    await element.updateComplete;
+    expect(work()).toEqual(['calendar.c', 'calendar.a']);
+    element._removeEntry(element._entryKeys[1]);
+    await element.updateComplete;
+    expect(work()).toEqual(['calendar.c', 'calendar.a']);
+  });
+
+  it('keeps a list moved out of the calendars with the profile that held it', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna', 'todo.shopping'] }],
+    });
+    const element = editor as unknown as {
+      _moveToLists(entity: string): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._moveToLists('todo.shopping');
+    await element.updateComplete;
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'anna', name: 'Anna', calendars: ['calendar.anna'], todo_lists: ['todo.shopping'] },
+    ]);
+  });
+
+  it('moves a list among the lists of its own profile only', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'anna', name: 'Anna', todo_lists: ['todo.a'] },
+        { id: 'ben', name: 'Ben', todo_lists: ['todo.b', 'todo.c'] },
+      ],
+    });
+    const element = editor as unknown as {
+      _todoListKeys: number[];
+      _listStripActions(
+        row: string,
+        key: number,
+        ctx: unknown,
+      ): Array<{ id: string; disabled?: boolean }>;
+      _moveTodoList(entity: string, to: number): void;
+      _ctx: unknown;
+      updateComplete: Promise<unknown>;
+    };
+    const up = (at: number) =>
+      element
+        ._listStripActions('page', element._todoListKeys[at], element._ctx)
+        .find((action) => action.id === 'up')?.disabled;
+    // Ben's first list is first among Ben's, whatever stands above it.
+    expect([up(0), up(1), up(2)]).toEqual([true, true, false]);
+    element._moveTodoList('todo.c', 0);
+    await element.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[1].todo_lists).toEqual([
+      'todo.c',
+      'todo.b',
+    ]);
+  });
 });
