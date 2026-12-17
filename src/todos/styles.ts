@@ -937,8 +937,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-grid-overdue:focus-visible,
     .todo-line:focus-visible,
     .todo-entry:focus-visible,
-    .todo-mark-overdue:focus-visible,
-    .todo-info:focus-visible {
+    .todo-mark-overdue:focus-visible {
       outline: 2px solid var(--calendar-card-focus-ring-color);
       outline-offset: -2px;
     }
@@ -2482,6 +2481,61 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-row:hover > .todo-info,
       .todo-row:focus-within > .todo-info {
         visibility: visible;
+      }
+    }
+
+    /* A row's (i) answers the pointer and a press on a circle barely larger than its icon, 24px,
+       the circle the header's + draws on All's cards, while the whole button stays its target and
+       paints nothing (backlog item 846): its wash and its ring are drawn on ::before. */
+    .todo-info {
+      position: relative;
+      isolation: isolate;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .todo-info::before {
+      content: '';
+      position: absolute;
+      inset: calc(50% - 12px);
+      z-index: -1;
+      border-radius: 50%;
+      background: transparent;
+    }
+
+    .todo-info:focus-visible {
+      outline: none;
+    }
+
+    .todo-info:focus-visible::before {
+      outline: 2px solid var(--calendar-card-focus-ring-color);
+      outline-offset: 2px;
+    }
+
+    /* On All's list cards a row's (i) takes the header's + column, 36px wide, so its circle stands
+       right under the +'s, and the faces before it end where the header's count ends (backlog
+       item 846). A list that can't add keeps that column empty after its count, so the count stays
+       over the faces; with no count its name takes the room.
+       Where no hover draws the (i), the faces' own box, which opens the row, runs the row's height
+       and fills the column, so the faces keep their place and a press beside them still lands. */
+    .todo-card-head > .todo-card-heading:last-child > .todo-counts {
+      margin-inline-end: 36px;
+    }
+
+    .todo-board-card .todo-row > .todo-faces-hold {
+      align-self: stretch;
+      align-items: center;
+      margin-inline-end: 0;
+      padding-inline-end: 36px;
+    }
+
+    @media (hover: hover) {
+      .todo-board-card .todo-row > .todo-info {
+        inline-size: 36px;
+      }
+
+      .todo-board-card .todo-row > .todo-faces-hold {
+        align-self: center;
+        padding-inline-end: 0;
       }
     }
 
@@ -5962,7 +6016,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       }
 
       .todo-rail-row:not(.selected):hover,
-      .todo-info:hover,
+      .todo-info:hover::before,
       .todo-add-info:hover,
       button.todo-sb-more:hover,
       .todo-more:hover {
@@ -6002,7 +6056,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     }
 
     .todo-rail-row:not(.selected):active,
-    .todo-info:active,
+    .todo-info:active::before,
     .todo-add-info:active,
     button.todo-sb-more:active,
     .todo-more:active {
@@ -6374,7 +6428,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-tile,
     .todo-button,
     .todo-rail-row,
-    .todo-info,
+    .todo-info::before,
     .todo-add-info,
     button.todo-sb-more,
     .todo-more,
@@ -6412,7 +6466,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-tile:hover,
       .todo-button:hover,
       .todo-rail-row:hover,
-      .todo-info:hover,
+      .todo-info:hover::before,
       .todo-add-info:hover,
       button.todo-sb-more:hover,
       .todo-more:hover,
@@ -6446,7 +6500,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
     .todo-tile:active,
     .todo-button:active,
     .todo-rail-row:active,
-    .todo-info:active,
+    .todo-info:active::before,
     .todo-add-info:active,
     button.todo-sb-more:active,
     .todo-more:active,
@@ -6486,7 +6540,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
         .todo-add-send:hover:not(:focus-visible),
         .todo-view-surface button.todo-row.todo-failed:hover:not(:focus-visible),
         .todo-rail-row:hover:not(:focus-visible),
-        .todo-info:hover:not(:focus-visible),
+        .todo-info:hover:not(:focus-visible)::before,
         .todo-add-info:hover:not(:focus-visible),
         button.todo-sb-more:hover:not(:focus-visible),
         .todo-more:hover:not(:focus-visible),
@@ -6526,7 +6580,7 @@ export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSR
       .todo-add-send:active:not(:focus-visible),
       .todo-view-surface button.todo-row.todo-failed:active:not(:focus-visible),
       .todo-rail-row:active:not(:focus-visible),
-      .todo-info:active:not(:focus-visible),
+      .todo-info:active:not(:focus-visible)::before,
       .todo-add-info:active:not(:focus-visible),
       button.todo-sb-more:active:not(:focus-visible),
       .todo-more:active:not(:focus-visible),
