@@ -2331,7 +2331,7 @@ describe('the to-do popover', () => {
     expect(root.querySelector('.todo-status-line')).toBeNull();
   });
 
-  it('names the reopening checkbox plainly', async () => {
+  it('names the reopening checkbox plainly, and draws the line under its title laid out', async () => {
     // An Arabic 12-hour reading after Arabic words is drawn in an isolate where it is drawn; the
     // checkbox's name is announced, so it holds the words without the isolate.
     const at = home();
@@ -2351,6 +2351,9 @@ describe('the to-do popover', () => {
     const name = done.querySelector('input')!.getAttribute('aria-label')!;
     expect(name).toMatch(/8:04 ص/);
     expect(name).not.toMatch(/[\u2066-\u2069\u200e\u200f]/);
+    // The line under the title is drawn, so it lays the reading out as one unit.
+    const line = root.querySelector('.todo-done-line')!.textContent!;
+    expect(line).toMatch(/\u2068[^\u2069]*8:04[^\u2069]*\u2069/);
   });
 
   it('writes a to-do’s time as the layout on screen writes an event’s, on every surface (backlog item 594)', async () => {
