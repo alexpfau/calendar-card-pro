@@ -1474,12 +1474,12 @@ progress_bar_width: '80px'
 - `progress_bar_width` has no shipped default in list and column view. Left unset, the bar
   sizes itself to where it is drawn:
 
-| Layout                                                      | Where the bar is drawn | Width when unset         |
-| ----------------------------------------------------------- | ---------------------- | ------------------------ |
-| List                                                        | On the time row        | `60px`                   |
-| List, with [`time_position: title`](#time-beside-the-title) | On a row of its own    | 80% of the event's width |
-| [Column](/features/column-view#progress-bar-countdown)      | On a row of its own    | 80% of the column width  |
-| Grid                                                        | Across the block       | `100%`                   |
+| Layout                                                                                          | Where the bar is drawn | Width when unset         |
+| ----------------------------------------------------------------------------------------------- | ---------------------- | ------------------------ |
+| List                                                                                            | On the time row        | `60px`                   |
+| List, with [`lanes: true`](/features/lanes) or [`time_position: title`](#time-beside-the-title) | On a row of its own    | 80% of the event's width |
+| [Column](/features/column-view#progress-bar-countdown)                                          | On a row of its own    | 80% of the column width  |
+| Grid                                                                                            | Across the block       | `100%`                   |
 
 A top-level `progress_bar_width` replaces the list and column widths alike, and a
 [column exception](/features/column-view#overriding-options-in-column-view) gives the two views

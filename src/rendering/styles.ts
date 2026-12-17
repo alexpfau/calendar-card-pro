@@ -6906,6 +6906,19 @@ export const cardStyles = css`
     margin-inline-start: calc(-1 * (var(--calendar-card-icon-size-time, 14px) + 4px));
   }
 
+  /* Inside List's day-table cell, WebKit's intrinsic sizing pass under-measures .time-actual by a
+     few pixels when it holds a folded countdown, wrapping the countdown onto a second line even in
+     a wide lane. Letting a non-empty .time-actual fill the .time row keeps wide lanes on one
+     line while :empty collapses to zero when show_time is false (backlog item 841). */
+  .lane-matrix .time-actual:not(:empty) {
+    flex: 1 1 auto;
+  }
+
+  .lane-matrix .time-actual > .now-time {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   /* anywhere, not break-word: a countdown word breaks only where it cannot fit a line of its
      own, and it stops holding the row at its own width. .time-actual is a flex item at
      min-width: auto, so an unhyphenated "tomorrow" otherwise stood out of an 80px column. The
@@ -6943,7 +6956,7 @@ export const cardStyles = css`
      first word, behind the zero-width space, also stops the word before the dot hyphenating
      there ("Ganztägig" before "morgen"). */
   .column-events .time-countdown::before,
-  .lane-matrix .time-countdown::before {
+  .lane-matrix .time > .time-countdown::before {
     content: '·';
     margin-inline-end: 4px;
     overflow-wrap: normal;

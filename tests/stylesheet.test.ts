@@ -1164,6 +1164,9 @@ describe('card stylesheet', () => {
       expect(declared('.lane-matrix .time-actual', 'margin-inline-start')).toBe(
         `calc(-1 * (${inner(gutter)}))`,
       );
+      expect(declared('.lane-matrix .time-actual:not(:empty)', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'min-width')).toBe('0');
       expect(declared('.lane-matrix .time-countdown', 'margin-inline-start')).toBe('0');
       expect(declared('.lane-matrix .time-countdown', 'text-align')).toBe('start');
       expect(declared('.lane-matrix .time-countdown', 'white-space')).toBe('normal');
@@ -1172,6 +1175,19 @@ describe('card stylesheet', () => {
       expect(declared(noTime, 'text-align')).toBe('start');
       expect(declared(noTime, 'overflow-wrap')).toBe('anywhere');
       expect(declared(noTime, 'flex-shrink')).toBe('1');
+      // Direct child of .time only: a show_time:false countdown gets the middot, while any
+      // .time-left-run > .time-countdown (if ever rendered inside .lane-matrix) never gets one.
+      const dot = '.lane-matrix .time > .time-countdown::before';
+      expect(declared(dot, 'content')).toBe("'·'");
+      expect(declared(dot, 'margin-inline-end')).toBe(
+        declared('.column-events .time-countdown::before', 'margin-inline-end'),
+      );
+      expect(declared(dot, 'overflow-wrap')).toBe('normal');
+      for (const rule of RULES.filter((r) =>
+        r.selectors.some((s) => s.includes('.lane-matrix') && s.includes('.time')),
+      )) {
+        expect(rule.body).not.toMatch(/\b(left|right)\b/);
+      }
     });
 
     it('keeps the countdown on one line in list view while it fits, and lets it wrap here', () => {

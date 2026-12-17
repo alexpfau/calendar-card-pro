@@ -1872,7 +1872,13 @@ function renderEvent(
             // List always drew. A lane is too narrow to share its title's line with a forecast,
             // so there it always has a line of its own.
             ...(ownWeatherLine(config, lane) ? { weatherPlacement: 'row' as const } : {}),
-            ...(lane ? { countdownPlacement: 'text' as const, keepCountdownTogether: true } : {}),
+            ...(lane
+              ? {
+                  progressPlacement: 'row' as const,
+                  countdownPlacement: 'text' as const,
+                  keepCountdownTogether: true,
+                }
+              : {}),
             links: Presentation.rowLinksOn(config),
             timePosition: Helpers.resolveTimePosition(config.time_position),
           }),

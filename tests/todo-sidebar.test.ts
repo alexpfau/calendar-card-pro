@@ -3939,4 +3939,17 @@ describe('a sidebar block’s peek', () => {
     expect(rowsOf(panel).map((each) => each.title)).not.toContain('Vacuum');
     expect(focusedTitle(panel)).toBe('Paint the fence');
   });
+
+  it('washes Lists mode’s "+N more" in its list’s accent color, and leaves Today’s neutral', async () => {
+    const at = home();
+    const card = await mount(CARD, at);
+    await measure(card, { height: 400 });
+    const choresMore = $(card, `[data-block-key="list:${CHORES}"] > button.todo-sb-more`)!;
+    expect(choresMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    await press(card, '.todo-sb-segment[data-mode="today"]');
+    await measure(card, { height: 220 });
+    const todayMore = $(card, 'button.todo-sb-more');
+    expect(todayMore?.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
+  });
 });
