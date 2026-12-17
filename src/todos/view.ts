@@ -936,7 +936,7 @@ export function createView(
       keys: moves ? 'Alt+ArrowUp Alt+ArrowDown' : undefined,
       // Rows gathered from several lists each name their list, its label beside its name under the
       // title.
-      label: gathered && !people ? session.label(list) : undefined,
+      label: gathered ? session.label(list) : undefined,
       labelInMeta: true,
       people: who.length ? { tokens: who, at: 'end' } : undefined,
       notes,

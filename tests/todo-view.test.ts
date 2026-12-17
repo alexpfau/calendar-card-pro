@@ -886,7 +886,9 @@ describe('the To-dos view', () => {
 
   /** A card whose filter is chips, which a test presses to hide a list. */
   const CHIPS_CARD = { ...LIST_CARD, toolbar: { show: true, legend: 'chips' } };
-  const chip = (id: string) => `.legend-chip[data-calendar="${id}"]`;
+  /** The filter's key for a list: its profile's, a profile of its own here, by its object id. */
+  const unit = (id: string) => `profile:${id.slice(id.indexOf('.') + 1)}`;
+  const chip = (id: string) => `.legend-chip[data-calendar="${unit(id)}"]`;
   /**
    * Shows or hides a calendar or list through the filter's menu, the To-dos view's form (708):
    * opened by its button, as a viewer opens it, and closed again.
@@ -895,6 +897,7 @@ describe('the To-dos view', () => {
     await press(card, '.toolbar-start .legend-button');
     const dialog = $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!;
     expect(dialog.open).toBe(true);
+    // A profile holding one list alone is drawn as that list, by the list's id.
     const check = dialog.querySelector<HTMLInputElement>(
       `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
     )!;
@@ -1071,7 +1074,7 @@ describe('the To-dos view', () => {
     expect(root.querySelector('.cell.calendar select')).toBeNull();
   });
 
-  it('draws the filter as its button alone in the To-dos view, its room kept in the calendar (708)', async () => {
+  it('draws the filter as its button alone in the To-dos view, where the calendar draws it too (708)', async () => {
     const card = await mount(CHIPS_CARD, home(), 1400);
     const start = () =>
       [...$(card, '.toolbar-start')!.children]
@@ -1085,38 +1088,34 @@ describe('the To-dos view', () => {
                 ? 'add'
                 : child.localName,
         );
-    // The calendar draws the chips and keeps the button's room at the start group's end.
+    // A card with lists and two or more profiles offers Only, whose choices live in the filter's
+    // menu (RD3 §8): the calendar draws the chips and the filter's button, before +, so it keeps
+    // no room for the button.
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
-    expect($(card, '.toolbar-start .legend-button')).toBeNull();
     const calendar = start();
-    expect(calendar.filter((kind) => kind === 'room')).toHaveLength(1);
-    expect(calendar[calendar.length - 1]).toBe('room');
+    expect(calendar.filter((kind) => kind === 'filter')).toHaveLength(1);
+    expect(calendar).not.toContain('room');
+    expect(calendar.indexOf('filter')).toBe(calendar.indexOf('add') - 1);
 
-    // The To-dos view draws the button in that room's place and no chips, so the start group
-    // holds as many controls as the calendar's, in the same places, and the plan is one.
-    const order = (kinds: string[]) => kinds.filter((kind) => kind !== 'room' && kind !== 'filter');
+    // The To-dos view draws no chips, and its start group is the calendar's, in the same places.
     await press(card, '[data-view="todos"]');
     expect($(card, '.legend-chip')).toBeNull();
     expect($(card, '.toolbar-heading')?.classList.contains('chips-shown') ?? false).toBe(false);
-    const todos = start();
-    expect(todos.filter((kind) => kind === 'filter')).toHaveLength(1);
-    expect(todos).toHaveLength(calendar.length);
-    expect(order(todos)).toEqual(order(calendar));
-    expect(todos.indexOf('filter')).toBe(calendar.indexOf('room'));
+    expect(start()).toEqual(calendar);
 
-    // Back on the calendar, the chips again.
+    // Back on the calendar, the chips again, beside the same button.
     await press(card, '[data-view="list"]');
     expect($$(card, '.toolbar-heading .legend-chip').length).toBeGreaterThan(0);
-    expect($(card, '.toolbar-start .legend-button')).toBeNull();
+    expect(start()).toEqual(calendar);
   });
 
-  it('keeps focus on the filter’s button when the To-dos view draws it in another place (708)', async () => {
+  it('keeps focus on the filter’s button when the calendar’s chips fold (708)', async () => {
     const card = await mount(CHIPS_CARD, home(), 1400);
     await press(card, '[data-view="todos"]');
     const before = $(card, '.toolbar-start .legend-button')!;
     before.focus();
-    // The calendar's chips fold, as a change of its calendars can make them: the button leaves
-    // the room at the group's end for the filter's own place, before +, and is drawn anew.
+    // The calendar's chips fold, as a change of its calendars can make them. The button already
+    // has its own place, before +, so it stays there and keeps focus.
     const internal = card as unknown as {
       _legend(): unknown;
       _legendSignature(items: unknown): string;
@@ -1131,7 +1130,7 @@ describe('the To-dos view', () => {
     internal.requestUpdate();
     await settle([card]);
     const after = $(card, '.toolbar-start .legend-button')!;
-    expect(after).not.toBe(before);
+    expect(after).toBe(before);
     expect(card.shadowRoot!.activeElement).toBe(after);
   });
 
@@ -1844,8 +1843,12 @@ describe('+ in the To-dos view', () => {
     const head = form.querySelector('.group.todo-pop-head')!;
     expect([...head.children].map((each) => each.className)).toEqual(['bar', 'stack']);
     expect(head.querySelector('.todo-check, .todo-ring')).toBeNull();
-    expect(following(head).slice(0, 2)).toEqual([
+    // Whom it is for and its priority come next, as the card's profiles are its assignees and
+    // Chores keeps notes, which hold them.
+    expect(following(head).slice(0, 4)).toEqual([
       'cell calendar popup field',
+      'todo-pick',
+      'todo-pick',
       'cell notes todo-grow',
     ]);
     // Cancel waits for a title, as Add does.
@@ -2180,9 +2183,13 @@ describe('the to-do popover', () => {
     expect(head.querySelector('input, .todo-check')).toBeNull();
     // Then completion, the list and the notes, in the event's order of calendar and description.
     // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
-    expect(following(head).slice(0, 3)).toEqual([
+    // Whom it is for and its priority come between, as the card's profiles are its assignees and
+    // Chores keeps notes, which hold them.
+    expect(following(head).slice(0, 5)).toEqual([
       'cell todo-done-row field',
       'cell calendar popup field',
+      'todo-pick',
+      'todo-pick',
       'cell notes todo-grow',
     ]);
   });
@@ -2359,7 +2366,8 @@ describe('the to-do popover', () => {
     const as = (time: string, alone = time) => [
       [`Tomorrow, ${time}`],
       alone,
-      `To-do, Bins in, ${time}, Chores`,
+      // Nobody has it, and the card offers Assigned To, so it says so (DESIGN §3).
+      `To-do, Bins in, not assigned, ${time}, Chores`,
       `Bins in Tomorrow, ${time} Tomorrow, ${time}, Chores`,
       `Due date, Tomorrow, ${time}`,
     ];

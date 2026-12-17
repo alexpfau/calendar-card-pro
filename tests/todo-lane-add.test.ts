@@ -37,6 +37,8 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+/** Ben's lane, his profile's. */
+const BEN_LANE = 'profile:ben';
 const CHORES = 'todo.chores';
 const GROCERIES = 'todo.groceries';
 const GARDEN = 'todo.garden';
@@ -265,7 +267,7 @@ describe('a press in a list’s own lane', () => {
   it('adds an event in a calendar’s lane, as it always did', async () => {
     const at = home();
     const card = await mount(CARD, at);
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     expect(last().dialogParams.calendarId).toBe(BEN);
     expect(last().dialogParams.shared?.mode).toBe('event');
   });
@@ -355,7 +357,7 @@ describe('a press in a list’s own lane', () => {
     document
       .querySelectorAll('body > :not(calendar-card-pro-dev)')
       .forEach((each) => each.remove());
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     await settle([card]);
     expect(requests.map((each) => each.dialogParams.calendarId)).toEqual([BEN]);
     expect(last().dialogParams.shared).toBeUndefined();
@@ -370,7 +372,7 @@ describe('a press in a list’s own lane', () => {
     const haCard = card.shadowRoot!.querySelector('ha-card')!;
     // Nothing advertises the card as pressable: the action runs in the lane alone.
     expect(haCard.getAttribute('role')).not.toBe('button');
-    await tap(card, laneCell(card, BEN));
+    await tap(card, laneCell(card, BEN_LANE));
     expect(requests).toEqual([]);
     await tap(card, laneCell(card, 'Household'));
     const params = last().dialogParams;
@@ -391,7 +393,7 @@ describe('a press in a list’s own lane', () => {
       pointer(target, 'pointerup');
       await settle([card]);
     };
-    await hold(laneCell(card, BEN));
+    await hold(laneCell(card, BEN_LANE));
     expect(requests).toEqual([]);
     await hold(laneCell(card, 'Household'));
     expect(last().dialogParams.todo).toBeDefined();
@@ -556,7 +558,7 @@ describe('a tap in a list’s own slice of Grid', () => {
     const at = home(false);
     const { card, plane } = await grid(at);
     const football = plane.querySelector<HTMLElement>('.grid-event[data-lane]')!;
-    expect(football.dataset.lane).toBe(BEN);
+    expect(football.dataset.lane).toBe(BEN_LANE);
     // Chromium hands a finger beside an event to the event, at the finger's own position.
     Object.assign(card.shadowRoot!, { elementFromPoint: () => plane });
     await tap(card, football, X.Household, Y(10, 20), 'touch');

@@ -930,9 +930,10 @@ describe('the hidden calendars a device remembers', () => {
   });
 
   it('are remembered without a view switcher, and beside a view the switcher chose', async () => {
-    const fingerprint = configFingerprint(configFor());
-    writeViewChoice(fingerprint, 'grid');
+    writeViewChoice(configFingerprint(configFor()), 'grid');
     const card = await mount();
+    // The view choice moves to the configuration the card reads, through its upgrade.
+    const fingerprint = (card as unknown as { _configFingerprint: string })._configFingerprint;
 
     await press(card, ANNA);
 

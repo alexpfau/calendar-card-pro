@@ -181,8 +181,13 @@ export class Session {
     // Each list draws the look its profile gives it; the overlay's lists come from its opener as
     // the opener read them, its own profiles giving them their look there.
     const lists = (
-      (frame?.lists && withProfileLooks([...frame.lists], config._profiles?.lists)) ??
-      withProfileLooks(normalizeTodoLists(config.todo_lists, warn), config._profiles?.lists)
+      (frame?.lists &&
+        withProfileLooks([...frame.lists], config._profiles?.lists, config.accent_color)) ??
+      withProfileLooks(
+        normalizeTodoLists(config.todo_lists, warn),
+        config._profiles?.lists,
+        config.accent_color,
+      )
     ).filter((list) => ids.includes(list.entity));
     // The overlay receives the opener's raw settings in its config even before the opener
     // can hand over the resolved block (spec §3.9).

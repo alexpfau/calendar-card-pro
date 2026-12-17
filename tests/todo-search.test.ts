@@ -306,7 +306,7 @@ describe('to-dos in a calendar layout’s search', () => {
       at,
       1400,
     );
-    await press(card, `.legend-chip[data-calendar="${SHOPPING}"]`);
+    await press(card, '.legend-chip[data-calendar="profile:shopping"]');
     const opened = await openSearch(card);
 
     expect(opened.params.source.find('milk').total).toBe(0);
@@ -1031,7 +1031,7 @@ describe('search in the To-dos view', () => {
       at,
       1400,
     );
-    await press(card, `.legend-chip[data-calendar="${SHOPPING}"]`);
+    await press(card, '.legend-chip[data-calendar="profile:shopping"]');
     await press(card, '[data-view="todos"]');
 
     expect($(card, '.toolbar-end > .todos-slot')).toBeNull();

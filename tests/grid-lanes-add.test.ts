@@ -163,7 +163,7 @@ describe('adding in a grid’s lanes', () => {
     expect(block.style.width).toBe('calc(50% - var(--calendar-card-grid-event-gap) * 2)');
     // Its lane, as a saved block carries it, so a block too narrow for its title is fitted as
     // one: it shows its label rather than going blank while it is drawn (backlog item 422).
-    expect(block.dataset.lane).toBe(BEN);
+    expect(block.dataset.lane).toBe('profile:ben');
 
     pointer(plane(card, 1), 'pointerup', BEN_X + 100, Y(10));
     await settle();
@@ -175,7 +175,7 @@ describe('adding in a grid’s lanes', () => {
     const dentist = card.shadowRoot!.querySelector<HTMLElement>(
       '.grid-day-plane > .grid-event[data-lane]',
     )!;
-    expect(dentist.dataset.lane).toBe(ANNA);
+    expect(dentist.dataset.lane).toBe('profile:anna');
 
     pointer(dentist, 'pointerdown', ANNA_X, Y(14, 30));
     vi.advanceTimersByTime(Constants.TIMING.HOLD_THRESHOLD + 1);
@@ -183,7 +183,7 @@ describe('adding in a grid’s lanes', () => {
     pointer(dentist, 'pointermove', ANNA_X + 100, Y(15, 30));
 
     const moved = card.shadowRoot!.querySelector<HTMLElement>('.grid-new-event > .event')!;
-    expect(moved.dataset.lane).toBe(ANNA);
+    expect(moved.dataset.lane).toBe('profile:anna');
   });
 
   it('starts where any press would, the first calendar, once lanes are off', async () => {

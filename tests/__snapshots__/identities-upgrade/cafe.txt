@@ -17,22 +17,7 @@
       "state": "true"
     }
   ],
-  "menu": [
-    {
-      "id": "profile:cafe_shifts",
-      "label": "Shifts",
-      "color": "#6d4c41"
-    },
-    {
-      "id": "profile:cafe",
-      "label": "Café",
-      "color": "#6d4c41"
-    },
-    {
-      "label": "Not assigned",
-      "color": ""
-    }
-  ],
+  "menu": [],
   "filter": [
     "profile:cafe_shifts",
     "todo.cafe"

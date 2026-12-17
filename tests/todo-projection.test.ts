@@ -50,6 +50,9 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 const NOW = new Date('2026-06-17T10:00:00Z');
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+/** The lanes of Anna's and Ben's profiles, which their calendars sit under. */
+const ANNA_LANE = 'profile:anna';
+const BEN_LANE = 'profile:ben';
 const CHORES = 'todo.chores';
 const SHOPPING = 'todo.shopping';
 
@@ -680,20 +683,20 @@ describe('List', () => {
       },
       900,
     );
-    expect(rowsOf(laneCell(card, '2026-06-17', ANNA)!)).toEqual([
+    expect(rowsOf(laneCell(card, '2026-06-17', ANNA_LANE)!)).toEqual([
       // Standup is over by 10:00, and List draws no past event.
       '○ Call the dentist',
       '○ Empty the dishwasher',
       'Dentist',
       '○ Take out the recycling',
     ]);
-    expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toEqual(['Football']);
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN_LANE)!)).toEqual(['Football']);
     // The overdue entry is on the date, so the day draws no row under the lanes.
     expect(acrossOf(card, '2026-06-17')).toBeNull();
     const entry = datedEntryOf(laneDay(card, '2026-06-17'))!;
     // Outside the box the day's events are described by, as in the plain list.
     expect($(card, '#calendar-card-day-2026-06-17')!.contains(entry)).toBe(false);
-    expect(laneCell(card, '2026-06-17', ANNA)!.getAttribute('role')).toBe('group');
+    expect(laneCell(card, '2026-06-17', ANNA_LANE)!.getAttribute('role')).toBe('group');
   });
 
   it('draws every to-do of a busy day in its lane, and no row under the lanes for them', async () => {
@@ -710,10 +713,10 @@ describe('List', () => {
       },
       900,
     );
-    const thursday = rowsOf(laneCell(card, '2026-06-18', BEN)!);
+    const thursday = rowsOf(laneCell(card, '2026-06-18', BEN_LANE)!);
     expect(thursday.filter((row) => row.startsWith('○'))).toHaveLength(11);
     expect(thursday).toEqual(expect.arrayContaining(['Swimming', 'Piano']));
-    expect(rowsOf(laneCell(card, '2026-06-18', ANNA)!)).toEqual([
+    expect(rowsOf(laneCell(card, '2026-06-18', ANNA_LANE)!)).toEqual([
       'Review',
       'Lunch with David',
       'Book club',
@@ -758,8 +761,8 @@ describe('List', () => {
       },
       900,
     );
-    expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toContain('○ Call the dentist');
-    expect($$(card, `.lane-cell[data-lane="${ANNA}"] .todo-cell`)).toEqual([]);
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN_LANE)!)).toContain('○ Call the dentist');
+    expect($$(card, `.lane-cell[data-lane="${ANNA_LANE}"] .todo-cell`)).toEqual([]);
   });
 
   it('gives a list a lane of its own by a name no calendar draws in (backlog item 494)', async () => {
@@ -777,7 +780,7 @@ describe('List', () => {
       1200,
     );
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
-    expect(heads.map((head) => head.dataset.lane)).toEqual([ANNA, BEN, 'Household']);
+    expect(heads.map((head) => head.dataset.lane)).toEqual([ANNA_LANE, BEN_LANE, 'Household']);
     // Headed by its name, the label of its first list with one and the color of its first.
     const own = heads[2];
     expect(text(own.querySelector('.lane-name'))).toBe('Household');
@@ -805,7 +808,7 @@ describe('List', () => {
       1200,
     );
     const heads = [...card.shadowRoot!.querySelectorAll<HTMLElement>('.lane-header')];
-    expect(heads.map((head) => head.dataset.lane)).toEqual([BEN]);
+    expect(heads.map((head) => head.dataset.lane)).toEqual([BEN_LANE]);
     // Parents is not drawn, so Chores is in no lane drawn: on no day (backlog item 493), not in a
     // row under the lanes; the overdue count on today's date still counts it.
     expect(acrossOf(card, '2026-06-17')).toBeNull();
@@ -828,7 +831,7 @@ describe('List', () => {
       900,
     );
     expect(rowsOf(laneCell(card, '2026-06-17', 'Parents')!)).toContain('○ Call the dentist');
-    expect(rowsOf(laneCell(card, '2026-06-17', BEN)!)).toEqual(['Football']);
+    expect(rowsOf(laneCell(card, '2026-06-17', BEN_LANE)!)).toEqual(['Football']);
   });
 });
 
@@ -1735,10 +1738,10 @@ describe('Columns', () => {
     expect(drewColumns(card)).toBe(true);
     // Thursday's eleven to-dos among Ben's events, Anna's untouched, and none held back (backlog
     // item 524).
-    const thursday = $$(card, `.lane-cell[data-lane="${BEN}"]`)[1];
+    const thursday = $$(card, `.lane-cell[data-lane="${BEN_LANE}"]`)[1];
     expect(rowsOf(thursday).filter((row) => row.startsWith('○'))).toHaveLength(11);
     expect(rowsOf(thursday).filter((row) => !row.startsWith('○'))).toEqual(['Swimming', 'Piano']);
-    expect(rowsOf($$(card, `.lane-cell[data-lane="${ANNA}"]`)[1])).toEqual([
+    expect(rowsOf($$(card, `.lane-cell[data-lane="${ANNA_LANE}"]`)[1])).toEqual([
       'Review',
       'Lunch with David',
       'Book club',
@@ -1764,7 +1767,7 @@ describe('Columns', () => {
       },
       1200,
     );
-    const ben = $$(card, `.lane-cell[data-lane="${BEN}"]`)[0];
+    const ben = $$(card, `.lane-cell[data-lane="${BEN_LANE}"]`)[0];
     expect(rowsOf(ben)).toEqual([
       '○ Call the dentist',
       '○ Empty the dishwasher',

@@ -232,9 +232,9 @@ export function legendItems(legend: Pick<CalendarLegend, 'calendars' | 'lists'>)
 
 /**
  * Whether the filter's button is drawn: while the legend is folded, and beside the chips while they
- * scroll, while a person's chip is among them, or wherever the card offers Only, whose choices live
- * in the filter's menu rather than on the strip (RD3 §8), so every calendar, a person's split and
- * Only are reachable at every width.
+ * scroll, while a chip with a split is among them, or wherever the card offers Only, whose choices
+ * live in the filter's menu rather than on the strip (RD3 §8), so every calendar, a profile's split
+ * in the menu and Only are reachable at every width. A profile that is one list alone has no split.
  *
  * @param legend - Legend description from the card
  * @returns True to draw the button
@@ -244,7 +244,10 @@ export function drawsFilterButton(legend: CalendarLegend): boolean {
     legend.folded ||
     legend.scrolls === true ||
     legend.only !== undefined ||
-    [...legend.calendars, ...(legend.lists ?? [])].some((calendar) => calendar.parts !== undefined)
+    [...legend.calendars, ...(legend.lists ?? [])].some(
+      // A chip that is one list alone has no split to reach.
+      (calendar) => calendar.parts !== undefined && !soleList(calendar),
+    )
   );
 }
 

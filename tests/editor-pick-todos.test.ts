@@ -272,9 +272,25 @@ async function renders(at: Home): Promise<Array<{ name: string; card: Card }>> {
   const titleRow = await mount({ ...mixed, toolbar: { show: false } }, at);
   await press(titleRow, '[data-view="todos"]');
   drawn.push({ name: 'the title row', card: titleRow });
-  // Calendar Filter as chips, a list's chip beside each calendar's; its menu is drawn above.
+  // Calendar Filter as chips, a chip for each list's own profile beside the calendar's; its menu
+  // is drawn above.
   const chips = await mount({ ...mixed, toolbar: { show: true, legend: 'chips' } }, at);
   drawn.push({ name: 'the filter’s chips', card: chips });
+  // Calendar Filter's menu with Anna's split open: her calendar's row and a row for each list
+  // under her, which v7.1's link_calendar puts there.
+  const split = await mount(
+    {
+      ...mixed,
+      todo_lists: [
+        { entity: CHORES, link_calendar: ANNA },
+        { entity: SHOPPING, link_calendar: ANNA },
+      ],
+      toolbar: { show: true, legend: 'menu' },
+    },
+    at,
+  );
+  await press(split, '.legend-menu-disclose');
+  drawn.push({ name: 'the filter’s menu, a split open', card: split });
   const alone = await mount({ entities: [], todo_lists: [CHORES, SHOPPING] }, at);
   drawn.push({ name: 'lists alone', card: alone });
   // The calendar's days: List's rows, its overdue entry and "+N more"; a wide month's lines, its
@@ -389,8 +405,10 @@ describe('Pick From Preview’s to-do parts', () => {
         // A Grid marker's unseen probe, which its box is read off and no pointer meets: the grid.
         '.grid-container ⊃ span.todo-grid-probe-box',
         '.grid-container ⊃ span.todo-grid-probe-gap',
-        // A list's chip and its row in the filter's menu: that list.
-        '.legend-chip.todo-list ⊃ span.legend-chip-label',
+        // The chip of a profile of lists alone, its initial and its name: that profile's chip.
+        '.legend-chip ⊃ span.legend-chip-initial',
+        '.legend-chip ⊃ span.legend-chip-label',
+        // A list's row in a profile's split in the filter's menu: that list.
         '.legend-menu-row.todo-list ⊃ input.legend-menu-check',
         '.legend-menu-row.todo-list ⊃ span.legend-menu-label',
         '.todo-board-card ⊃ span.todo-badge',
@@ -530,12 +548,15 @@ describe('Pick From Preview’s to-do parts', () => {
     { timeout: RENDERS_TIMEOUT },
     async () => {
       const at = home();
-      // Every part of one list the renders draw, as the picker finds it under the pointer.
+      // Every part of one list the renders draw, as the picker finds it under the pointer, and
+      // every chip whose profile is a list's alone, which opens that list.
       const parts = new Map<Element, PickedPart>();
       for (const { card } of await renders(at)) {
         for (const element of card.shadowRoot!.querySelectorAll('*')) {
           const part = partOn(pathOf(element), card);
-          if (part !== undefined && 'todoList' in part.target) parts.set(part.element, part);
+          if (part === undefined) continue;
+          const chip = 'calendar' in part.target && listShown(part.element) !== undefined;
+          if ('todoList' in part.target || chip) parts.set(part.element, part);
         }
       }
       expect(parts.size).toBeGreaterThan(0);
@@ -570,7 +591,7 @@ describe('Pick From Preview’s to-do parts', () => {
       expect(
         Object.fromEntries([...opened].map(([selector, lists]) => [selector, [...lists].sort()])),
       ).toEqual({
-        '.legend-chip.todo-list': [CHORES, SHOPPING],
+        '.legend-chip': [CHORES, SHOPPING],
         '.legend-menu-row.todo-list': [CHORES, SHOPPING],
         '.todo-row[data-key]': [CHORES, SHOPPING],
         '.todo-sb-block[data-block-key^="list:"] .todo-sb-head': [CHORES, SHOPPING],
@@ -602,24 +623,29 @@ describe('Pick From Preview’s to-do parts', () => {
       editor.remove();
       return page ?? 'overview';
     };
-    const rows = (card: Card) => [
-      ...card.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
+    // A filter part names its profile, `profile:<id>` from its first source's object id; a list's
+    // row in a profile's split names the list.
+    const rows = (card: Card, key: string) => [
+      ...card.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${key}"]`),
     ];
 
-    // A card without lists that names a to-do list among its calendars: Chores is a calendar.
+    // A card without lists that names a to-do list among its calendars: Chores is a calendar, and
+    // its chip opens that calendar's entry, the first.
     const calendars = { entities: [CHORES, ANNA], toolbar: { show: true, legend: 'menu' } };
     const plain = await mount(calendars, at);
-    expect(rows(plain)).toHaveLength(1);
-    expect(rows(plain)[0].classList.contains('todo-list')).toBe(false);
-    const row = partOn(pathOf(rows(plain)[0]), plain)!;
+    expect(rows(plain, 'profile:chores')).toHaveLength(1);
+    expect(rows(plain, 'profile:chores')[0].classList.contains('todo-list')).toBe(false);
+    const row = partOn(pathOf(rows(plain, 'profile:chores')[0]), plain)!;
     expect(row.target).toEqual(filter);
     expect(await pageOf(calendars, row)).toBe('card_header');
-    const chips = await mount({ ...calendars, toolbar: { show: true, legend: 'chips' } }, at);
-    const chip = chips.shadowRoot!.querySelector(`.legend-chip[data-calendar="${CHORES}"]`)!;
+    const asChips = { ...calendars, toolbar: { show: true, legend: 'chips' } };
+    const chips = await mount(asChips, at);
+    const chip = chips.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:chores"]')!;
     expect(partOn(pathOf(chip), chips)!.target).toEqual({ calendar: true });
+    expect(await pageOf(asChips, partOn(pathOf(chip), chips)!)).toBe('entry:0');
 
     // A card with lists that also names a to-do list among its calendars: that one's row is a
-    // calendar's, the filter's, and a list's row is the list's.
+    // calendar's, the filter's, and a profile holding one list alone is drawn as that list.
     const ERRANDS = 'todo.errands';
     const beside = {
       entities: [ANNA, ERRANDS],
@@ -627,27 +653,25 @@ describe('Pick From Preview’s to-do parts', () => {
       toolbar: { show: true, legend: 'menu' },
     };
     const mixed = await mount(beside, at);
-    const errands = mixed.shadowRoot!.querySelector(
-      `.legend-menu-row[data-calendar="${ERRANDS}"]`,
-    )!;
+    const [errands] = rows(mixed, 'profile:errands');
     expect(errands.classList.contains('todo-list')).toBe(false);
     expect(partOn(pathOf(errands), mixed)!.target).toEqual(filter);
     expect(await pageOf(beside, partOn(pathOf(errands), mixed)!)).toBe('card_header');
-    const [chores] = rows(mixed);
+    const [chores] = rows(mixed, CHORES);
     expect(chores.classList.contains('todo-list')).toBe(true);
     expect(await pageOf(beside, partOn(pathOf(chores), mixed)!)).toBe('todo_list:0');
 
-    // Named in both places, Chores is a list, as the card reads it, and the filter offers it
-    // once (`TodoConfig.filterableIds`), opening the list.
+    // Named in both places, Chores is a list, as the card reads it: the upgrade drops its
+    // calendar entry, and the filter offers it once, as its own profile holding that list alone,
+    // drawn as the list, whose row opens the list.
     const both = { ...beside, entities: [ANNA, CHORES] };
     const twice = await mount(both, at);
-    expect(
-      twice.shadowRoot!.querySelectorAll(`.legend-menu-row[data-calendar="${CHORES}"]`),
-    ).toHaveLength(1);
-    for (const each of rows(twice)) {
-      expect(each.classList.contains('todo-list')).toBe(true);
-      expect(await pageOf(both, partOn(pathOf(each), twice)!)).toBe('todo_list:0');
-    }
+    const named = [...twice.shadowRoot!.querySelectorAll('.legend-menu-row')].filter(
+      (each) => each.textContent?.trim() === 'Chores',
+    );
+    expect(named).toHaveLength(1);
+    expect(named[0].getAttribute('data-calendar')).toBe(CHORES);
+    expect(await pageOf(both, partOn(pathOf(named[0]), twice)!)).toBe('todo_list:0');
   });
 
   it('opens no layout’s page on a card of lists alone, its frame on the heading with Card Height', async () => {

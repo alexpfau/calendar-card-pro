@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from './fixtures';
 import * as Constants from '../src/config/constants';
+import { migrate } from '../src/config/migrate';
 import type * as Types from '../src/config/types';
 import * as EventUtils from '../src/utils/events';
 import {
@@ -42,6 +43,9 @@ const NOW = new Date(Date.UTC(2026, 5, 17, 10, 0));
 
 const ANNA = 'calendar.anna';
 const BEN = 'calendar.ben';
+
+/** The filter's key for Ben's calendar's profile, named for the calendar's object id. */
+const BEN_KEY = 'profile:ben';
 
 const HELD: Record<string, Types.CalendarEventData[]> = {
   [ANNA]: [
@@ -174,6 +178,13 @@ function hass(localize: (key: string) => string = (key) => STRINGS[key] ?? key) 
 
 function configFor(overrides: Partial<Types.Config> = {}): Types.Config {
   return buildConfig({ ...BASE, ...overrides });
+}
+
+/** What the card keys its device's choices by: its configuration's profile shape. */
+function fingerprintFor(overrides: Partial<Types.Config> = {}): string {
+  return configFingerprint(
+    migrate(configFor(overrides) as unknown as Record<string, unknown>).config,
+  );
 }
 
 /** Let the load, and the renders after it, finish. */
@@ -656,7 +667,7 @@ describe('what reset undoes', () => {
 
   it('goes back to the configured view, and forgets the one this device picked', async () => {
     const card = await mount();
-    const fingerprint = configFingerprint(configFor());
+    const fingerprint = fingerprintFor();
 
     await pressView(card, 'grid');
     expect(drawnView(card)).toBe('grid');
@@ -672,9 +683,9 @@ describe('what reset undoes', () => {
 
   it('shows every calendar again, and forgets the ones this device hid', async () => {
     const card = await mount();
-    const fingerprint = configFingerprint(configFor());
+    const fingerprint = fingerprintFor();
 
-    await pressChip(card, BEN);
+    await pressChip(card, BEN_KEY);
     expect(titles(card)).not.toContain('Football');
     expect(lit(card)).toBe(true);
 
@@ -700,11 +711,11 @@ describe('what reset undoes', () => {
 
   it('undoes every choice in one press, forgetting them in one write', async () => {
     const card = await mount(EXPANDABLE);
-    const fingerprint = configFingerprint(configFor(EXPANDABLE));
+    const fingerprint = fingerprintFor(EXPANDABLE);
     const home = range(card);
 
     await expand(card);
-    await pressChip(card, BEN);
+    await pressChip(card, BEN_KEY);
     await pressNext(card);
     await pressView(card, 'column');
     expect(lit(card)).toBe(true);
@@ -724,16 +735,16 @@ describe('what reset undoes', () => {
   });
 
   it('keeps what this device chose for another configuration', async () => {
-    const other = configFingerprint(configFor({ title: 'Family' }));
+    const other = fingerprintFor({ title: 'Family' });
     writeViewChoice(other, 'grid');
-    writeHiddenCalendars(other, [BEN]);
+    writeHiddenCalendars(other, [BEN_KEY]);
     const card = await mount();
 
     await pressView(card, 'grid');
     await pressReset(card);
 
     expect(readViewChoice(other)).toBe('grid');
-    expect(readHiddenCalendars(other)).toEqual([BEN]);
+    expect(readHiddenCalendars(other)).toEqual([BEN_KEY]);
   });
 
   it('lights up for an expansion only where the expansion shows, and clears it anyway', async () => {
@@ -868,7 +879,7 @@ describe('reset beside other cards and while editing', () => {
     const first = await mount();
     const twin = await mount();
 
-    await pressChip(first, BEN);
+    await pressChip(first, BEN_KEY);
     expect(titles(twin)).not.toContain('Football');
     expect(lit(twin)).toBe(true);
 
@@ -882,7 +893,7 @@ describe('reset beside other cards and while editing', () => {
   it('leaves a card with another configuration alone', async () => {
     const card = await mount();
     const other = await mount({ title: 'Family' });
-    await pressChip(other, BEN);
+    await pressChip(other, BEN_KEY);
 
     await pressNext(card);
     await pressReset(card);
@@ -893,9 +904,9 @@ describe('reset beside other cards and while editing', () => {
   });
 
   it('is drawn hidden and does nothing while the card is edited, and loses nothing', async () => {
-    const fingerprint = configFingerprint(configFor());
+    const fingerprint = fingerprintFor();
     writeViewChoice(fingerprint, 'grid');
-    writeHiddenCalendars(fingerprint, [BEN]);
+    writeHiddenCalendars(fingerprint, [BEN_KEY]);
     const card = await mount({}, { flag: 'editMode' });
 
     expect(drawnView(card)).toBe('list');
@@ -903,7 +914,7 @@ describe('reset beside other cards and while editing', () => {
     resetButton(card)!.click();
     await settle(card);
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN]);
+    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
 
     card.editMode = false;
     await settle(card);
@@ -933,17 +944,17 @@ describe('the reset card action', () => {
   it('undoes every choice from a tap, on a card without the reset button', async () => {
     const overrides = { toolbar: NO_BUTTON, tap_action: { action: 'reset' } };
     const card = await mount(overrides);
-    const fingerprint = configFingerprint(configFor(overrides));
+    const fingerprint = fingerprintFor(overrides);
     const home = range(card);
     expect(resetButton(card)).toBeNull();
 
-    await pressChip(card, BEN);
+    await pressChip(card, BEN_KEY);
     await pressNext(card);
     await pressView(card, 'column');
     expect(drawnView(card)).toBe('column');
     // Remembered for this configuration, so the reads below can see them forgotten.
     expect(readViewChoice(fingerprint)).toBe('column');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN]);
+    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
 
     const writes = watchChoiceWrites();
     await tapCard(card);
@@ -1030,7 +1041,7 @@ describe('the reset card action', () => {
     // The action follows the button: the pick is held, so there is something to undo.
     const overrides = { toolbar: NO_BUTTON, tap_action: { action: 'reset' }, days_to_show: 7 };
     const card = await mount(overrides);
-    const fingerprint = configFingerprint(configFor(overrides));
+    const fingerprint = fingerprintFor(overrides);
     await measure(card, 1400);
     await pressView(card, 'column');
     await measure(card, 150);
@@ -1073,14 +1084,14 @@ describe('the reset card action', () => {
 
   it('is no action while the card is edited, and loses nothing', async () => {
     const overrides = { toolbar: NO_BUTTON, tap_action: { action: 'reset' } };
-    const fingerprint = configFingerprint(configFor(overrides));
+    const fingerprint = fingerprintFor(overrides);
     writeViewChoice(fingerprint, 'grid');
-    writeHiddenCalendars(fingerprint, [BEN]);
+    writeHiddenCalendars(fingerprint, [BEN_KEY]);
     const card = await mount(overrides, { flag: 'editMode' });
 
     await tapCard(card);
     expect(readViewChoice(fingerprint)).toBe('grid');
-    expect(readHiddenCalendars(fingerprint)).toEqual([BEN]);
+    expect(readHiddenCalendars(fingerprint)).toEqual([BEN_KEY]);
 
     card.editMode = false;
     await settle(card);

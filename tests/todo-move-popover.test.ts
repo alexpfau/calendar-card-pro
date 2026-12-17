@@ -58,7 +58,8 @@ describe('the List row', () => {
   });
 
   it('offers no list the filter hides (670)', async () => {
-    const { root } = await details('d1', { hide: [ERRANDS, REPAIRS] });
+    // Each list is hidden with its profile's chip.
+    const { root } = await details('d1', { hide: ['profile:errands', 'profile:repairs'] });
     const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
     expect([...select.options].map((option) => option.value)).toEqual([CHORES, SHOPPING, INBOX]);
   });
