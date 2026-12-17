@@ -31,7 +31,6 @@ import {
   ICON_CHEVRON,
   ICON_COMPLETED,
   ICON_MENU,
-  ICON_PLUS,
   ICON_SCHEDULED,
   ICON_SORT,
   ICON_TODAY,
@@ -274,6 +273,8 @@ export function createView(
         readonly lists: string;
         readonly columns: number;
         readonly counts: ReadonlyMap<string, number>;
+        /** Each tile's add row as the plan counted it, undefined where closed and alone. */
+        readonly adds: ReadonlyMap<string, number | undefined>;
       }
     | undefined;
   /** The sizes the board's observer last reported, by what each element measures. */
@@ -341,6 +342,13 @@ export function createView(
    * where a redraw takes it away, focus goes to the group's heading, else the pane's title.
    */
   let pagingFocus: { control: HTMLElement; group?: string } | undefined;
+  /**
+   * The add field that had focus and stood whole in the pane as a draw began: a draft's sent copies
+   * grow above it, now that its row follows its rows (backlog item 848), and `updated` keeps it in
+   * view.
+   */
+  let typingInView:
+    { readonly field: HTMLElement; readonly whole: boolean; readonly copies: number } | undefined;
   let restoreScroll = true;
   /** Where the new pane arrives from; a sidebar handoff animates the whole body instead. */
   type PaneDirection = { side: -1 | 1; axis: 'X' | 'Y' };
@@ -406,6 +414,37 @@ export function createView(
   };
   /** The pane's scroller, whose rows leave and arrive in place (backlog item 459). */
   const paneBody = () => root()?.querySelector<HTMLElement>('.todo-pane-body') ?? null;
+
+  /**
+   * How many sent copies stand above a focused add field's row.
+   *
+   * @param field - The field
+   * @returns The copies
+   */
+  const copiesAbove = (field: Element) =>
+    field.closest('.todo-add-row')?.previousElementSibling?.querySelectorAll('.todo-pending-row')
+      .length ?? 0;
+
+  /**
+   * The add field holding focus, where it stands whole in the pane, whether its row does too, and
+   * how many sent copies stand above it.
+   *
+   * @returns The field, or undefined
+   */
+  const addFieldInView = (): { field: HTMLElement; whole: boolean; copies: number } | undefined => {
+    const active = deepActive();
+    const body = paneBody();
+    if (!active?.classList.contains('todo-add-field') || !body?.contains(active)) return undefined;
+    const pane = body.getBoundingClientRect();
+    const inside = (at: DOMRect) => at.top >= pane.top - 1 && at.bottom <= pane.bottom + 1;
+    if (!inside(active.getBoundingClientRect())) return undefined;
+    const row = active.closest('.todo-add-row');
+    return {
+      field: active as HTMLElement,
+      whole: !!row && inside(row.getBoundingClientRect()),
+      copies: copiesAbove(active),
+    };
+  };
   const motion = createRowMotion(() => host.inert());
 
   const railFits = () =>
@@ -842,7 +881,7 @@ export function createView(
     // Whatever the press chose, All included: the plan held until then is made anew after.
     quiet = setTimeout(() => {
       quiet = undefined;
-      if (destination === 'all') host.requestUpdate();
+      if (destination === 'all' || overviewOf(session.shown(), destination)) host.requestUpdate();
     }, FOLD_IDLE_MS);
     clearTimeout(idle);
     if (!kept.size) return;
@@ -1048,6 +1087,8 @@ export function createView(
    * @param group - The group's key
    * @param meta - The meta line of a row
    * @param side - Open or completed rows
+   * @param add - The group's add row, drawn after the rows drawn and above the line mounting more
+   *   (backlog item 848)
    * @returns The rows, and the line mounting more
    */
   const renderRows = (
@@ -1056,6 +1097,7 @@ export function createView(
     group: string,
     meta: (row: RowModel) => TemplateResult | string,
     side: 'open' | 'done' = 'open',
+    add?: TemplateResult,
   ): TemplateResult => {
     let shown = pages.get(group) ?? PAGE_ROWS;
     if (revealKey !== undefined) {
@@ -1099,7 +1141,7 @@ export function createView(
             side,
             run > 1 && !!owner && rowDrag.reorderable(owner, row, group),
           ),
-      )}
+      )}${add ?? nothing}
       ${
         rest > 0
           ? html`<button
@@ -1245,7 +1287,7 @@ export function createView(
     ) =>
       html`<section class="todo-group todo-section" data-section=${key}>
         <h3 class=${heading}>${name}</h3>
-        ${rows.length ? renderRows(model, rows, `today:${key}`, meta) : nothing}${foot ?? nothing}${add ?? nothing}
+        ${rows.length || add ? renderRows(model, rows, `today:${key}`, meta, 'open', add) : nothing}${foot ?? nothing}
       </section>`;
     // Overdue starts folded to its first rows where today holds to-dos of its own, read from
     // Today's rows rather than any count, so the day's sections reach the first screen; open
@@ -1518,7 +1560,11 @@ export function createView(
   /** A Completed group's heading: its list's name, after its mark, its label or else its dot. */
   const completedName = (list: ListModel) => html`${session.mark(list)}${list.name}`;
 
-  /** A list's header on the board: its route, its overdue badge and count, and its +. */
+  /**
+   * A list's header on the board: its route, and its overdue badge and count. A list adds in its
+   * tile's add row (backlog item 848), and the column the header's + took stays empty, so the count
+   * stands over the rows' faces.
+   */
   const boardHeader = (list: ListModel, grouped = false): TemplateResult => {
     const s = strings();
     const tag = listTag(list);
@@ -1538,9 +1584,8 @@ export function createView(
           ${svg(ICON_CHEVRON, 'todo-icon todo-chevron todo-list-heading')}
         </button>
         ${
-          // Its counts at the inline end beside its +, as the sidebar's headers draw them, a dot
-          // between the two (backlog item 627); the route's label says them, and a zero draws
-          // nothing.
+          // Its counts at the inline end, as the sidebar's headers draw them, a dot between the two
+          // (backlog item 627); the route's label says them, and a zero draws nothing.
           list.overdueCount || (list.available && list.openCount)
             ? html`<span class="todo-counts" aria-hidden="true"
                 >${list.overdueCount ? html`<span class="todo-badge">⊙ ${list.overdueCount}</span>` : nothing}${
@@ -1556,23 +1601,6 @@ export function createView(
             : nothing
         }
       </h3>
-      ${
-        list.can.add
-          ? html`<button
-              type="button"
-              class="todo-add-to"
-              style=${`--calendar-card-todo-ring:${list.color}`}
-              aria-label=${session.inDirection(fill(s.addToList, { list: list.name }))}
-              @click=${(ev: Event) =>
-                openAdd(
-                  { listId: list.id, due: { kind: 'none' }, seeded: false },
-                  ev.currentTarget as Element,
-                )}
-            >
-              ${svg(ICON_PLUS)}
-            </button>`
-          : nothing
-      }
     </header>`;
   };
 
@@ -1600,6 +1628,52 @@ export function createView(
     return [measured.row1, measured.row2, measured.row3, measured.row4, measured.row5][
       Math.min(lines, 5) - 1
     ];
+  };
+
+  /**
+   * A tile's add row as last drawn, where it is drawn otherwise than closed: open, holding a draft
+   * it keeps open after focus leaves, or with sent copies above it (backlog item 848). The probe
+   * measures a closed row alone. Read off the last frame, which a plan made after the viewer's
+   * hold ends has settled.
+   *
+   * Layout sizes, as the probes' are, never a transform's: the Full Size overlay scales in.
+   *
+   * @param listId - The tile's list
+   * @returns Its height, its sent copies' and an open row's margin included; undefined where closed
+   *   and alone
+   */
+  const drawnAddHeight = (listId: string): number | undefined => {
+    const row = root()?.querySelector<HTMLElement>(
+      `.todo-add-row[data-row="${CSS.escape(`board:${listId}`)}"]`,
+    );
+    if (!row) return undefined;
+    // Its live copies only: one on its way out, put back for its motion, goes by itself.
+    const copies = row.previousElementSibling;
+    const sent = copies?.classList.contains('todo-pending')
+      ? [...copies.children]
+          .filter((copy): copy is HTMLElement => copy instanceof HTMLElement && !leaving(copy))
+          .reduce((sum, copy) => sum + copy.offsetHeight, 0)
+      : 0;
+    if (!row.classList.contains('open') && !sent) return undefined;
+    const margin = Number.parseFloat(getComputedStyle(row).marginBlockEnd) || 0;
+    return row.offsetHeight + margin + sent;
+  };
+
+  /**
+   * Plans the board again where a tile's add row is drawn at another height than its plan counted,
+   * as when an add Home Assistant confirmed took its sent copy away, once the plan may change.
+   */
+  const replanAdds = () => {
+    const plan = boardPlan;
+    // Only while the board it planned is drawn and measured, where the next draw plans it anew.
+    if (!plan || !boardReadings || !root()?.querySelector('.todo-board') || boardHeld()) return;
+    for (const [listId, counted] of plan.adds) {
+      const drawn = drawnAddHeight(listId);
+      if (Math.abs((drawn ?? 0) - (counted ?? 0)) > 1) {
+        host.requestUpdate();
+        return;
+      }
+    }
   };
 
   /**
@@ -1636,10 +1710,13 @@ export function createView(
     // The card's answer for this draw: the flex basis it writes is not committed until after it.
     const fixed = host.fillsHeight();
     const columns = boardColumns(model.lists.length, measured.width, measured.columnGap, fixed);
+    const tiles = model.lists.map((list, at) => ({
+      rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
+      add: list.can.add,
+      addHeight: list.can.add ? drawnAddHeight(list.id) : undefined,
+    }));
     const counts = planBoard(
-      model.lists.map((list, at) => ({
-        rows: listState(list) ? [] : orders[at].map((row) => boardRowHeight(row, measured)),
-      })),
+      tiles,
       columns,
       fixed ? measured.room : null,
       measured,
@@ -1650,14 +1727,15 @@ export function createView(
       lists,
       columns,
       counts: new Map(model.lists.map((list, at) => [list.id, counts[at]])),
+      adds: new Map(tiles.map((tile, at) => [model.lists[at].id, tile.addHeight])),
     };
     return { columns, counts };
   };
 
   /**
-   * The hidden probes the board is measured by: a tile's header, a row of one, two and three
-   * lines, a "+N more" line and a state line, built of the elements the real ones are and never
-   * planned. A list with a label draws it in its header, so the header probe carries one where any
+   * The hidden probes the board is measured by: a tile's header, a row of one to five lines, a
+   * closed add row, a "+N more" line and a state line, built of the elements the real ones are and
+   * never planned. A list with a label draws it in its header, so the header probe carries one where any
    * list has one: a picture may stand taller than its text.
    *
    * @param model - The model
@@ -1692,6 +1770,10 @@ export function createView(
               </div>`,
           )}
         </div>
+        <div class="todo-add-row" data-measure="board-add">
+          <span class="todo-check"><span class="todo-ring dotted"></span></span>
+          <textarea class="todo-add-field" rows="1" tabindex="-1" placeholder="M"></textarea>
+        </div>
         <button type="button" class="todo-more todo-link" tabindex="-1" data-measure="board-more">
           M ${svg(ICON_CHEVRON, 'todo-icon todo-chevron')}
         </button>
@@ -1715,6 +1797,11 @@ export function createView(
           (list, at) => {
             const state = listState(list);
             const { rows, more } = boardRows(orders[at], counts[at]);
+            // Its add row after its rows and above "+N more", else before its state line (backlog
+            // item 848).
+            const add = list.can.add
+              ? addRows.render(list, { key: `board:${list.id}` })
+              : undefined;
             return html`<section
               class="todo-board-card"
               aria-label=${list.name}
@@ -1722,10 +1809,16 @@ export function createView(
             >
               ${boardHeader(list, grouped)}
               ${
+                // One pager in every state, so the add row keeps its place, and its focus, when
+                // the tile's first row arrives or its last one goes.
+                add || (!state && rows.length)
+                  ? renderRows(model, state ? [] : rows, `board:${list.id}`, dueMeta, 'open', add)
+                  : nothing
+              }
+              ${
                 state ??
                 (rows.length
-                  ? html`${renderRows(model, rows, `board:${list.id}`, dueMeta)}
-                    ${
+                  ? html`${
                       more
                         ? html`<button
                             type="button"
@@ -2092,13 +2185,16 @@ export function createView(
     if (confirming?.listId === list.id && (!done.length || !list.can.delete)) {
       confirming = undefined;
     }
-    return html`${list.can.add ? addRows.render(list) : nothing}
-    ${
-      state ??
-      (open.length
-        ? renderRows(model, open, `list:${list.id}`, dueMeta)
-        : html`<p class="todo-empty">${s.allDone}</p>`)
+    // Its add row after its rows and above "+N more", else before its state line (backlog item
+    // 848), in one pager in every state, so it keeps its place, and its focus, when the first row
+    // arrives or the last one goes.
+    const add = list.can.add ? addRows.render(list) : undefined;
+    return html`${
+      add || (!state && open.length)
+        ? renderRows(model, state ? [] : open, `list:${list.id}`, dueMeta, 'open', add)
+        : nothing
     }
+    ${state ?? (open.length ? nothing : html`<p class="todo-empty">${s.allDone}</p>`)}
     ${
       done.length
         ? html`<section class="todo-group" data-group=${`fold:${list.id}`}>
@@ -2554,11 +2650,12 @@ export function createView(
       probe('board-row3'),
       probe('board-row4'),
       probe('board-row5'),
+      probe('board-add'),
       probe('board-more'),
       probe('board-state'),
     ];
     if (values.some((value) => value === undefined || !(value > 0))) return;
-    const [room, width, head, row1, row2, row3, row4, row5, more, state] = values as number[];
+    const [room, width, head, row1, row2, row3, row4, row5, add, more, state] = values as number[];
     const board = surface.querySelector('.todo-board');
     const style = board ? getComputedStyle(board) : undefined;
     const px = (value: string | undefined) => {
@@ -2574,6 +2671,7 @@ export function createView(
       row3,
       row4,
       row5,
+      add,
       more,
       state,
       gap: px(style?.rowGap),
@@ -2677,6 +2775,7 @@ export function createView(
       // So may a paging control holding focus, a "+N more" or Overdue's fold toggle, once a push
       // leaves nothing to page. `updated` hands it on.
       pagingFocus = undefined;
+      typingInView = addFieldInView();
       const active = deepActive();
       if (active && root()?.contains(active) && active.classList.contains('todo-more')) {
         const group = active.closest<HTMLElement>('[data-group], [data-section]');
@@ -2912,6 +3011,32 @@ export function createView(
       cancelRedraw();
       rowDrag.updated();
       addRows.updated();
+      // A field typed in stays in view as what it sent lands above it, its row whole where it was
+      // whole: the pane scrolls by what they now stand past its end, never so far that the field
+      // leaves at its top, and back by what the field rose past its top as a copy above it went,
+      // in one step with the copy's room, which then does not glide under a field held still.
+      const typed = typingInView;
+      typingInView = undefined;
+      const scroller = paneBody();
+      if (typed?.field.isConnected && scroller && typed.field === deepActive()) {
+        // A copy sent a moment before may still be opening its room, and would push the row on
+        // after this is measured: on a draw that sends or lands one, what plays ends first.
+        if (copiesAbove(typed.field) !== typed.copies) motion.settle();
+        const pane = scroller.getBoundingClientRect();
+        const field = typed.field.getBoundingClientRect();
+        const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
+        const needed = field.bottom - pane.bottom;
+        const past = Math.max(
+          needed,
+          typed.whole ? Math.min(row.bottom - pane.bottom, field.top - pane.top) : needed,
+        );
+        const risen = pane.top - field.top;
+        if (risen > 1 || past > 1) {
+          motion.skip();
+          scroller.scrollTop += risen > 1 ? -risen : past;
+        }
+      }
+      replanAdds();
       const surface = root();
       watchHours(!!surface && destination === 'today');
       motion.after(paneBody());
@@ -2990,7 +3115,11 @@ export function createView(
           const target =
             button(memo.order.slice(at + 1).find((key) => button(key))) ??
             button([...memo.order.slice(0, at)].reverse().find((key) => button(key))) ??
-            group?.closest('section')?.querySelector<HTMLElement>('h3 button, h3') ??
+            // A group's own section's heading; never the pane's, which a list's group, kept for its
+            // add row once its last row left (backlog item 848), sits in directly.
+            group
+              ?.closest('section:not(.todo-pane)')
+              ?.querySelector<HTMLElement>('h3 button, h3') ??
             // The pane's title: in one pane the title menu's button, inside the heading, which a
             // selector list naming both would pass over for the heading; in two, the heading.
             surface.querySelector<HTMLElement>('.todo-title-menu') ??

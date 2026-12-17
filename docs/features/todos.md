@@ -795,12 +795,12 @@ view: todos
   **Scheduled** every dated to-do [by day, then by month](#scheduled-completed-in-sections), those
   from earlier days first under **Overdue**, **All** each list as a card of its next to-dos, and
   **Completed** what was checked off, newest first. A list under **My Lists** opens on its own, with
-  [a field at the top](#adding-from-a-list) to add to it, and a
+  [a field after its to-dos](#adding-from-a-list) to add to it, and a
   [profile with several lists](#a-profile-with-several-lists) opens a board of them.
 - A to-do's [notes](#notes-under-the-title) show under its title, and on All in a line or two.
 - Press a to-do to [edit it where it is](#editing-in-place), and its **ⓘ** for its details.
 - Under All, each list's card shows at least its next five to-dos, or all six where it holds six,
-  and **+N more** opens the list for the rest; [`all_min_rows`](#to-dos-per-list-in-all) sets
+  then its own [**Add to-do**](#adding-from-a-list), and **+N more** opens the list for the rest; [`all_min_rows`](#to-dos-per-list-in-all) sets
   how many. Where the card has a height of its own, such as a
   `card_height`, a Sections dashboard's or the card opened full size, the lists' cards grow to fill
   it, and sit side by side wherever each keeps 240 px. While you work in the view nothing moves;
@@ -824,8 +824,8 @@ view: todos
   adds to the first list the [filter](#hiding-lists-with-the-filter) shows that takes one, due today
   from Today and tomorrow from Scheduled. Its form opens on To-do, with
   [Event | To-do](#adding-events-to-dos) where a calendar takes new events. It is the toolbar's:
-  without a toolbar there is no **+** at the top, and each list adds from the **+** on its card
-  under All, the field on its page and Today's **Add to-do**.
+  without a toolbar there is no **+** at the top, and each list adds from the **Add to-do** on its
+  card under All and on its page, and from Today's **Add to-do**.
 - With a toolbar, the calendar filter is here too, as its button, and it
   [hides lists](#hiding-lists-with-the-filter) here as it does in the calendar. Under
   `legend: chips` the view still draws the button alone, so the chips never crowd its heading: before
@@ -845,7 +845,8 @@ view: todos
 
 Today splits the day: **Overdue** for to-dos from earlier days, **Any Time** for those due today
 with no time, then **Morning**, **Afternoon** from 12:00 and **Tonight** from 17:00. Each section
-but Overdue ends with **Add to-do**, so a to-do lands in the part of the day you add it to.
+but Overdue ends with **Add to-do**, so a to-do lands in the part of the day you add it to. A
+section long enough to show **+N more** keeps **Add to-do** above it, after the to-dos it shows.
 
 - Where today holds to-dos of its own, Overdue starts with its first three and **Show N more
   overdue**, so the day's own sections are on the first screen; **Show less** folds it again. It
@@ -1000,8 +1001,9 @@ todos:
 
 ### Adding From a List
 
-A list's page in the To-dos view starts with **Add to-do**, so a to-do goes on the list in one line
-with no form to open. Press it and it opens under the title: a **Notes** line, then a line of
+**Add to-do** follows the to-dos shown on a list's page in the To-dos view, and on its card under
+All, so a to-do goes on the list in one line with no form to open. Where the list shows **+N more**, **Add
+to-do** stays above it, right after the to-dos shown; a list with none shows it above **All done**. Press it and it opens under the title: a **Notes** line, then a line of
 pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add** at its end.
 
 - After the date and time come **Priority** and **Assigned to**, where the list
@@ -1681,7 +1683,7 @@ profiles:
       - todo.groceries
 ```
 
-Without a toolbar, each list adds from the **+** on its card and the field on its page, and the
+Without a toolbar, each list adds from **Add to-do** on its card under All and on its page, and the
 card draws no row above the lists unless it has a title. With a toolbar, **+** adds an item and its
 magnifier [searches the lists](#searching-to-dos).
 
