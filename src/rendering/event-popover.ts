@@ -2255,22 +2255,23 @@ export class EventPopover extends Shell.PopoverShell {
     /* Every field tile in the popover is one height, whatever it holds (backlog item 843): a
        value, a choice, a switch. 44px, a finger's press. A long name is cut short on its one line
        rather than growing the tile; it is still read whole, and a choice's menu shows it whole.
-       The label keeps its room up to most of the row. Here, not in the shell's cells, which the
-       search panel's field shares. */
+       The label keeps its room up to most of the row. The time tile, whose label is its summary
+       of several lines, keeps its own. Here, not in the shell's cells, which the search panel's
+       field shares. */
     .cell.field {
       min-block-size: 44px;
     }
-    .cell.field > .field-label {
+    .cell.field:not(.time) > .field-label {
       flex-shrink: 0;
       max-inline-size: 60%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cell.field:not(.merged) > .field-value {
+    .cell.field:not(.merged, .time) > .field-value {
       white-space: nowrap;
     }
-    .cell.field:not(.merged) > .field-value > span:last-child:not(.dot) {
+    .cell.field:not(.merged, .time) > .field-value > span:last-child:not(.dot) {
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;

@@ -3762,7 +3762,7 @@ describe('field tiles', () => {
     expect(popover).toMatch(/\.cell \{[^}]*padding: 10px 14px;/);
     // A long name is cut short rather than growing the tile.
     expect(popover).toMatch(
-      /\.cell\.field:not\(\.merged\) > \.field-value > span:last-child:not\(\.dot\) \{[^}]*text-overflow: ellipsis;/,
+      /\.cell\.field:not\(\.merged, \.time\) > \.field-value > span:last-child:not\(\.dot\) \{[^}]*text-overflow: ellipsis;/,
     );
   });
 });

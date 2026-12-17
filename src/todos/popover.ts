@@ -1553,7 +1553,7 @@ export function itemSession(
                       >${session.ha('ui.components.todo.item.due', 'Due date')}</span
                     >
                     <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                      >${laidOut(dueWords)}</span
+                      ><span>${laidOut(dueWords)}</span></span
                     >${fieldEnd(session.kit.lit, ICON_CHEVRON)}
                   </button>`
                 : html`<div class="cell todo-due-summary field">
@@ -1561,7 +1561,7 @@ export function itemSession(
                       >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
                     >
                     <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                      >${laidOut(dueWords)}</span
+                      ><span>${laidOut(dueWords)}</span></span
                     >
                   </div>`
         }
