@@ -768,15 +768,15 @@ const SLOP = 4;
  *
  * @param down - The `pointerdown` on the handle
  * @param scroller - What scrolls the editor
- * @param onMove - The pointer's height and left, the scroll since the drag began taken out; heard
- *   once more where it is let go
+ * @param onMove - The pointer's height and left, the scroll since the drag began taken out, and
+ *   whether it is being let go there
  * @param finish - Runs once as the press ends: `tap` where it never lifted, else whether it dropped
  * @returns The drag, to cancel; undefined where the press starts none
  */
 export function followDrag(
   down: PointerEvent,
   scroller: Element | undefined,
-  onMove: (y: number, x: number) => void,
+  onMove: (y: number, x: number, release: boolean) => void,
   finish: (outcome: 'tap' | 'dropped' | 'canceled') => void,
 ): { readonly cancel: () => void } | undefined {
   const handle = down.currentTarget as HTMLElement;
@@ -797,11 +797,11 @@ export function followDrag(
   let live = false;
   let done = false;
   let frame = 0;
-  const follow = (): void => {
+  const follow = (release = false): void => {
     // The row hangs just under the pointer, so the line where it would land stays in sight.
     const by = y + scrolled() - start - down.clientY + row.offsetHeight / 2 + 4;
     row.style.transform = `translateY(${by}px)`;
-    onMove(y + scrolled() - start, x);
+    onMove(y + scrolled() - start, x, release);
   };
   const tick = (): void => {
     if (!handle.isConnected) return end(false);
@@ -840,11 +840,11 @@ export function followDrag(
   };
   const up = (event: PointerEvent): void => {
     if (event.pointerId !== down.pointerId) return;
-    // The place is the one under the pointer as it is let go.
+    // Where it is let go is checked against the place last shown.
     if (live) {
       x = event.clientX;
       y = event.clientY;
-      follow();
+      follow(true);
     }
     end(true);
   };

@@ -1803,7 +1803,7 @@ export class CalendarCardProEditor extends LitElement {
       // whose list it may have reordered.
       this._grab = undefined;
       this._drag?.cancel();
-      this._releaseSources();
+      this._releaseSources(true);
       this._history.clear();
       this._status = undefined;
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
@@ -6317,12 +6317,29 @@ export class CalendarCardProEditor extends LitElement {
     this._releaseSources();
   }
 
-  /** Lets go of what All Calendars & Lists' handles hold: its grab, its drag and its question. */
-  private _releaseSources(): void {
+  /**
+   * Lets go of what All Calendars & Lists' handles hold: its grab, its drag and its question.
+   *
+   * @param refocus - Whether focus, where it was on the question or a handle, goes back to the
+   *   row's handle, else the search
+   */
+  private _releaseSources(refocus = false): void {
     this._sourceDrag?.cancel();
     this._sourceDrag = undefined;
     const { grab, drag, ask, ...rest } = this._sources;
-    if (grab !== undefined || drag !== undefined || ask !== undefined) this._sources = rest;
+    if (grab === undefined && drag === undefined && ask === undefined) return;
+    const root = this.renderRoot as ShadowRoot | undefined;
+    const focused = root?.activeElement?.closest?.('[data-src-question], .src-handle') ?? null;
+    this._sources = rest;
+    const held = ask?.source ?? grab?.source;
+    if (refocus && focused !== null && held !== undefined) {
+      const key = MoveCopy.sourceKey(held);
+      this._focusSoon([
+        Focus.byFocusKey(`src-handle:${key}`),
+        Focus.byFocusKey(`source:${key}`),
+        Focus.byFocusKey('sources-only-search'),
+      ]);
+    }
   }
 
   /**
@@ -10595,6 +10612,7 @@ export class CalendarCardProEditor extends LitElement {
     const picked =
       options.picked ?? (options.from === undefined ? [] : MoveCopy.sourcesOf(tree, options.from));
     this._openStrip = undefined;
+    this._releaseSources();
     const flow = MoveCopy.start(options.opener, picked, options.to);
     const chosen =
       options.action === undefined
@@ -11863,11 +11881,12 @@ export class CalendarCardProEditor extends LitElement {
     this._sourceDrag = MoveCopyView.followDrag(
       event,
       scrollContainer(this),
-      (y, x) => {
+      (y, x, release) => {
         this._sourcePlaces ??= MoveCopyView.placesOf(list, orders, moving);
         const { heights, box, heads } = this._sourcePlaces;
-        // Away from the list, a release puts it back.
-        const away = x < box.left || x > box.right || y < box.top - 24 || y > box.bottom + 24;
+        // Away from the list, a release puts it back; the pointer may stray a little while moving.
+        const slack = release ? 0 : 24;
+        const away = x < box.left || x > box.right || y < box.top - slack || y > box.bottom + slack;
         // The profile under the pointer, whose places alone it can point at.
         let under = heads[0]?.id;
         for (const head of heads) if (head.top <= y) under = head.id;
@@ -11877,6 +11896,13 @@ export class CalendarCardProEditor extends LitElement {
             if (found.slots[index].profile !== under) return;
             if (at === undefined || Math.abs(height - y) < Math.abs(heights[at] - y)) at = index;
           });
+        }
+        // A release writes only the place last shown: one it would choose afresh is let go.
+        if (release) {
+          if (at !== this._sources.drag?.at) {
+            this._sources = { ...this._sources, drag: { source } };
+          }
+          return;
         }
         if (this._sources.drag?.at !== at) {
           this._sources = {

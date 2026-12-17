@@ -250,6 +250,17 @@ describe('the handle', () => {
     expect(lastConfig(editor)).toBeUndefined();
     editor._openAllSources('all-sources');
     await editor.updateComplete;
+    // Move & Copy, opened while the question asks, lets go of it too.
+    const again = handleOf(editor, 'Work');
+    await key(editor, again, ' ');
+    await key(editor, again, 'ArrowDown');
+    await key(editor, again, ' ');
+    expect($(editor, '[data-src-question]')).not.toBeNull();
+    $(editor, '[data-focus="sources-move-copy"]')!.click();
+    await editor.updateComplete;
+    expect((editor as unknown as { _sources: { ask?: unknown } })._sources.ask).toBeUndefined();
+    (editor as unknown as { _moveCopy?: unknown })._moveCopy = undefined;
+    await editor.updateComplete;
     const row = rowOf(editor, 'Work').dataset.src!;
     $(editor, `[data-focus="more:src:${row}"]`)!.click();
     await editor.updateComplete;
