@@ -398,6 +398,52 @@ describe('the rendered card', () => {
     expect(await renderedSize({ view: 'column', column: { [KEY]: '0.5 em' } })).toBe('0.5em');
   });
 
+  it.each([
+    ['default dot', {}, true],
+    [
+      'pulse at an equivalent position',
+      { today_indicator: 'pulse', today_indicator_position: '15%' },
+      true,
+    ],
+    ['default glow', { today_indicator: 'glow' }, true],
+    ['custom marker', { today_indicator: 'mdi:star' }, false],
+    ['horizontal override', { list: { today_indicator_position: '30% 50%' } }, false],
+    ['vertical override', { today_indicator_position: '15% 30%' }, false],
+    ['top-aligned date', { date_vertical_alignment: 'top' }, false],
+    ['bottom-aligned date', { date_vertical_alignment: 'bottom' }, false],
+    ['lanes', { entities: ['calendar.anna', 'calendar.ben'], list: { lanes: true } }, true],
+  ])(
+    'uses the right space beside a paired List date with %s',
+    async (name, overrides, reserved) => {
+      vi.setSystemTime(new Date('2026-03-17T11:00:00Z'));
+      await renderedSize({
+        view: 'list',
+        days_to_show: 2,
+        show_empty_days: true,
+        secondary_calendar: 'hebrew',
+        ...overrides,
+      });
+      const root = document.body.querySelector('calendar-card-pro-dev')?.shadowRoot;
+      const [today, tomorrow] = Array.from(
+        root!.querySelectorAll<HTMLElement>('.list-date-line > div:first-child'),
+      );
+      expect(today.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 28');
+      expect(tomorrow.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 29');
+      expect(tomorrow.style.insetInline).toBe('-3px');
+      expect(tomorrow.parentElement?.classList.contains('paired-marker')).toBe(false);
+      expect(today.parentElement?.classList.contains('paired-marker')).toBe(reserved);
+      expect(today.parentElement?.classList.contains('paired-pulse')).toBe(
+        name === 'pulse at an equivalent position',
+      );
+      expect(today.style.insetInline).toBe(reserved ? '' : '-3px');
+      const marker = today.closest('.date-column')!.querySelector<HTMLElement>('.today-indicator');
+      expect(marker?.style.insetInlineStart).toBe(name === 'horizontal override' ? '30%' : '15%');
+      if (name === 'lanes') {
+        expect(today.closest('.lane-day')).not.toBeNull();
+      }
+    },
+  );
+
   it.each(['dot', 'pulse', 'glow', 'mdi:star'])(
     'draws a %s indicator in column view against the tidied size',
     async (indicator) => {
