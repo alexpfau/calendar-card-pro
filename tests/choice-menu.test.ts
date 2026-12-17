@@ -27,7 +27,7 @@ const OPTIONS: readonly ChoiceOption[] = [
 ];
 
 /** Draws a choice into a fresh root on the page, and what was picked. */
-function draw(options: readonly ChoiceOption[] = OPTIONS) {
+function draw(options: readonly ChoiceOption[] = OPTIONS, multiple = false) {
   const picked = vi.fn();
   const host = document.createElement('div');
   document.body.append(host);
@@ -39,7 +39,13 @@ function draw(options: readonly ChoiceOption[] = OPTIONS) {
         options,
         pick: picked,
         align: 'end',
-        trigger: { className: 'cell field', label: 'Assigned to, Ben', content: html`Ben` },
+        ...(multiple && { multiple }),
+        trigger: {
+          className: 'cell field',
+          label: 'Assigned to, Ben',
+          content: html`Ben`,
+          ...(multiple && { title: 'Assigned to, Ben' }),
+        },
       })}
     </div>`,
     host,
@@ -258,6 +264,67 @@ describe('the menu', () => {
     const { trigger, menu } = choiceAt(host, 'button')!;
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(menu.open).toBe(false);
+  });
+});
+
+describe('a choice of several (backlog item 849)', () => {
+  const several = (held: readonly string[] = ['ben']) =>
+    draw(
+      OPTIONS.map((o) => ({
+        ...o,
+        selected: held.length ? held.includes(o.key) : o.key === '',
+        ...(o.key === '' && { closes: true }),
+      })),
+      true,
+    );
+
+  it('says it takes several, even while it holds one, and gives its button a tooltip', () => {
+    const { choice } = several();
+    expect(
+      choice().menu.querySelector('[role="listbox"]')!.getAttribute('aria-multiselectable'),
+    ).toBe('true');
+    expect(choice().trigger.getAttribute('title')).toBe('Assigned to, Ben');
+  });
+
+  it('toggles with a press and stays open, focus on the option pressed', () => {
+    const { choice, picked, focused } = several();
+    choice().trigger.click();
+    choice().options[1].click();
+    expect(picked).toHaveBeenLastCalledWith('anna');
+    expect(choice().menu.open).toBe(true);
+    expect(focused()).toBe('anna');
+    // The option held, pressed again, is handed back too, to be taken off.
+    choice().options[2].click();
+    expect(picked).toHaveBeenLastCalledWith('ben');
+    expect(choice().menu.open).toBe(true);
+  });
+
+  it('toggles with a key and stays open, focus where it was', () => {
+    const { choice, key, picked, focused } = several();
+    choice().trigger.focus();
+    key('ArrowDown', choice().trigger);
+    expect(focused()).toBe('ben');
+    key('ArrowDown');
+    (document.activeElement as HTMLElement).click();
+    expect(picked).toHaveBeenCalledWith('bruno');
+    expect(choice().menu.open).toBe(true);
+    expect(focused()).toBe('bruno');
+    key('Escape');
+    expect(choice().menu.open).toBe(false);
+    expect(document.activeElement).toBe(choice().trigger);
+  });
+
+  it('picks an option that closes it and closes, and changes nothing where it is already held', () => {
+    const { choice, picked } = several();
+    choice().trigger.click();
+    choice().options[0].click();
+    expect(picked).toHaveBeenCalledWith('');
+    expect(choice().menu.open).toBe(false);
+    const empty = several([]);
+    empty.choice().trigger.click();
+    empty.choice().options[0].click();
+    expect(empty.picked).not.toHaveBeenCalled();
+    expect(empty.choice().menu.open).toBe(false);
   });
 });
 

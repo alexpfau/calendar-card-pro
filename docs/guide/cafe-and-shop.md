@@ -128,8 +128,9 @@ the Café and the Shop each with its list, and the shifts calendar in a profile 
   [Assigning To-dos](/features/people#assigning-to-dos).
 - **Assigning is on by itself.** A card with two or more profiles and a list that keeps notes
   assigns without a setting. In a job's details, **Assigned to** offers None and every profile on
-  the card, the café, the shop and the shifts among them, each led by its avatar, and a pick
-  hands the job to that profile. **Save** writes it. See [Assignees & Priority](/features/todos#assignees-priority).
+  the card, the café, the shop and the shifts among them, each led by its avatar. A press hands
+  the job to that profile, or takes it back, and a job two people share checks both. **Save**
+  writes it. See [Assignees & Priority](/features/todos#assignees-priority).
 - **Who does it, and where it lives.** A job keeps its list's color and lane, and shows its
   people's faces after the title in the lanes and at the end of its row in the sidebar's Today.
   In a layout without lanes, such as a phone's List, the faces lead the row, ahead of the list's

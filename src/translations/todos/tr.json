@@ -58,7 +58,7 @@
   "reasonNotOnCard": "Listesi artık bu kartta değil.",
   "reasonUnknown": "Bir neden belirtilmedi.",
   "descriptionNotKept": "{list} listesi not saklamıyor.",
-  "lineNotKept": "Atanan kişi ve öncelik {list} listesine aktarılmaz.",
+  "lineNotKept": "Atama ve öncelik {list} listesine aktarılmaz.",
   "timeNotKept": "{list} listesi saat saklamıyor.",
   "dateNotKept": "{list} listesi tarih saklamıyor.",
   "clearProgress": "{total} öğeden {done} tanesi kaldırıldı",

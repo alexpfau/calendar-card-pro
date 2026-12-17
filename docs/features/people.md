@@ -166,7 +166,8 @@ profiles:
   characters: a tag gives way first, then the avatar.
 - **Completed to-dos** keep their avatar and labels.
 - **`show_labels: false`** in a layout hides the avatars before titles there too. A to-do's
-  assignee faces stay; see [Assigning To-dos](#assigning-to-dos).
+  assignee faces stay, apart from a to-do given only to its list's own profile, which looks as one
+  given to nobody; see [Assigning To-dos](#assigning-to-dos).
 - **A row several calendars carry**, merged by `filter_duplicates`, draws each of their profiles'
   avatars.
 
@@ -266,7 +267,8 @@ profiles:
 
 Every profile on a card can be handed to-dos, the café's staff and its own lists alike. A to-do's
 details offer **Assigned to** with **None** and then every profile, by avatar and name, in profile
-order, and the profile's face then shows on the to-do wherever it is drawn.
+order. A press checks or unchecks a profile, so a to-do can go to one profile or several, and their
+faces then show on the to-do wherever it is drawn, overlapping, up to three and then "+N".
 
 ```yaml
 profiles:

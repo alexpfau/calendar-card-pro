@@ -64,7 +64,7 @@
   "reasonNotOnCard": "Njegovega seznama ni več na tej kartici.",
   "reasonUnknown": "Razlog ni bil naveden.",
   "descriptionNotKept": "{list} ne hrani opomb.",
-  "lineNotKept": "Dodeljena oseba in prioriteta se ne bosta prenesli na seznam {list}.",
+  "lineNotKept": "Dodelitev in prioriteta se ne bosta prenesli na seznam {list}.",
   "timeNotKept": "{list} ne hrani časa.",
   "dateNotKept": "{list} ne hrani datumov.",
   "clearProgress": "Odstranjeno {done} od {total}",

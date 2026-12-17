@@ -140,13 +140,15 @@ const facesOf = (element: Element | null | undefined) =>
   );
 
 /**
- * Who stands in a list's avatar's place on a calendar day (`people.ts` › slotAvatar): the
- * assignee's avatar, a picture's address or its letters, then "+N".
+ * Who stands in a list's avatar's place on a calendar day (`people.ts` › slotAvatar): each
+ * assignee's avatar, a picture's address or its letters, overlapping where there are several,
+ * then "+N".
  */
 const slotOf = (element: Element | null | undefined) =>
   [
-    ...(element?.querySelectorAll(':scope > .ccp-avatar.row-avatar, :scope > .todo-slot-more') ??
-      []),
+    ...(element?.querySelectorAll(
+      ':scope > .ccp-avatar.row-avatar, :scope > .todo-slot-stack > .ccp-avatar.row-avatar',
+    ) ?? []),
   ].map((each) => each.querySelector('img')?.getAttribute('src') ?? text(each));
 
 /**
@@ -338,13 +340,14 @@ describe('a list under one person', () => {
 });
 
 describe('a calendar day', () => {
-  it('draws an assigned shared to-do’s first assignee in its list avatar’s place in Month, then "+N"', async () => {
+  it('draws an assigned shared to-do’s assignees overlapping in its list avatar’s place in Month', async () => {
     const at = homeWithPeople();
     const card = await mount({ ...LIST_CARD, ...PEOPLE }, at, CHORES_NOW);
     const line = (uid: string) =>
       $(card, `.month-line[data-key="${CSS.escape(key(CHORES, uid))}"]`);
     const lead = line('y1')?.querySelector('.month-line-label');
-    expect(slotOf(lead)).toEqual([ANNA_PICTURE, '+2']);
+    expect(slotOf(lead)).toEqual([ANNA_PICTURE, BEN_PICTURE, 'M']);
+    expect(lead?.querySelector('.todo-slot-stack')?.getAttribute('data-count')).toBe('3');
     expect(line('y1')?.getAttribute('aria-label')).toContain(
       'Buy batteries, assigned to Anna, Ben, and Maya',
     );
@@ -357,16 +360,44 @@ describe('a List day', () => {
   const cell = (card: Card, uid: string) =>
     $(card, `.todo-cell[data-key="${CSS.escape(key(CHORES, uid))}"]`);
 
-  it('puts an assigned shared to-do’s first assignee in its list avatar’s place, then "+N"', async () => {
+  it('puts an assigned shared to-do’s assignees in its list avatar’s place, overlapping', async () => {
     const at = homeWithPeople();
     const card = await mount({ ...LIST_CARD, ...PEOPLE, view: 'list' }, at, CHORES_NOW);
     const lead = cell(card, 'r1')?.querySelector('.todo-title > .todo-avatar-lead');
     expect(slotOf(lead)).toEqual([BEN_PICTURE]);
+    // One draws as the list's own avatar would, with no stack around it.
+    expect(lead?.querySelector('.todo-slot-stack')).toBeNull();
     expect(slotOf(cell(card, 'y1')?.querySelector('.todo-avatar-lead'))).toEqual([
       ANNA_PICTURE,
-      '+2',
+      BEN_PICTURE,
+      'M',
     ]);
     expect(cell(card, 'f1')?.querySelector('.todo-faces, .todo-slot-more')).toBeNull();
+  });
+
+  it('overlaps three assignees then "+N", a neutral avatar of the same size (backlog item 849)', async () => {
+    // Errands is Ben's, whose avatar its rows draw, so he counts as drawn there too.
+    const at = homeWithPeople();
+    const card = await mount({ ...LIST_CARD, ...PEOPLE, view: 'list' }, at, CHORES_NOW);
+    at.fake.push(ERRANDS, [
+      pushed('g1', 'Clean the gutters', {
+        due: '2026-11-20',
+        description: 'CCP-META/1: assignee=maya,anna,household,ben',
+      }),
+    ]);
+    await settle([card]);
+    const lead = $(
+      card,
+      `.todo-cell[data-key="${CSS.escape(key(ERRANDS, 'g1'))}"] .todo-avatar-lead`,
+    );
+    const stack = lead?.querySelector(':scope > .todo-slot-stack');
+    // In the order the line names them, Ben past the third.
+    expect(slotOf(stack)).toEqual(['M', ANNA_PICTURE, 'H', '+1']);
+    expect(stack?.getAttribute('data-count')).toBe('4');
+    const more = stack?.lastElementChild;
+    expect(more?.classList.contains('todo-slot-more')).toBe(true);
+    expect(more?.classList.contains('ccp-avatar-neutral')).toBe(true);
+    expect(more?.classList.contains('row-avatar')).toBe(true);
   });
 
   it('draws an assignee exactly as the list’s own avatar, so assigning a list’s owner changes nothing', async () => {
@@ -446,7 +477,7 @@ describe('the details', () => {
       .filter((call) => call.message.service === 'update_item')
       .map((call) => call.message.service_data);
 
-  it('pick one profile and a priority, and save them in the notes line (A2)', async () => {
+  it('toggle profiles and pick a priority, and save them in the notes line in pick order', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
     const people = dropdown(root, 'assignees');
     const priority = dropdown(root, 'priority');
@@ -470,11 +501,35 @@ describe('the details', () => {
       ['Maya', false],
       ['Household', false],
     ]);
-    // A pick replaces whom it is assigned to, and closes the menu.
+    // A choice of several, whose picks toggle and leave the menu open, in the order picked.
+    expect(
+      people.menu()!.querySelector('[role="listbox"]')!.getAttribute('aria-multiselectable'),
+    ).toBe('true');
     people.option('Maya')!.click();
     await draw();
+    expect(people.menu()!.open).toBe(true);
+    people.option('Anna')!.click();
+    await draw();
+    expect(people.options().filter(([, checked]) => checked)).toEqual([
+      ['Anna', true],
+      ['Ben', true],
+      ['Maya', true],
+    ]);
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Ben, Maya, and Anna');
+    people.option('Ben')!.click();
+    await draw();
+    expect(people.menu()!.open).toBe(true);
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Maya and Anna');
+    people.menu()!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await draw();
     expect(people.menu()!.open).toBe(false);
-    expect(people.value()).toBe('Maya');
     priority.row()!.click();
     await draw();
     expect(priority.options()).toEqual([
@@ -491,14 +546,19 @@ describe('the details', () => {
     );
     await press('Save');
     expect(updates(at)).toEqual([
-      { item: 'r1', description: 'CCP-META/1: assignee=maya; priority=medium' },
+      { item: 'r1', description: 'CCP-META/1: assignee=maya,anna; priority=medium' },
     ]);
   });
 
-  it('show several assignees, each checked, and replace them all with one pick (A2)', async () => {
+  it('show several assignees as their faces, each checked, and take one off', async () => {
     const { at, root, press, draw } = await details('y1', { config, chores: CHORES_NOW });
     const people = dropdown(root, 'assignees');
-    expect(people.value()).toBe('Anna, Ben, Maya');
+    // Their faces, overlapping, and every name in the row's name and tooltip, none in its value.
+    const value = root.querySelector('[data-pick="assignees"] .field-value')!;
+    expect(facesOf(value)).toEqual(['A', 'B', 'M']);
+    expect(text(value)).not.toContain('Anna');
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Anna, Ben, and Maya');
+    expect(people.row()!.getAttribute('title')).toBe('Assigned to, Anna, Ben, and Maya');
     people.row()!.click();
     await draw();
     expect(people.options().filter(([, checked]) => checked)).toEqual([
@@ -506,15 +566,16 @@ describe('the details', () => {
       ['Ben', true],
       ['Maya', true],
     ]);
-    // Several held: the list says it holds several.
     expect(
       people.option('Anna')!.closest('[role="listbox"]')!.getAttribute('aria-multiselectable'),
     ).toBe('true');
     people.option('Ben')!.click();
     await draw();
+    expect(people.menu()!.open).toBe(true);
     await press('Save');
+    // An older build's person.anna is written as Anna's id once her Assigned to is edited (A1).
     expect(updates(at)).toEqual([
-      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=ben; priority=high' },
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=anna,maya; priority=high' },
     ]);
   });
 
@@ -579,13 +640,38 @@ describe('the details', () => {
     expect(text(root.querySelector('.error'))).toBe(`Not saved: ${TODO_STRINGS.en.reasonChanged}`);
   });
 
-  it('take everyone off with None', async () => {
+  it('save a change of order alone, the token it does not know kept last', async () => {
+    const sweep = pushed('g2', 'Sweep the yard', {
+      due: '2026-11-20',
+      description: 'CCP-META/1: assignee=anna,ben,zoe',
+    });
+    const { at, root, press, draw } = await details('g2', {
+      config,
+      chores: [sweep, ...CHORES_NOW],
+    });
+    const people = dropdown(root, 'assignees');
+    people.row()!.click();
+    await draw();
+    people.option('Anna')!.click();
+    await draw();
+    people.option('Anna')!.click();
+    await draw();
+    expect(people.row()!.getAttribute('aria-label')).toBe('Assigned to, Ben and Anna');
+    await press('Save');
+    expect(updates(at)).toEqual([{ item: 'g2', description: 'CCP-META/1: assignee=ben,anna,zoe' }]);
+  });
+
+  it('take everyone off with None, which closes the menu', async () => {
     const { at, root, press, draw } = await details('r1', { config, chores: CHORES_NOW });
     const people = dropdown(root, 'assignees');
     people.row()!.click();
     await draw();
+    people.option('Anna')!.click();
+    await draw();
     people.option('None')!.click();
     await draw();
+    expect(people.menu()!.open).toBe(false);
+    expect(people.value()).toBe('None');
     await press('Save');
     expect(updates(at)).toEqual([{ item: 'r1', description: null }]);
   });
@@ -691,6 +777,34 @@ function ruleOf(sheet: string, selector: string): Record<string, string> {
   }
   return out;
 }
+
+describe('several faces overlapping (backlog item 849)', () => {
+  it('draw nothing between them, at a row’s end, in the details and in a list avatar’s place', () => {
+    const sheet = todoStyles(css).cssText;
+    const face = ruleOf(sheet, '.todo-face + .todo-face');
+    expect(face['margin-inline-start']).toBe('calc(var(--todo-face) * -0.23)');
+    const slot = ruleOf(sheet, '.todo-slot-stack > .ccp-avatar.row-avatar:not(:last-child)');
+    expect(slot['margin-inline-end']).toBe('calc(var(--ccp-avatar-diameter) * -0.23)');
+    for (const each of declarations(sheet)) {
+      if (each.at.some((at) => at.includes('forced-colors'))) continue;
+      if (!each.selectors.some((one) => /todo-face \+ \.todo-face|todo-slot-stack/.test(one)))
+        continue;
+      expect([each.selectors, each.property]).not.toEqual([
+        expect.anything(),
+        expect.stringMatching(/^(box-shadow|border|outline)/),
+      ]);
+    }
+  });
+
+  it('hang a wrapped title after the whole stack', () => {
+    const sheet = todoStyles(css).cssText;
+    expect(
+      ruleOf(sheet, ".todo-title:has(> .todo-avatar-lead > .todo-slot-stack[data-count='3'])")[
+        '--todo-slot-span'
+      ],
+    ).toBe('2.54');
+  });
+});
 
 describe('an avatar’s ring', () => {
   const avatars = avatarStyles(css).cssText;

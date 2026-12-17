@@ -14,6 +14,11 @@
  * Its options are a listbox: the arrows, Home and End move between them, skipping one that cannot
  * be picked; typing a name's first letters moves to it; Enter, Space or a press picks; Escape and
  * Tab close it. The option held is checked, and is where focus lands as a key opens it.
+ *
+ * A choice of several (`multiple`, the to-do's Assigned to, backlog item 849) is a listbox that
+ * says so: Enter, Space or a press toggles an option and the menu stays open, focus on that
+ * option, until Escape, Tab, a press outside or on its button closes it. An option marked `closes`
+ * (Assigned to's None) is picked as in a choice of one, the menu closing.
  */
 
 import { type CSSResult, type TemplateResult, css, html, nothing, svg } from 'lit';
@@ -38,6 +43,8 @@ export interface ChoiceOption {
   readonly disabled?: boolean;
   /** Whether a line separates it from the options before it, as after Reminders' None. */
   readonly lineBefore?: boolean;
+  /** In a choice of several, whether picking it closes the menu, as None does. */
+  readonly closes?: boolean;
 }
 
 /** A choice: the button that opens it, and its menu. */
@@ -49,14 +56,19 @@ export interface Choice {
   readonly options: readonly ChoiceOption[];
   /**
    * Takes the option picked, never the one already held where it is held alone; the menu has closed
-   * by then.
+   * by then. In a choice of several it takes every option pressed but a `closes` one already held,
+   * and the menu stays open unless the option `closes`.
    */
   readonly pick: (key: string) => void;
+  /** Whether options toggle, any number held, the menu staying open between picks. */
+  readonly multiple?: boolean;
   /** The button: its classes, what it draws, and its name and description where it needs them. */
   readonly trigger: {
     readonly className: string;
     readonly content: TemplateResult;
     readonly label?: string;
+    /** Its tooltip, where what it draws names less than its label says. */
+    readonly title?: string;
     readonly describedBy?: string;
     readonly disabled?: boolean;
   };
@@ -265,7 +277,8 @@ export function renderChoice(choice: Choice): TemplateResult {
   const { id, trigger } = choice;
   const align = choice.align ?? 'start';
   const listId = `${id}-list`;
-  const several = choice.options.filter((option) => option.selected).length > 1;
+  const toggles = choice.multiple === true;
+  const several = toggles || choice.options.filter((option) => option.selected).length > 1;
   const click = (ev: MouseEvent) => {
     const button = ev.currentTarget as HTMLElement;
     const dialog = menuOf(button, id);
@@ -287,8 +300,15 @@ export function renderChoice(choice: Choice): TemplateResult {
     // The value held, picked again, changes nothing, as a select fires no change for it: a repeat's
     // frequency picked again would otherwise start its rule over. Where several are held, picking
     // one of them keeps that one alone.
-    const again = option.selected === true && !several;
+    const again = option.selected === true && (!several || (toggles && option.closes === true));
     const row = ev.currentTarget as HTMLElement;
+    // A choice of several stays open on a toggle, focus on the option toggled, which a press does
+    // not give a button everywhere (WebKit).
+    if (toggles && option.closes !== true) {
+      row.focus({ preventScroll: true });
+      choice.pick(option.key);
+      return;
+    }
     const dialog = row.closest('dialog');
     if (dialog) closeMenu(dialog, 'picked', ev.detail > 0);
     // A key's pick leaves focus on the button, as closing the menu puts it back in a browser; a
@@ -307,6 +327,7 @@ export function renderChoice(choice: Choice): TemplateResult {
       aria-expanded="false"
       aria-controls=${listId}
       aria-label=${trigger.label ?? nothing}
+      title=${trigger.title ?? nothing}
       aria-describedby=${trigger.describedBy ?? nothing}
       ?disabled=${trigger.disabled === true}
       @click=${click}

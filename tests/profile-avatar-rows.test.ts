@@ -335,9 +335,10 @@ describe('a profile’s avatar on its to-dos', () => {
     );
   });
 
-  it('draws the owner as its list draws it unassigned, and the next assignee where that is nothing', async () => {
+  it('draws the owner as its list draws it unassigned, and among several as anyone else', async () => {
     // Anna's list turns its avatar off: a to-do given to Anna looks as one given to nobody (A17),
-    // and one an older build gave to Anna and Ben leads with Ben, not with a bare "+1".
+    // and one given to Anna and Ben names both, as show_avatar: false never hides an assignee
+    // (backlog item 849).
     const { root } = await mount(
       { view: 'list', days_to_show: 1 },
       {
@@ -354,8 +355,10 @@ describe('a profile’s avatar on its to-dos', () => {
     const cell = (title: string) =>
       [...root.querySelectorAll('.todo-cell')].find((each) => each.textContent?.includes(title));
     expect(cell('Mail the parcel')?.querySelector('.todo-avatar-lead')).toBeNull();
-    const both = cell('Book the dentist')?.querySelector('.todo-avatar-lead');
-    expect(both?.querySelector('.ccp-avatar')?.textContent).toBe('B');
+    const both = cell('Book the dentist')?.querySelector('.todo-avatar-lead > .todo-slot-stack');
+    expect(
+      [...(both?.querySelectorAll('.ccp-avatar') ?? [])].map((each) => each.textContent),
+    ).toEqual(['A', 'B']);
     expect(both?.querySelector('.todo-slot-more')).toBeNull();
   });
 

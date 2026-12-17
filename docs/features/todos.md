@@ -103,7 +103,8 @@ profiles:
 
 - The avatar is the profile's: its person's picture, else its initials, or the picture, icon, emoji
   or letters its `avatar` writes; see [Name, Color & Avatar](/features/people#name-color-avatar).
-  `show_avatar: false` leaves it out for this list alone, and never hides an assignee's face.
+  `show_avatar: false` leaves it out for this list alone, and hides an assignee's face only where
+  that profile alone is assigned.
 - `label` takes what a calendar's does: text, a tag, an emoji, an icon such as `mdi:broom`, a
   picture's address, or a list of those, each drawn in turn. `home-assistant` follows the icon Home
   Assistant holds for the profile's first calendar, else for its first list.
@@ -119,8 +120,8 @@ profiles:
   [A Profile With Several Lists](#a-profile-with-several-lists).
 - A picture is drawn round, at the text's height beside a title, or at the profile's
   `avatar_size`.
-- On a day without lanes, an assigned to-do's assignee takes the avatar's place, drawn exactly as
-  the avatar is; see
+- On a day without lanes, an assigned to-do's assignees take the avatar's place, one drawn exactly
+  as the avatar is and several overlapping; see
   [Assignees & Priority](#assignees-priority).
 
 ::: details In a Lane
@@ -1009,8 +1010,8 @@ pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add
 - After the date and time come **Priority** and **Assigned to**, where the list
   [takes them](#assignees-priority), in the order the details use. A pill with nothing chosen is
   its icon alone, apart from **Add Date**; once something is chosen it says what: the day, the
-  time, **High**, or the assignee's avatar and name. Whoever it is assigned to also shows at the end
-  of the title, as on the to-do's row.
+  time, **High**, or the assignee's avatar and name, or several assignees' avatars. Whoever it is
+  assigned to also shows at the end of the title, as on the to-do's row.
 - When the pills don't fit, they stay on one line and scroll sideways; the side with more pills
   fades out. Moving through them with **Tab** brings each into view.
 - The date menu offers **Today**, **Tomorrow**, **This Weekend** and **Next Week**, each with its
@@ -1305,8 +1306,8 @@ the visual editor says so.
 
 ## 👥 Assignees & Priority
 
-A to-do can be assigned to one of the card's profiles, so a household or a small team sees who is
-doing what, and given a priority. Every profile can be handed to-dos, in profile order, whoever's
+A to-do can be assigned to one or more of the card's profiles, so a household or a small team sees
+who is doing what, and given a priority. Every profile can be handed to-dos, in profile order, whoever's
 list they are on, and both turn on by themselves once the card has two or more profiles and a list
 that keeps notes; see [Assigning To-dos](/features/people#assigning-to-dos).
 
@@ -1325,11 +1326,16 @@ todos:
   order after **List**, each opening a menu, and pills in the
   [add row](#adding-from-a-list) and a [to-do edited in place](#editing-in-place). Assigned to offers **None**, a line, then every profile with its avatar and name, in
   profile order; Priority offers **None**, a line, then **Low**, **Medium** and **High**. Closed,
-  each row shows its value: the assignee's avatar and name, or **None**. **Save** writes them with
-  the rest of the details.
-- **A to-do goes to one profile.** One whose notes already name several shows them all, such as
-  **Anna, Ben**, each checked in the menu; a pick replaces them with that one, and **None** clears
-  them.
+  each row shows its value: one assignee's avatar and name, several assignees' avatars, or
+  **None**. **Save** writes them with the rest of the details.
+- **A to-do can go to several profiles.** In **Assigned to**, a press on a profile checks or
+  unchecks it and the menu stays open for the next; **Escape**, **Tab** or a press outside closes
+  it. **None** takes everyone off and closes it. Several assignees show as their avatars,
+  overlapping, up to three and then "+N"; their names are in the row's tooltip and in what a
+  screen reader hears.
+- **One check-off is for everyone on it.** A to-do has one status in Home Assistant, so checking
+  off a to-do assigned to Anna and Ben checks it off for both. Give each their own to-do where
+  each has to do it.
 - **Assigned to** shows on a list that keeps notes, on a card with two or more profiles, and offers
   every profile, one that is a single list included. A card of two plain lists, each its own
   profile, therefore offers **Assigned to** with both, though it draws no filter and so no Only.
@@ -1339,32 +1345,35 @@ todos:
   [Only](/features/header-toolbar#showing-one-profile-with-only) and in what a screen reader hears
   for its row.
 - Both are kept as one line at the end of the to-do's notes, such as
-  `CCP-META/1: assignee=anna; priority=high`, `anna` being the profile's `id`. Every card reads that
+  `CCP-META/1: assignee=anna,ben; priority=high`, `anna` and `ben` being the profiles' `id`s, in the
+  order they were picked. Every card reads that
   line and hides it, whether or not it assigns, and writes it back as it was whenever the to-do's
   title, due date or notes change. Other apps that show notes show it as text.
-- A name in that line that no profile on the card has is passed over: no face and no notice, and
-  the to-do reads as not assigned. It stays in the line on every write, so a card that knows it
+- A name in that line that no profile on the card has is passed over: no face and no notice. A
+  to-do whose line names no profile on the card reads as not assigned. It stays in the line on every write, so a card that knows it
   keeps reading it.
-- A list that keeps no notes takes neither. Moving a to-do to one says so before **Save**: **Its
-  assignee and priority won't carry over to Groceries.** A move between two lists that keep notes
-  carries them.
+- A list that keeps no notes takes neither. Moving a to-do to one says so before **Save**:
+  **Assigned to and Priority won't carry over to Groceries.** A move between two lists that keep
+  notes carries them.
 - A profile's `id` is what the line names, so renaming or reordering profiles in YAML that write no
   `id` of their own can move their to-dos to another profile, or to nobody; see
   [Adding a Profile](/features/people#adding-a-profile).
 
 Where a to-do lives stays its list's to say; who does it is shown as round faces, each the
-assignee's avatar, up to three and then "+N":
+assignee's avatar, several overlapping with nothing drawn between them, up to three and then "+N":
 
 - **Where several lists meet**, the sidebar's Today and the To-dos view's Today, Scheduled and
   Completed by date, faces sit at the row's end, after the list named after the title.
 - **Under one list or one profile's block**, the sidebar's Lists, a list's own page and All's
   cards, faces sit at the end of an assigned to-do's row, or before the due of a row of one line.
-- **On calendar days without lanes**, the first assignee's avatar takes the list's avatar's place
-  before the title, at the same size and in the same circle, so a to-do on Anna's list assigned to
-  Anna looks the same as one assigned to nobody. The list's own label follows it, and "+N" counts
-  anyone else a to-do names. The list's avatar comes back once nobody is assigned.
+- **On calendar days without lanes**, the assignees' avatars take the list's avatar's place before
+  the title, each at the same size and in the same circle, so a to-do on Anna's list assigned to
+  Anna looks the same as one assigned to nobody. Among several, the list's own profile is drawn as
+  anyone else where its list draws no avatar there. The list's own label follows them. The list's
+  avatar comes back once nobody is assigned.
 - **In lanes**, the faces follow the title.
-- `show_avatar: false` on a list hides its profile's avatar, never an assignee's face.
+- `show_avatar: false` on a list hides its profile's avatar, and an assignee's face only where
+  that profile alone is assigned, so the to-do looks as one assigned to nobody.
 
 Priority shows as one to three marks before the title, `!` low to `!!!` high, in a blue that
 `--calendar-card-todo-priority-color` overrides.
@@ -1443,7 +1452,7 @@ between any two lists whose integrations can add and delete.
   them: a list without times keeps the day, and one without dates or notes drops them. Before
   **Save**, the details say what the new list won't keep. Other changes made at the same time go
   to the copy.
-- Its [assignee and priority](#assignees-priority) go with it to a list that keeps notes. To a list
+- Its [assignees and priority](#assignees-priority) go with it to a list that keeps notes. To a list
   that keeps none, the details say before **Save** that they won't carry over.
 - Details Home Assistant doesn't show, such as a service's own subtasks or priority, may not carry
   over.
