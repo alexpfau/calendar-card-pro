@@ -164,6 +164,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   60: ['537db12e1db99bbf'],
   // The resolved `todos.priority` may be unset, for priority to follow assigning (backlog item 817).
   61: ['3f79432b4614e451'],
+  // Every profile is in the roster, by its id, with its avatar; the card hands over its profiles
+  // with the lists under each (backlog item 821).
+  62: ['5f75c6b62e108f68'],
 };
 
 describe('the kit version', () => {

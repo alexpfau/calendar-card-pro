@@ -21,16 +21,13 @@
 
 import type { TemplateResult } from 'lit';
 
-import { canonicalToken } from './assignees';
+import { canonicalToken, knownToken } from './assignees';
 import { intlLocales } from './intl-locales';
 import type { RosterPerson } from './kit';
 import type { ListModel, Model, RowModel } from './model';
 import type { Priority } from './notes-line';
 import type { Session } from './session';
 import { fill } from './text';
-
-/** A Home Assistant person's entity id, as `utils/person-pictures.ts` reads one. */
-const PERSON_ID = /^person\.[a-z0-9_]+$/;
 
 /** Where a row draws its faces. */
 export type FacesAt =
@@ -95,20 +92,22 @@ export function assigneesShown(
 }
 
 /**
- * Whether the card can name someone a to-do's notes hold: one of its people, by their token or
- * their identity's id, or a Home Assistant person.
+ * Whether the card can name someone a to-do's notes hold: one of its profiles, by its id, or by
+ * the `person.*` an older build stored for it. Any other token is passed over in silence: no face,
+ * no "?", no name.
  *
  * @param session - The surface's session
  * @param token - Their token
  * @returns Whether it can
  */
 export function canName(session: Session, token: string): boolean {
-  return !faceOf(session, token).unknown;
+  const roster = session.model().notesLine?.roster;
+  return !!roster && knownToken(roster, token);
 }
 
 /**
- * Whose a row is where rows of several lists meet: its list's person on her own list (model A),
- * else the people it is assigned to.
+ * Whose a row is where rows of several lists meet: the profiles it is assigned to. A to-do on
+ * Anna's list given to Ben is Ben's.
  *
  * @param session - The surface's session
  * @param model - The model
@@ -123,42 +122,26 @@ export function whoseRow(
   row: RowModel,
 ): readonly string[] {
   if (!drawsPeople(model)) return [];
-  const owner = model.notesLine!.roster.ownerOf?.(list.id);
-  if (owner !== undefined) return [owner];
   return assigneesShown(session, list, row);
 }
 
 /**
- * A person as the card knows them: the roster's, by their token or their identity's id, else a
- * Home Assistant person the notes name though the card does not, else "Unknown".
+ * A profile as a face draws it: the roster's, by its token or an older build's `person.*` for it.
+ * A token no profile answers to reads as "Unknown", which only a caller that did not check
+ * {@link canName} first can reach.
  *
  * @param session - The surface's session
  * @param token - Their token
  * @returns Their name and picture
  */
 function faceOf(session: Session, token: string): Face {
-  const hass = session.host.hass();
   const roster = session.model().notesLine?.roster;
   const canonical = roster ? canonicalToken(roster, token) : token;
   const person: RosterPerson | undefined = roster?.people.find((each) => each.token === canonical);
-  const attributes = (id: string | undefined) =>
-    id && PERSON_ID.test(id) ? hass?.states?.[id]?.attributes : undefined;
-  const own = attributes(canonical);
-  const friendly = typeof own?.friendly_name === 'string' ? own.friendly_name.trim() : '';
-  const known = person?.name ?? (friendly || person?.identity);
-  const name = known ?? session.strings().unknownPerson;
-  // Only the card's own people can name a picture's address; a token the notes hold beyond them
-  // shows a picture only as a Home Assistant person's, never as an address of its own, which
-  // anyone who edits the list could otherwise make every viewer fetch.
-  const source = person ? person.picture : PERSON_ID.test(canonical) ? canonical : undefined;
-  const shown = attributes(source);
-  const picture =
-    source && PERSON_ID.test(source)
-      ? typeof shown?.entity_picture === 'string'
-        ? shown.entity_picture
-        : undefined
-      : source;
-  return { name, ...(picture && { picture }), ...(known === undefined && { unknown: true }) };
+  if (person === undefined) return { name: session.strings().unknownPerson, unknown: true };
+  const shape = person.avatar?.shape;
+  const picture = shape?.kind === 'picture' ? shape.src : undefined;
+  return { name: person.name, ...(picture && { picture }) };
 }
 
 /**

@@ -1,7 +1,10 @@
 /**
- * Every card written before people and shared spaces reads as it always did (`config/identities.ts`):
- * each calendar's loose entries with the lists linked to it, and each list linked to nothing, is an
- * identity of its own with no look, so nothing a viewer sees changes.
+ * Every card written before profiles reads as it always did, through `config/migrate.ts`: each
+ * calendar's entries with the lists linked to it, and each list linked to nothing, becomes a profile
+ * of its own (backlog item 821), and what a viewer sees changes only as the upgrade says. The
+ * records were updated for those changes alone: chips and lanes keyed `profile:<id>`, each chip
+ * drawing its profile's avatar, Only offered on a card with two or more profiles, a calendar whose
+ * entries draw in different lanes split into a profile per lane, and the lists in profile order.
  *
  * Each card below is a shape a release before identities could hold: a café's shift calendar and
  * list, a family of four with personal and work calendars and a calendar split by a filter, lists
@@ -90,13 +93,11 @@ describe('the summary', () => {
     expect(after).not.toEqual(before);
   });
 
-  it('moves where an implicit identity draws a face', async () => {
+  it("moves where a profile's avatar leads events that drew none", async () => {
     const fixture = FIXTURES['one-calendar'];
     const [before, after] = await both(fixture, {
-      entities: [{ entity: 'calendar.anna', belongs_to: 'anna' }],
-      identities: [
-        { id: 'anna', kind: 'person', name: 'Anna', color: 'var(--primary-color, #03a9f4)' },
-      ],
+      entities: undefined,
+      profiles: [{ id: 'anna', avatar: 'mdi:star', calendars: ['calendar.anna'] }],
     });
     expect(after).not.toEqual(before);
   });

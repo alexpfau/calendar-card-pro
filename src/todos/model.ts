@@ -196,7 +196,9 @@ export function buildModel(input: ModelInput): Model {
   const { consumer, hass, now, todos } = input;
   // What each list draws in of its own, and, apart, what the palette's slots are taken from: the
   // two differ only on a card with identities (`palette`).
-  const own = input.lists.map((list) => list.color ?? linkedColor(list.linked, input.registry));
+  const own = input.lists.map(
+    (list) => list.color ?? linkedColor(list.look ?? list.linked, input.registry),
+  );
   const colors = listColors(input.palette ?? own, input.calendarColors, input.mixes);
   const writes = canWrite(hass);
   const roster = input.roster ?? NO_ROSTER;
@@ -251,7 +253,7 @@ export function buildModel(input: ModelInput): Model {
       ring: ringColor(color, input.mixes),
       label: listLabel(config)?.label,
       labelFrom: listLabel(config)?.from,
-      scale: config.linked?.text_scale ?? 1,
+      scale: config.look?.text_scale ?? config.text_scale ?? config.linked?.text_scale ?? 1,
       order,
       status: list?.status ?? 'loading',
       available,

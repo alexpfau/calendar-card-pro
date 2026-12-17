@@ -32,7 +32,7 @@ import { mintId } from './people';
 import { entityIdOf } from './synthetic';
 import { entityOf, entriesOf } from './todo-list';
 import { DEFAULT_CONFIG } from '../../config/config';
-import { normalizeIdentities } from '../../config/identities';
+import { normalizeIdentities } from './legacy-identities';
 import type * as Types from '../../config/types';
 import { listLane, normalizeTodoLists } from '../../todos/config';
 import { calendarName } from '../../utils/calendar-names';

@@ -29,7 +29,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import type { ChipStrip } from './chip-strip';
 import * as Menu from './menu';
-import * as Identities from '../config/identities';
+import * as Profiles from '../config/profiles';
 
 export { placeMenu, type MenuPlacement, type Rect } from './menu';
 
@@ -677,7 +677,7 @@ export function renderLegendButton(legend: CalendarLegend): TemplateResult {
 export function legendCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  return Identities.listedUnits(entities);
+  return Profiles.listedUnits(entities);
 }
 
 /**
@@ -691,7 +691,7 @@ export function legendCalendarIds(
 export function startHiddenCalendarIds(
   entities: ReadonlyArray<string | { entity: string; show_in_legend?: boolean }>,
 ): string[] {
-  return Identities.startHiddenUnits(entities);
+  return Profiles.startHiddenUnits(entities);
 }
 
 /**

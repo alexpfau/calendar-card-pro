@@ -12,7 +12,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import type { DaySlot } from './activation';
 import * as Leaves from './leaves';
-import * as Identities from '../config/identities';
+import * as Profiles from '../config/profiles';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { TodoChrome } from '../todos/kit';
@@ -75,8 +75,8 @@ function identityLaneName(
   config: Types.Config,
   hass?: Types.Hass | null,
 ): string | undefined {
-  const identity = Identities.identityOfKey(key, config);
-  return identity && Identities.identityName(identity, hass);
+  const profile = Profiles.profileOfKey(key, config);
+  return profile && Profiles.profileNameOn(profile, config, hass);
 }
 
 /**

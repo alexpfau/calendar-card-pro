@@ -290,8 +290,8 @@ afterEach(() => vi.useRealTimers());
 /** A roster with Anna and Ben, in which Household is shared and Anna's list is hers. */
 const ROSTER: TodoRoster = {
   people: [
-    { token: 'person.anna', identity: 'anna' },
-    { token: 'person.ben', identity: 'ben' },
+    { token: 'person.anna', profile: 'anna', name: 'Anna' },
+    { token: 'person.ben', profile: 'ben', name: 'Ben' },
   ],
   takesAssignees: (listId) => listId === HOUSEHOLD,
 };
