@@ -331,12 +331,11 @@ with a link here, and writes `profiles:` with `config_version: 7` once you edit 
   or conditions, or where a later one lacks a color an earlier one has; where entries disagree on a chip switch, the
   first one written wins. A linked list that kept its own chip while its calendar was left out of
   the filter becomes a profile of its own, so the chip stays.
-- **Labels stay as they drew.** A single picture address or `person.*` label that every calendar
-  and list of a profile drew alike, its calendars' pictures at one size, becomes its avatar. An icon or an emoji drawn
-  that way becomes the avatar too, and stays each calendar's own label with `show_avatar: false`,
-  so events look as before. Text labels, labels of several parts and a picture named by a bare
-  file name stay where they are, and every calendar or list that drew no picture gets
-  `show_avatar: false`.
+- **Labels become avatars.** A single picture address, `person.*`, icon or emoji label that every
+  calendar and list of a profile drew alike, its calendars' pictures at one size, becomes its
+  avatar and leaves their labels. Text labels, labels of several parts and a picture named by a
+  bare file name stay where they are, and every calendar or list whose label did not become the
+  avatar gets `show_avatar: false`.
 - **What `link_calendar` gave a list**, its calendar's color, lane and conditions, is its
   profile's now, and the text size it took from the calendar becomes its own `text_scale`.
 - **Ids** come from each profile's first calendar or list (`calendar.anna` gives `anna`). A
@@ -351,8 +350,10 @@ What changes on screen:
 
 - **Chips draw avatars.** Each chip leads with its profile's avatar: a picture, a person's
   picture, an icon or an emoji its calendar drew as a label, else its initials.
-- **Pictures turn round.** A picture label that became the avatar is drawn in a circle, and a
-  `person.*` label for someone without a picture shows their initials where it showed nothing.
+- **Labels that became avatars turn round.** A picture label that became the avatar is drawn in a
+  circle, an icon or an emoji on a disc filled in the profile's color, wherever the label drew;
+  a `label_icon_color` written for that icon no longer applies. A `person.*` label for someone
+  without a picture shows their initials where it showed nothing.
 - **Lists follow profile order**: each under the calendar it was linked to, then the lists linked
   to nothing, rather than in the order `todo_lists` gave them.
 - **Shared lanes name their profiles.** Two calendars that shared a lane by name, such as

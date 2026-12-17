@@ -194,6 +194,7 @@ export function renderAvatar(
     drawn,
     count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
   );
+  if (shape.kind === 'picture') holdPicture(shape.src);
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {
@@ -218,6 +219,33 @@ export function renderAvatar(
   return style === ''
     ? html`<span class=${classes} aria-hidden="true">${inner}</span>`
     : html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
+}
+
+/** Avatar pictures held for the page's life, by address (backlog item 850). */
+const held = new Map<string, HTMLImageElement>();
+
+/** At most this many: a card has a handful of profiles; a stream of new addresses never grows it. */
+const MOST_HELD = 32;
+
+/**
+ * Holds one decoded copy of an avatar's picture for the page's life (backlog item 850). Each view
+ * draws its own `<img>` elements, so leaving the To-dos view for Grid or Month draws new ones;
+ * where nothing else held the picture, Safari could let it go from memory meanwhile, and the new
+ * elements then painted blank until it loaded and decoded again, up to seconds with a dashboard's
+ * other pictures in memory. A held image keeps the picture in the browser's memory cache, decoded,
+ * so every new element finds it ready. The first `MOST_HELD` addresses are held, which a card's
+ * profiles never exceed; a later one is drawn as before. Not held in a page without `Image`.
+ *
+ * @param src - The picture's address
+ */
+export function holdPicture(src: string): void {
+  if (held.has(src) || held.size >= MOST_HELD || typeof Image === 'undefined') return;
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = src;
+  held.set(src, image);
+  // A picture that fails stays held, failed, so it is not asked for again on every draw.
+  image.decode?.().catch(() => undefined);
 }
 
 /**

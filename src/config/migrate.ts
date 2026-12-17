@@ -22,10 +22,10 @@
  *   another lacks. Each piece keeps the unit's look and lane. `private`, the title color and the
  *   text scale are a calendar's own now, so they split nothing; a linked list's scale becomes its
  *   own `text_scale`.
- * - **Labels.** A picture or `person.*` every source of a piece draws becomes the profile's
- *   avatar. An icon or emoji every source draws becomes the avatar too, and stays each child's own
- *   label with `show_avatar: false`, so its events look as before. Text never moves. Every child
- *   whose titles drew no avatar before gets `show_avatar: false`, since a profile always has one.
+ * - **Labels.** A picture, a `person.*`, an icon or an emoji every source of a piece draws becomes
+ *   the profile's avatar, and leaves the children's labels, so the avatar's circle draws where the
+ *   label drew. Text never moves. Every child whose titles drew no avatar before gets
+ *   `show_avatar: false`, since a profile always has one.
  * - **Ids** come from the first source's object id (`calendar.demo_anna` → `demo_anna`), every id
  *   already on the card reserved first; v7.2 identities keep theirs. Names are written only for a
  *   split piece and a v7.2 identity that showed its id; the rest keep reading Home Assistant's.
@@ -881,16 +881,16 @@ function buildProfile(
   }
 
   // What a v7.2 identity's look drew ahead of its children's titles where its avatar cannot draw
-  // it alone: a label of several parts or of words, or an icon or emoji (kept beside the avatar,
-  // as a v7.1 calendar's is). Its children carry it as their own, the avatar off ahead of them.
+  // it alone: a label of several parts or of words. Its children carry it as their own, the avatar
+  // off ahead of them.
   const lookOwn = ((): Block | undefined => {
     if (!look) return undefined;
     const flat = each.flat!;
     const label = flat.label;
     const scalar = typeof label === 'string' ? avatarKind(label, flat.label_type) : undefined;
-    // A picture, or a person's, is the avatar alone; a tint written beside it, inert there, stays as
-    // written on each child.
-    if (label === undefined || scalar === 'picture') {
+    // A picture, a person's, an icon or an emoji is the avatar alone; a tint written beside it,
+    // inert there, stays as written on each child.
+    if (label === undefined || scalar !== undefined) {
       return text(flat.label_icon_color)
         ? { label_icon_color: text(flat.label_icon_color) }
         : undefined;
@@ -904,14 +904,15 @@ function buildProfile(
     };
   })();
 
-  // Under a look, the avatar draws ahead of a child's title only where the identity drew a picture
-  // there, its own or its person's; anything else it drew the child carries itself (`lookOwn`).
-  const lookDrewPicture = (() => {
+  // Under a look, the avatar draws ahead of a child's title only where the identity drew what an
+  // avatar draws there: a picture, its own or its person's, an icon or an emoji. Anything else it
+  // drew the child carries itself (`lookOwn`).
+  const lookDrewAvatar = (() => {
     if (!look) return false;
     const flat = each.flat!;
     const label = flat.label;
     if (label === undefined) return text(flat.person) !== undefined;
-    return typeof label === 'string' && avatarKind(label, flat.label_type) === 'picture';
+    return typeof label === 'string' && avatarKind(label, flat.label_type) !== undefined;
   })();
 
   const carry = (
@@ -957,11 +958,11 @@ function buildProfile(
             why: 'rested under a v7.2 identity with a look',
           });
       if (lookOwn !== undefined) Object.assign(child, clone(lookOwn));
-      if (!lookDrewPicture) child.show_avatar = false;
+      if (!lookDrewAvatar) child.show_avatar = false;
     } else {
-      // Pictures move to the avatar alone, their height with them; an icon or emoji stays as the
-      // calendar's own label too. A label key written with no label drew nothing, and is kept.
-      if (agreed !== 'picture') {
+      // What moved to the avatar, a picture with its height, an icon or an emoji, leaves the
+      // calendar's label. A label key written with no label drew nothing, and is kept.
+      if (agreed === undefined) {
         writeLabel(child, labels[sources.indexOf(source)], true);
         for (const key of LABEL_KEYS)
           if (block[key] !== undefined) child[key] ??= clone(block[key]);
@@ -990,8 +991,8 @@ function buildProfile(
     const scale = source.firstEntry ? scaleOf(source.firstEntry.text_scale) : undefined;
     if (scale !== undefined) child.text_scale = scale;
     if (!look) {
-      if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], false);
-      if (agreed !== 'picture') child.show_avatar = false;
+      if (agreed === undefined) writeLabel(child, labels[sources.indexOf(source)], false);
+      if (agreed === undefined) child.show_avatar = false;
     } else {
       if (lookOwn?.label !== undefined) {
         // A list draws its label at text height: no picture height.
@@ -999,7 +1000,7 @@ function buildProfile(
         delete own.label_image_size;
         Object.assign(child, own);
       }
-      if (!lookDrewPicture) child.show_avatar = false;
+      if (!lookDrewAvatar) child.show_avatar = false;
     }
     carry(block, child, LIST_HANDLED, NEW_LIST_KEYS);
     return Object.keys(child).length === 1 ? block.entity : child;

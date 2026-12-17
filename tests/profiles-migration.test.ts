@@ -283,20 +283,18 @@ describe('migrate()', () => {
     expect(profiles[1]).toMatchObject({ lane: false, todo_lists: [{ entity: 'todo.ben' }] });
   });
 
-  it('moves a picture to the avatar alone, and keeps an emoji as the calendar’s own too', () => {
+  it('moves a picture or an emoji to the avatar alone, leaving the calendar’s label', () => {
     const picture = migrate(CARDS['picture label moves to the avatar, its size with it']).config
       .profiles as Raw[];
     expect(picture[0]).toMatchObject({ avatar: '/local/anna.png', avatar_size: '24px' });
     expect(picture[0].calendars).toEqual(['calendar.anna']);
-    const emoji = migrate(CARDS["emoji label stays the calendar's own, beside the avatar"]).config
-      .profiles as Raw[];
+    const emoji = migrate(CARDS['emoji label moves to the avatar']).config.profiles as Raw[];
     expect(emoji[0]).toMatchObject({ avatar: '🗑️' });
+    // The avatar's circle draws where the emoji drew; nothing keeps it beside the avatar.
     expect(emoji[0].calendars).toEqual([
       {
         entity: 'calendar.trash',
         event_color: 'var(--pink-color)',
-        label: '🗑️',
-        show_avatar: false,
         allday_expires_at: '10:00',
       },
     ]);
@@ -327,8 +325,9 @@ describe('migrate()', () => {
     const { config, receipt } = migrate(
       CARDS['duck 7b: an old entry with an unknown show_mark: false'],
     );
+    expect((config.profiles as Raw[])[0]).toMatchObject({ avatar: 'mdi:star' });
     expect((config.profiles as Raw[])[0].calendars).toEqual([
-      { entity: 'calendar.a', label: 'mdi:star', show_avatar: false, show_mark: false },
+      { entity: 'calendar.a', show_mark: false },
     ]);
     const raw = { entities: [{ entity: 'calendar.a', show_avatar: true, event_color: 'red' }] };
     const after = migrate(raw);
@@ -481,6 +480,27 @@ describe('lanes across the upgrade', () => {
     expect(read.lists).toEqual([
       ['todo.x', undefined],
       ['todo.y', 'calendar.Family plans'],
+    ]);
+  });
+
+  it('draws a v7.2 identity’s icon as its avatar, not as its calendars’ and lists’ labels', () => {
+    const [profile] = migrate({
+      identities: [{ id: 'work', kind: 'shared', name: 'Work', label: 'mdi:briefcase' }],
+      entities: [{ entity: 'calendar.a', belongs_to: 'work' }],
+      todo_lists: [{ entity: 'todo.a', belongs_to: 'work' }],
+    }).config.profiles as Raw[];
+    expect(profile).toMatchObject({ id: 'work', avatar: 'mdi:briefcase' });
+    expect(profile.calendars).toEqual(['calendar.a']);
+    expect(profile.todo_lists).toEqual(['todo.a']);
+  });
+
+  it('keeps a v7.2 identity’s label of words as its children’s own, the avatar off', () => {
+    const [profile] = migrate({
+      identities: [{ id: 'work', kind: 'shared', name: 'Work', label: 'Office' }],
+      entities: [{ entity: 'calendar.a', belongs_to: 'work' }],
+    }).config.profiles as Raw[];
+    expect(profile.calendars).toEqual([
+      { entity: 'calendar.a', label: 'Office', show_avatar: false },
     ]);
   });
 

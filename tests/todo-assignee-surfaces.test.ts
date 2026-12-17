@@ -754,6 +754,34 @@ describe('a faced chip', () => {
     ).toBe('grayscale(1)');
   });
 
+  it('sets initials on a fixed tone of the color, the letters the color moved only as needed', () => {
+    // Backlog item 851, rule R: deep disc on a light card, pale on a dark one.
+    const chip = declarations(faces).filter((each) =>
+      each.selectors.includes('.legend-chip-face > .ccp-avatar.ccp-avatar-initials'),
+    );
+    const at = chip.map((each) => each.at.join(' | '));
+    expect(new Set(at)).toEqual(
+      new Set([
+        '@supports (color: oklch(from red l c h)) and (content-visibility: auto) and (width: round(1px, 1px)) | @media (forced-colors: none)',
+      ]),
+    );
+    const value = (property: string) => chip.find((each) => each.property === property)?.value;
+    expect(value('background')).toBe(
+      'oklch( from var(--ccp-avatar-color) calc(0.3 * (1 - var(--ccp-chip-dark)) + 0.94 * var(--ccp-chip-dark)) calc(min(c, 0.1) * (1 - var(--ccp-chip-dark)) + min(c, 0.08) * var(--ccp-chip-dark)) h )',
+    );
+    expect(value('color')).toBe(
+      'oklch( from var(--ccp-avatar-color) calc(max(l, 0.86) * (1 - var(--ccp-chip-dark)) + min(l, 0.44) * var(--ccp-chip-dark)) calc( min(c, 0.1 + clamp(0, (l - 0.86) * 100000, 1)) * (1 - var(--ccp-chip-dark)) + min(c, 0.14 + clamp(0, (0.44 - l) * 100000, 1)) * var(--ccp-chip-dark) ) h )',
+    );
+    // A failed picture's letters take it too; no other face does.
+    expect(
+      declarations(faces).some((each) =>
+        each.selectors.includes(
+          '.legend-chip-face > .ccp-avatar.ccp-avatar-picture[data-avatar-failed]',
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it('centers an icon on its circle, with none of the margin the card gives every ha-icon', () => {
     expect(ruleOf(avatars, '.ccp-avatar-mdi').margin).toBe('0');
   });
