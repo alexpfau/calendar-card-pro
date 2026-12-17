@@ -6660,7 +6660,7 @@ export class CalendarCardProEditor extends LitElement {
     }
     const list = mover.dataset.moveTodoList;
     if (list !== undefined) {
-      const at = TodoList.listRows(this._todoListState()).findIndex((row) => row.entity === list);
+      const at = this._listSiblings(list).findIndex((row) => row.entity === list);
       const focused = path.find(
         (each): each is HTMLElement =>
           each instanceof HTMLElement && each.dataset.focus !== undefined,
@@ -6675,7 +6675,12 @@ export class CalendarCardProEditor extends LitElement {
       return true;
     }
     const entityId = mover.dataset.moveCalendar!;
-    const place = this._calendarSiblings(entityId).findIndex(
+    // On an entry's page, within the profile that entry stands under.
+    const route = this._nav.route;
+    const owner =
+      (route.kind === 'entry' ? this._entryOwner(route.key) : undefined) ??
+      this._calendarOwner(entityId);
+    const place = this._calendarSiblings(entityId, owner).findIndex(
       (calendar) => calendar.entityId === entityId,
     );
     const focused = path.find(
@@ -6686,6 +6691,7 @@ export class CalendarCardProEditor extends LitElement {
       entityId,
       place + (event.key === 'ArrowUp' ? -1 : 1),
       focused?.dataset.focus,
+      owner,
     );
     return true;
   }
@@ -8894,6 +8900,34 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The profile an entry stands under, by the entry's key.
+   *
+   * @param key - The entry's key
+   * @returns The profile's id, or `undefined` where the key names no entry
+   */
+  private _entryOwner(key: number): string | undefined {
+    return Profiles.ownerOf(this._entryOf(key));
+  }
+
+  /**
+   * Runs a calendar-list operation on one profile's entries and stores the list it makes
+   * (`Profiles.withinProfile`), so a calendar another profile holds too stays where it is.
+   *
+   * @param owner - The profile's id
+   * @param op - The operation, on the profile's entries
+   * @param after - What the whole list needs once the operation is done
+   */
+  private _writeWithin(
+    owner: string | undefined,
+    op: (mine: CalendarList.ListState) => CalendarList.ListState | undefined,
+    after: (next: CalendarList.ListState) => CalendarList.ListState = (next) => next,
+  ): void {
+    const state = this._listState();
+    const next = owner === undefined ? op(state) : Profiles.withinProfile(state, owner, op);
+    if (next !== undefined) this._writeList(after(next));
+  }
+
+  /**
    * Stores a list a calendar-list operation made, its keys first: Home Assistant's echo can
    * arrive before the report returns.
    *
@@ -9058,7 +9092,8 @@ export class CalendarCardProEditor extends LitElement {
     ctx: SchemaCtx,
   ): CalendarView.StripAction[] {
     // Moves stay among the calendars of the profile holding it, the order the card is written in.
-    const calendars = this._calendarSiblings(entityId);
+    const owner = entryKey === undefined ? undefined : this._entryOwner(entryKey);
+    const calendars = this._calendarSiblings(entityId, owner ?? this._calendarOwner(entityId));
     const place = calendars.findIndex((calendar) => calendar.entityId === entityId);
     const total = calendars[place]?.rows.length ?? 0;
     const name = this._calendarName(entityId);
@@ -9074,7 +9109,7 @@ export class CalendarCardProEditor extends LitElement {
           name: this._string(ctx, 'strip.move_up', { name }),
           keys: onPage ? this._string(ctx, 'strip.key_up') : undefined,
           disabled: place === 0,
-          onPress: () => this._moveCalendar(entityId, place - 1, `${focus}up`),
+          onPress: () => this._moveCalendar(entityId, place - 1, `${focus}up`, owner),
         },
         {
           id: 'down',
@@ -9083,7 +9118,7 @@ export class CalendarCardProEditor extends LitElement {
           name: this._string(ctx, 'strip.move_down', { name }),
           keys: onPage ? this._string(ctx, 'strip.key_down') : undefined,
           disabled: last,
-          onPress: () => this._moveCalendar(entityId, place + 1, `${focus}down`),
+          onPress: () => this._moveCalendar(entityId, place + 1, `${focus}down`, owner),
         },
         {
           id: 'top',
@@ -9091,7 +9126,7 @@ export class CalendarCardProEditor extends LitElement {
           icon: mdiFormatVerticalAlignTop,
           name: this._string(ctx, 'strip.move_top', { name }),
           disabled: place === 0,
-          onPress: () => this._moveCalendar(entityId, 0, `${focus}top`),
+          onPress: () => this._moveCalendar(entityId, 0, `${focus}top`, owner),
         },
       );
     }
@@ -12265,9 +12300,10 @@ export class CalendarCardProEditor extends LitElement {
     key: number,
     ctx: SchemaCtx,
   ): CalendarView.StripAction[] {
-    const rows = TodoList.listRows(this._todoListState());
+    const entity = TodoList.listRows(this._todoListState()).find((row) => row.key === key)?.entity;
+    // Moves stay among the lists of the profile holding it.
+    const rows = entity === undefined ? [] : this._listSiblings(entity);
     const place = rows.findIndex((row) => row.key === key);
-    const entity = rows[place]?.entity ?? '';
     const name = this._listName(key);
     const focus = `strip:${rowKey}:`;
     return [
@@ -12277,7 +12313,7 @@ export class CalendarCardProEditor extends LitElement {
         icon: mdiArrowUp,
         name: this._string(ctx, 'strip.move_up', { name }),
         disabled: place <= 0,
-        onPress: () => this._moveTodoList(entity, place - 1, `${focus}up`),
+        onPress: () => this._moveTodoList(entity ?? '', place - 1, `${focus}up`),
       },
       {
         id: 'down',
@@ -12285,7 +12321,7 @@ export class CalendarCardProEditor extends LitElement {
         icon: mdiArrowDown,
         name: this._string(ctx, 'strip.move_down', { name }),
         disabled: place < 0 || place === rows.length - 1,
-        onPress: () => this._moveTodoList(entity, place + 1, `${focus}down`),
+        onPress: () => this._moveTodoList(entity ?? '', place + 1, `${focus}down`),
       },
       {
         id: 'remove',
@@ -12299,6 +12335,20 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The lists of the profile holding a list, in the order written: the lists it can move among.
+   *
+   * @param entity - The list
+   * @returns Its profile's lists' rows, or every list's where none holds it
+   */
+  private _listSiblings(entity: string): ReturnType<typeof TodoList.listRows> {
+    const rows = TodoList.listRows(this._todoListState());
+    const config = this._config as unknown as Record<string, unknown>;
+    const owner = Profiles.ownerOfList(config, entity)?.id;
+    if (owner === undefined) return rows;
+    return rows.filter((row) => Profiles.ownerOfList(config, row.entity)?.id === owner);
+  }
+
+  /**
    * Moves a list to a place among the lists, as one undo step, and says where it went. Focus goes
    * to its handle on the overview, else to the control that moved it.
    *
@@ -12308,17 +12358,21 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _moveTodoList(entity: string, to: number, focusKey?: string): void {
     if (!this._config) return;
-    const rows = TodoList.listRows(this._todoListState());
+    const rows = this._listSiblings(entity);
     const from = rows.findIndex((row) => row.entity === entity);
     if (from < 0 || to < 0 || to >= rows.length || to === from) return;
     const key = rows[from].key;
     const name = this._listName(key);
+    // Its place among every list, as `todo_lists` writes it: where its sibling at `to` stands.
+    const target = TodoList.listRows(this._todoListState()).findIndex(
+      (row) => row.entity === rows[to].entity,
+    );
     const moved = this._commit(
       this._string(this._ctx, 'history.move', { name }),
       undefined,
       () =>
         this._writeYaml((raw) => {
-          const next = TodoList.moveList(this._todoListState(), entity, to);
+          const next = TodoList.moveList(this._todoListState(), entity, target);
           this._todoListKeys = [...next.keys];
           return { ...raw, todo_lists: [...next.todo_lists] };
         }),
@@ -12659,10 +12713,27 @@ export class CalendarCardProEditor extends LitElement {
         const moved = TodoList.moveToLists(raw, entity);
         const added = first ? TodoYaml.addTodoList(raw, entity) : undefined;
         if (added?.before !== undefined) this._listsBefore = added.before;
+        // The list stays with the profile its calendar entry stood under.
+        const owner = Profiles.ownerOf(
+          (Array.isArray(raw.entities) ? raw.entities : []).find(
+            (entry) => Synthetic.entityIdOf(entry) === entity,
+          ),
+        );
+        const lists = added === undefined ? moved.todo_lists : added.raw.todo_lists;
         const next = {
           ...(added?.raw ?? raw),
           entities: moved.entities,
-          todo_lists: added === undefined ? moved.todo_lists : added.raw.todo_lists,
+          todo_lists:
+            owner === undefined || !Array.isArray(lists)
+              ? lists
+              : lists.map((item: unknown) =>
+                  TodoList.entityOf(item) === entity && Profiles.ownerOf(item) === undefined
+                    ? {
+                        ...(typeof item === 'string' ? { entity: item } : (item as object)),
+                        [Profiles.OWNER]: owner,
+                      }
+                    : item,
+                ),
         };
         const entities = this._config!.entities ?? [];
         const entryKeys = this._entryKeysFor(entities.length);
@@ -12684,23 +12755,26 @@ export class CalendarCardProEditor extends LitElement {
    * @param entityId - The calendar
    * @param to - Its new place, counting from zero
    * @param focusKey - The `data-focus` key of the control that moved it
+   * @param owner - The profile it moves within
    */
-  private _moveCalendar(entityId: string, to: number, focusKey?: string): void {
+  private _moveCalendar(
+    entityId: string,
+    to: number,
+    focusKey?: string,
+    owner: string | undefined = this._calendarOwner(entityId),
+  ): void {
     if (!this._config) return;
-    const calendars = this._calendarSiblings(entityId);
+    const calendars = this._calendarSiblings(entityId, owner);
     const from = calendars.findIndex((calendar) => calendar.entityId === entityId);
     if (from < 0 || to < 0 || to >= calendars.length || to === from) return;
     const name = this._calendarName(entityId);
     const first = calendars[from].rows[0].key;
-    // Its place among every calendar, as the list writes it: where its sibling at `to` stands.
-    const all = CalendarList.groups(this._listState());
-    const target = all.findIndex((calendar) => calendar.entityId === calendars[to].entityId);
     const moved = this._commit(
       this._string(this._ctx, 'history.move', { name }),
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        this._writeList(CalendarList.moveCalendar(this._listState(), entityId, target));
+        this._writeWithin(owner, (mine) => CalendarList.moveCalendar(mine, entityId, to));
       },
       `entry:${first}`,
     );
@@ -12787,10 +12861,10 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        const state = this._listState();
-        const index = state.keys.indexOf(key);
-        if (index < 0) return;
-        this._writeList(CalendarList.duplicateEntry(state, index, copy));
+        this._writeWithin(this._entryOwner(key), (mine) => {
+          const index = mine.keys.indexOf(key);
+          return index < 0 ? undefined : CalendarList.duplicateEntry(mine, index, copy);
+        });
       },
       `entry:${copy}`,
     );
@@ -12834,24 +12908,37 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * The calendars of the profile holding a calendar, each with its entries, in the order written:
-   * the calendars it can move among.
+   * The calendars of a profile, each with its entries, in the order written: the calendars one of
+   * them can move among. A calendar two profiles hold is one of each profile's.
    *
    * @param entityId - The calendar
+   * @param owner - The profile, by default the one holding the calendar's first entry
    * @returns Its profile's calendars, or every calendar where none holds it
    */
-  private _calendarSiblings(entityId: string): ReadonlyArray<CalendarList.CalendarGroup> {
+  private _calendarSiblings(
+    entityId: string,
+    owner: string | undefined = this._calendarOwner(entityId),
+  ): ReadonlyArray<CalendarList.CalendarGroup> {
     const state = this._listState();
-    const all = CalendarList.groups(state);
-    const config = this._config as unknown as Record<string, unknown>;
-    const ownerAt = (key: number) => {
-      const index = state.keys.indexOf(key);
-      return index < 0 ? undefined : Profiles.ownerOfEntry(config, index)?.id;
-    };
-    const mine = all.find((calendar) => calendar.entityId === entityId);
-    const owner = mine === undefined ? undefined : ownerAt(mine.rows[0].key);
-    if (owner === undefined) return all;
-    return all.filter((calendar) => ownerAt(calendar.rows[0].key) === owner);
+    if (owner === undefined) return CalendarList.groups(state);
+    const at = state.entities.flatMap((entry, index) =>
+      Profiles.ownerOf(entry) === owner ? [index] : [],
+    );
+    return CalendarList.groups({
+      entities: at.map((index) => state.entities[index]),
+      keys: at.map((index) => state.keys[index]),
+    });
+  }
+
+  /**
+   * The profile holding a calendar's first entry, where no entry names the profile meant.
+   *
+   * @param entityId - The calendar
+   * @returns The profile's id
+   */
+  private _calendarOwner(entityId: string): string | undefined {
+    const entities = this._config?.entities ?? [];
+    return Profiles.ownerOf(entities.find((entry) => Synthetic.entityIdOf(entry) === entityId));
   }
 
   /**
@@ -12908,9 +12995,35 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        const state = this._listState();
-        const index = state.keys.indexOf(key);
-        if (index >= 0) this._writeList(CalendarList.removeEntry(state, index));
+        // A calendar's name is the card's, read from its first entry that writes one: where the
+        // profile kept no entry of it to take the name, the first left anywhere takes it.
+        const entityId = Synthetic.entityIdOf(entry);
+        const named = Entities.asEntityConfig(entry).name;
+        this._writeWithin(
+          this._entryOwner(key),
+          (mine) => {
+            const index = mine.keys.indexOf(key);
+            return index < 0 ? undefined : CalendarList.removeEntry(mine, index);
+          },
+          (next) => {
+            const same = (each: unknown) => Synthetic.entityIdOf(each as never) === entityId;
+            if (
+              named === undefined ||
+              next.entities.some((each) => same(each) && Entities.asEntityConfig(each).name)
+            ) {
+              return next;
+            }
+            const heir = next.entities.findIndex(same);
+            if (heir < 0) return next;
+            const entities = [...next.entities];
+            const taken = entities[heir];
+            entities[heir] = {
+              ...(typeof taken === 'string' ? { entity: taken } : taken),
+              name: named,
+            };
+            return { ...next, entities };
+          },
+        );
       },
       `entry:${key}`,
     );
@@ -12980,10 +13093,13 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        const state = this._listState();
-        const result = CalendarList.repointEntry(state, state.keys.indexOf(key), entityId);
-        adopted = result.adopted;
-        this._writeList(result.state);
+        this._writeWithin(this._entryOwner(key), (mine) => {
+          const index = mine.keys.indexOf(key);
+          if (index < 0) return undefined;
+          const result = CalendarList.repointEntry(mine, index, entityId);
+          adopted = result.adopted;
+          return result.state;
+        });
       },
       `entry:${key}`,
     );
@@ -13443,7 +13559,19 @@ export class CalendarCardProEditor extends LitElement {
           : undefined
         : {
             ...structuredClone(session.opening),
-            entities: Split.splitInList({ entities, keys }, index, pair, session.newKey).entities,
+            // As Apply writes it: within the entry's profile, which keeps the order an echo reads.
+            entities: (() => {
+              const all = { entities, keys };
+              const split = (mine: CalendarList.ListState) => {
+                const at = mine.keys.indexOf(session.key);
+                return at < 0 ? undefined : Split.splitInList(mine, at, pair, session.newKey);
+              };
+              const owner = Profiles.ownerOf(entities[index]);
+              return (
+                (owner === undefined ? split(all) : Profiles.withinProfile(all, owner, split)) ??
+                all
+              ).entities;
+            })(),
           };
     if (preview !== undefined) {
       const next = Preview.withPreview(session, preview as Record<string, unknown>);
@@ -13511,9 +13639,10 @@ export class CalendarCardProEditor extends LitElement {
         undefined,
         () => {
           if (!this._prepareForWrite()) return;
-          const state = this._listState();
-          const index = state.keys.indexOf(session.key);
-          if (index >= 0) this._writeList(Split.splitInList(state, index, pair, session.newKey));
+          this._writeWithin(this._entryOwner(session.key), (mine) => {
+            const index = mine.keys.indexOf(session.key);
+            return index < 0 ? undefined : Split.splitInList(mine, index, pair, session.newKey);
+          });
         },
         `entry:${session.key}`,
       );
@@ -14136,7 +14265,11 @@ export class CalendarCardProEditor extends LitElement {
     const calendars = CalendarList.groups(state);
     const calendar = calendars.find((each) => each.entityId === entityId)!;
     const row = calendar.rows.find((each) => each.key === key)!;
-    const single = calendar.rows.length === 1;
+    // The only entry of its calendar in its profile, which moves among the profile's calendars.
+    const single =
+      this._calendarSiblings(entityId, this._entryOwner(key)).find(
+        (each) => each.entityId === entityId,
+      )?.rows.length === 1;
     const order = calendars.flatMap((each) => each.rows.map((one) => one.key));
     const at = order.indexOf(key);
     const step = (other: number | undefined, which: string, label: string, named: string) => ({

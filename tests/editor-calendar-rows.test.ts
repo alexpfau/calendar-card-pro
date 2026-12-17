@@ -498,7 +498,7 @@ describe('focus and announcements', () => {
     await press(editor, 'strip:profile:home:remove');
 
     expect(editor.shadowRoot!.querySelector('.status-text')?.textContent).toBe(
-      'Removed Home and 2 calendars and 1 list from this card.',
+      'Removed Home, with 2 calendars and 1 list, from this card.',
     );
     expect(focused(editor)).toBe('status-undo');
   });

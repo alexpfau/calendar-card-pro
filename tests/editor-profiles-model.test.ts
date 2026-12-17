@@ -258,3 +258,30 @@ describe('the label and paste of a calendar', () => {
     Entities.clearCopiedSettings();
   });
 });
+
+describe('an operation within one profile', () => {
+  it('runs on the entries of the profile alone and puts them back where they stood', () => {
+    const state: Profiles.KeyedEntries<Record<string, unknown>> = {
+      entities: [
+        { entity: 'calendar.a', _ownerId: 'anna' },
+        { entity: 'calendar.b', _ownerId: 'anna' },
+        { entity: 'calendar.c', _ownerId: 'work' },
+        { entity: 'calendar.a', _ownerId: 'work' },
+      ],
+      keys: [1, 2, 3, 4],
+    };
+    const next = Profiles.withinProfile(state, 'work', (mine) => ({
+      entities: [...mine.entities].reverse(),
+      keys: [...mine.keys].reverse(),
+    }))!;
+    expect(next.keys).toEqual([1, 2, 4, 3]);
+    // An entry the operation adds joins the profile.
+    const added = Profiles.withinProfile(state, 'anna', (mine) => ({
+      entities: [...mine.entities, { entity: 'calendar.d' }],
+      keys: [...mine.keys, 9],
+    }))!;
+    expect(added.keys).toEqual([1, 2, 9, 3, 4]);
+    expect(added.entities[2]).toEqual({ entity: 'calendar.d', _ownerId: 'anna' });
+    expect(Profiles.withinProfile(state, 'anna', () => undefined)).toBeUndefined();
+  });
+});

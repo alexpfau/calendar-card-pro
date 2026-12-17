@@ -919,7 +919,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.sources.select': 'Select',
   'profiles.sources.done': 'Done',
   'profiles.sources.move_copy': 'Move & Copy {count}…',
-  'profiles.removed': 'Removed {name} and {count} from this card.',
+  'profiles.removed': 'Removed {name}, with {count}, from this card.',
   'profiles.removed_empty': 'Removed {name} from this card.',
   'profiles.remove_hint':
     'Removes {name} and {count} from this card. Nothing is deleted in Home Assistant.',

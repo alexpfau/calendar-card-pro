@@ -79,6 +79,57 @@ export function ownerOf(item: unknown): string | undefined {
   return isBlock(item) ? text(item[OWNER]) : undefined;
 }
 
+/** Calendar entries with a key each, as the editor's calendar-list operations take them. */
+export interface KeyedEntries<T> {
+  readonly entities: ReadonlyArray<T>;
+  readonly keys: ReadonlyArray<number>;
+}
+
+/**
+ * Runs a calendar-list operation on one profile's entries alone, and puts what it returns back
+ * where they stood. The operations group a calendar's entries by entity id (`calendar-list.ts`),
+ * which across profiles would pull a calendar two profiles hold together and reorder the other
+ * profile. An entry the operation adds joins the profile.
+ *
+ * @param state - Every entry, in order, with its key
+ * @param owner - The profile's id
+ * @param op - The operation, on the profile's entries; `undefined` changes nothing
+ * @returns Every entry after it, or `undefined` where it changed nothing
+ */
+export function withinProfile<T>(
+  state: KeyedEntries<T>,
+  owner: string,
+  op: (mine: KeyedEntries<T>) => KeyedEntries<T> | undefined,
+): KeyedEntries<T> | undefined {
+  const at = state.entities.flatMap((entry, index) => (ownerOf(entry) === owner ? [index] : []));
+  const result = op({
+    entities: at.map((index) => state.entities[index]),
+    keys: at.map((index) => state.keys[index]),
+  });
+  if (result === undefined) return undefined;
+  const stamped = result.entities.map((entry) =>
+    isBlock(entry) && ownerOf(entry) === undefined ? ({ ...entry, [OWNER]: owner } as T) : entry,
+  );
+  // The profile's entries stand together; where it has none yet, at the end.
+  const start = at.length > 0 ? at[0] : state.entities.length;
+  const before = (index: number) => index < start && !at.includes(index);
+  const others = state.entities.map((_, index) => index).filter((index) => !at.includes(index));
+  const head = others.filter(before);
+  const tail = others.filter((index) => !before(index));
+  return {
+    entities: [
+      ...head.map((index) => state.entities[index]),
+      ...stamped,
+      ...tail.map((index) => state.entities[index]),
+    ],
+    keys: [
+      ...head.map((index) => state.keys[index]),
+      ...result.keys,
+      ...tail.map((index) => state.keys[index]),
+    ],
+  };
+}
+
 /** An entry's or list's entity id. */
 export function entityOf(item: unknown): string | undefined {
   return typeof item === 'string' ? text(item) : isBlock(item) ? text(item.entity) : undefined;
