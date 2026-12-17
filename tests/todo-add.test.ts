@@ -242,6 +242,19 @@ describe('the add form shared with a to-do', () => {
     expect(named()).toEqual(['Aufgabe hinzufügen', 'Aufgabe hinzufügen', 'Aufgabe hinzufügen']);
   });
 
+  it('names a new event’s title in the card’s language where Home Assistant names a region of it', async () => {
+    const at = home();
+    at.hass = {
+      ...at.hass,
+      language: 'pt-BR',
+      locale: { ...at.hass.locale!, language: 'pt-BR' },
+    } as typeof at.hass;
+    const card = await mount(LIST_CARD, at);
+    await press(card, '.add-event-button');
+    const root = (await shown(card, at)).shadowRoot!;
+    expect(root.querySelector('.cell.title')!.getAttribute('placeholder')).toBe('Adicionar evento');
+  });
+
   it('opens + on Event, and keeps one dialog and the focus across a switch, carrying the title, notes and day', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);
