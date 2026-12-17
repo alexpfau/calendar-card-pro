@@ -17,7 +17,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { type AvatarData, initialsOf, renderAvatar } from './avatar';
+import { renderAvatar } from './avatar';
 import { NO_DUE } from './due';
 import type { TodoProfile } from './kit';
 import { listAvatar } from './list-avatar';
@@ -113,30 +113,21 @@ export function groupOf(groups: ProfileGroups, listId: string): GroupProfile | u
 }
 
 /**
- * A profile's avatar, drawn by the shared renderer (`avatar.ts`): the card's resolved avatar, else
- * the profile's initials in its color.
+ * A profile's avatar, drawn by the shared renderer (`avatar.ts`) as the card resolved it; nothing
+ * for a profile that writes `avatar: none`, which the card hands over without one.
  *
  * @param session - The session
  * @param profile - The profile
  * @param cls - The holder's own class, which sizes it
  * @returns The avatar, hidden from assistive technology: its name is said beside it
  */
-export function avatarOf(
-  session: Session,
-  profile: GroupProfile,
-  cls = 'todo-avatar',
-): TemplateResult {
-  const data: AvatarData = profile.avatar ?? {
-    shape: {
-      kind: 'initials',
-      letters: initialsOf(profile.name, session.host.language()) || '?',
-    },
-    color: profile.color,
-    name: profile.name,
-  };
-  return renderAvatar({ html: session.kit.lit.html, picture: session.kit.picture }, data, {
-    className: cls,
-  });
+export function avatarOf(session: Session, profile: GroupProfile, cls = 'todo-avatar'): unknown {
+  if (profile.avatar === undefined) return session.kit.lit.nothing;
+  return renderAvatar(
+    { html: session.kit.lit.html, picture: session.kit.picture },
+    profile.avatar,
+    { className: cls },
+  );
 }
 
 /**
@@ -180,7 +171,8 @@ export function sourceOf(
   const { html, nothing } = session.kit.lit;
   // The profile's avatar leads where profiles meet, by the shared rule (`listAvatar`): not where
   // the profile is that list alone, nor where the list turns it off.
-  const avatar = (profile && listAvatar(session, list.id)) ?? nothing;
+  // Drawn at the source's size, under 16px: one initial, as a Month line's (design §5).
+  const avatar = (profile && listAvatar(session, list.id, { small: true })) ?? nothing;
   const lead = avatar !== nothing;
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.

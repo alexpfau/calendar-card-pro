@@ -2056,7 +2056,12 @@ export function createSidebar(
             : [];
       sources = sourced.map((list) => ({
         key: list.id,
-        source: sourceOf(session, list, mode === 'lists' ? undefined : groups.ownerOf.get(list.id)),
+        // As the rows draw it: a profile's avatar only where profiles meet.
+        source: sourceOf(
+          session,
+          list,
+          mode === 'lists' || !groups.meets ? undefined : groups.ownerOf.get(list.id),
+        ),
       }));
       const named = sourcesNamed();
       // An overdue to-do says its day too in Default, under its title in two lines, and beside it
