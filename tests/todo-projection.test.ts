@@ -4170,6 +4170,62 @@ describe('the day line (backlog item 493)', () => {
     expect(anchor(without)).toBeNull();
   });
 
+  it('leaves room beside the paired date only where the Day Line anchors the top-aligned dot', async () => {
+    const config = {
+      view: 'list',
+      days_to_show: 3,
+      today_indicator: 'dot',
+      secondary_calendar: 'hebrew',
+    };
+    const anchored = await mount(config);
+    expect($(anchored, '.day-anchor .list-date-line.paired-marker')).not.toBeNull();
+    expect($(anchored, '.day-anchor ha-icon.today-indicator')?.getAttribute('style')).toContain(
+      'inset-inline-start:15%',
+    );
+    expect($$(anchored, '.list-date-line.paired-marker')).toHaveLength(1);
+    anchored.remove();
+
+    const unanchored = await mount({ ...config, today_indicator_position: '15% 50%' });
+    expect($(unanchored, '.list-date-line .secondary-date')).not.toBeNull();
+    expect($(unanchored, '.list-date-line.paired-marker')).toBeNull();
+  });
+
+  it('lets the anchored marker shift inside the lane date cell only where a date pair is drawn', async () => {
+    const config = {
+      view: 'list',
+      list: { lanes: true },
+      days_to_show: 3,
+      today_indicator: 'dot',
+      today_indicator_size: '10px',
+    };
+    const laneDate = '.lane-matrix > .lane-day > .date-column';
+    const anchor = `${laneDate} > .day-anchor`;
+    const icon = `${anchor} > .today-indicator-container > .today-indicator`;
+    const rules = cssDeclarations(cardStyles.cssText);
+    const shift = rules
+      .filter(
+        ({ property, value }) =>
+          property === 'margin-inline-start' && value.includes('--date-marker-edge'),
+      )
+      .flatMap(({ selectors }) => selectors)
+      .join(', ');
+    expect(shift).not.toBe('');
+    const declared = (selector: string, key: string) =>
+      rules.find(({ selectors, property }) => selectors.includes(selector) && property === key)
+        ?.value;
+    expect(declared(laneDate, '--date-pad-start')).toBe('16px');
+    expect(declared(laneDate, '--date-anchor-edge')).toBe(
+      'calc(var(--day-anchor-start, 8px) - var(--date-pad-start))',
+    );
+    expect(declared(anchor, '--date-marker-edge')).toBe('var(--date-anchor-edge)');
+    const paired = await mount({ ...config, secondary_calendar: 'hebrew' });
+    expect($(paired, icon)?.matches(shift)).toBe(true);
+    paired.remove();
+
+    const unpaired = await mount(config);
+    expect($(unpaired, icon)?.matches(shift)).toBe(false);
+  });
+
   it('gives tinted events a 4px gap where event_gap is unwritten, to-dos with them', async () => {
     const gap = (card: Card) => card$(card).style.getPropertyValue('--calendar-card-event-gap');
     const tinted = await mount({ view: 'list', days_to_show: 3, event_background_opacity: 20 });

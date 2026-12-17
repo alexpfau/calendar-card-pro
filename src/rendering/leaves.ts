@@ -483,6 +483,26 @@ export function datePartStyle(declarations: Record<string, string | undefined>) 
     : nothing;
 }
 
+function pairedMarker(config: Types.Config): 'dot' | 'pulse' | 'glow' | null {
+  if (
+    !config.today_indicator ||
+    (config.date_vertical_alignment !== 'middle' && !config._dayLine?.anchorToday)
+  ) {
+    return null;
+  }
+  const type = Helpers.getTodayIndicatorType(config.today_indicator);
+  if (type !== 'dot' && type !== 'pulse' && type !== 'glow') return null;
+  const position = parseIndicatorPosition(config.today_indicator_position);
+  if (
+    !/^\+?0*15(?:\.0+)?%$/.test(position['inset-inline-start']) ||
+    !/^\+?0*50(?:\.0+)?%$/.test(position.top)
+  ) {
+    return null;
+  }
+
+  return type;
+}
+
 /**
  * Render the contents of a date block: weekday, day number, optional month, and the already-rendered weather badge.
  *
@@ -545,6 +565,7 @@ export function renderDateContent(
   const full =
     alternate && calendar ? Secondary.secondaryDate(date, calendar, language, 'full') : null;
   const inline = alternate && full ? { day: alternate.text, full } : null;
+  const marker = inline && isToday ? pairedMarker(config) : null;
 
   // Prettier 3.9 would put the `${…}` below on lines of its own and re-indent the month
   // template inside it, which moves the whitespace beside its text node and with it the
@@ -563,11 +584,11 @@ export function renderDateContent(
       ${weekday}
     </div>
     <div
-      class=${inline ? 'list-date-line' : dayClass}
+      class=${inline ? `list-date-line${marker ? ' paired-marker' : ''}${marker === 'pulse' ? ' paired-pulse' : ''}` : dayClass}
       style=${inline ? 'position:relative' : datePartStyle(dayStyle)}
     >
       ${inline
-        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size))
+        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size), marker !== null)
         : day}
     </div>
     ${config.show_month
@@ -601,16 +622,15 @@ function renderListDay(
   alternate: string,
   title: string,
   fontSize: string | undefined,
+  besideMarker: boolean,
 ): TemplateResult {
   // The strut sizes the block from the Gregorian day, so the flex line's two font sizes
   // resolve independently. An alternate that wraps is clipped a line below the visible one.
   return html`<div
       style=${styleMap({
         position: 'absolute',
-        inset: '0',
-        // Use a little of the cell's inline padding for the pair, without moving the date
-        // column or taking the gap beside the event accent.
-        'inset-inline': '-3px',
+        inset: besideMarker ? undefined : '0',
+        'inset-inline': besideMarker ? undefined : '-3px',
         display: 'flex',
         'flex-wrap': 'wrap',
         'align-items': 'baseline',
