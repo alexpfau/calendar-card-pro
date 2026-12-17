@@ -453,6 +453,8 @@ const WORD_LIST_FIELDS = WordLists.WORD_LIST_FIELDS;
 
 /** What a color control is drawn for (`element.ts` › `_renderColor`). */
 interface ColorArgs {
+  /** What following the card paints and says instead of the card's accent: a profile's color. */
+  readonly inherited?: string;
   readonly owner: WriteFrames.WriteOwner;
   readonly spec: Colors.ColorSpec;
   readonly ctx: SchemaCtx;
@@ -1280,6 +1282,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
 
+  /** What the upgrade left out because it drew nothing, which the upgrade line names. */
+  @state() private _profilesLeftOut: ReadonlyArray<{
+    readonly source: string;
+    readonly key: string;
+  }> = [];
+
   /**
    * The calendar the keyboard grab holds, and where (`reorder.ts`): session state, outside undo,
    * written only when it drops.
@@ -1751,6 +1759,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
+      this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
     this._migration = this._migrationState(rawConfig);
@@ -2262,9 +2271,11 @@ export class CalendarCardProEditor extends LitElement {
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
     const config = structuredClone(snapshot.raw) as Record<string, unknown>;
-    this._lastDispatched = config;
+    // The tree nested again, as every write sends it (`profiles.ts`).
+    const nested = Profiles.toNested(config);
+    this._lastDispatched = nested;
     this.dispatchEvent(
-      new CustomEvent('config-changed', { detail: { config: structuredClone(config) } }),
+      new CustomEvent('config-changed', { detail: { config: structuredClone(nested) } }),
     );
   }
 
@@ -5373,7 +5384,24 @@ export class CalendarCardProEditor extends LitElement {
         ? (fieldHelper(valueField, ctx) ?? fieldHelper(colors.fields.get(anchor)!, ctx))
         : undefined,
       entity: { id: entityId, name: Entities.entityDisplayName(entityId, this.hass) },
+      // Its own color left unset, a calendar draws in its profile's (DESIGN §1).
+      inherited: this._profileColorOf(
+        Profiles.ownerOfEntry(
+          this._config as unknown as Record<string, unknown>,
+          this._entryKeysFor((this._config?.entities ?? []).length).indexOf(key),
+        ),
+      ),
     });
+  }
+
+  /**
+   * A profile's color as the editor paints it, where the profile has one.
+   *
+   * @param profile - The profile
+   * @returns The color, or undefined
+   */
+  private _profileColorOf(profile: Types.Profile | undefined): string | undefined {
+    return profile?.color === undefined ? undefined : this._calendarColor(profile.color);
   }
 
   /**
@@ -5415,7 +5443,7 @@ export class CalendarCardProEditor extends LitElement {
           ? 'var(--primary-text-color)'
           : source === 'follow-ha'
             ? (registry ?? cardAccent)
-            : cardAccent;
+            : (c.inherited ?? cardAccent);
     const describe = (source: Colors.ColorSource): string | undefined => {
       if (source === 'default' || source === 'automatic') {
         return typeof c.fallback === 'string' && c.fallback !== ''
@@ -5424,7 +5452,7 @@ export class CalendarCardProEditor extends LitElement {
       }
       if (source === 'follow-card') {
         return t('color.follow_card.description', {
-          value: Colors.describeColor(cardAccent, spec, language, { haName }),
+          value: Colors.describeColor(c.inherited ?? cardAccent, spec, language, { haName }),
         });
       }
       if (source !== 'follow-ha') return undefined;
@@ -9472,12 +9500,27 @@ export class CalendarCardProEditor extends LitElement {
   private _renderProfilesUpgrade(ctx: SchemaCtx): TemplateResult | typeof nothing {
     if (!this._profilesUpgrade) return nothing;
     return html`<p class="profiles-upgrade" data-profiles-upgrade>
-      ${icon(mdiInformationOutline)}
-      <span>${this._string(ctx, 'profiles.upgrade')}</span>
-      <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
-        >${this._string(ctx, 'profiles.upgrade.link')}</a
-      >
-    </p>`;
+        ${icon(mdiInformationOutline)}
+        <span>${this._string(ctx, 'profiles.upgrade')}</span>
+        <a href=${docsUrl('older_configurations')} target="_blank" rel="noreferrer"
+          >${this._string(ctx, 'profiles.upgrade.link')}</a
+        >
+      </p>
+      ${
+        this._profilesLeftOut.length === 0
+          ? nothing
+          : html`<p class="profiles-upgrade profiles-left-out" data-profiles-left-out>
+              <span
+                >${this._string(ctx, 'profiles.upgrade.left_out', {
+                  items: EditorLocalize.formatList(
+                    ctx.language,
+                    this._profilesLeftOut.map(({ source, key }) => `${key}: ${source}`),
+                    'conjunction',
+                  ),
+                })}</span
+              >
+            </p>`
+      }`;
   }
 
   /**
@@ -14174,8 +14217,13 @@ export class CalendarCardProEditor extends LitElement {
       const linked = lists.find((each) => each.entity === entity)?.linked;
       const registry = this._listRegistry(lists);
       const token = TodoList.automaticColors(config, registry, lists).get(entity);
-      // A linked list without its own color shows the calendar's in its place (backlog item 481).
-      fallback = token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token);
+      // A list without its own color draws in its profile's, else the to-do lists' palette.
+      const profile = this._profileColorOf(
+        Profiles.ownerOfList(config as unknown as Record<string, unknown>, entity),
+      );
+      fallback =
+        profile ??
+        (token === undefined ? linkedColor(linked, registry) : Colors.swatchValue(token));
     } else {
       // An icon label's color the list does not write is the calendar's, only while the list takes
       // the calendar's label: a label of its own, or a shape written, ends the inheritance.

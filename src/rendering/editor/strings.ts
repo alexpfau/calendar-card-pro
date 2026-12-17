@@ -798,6 +798,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.upgrade':
     'This card was written in an older format. It looks the same, and Save writes the new one.',
   'profiles.upgrade.link': 'What Changed',
+  'profiles.upgrade.left_out':
+    'Saving leaves out what drew nothing on this card: {items}. Copy it from the YAML first if you need it.',
   'profiles.move_to': 'Move To…',
   'profiles.move_to_named': 'Move {name}’s calendars or lists to another profile',
   'profiles.move_first': 'Move Them First',

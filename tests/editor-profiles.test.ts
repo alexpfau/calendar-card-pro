@@ -56,6 +56,16 @@ describe('opening an older card', () => {
     expect(work.querySelector('.profile-lock')).not.toBeNull();
   });
 
+  it('names what the upgrade leaves out because it drew nothing', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna'],
+      todo_lists: ['calendar.family'],
+    });
+    const line = root(editor).querySelector('[data-profiles-left-out]');
+    expect(line?.textContent).toContain('todo_lists: calendar.family');
+  });
+
   it('draws no upgrade line on a card already in the profile shape', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
@@ -88,6 +98,33 @@ describe('writing', () => {
       ],
     });
     expect(rows(editor)).toEqual(['Work', 'Anna']);
+  });
+
+  it('sends the nested shape again on Undo, never the flat form it edits in', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      entities: ['calendar.anna', { entity: 'calendar.work', accent_color: 'red' }],
+    });
+    const press = async (focus: string) => {
+      root(editor).querySelector<HTMLButtonElement>(`[data-focus="${focus}"]`)!.click();
+      await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    };
+    await press('more:profile:work');
+    await press('strip:profile:work:remove');
+    const removed = lastConfig(editor);
+    expect((removed?.profiles as unknown[]).length).toBe(1);
+    const undo = [...root(editor).querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      /Undo/.test(button.textContent ?? ''),
+    )!;
+    undo.click();
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const restored = lastConfig(editor)!;
+    expect(Object.keys(restored)).not.toContain('entities');
+    expect(JSON.stringify(restored)).not.toContain('_ownerId');
+    expect(restored.profiles).toEqual([
+      { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
+      { id: 'work', color: 'red', calendars: [{ entity: 'calendar.work', show_avatar: false }] },
+    ]);
   });
 
   it('adds a profile through Add, its name typed and a calendar picked', async () => {

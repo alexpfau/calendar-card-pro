@@ -260,6 +260,12 @@ export interface Opened {
   /** Whether it was written in an older shape, which the upgrade read (DESIGN §8). */
   readonly upgraded: boolean;
   readonly receipt: MigrationReceipt;
+  /**
+   * What the upgrade left out because it drew nothing, each named by its calendar or list and its
+   * key, so the editor can say so (no value is dropped silently): the receipt's, and the items of
+   * `entities` and `todo_lists` that name no calendar or list at all.
+   */
+  readonly leftOut: ReadonlyArray<{ readonly source: string; readonly key: string }>;
 }
 
 /**
@@ -276,11 +282,29 @@ export function open(raw: Raw): Opened {
   const working = toWorking(migration.receipt.kind === 'future' ? raw : migration.config);
   if (raw.config_version === undefined) delete working.config_version;
   else working.config_version = raw.config_version;
-  return {
-    working,
-    upgraded: migration.receipt.kind === 'upgraded',
-    receipt: migration.receipt,
-  };
+  const upgraded = migration.receipt.kind === 'upgraded';
+  const leftOut = upgraded
+    ? [
+        ...migration.receipt.dropped.map(({ source, key }) => ({ source, key })),
+        ...namingNothing(raw.entities, /^calendar\./, 'entities'),
+        ...namingNothing(raw.todo_lists, /^todo\./, 'todo_lists'),
+      ]
+    : [];
+  return { working, upgraded, receipt: migration.receipt, leftOut };
+}
+
+/** The items of an older card's `entities` or `todo_lists` that name no entity of their kind. */
+function namingNothing(
+  value: unknown,
+  kind: RegExp,
+  key: string,
+): Array<{ readonly source: string; readonly key: string }> {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+  return items.flatMap((item) => {
+    const entity = entityOf(item);
+    if (entity !== undefined && kind.test(entity)) return [];
+    return [{ source: entity ?? JSON.stringify(item), key }];
+  });
 }
 
 //-----------------------------------------------------------------------------
