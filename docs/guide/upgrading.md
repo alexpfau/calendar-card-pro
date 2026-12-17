@@ -18,13 +18,11 @@ listed under [Older Configurations](/features/people#older-configurations).
 Open an older card in the visual editor and a line on its overview says the card is written in an
 older format, with **What Changed** linking to those changes. The card is upgraded on your first
 edit, and saving writes `profiles:` with `config_version: 7`. Nothing is stored until you press
-**Save**, and Undo back to where you started gives the card back as it opened. A card that also
-needs the editor's [layout](/features/editor#adopting-the-layout-format) or weather upgrade is
-upgraded as it opens, so for that one the way back is the copy described below.
+**Save**, and Undo back to where you started gives the card back as it opened.
 
 ### Update Rather Than Going Back
 
-A card saved with `config_version: 7` is read only by v7.2 and later. v7.1 draws a notice in its
+A card saved with `config_version: 7` is read only by v7.2 and later. v7.1.0 draws a notice in its
 place, saying the card was saved with a newer version and asking you to update Calendar Card Pro,
 and v7.0.0 and earlier show their error for a calendar that is not found, because neither reads
 `profiles:`. So once the editor has saved a card, update every browser and dashboard that shows it
@@ -32,7 +30,8 @@ rather than installing an earlier version.
 
 To keep a way back, copy the card's YAML before you open it in the visual editor, from the card
 dialog's **Show code editor**. Pasting that YAML back into an earlier version restores the card as
-it was; each device's hidden chips and Only, which moved to the profiles once, start over. A card
+it was; a device whose hidden chips and Only moved to the profiles starts over showing
+everything. A card
 never saved by the v7.2 editor keeps its old YAML and goes back as any other card does; see
 [Going Back to v6.2](#going-back-to-v62) for how to install another version.
 

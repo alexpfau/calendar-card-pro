@@ -759,9 +759,9 @@ step, and that step is one undo step.
 | **Review** | What changes, then **Move**, **Show Twice** or **Copy Settings**                                                                                                                                     |
 
 A move's review says what each calendar or list takes from its new profile, as in **Chores will use
-Ben’s color and lane.**, and what changes for **Who Sees It**. Where other conditions decide who
-sees events that had conditions of their own, **Move** waits for **I understand other people may
-see these events.** to be checked. The review also names, for a list, which of its to-dos count as the new profile's under
+Ben’s color and lane.**, and what changes for **Who Sees It**. Where a calendar or list leaves a
+profile with conditions for one whose conditions differ, **Move** waits for **I understand other
+people may see these events.** to be checked. The review also names, for a list, which of its to-dos count as the new profile's under
 **Only**; for a calendar under several profiles, which profile's color an event they share now
 takes; and a profile the move leaves empty.
 
@@ -797,8 +797,7 @@ one.**, with **What Changed**, which opens
   it. **Cancel**, or closing without a change, leaves the YAML as it was. A card that also needs
   the [layout format](#adopting-the-layout-format) or the weather upgrade is sent in the new format
   as it opens; **Cancel** still leaves its YAML as it was.
-- **Undo all the way back** sends the card exactly as it opened, in its older format, unless the
-  card was upgraded as it opened.
+- **Undo all the way back** sends the card exactly as it opened, in its older format.
 - **What the upgrade leaves out is named.** An entry that drew nothing on the card, such as one
   naming no calendar, is listed in a second line, **Saving leaves out what drew nothing on this
   card: …**, so you can copy it out of the YAML first.
