@@ -228,21 +228,28 @@ describe('a clean conversion', () => {
   // the unconverted card names its profile `anna` after the calendar: the chip's key moves, so a
   // device's choice for it is left behind. The profiles editor replaces this conversion (lane Q5).
   const keyMoves = new Set(['dangling-owner']);
+  // The conversion writes the card's accent as the profile's color where the upgrade writes none, so
+  // a converted card rings a picture avatar in that accent where the upgraded card rings it neutral
+  // (backlog item 821, design §5). Left to the profiles editor that replaces this conversion (Q5).
+  const ringMoves = new Set(['card-literal-accent', 'chip-switches', 'registry-accent']);
   for (const [name, fixture] of Object.entries(CARDS)) {
     const review = Conversion.reviewOf(fixture.config, home(fixture));
     const clean = review.candidates.filter((each) => each.verdict === 'clean');
     if (clean.length === 0) continue;
-    (keyMoves.has(name) ? it.fails : it)(`changes nothing a viewer sees: ${name}`, async () => {
-      const { before, after, keys, raw } = await convert(fixture, clean);
-      expect(after).toEqual(before);
-      // Every converted chip this viewer's filter shows keeps its key and drew its face before.
-      const faces = (before as Summary).chips.filter((chip) => keys.has(chip.id as string));
-      expect(faces.length).toBeGreaterThan(0);
-      expect(faces.every((chip) => chip.face === true)).toBe(true);
-      // Nothing clean is left to offer.
-      const again = Conversion.reviewOf(raw, home(fixture));
-      expect(Conversion.preselected(again)).toEqual([]);
-    });
+    (keyMoves.has(name) || ringMoves.has(name) ? it.fails : it)(
+      `changes nothing a viewer sees: ${name}`,
+      async () => {
+        const { before, after, keys, raw } = await convert(fixture, clean);
+        expect(after).toEqual(before);
+        // Every converted chip this viewer's filter shows keeps its key and drew its face before.
+        const faces = (before as Summary).chips.filter((chip) => keys.has(chip.id as string));
+        expect(faces.length).toBeGreaterThan(0);
+        expect(faces.every((chip) => chip.face === true)).toBe(true);
+        // Nothing clean is left to offer.
+        const again = Conversion.reviewOf(raw, home(fixture));
+        expect(Conversion.preselected(again)).toEqual([]);
+      },
+    );
   }
 });
 
