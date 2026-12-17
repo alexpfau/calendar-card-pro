@@ -87,7 +87,7 @@ const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme'
  * @param text - The text
  * @returns Its graphemes, in order
  */
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   return GRAPHEMES ? Array.from(GRAPHEMES.segment(text), (each) => each.segment) : Array.from(text);
 }
 
