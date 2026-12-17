@@ -3003,6 +3003,15 @@ export function createView(
       typingInView = undefined;
       const scroller = paneBody();
       if (typed?.field.isConnected && scroller && typed.field === deepActive()) {
+        // A copy sent a moment before may still be opening its room, and would push the row on
+        // after this is measured: while the row has copies, what plays ends first.
+        if (
+          typed.field
+            .closest('.todo-add-row')
+            ?.previousElementSibling?.querySelector('.todo-pending-row')
+        ) {
+          motion.settle();
+        }
         const pane = scroller.getBoundingClientRect();
         const field = typed.field.getBoundingClientRect();
         const row = typed.field.closest('.todo-add-row')?.getBoundingClientRect() ?? field;
