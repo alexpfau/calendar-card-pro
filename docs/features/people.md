@@ -119,8 +119,8 @@ profiles:
   initials: one letter for one word and two for several, such as **AW** for Anna Work.
 - **Avatars are always round.** Letters are drawn in the profile's color on a disc of that color
   mixed lightly into the card, darkened or lightened only as far as they need to read. An icon or
-  an emoji sits on a disc filled with the profile's color, the icon white or dark, whichever
-  reads, the emoji in its own colors. A profile without a color draws a neutral gray disc.
+  an emoji sits on a disc filled with the profile's color, the icon white or black, whichever
+  reads more clearly on it, the emoji in its own colors. A profile without a color draws a neutral gray disc.
 - **`home-assistant`** draws the icon Home Assistant holds for the profile's first calendar or
   list. **`none`** draws no avatar before titles or on the chip; a lane's header then shows a
   label of its calendars or lists, or the lane's initial, and a to-do assigned to the profile still shows

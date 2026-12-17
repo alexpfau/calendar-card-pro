@@ -29,8 +29,8 @@ import {
 } from './helpers/todo-move-card';
 import { settle } from './helpers/zero-impact';
 import { identityStyles } from '../src/rendering/identity-styles';
-import { todoSeamStyles } from '../src/rendering/todo-styles';
 import { limitedGate } from '../src/todos/assignees';
+import { avatarStyles } from '../src/todos/avatar';
 import { parseNotes, priorityOf } from '../src/todos/notes-line';
 import { reasonText } from '../src/todos/popover';
 import { TODO_STRINGS } from '../src/todos/strings';
@@ -699,35 +699,69 @@ describe('a face in a mark’s place', () => {
   });
 });
 
-describe('a faced chip with lists', () => {
-  const px = (value: string | undefined) => Number.parseFloat(value ?? 'NaN');
+describe('a faced chip', () => {
+  const faces = identityStyles.cssText;
+  const avatars = avatarStyles(css).cssText;
 
-  it('carries its lists’ ring on the face’s rim, not over its initial or icon', () => {
-    const seams = todoSeamStyles.cssText;
-    const faces = identityStyles.cssText;
-    const ring = ruleOf(seams, '.legend-chip.person::after');
-    for (const large of [false, true]) {
-      const at = large ? '.large-controls ' : '';
-      const face = {
-        ...ruleOf(faces, '.legend-chip-face'),
-        ...ruleOf(faces, `${at}.legend-chip-face`),
-      };
-      const chip = {
-        ...ruleOf(faces, '.legend-chip.faced.person'),
-        ...ruleOf(faces, `${at}.legend-chip.faced.person`),
-      };
-      const badge = {
-        ...ring,
-        ...ruleOf(faces, '.legend-chip.faced.person::after'),
-        ...ruleOf(faces, `${at}.legend-chip.faced.person::after`),
-      };
-      const radius = px(face['inline-size']) / 2;
-      const faceX = px(chip['padding-inline-start']) + radius;
-      // The ring stands from 50% of the chip's height, as the face is centered on it.
-      const ringX = px(badge['inset-inline-start']) + px(badge.width) / 2;
-      const ringY = px(badge['margin-top']) + px(badge.height) / 2;
-      const off = Math.hypot(ringX - faceX, ringY);
-      expect(Math.abs(off - radius), large ? 'large' : 'default').toBeLessThanOrEqual(1.5);
+  it('draws no ring for its lists, which covered its face, and dims its face while partly shown', () => {
+    for (const selector of [
+      '.legend-chip.faced.person::after',
+      '.legend-chip.faced.todo-list::after',
+    ]) {
+      expect(ruleOf(faces, selector).content, selector).toBe('none');
+    }
+    const partly = ruleOf(
+      faces,
+      ".legend-chip.faced.person[aria-checked='mixed'] .legend-chip-face",
+    );
+    expect(Number(partly.opacity)).toBeGreaterThan(0);
+    expect(Number(partly.opacity)).toBeLessThan(1);
+  });
+
+  it('rims every face with a hairline drawn above a picture, in the chip’s color', () => {
+    const rim = ruleOf(faces, '.legend-chip-face > .ccp-avatar::after');
+    expect(rim.position).toBe('absolute');
+    expect(rim['box-shadow']).toMatch(/^inset 0 0 0 1px var\(--calendar-card-legend-color\)$/);
+  });
+
+  it('centers an icon on its circle, with none of the margin the card gives every ha-icon', () => {
+    expect(ruleOf(avatars, '.ccp-avatar-mdi').margin).toBe('0');
+  });
+});
+
+describe('an icon avatar’s glyph', () => {
+  /** The APCA tier's glyph color, as written: its threshold and its three coefficients. */
+  const tier = declarations(avatarStyles(css).cssText).find(
+    (each) =>
+      each.property === '--ccp-avatar-glyph-ink' &&
+      each.at.some((at) => at.includes('pow(')) &&
+      each.selectors.includes('.ccp-avatar.ccp-avatar-icon'),
+  );
+  const numbers = (tier?.value ?? '').match(
+    /clamp\( ?0, ?\( ?([\d.]+) - \( ?([\d.]+) \* pow\(max\(r, 0\), 2\.4\) \+ ([\d.]+) \* pow\(max\(g, 0\), 2\.4\) \+ ([\d.]+) \*/,
+  );
+
+  /**
+   * White or black on a disc, as the tier's own numbers choose.
+   *
+   * @param hex - The disc, `#rrggbb`
+   * @returns The glyph
+   */
+  const glyph = (hex: string): 'white' | 'black' => {
+    const [threshold, kr, kg, kb] = numbers!.slice(1).map(Number);
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255);
+    return threshold - (kr * r ** 2.4 + kg * g ** 2.4 + kb * b ** 2.4) > 0 ? 'white' : 'black';
+  };
+
+  it('is white on a mid-tone where APCA reads white clearer, and black on a light disc', () => {
+    expect(numbers).not.toBeNull();
+    // Home Assistant's palette: WCAG 2 put black on the first six.
+    for (const hex of ['#4caf50', '#f44336', '#2196f3', '#009688', '#e91e63', '#ff6f22']) {
+      expect(glyph(hex), hex).toBe('white');
+    }
+    for (const hex of ['#3f51b5', '#795548']) expect(glyph(hex), hex).toBe('white');
+    for (const hex of ['#ffeb3b', '#cddc39', '#ffc107', '#ff9800', '#8bc34a', '#00bcd4']) {
+      expect(glyph(hex), hex).toBe('black');
     }
   });
 });
