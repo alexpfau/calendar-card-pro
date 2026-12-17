@@ -52,6 +52,7 @@
   "newEvent": "Uusi tapahtuma",
   "eventTitle": "Otsikko",
   "eventNotes": "Muistiinpanot",
+  "addEvent": "Lisää tapahtuma",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",
   "filterTotal": "Kalenterisuodatin, {count} kalenteria",

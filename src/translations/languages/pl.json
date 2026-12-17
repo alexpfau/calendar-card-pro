@@ -39,6 +39,7 @@
   "newEvent": "Nowe wydarzenie",
   "eventTitle": "Tytuł",
   "eventNotes": "Notatki",
+  "addEvent": "Dodaj wydarzenie",
   "movedTo": "Przeniesiono na {time}",
   "undo": "Cofnij",
   "filterTotal": "Filtr kalendarzy, kalendarze: {count}",

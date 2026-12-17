@@ -37,6 +37,7 @@
   "unconfirmed": "[function]",
   "attach": "[function]",
   "language": "en",
+  "cardLanguage": "en",
   "hour24": true,
   "minuteStep": 5,
   "dark": false
@@ -51,7 +52,7 @@
     <h2 id="popover-title" class="visually-hidden" tabindex="-1">
       #text "\n            "
       #comment "?lit$#$"
-      #text "Title"
+      #text "Add event"
       #text "\n          "
     #text "\n          "
     <button class="btn reveal">
@@ -70,7 +71,7 @@
         <div class="cell joined">
           #text "\n            "
           #comment "?lit$#$"
-          <textarea class="cell title" rows="1" autofocus="" placeholder="Title" aria-label="Title">
+          <textarea class="cell title" rows="1" autofocus="" placeholder="Add event" aria-label="Add event">
             @value ""
           #comment "?lit$#$"
           <div class="joined-rule">

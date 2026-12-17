@@ -31,6 +31,7 @@
   "newEvent": "Ny hending",
   "eventTitle": "Tittel",
   "eventNotes": "Notat",
+  "addEvent": "Legg til hending",
   "movedTo": "Flytta til {time}",
   "undo": "Angre",
   "filterTotal": "Kalenderfilter, {count} kalendrar",

@@ -39,7 +39,7 @@ import type { arriveFrom, switchSide } from '../utils/switch-motion';
 import type { ChoiceMembers, TodoChoice } from '../utils/todo-choice';
 
 /** The kit's shape; a change to it is a new version, which the card and module must share. */
-export const KIT_VERSION = 64;
+export const KIT_VERSION = 65;
 
 /**
  * What the card hands `todos.js`: the card's own Lit, and its logger. Only what the card already
@@ -508,6 +508,8 @@ export interface TodoChrome {
   shownCanAdd?: boolean;
   /** "2 overdue" over the shown lists, which `◧`'s name adds while its dot shows (spec §9.1). */
   overdueText: string;
+  /** "Add to-do" in the card's language: +'s name where it adds to-dos alone, as its form says. */
+  addText: string;
   /**
    * Whether the sidebar, where it is drawn, shows a mode other than the author's would draw now,
    * which lights Reset (spec §6.3). An author's Today that no list can offer draws Lists either way.

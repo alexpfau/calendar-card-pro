@@ -213,7 +213,7 @@ export interface SectionList {
 export interface SectionPlace {
   /** Tells the row apart from the view's others. */
   readonly key: string;
-  /** The section's name, which ends the field's: "Add item, Afternoon". */
+  /** The section's name, which ends the field's: "Add to-do, Afternoon". */
   readonly name: string;
   /**
    * Today, at the period's next time or with no time for Any Time; none once a period has no full
@@ -1598,7 +1598,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     state.drawn = open;
     const describe = `todo-add-${encodeId(rowKey)}`;
     const staleId = `todo-add-stale-${encodeId(rowKey)}`;
-    const placeholder = session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item');
+    const placeholder = s.addTodo;
     const more = s.moreOptions;
     // A section's row says where an add lands, its time, or today, and its list (backlog item 546),
     // in its description alone: drawn at its end it read as a to-do's own time (backlog item 599).

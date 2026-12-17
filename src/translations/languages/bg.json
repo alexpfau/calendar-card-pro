@@ -44,6 +44,7 @@
   "newEvent": "Ново събитие",
   "eventTitle": "Заглавие",
   "eventNotes": "Бележки",
+  "addEvent": "Добавяне на събитие",
   "movedTo": "Преместено за {time}",
   "undo": "Отмяна",
   "filterTotal": "Филтър на календарите, календари: {count}",

@@ -31,6 +31,7 @@
   "newEvent": "Ny hendelse",
   "eventTitle": "Tittel",
   "eventNotes": "Notater",
+  "addEvent": "Legg til hendelse",
   "movedTo": "Flyttet til {time}",
   "undo": "Angre",
   "filterTotal": "Kalenderfilter, {count} kalendere",

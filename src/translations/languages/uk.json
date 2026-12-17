@@ -31,6 +31,7 @@
   "newEvent": "Нова подія",
   "eventTitle": "Назва",
   "eventNotes": "Нотатки",
+  "addEvent": "Додати подію",
   "movedTo": "Перенесено на {time}",
   "undo": "Скасувати",
   "filterTotal": "Фільтр календарів, календарів: {count}",

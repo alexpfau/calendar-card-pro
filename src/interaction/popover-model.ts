@@ -204,6 +204,11 @@ export interface PopoverParams {
   moved?: Times.EventTimes;
   /** Home Assistant's language, for dates and day names. */
   language: string;
+  /**
+   * The card's language, for its own words (Title, Notes, Add event), so the event half reads as
+   * the to-do half does; Home Assistant's `language` where unset.
+   */
+  cardLanguage?: string;
   /** Whether times read on a 24-hour clock, as the card's rows read them. */
   hour24: boolean;
   /** How many minutes a step of the time fields moves (`minute_step`); unset, its default. */

@@ -315,10 +315,22 @@ const calls = (at: Home) =>
   at.fake.calls.map((call) => [call.message.service, call.message.service_data]);
 
 describe('the add row opens with what its list keeps', () => {
+  it('reads Add to-do in the card’s language, whatever Home Assistant calls an item', async () => {
+    const at = home();
+    at.hass = {
+      ...at.hass,
+      localize: (key: string) =>
+        key === 'ui.panel.lovelace.cards.todo-list.add_item' ? 'Eintrag hinzufügen' : '',
+    } as Home['hass'];
+    const card = await onList(CHORES, at, { language: 'de' });
+    expect(field(card).placeholder).toBe('Aufgabe hinzufügen');
+    expect(field(card).getAttribute('aria-label')).toBe('Aufgabe hinzufügen');
+  });
+
   it('stays one line at rest, and opens on focus into the title, notes, a date, Cancel and Add', async () => {
     const card = await onList(CHORES, home());
     expect($(card, '.todo-add-controls')).toBeNull();
-    expect(field(card).placeholder).toBe('Add item');
+    expect(field(card).placeholder).toBe('Add to-do');
     await open(card);
     expect($(card, '.todo-add-row')!.classList.contains('open')).toBe(true);
     expect(notes(card)?.getAttribute('aria-label')).toBe('Notes');
@@ -2174,10 +2186,10 @@ describe('Today in sections (backlog item 546)', () => {
       'today:afternoon',
       'today:tonight',
     ]);
-    expect(said(card, 'anyTime')).toEqual(['Add item, Any Time', 'Today, Chores']);
-    expect(said(card, 'morning')).toEqual(['Add item, Morning', '11:00, Chores']);
-    expect(said(card, 'afternoon')).toEqual(['Add item, Afternoon', '12:00, Chores']);
-    expect(said(card, 'tonight')).toEqual(['Add item, Tonight', '17:00, Chores']);
+    expect(said(card, 'anyTime')).toEqual(['Add to-do, Any Time', 'Today, Chores']);
+    expect(said(card, 'morning')).toEqual(['Add to-do, Morning', '11:00, Chores']);
+    expect(said(card, 'afternoon')).toEqual(['Add to-do, Afternoon', '12:00, Chores']);
+    expect(said(card, 'tonight')).toEqual(['Add to-do, Tonight', '17:00, Chores']);
     // Where an add lands is said, not drawn at the row's end, where it read as a to-do's own time
     // (backlog item 599).
     expect(
@@ -2294,7 +2306,7 @@ describe('Today in sections (backlog item 546)', () => {
     await settle([card]);
     expect(rowsOf(card, 'morning')).toHaveLength(1);
     // At rest it names its list alone, the time being the viewer's to choose.
-    expect(said(card, 'morning')).toEqual(['Add item, Morning', 'Today, Chores']);
+    expect(said(card, 'morning')).toEqual(['Add to-do, Morning', 'Today, Chores']);
     expect(said(card, 'afternoon')[1]).toBe('12:00, Chores');
     await openRow(card, 'morning');
     expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);

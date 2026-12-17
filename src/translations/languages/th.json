@@ -44,6 +44,7 @@
   "newEvent": "เหตุการณ์ใหม่",
   "eventTitle": "ชื่อเรื่อง",
   "eventNotes": "โน้ต",
+  "addEvent": "เพิ่มเหตุการณ์",
   "movedTo": "ย้ายไปที่ {time}",
   "undo": "เลิกทำ",
   "filterTotal": "ตัวกรองปฏิทิน ปฏิทินทั้งหมด {count} รายการ",

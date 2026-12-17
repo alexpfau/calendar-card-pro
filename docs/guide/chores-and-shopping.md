@@ -55,8 +55,8 @@ A card with lists and no calendars is the [To-dos view](/features/todos#the-to-d
 
 - **On the kitchen tablet**, a rail beside the to-dos holds **Today**, **Scheduled** and **All**, each with its count, then **Completed**, and every list under **My Lists**; the first button on the toolbar shows or hides it. On a phone, or a card too small for the rail, it is a menu under the title.
 - **All** shows every list as a card of its next to-dos, the shopping first. The card opens there the first time, and after that where it was left, on each device.
-- **A list's page** starts with an **Add item** line, so a new item goes on in one line: **Return** adds it and keeps the line open for the next one. See [Adding From a List](/features/todos#adding-from-a-list).
-- **Today** splits the household's chores into the parts of the day, each but Overdue with its own **Add item**. Undated items, such as most shopping, are on All and their list's page instead. See [Today in Sections](/features/todos#today-in-sections).
+- **A list's page** starts with an **Add to-do** line, so a new item goes on in one line: **Return** adds it and keeps the line open for the next one. See [Adding From a List](/features/todos#adding-from-a-list).
+- **Today** splits the household's chores into the parts of the day, each but Overdue with its own **Add to-do**. Undated items, such as most shopping, are on All and their list's page instead. See [Today in Sections](/features/todos#today-in-sections).
 - **Notes** show under a to-do's title on Today, Scheduled, Completed and a list's page, so _Whole grain, sliced_ under Bread is read at the shelf without opening it. All shows their first two lines, each cut to one line, to keep each list's card short.
 - **Checking off** takes a press on the circle, with 3 seconds to take it back, and the item moves to **Completed**, grouped by the day it was done where the list records that. A to-do dragged onto another list moves there. See [Checking Off & Editing](/features/todos#checking-off-editing) and [Drag & Drop](/features/todos#drag-drop).
 

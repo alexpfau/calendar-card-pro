@@ -39,6 +39,7 @@
   "newEvent": "Νέο γεγονός",
   "eventTitle": "Τίτλος",
   "eventNotes": "Σημειώσεις",
+  "addEvent": "Προσθήκη γεγονότος",
   "movedTo": "Μετακινήθηκε: {time}",
   "undo": "Αναίρεση",
   "filterTotal": "Φίλτρο ημερολογίων, {count} ημερολόγια",

@@ -1830,7 +1830,7 @@ describe('+ in the To-dos view', () => {
       'toolbar-button add-event-button',
     ]);
     const calendarAdd = $(card, '.toolbar-start .add-event-button');
-    expect(calendarAdd?.getAttribute('aria-label')).toBe('Add item');
+    expect(calendarAdd?.getAttribute('aria-label')).toBe('Add to-do');
     calendarAdd!.click();
     await settle([card]);
     const form = await popover(card, at);
@@ -1869,7 +1869,7 @@ describe('+ in the To-dos view', () => {
       'toolbar-button add-event-button',
     ]);
     const add = $(card, '.toolbar-start .add-event-button');
-    expect(add?.getAttribute('aria-label')).toBe('Add item');
+    expect(add?.getAttribute('aria-label')).toBe('Add to-do');
     expect($(card, '.todo-pane-add')).toBeNull();
     add!.click();
     await settle([card]);

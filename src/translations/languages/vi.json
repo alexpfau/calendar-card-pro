@@ -31,6 +31,7 @@
   "newEvent": "Sự kiện mới",
   "eventTitle": "Tiêu đề",
   "eventNotes": "Ghi chú",
+  "addEvent": "Thêm sự kiện",
   "movedTo": "Đã chuyển sang {time}",
   "undo": "Hoàn tác",
   "filterTotal": "Bộ lọc lịch, {count} lịch",
