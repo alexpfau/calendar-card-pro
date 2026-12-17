@@ -1190,7 +1190,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        Today mode, a row's list's label leads the line under its title, beside the list's name,
        so every title starts on the titles' column (backlog item 559): a picture round, an icon in
        the list's color, at 14px, centered on the line as a title's label is on its own. Where the
-       row names its list after its title (backlog item 821), the label leads that source alike. */
+       row names its list in a source (backlog item 821), the label leads that source alike. */
     .todo-meta > .todo-label,
     .todo-source > .todo-label {
       display: inline-flex;
@@ -1700,9 +1700,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event, inherit);
     }
 
-    /* A row's title and the list it comes from, on one line, where rows of several lists share one
-       queue (backlog item 821): the source right after the title, in the size and ink of the line
-       under the title; where the line runs out, its name is cut short faster than the title. */
+    /* A row's title and the list it comes from, on one line, where a profile's block in the
+       sidebar's Lists mode shares one queue among its lists (backlog item 821): the source right
+       after the title, in the size and ink of the line under the title; where the line runs out,
+       its name is cut short faster than the title. Rows where the smart groups gather lists name
+       theirs under the title instead, in the line under it. */
     .todo-title-line {
       display: flex;
       align-items: baseline;
@@ -1759,9 +1761,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* A source under a title follows the due after a middle dot, all on the due's baseline, a
-       space either side of the dot. Where the line runs short, the list's name gives way first,
-       cut with an ellipsis, then the due. The source takes the line's size, which it would
-       otherwise shrink a second time. */
+       space either side of the dot. Where the line runs short, the list's name alone gives way,
+       cut with an ellipsis; the due keeps its width unless it is wider than the line itself. The
+       source takes the line's size, which it would otherwise shrink a second time. */
     .todo-meta.todo-meta-sourced {
       display: flex;
       align-items: baseline;
@@ -1770,8 +1772,8 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-meta-due {
       overflow: hidden;
-      flex: 0 1 auto;
-      min-inline-size: 0;
+      flex: none;
+      max-inline-size: 100%;
       text-overflow: ellipsis;
     }
 
@@ -3865,6 +3867,15 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-sb .todo-source > .ccp-avatar {
       --ccp-avatar-size: calc(var(--todo-sb-meta-mark) + 2px);
+    }
+
+    /* Under a Today row's title the avatar is as tall as its line at most, so the row keeps the
+       height the sidebar planned for two lines of text, Compact's 12.65px line included. */
+    .todo-sb .todo-meta.todo-meta-sourced > .todo-source > .ccp-avatar {
+      --ccp-avatar-size: min(
+        calc(var(--todo-sb-meta-mark) + 2px),
+        calc(var(--todo-sb-meta-size) * var(--todo-sb-meta-leading))
+      );
     }
 
     .todo-sb .todo-meta > .todo-label .label-image {

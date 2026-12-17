@@ -57,7 +57,7 @@ export interface PeekWords {
    */
   countsOf(overdue: number, count: number, partial?: boolean): unknown;
   /**
-   * The line under a Today-mode row's title: its list, unless its source names it after the title
+   * The line under a Today-mode row's title: its list, unless its source names it on that line
    * (`named` false), and what its heading does not say.
    */
   todayMeta(
@@ -131,7 +131,7 @@ export function peekWords(session: Session): PeekWords {
    * @param row - The row
    * @param key - Its section
    * @param tomorrow - Whether Coming Up reads Tomorrow
-   * @param named - Whether it names the list, which a source after the title does otherwise
+   * @param named - Whether it names the list, which a source after the due does otherwise
    * @returns The line
    */
   const todayMeta = (model: Model, row: RowModel, key: string, tomorrow: boolean, named = true) => {
@@ -180,8 +180,9 @@ export interface PeekSpec {
     readonly lists: readonly string[];
   };
   /**
-   * The source a row names after its title, where rows of several lists share the block's queue
-   * (`profile-groups.ts` › `sourceOf`); absent where its list's name is said under its title.
+   * The source a row names, where rows of several lists share the block's queue
+   * (`profile-groups.ts` › `sourceOf`): after its title under a profile's header, after its due in
+   * a Today section; absent where its list's name is said under its title.
    */
   source?(row: RowModel): unknown;
   /** Whether that source leads with the owner's avatar, where profiles meet. */

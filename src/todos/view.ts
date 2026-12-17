@@ -981,11 +981,12 @@ export function createView(
     // Who each row is for (backlog item 817), as the sidebar draws them: where lists meet, whose it
     // is, the line under the title then naming the list alone; on one list's, a shared list's
     // assigned rows only.
-    // Where the lists of several profiles meet, a row names its profile and list after its title
+    // Where the lists of several profiles meet, a row names its profile and list under its title
     // (backlog item 821), so its faces are its assignees alone.
     const groups = groupsOf(session);
-    // Rows gathered from two or more lists name their list after the title (backlog item 821),
-    // after its profile's avatar where profiles meet, which then names the owner.
+    // Rows gathered from two or more lists name their list on the line under the title, after its
+    // due (backlog item 821), and after its profile's avatar where profiles meet, which then names
+    // the owner.
     const sourced = gathered && model.lists.length >= 2;
     const people = drawsPeople(model);
     const who = people
@@ -1117,7 +1118,7 @@ export function createView(
 
   /** A list's name and, where it says something, the due: "Chores · Overdue, Mon 23". */
   const listMeta = (model: Model, row: RowModel, due: TemplateResult | string) => {
-    // Its source names the list after its title where two or more lists meet (backlog item 821).
+    // Its source names the list after the due where two or more lists meet (backlog item 821).
     if (model.lists.length >= 2) return due;
     const name = model.lists.find((list) => list.id === row.listId)?.name ?? '';
     return due ? html`<bdi dir="auto">${name}</bdi> · ${due}` : html`<bdi dir="auto">${name}</bdi>`;
