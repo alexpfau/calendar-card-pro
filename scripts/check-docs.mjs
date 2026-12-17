@@ -657,15 +657,21 @@ function checkCopyableExamples(docs) {
           topLevel.set(key[1], lineNumber);
         }
       });
-      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`.
-      const entities = sequenceAt(block, 'entities');
-      const lists = entities === undefined ? sequenceAt(block, 'todo_lists') : undefined;
-      if (entities === undefined && lists === undefined) {
+      // A card shows calendars, to-do lists or both: a to-do-only card names no `entities:`. Since
+      // v7 both sit under `profiles:` (backlog item 821), which an older shape's keys stand in for.
+      const profiles = sequenceAt(block, 'profiles');
+      const entities = profiles === undefined ? sequenceAt(block, 'entities') : undefined;
+      const lists =
+        profiles === undefined && entities === undefined
+          ? sequenceAt(block, 'todo_lists')
+          : undefined;
+      if (profiles === undefined && entities === undefined && lists === undefined) {
         error(
-          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has neither \`entities:\` nor \`todo_lists:\` — it reads as copy-pasteable but will not render`,
+          `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but has neither \`profiles:\`, \`entities:\` nor \`todo_lists:\` — it reads as copy-pasteable but will not render`,
         );
-      } else if (entities === false || lists === false) {
-        const key = entities === false ? 'entities' : 'todo_lists';
+      } else if (profiles === false || entities === false || lists === false) {
+        const key =
+          profiles === false ? 'profiles' : entities === false ? 'entities' : 'todo_lists';
         error(
           `${rel}: yaml block #${i + 1} declares \`type: custom:calendar-card-pro\` but \`${key}:\` is not a non-empty list — a scalar or empty value normalizes to nothing and renders an empty card`,
         );
