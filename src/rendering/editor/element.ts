@@ -131,6 +131,7 @@ import {
 } from './schemas/todo-list';
 import * as Search from './search';
 import * as Shown from './shown';
+import * as SourceMove from './source-move';
 import * as Split from './split';
 import * as SplitReview from './split-review';
 import { DOCS_SITE, STORIES, type StoryId } from './stories';
@@ -1802,6 +1803,7 @@ export class CalendarCardProEditor extends LitElement {
       // whose list it may have reordered.
       this._grab = undefined;
       this._drag?.cancel();
+      this._releaseSources(true);
       this._history.clear();
       this._status = undefined;
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
@@ -2308,6 +2310,7 @@ export class CalendarCardProEditor extends LitElement {
    * @param snapshot - What to put back
    */
   private _restore(snapshot: Snapshot): void {
+    this._releaseSources();
     this._adopt(snapshot.raw, structuredClone(snapshot.raw));
     this._authoredRootKeys = new Set(snapshot.authoredRootKeys);
     this._gridResetKeys = new Set(snapshot.gridResetKeys);
@@ -2488,7 +2491,11 @@ export class CalendarCardProEditor extends LitElement {
               ? root.querySelector<HTMLElement>(Focus.byFocusKey(`profile-row:${key}`))
               : kind === 'todo_list'
                 ? root.querySelector<HTMLElement>(Focus.byFocusKey(`todo-row:${key}`))
-                : null;
+                : kind === 'src-handle'
+                  ? root.querySelector<HTMLElement>(
+                      `${Focus.byFocusKey(focusKey!)}, ${Focus.byFocusKey(`source:${key}`)}`,
+                    )
+                  : null;
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView?.({ block: 'nearest' });
@@ -6307,6 +6314,32 @@ export class CalendarCardProEditor extends LitElement {
     this._adding = undefined;
     this._attachNote = undefined;
     this._grab = undefined;
+    this._releaseSources();
+  }
+
+  /**
+   * Lets go of what All Calendars & Lists' handles hold: its grab, its drag and its question.
+   *
+   * @param refocus - Whether focus, where it was on the question or a handle, goes back to the
+   *   row's handle, else the search
+   */
+  private _releaseSources(refocus = false): void {
+    this._sourceDrag?.cancel();
+    this._sourceDrag = undefined;
+    const { grab, drag, ask, ...rest } = this._sources;
+    if (grab === undefined && drag === undefined && ask === undefined) return;
+    const root = this.renderRoot as ShadowRoot | undefined;
+    const focused = root?.activeElement?.closest?.('[data-src-question], .src-handle') ?? null;
+    this._sources = rest;
+    const held = ask?.source ?? grab?.source;
+    if (refocus && focused !== null && held !== undefined) {
+      const key = MoveCopy.sourceKey(held);
+      this._focusSoon([
+        Focus.byFocusKey(`src-handle:${key}`),
+        Focus.byFocusKey(`source:${key}`),
+        Focus.byFocusKey('sources-only-search'),
+      ]);
+    }
   }
 
   /**
@@ -6514,6 +6547,15 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (this._moveByKey(event)) return;
     if (event.key !== 'Escape') return;
+    // All Calendars & Lists: Escape cancels its question, its drag or its grab before anything.
+    const held = this._sources.ask?.source ?? this._sources.grab?.source;
+    if (this._nav.route.kind === 'sources' && (held !== undefined || this._sourceDrag)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this._sourceDrag !== undefined) this._sourceDrag.cancel();
+      else this._putSourceBack(held!, true);
+      return;
+    }
     if (this._pickingAt !== undefined) {
       event.preventDefault();
       event.stopPropagation();
@@ -10570,6 +10612,7 @@ export class CalendarCardProEditor extends LitElement {
     const picked =
       options.picked ?? (options.from === undefined ? [] : MoveCopy.sourcesOf(tree, options.from));
     this._openStrip = undefined;
+    this._releaseSources();
     const flow = MoveCopy.start(options.opener, picked, options.to);
     const chosen =
       options.action === undefined
@@ -11398,6 +11441,11 @@ export class CalendarCardProEditor extends LitElement {
       this._focusSoon([Focus.byFocusKey('profile-picker')]);
       return;
     }
+    // From All Calendars & Lists, it stays there, where its line is too.
+    if (this._nav.route.kind === 'sources') {
+      this._focusSoon([Focus.byFocusKey('sources-move-copy')]);
+      return;
+    }
     if (this._nav.route.kind !== 'overview') {
       this._nav = Navigation.OVERVIEW;
     }
@@ -11470,7 +11518,10 @@ export class CalendarCardProEditor extends LitElement {
             focus: `move-emptied-keep:${id}`,
             onPress: () => {
               this._moveEmptied = this._moveEmptied.filter((each) => each !== id);
-              this._focusSoon([Focus.byFocusKey(`profile-row:${id}`)]);
+              this._focusSoon([
+                Focus.byFocusKey(`profile-row:${id}`),
+                Focus.byFocusKey(`src-head:${id}`),
+              ]);
             },
           },
           ' link-button',
@@ -11480,29 +11531,526 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * Opens All Calendars & Lists (DESIGN §8): a page listing every calendar entry and list on the
-   * card under its profile, each opening its page, with Select leading into Move & Copy.
+   * Opens All Calendars & Lists (DESIGN §8, backlog item 852): a page listing every calendar
+   * entry and list on the card under its profile, each opening its page and moved by its handle.
    *
    * @param opener - The control that opened it
    */
   private _openAllSources(opener: string): void {
-    this._sources = { query: '', only: 'all', selecting: false, selected: [] };
+    this._sourceDrag?.cancel();
+    this._sourceDrag = undefined;
+    this._sources = { query: '', only: 'all' };
     this._open({ kind: 'sources' }, opener);
   }
 
-  /** All Calendars & Lists' search, type chips and Select mode, kept while the page is shown. */
+  /**
+   * All Calendars & Lists' search and type chips, and what its handles hold: the keyboard grab,
+   * a pointer drag, or the question a drop that widens who sees something asks.
+   */
   @state() private _sources: {
     readonly query: string;
     readonly only: MoveCopy.Flow['only'];
-    readonly selecting: boolean;
-    readonly selected: ReadonlyArray<MoveCopy.Source>;
-  } = { query: '', only: 'all', selecting: false, selected: [] };
+    /** The keyboard grab: what it holds, and the place it shows, among its places. */
+    readonly grab?: { readonly source: MoveCopy.Source; readonly at: number };
+    /** A pointer drag: what it holds, and the place under the pointer, where there is one. */
+    readonly drag?: {
+      readonly source: MoveCopy.Source;
+      readonly at?: number;
+      readonly slot?: SourceMove.Slot;
+    };
+    /** The question: what it moves, and where. */
+    readonly ask?: { readonly source: MoveCopy.Source; readonly slot: SourceMove.Slot };
+  } = { query: '', only: 'all' };
+
+  /** The pointer drag on All Calendars & Lists, while one runs. */
+  private _sourceDrag?: { readonly cancel: () => void };
+
+  /** Where each place a pointer drag can drop at stands, read as it lifts. */
+  private _sourcePlaces?: ReturnType<typeof MoveCopyView.placesOf>;
 
   /**
-   * All Calendars & Lists: search and type chips, then every calendar entry and list in card
-   * order under its profile, a calendar shown twice once per entry with its rule. A row opens
-   * its page, and Back returns here; Select gives each row a checkbox and leads into Move & Copy
-   * with what is selected.
+   * The places a source can go, where the card still holds it.
+   *
+   * @param source - What moves
+   * @returns The tree, the places and where it stands, or undefined
+   */
+  private _sourceSlots(source: MoveCopy.Source):
+    | {
+        readonly tree: Profiles.Tree;
+        readonly slots: SourceMove.Slot[];
+        readonly own: number;
+      }
+    | undefined {
+    const tree = this._moveTree();
+    const slots = SourceMove.slotsFor(tree, source);
+    const own = SourceMove.currentSlot(slots, tree, source);
+    return own < 0 ? undefined : { tree, slots, own };
+  }
+
+  /**
+   * A calendar entry's or a list's name as the page says it: one of several entries of a calendar
+   * with which it is ("Bins, Entry 2 of 2").
+   *
+   * @param source - The source
+   * @returns The name
+   */
+  private _sourceName(source: MoveCopy.Source): string {
+    const item = MoveCopy.itemOf(MoveCopy.itemsOf(this._moveTree()), source);
+    if (item === undefined) return '';
+    const name = this._itemName(item);
+    return item.entryOf === undefined
+      ? name
+      : `${name}, ${this._string(this._ctx, 'profiles.flow.entry_of', item.entryOf)}`;
+  }
+
+  /**
+   * A place in words: "Under Ben, 2 of 3", or beside the entries of its calendar there.
+   *
+   * @param slot - The place
+   * @returns The words
+   */
+  private _slotWords(slot: SourceMove.Slot): string {
+    const profile = Profiles.profileOf(this._rawConfig, slot.profile);
+    const name = profile ? this._profileName(profile) : slot.profile;
+    return slot.join
+      ? this._string(this._ctx, 'profiles.sources.place_join', { profile: name })
+      : this._string(this._ctx, 'profiles.sources.place', {
+          profile: name,
+          position: slot.at + 1,
+          total: slot.of,
+        });
+  }
+
+  /**
+   * What the grab says at a place: where, then what a drop there takes from another profile, and
+   * that it asks first where more people may see it.
+   *
+   * @param source - What moves
+   * @param slot - Where
+   * @returns The words
+   */
+  private _slotStatus(source: MoveCopy.Source, slot: SourceMove.Slot): string {
+    const ctx = this._ctx;
+    const words = [
+      this._string(ctx, 'profiles.sources.status', {
+        name: this._sourceName(source),
+        place: this._slotWords(slot),
+      }),
+    ];
+    const takes = this._takesWords(source, slot);
+    if (takes !== undefined) words.push(`${takes}.`);
+    const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
+    if (effect?.widens) words.push(this._string(ctx, 'profiles.sources.asks'));
+    return words.join(' ');
+  }
+
+  /**
+   * What a drop at a place takes from another profile, as Move & Copy's review reads it: "Takes
+   * from Ben: Color and Lane".
+   *
+   * @param source - What moves
+   * @param slot - Where
+   * @returns The words, or undefined where it takes nothing
+   */
+  private _takesWords(source: MoveCopy.Source, slot: SourceMove.Slot): string | undefined {
+    const ctx = this._ctx;
+    const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
+    if (effect === undefined || effect.changes.length === 0) return undefined;
+    const profile = Profiles.profileOf(this._rawConfig, slot.profile);
+    const labels: Record<MoveCopy.Look, string> = {
+      visibility: this._string(ctx, 'profiles.flow.look.visibility'),
+      color: this._string(ctx, 'profiles.color'),
+      avatar: this._string(ctx, 'profiles.flow.review.prefix'),
+      chip: this._string(ctx, 'toolbar.legend'),
+      lane: this._string(ctx, 'profiles.lane'),
+    };
+    return this._string(ctx, 'profiles.sources.takes', {
+      profile: profile ? this._profileName(profile) : slot.profile,
+      looks: EditorLocalize.formatList(
+        ctx.language,
+        effect.changes.map((look) => labels[look]),
+        'conjunction',
+      ),
+    });
+  }
+
+  /**
+   * A key on a row's handle: Space picks the row up and drops it; while it is held, the arrow
+   * keys walk every place it can go, across profiles, focus staying on the handle; Escape puts it
+   * back.
+   *
+   * @param event - The `keydown`
+   * @param source - The row
+   */
+  private _sourceKeydown(event: KeyboardEvent, source: MoveCopy.Source): void {
+    const grab = this._sources.grab;
+    const held = grab !== undefined && MoveCopy.sameSource(grab.source, source);
+    const arrow = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    const space =
+      event.key === ' ' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    this._swallowClick = space;
+    if (space) {
+      if (!event.repeat) this._toggleSourceGrab(source);
+    } else if (held && arrow !== 0) {
+      const found = this._sourceSlots(source);
+      if (found === undefined) return;
+      const at = Math.max(0, Math.min(found.slots.length - 1, grab.at + arrow));
+      if (at !== grab.at) {
+        this._sources = { ...this._sources, grab: { source, at } };
+        this._say(this._slotStatus(source, found.slots[at]));
+      }
+      const row = (event.currentTarget as Element).closest('[data-src]');
+      void this.updateComplete.then(() => row?.scrollIntoView?.({ block: 'nearest' }));
+    } else if (held && event.key === 'Escape') {
+      this._putSourceBack(source, true);
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /**
+   * Picks a row up, or drops the one held where it shows.
+   *
+   * @param source - The row
+   */
+  private _toggleSourceGrab(source: MoveCopy.Source): void {
+    const state = this._sources;
+    const found = this._sourceSlots(source);
+    if (found === undefined || this._asking() || this._sourceDrag !== undefined) return;
+    const grab = state.grab;
+    if (grab !== undefined && this._sourceSlots(grab.source) !== undefined) {
+      if (!MoveCopy.sameSource(grab.source, source)) return;
+      this._sources = { ...state, grab: undefined };
+      const target = found.slots[grab.at];
+      if (target === undefined || grab.at === found.own) this._putSourceBack(source, true);
+      else this._dropSource(source, target);
+      return;
+    }
+    this._sources = { ...state, grab: { source, at: found.own } };
+    const ctx = this._ctx;
+    this._say(
+      `${this._slotStatus(source, found.slots[found.own])} ${this._string(ctx, 'reorder.keys', this._keyCaps(ctx))}`,
+    );
+  }
+
+  /**
+   * Whether the question is open, for a row and a place the card still has: one a change from
+   * outside took away asks nothing, and holds no handle back.
+   *
+   * @returns True while it asks
+   */
+  private _asking(): boolean {
+    const ask = this._sources.ask;
+    return (
+      ask !== undefined &&
+      (this._sourceSlots(ask.source)?.slots.some((slot) => SourceMove.sameSlot(slot, ask.slot)) ??
+        false)
+    );
+  }
+
+  /**
+   * Puts a held row back where it was, writing nothing, and says so.
+   *
+   * @param source - The row
+   * @param refocus - Whether focus returns to its handle
+   */
+  private _putSourceBack(source: MoveCopy.Source, refocus: boolean): void {
+    this._sources = { ...this._sources, grab: undefined, drag: undefined, ask: undefined };
+    const found = this._sourceSlots(source);
+    if (found === undefined) return;
+    this._say(
+      this._string(this._ctx, 'profiles.sources.put_back', {
+        name: this._sourceName(source),
+        place: this._slotWords(found.slots[found.own]),
+      }),
+    );
+    if (refocus) {
+      this._focusSoon([
+        Focus.byFocusKey(`src-handle:${MoveCopy.sourceKey(source)}`),
+        Focus.byFocusKey(`source:${MoveCopy.sourceKey(source)}`),
+        Focus.byFocusKey('sources-only-search'),
+      ]);
+    }
+  }
+
+  /**
+   * A drop at a place: written at once, or, where more people may see it there, asked first.
+   *
+   * @param source - What moves
+   * @param slot - Where
+   */
+  private _dropSource(source: MoveCopy.Source, slot: SourceMove.Slot): void {
+    const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
+    if (effect?.widens) {
+      this._sources = { ...this._sources, grab: undefined, drag: undefined, ask: { source, slot } };
+      this._say(this._questionText(source, slot));
+      this._focusSoon([Focus.byFocusKey('src-question-cancel')]);
+      return;
+    }
+    this._writeSourceMove(source, slot);
+  }
+
+  /**
+   * What the question says: who sees it before and after, in Move & Copy's review's words.
+   *
+   * @param source - What moves
+   * @param slot - Where
+   * @returns The words
+   */
+  private _questionText(source: MoveCopy.Source, slot: SourceMove.Slot): string {
+    const item = MoveCopy.itemOf(MoveCopy.itemsOf(this._moveTree()), source);
+    const name = (id: string | undefined) => {
+      const profile = id === undefined ? undefined : Profiles.profileOf(this._rawConfig, id);
+      return profile ? this._profileName(profile) : (id ?? '');
+    };
+    const words = {
+      items: this._sourceName(source),
+      from: name(item?.owner),
+      to: name(slot.profile),
+    };
+    const list = item !== undefined && item.source.kind !== 'entry';
+    return list
+      ? this._string(this._ctx, 'profiles.sources.ask_list', words)
+      : this._string(this._ctx, 'profiles.flow.review.who_change', words);
+  }
+
+  /**
+   * Writes a drop as one undo step, says what it did with Undo, and keeps focus on the row's
+   * handle where it landed. A profile it left empty is offered Remove and Keep.
+   *
+   * @param source - What moves
+   * @param slot - Where
+   */
+  private _writeSourceMove(source: MoveCopy.Source, slot: SourceMove.Slot): void {
+    const key = MoveCopy.sourceKey(source);
+    const takes = this._takesWords(source, slot);
+    const words = [
+      this._string(this._ctx, 'profiles.sources.moved', {
+        name: this._sourceName(source),
+        place: this._slotWords(slot),
+      }),
+      ...(takes === undefined ? [] : [takes]),
+    ].join('. ');
+    let emptied: string | undefined;
+    this._sources = { ...this._sources, grab: undefined, drag: undefined, ask: undefined };
+    const done = this._commit(
+      words,
+      undefined,
+      () =>
+        this._writeTree((tree) => {
+          const result = SourceMove.place(tree, source, slot);
+          emptied = result.emptied;
+          return result.tree;
+        }),
+      `src-handle:${key}`,
+    );
+    if (!done) return;
+    this._moveEmptied = emptied === undefined ? [] : [emptied];
+    this._status = { kind: 'story', text: words, at: 0 };
+    this._say(words);
+    this._focusSoon([
+      Focus.byFocusKey(`src-handle:${key}`),
+      Focus.byFocusKey(`more:src:${key}`),
+      Focus.byFocusKey(`source:${key}`),
+    ]);
+  }
+
+  /**
+   * A pointer pressed on a row's handle: once it travels, the row follows it and a line shows
+   * where it would land; letting go drops it there, and away from the list puts it back.
+   *
+   * @param event - The `pointerdown`
+   * @param source - The row
+   * @param orders - Each of its places' `order`, as the list draws it now
+   */
+  private _sourceDragStart(
+    event: PointerEvent,
+    source: MoveCopy.Source,
+    orders: ReadonlyArray<number>,
+  ): void {
+    const state = this._sources;
+    const grabbed = state.grab !== undefined && this._sourceSlots(state.grab.source) !== undefined;
+    if (this._sourceDrag !== undefined || grabbed || this._asking()) return;
+    const list = (event.currentTarget as Element).closest<HTMLElement>('[data-src-list]');
+    const found = this._sourceSlots(source);
+    if (list === null || found === undefined) return;
+    const moving = SourceMove.movingKeys(found.tree, source, found.slots[found.own]);
+    this._sourcePlaces = undefined;
+    this._sourceDrag = MoveCopyView.followDrag(
+      event,
+      scrollContainer(this),
+      (y, x, release, view) => {
+        this._sourcePlaces ??= MoveCopyView.placesOf(list, orders, moving);
+        const { heights, box, heads } = this._sourcePlaces;
+        // Away from the list, or from what of it shows, a release puts it back; the pointer may
+        // stray a little while moving.
+        const slack = release ? 0 : 24;
+        const away =
+          x < box.left ||
+          x > box.right ||
+          y < Math.max(box.top, release ? view.top : -Infinity) - slack ||
+          y > Math.min(box.bottom, release ? view.bottom : Infinity) + slack;
+        // The profile under the pointer, whose places alone it can point at.
+        let under = heads[0]?.id;
+        for (const head of heads) if (head.top <= y) under = head.id;
+        let at: number | undefined;
+        if (!away) {
+          heights.forEach((height, index) => {
+            if (found.slots[index].profile !== under) return;
+            if (at === undefined || Math.abs(height - y) < Math.abs(heights[at] - y)) at = index;
+          });
+        }
+        // A release writes only the place last shown, and only where its line is in sight.
+        const unseen = at !== undefined && (heights[at] < view.top || heights[at] > view.bottom);
+        if (release) {
+          if (at !== this._sources.drag?.at || unseen) {
+            this._sources = { ...this._sources, drag: { source } };
+          }
+          return;
+        }
+        if (this._sources.drag?.at !== at) {
+          this._sources = {
+            ...this._sources,
+            drag: { source, at, slot: at === undefined ? undefined : found.slots[at] },
+          };
+        }
+      },
+      (outcome) => {
+        this._sourceDrag = undefined;
+        this._sourcePlaces = undefined;
+        const slot = this._sources.drag?.slot;
+        this._sources = { ...this._sources, drag: undefined };
+        // A press that never lifted is a click on the handle, which picks the row up or drops it.
+        if (outcome === 'tap') return;
+        // The click a mouse makes on letting go; a touch makes none, and the next press clears it.
+        this._swallowClick = true;
+        const now = this._sourceSlots(source);
+        if (now === undefined) return;
+        // What was shown is what is written: a place the card still offers, else nothing.
+        const target =
+          outcome === 'dropped' && slot !== undefined
+            ? now.slots.find((each) => SourceMove.sameSlot(each, slot))
+            : undefined;
+        if (target === undefined || SourceMove.sameSlot(target, now.slots[now.own])) {
+          this._putSourceBack(source, false);
+        } else {
+          this._dropSource(source, target);
+        }
+      },
+    );
+    if (this._sourceDrag !== undefined) this._sources = { ...state, drag: { source } };
+  }
+
+  /**
+   * What a row's ⋮ offers: Move Up and Move Down among its profile's, Move To…, Show Twice… for a
+   * calendar, and Copy Settings…, the last three opening Move & Copy with it chosen.
+   *
+   * @param item - The row
+   * @param ctx - Schema context
+   * @returns The actions
+   */
+  private _sourceStripActions(item: MoveCopy.Item, ctx: SchemaCtx): CalendarView.StripAction[] {
+    const source = item.source;
+    const key = MoveCopy.sourceKey(source);
+    const name = this._sourceName(source);
+    const found = this._sourceSlots(source);
+    const step = (by: -1 | 1) => {
+      const slot = found?.slots[found.own + by];
+      return slot !== undefined && slot.profile === item.owner ? slot : undefined;
+    };
+    const up = step(-1);
+    const down = step(1);
+    return [
+      {
+        id: 'up',
+        label: this._string(ctx, 'toolbar.buttons.move_up'),
+        icon: mdiArrowUp,
+        name: this._string(ctx, 'strip.move_up', { name }),
+        disabled: up === undefined,
+        onPress: () => up && this._writeSourceMove(source, up),
+      },
+      {
+        id: 'down',
+        label: this._string(ctx, 'toolbar.buttons.move_down'),
+        icon: mdiArrowDown,
+        name: this._string(ctx, 'strip.move_down', { name }),
+        disabled: down === undefined,
+        onPress: () => down && this._writeSourceMove(source, down),
+      },
+      {
+        id: 'move',
+        label: this._string(ctx, 'profiles.move_to'),
+        icon: mdiSwapHorizontal,
+        name: this._string(ctx, 'profiles.move_to_named', { name }),
+        onPress: () =>
+          this._openMoveCopy({
+            opener: `more:src:${key}`,
+            picked: [source],
+            action: 'move',
+            step: 'target',
+          }),
+      },
+      ...(item.kind === 'calendar'
+        ? [
+            {
+              id: 'twice',
+              label: this._string(ctx, 'profiles.flow.apply.twice'),
+              icon: mdiContentCopy,
+              name: this._string(ctx, 'profiles.sources.twice_named', { name }),
+              onPress: () =>
+                this._openMoveCopy({
+                  opener: `more:src:${key}`,
+                  picked: [source],
+                  action: 'twice',
+                  step: 'target',
+                }),
+            },
+          ]
+        : []),
+      {
+        id: 'copy',
+        label: this._string(ctx, 'profiles.flow.apply.copy'),
+        icon: mdiContentDuplicate,
+        name: this._string(ctx, 'profiles.sources.copy_named', { name }),
+        // As Move & Copy's pick step: a calendar or list with no settings of its own has none to copy.
+        ...(MoveCopy.hasOwnSettings(this._sourceBlock(item))
+          ? {}
+          : { disabled: true, note: this._whyWords(ctx, 'no_settings') }),
+        onPress: () =>
+          this._openMoveCopy({
+            opener: `more:src:${key}`,
+            picked: [source],
+            action: 'copy',
+            step: 'target',
+          }),
+      },
+    ];
+  }
+
+  /**
+   * A calendar entry's or a list's block as the working form holds it.
+   *
+   * @param item - The item
+   * @returns The block
+   */
+  private _sourceBlock(item: MoveCopy.Item): Readonly<Record<string, unknown>> | undefined {
+    const all = this._rawConfig[item.kind === 'calendar' ? 'entities' : 'todo_lists'];
+    const value = Array.isArray(all) ? all[item.index] : undefined;
+    return typeof value === 'string'
+      ? { entity: value }
+      : typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>)
+        : undefined;
+  }
+
+  /**
+   * All Calendars & Lists (backlog item 852): search, type chips and Move & Copy, then one list of
+   * every profile's head with its calendar entries and lists under it, in card order. A row opens
+   * its page; its handle moves it within its profile or into another one, by pointer or keyboard,
+   * one undo step each; its ⋮ moves it up or down, or opens Move & Copy with it chosen. Move &
+   * Copy opens with the search and chip shown here.
    *
    * @param ctx - Schema context
    * @returns The page
@@ -11511,69 +12059,277 @@ export class CalendarCardProEditor extends LitElement {
     const t = this._t(ctx);
     const state = this._sources;
     const tree = this._moveTree();
+    const config = tree.config as Record<string, unknown>;
     const items = MoveCopy.itemsOf(tree);
     const shown = MoveCopy.filterItems(items, state.query, state.only, this._itemWords);
-    const groups = this._sourceGroups(shown, ctx, (item) =>
-      state.selecting
-        ? {
-            type: 'checkbox',
-            checked: MoveCopy.includes(state.selected, item.source),
-            onToggle: () =>
-              (this._sources = {
-                ...state,
-                selected: MoveCopy.includes(state.selected, item.source)
-                  ? state.selected.filter((each) => !MoveCopy.sameSource(each, item.source))
-                  : [...state.selected, item.source],
-              }),
-          }
-        : undefined,
-    );
+    // A search or a chip hides rows a place stands by, so the handles wait for the whole list.
+    const narrowed = state.query.trim() !== '' || state.only !== 'all';
+    const searching = state.query.trim() !== '';
+    // What the handles hold, while the card still holds it where it was picked up.
+    const held = state.ask?.source ?? state.grab?.source ?? state.drag?.source;
+    const found = held === undefined ? undefined : this._sourceSlots(held);
+    const at =
+      state.ask !== undefined
+        ? (found?.slots.findIndex((slot) => SourceMove.sameSlot(slot, state.ask!.slot)) ?? -1)
+        : (state.grab?.at ?? state.drag?.at ?? -1);
+    const slot = found?.slots[at];
+    const owner = held === undefined ? undefined : MoveCopy.itemOf(items, held)?.owner;
+
+    // Every head and row in card order, a hundred apart, so a held row and the line beside it
+    // fit between any two.
+    const orders = new Map<string, number>();
+    const profiles = Profiles.profilesOf(config);
+    const entries: Array<
+      MoveCopyView.SourceHead | MoveCopyView.SourceItemRow | MoveCopyView.SourceNote
+    > = [];
+    let next = 0;
+    const take = () => (next += 100);
+    for (const profile of profiles) {
+      // A calendar's entries together, in the order of its first, as a drop writes them.
+      const firsts = new Map<string, number>();
+      const mine = shown
+        .filter((item) => item.owner === profile.id)
+        .map((item, at) => {
+          if (item.kind === 'calendar' && !firsts.has(item.entity)) firsts.set(item.entity, at);
+          return { item, rank: item.kind === 'calendar' ? firsts.get(item.entity)! : at, at };
+        })
+        .sort((a, b) => a.rank - b.rank || a.at - b.at)
+        .map(({ item }) => item);
+      const holds = items.filter((item) => item.owner === profile.id);
+      if (searching && mine.length === 0) continue;
+      const name = this._profileName(profile);
+      const order = take();
+      orders.set(`head:${profile.id}`, order);
+      const calendars = holds.filter((item) => item.kind === 'calendar').length;
+      const lists = holds.length - calendars;
+      entries.push({
+        type: 'head',
+        id: profile.id,
+        name,
+        avatar: this._profileAvatar(profile),
+        count:
+          holds.length === 0
+            ? ''
+            : [
+                calendars === 0
+                  ? ''
+                  : calendars === 1
+                    ? this._string(ctx, 'profiles.summary.calendars_one')
+                    : this._string(ctx, 'profiles.summary.calendars', { count: calendars }),
+                lists === 0
+                  ? ''
+                  : lists === 1
+                    ? this._string(ctx, 'profiles.summary.lists_one')
+                    : this._string(ctx, 'profiles.summary.lists', { count: lists }),
+              ]
+                .filter(Boolean)
+                .join(Summary.SUMMARY_SEPARATOR),
+        openName: this._string(ctx, 'profiles.edit', { name }),
+        order,
+        target: slot !== undefined && slot.profile === profile.id && slot.profile !== owner,
+        takes:
+          held !== undefined && slot?.profile === profile.id && slot.profile !== owner
+            ? this._takesWords(held, slot)
+            : undefined,
+        color: this._profileColorOf(profile),
+        onOpen: () => this._open({ kind: 'profile', id: profile.id }, `src-head:${profile.id}`),
+      });
+      // A profile that holds nothing says so, unless a held row is shown there.
+      const showing = slot?.profile === profile.id && state.drag === undefined;
+      if (holds.length === 0 && !showing) {
+        entries.push({
+          type: 'note',
+          key: `empty:${profile.id}`,
+          text: this._string(ctx, 'profiles.children.none'),
+          order: take(),
+        });
+      }
+      const secret = new Set(Profiles.privateCalendars(config, profile.id));
+      const color = this._profileColorOf(profile);
+      for (const item of mine) {
+        const key = MoveCopy.sourceKey(item.source);
+        const order = take();
+        orders.set(key, order);
+        const name = this._sourceName(item.source);
+        const rowKey = `src:${key}`;
+        const open = this._openStrip === rowKey;
+        const label = this._string(ctx, 'calendars.actions', { name });
+        const pressed =
+          state.grab !== undefined && MoveCopy.sameSource(state.grab.source, item.source);
+        entries.push({
+          type: 'row',
+          key,
+          kind: item.kind,
+          name: this._itemName(item),
+          detail: item.entryOf === undefined ? undefined : this._sourceDetail(ctx, item),
+          color,
+          private: item.kind === 'calendar' && secret.has(item.entity),
+          order,
+          handle: narrowed
+            ? undefined
+            : {
+                name: this._string(ctx, 'reorder.handle', { name }),
+                tooltip: this._string(ctx, 'reorder.tooltip', { name }),
+                pressed,
+                onKeydown: (event) => this._sourceKeydown(event, item.source),
+                onClick: () => {
+                  // A Space the keydown already took, or the end of a drag, also clicks.
+                  if (this._swallowClick) this._swallowClick = false;
+                  else this._toggleSourceGrab(item.source);
+                },
+                onPointerdown: (event) => {
+                  this._swallowClick = false;
+                  const places = this._sourceSlots(item.source);
+                  if (places === undefined) return;
+                  const anchors = SourceMove.anchorsOf(places.tree, item.source, places.slots);
+                  this._sourceDragStart(
+                    event,
+                    item.source,
+                    anchors.map((anchor) => this._anchorOrder(anchor, orders, 'line')),
+                  );
+                },
+                onBlur: () => {
+                  this._swallowClick = false;
+                  const grab = this._sources.grab;
+                  if (grab !== undefined && MoveCopy.sameSource(grab.source, item.source)) {
+                    this._putSourceBack(item.source, false);
+                  }
+                },
+              },
+          more: { key: rowKey, name: label, open, onToggle: () => this._toggleStrip(rowKey) },
+          strip: open
+            ? CalendarView.strip(rowKey, label, this._sourceStripActions(item, ctx))
+            : undefined,
+          openName: this._string(ctx, 'profiles.edit', { name }),
+          onOpen: () => this._openItem(item),
+        });
+      }
+    }
+
+    // The held row shown where it would land, and the line beside it: the grab's, the drop line,
+    // or the question.
+    let extra: { order: number; content: TemplateResult } | undefined;
+    if (held !== undefined && found !== undefined && slot !== undefined) {
+      const anchor = SourceMove.anchorsOf(found.tree, held, [slot])[0];
+      if (state.drag !== undefined) {
+        extra = {
+          order: this._anchorOrder(anchor, orders, 'line'),
+          content: MoveCopyView.dropLine(
+            this._slotWords(slot),
+            this._profileColorOf(Profiles.profileOf(config, slot.profile)),
+          ),
+        };
+      } else {
+        const base = this._anchorOrder(anchor, orders, 'row');
+        const moving = SourceMove.movingKeys(found.tree, held, slot);
+        for (const entry of entries) {
+          if (entry.type !== 'row' || !moving.includes(entry.key)) continue;
+          (entry as { order: number }).order = base + moving.indexOf(entry.key);
+          (entry as { held: boolean }).held = true;
+        }
+        extra = {
+          order: this._anchorOrder(anchor, orders, 'line'),
+          content:
+            state.ask !== undefined
+              ? MoveCopyView.sourceQuestion({
+                  text: this._questionText(held, slot),
+                  move: this._string(ctx, 'profiles.flow.apply.move'),
+                  cancel: this._string(ctx, 'profiles.add.cancel'),
+                  onMove: () => this._writeSourceMove(held, slot),
+                  onCancel: () => this._putSourceBack(held, true),
+                })
+              : ReorderView.grabStatus(
+                  this._slotStatus(held, slot),
+                  this._string(ctx, 'reorder.keys'),
+                  this._keyCaps(ctx),
+                ),
+        };
+      }
+    }
+
+    const finder = this._flowFinder(ctx, state as unknown as MoveCopy.Flow, (flow) => {
+      // What the handles held goes back: the list it was shown in is changing.
+      const held = this._sources.ask?.source ?? this._sources.grab?.source;
+      if (held !== undefined) this._putSourceBack(held, false);
+      this._sources = { ...this._sources, query: flow.query, only: flow.only };
+    });
     return html`<div class="page sources-page" data-sources-page>
       ${PageView.pageHead(this._string(ctx, 'profiles.all_sources'), t, this._back, undefined, '')}
-      <p class="page-line">${this._string(ctx, 'profiles.sources.intro')}</p>
-      <div class="sources-actions">
-        ${CalendarView.textButton(
-          {
-            label: state.selecting
-              ? this._flowWords(ctx).select.done
-              : this._flowWords(ctx).select.select,
-            focus: 'sources-select',
-            onPress: () =>
-              (this._sources = { ...state, selecting: !state.selecting, selected: [] }),
-          },
-          ' link-button',
-        )}
-        ${
-          state.selecting
-            ? CalendarView.textButton(
-                {
-                  label: this._string(ctx, 'profiles.sources.move_copy', {
-                    count: state.selected.length,
-                  }),
-                  focus: 'sources-move-copy',
-                  iconPath: mdiSwapHorizontal,
-                  disabled: state.selected.length === 0,
-                  onPress: () =>
-                    this._openMoveCopy({ opener: 'sources-move-copy', picked: state.selected }),
-                },
-                ' link-button',
-              )
-            : nothing
-        }
-      </div>
       ${MoveCopyView.finder(
-        this._flowFinder(ctx, state as unknown as MoveCopy.Flow, (next) => {
-          this._sources = { ...state, query: next.query, only: next.only };
-        }),
+        finder,
         'sources-only',
+        CalendarView.textButton(
+          {
+            label: this._string(ctx, 'profiles.move_copy'),
+            focus: 'sources-move-copy',
+            iconPath: mdiSwapHorizontal,
+            onPress: () => {
+              this._openMoveCopy({ opener: 'sources-move-copy' });
+              if (this._moveCopy !== undefined) {
+                this._moveCopy = { ...this._moveCopy, query: state.query, only: state.only };
+              }
+            },
+          },
+          ' link-button sources-move-copy',
+        ),
       )}
+      ${narrowed ? html`<p class="hint">${this._string(ctx, 'profiles.sources.no_drag')}</p>` : nothing}
+      ${this._renderStatusLines(ctx, ['story'])}
       ${
-        groups.length === 0
+        entries.length === 0
           ? html`<p class="hint">${this._string(ctx, 'profiles.flow.no_match')}</p>`
-          : MoveCopyView.sourceGroups(groups)
+          : html`<div
+              role="group"
+              aria-label=${this._string(ctx, 'profiles.all_sources')}
+              aria-describedby="sources-intro"
+            >
+              <p id="sources-intro" class="visually-hidden">
+                ${this._string(ctx, 'profiles.sources.intro')}
+              </p>
+              ${MoveCopyView.sourceList({ entries, extra, dragging: state.drag !== undefined })}
+            </div>`
       }
       ${PageView.footBack(t, this._back, docsUrl('profile'))}
     </div>`;
+  }
+
+  /**
+   * A place's `order` in the list: of the held rows shown there (`row`), or of the line beside
+   * them (`line`), between the rows it stands by.
+   *
+   * @param anchor - Where the place is drawn
+   * @param orders - Each head's and row's `order`
+   * @param what - The held rows, or the line
+   * @returns The order
+   */
+  private _anchorOrder(
+    anchor: SourceMove.Anchor,
+    orders: ReadonlyMap<string, number>,
+    what: 'row' | 'line',
+  ): number {
+    if ('before' in anchor) {
+      const order = orders.get(anchor.before);
+      if (order !== undefined) return order - (what === 'row' ? 50 : 10);
+    }
+    const order =
+      'after' in anchor
+        ? orders.get(anchor.after)
+        : orders.get(`head:${'head' in anchor ? anchor.head : ''}`);
+    return (order ?? 0) + (what === 'row' ? 10 : 40);
+  }
+
+  /**
+   * Which of several entries of a calendar a row is, and its rule ("Entry 2 of 2 · Only: Leo").
+   *
+   * @param ctx - Schema context
+   * @param item - The item
+   * @returns The line
+   */
+  private _sourceDetail(ctx: SchemaCtx, item: MoveCopy.Item): string {
+    return this._itemDetail(ctx, item)
+      .split(Summary.SUMMARY_SEPARATOR)
+      .slice(1)
+      .join(Summary.SUMMARY_SEPARATOR);
   }
 
   /** Creating a list or a calendar in Home Assistant, over Add, while it is open. */
