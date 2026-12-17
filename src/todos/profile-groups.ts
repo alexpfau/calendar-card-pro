@@ -139,6 +139,22 @@ export function avatarOf(
 }
 
 /**
+ * Whether a profile's avatar leads one of its lists (backlog item 821): only where the profile is
+ * more than that list, holding another list or a name of its own. A one-list profile named after
+ * its list, as an older card's list becomes, adds nothing its list does not already say. The
+ * shared avatar rule (`listAvatar`) also counts the profile's calendars, which the kit does not
+ * hand over; this reads its lists alone until that rule is drawn from here.
+ *
+ * @param profile - The profile
+ * @param list - Its list
+ * @returns Whether it does
+ */
+export function avatarLeads(profile: GroupProfile, list: ListModel): boolean {
+  const fold = (name: string) => name.trim().toLocaleLowerCase();
+  return profile.lists.length > 1 || fold(profile.name) !== fold(list.name);
+}
+
+/**
  * The source a row names after its title (A11): in a grouped block, the list's own label and its
  * name; where profiles meet, the profile's avatar and the list's name. Where the row is narrow,
  * a label stands in for the name, which the row's description still says; a list with no label
@@ -157,7 +173,10 @@ export function sourceOf(
   named = true,
 ): TemplateResult {
   const { html, nothing } = session.kit.lit;
-  const avatar = profile ? avatarOf(session, profile, 'todo-source-avatar') : nothing;
+  const avatar =
+    profile && avatarLeads(profile, list)
+      ? avatarOf(session, profile, 'todo-source-avatar')
+      : nothing;
   // The list's own label stands in for its name where narrow, after the profile's avatar where
   // one leads; a list with no label keeps its name.
   const label = named ? nothing : session.label(list);

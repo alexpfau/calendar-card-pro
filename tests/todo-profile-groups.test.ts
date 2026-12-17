@@ -14,7 +14,7 @@ import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
 import type * as Types from '../src/config/types';
 import type { ListModel, RowModel } from '../src/todos/model';
-import { type GroupProfile, groupProfiles } from '../src/todos/profile-groups';
+import { type GroupProfile, avatarLeads, groupProfiles } from '../src/todos/profile-groups';
 import {
   floorOf,
   listBlocks,
@@ -105,6 +105,20 @@ const list = (id: string, rows: RowModel[], extra: Partial<ListModel> = {}): Lis
     overdueCount: rows.filter((each) => each.due.overdue).length,
     ...extra,
   }) as unknown as ListModel;
+
+describe("a profile's avatar before its list's source", () => {
+  const named = (name: string) => ({ name }) as ListModel;
+  it('leads only where the profile is more than that list', () => {
+    expect(avatarLeads(profile('anna', ['todo.a1', 'todo.a2']), named('anna'))).toBe(true);
+    expect(avatarLeads({ ...profile('anna', ['todo.a1']), name: 'Anna' }, named('Work'))).toBe(
+      true,
+    );
+    // An older card's list, become a profile of its own named after it.
+    expect(
+      avatarLeads({ ...profile('chores', ['todo.c']), name: 'Chores' }, named(' chores ')),
+    ).toBe(false);
+  });
+});
 
 describe("a profile's queue", () => {
   const work = list('todo.work', [
@@ -437,7 +451,9 @@ describe('the sidebar with several lists under one profile', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const each of rows) {
       const source = each.querySelector('.todo-source')!;
-      expect(source.querySelector('.ccp-avatar')).not.toBeNull();
+      // Anna's avatar leads her lists; Ben's one list, named as he is, says him already.
+      const list = text(source.querySelector('.todo-source-name, .todo-visually-hidden'));
+      expect(!!source.querySelector('.ccp-avatar'), list).toBe(list !== 'Ben');
       // The line under the title no longer repeats the list.
       expect(text(each.querySelector('.todo-meta') ?? null) ?? '').not.toContain(
         text(source.querySelector('.todo-source-name')),
