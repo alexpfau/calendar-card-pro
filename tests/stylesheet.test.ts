@@ -1150,10 +1150,43 @@ describe('card stylesheet', () => {
       for (const rule of rules) {
         for (const s of rule.selectors) {
           expect(
-            s.includes('.column-events') || s.includes('.time-text'),
-            `${s} is reachable from the list view`,
+            s.includes('.column-events') || s.includes('.lane-matrix') || s.includes('.time-text'),
+            `${s} is reachable from the plain list view`,
           ).toBe(true);
         }
+      }
+    });
+
+    it('shares column view’s countdown rules with list lanes, including when show_time is off', () => {
+      const gutter = declared('.column-events .time', 'padding-inline-start');
+      expect(declared('.lane-matrix .time', 'justify-content')).toBe('flex-start');
+      expect(declared('.lane-matrix .time', 'padding-inline-start')).toBe(gutter);
+      expect(declared('.lane-matrix .time-actual', 'margin-inline-start')).toBe(
+        `calc(-1 * (${inner(gutter)}))`,
+      );
+      expect(declared('.lane-matrix .time-actual:not(:empty)', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'flex')).toBe('1 1 auto');
+      expect(declared('.lane-matrix .time-actual > .now-time', 'min-width')).toBe('0');
+      expect(declared('.lane-matrix .time-countdown', 'margin-inline-start')).toBe('0');
+      expect(declared('.lane-matrix .time-countdown', 'text-align')).toBe('start');
+      expect(declared('.lane-matrix .time-countdown', 'white-space')).toBe('normal');
+      expect(declared('.lane-matrix .time-countdown', 'overflow-wrap')).toBe('anywhere');
+      const noTime = '.lane-matrix td.event .time-location > .time > .time-countdown';
+      expect(declared(noTime, 'text-align')).toBe('start');
+      expect(declared(noTime, 'overflow-wrap')).toBe('anywhere');
+      expect(declared(noTime, 'flex-shrink')).toBe('1');
+      // Direct child of .time only: a show_time:false countdown gets the middot, while any
+      // .time-left-run > .time-countdown (if ever rendered inside .lane-matrix) never gets one.
+      const dot = '.lane-matrix .time > .time-countdown::before';
+      expect(declared(dot, 'content')).toBe("'·'");
+      expect(declared(dot, 'margin-inline-end')).toBe(
+        declared('.column-events .time-countdown::before', 'margin-inline-end'),
+      );
+      expect(declared(dot, 'overflow-wrap')).toBe('normal');
+      for (const rule of RULES.filter((r) =>
+        r.selectors.some((s) => s.includes('.lane-matrix') && s.includes('.time')),
+      )) {
+        expect(rule.body).not.toMatch(/\b(left|right)\b/);
       }
     });
 
@@ -4518,6 +4551,8 @@ describe('the time beside the title', () => {
     // The below-title exception must not lower the title-side phrase's min-content floor.
     ['.column-events .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
       one({ 'overflow-wrap': 'anywhere' }),
+    ['.lane-matrix .event-content:not(.time-beside-title) .time-text > .time-countdown > .time-countdown-words']:
+      one({ 'overflow-wrap': 'anywhere' }),
     // The countdown alone, with times off.
     [`${TIME} > .time-countdown`]: one({
       'margin-inline': '0',
@@ -4675,17 +4710,18 @@ describe('the time beside the title', () => {
   });
 
   it("lays out a badge row as column view's, rule for rule", () => {
-    // Every title-mode selector here sits in a rule beside its column view twin, so the two
-    // cannot drift apart: each rule naming one names the other.
+    // Every title-mode selector here sits in a rule beside its column view and list-lanes twins,
+    // so the three cannot drift apart: each rule naming one names all three.
     const twins = INNERMOST.filter((rule) =>
       rule.selectors.some((selector) => selector.startsWith('.time-beside-title .time-actual')),
     );
     expect(twins).toHaveLength(4);
     for (const rule of twins) {
       const title = rule.selectors.filter((s) => s.startsWith('.time-beside-title .time-actual'));
-      expect(rule.selectors.filter((s) => !title.includes(s))).toEqual(
-        title.map((s) => s.replace('.time-beside-title', '.column-events')),
-      );
+      expect(rule.selectors.filter((s) => !title.includes(s))).toEqual([
+        ...title.map((s) => s.replace('.time-beside-title', '.column-events')),
+        ...title.map((s) => s.replace('.time-beside-title', '.lane-matrix')),
+      ]);
     }
   });
 

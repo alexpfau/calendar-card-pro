@@ -589,8 +589,8 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
     );
   const supports = (needle: string) => (rules: readonly string[]) =>
     rules.some((rule) => rule.includes(needle));
-  const FREE = '.todo-edit-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue)';
-  const SET = '.todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue)';
+  const FREE = '.todo-add-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue)';
+  const SET = '.todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue)';
 
   it('sets its ⓘ’s wash from the list color, in the group a closed row is in', () => {
     const state = all().find(
@@ -599,7 +599,7 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
         decl.property === '--calendar-card-state-color' &&
         decl.selectors.includes('.todo-row'),
     );
-    expect(state?.selectors).toContain('.todo-edit-row');
+    expect(state?.selectors).toContain('.todo-add-row');
     expect(state?.value).toBe('var(--calendar-card-todo-ring, var(--ha-ripple-hover-color))');
     const plain = all().find(
       (decl) =>
@@ -607,7 +607,7 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
         decl.property === '--calendar-card-wash-hover' &&
         decl.selectors.includes('.todo-row'),
     );
-    expect(plain?.selectors).toContain('.todo-edit-row');
+    expect(plain?.selectors).toContain('.todo-add-row');
   });
 
   it('steps its date and time buttons over the toolbar fill by that wash', () => {
@@ -615,7 +615,7 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
       ['--calendar-card-toolbar-step-hover', 'var(--calendar-card-wash-hover)'],
       ['--calendar-card-toolbar-step-pressed', 'var(--calendar-card-wash-pressed)'],
     ]) {
-      const own = find('.todo-edit-row .todo-picker', property);
+      const own = find('.todo-add-row .todo-picker', property);
       expect(
         own.map((decl) => decl.value),
         property,
@@ -642,7 +642,7 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
     expect(ink.length).toBe(2);
     for (const decl of ink) expect(decl.value).toContain(RING);
     const ring = find(
-      '.todo-edit-row .todo-picker[aria-expanded="true"]'.replace(/"/g, "'"),
+      '.todo-add-row .todo-picker[aria-expanded="true"]'.replace(/"/g, "'"),
       'box-shadow',
     );
     expect(ring.map((decl) => decl.value)).toEqual([`inset 0 0 0 1.5px ${RING}`]);
@@ -665,7 +665,7 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
     expect(ring.map((decl) => decl.value)).toEqual([
       'inset 0 0 0 1.5px var(--calendar-card-state-color)',
     ]);
-    const ordinary = find(".todo-edit-row .todo-picker[aria-expanded='true']", 'box-shadow');
+    const ordinary = find(".todo-add-row .todo-picker[aria-expanded='true']", 'box-shadow');
     expect(ring[0].index).toBeGreaterThan(ordinary[0].index);
   });
 });

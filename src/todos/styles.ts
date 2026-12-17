@@ -100,9 +100,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --todo-add-press: rgba(0, 0, 0, 0.16);
     }
 
-    /* A list's name in its heading ink, and the Day Panel's title where a sidebar block's peek
-       names its block in it (backlog item 559), mixed from the ring the panel's head passes on. */
+    /* A list's name in its heading ink, "+N more" on a list's card or page, and the Day Panel's
+       title where a sidebar block's peek names its block in it (backlog item 559), mixed from
+       the ring the element or its ancestor passes on. */
     .todo-list-heading,
+    .todo-more,
     .todo-edit-done,
     .todo-clear,
     .day-panel-title {
@@ -152,6 +154,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       .todo-panel,
       .todo-cal,
       .todo-list-heading,
+      .todo-more,
       .todo-edit-done,
       .todo-clear,
       .day-panel-title {
@@ -192,6 +195,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         --todo-add-press: color-mix(in srgb, var(--todo-add-away) 16%, transparent);
       }
       .todo-list-heading,
+      .todo-more,
       .todo-edit-done,
       .todo-clear,
       .day-panel-title {
@@ -234,6 +238,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
          color with a hue keeps its 45%. A white list's name on a light card was 4.46:1, a black
          list's on a dark one 2.64:1. */
       .todo-list-heading,
+      .todo-more,
       .todo-edit-done,
       .todo-clear,
       .day-panel-title {
@@ -1759,7 +1764,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       border: 0;
       border-radius: 10px;
       background: none;
-      color: var(--todo-chosen-ink);
+      color: var(--todo-heading-ink);
       font: inherit;
       font-weight: 500;
       cursor: pointer;
@@ -2158,7 +2163,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-add-info .todo-icon,
     .todo-info .todo-icon {
-      color: var(--primary-color);
+      color: var(--calendar-card-todo-ring, var(--primary-color));
     }
 
     /* A finger needs 44 px (spec 4.1). */
@@ -5409,7 +5414,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        title menu names the list its pane shows, in the list's ink, and passes on its color the
        same way; on Today, Scheduled, All or Completed it passes none, so the accent (item 756). */
     .todo-row,
-    .todo-edit-row,
+    .todo-add-row,
+    .todo-more,
+    button.todo-sb-more,
     .todo-line,
     .todo-grid-pill,
     .todo-grid-marker,
@@ -5438,7 +5445,9 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports not (color: color-mix(in srgb, red, blue)) {
       .todo-row,
-      .todo-edit-row,
+      .todo-add-row,
+      .todo-more,
+      button.todo-sb-more,
       .todo-line,
       .todo-grid-pill,
       .todo-grid-marker,
@@ -5453,21 +5462,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
     }
 
-    /* An open edit row's date and time buttons answer in the row's list color (backlog item 758),
-       as its ⓘ and a closed row do. Their step over the toolbar fill is the row's wash, and a
-       button with nothing chosen is the fill with a seventh of the color over it, a chosen one
-       the selected fill at the same share and its text the color's hue at the chosen ink's
-       strength, which holds 4.5:1 on that tint in light and dark for every list color tried. An
-       open menu's ring is the list's color too. Declared before the overdue group, so a past
-       date keeps its own color, and the error and overdue buttons are left out of the tint. Where
-       the browser cannot mix a color the buttons keep the toolbar's own fills. */
-    .todo-edit-row .todo-picker {
+    /* An inline add or edit row's date, time and list buttons answer in the row's list color
+       (backlog items 758 and 840), as its ⓘ and a closed row do. Their step over the toolbar fill
+       is the row's wash, and a button with nothing chosen is the fill with a seventh of the color
+       over it, a chosen one the selected fill at the same share and its text the color's hue at
+       the chosen ink's strength, which holds 4.5:1 on that tint in light and dark for every list
+       color tried. An open menu's ring is the list's color too. Declared before the overdue group,
+       so a past date keeps its own color, and the error and overdue buttons are left out of the
+       tint. Where the browser cannot mix a color the buttons keep the toolbar's own fills. */
+    .todo-add-row .todo-picker {
       --calendar-card-toolbar-step-hover: var(--calendar-card-wash-hover);
       --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
     }
 
     @supports (color: color-mix(in srgb, red, blue)) {
-      .todo-edit-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue) {
+      .todo-add-row .todo-picker:not(.is-set):not(.is-error):not(.todo-overdue) {
         background-color: color-mix(
           in srgb,
           var(--calendar-card-todo-ring, var(--primary-color)) 14%,
@@ -5475,7 +5484,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
 
-      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
         --todo-selected: color-mix(
           in srgb,
           var(--calendar-card-todo-ring, var(--primary-color)) 16%,
@@ -5483,13 +5492,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         );
       }
 
-      .todo-edit-row .todo-picker[aria-expanded='true'] {
+      .todo-add-row .todo-picker[aria-expanded='true'] {
         box-shadow: inset 0 0 0 1.5px var(--calendar-card-todo-ring, var(--primary-color));
       }
     }
 
     @supports (color: color-mix(in oklab, red, blue)) {
-      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
         --todo-chosen-ink: color-mix(
           in oklab,
           var(--calendar-card-todo-ring, var(--primary-color)) 30%,
@@ -5500,7 +5509,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
       (width: round(1px, 1px)) {
-      .todo-edit-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
+      .todo-add-row .todo-picker.is-set:not(.is-error):not(.todo-overdue) {
         --todo-chosen-ink: oklab(
           from
             color-mix(
