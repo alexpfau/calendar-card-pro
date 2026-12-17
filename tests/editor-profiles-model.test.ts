@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { migrate } from '../src/config/migrate';
 import * as AddProfile from '../src/rendering/editor/add-profile';
+import * as Entities from '../src/rendering/editor/entities';
 import * as Profiles from '../src/rendering/editor/profiles';
 
 const NESTED = {
@@ -214,5 +215,42 @@ describe('Add', () => {
     const config = Profiles.toWorking(NESTED);
     const draft = { ...AddProfile.fresh('add'), name: 'ANNA' };
     expect(AddProfile.nameHolder(draft, config, hass)?.id).toBe('anna');
+  });
+});
+
+describe('the label and paste of a calendar', () => {
+  it('keeps a text part that reads [Work] as text through an unrelated edit, and makes a new one a tag', () => {
+    const previous = { entity: 'calendar.work', label: ['💼', '[Work]'] } as never;
+    const data = Entities.toEntityFormData(previous);
+    expect(
+      Entities.fromEntityFormData('calendar.work', { ...data, private: true }, previous),
+    ).toMatchObject({
+      label: ['💼', '[Work]'],
+    });
+    const tagged = { entity: 'calendar.work', label: ['💼', { tag: 'Work' }] } as never;
+    const shown = Entities.toEntityFormData(tagged);
+    expect(shown.label).toEqual(['💼', '[Work]']);
+    expect(
+      Entities.fromEntityFormData(
+        'calendar.work',
+        { ...shown, label: ['💼', '[Work]', '[Home]'] },
+        tagged,
+      ),
+    ).toMatchObject({ label: ['💼', { tag: 'Work' }, { tag: 'Home' }] });
+  });
+
+  it('never moves a calendar to another profile through Paste', () => {
+    Entities.clearCopiedSettings();
+    const entities = [
+      { entity: 'calendar.anna', show_time: false, _ownerId: 'anna' },
+      { entity: 'calendar.work', _ownerId: 'work' },
+    ] as never[];
+    Entities.copySettings(entities[0], 'Anna');
+    expect(Entities.pasteSettings(entities, 1)[1]).toEqual({
+      entity: 'calendar.work',
+      show_time: false,
+      _ownerId: 'work',
+    });
+    Entities.clearCopiedSettings();
   });
 });

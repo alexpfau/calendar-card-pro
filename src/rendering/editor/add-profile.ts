@@ -33,6 +33,8 @@ export interface Draft {
   readonly person?: string;
   /** The color picked; unset is neutral. */
   readonly color?: string;
+  /** The avatar as `avatar` writes it; unset is Automatic (`profiles.ts` › `avatarFor`). */
+  readonly avatar?: string;
   /** Calendars and lists picked, by entity id, in the order picked. */
   readonly sources: ReadonlyArray<string>;
 }
@@ -198,6 +200,7 @@ export function toNewProfile(draft: Draft, mint: () => number, hass: States): Pr
       ...(name !== '' && { name }),
       ...(draft.person !== undefined && { person: draft.person }),
       ...(draft.color !== undefined && { color: draft.color }),
+      ...(draft.avatar !== undefined && { avatar: draft.avatar }),
     },
     calendars: draft.sources
       .filter((entity) => !isTodoListId(entity))

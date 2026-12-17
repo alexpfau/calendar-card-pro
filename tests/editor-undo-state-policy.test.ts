@@ -50,6 +50,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Whether the card was read from an older format, which the landing says; nothing it writes.
     '_profilesUpgrade',
     '_profilesLeftOut',
+    // An Avatar choice held until its value is given, as a word list's mode is.
+    '_avatarKinds',
     // A profile's settings copied for Paste, as an entry's copy is kept outside Undo.
     '_copiedProfile',
     // What `todo_lists` held while this session saw the card without a list, which the last list's

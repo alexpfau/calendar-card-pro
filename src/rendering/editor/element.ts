@@ -1276,11 +1276,20 @@ export class CalendarCardProEditor extends LitElement {
    */
   @state() private _openStrip?: string;
 
-  /** The Add dialog, while open (DESIGN §8): what it holds, and the button that opened it. */
-  @state() private _adding?: AddProfile.Draft;
+  /**
+   * The Add dialog, while open (DESIGN §8): what it holds, the button that opened it, and the
+   * Avatar choice made before its value is given.
+   */
+  @state() private _adding?: AddProfile.Draft & { readonly avatarKind?: Profiles.AvatarKind };
 
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
+
+  /** The configuration as Home Assistant last sent it from outside, and its working form. */
+  private _opened?: {
+    readonly raw: Readonly<Record<string, unknown>>;
+    readonly working: Readonly<Record<string, unknown>>;
+  };
 
   /** What the upgrade left out because it drew nothing, which the upgrade line names. */
   @state() private _profilesLeftOut: ReadonlyArray<{
@@ -1324,8 +1333,8 @@ export class CalendarCardProEditor extends LitElement {
   private _actions?: { readonly from: ReadonlyArray<unknown>; readonly map: Map<string, unknown> };
 
   /**
-   * What Home Assistant's Visibility editor last sent for each entry, by key, and for each list,
-   * by `list:` and its key (`_conditionsFor`).
+   * What Home Assistant's Visibility editor last sent for each entry, by key, for each list, by
+   * `list:` and its key, and for each profile, by `profile:` and its id (`_conditionsFor`).
    */
   private _emittedConditions = new Map<
     number | string,
@@ -1759,6 +1768,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
+      this._opened = { raw: structuredClone(incoming), working: structuredClone(rawConfig) };
       this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
@@ -1788,12 +1798,19 @@ export class CalendarCardProEditor extends LitElement {
       // Chosen or typed against values the YAML may have changed since, as the drafts beside them;
       // a list's Belongs To too, which the YAML's link_calendar or lane says again (`laneModeOf`).
       this._wordModes = new Map();
+      this._avatarKinds = new Map();
       this._wordDrafts = new Map();
       this._laneModes = new Map();
       this._entryNotice = undefined;
       this._pending = {};
       this._gridReconciliation = [];
       this._gridResetKeys.clear();
+      // A profile's page open under an id the YAML does not write may now be another profile's:
+      // the id follows a name or a place, which the change may have moved (A7).
+      const route = this._nav.route;
+      if (route.kind === 'profile' && !opened.writtenIds.has(route.id)) {
+        this._nav = Navigation.OVERVIEW;
+      }
       // The page open may be gone from the card: a calendar entry's that was removed.
       this._nav = Navigation.validate(this._nav, (route) => this._exists(route)).nav;
     }
@@ -2271,8 +2288,13 @@ export class CalendarCardProEditor extends LitElement {
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
     const config = structuredClone(snapshot.raw) as Record<string, unknown>;
-    // The tree nested again, as every write sends it (`profiles.ts`).
-    const nested = Profiles.toNested(config);
+    // The tree nested again, as every write sends it (`profiles.ts`); back to where the card
+    // opened, the YAML exactly as it was, an older format included, rather than half upgraded.
+    const opened = this._opened;
+    const nested =
+      opened !== undefined && Value.equalConfigs(config, opened.working)
+        ? structuredClone(opened.raw)
+        : Profiles.toNested(config);
     this._lastDispatched = nested;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config: structuredClone(nested) } }),
@@ -9592,7 +9614,7 @@ export class CalendarCardProEditor extends LitElement {
     const offers = AddProfile.offersFor(draft, config, hass);
     const holder = AddProfile.nameHolder(draft, config, hass);
     const shown = AddProfile.nameOf(draft, hass);
-    const update = (next: AddProfile.Draft) => {
+    const update = (next: AddProfile.Draft & { readonly avatarKind?: Profiles.AvatarKind }) => {
       this._adding = next;
     };
     const offerRow =
@@ -9741,6 +9763,40 @@ export class CalendarCardProEditor extends LitElement {
                 typeof value.person === 'string' && value.person !== '' ? value.person : undefined,
             }),
         )}
+        ${this._renderPeopleField(
+          ctx,
+          'add-avatar-kind',
+          chassis.profileAvatarKind,
+          { avatar_kind: Profiles.avatarKindOf(draft.avatar) },
+          this._string(ctx, 'profiles.avatar_kind'),
+          this._string(ctx, Subforms.AVATAR_HELPER_KEYS[Profiles.avatarKindOf(draft.avatar)]),
+          (value) =>
+            update({
+              ...draft,
+              avatar: Profiles.avatarFor(value.avatar_kind as Profiles.AvatarKind, undefined),
+              avatarKind: value.avatar_kind as Profiles.AvatarKind,
+            }),
+        )}
+        ${(() => {
+          const chosen = draft.avatarKind ?? Profiles.avatarKindOf(draft.avatar);
+          if (!Profiles.AVATAR_VALUE_KINDS.includes(chosen)) return nothing;
+          return this._renderPeopleField(
+            ctx,
+            'add-avatar',
+            Subforms.PROFILE_AVATAR_VALUE[chosen]!,
+            { avatar: draft.avatar ?? '' },
+            this._string(ctx, Subforms.AVATAR_VALUE_KEYS[chosen]!),
+            '',
+            (value) =>
+              update({
+                ...draft,
+                avatar: Profiles.avatarFor(
+                  chosen,
+                  typeof value.avatar === 'string' ? value.avatar.trim() : undefined,
+                ),
+              }),
+          );
+        })()}
         ${this._renderSwatches(ctx, 'add-color', draft.color, undefined, (color) =>
           update({ ...draft, color: color || undefined }),
         )}
@@ -11283,7 +11339,9 @@ export class CalendarCardProEditor extends LitElement {
     const chassis = Subforms.chassisSchemas(ctx.language, config);
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
     const others = this._profileList().filter((each) => each.id !== id);
-    const avatarKind = Profiles.avatarKindOf(head.avatar);
+    // A choice that holds a value draws its field before one is given, as the word lists' modes
+    // are held (`_wordModes`): written, Icon with no icon would read back as Automatic.
+    const avatarKind = this._avatarKinds.get(id) ?? Profiles.avatarKindOf(head.avatar);
     const avatarValue = typeof head.avatar === 'string' ? head.avatar : '';
     const own = html`<section class="page-group" data-heading="profile-own">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'profiles.heading.own')}</h3>
@@ -11328,6 +11386,10 @@ export class CalendarCardProEditor extends LitElement {
         (value) => {
           const kind = value.avatar_kind as Profiles.AvatarKind;
           if (kind === avatarKind) return;
+          const kinds = new Map(this._avatarKinds);
+          if (Profiles.AVATAR_VALUE_KINDS.includes(kind)) kinds.set(id, kind);
+          else kinds.delete(id);
+          this._avatarKinds = kinds;
           this._writeProfile(id, this._string(ctx, 'profiles.avatar'), {
             avatar: Profiles.avatarFor(kind, undefined),
           });
@@ -11631,6 +11693,9 @@ export class CalendarCardProEditor extends LitElement {
     </section>`;
   }
 
+  /** Each profile's Avatar choice made before its value is given, by id, for the session. */
+  @state() private _avatarKinds = new Map<string, Profiles.AvatarKind>();
+
   /** The line Add Here left on a profile's page, while it stands. */
   @state() private _attachNote?: {
     readonly id: string;
@@ -11743,52 +11808,67 @@ export class CalendarCardProEditor extends LitElement {
     const id = profile.id;
     const head = Profiles.headOf(this._rawConfig, id);
     const written = head.visibility;
-    const conditions = Array.isArray(written) ? written : written === undefined ? [] : [written];
+    const emittedKey = `profile:${id}`;
+    // Undefined where something in the list, at any depth, is not a condition: only the YAML box
+    // shows that as written (`editableConditions`).
+    const conditions = this._conditionsFor(emittedKey, id, written);
     const only =
       profile.calendars.length + profile.lists.length === 1
         ? (profile.calendars[0] ?? profile.lists[0])
         : undefined;
-    const write = (value: unknown) => {
-      const next = Array.isArray(value) && value.length > 0 ? value : undefined;
+    const write = (next: ReadonlyArray<unknown> | undefined) => {
       if (Value.deepEqual(next, written)) return;
       this._writeProfile(id, this._string(ctx, 'heading.who_sees_it'), { visibility: next });
     };
-    const editor = conditionsEditorDefined()
-      ? html`<div
-          class="field entity-visibility"
-          data-focus="profile-visibility"
-          tabindex="-1"
-          role="group"
-          aria-label=${this._string(ctx, 'heading.who_sees_it')}
-          @context-request=${(event: Event) => {
-            if (only !== undefined) provideCalendar(event, only);
-          }}
-        >
-          ${keyed(
-            id,
-            html`<ha-card-conditions-editor
-              data-hass="live"
-              .hass=${this.hass}
-              .conditions=${conditions}
-              @value-changed=${(event: CustomEvent) => {
-                event.stopPropagation();
-                write((event.detail as { value?: unknown } | undefined)?.value);
-              }}
-            ></ha-card-conditions-editor>`,
-          )}
-        </div>`
-      : (() => {
-          if (this.isConnected) awaitConditionsEditor(this);
-          return this._renderPeopleField(
-            ctx,
-            'profile-visibility',
-            [{ name: 'visibility', selector: { object: {} } }],
-            written === undefined ? {} : { visibility: written },
-            this._string(ctx, 'heading.who_sees_it'),
-            '',
-            (value) => write(value.visibility),
-          );
-        })();
+    const editor =
+      conditions !== undefined && conditionsEditorDefined()
+        ? html`<div
+            class="field entity-visibility"
+            data-focus="profile-visibility"
+            tabindex="-1"
+            role="group"
+            aria-label=${this._string(ctx, 'heading.who_sees_it')}
+            @context-request=${(event: Event) => {
+              if (only !== undefined) provideCalendar(event, only);
+            }}
+          >
+            ${keyed(
+              id,
+              html`<ha-card-conditions-editor
+                data-hass="live"
+                .hass=${this.hass}
+                .conditions=${conditions}
+                @value-changed=${(event: CustomEvent) => {
+                  event.stopPropagation();
+                  // Home Assistant's editor sends the whole list, empty once the last condition
+                  // goes; anything else is not its change.
+                  const sent: unknown = (event.detail as { value?: unknown } | undefined)?.value;
+                  if (!Array.isArray(sent)) return;
+                  this._emittedConditions.set(emittedKey, { entityId: id, conditions: sent });
+                  write(sent.length > 0 ? sent : undefined);
+                }}
+              ></ha-card-conditions-editor>`,
+            )}
+          </div>`
+        : (() => {
+            if (this.isConnected && !conditionsEditorDefined()) awaitConditionsEditor(this);
+            return this._renderPeopleField(
+              ctx,
+              'profile-visibility',
+              [{ name: 'visibility', selector: { object: {} } }],
+              written === undefined ? {} : { visibility: written },
+              this._string(ctx, 'heading.who_sees_it'),
+              '',
+              (value) => {
+                // One condition typed alone is a list of one, as the card reads it; only an empty
+                // box clears them, and a value no condition reads leaves what is written.
+                const typed = value.visibility;
+                if (typed === undefined || typed === null || typed === '') write(undefined);
+                else if (Array.isArray(typed)) write(typed.length > 0 ? typed : undefined);
+                else if (typeof typed === 'object') write([typed]);
+              },
+            );
+          })();
     return html`<section class="page-group" data-heading="profile-visibility">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'heading.who_sees_it')}</h3>
       <p class="hint">${this._string(ctx, 'profiles.visibility_note')}</p>
@@ -13178,6 +13258,8 @@ export class CalendarCardProEditor extends LitElement {
       const next = Preview.withPreview(session, preview as Record<string, unknown>);
       if (next !== session) {
         session = next;
+        // Held before it is sent, so an echo Home Assistant answers at once reads as this run's.
+        this._split = session;
         if (!session.onCard) {
           this.dispatchEvent(
             new CustomEvent('config-changed', {
@@ -16570,8 +16652,16 @@ export class CalendarCardProEditor extends LitElement {
     make: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown> | undefined,
   ): void {
     const before = this._rawConfig;
+    // Each list keeps its key by its entity wherever the write moves it, as a profile's move or
+    // removal regroups `todo_lists` (`profiles.ts` › `regroup`).
+    const listsBefore = this._todoListState();
     const next = make(before);
     if (next === undefined) return;
+    this._todoListKeys = TodoList.carryListKeys(
+      listsBefore,
+      next.todo_lists,
+      this._mintTodoListKey,
+    );
     for (const key of Object.keys(before)) {
       if (!Helpers.hasOwn(next, key)) this._authoredRootKeys.delete(key);
     }
