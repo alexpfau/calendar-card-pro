@@ -1464,7 +1464,12 @@ export function itemSession(
           moveLines.push(fill(strings.descriptionNotKept, { list: target.name }));
         }
         // Assignees and priority are kept in the notes, and lost with them (DESIGN A3).
-        if (target && losesLine(row.item.description, target.keeps.notes)) {
+        // Its line as it would go, the assignee and priority picked here included.
+        const sent = notesToSend(row.item.description, {
+          ...(draft.assignees !== undefined && { assignees: draft.assignees }),
+          ...(draft.priority !== undefined && { priority: draft.priority }),
+        });
+        if (target && losesLine(sent, target.keeps.notes)) {
           moveLines.push(fill(strings.lineNotKept, { list: target.name }));
         }
         if (target && dueDraft.on && !target.keeps.date) {

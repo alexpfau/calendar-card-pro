@@ -11,8 +11,8 @@
  * kept, in their order, and written back untouched.
  *
  * Written: at the end of the notes, after the person's own, which stay byte for byte, on the card's
- * next write of it; a line nothing on changed goes back as it was written. A line
- * left with nothing to say is dropped, unless an earlier line of the same shape would then be read
+ * next write of it; a line nothing on changed goes back exactly as it was written, an empty one
+ * included. A line an edit left with nothing to say is dropped, unless an earlier line of the same shape would then be read
  * in its place, when an empty `CCP-META/1:` stays to hold that one down as notes.
  *
  * The grammar: `CCP-META/1:`, then `key=value` pairs separated by `;`, each value a list separated
@@ -105,7 +105,9 @@ function lineOf(text: string): NotesLine | null {
   const pairs = pairsOf(match[1]);
   if (!pairs) return null;
   const line = { pairs };
-  WRITTEN.set(line, text.replace(/[ \t\r]+$/, ''));
+  // Exactly as written, its spaces included, so a write that changes nothing of it sends it back
+  // byte for byte (DESIGN A3).
+  WRITTEN.set(line, text.replace(/\r$/, ''));
   return line;
 }
 
@@ -186,9 +188,10 @@ const holdsLine = (body: string) =>
  */
 export function composeNotes(body: string | null, line: NotesLine | null): string | null {
   const text = body ?? '';
-  const says = !!line && line.pairs.length > 0;
+  // A line read from the notes and not changed goes back as it was, even one with nothing to say.
+  const says = !!line && (line.pairs.length > 0 || WRITTEN.has(line));
   if (!says && !holdsLine(text)) return text || null;
-  const shown = lineText(line && says ? line : NO_LINE);
+  const shown = lineText(says ? line : NO_LINE);
   if (text === '') return shown;
   return `${text}${text.includes('\r\n') ? '\r\n' : '\n'}${shown}`;
 }

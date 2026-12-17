@@ -307,8 +307,8 @@ describe('a person’s list', () => {
     expect(facesOf(row(page.card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
     document.body.replaceChildren();
     const { card } = await onDestination('today');
-    // Hers by her list, whatever an assignment made elsewhere says (model A).
-    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([BEN_PICTURE]);
+    // Where lists meet, whoever it is assigned to: Anna, though it is on Ben's list (A4).
+    expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
     // Where faces say who, the line under the title names the list alone.
     expect(row(card, ERRANDS, 'e1')?.querySelector('.todo-meta .todo-label')).toBeNull();
     expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
@@ -383,14 +383,16 @@ describe('a card without people', () => {
     expect(card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
   });
 
-  it('takes no priority unless it sets one, since it assigns nothing', async () => {
-    const unset = await onDestination(`list:${CHORES}`, { todos: { sidebar_min_rows: 2 } });
+  it('takes no priority unless it sets one, while it assigns nothing', async () => {
+    const unset = await onDestination(`list:${CHORES}`, {
+      todos: { sidebar_min_rows: 2, assignees: false },
+    });
     expect(unset.card.shadowRoot!.querySelector('.todo-priority')).toBeNull();
     // Its notes line is still read and hidden: every card does (DESIGN §3).
     expect(text(row(unset.card, CHORES, 'y1')?.querySelector('.todo-notes'))).toBe('Double A');
     document.body.replaceChildren();
     const set = await onDestination(`list:${CHORES}`, {
-      todos: { sidebar_min_rows: 2, priority: true },
+      todos: { sidebar_min_rows: 2, assignees: false, priority: true },
     });
     expect(text(row(set.card, CHORES, 'y1')?.querySelector('.todo-title .todo-priority'))).toBe(
       '!!!',

@@ -284,6 +284,15 @@ describe('the one write contract for the notes line (DESIGN A3)', () => {
     );
   });
 
+  it('writes an unchanged line back byte for byte, its spaces and an empty line included', () => {
+    expect(notesToSend('Tap\nCCP-META/1: priority=low  ', { body: 'Sink' })).toBe(
+      'Sink\nCCP-META/1: priority=low  ',
+    );
+    expect(notesToSend('Tap\nCCP-META/1:', { body: 'Sink' })).toBe('Sink\nCCP-META/1:');
+    // An edit that leaves it with nothing to say drops it.
+    expect(notesToSend('Tap\nCCP-META/1: priority=low', { priority: null })).toBe('Tap');
+  });
+
   it('sends no notes to a list that keeps none, and says when that loses the line', () => {
     expect(notesToSend(STORED, {}, false)).toBeNull();
     expect(losesLine(STORED, false)).toBe(true);
@@ -325,7 +334,8 @@ const ROSTER: TodoRoster = {
     { token: 'person.anna', profile: 'anna', name: 'Anna' },
     { token: 'person.ben', profile: 'ben', name: 'Ben' },
   ],
-  takesAssignees: (listId) => listId === HOUSEHOLD,
+  // Every list that keeps notes, on a card with two or more profiles (`TodoRoster.takesAssignees`).
+  takesAssignees: () => true,
 };
 
 /** A page holding both lists, delivered; Household keeping notes unless `mask` says otherwise. */
@@ -405,7 +415,7 @@ describe('a card reading the line', () => {
     const off = modelOf(at, { priority: false }, ROSTER);
     expect(off.notesLine).toMatchObject({ assigning: true, priority: false });
     expect(off.lists[0].prioritizes).toBe(false);
-    // A profile's own list hands its to-dos out too (DESIGN §3), whatever the roster says of it.
+    // A profile's own list hands its to-dos out too (DESIGN §3).
     expect(annas.assigns).toBe(true);
     expect(notesOf(annas.rows[0])).toBe('Batteries');
     expect(household.rows[0].meta?.assignees).toEqual(['person.anna', 'person.ben']);
@@ -413,8 +423,16 @@ describe('a card reading the line', () => {
 
   it('offers Assigned To only with two or more profiles, and assigns nothing without notes', async () => {
     const people = await setup(items);
-    const one = modelOf(people, {}, { ...ROSTER, people: ROSTER.people.slice(0, 1) });
-    expect(one.notesLine).toMatchObject({ assigning: true, offersAssignees: false });
+    // One profile: nobody else to give a to-do to, so no list takes assignees.
+    const one = modelOf(
+      people,
+      {},
+      {
+        people: ROSTER.people.slice(0, 1),
+        takesAssignees: () => false,
+      },
+    );
+    expect(one.notesLine).toMatchObject({ assigning: false, offersAssignees: false });
     expect(modelOf(people, {}, { ...ROSTER, people: [] }).notesLine).toMatchObject({
       assigning: false,
       offersAssignees: false,

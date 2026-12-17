@@ -184,8 +184,9 @@ export function peopleNames(session: Session, tokens: readonly string[]): string
 
 /**
  * The words a row's name adds for its people and priority: ", assigned to Anna and Ben, high
- * priority", or ", not assigned" for a to-do nobody the card recognizes was given, on a list that
- * assigns on a card that offers Assigned To (DESIGN §3), so the words say it where no face can.
+ * priority", or ", not assigned" for a to-do nobody the card recognizes was given, on a card that
+ * offers Assigned To, a list that keeps no notes included (DESIGN §3, A4), so the words say it
+ * where no face can.
  * Empty where it has neither.
  *
  * @param session - The surface's session
@@ -203,7 +204,7 @@ export function whoWords(
   const s = session.strings();
   const people = tokens.length
     ? `, ${fill(s.assignedToNames, { names: peopleNames(session, tokens) })}`
-    : list?.assigns && session.model().notesLine?.offersAssignees
+    : list && session.model().notesLine?.offersAssignees
       ? `, ${s.notAssignedWords}`
       : '';
   const level =

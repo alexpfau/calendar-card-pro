@@ -290,7 +290,7 @@ function soleList(calendar: LegendCalendar): LegendCalendar | undefined {
  */
 function chipClass(legend: CalendarLegend, calendar: LegendCalendar): string {
   return (
-    (calendar.shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
+    ((soleList(calendar) ?? calendar).shown ? 'legend-chip' : 'legend-chip hidden-calendar') +
     (legend.lists?.includes(calendar) || soleList(calendar) ? ' todo-list' : '') +
     (calendar.face ? ' faced' : '') +
     (calendar.parts && !soleList(calendar)
@@ -744,7 +744,10 @@ export function onlyChosenName(legend: CalendarLegend): string | undefined {
   const only = legend.only;
   if (only?.chosen === undefined) return undefined;
   if (only.chosen === only.unassignedKey) return only.notAssigned;
-  return legendItems(legend).find((calendar) => calendar.id === only.chosen)?.name;
+  // A profile's chip first, whose key Only holds, then the calendars and lists split under one.
+  return [...legend.calendars, ...(legend.lists ?? []), ...legendItems(legend)].find(
+    (calendar) => calendar.id === only.chosen,
+  )?.name;
 }
 
 /**
@@ -786,7 +789,9 @@ export function renderOnlyLine(legend: CalendarLegend): TemplateResult | typeof 
   const only = legend.only;
   const name = onlyChosenName(legend);
   if (!only || name === undefined) return nothing;
-  const chip = legendItems(legend).find((calendar) => calendar.id === only.chosen);
+  const chip = [...legend.calendars, ...(legend.lists ?? []), ...legendItems(legend)].find(
+    (calendar) => calendar.id === only.chosen,
+  );
   const mark = chip ? onlyMark(chip) : unassignedMark();
   return html`<div class="card-toolbar legend-only-line">
     <span

@@ -84,13 +84,14 @@ describe('the Café & Shop card behaves as its page describes', () => {
     { timeout: 15_000 },
     async () => {
       const { root } = await cafe();
+      // Keyed by profile once the card reads the story's older YAML through its upgrade.
       expect(chips(root)).toEqual([
-        'identity:maya',
-        'identity:ben',
-        'identity:leo',
-        'calendar.shifts_bookings',
-        'identity:cafe',
-        'identity:shop',
+        'profile:maya',
+        'profile:ben',
+        'profile:leo',
+        'profile:shifts_bookings',
+        'profile:cafe',
+        'profile:shop',
       ]);
       // Only lives in the filter's menu, whose button every card with Only draws (RD3 §8).
       expect(root.querySelector('.legend-only-control')).toBeNull();

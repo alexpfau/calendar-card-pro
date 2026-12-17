@@ -3293,9 +3293,10 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
-   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less the lists Only
-   * reads assigned to-dos from, which are shown in part (`_onlyReadsLists`). The same set where Only
-   * reads none, and the same object while neither moved.
+   * What the card draws its lanes and to-dos from: `_activeHiddenCalendars`, less every list while
+   * Only reads assignments (`_onlyReadsLists`): its rule decides each to-do (`todos/only.ts`, DESIGN
+   * A4), a list that keeps no notes included, whose to-dos are nobody's and so its own profile's.
+   * The same set where Only reads none, and the same object while neither moved.
    */
   private get _drawnHidden(): ReadonlySet<string> {
     const hidden = this._activeHiddenCalendars;
@@ -3303,11 +3304,7 @@ class CalendarCardPro extends LitElement {
     if (only === null || !this._onlyReadsLists(only)) return hidden;
     const memo = this._drawnHiddenMemo;
     if (memo?.hidden === hidden && memo.only === only) return memo.drawn;
-    const drawn = new Set(
-      [...hidden].filter(
-        (id) => !this._todoSetup.lists.includes(id) || !this._todoRoster().takesAssignees(id),
-      ),
-    );
+    const drawn = new Set([...hidden].filter((id) => !this._todoSetup.lists.includes(id)));
     this._drawnHiddenMemo = { hidden, only, drawn };
     return drawn;
   }

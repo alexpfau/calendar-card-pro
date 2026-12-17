@@ -17,6 +17,7 @@ import {
   type Card,
   ERRANDS,
   LIST_CARD,
+  SHOPPING,
   home,
   mount,
   text,
@@ -63,17 +64,15 @@ const BENS = [pushed('e1', 'Charge the drill')];
  */
 const CAFE = {
   view: 'list',
-  identities: [
-    { id: 'maya', kind: 'person', name: 'Maya', person: 'person.maya' },
-    { id: 'ben', kind: 'person', name: 'Ben', person: 'person.ben' },
-    { id: 'leo', kind: 'person', name: 'Leo' },
-    { id: 'cafe', kind: 'shared', name: 'Café', color: '#8d6e63' },
+  config_version: 7,
+  entities: undefined,
+  profiles: [
+    { id: 'maya', name: 'Maya', person: 'person.maya' },
+    { id: 'ben', name: 'Ben', person: 'person.ben', calendars: [ANNA], todo_lists: [ERRANDS] },
+    { id: 'leo', name: 'Leo' },
+    { id: 'cafe', name: 'Café', color: '#8d6e63', todo_lists: [CHORES] },
   ],
-  entities: [{ entity: ANNA, belongs_to: 'ben' }],
-  todo_lists: [
-    { entity: CHORES, belongs_to: 'cafe' },
-    { entity: ERRANDS, belongs_to: 'ben' },
-  ],
+  todo_lists: undefined,
   toolbar: { show: true, legend: 'chips' },
 };
 
@@ -131,14 +130,14 @@ describe('per-to-do filtering', () => {
   it('gives a person who holds nothing a chip of their own, ahead of the rest', async () => {
     const { card } = await cafe();
     expect(Object.keys(chips(card))).toEqual([
-      'identity:maya',
-      'identity:leo',
-      'identity:ben',
-      'identity:cafe',
+      'profile:maya',
+      'profile:leo',
+      'profile:ben',
+      'profile:cafe',
     ]);
   });
 
-  it('draws the look of a person who holds nothing, on her chip and in Only’s picker', async () => {
+  it('draws the look of a person who holds nothing on her chip', async () => {
     const at = home();
     Object.assign(at.hass.states, {
       'person.maya': {
@@ -148,13 +147,10 @@ describe('per-to-do filtering', () => {
         last_changed: '2026-11-20T08:00:00Z',
       },
     });
-    const identities = [
-      { id: 'maya', kind: 'person', name: 'Maya', person: 'person.maya' },
-      { id: 'ben', kind: 'person', name: 'Ben', label: 'mdi:coffee' },
-      { id: 'leo', kind: 'person', name: 'Leo' },
-      { id: 'cafe', kind: 'shared', name: 'Café', color: '#8d6e63' },
-    ];
-    const { card } = await cafe({ identities, entities: [ANNA] }, at);
+    const profiles = CAFE.profiles.map((profile) =>
+      profile.id === 'ben' ? { ...profile, person: undefined, avatar: 'mdi:coffee' } : profile,
+    );
+    const { card } = await cafe({ profiles }, at);
     const faceOf = (selector: string) => {
       const face = $(card, selector)!;
       return (
@@ -163,7 +159,7 @@ describe('per-to-do filtering', () => {
         text(face.querySelector('.legend-chip-initial'))
       );
     };
-    for (const where of ['.legend-chip[data-calendar="identity:%"] .legend-chip-face']) {
+    for (const where of ['.legend-chip[data-calendar="profile:%"] .legend-chip-face']) {
       expect(['maya', 'ben', 'leo'].map((who) => faceOf(where.replace('%', who)))).toEqual([
         '/api/image/maya.png',
         'mdi:coffee',
@@ -174,12 +170,12 @@ describe('per-to-do filtering', () => {
 
   it('gives none where the card assigns nothing', async () => {
     const { card } = await cafe({ todos: { sidebar_min_rows: 2, assignees: false } });
-    expect(Object.keys(chips(card))).toEqual(['identity:ben', 'identity:cafe']);
+    expect(Object.keys(chips(card))).toEqual(['profile:ben', 'profile:cafe']);
   });
 
   it('hides a to-do once every one of its assignees is off, and their own list with them', async () => {
     const { card } = await cafe();
-    await press(card, '.legend-chip[data-calendar="identity:ben"]');
+    await press(card, '.legend-chip[data-calendar="profile:ben"]');
     // Ben's own list goes; Prepare the party has Maya too, and nobody has Restock the shelf.
     expect(await titles(card)).toEqual([
       'Descale the machine',
@@ -187,20 +183,20 @@ describe('per-to-do filtering', () => {
       'Count the till',
       'Restock the shelf',
     ]);
-    await press(card, '.legend-chip[data-calendar="identity:maya"]');
+    await press(card, '.legend-chip[data-calendar="profile:maya"]');
     expect(await titles(card)).toEqual(['Count the till', 'Restock the shelf']);
   });
 
   it('hides a shared space’s whole list with its chip, assigned to-dos included', async () => {
     const { card } = await cafe();
-    await press(card, '.legend-chip[data-calendar="identity:cafe"]');
+    await press(card, '.legend-chip[data-calendar="profile:cafe"]');
     expect(await titles(card)).toEqual(['Charge the drill']);
   });
 
   it('hides the to-dos of a person whose chip holds lists alone, once it is off', async () => {
     const { card } = await cafe({ entities: [ANNA] });
-    expect(chips(card)['identity:ben']).toBe(true);
-    await press(card, '.legend-chip[data-calendar="identity:ben"]');
+    expect(chips(card)['profile:ben']).toBe(true);
+    await press(card, '.legend-chip[data-calendar="profile:ben"]');
     expect(await titles(card)).toEqual([
       'Descale the machine',
       'Prepare the party',
@@ -215,7 +211,7 @@ describe('per-to-do filtering', () => {
     at.fake.push(ERRANDS, BENS);
     await settle([card]);
     for (const who of ['maya', 'leo', 'ben']) {
-      await press(card, `.legend-chip[data-calendar="identity:${who}"]`);
+      await press(card, `.legend-chip[data-calendar="profile:${who}"]`);
     }
     await press(card, '[data-view="todos"]');
     await press(card, '.todo-rail [data-at="all"]');
@@ -224,16 +220,18 @@ describe('per-to-do filtering', () => {
     expect(drawn(card)).toHaveLength(5);
   });
 
-  it('keeps a person used twice shown while either of their chips is on', async () => {
-    const identities = [
-      ...CAFE.identities,
-      { id: 'maya_work', kind: 'person', name: 'Maya · Work', person: 'person.maya' },
+  it('reads an older person token as the first profile linking her, never the second (A1)', async () => {
+    const profiles = [
+      ...CAFE.profiles,
+      { id: 'maya_work', name: 'Maya · Work', person: 'person.maya' },
     ];
-    const { card } = await cafe({ identities });
-    await press(card, '.legend-chip[data-calendar="identity:maya"]');
-    expect(await titles(card)).toContain('Descale the machine');
-    await press(card, '.legend-chip[data-calendar="identity:maya_work"]');
+    const { card } = await cafe({ profiles });
+    // `person.maya` is Maya's, the first profile linking her: Maya · Work's chip keeps nothing of it.
+    await press(card, '.legend-chip[data-calendar="profile:maya"]');
     expect(await titles(card)).not.toContain('Descale the machine');
+    await press(card, '.legend-chip[data-calendar="profile:maya"]');
+    await press(card, '.legend-chip[data-calendar="profile:maya_work"]');
+    expect(await titles(card)).toContain('Descale the machine');
   });
 });
 
@@ -243,26 +241,26 @@ describe('Only', () => {
     await onlyFromMenu(card, 'Maya');
     expect(await titles(card)).toEqual(['Descale the machine', 'Prepare the party']);
     expect(chips(card)).toEqual({
-      'identity:maya': true,
-      'identity:leo': false,
-      'identity:ben': false,
-      'identity:cafe': false,
+      'profile:maya': true,
+      'profile:leo': false,
+      'profile:ben': false,
+      'profile:cafe': false,
     });
     // Ben's calendar hides with everything else that is not Maya's.
-    expect((card as Hosted)._activeHiddenCalendars.has('identity:ben')).toBe(true);
+    expect((card as Hosted)._activeHiddenCalendars.has('profile:ben')).toBe(true);
   });
 
   it('shows a person with sources everything of theirs, and their to-dos elsewhere', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Ben');
-    expect(await titles(card)).toEqual(['Order oat milk', 'Prepare the party', 'Charge the drill']);
-    expect((card as Hosted)._activeHiddenCalendars.has('identity:ben')).toBe(false);
+    expect(await titles(card)).toEqual(['Charge the drill', 'Order oat milk', 'Prepare the party']);
+    expect((card as Hosted)._activeHiddenCalendars.has('profile:ben')).toBe(false);
   });
 
-  it('shows the to-dos nobody took under Not assigned, and nothing of anyone’s own', async () => {
+  it('shows the to-dos nobody took under Not assigned, on every list, a profile’s own too (A4)', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Not assigned');
-    expect(await titles(card)).toEqual(['Restock the shelf']);
+    expect(await titles(card)).toEqual(['Charge the drill', 'Restock the shelf']);
   });
 
   it('reads a to-do as its rows draw it: nobody’s for a stranger, hers by her identity’s id', async () => {
@@ -274,7 +272,7 @@ describe('Only', () => {
     ]);
     await settle([card]);
     await onlyFromMenu(card, 'Not assigned');
-    expect(await titles(card)).toEqual(['Restock the shelf', 'Water the fern']);
+    expect(await titles(card)).toEqual(['Charge the drill', 'Restock the shelf', 'Water the fern']);
     await onlyFromMenu(card, 'Maya');
     expect(await titles(card)).toEqual([
       'Descale the machine',
@@ -283,45 +281,45 @@ describe('Only', () => {
     ]);
   });
 
-  it('shows a shared space’s whole list, and nothing else', async () => {
+  it('shows a shared profile’s untouched to-dos, never those given to someone (A4)', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Café');
-    expect(await titles(card)).toEqual(JOBS.map((job) => job.summary));
+    expect(await titles(card)).toEqual(['Restock the shelf']);
   });
 
   it('leaves the chips’ own choices alone, and brings them back once pressed again', async () => {
     const { card } = await cafe();
-    await press(card, '.legend-chip[data-calendar="identity:leo"]');
+    await press(card, '.legend-chip[data-calendar="profile:leo"]');
     await onlyFromMenu(card, 'Maya');
     await onlyFromMenu(card, 'Maya');
     expect(chips(card)).toEqual({
-      'identity:maya': true,
-      'identity:leo': false,
-      'identity:ben': true,
-      'identity:cafe': true,
+      'profile:maya': true,
+      'profile:leo': false,
+      'profile:ben': true,
+      'profile:cafe': true,
     });
   });
 
   it('turns a chip pressed under it from what it showed, the others coming back as they were', async () => {
     const { card } = await cafe();
     await onlyFromMenu(card, 'Maya');
-    await press(card, '.legend-chip[data-calendar="identity:ben"]');
+    await press(card, '.legend-chip[data-calendar="profile:ben"]');
     expect($(card, '.legend-only-line')).toBeNull();
     expect(chips(card)).toEqual({
-      'identity:maya': true,
-      'identity:leo': true,
-      'identity:ben': true,
-      'identity:cafe': true,
+      'profile:maya': true,
+      'profile:leo': true,
+      'profile:ben': true,
+      'profile:cafe': true,
     });
     await onlyFromMenu(card, 'Maya');
-    await press(card, '.legend-chip[data-calendar="identity:maya"]');
-    expect(chips(card)['identity:maya']).toBe(false);
-    expect(chips(card)['identity:ben']).toBe(true);
+    await press(card, '.legend-chip[data-calendar="profile:maya"]');
+    expect(chips(card)['profile:maya']).toBe(false);
+    expect(chips(card)['profile:ben']).toBe(true);
     // A gray chip of one person alone shows them.
-    await press(card, '.legend-chip[data-calendar="identity:maya"]');
+    await press(card, '.legend-chip[data-calendar="profile:maya"]');
     await onlyFromMenu(card, 'Maya');
-    await press(card, '.legend-chip[data-calendar="identity:leo"]');
-    expect(chips(card)['identity:leo']).toBe(true);
+    await press(card, '.legend-chip[data-calendar="profile:leo"]');
+    expect(chips(card)['profile:leo']).toBe(true);
   });
 
   it('is chosen in the filter’s menu, each row’s Only saying whether it is shown', async () => {
@@ -366,7 +364,7 @@ describe('Only', () => {
     await onlyFromMenu(card, 'Maya');
     const stored = JSON.parse(localStorage.getItem(VIEW_CHOICE_STORAGE_KEY)!);
     expect(Object.values(stored.choices)).toEqual([
-      expect.objectContaining({ only: 'identity:maya' }),
+      expect.objectContaining({ only: 'profile:maya' }),
     ]);
     card.remove();
     const again = await cafe({ toolbar }, at);
@@ -394,7 +392,7 @@ describe('Only', () => {
     const second = await cafe({}, at);
     await onlyFromMenu(first.card, 'Maya');
     window.removeEventListener(LEGEND_CHANGED_EVENT, listen);
-    expect(changes[changes.length - 1]?.only).toBe('identity:maya');
+    expect(changes[changes.length - 1]?.only).toBe('profile:maya');
     await settle([second.card]);
     expect(await titles(second.card)).toEqual(['Descale the machine', 'Prepare the party']);
   });
@@ -404,20 +402,21 @@ describe('Only', () => {
     const config = {
       ...LIST_CARD,
       ...CAFE,
-      todo_lists: [
-        { entity: CHORES, belongs_to: 'cafe', visibility: [{ condition: 'user', users: ['u'] }] },
-        { entity: ERRANDS, belongs_to: 'ben' },
-      ],
+      profiles: CAFE.profiles.map((profile) =>
+        profile.id === 'cafe'
+          ? { ...profile, visibility: [{ condition: 'user', users: ['u'] }] }
+          : profile,
+      ),
     };
     writeOnlyChoice(
       configFingerprint({ type: 'custom:calendar-card-pro', ...config }),
-      'identity:maya',
+      'profile:cafe',
     );
     const card = await mount(config, at, JOBS, [], []);
     at.fake.push(ERRANDS, BENS);
     await settle([card]);
-    // Maya holds nothing, and no list this viewer sees takes assignees: no chip of hers, no Only.
-    expect(chips(card)['identity:maya']).toBeUndefined();
+    // Café's conditions hide it from this viewer: no chip of its own, and Only shows everyone.
+    expect(chips(card)['profile:cafe']).toBeUndefined();
     expect((card as Hosted)._activeHiddenCalendars.size).toBe(0);
     expect(await titles(card)).toEqual(['Charge the drill']);
   });
@@ -430,23 +429,17 @@ describe('Only', () => {
     expect((card as Hosted)._activeHiddenCalendars.size).toBe(0);
   });
 
-  it('is not offered on a card without people or shared spaces', async () => {
+  it('is not offered on a card without lists, which keeps its strip and menu as they were', async () => {
     const at = home();
+    const calendars = { type: 'custom:calendar-card-pro', entities: [ANNA, 'calendar.ben'] };
     const card = await mount(
-      { ...LIST_CARD, toolbar: { show: true, legend: 'chips' } },
+      { ...calendars, todo_lists: undefined, toolbar: { show: true, legend: 'chips' } },
       at,
-      JOBS,
-      [],
-      [],
     );
     expect($(card, '.legend-chip')).not.toBeNull();
-    expect($(card, '.legend-only')).toBeNull();
-    card.setConfig({
-      type: 'custom:calendar-card-pro',
-      entities: [ANNA],
-      ...LIST_CARD,
-      toolbar: { show: true, legend: 'menu' },
-    });
+    // Chips that fit draw no filter button: Only would show what one chip does.
+    expect($(card, '.legend-button')).toBeNull();
+    card.setConfig({ ...calendars, toolbar: { show: true, legend: 'menu' } });
     await settle([card]);
     await press(card, '.legend-button');
     expect($(card, '.legend-menu-only')).toBeNull();
@@ -457,7 +450,12 @@ describe('a card with lists alone and people', () => {
   it('draws the filter’s button, with Only on its rows', async () => {
     const at = home();
     const card = await mount(
-      { ...LIST_CARD, ...CAFE, entities: [], toolbar: { show: true, legend: 'chips' } },
+      {
+        ...LIST_CARD,
+        ...CAFE,
+        profiles: CAFE.profiles.map(({ calendars: _calendars, ...profile }) => profile),
+        toolbar: { show: true, legend: 'chips' },
+      },
       at,
       JOBS,
       [],
@@ -530,6 +528,31 @@ describe('one Only table on every surface (DESIGN A4)', () => {
     expect(view).toEqual(expected);
     expect(sidebar).toEqual(expected);
     expect(days).toEqual(expected);
+  });
+});
+
+describe('a list that keeps no notes under Only (DESIGN A4)', () => {
+  // Shopping keeps no notes: its to-dos are nobody's, and so its own profile's, Maya's.
+  const profiles = CAFE.profiles.map((profile) =>
+    profile.id === 'maya' ? { ...profile, todo_lists: [SHOPPING] } : profile,
+  );
+  const OAT = pushed('s1', 'Oat milk');
+
+  async function under(only: string) {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, ...CAFE, profiles }, at, JOBS, [], [OAT]);
+    at.fake.push(ERRANDS, BENS);
+    await settle([card]);
+    await onlyFromMenu(card, only);
+    return titles(card);
+  }
+
+  it('shows its to-dos under its own profile and under Not assigned, never under another', async () => {
+    expect(await under('Maya')).toEqual(['Oat milk', 'Descale the machine', 'Prepare the party']);
+    document.body.replaceChildren();
+    expect(await under('Ben')).not.toContain('Oat milk');
+    document.body.replaceChildren();
+    expect(await under('Not assigned')).toContain('Oat milk');
   });
 });
 
