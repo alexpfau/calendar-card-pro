@@ -2862,6 +2862,33 @@ describe('where the add row sits (backlog item 848)', () => {
     expect(body.scrollTop).toBe(40);
   });
 
+  it('keeps a typed field in view as a copy above it lands and goes, near the pane’s top', async () => {
+    const at = home();
+    const card = await onList(CHORES, at, { card_height: '600px' });
+    await open(card);
+    const body = $(card, '.todo-pane-body')!;
+    const row = $(card, '.todo-add-row')!;
+    const sent = () => !!row.previousElementSibling?.querySelector('.todo-pending-row');
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500 } as DOMRect);
+    // Near the pane's top while its copy stands above it; 44 px higher, past the top, once it goes.
+    vi.spyOn(field(card), 'getBoundingClientRect').mockImplementation(
+      () => (sent() ? { top: 10, bottom: 50 } : { top: -34, bottom: 6 }) as DOMRect,
+    );
+    await type(card, field(card), 'Bins in');
+    await key(card, field(card), 'Enter');
+    expect(sent()).toBe(true);
+    body.scrollTop = 100;
+    at.fake.calls[0].resolve();
+    at.fake.push(CHORES, [
+      pushed('w1', 'Water the plants'),
+      pushed('d1', 'Dust the shelves'),
+      pushed('b1', 'Bins in'),
+    ]);
+    await settle([card]);
+    expect(sent()).toBe(false);
+    expect(body.scrollTop).toBe(66);
+  });
+
   it('keeps its row, and focus in it, when a list’s first to-do arrives', async () => {
     const at = home();
     const card = await onList(SHOPPING, at);

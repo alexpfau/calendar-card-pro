@@ -1631,11 +1631,13 @@ export function createView(
       `.todo-add-row[data-row="${CSS.escape(`board:${listId}`)}"]`,
     );
     if (!row) return undefined;
+    // Its live copies only: one on its way out, put back for its motion, goes by itself.
     const copies = row.previousElementSibling;
-    const sent =
-      copies instanceof HTMLElement && copies.classList.contains('todo-pending')
-        ? copies.offsetHeight
-        : 0;
+    const sent = copies?.classList.contains('todo-pending')
+      ? [...copies.children]
+          .filter((copy): copy is HTMLElement => copy instanceof HTMLElement && !leaving(copy))
+          .reduce((sum, copy) => sum + copy.offsetHeight, 0)
+      : 0;
     if (!row.classList.contains('open') && !sent) return undefined;
     const margin = Number.parseFloat(getComputedStyle(row).marginBlockEnd) || 0;
     return row.offsetHeight + margin + sent;
@@ -2995,8 +2997,8 @@ export function createView(
       addRows.updated();
       // A field typed in stays in view as what it sent lands above it, its row whole where it was
       // whole: the pane scrolls by what they now stand past its end, never so far that the field
-      // leaves at its top, in one step with the copy's room, which then does not glide open under
-      // a field held still.
+      // leaves at its top, and back by what the field rose past its top as a copy above it went,
+      // in one step with the copy's room, which then does not glide under a field held still.
       const typed = typingInView;
       typingInView = undefined;
       const scroller = paneBody();
@@ -3009,9 +3011,10 @@ export function createView(
           needed,
           typed.whole ? Math.min(row.bottom - pane.bottom, field.top - pane.top) : needed,
         );
-        if (past > 1) {
+        const risen = pane.top - field.top;
+        if (risen > 1 || past > 1) {
           motion.skip();
-          scroller.scrollTop += past;
+          scroller.scrollTop += risen > 1 ? -risen : past;
         }
       }
       replanAdds();

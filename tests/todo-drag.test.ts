@@ -816,11 +816,18 @@ describe('a pointer', () => {
 
   it('lands nothing dropped on the add row after the rows (backlog item 848)', async () => {
     const { at, card } = await onTodos(`list:${CHORES}`);
-    // The group holds the add row too, 60 px of it after the rows.
-    layOut(card, undefined, undefined, 60);
     const rows = card.shadowRoot!.querySelector(`.todo-rows[data-group="list:${CHORES}"]`)!;
     const count = rows.querySelectorAll(':scope > [data-key]').length;
-    expect(rows.lastElementChild?.classList.contains('todo-add-row')).toBe(true);
+    const add = rows.lastElementChild!;
+    expect(add.classList.contains('todo-add-row')).toBe(true);
+    // The group holds the add row too, 60 px of it after the rows, its field under the pointer
+    // there.
+    layOut(
+      card,
+      (y) => (y > 44 * count ? add.querySelector('.todo-add-field') : null),
+      undefined,
+      60,
+    );
     const init = {
       pointerId: 3,
       pointerType: 'mouse',
@@ -836,8 +843,8 @@ describe('a pointer', () => {
       new PointerEvent('pointermove', { ...init, clientX: 10, clientY: 44 * count - 10 }),
     );
     expect($(card, '[data-drop="after"] .todo-title')?.textContent).toBe('Laundry');
-    // On the add row, past the last row's half-row margin: nowhere to drop.
-    const y = 44 * count + 40;
+    // On the add row's top, inside the last row's half-row margin: nowhere to drop.
+    const y = 44 * count + 8;
     window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientX: 10, clientY: y }));
     expect($(card, '[data-drop]')).toBeNull();
     window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 10, clientY: y }));

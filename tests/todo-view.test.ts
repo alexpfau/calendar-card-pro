@@ -3630,13 +3630,10 @@ describe('All on a card with room (backlog item 545)', () => {
     field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle([card]);
-    // Its sent copy, 100 px of it while there, stands above the row.
+    // Its sent copy, 100 px of it, stands above the row.
     const copies = $(card, `[data-group="board:${CHORES}"] .todo-pending`)!;
     expect(copies.children).toHaveLength(1);
-    Object.defineProperty(copies, 'offsetHeight', {
-      configurable: true,
-      get: () => copies.children.length * 100,
-    });
+    Object.defineProperty(copies.children[0], 'offsetHeight', { configurable: true, value: 100 });
     await vi.advanceTimersByTimeAsync(FOLD_IDLE_MS + 100);
     await settle([card]);
     // 600 px less the header, the copy and "+N more": eight chores.
@@ -3653,6 +3650,16 @@ describe('All on a card with room (backlog item 545)', () => {
     await settle([card]);
     expect(copies.children).toHaveLength(0);
     expect(drawn(card)).toEqual([9, 10]);
+    // A copy on its way out, as motion puts it back to play, counts for nothing.
+    const going = document.createElement('div');
+    going.className = 'todo-pending-row';
+    going.setAttribute('data-motion', 'leave');
+    Object.defineProperty(going, 'offsetHeight', { configurable: true, value: 100 });
+    copies.append(going);
+    (card as unknown as { requestUpdate(): void }).requestUpdate();
+    await settle([card]);
+    expect(drawn(card)).toEqual([9, 10]);
+    going.remove();
   });
 
   it('keeps the floor on a card whose height is its content', async () => {
