@@ -1,31 +1,38 @@
 # Calendars
 
-A card reads the calendars listed in its `entities`, and each entry decides how that calendar is
-shown: its name, colors, label and picture, when it appears, whether its events are private and
-how large its text is. Everything else in this documentation builds on the entries described here.
+A card reads the calendars listed under its [profiles](/features/people), and each calendar's
+entry decides how that calendar is shown: its name, colors and label, whether its events are
+private and how large its text is. Everything else in this documentation builds on the entries described here.
 Which of a calendar's events the card keeps is on
 [Filtering & Text Replacement](/features/filtering), how many a list shows on
 [List View](/features/list-view), and how the layouts share options on
-[Choose a Layout](/features/layouts). Calendars that belong to a person or a shared space take
-its look, lane and chip, as [People & Shared Spaces](/features/people) explains.
+[Choose a Layout](/features/layouts). The profile a calendar sits under gives it its chip, lane,
+avatar and color and decides who sees it, as [Profiles](/features/people) explains.
 
 ## 🗂️ Entity Configuration
 
-Calendar Card Pro can display events from multiple calendar entities in Home Assistant. The `entities` array accepts either:
+Each profile lists its calendars under `calendars`, and each item is either:
 
-1. **A simple entity ID** (default styling applies)
-2. **An advanced object configuration** (custom styling per entity)
+1. **An entity ID** alone, drawn as its profile and the card say
+2. **An entry** with options of its own for that calendar
 
 Only `calendar.` entities load events. Anything else listed here, such as a to-do list, is skipped, and a new event is never offered to it.
 
 ```yaml
-entities:
-  - calendar.family # Simple entity ID (default styling)
-  - entity: calendar.work
-    # Advanced object with custom styling (see options below)
-    color: '#1e90ff'
-    accent_color: '#ff6347'
+profiles:
+  - name: Family
+    calendars:
+      - calendar.family # an entity ID alone
+      - entity: calendar.work # an entry with options of its own
+        color: '#ff6347' # its own accent color
+        event_color: '#1e90ff' # its events' titles
 ```
+
+Under a profile, a calendar's `color` is its own accent color and `event_color` the color of its
+events' titles, and the profile holds `lane`, `visibility`, `show_in_legend` and
+`hidden_by_default` for every calendar under it. An older card lists its calendars flat under
+`entities`, where `accent_color` is the accent and `color` the titles' color; it still reads, as
+[Older Configurations](/features/people#older-configurations) explains.
 
 ### Available Options for Entity Configuration Objects
 
@@ -33,14 +40,15 @@ entities:
 | ------------------------ | ----------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entity`                 | string            | —                        | **Required.** The calendar entity ID                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `name`                   | string            | Home Assistant's name    | The calendar's name on this card: in the calendar filter, the event popover, the "Couldn't load" line and the names grid view gives labels for screen readers. Never drawn on event rows. One per calendar, shared by every entry for it; see [Naming a Calendar in the Card](#naming-a-calendar-in-the-card)                                                                                                                                                                                  |
-| `show_in_legend`         | boolean           | `true`                   | Whether the [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) lists this calendar. `false` leaves it out, as a chip and in the menu, and its events always show. One per calendar, shared by every entry for it                                                                                                                                                                                                                                                 |
-| `hidden_by_default`      | boolean           | `false`                  | Whether the [calendar filter](/features/header-toolbar#starting-a-calendar-hidden) starts with this calendar hidden, on a device that has not chosen otherwise. Does nothing where the filter does not list it. One per calendar, shared by every entry for it                                                                                                                                                                                                                                 |
-| `belongs_to`             | string            | `-`                      | The `id` of the person or shared space under `identities` this entry belongs to. Under one with a look, the entry draws in its color, mark and lane, and its own `accent_color`, `label`, `lane`, `show_in_legend` and `hidden_by_default` rest; see [People & Shared Spaces](/features/people). An `id` no identity has is ignored. Belongs to this entry                                                                                                                                     |
-| `lane`                   | string            | the calendar's own       | The lane this entry's events are drawn in while a layout draws [lanes](/features/lanes): entries with the same value share one, and an entry without one shares its calendar's. Belongs to this entry, so two entries of one calendar can take a lane each; see [One Lane for Several Calendars](/features/lanes#one-lane-for-several-calendars)                                                                                                                                               |
+| `show_in_legend`         | boolean           | `true`                   | On an older card's entry: whether the [calendar filter](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) lists this calendar. Under a profile, the profile holds it for every calendar under it; see [Who Sees a Profile](/features/people#who-sees-a-profile)                                                                                                                                                                                                                   |
+| `hidden_by_default`      | boolean           | `false`                  | On an older card's entry: whether the [calendar filter](/features/header-toolbar#starting-a-calendar-hidden) starts with this calendar hidden. Under a profile, the profile holds it for every calendar under it                                                                                                                                                                                                                                                                               |
+| `lane`                   | string            | its profile's lane       | On an older card's entry: the lane its events are drawn in while a layout draws [lanes](/features/lanes). Under a profile, the profile's `lane` decides it for every calendar under it; see [One Lane per Profile](/features/people#one-lane-per-profile)                                                                                                                                                                                                                                      |
+| `show_avatar`            | boolean           | `true`                   | Whether the profile's [avatar](/features/people#avatars-before-a-title) leads this calendar's events' titles, before its own `label`                                                                                                                                                                                                                                                                                                                                                           |
 | `label`                  | string or list    | `-`                      | Calendar label displayed before event titles. Supports text/emoji, MDI icons (`mdi:icon-name`), or images — any address, whether a file you saved (`/local/image.jpg`) or one Home Assistant serves (`/api/image/serve/…`). Accepts a person entity ID (`person.anna`) to show that person's picture, and `home-assistant` to follow this calendar's Home Assistant icon. A list draws several of these in order; see [Combining a Picture, an Icon & Text](#combining-a-picture-an-icon-text) |
-| `label_type`             | string            | derived from `label`     | Forces how `label` is read, every part of a list alike: `none`, `text`, `icon` or `image`. Only needed when the value alone would be read as the wrong kind                                                                                                                                                                                                                                                                                                                                    |
-| `color`                  | string            | `event_color`            | Custom color for event titles from this calendar, in every layout: rows, Grid's blocks and banners, and Month's lines and bars. Banners and bars sit on a tint of the accent, so there the color is mixed toward your theme's text color to stay readable. Times and durations keep the card's colors                                                                                                                                                                                          |
-| `accent_color`           | string            | `accent_color`           | Custom color for the accent bar and event background (when `event_background_opacity` is >0). Accepts `home-assistant` to follow this calendar's Home Assistant color or a [template](/features/title-templates#dynamic-calendar-colors) for a live color                                                                                                                                                                                                                                      |
+| `label_type`             | string            | derived from `label`     | Forces how `label` is read, every part of a list alike: `none`, `text`, `icon`, `image`, or `tag` for a gray tag drawn from the text. Only needed when the value alone would be read as the wrong kind, and for a tag                                                                                                                                                                                                                                                                          |
+| `color`                  | string            | the profile's `color`    | Under a profile: this calendar's own accent color, for its accent bar and event background; unset, the profile's `color`, else the card's `accent_color`. On an older card's entry, the color of its event titles, which `event_color` is under a profile                                                                                                                                                                                                                                      |
+| `event_color`            | string            | `event_color`            | Under a profile: the color of this calendar's event titles, in every layout: rows, Grid's blocks and banners, and Month's lines and bars. Banners and bars sit on a tint of the accent, so there the color is mixed toward your theme's text color to stay readable. Times and durations keep the card's colors Unset, the card's `event_color`, whose `accent` reads each event's own calendar color                                                                                          |
+| `accent_color`           | string            | `accent_color`           | On an older card's entry: the color for the accent bar and event background (when `event_background_opacity` is >0), which `color` is under a profile. Either takes `home-assistant` to follow this calendar's Home Assistant color, or a [template](/features/title-templates#dynamic-calendar-colors) for a live color                                                                                                                                                                       |
 | `label_icon_color`       | string            | `-`                      | Custom color or [template](/features/title-templates#dynamic-calendar-colors) for label icons. Not inside an [all-day title pill](/features/event-content#a-calendars-label-inside-the-pill), which draws icons in its own colors                                                                                                                                                                                                                                                              |
 | `label_image_size`       | string            | `1em`                    | Height of a picture label, such as `2em` or `40px`; a bare number is pixels. Icons, text and emoji keep the text's size; see [Sizing a Picture Label](#sizing-a-picture-label)                                                                                                                                                                                                                                                                                                                 |
 | `text_scale`             | number            | `1`                      | Draws this calendar's event text, and the icons beside it, at this multiple of the card's sizes: `0.75` at three quarters; see [Scaling One Calendar's Text](#scaling-one-calendars-text)                                                                                                                                                                                                                                                                                                      |
@@ -71,8 +79,8 @@ entities:
 | `starts_before`          | string            | `-`                      | Keeps only this calendar's timed events that start before this time of day, as `HH:MM`; `00:00` and `24:00` are the end of the day. Earlier than `starts_after`, the hours run past midnight                                                                                                                                                                                                                                                                                                   |
 | `allday_expires_at`      | string            | midnight                 | Time of day, as `HH:MM`, at which this calendar's all-day events start counting as past, read against the last day each one covers. Unset, they last until midnight. Only applies while `show_past_events` is `false`                                                                                                                                                                                                                                                                          |
 | `days_of_week`           | string            | `-`                      | Restricts this calendar to `weekdays` (every day except the weekend) or `weekends` (the weekend days alone), judged on the day each row lands on. Which days are the weekend follows the country set in Home Assistant, or its language when no country is set. Unset, every day qualifies                                                                                                                                                                                                     |
-| `visibility`             | list              | `-`                      | Home Assistant visibility conditions, as a card's own Visibility tab takes them. This entry's events show only while all of them hold; unset, they always show. See [Showing a Calendar Under Conditions](#showing-a-calendar-under-conditions)                                                                                                                                                                                                                                                |
-| `private`                | boolean           | `false`                  | `true` shows when this entry's events are and whose they are, and nothing they say: each reads Private behind a lock, in its event popover too, and the card cannot change or delete it. See [Keeping a Calendar Private](#keeping-a-calendar-private)                                                                                                                                                                                                                                         |
+| `visibility`             | list              | `-`                      | On an older card's entry: Home Assistant visibility conditions for this entry's events. Under a profile, the profile's `visibility` decides for every calendar under it; see [Showing a Calendar Under Conditions](#showing-a-calendar-under-conditions)                                                                                                                                                                                                                                       |
+| `private`                | boolean           | `false`                  | `true` shows when this calendar's events are and whose they are, and nothing they say: each reads Private behind a lock, in its event popover too, and the card cannot change or delete it. A calendar's own, so one profile can hold a private calendar beside an open one. See [Keeping a Calendar Private](#keeping-a-calendar-private)                                                                                                                                                     |
 
 These options are per calendar. For the card-wide options they override, see [Core Settings in the configuration reference](/reference/configuration#core-settings).
 
@@ -84,11 +92,14 @@ leaves it as it is everywhere else:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.anna_personal
-    name: Anna
-  - entity: calendar.family_shared
-    name: Family
+config_version: 7
+profiles:
+  - calendars:
+      - entity: calendar.anna_personal
+        name: Anna
+  - calendars:
+      - entity: calendar.family_shared
+        name: Family
 toolbar:
   show: true
   legend: chips
@@ -96,13 +107,14 @@ toolbar:
 
 The name is used wherever the card itself names a calendar:
 
-- the chips and the menu of the [calendar filter](/features/header-toolbar#showing-hiding-calendars);
+- the chip and the menu row of a profile that writes no `name` of its own, where this is its
+  first calendar, as Anna's and Family's profiles are here;
 - the [event popover](/features/actions#the-event-popover), for the event's own calendar and
   for the calendars it can move to or a new event can be added to;
 - the "Couldn't load: …" line at the foot of the card when a calendar
   [fails to load](/features/performance#when-a-calendar-fails-to-load);
 - the names [grid view](/features/grid-view) gives icon and picture labels for screen readers;
-- the [visual editor's](/features/editor#calendars) calendar list and each calendar's page.
+- the [visual editor's](/features/editor) **Calendars & Lists** rows and each calendar's page.
 
 Left unset, each of these keeps Home Assistant's name for the calendar, or its entity ID where
 Home Assistant has none. Home Assistant's own controls keep Home Assistant's name either way:
@@ -114,10 +126,12 @@ for, and a calendar can have either, both or neither.
 
 ::: details Calendars Listed Twice, Typos & Hidden Calendars
 
-- The name belongs to the calendar, not to one entry in `entities`. A calendar listed twice, as
+- The name belongs to the calendar, not to one entry of it. A calendar listed twice, under one
+  profile or two, as
   [splitting it by event type](/features/filtering#separating-all-day-from-timed-events) does, has one name: the
-  [visual editor](/features/editor#entry-pages) writes it to every entry for that calendar, and
-  in YAML the first entry that sets one wins.
+  [visual editor](/features/editor) writes it to every entry for that calendar, and
+  in YAML the first entry that sets one wins, its own profile's first.
+- A profile's own `name` wins on its chip; see [Adding a Profile](/features/people#adding-a-profile).
 - A calendar whose entity ID Home Assistant does not know, usually because of a typo, keeps its
   ID beside its name in the "Couldn't load" line, as in "Couldn't load: Anna
   (calendar.ana_personal)", so the entry to fix is easy to find.
@@ -128,22 +142,25 @@ for, and a calendar can have either, both or neither.
 
 ### Showing a Calendar Under Conditions
 
-`visibility` shows a calendar only while Home Assistant conditions hold, so one card can show
-each person their own calendars, drop a work calendar during a holiday, or keep the birthdays
-off the kitchen tablet.
+`visibility` on a [profile](/features/people#who-sees-a-profile) shows its calendars only while
+Home Assistant conditions hold, so one card can show each person their own calendars, drop a work
+calendar during a holiday, or keep the birthdays off the kitchen tablet.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_visibility_two_people.png" alt="One Family card as two people see it. Signed in as Anna, it shows her working from home now, Leo's afternoon at Grandma's and the family dinner. Signed in as Ben, it shows his business trip on Day 3 of 3, his work under way, Leo's afternoon at Grandma's, his train home and the family dinner" width="450"><br>
 
 One card, two sign-ins: each parent's own calendars show only for them, and the rest for both.
 
 It takes the conditions a card's own **Visibility** tab in Home Assistant takes, for one
-calendar at a time:
+profile at a time, and with it every calendar and list under it, its chip and its lane:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
-  - entity: calendar.anna_work
+config_version: 7
+profiles:
+  - name: Family
+    calendars:
+      - calendar.family
+  - name: Anna Work
     visibility:
       - condition: user
         users:
@@ -151,16 +168,21 @@ entities:
       - condition: state
         entity: input_boolean.vacation
         state: 'off'
-  - entity: calendar.birthdays
+    calendars:
+      - calendar.anna_work
+  - name: Birthdays
     visibility:
       - condition: screen
         media_query: '(min-width: 1024px)'
+    calendars:
+      - calendar.birthdays
 ```
 
-A calendar's events show while every condition in its list holds, and a calendar with no list
-always shows. In the [visual editor](/features/editor#entry-pages), each calendar's page has a
+A profile's calendars show while every condition in its list holds, and a profile with no list
+always shows. In the [visual editor](/features/editor), each profile's page has a
 **Who Sees It** heading holding Home Assistant's own Visibility editor, the one under a card's
-**Visibility** tab, which picks people by name rather than by ID.
+**Visibility** tab, which picks people by name rather than by ID. To show one calendar to fewer
+people than the rest of its profile, put it under a profile of its own.
 
 Every condition that editor offers works here:
 
@@ -193,12 +215,12 @@ the dashboard can read its configuration, conditions included.
 - Written by hand, a `state` or `numeric_state` condition naming its entity with `entity` rather
   than `entity_id` cannot wait (`for`) or use a `value_template`. Its calendar stays hidden, and
   the browser console says why. Home Assistant's editor writes `entity_id`.
-- Conditions belong to one entry in `entities`. `visibility` at the top level, beside `type`, is
+- Conditions belong to a profile. `visibility` at the top level, beside `type`, is
   Home Assistant's own and hides the whole card, as it does for any card; this card leaves it
-  alone. A calendar listed twice, as
-  [splitting it by event type](/features/filtering#separating-all-day-from-timed-events) does, needs them on each
-  entry, and one entry can show while the other does not. The calendar leaves the filter, adding
-  events and the "Couldn't load" line only while all its entries are hidden.
+  alone. A calendar under two profiles, as
+  [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles) shows, follows each
+  profile's conditions there, and one can show while the other does not. The calendar leaves
+  adding events and the "Couldn't load" line only while every profile holding it is hidden.
 - A `state` or `numeric_state` condition with no `entity` reads the calendar itself, which is
   `on` while one of its events is under way.
 - `time` reads the time zone your Home Assistant profile sets: the server's or this device's.
@@ -219,11 +241,18 @@ for a screen everyone walks past, such as a hallway tablet that shows Ben is bus
 afternoon but not with what.
 
 ```yaml
-entities:
-  - entity: calendar.work
-    label: person.ben
-    private: true
+profiles:
+  - name: Ben
+    person: person.ben
+    calendars:
+      - calendar.ben
+      - entity: calendar.ben_work
+        private: true # busy, and nothing more
 ```
+
+`private` belongs to the calendar, not its profile, so Ben's own calendar reads in full beside it,
+and the [visual editor's](/features/editor) **Calendars & Lists** shows a lock after the private one
+in his row.
 
 In the visual editor, switch on **Private** on the calendar's page, under **Who Sees It**.
 
@@ -297,22 +326,28 @@ Set it card-wide and every calendar follows its own color:
 ```yaml
 type: custom:calendar-card-pro
 accent_color: home-assistant
-entities:
-  - calendar.work
-  - calendar.family
-  - calendar.trash
+profiles:
+  - calendars:
+      - calendar.work
+  - calendars:
+      - calendar.family
+  - calendars:
+      - calendar.trash
 ```
 
-Or per calendar, mixing it freely with your own colors:
+Or per calendar, with its `color`, mixing it freely with your own colors. On a profile, `color: home-assistant` gives its chip and avatar its first calendar's color, and each calendar under it that sets none its own:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.work
-    accent_color: home-assistant # follows Home Assistant
-  - entity: calendar.family
-    accent_color: '#43a047' # your own color wins
-  - calendar.trash # follows the card
+profiles:
+  - calendars:
+      - entity: calendar.work
+        color: home-assistant # follows Home Assistant
+  - calendars:
+      - entity: calendar.family
+        color: '#43a047' # your own color wins
+  - calendars:
+      - calendar.trash # follows the card
 ```
 
 ::: warning Requires Home Assistant 2026.2
@@ -356,13 +391,16 @@ filename ending in a picture extension. Anything else is text. That is right alm
 so most configurations never need to say more:
 
 ```yaml
-entities:
-  - entity: calendar.family
-    label: '📅' # text
-  - entity: calendar.work
-    label: mdi:briefcase # icon
-  - entity: calendar.school
-    label: /local/school.png # image
+profiles:
+  - calendars:
+      - entity: calendar.family
+        label: '📅' # text
+  - calendars:
+      - entity: calendar.work
+        label: mdi:briefcase # icon
+  - calendars:
+      - entity: calendar.school
+        label: /local/school.png # image
 ```
 
 Grid's all-day banners and Month's bars show the label too, held to the height of their one
@@ -373,12 +411,30 @@ line. To hide every label in a layout without touching the calendars, see
 `text`, `icon` or `image` and it wins over the value:
 
 ```yaml
-entities:
-  # Shows the text "mdi:calendar" rather than the icon of that name
-  - entity: calendar.notes
-    label: 'mdi:calendar'
-    label_type: text
+profiles:
+  - calendars:
+      # Shows the text "mdi:calendar" rather than the icon of that name
+      - entity: calendar.notes
+        label: 'mdi:calendar'
+        label_type: text
 ```
+
+`label_type: tag` draws a text label as a small gray tag, so a word such as **Work** reads as a
+category rather than as part of the title. A text label without it stays plain text:
+
+```yaml
+profiles:
+  - name: Anna
+    calendars:
+      - entity: calendar.anna_work
+        label: Work
+        label_type: tag
+```
+
+Ahead of every label comes the calendar's [profile avatar](/features/people#avatars-before-a-title),
+unless the calendar sets `show_avatar: false`. On a one-line entry, such as Month's wide lines and
+Grid's banners, a tag gives way first, then the avatar, so the title keeps at least six
+characters.
 
 Existing configurations need no change: leave `label_type` out and the card reads the value
 as described above.
@@ -396,9 +452,10 @@ pictures it holds over addresses beginning `/api/`, and some of them work as a l
 person's photo among them:
 
 ```yaml
-entities:
-  - entity: calendar.anna
-    label: /api/image/serve/5f2b9c0e7d14a6b38e90c1d2f4a7b6e3/512x512 # a picture, by address
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        label: /api/image/serve/5f2b9c0e7d14a6b38e90c1d2f4a7b6e3/512x512 # a picture, by address
 ```
 
 Find the address in **Settings → Tools → States** (**Developer Tools** before Home Assistant
@@ -420,10 +477,11 @@ Because the card reads a leading `/` as the start of an address, a label you mea
 needs `label_type: text` to stay words:
 
 ```yaml
-entities:
-  - entity: calendar.notes
-    label: /dev
-    label_type: text
+profiles:
+  - calendars:
+      - entity: calendar.notes
+        label: /dev
+        label_type: text
 ```
 
 :::
@@ -436,13 +494,23 @@ touching your configuration:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.anna
-    label: person.anna # Anna's photo
-  - entity: calendar.ben
-    label: person.ben
-  - calendar.family # no label
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        label: person.anna # Anna's photo
+  - calendars:
+      - entity: calendar.ben
+        label: person.ben
+  - calendars:
+      - calendar.family # no label
 ```
+
+::: tip For Everything of Hers, Link the Profile
+A profile with `person: person.anna` draws her picture as its
+[avatar](/features/people#name-color-avatar), ahead of every calendar and list under it and on its
+chip, so its calendars need no picture label of their own. A label is for a picture one calendar
+draws and its profile does not.
+:::
 
 The picture carries the person's name from Home Assistant as its text alternative, so a
 screen reader says whose event it is. A picture given by its address is treated as
@@ -471,10 +539,11 @@ The card reads `person.anna` as "show that person's picture" rather than as lite
 the rare occasion you want the characters themselves, say so with `label_type`:
 
 ```yaml
-entities:
-  - entity: calendar.notes
-    label: person.anna
-    label_type: text
+profiles:
+  - calendars:
+      - entity: calendar.notes
+        label: person.anna
+        label_type: text
 ```
 
 :::
@@ -488,12 +557,15 @@ there changes it on the card too:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.work
-    label: home-assistant # follows Home Assistant's icon
-  - entity: calendar.family
-    label: mdi:home # your own icon wins
-  - calendar.trash # no label
+profiles:
+  - calendars:
+      - entity: calendar.work
+        label: home-assistant # follows Home Assistant's icon
+  - calendars:
+      - entity: calendar.family
+        label: mdi:home # your own icon wins
+  - calendars:
+      - calendar.trash # no label
 ```
 
 It is per calendar only, with no card-wide counterpart.
@@ -521,10 +593,11 @@ The card reads `home-assistant` as "follow Home Assistant" rather than as litera
 the rare occasion you want the words themselves, say so with `label_type`:
 
 ```yaml
-entities:
-  - entity: calendar.notes
-    label: home-assistant
-    label_type: text
+profiles:
+  - calendars:
+      - entity: calendar.notes
+        label: home-assistant
+        label_type: text
 ```
 
 :::
@@ -536,21 +609,26 @@ A person's picture can then carry an icon or an emoji that says what kind of eve
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.anna
-    label: [person.anna, mdi:briefcase]
-    label_image_size: 2em
-    allowlist: Office|WFH
-  - entity: calendar.anna
-    label: person.anna
-    label_image_size: 2em
-    blocklist: Office|WFH
+profiles:
+  - name: Anna
+    avatar: none
+    calendars:
+      - entity: calendar.anna
+        label: [person.anna, mdi:briefcase]
+        label_image_size: 2em
+        allowlist: Office|WFH
+      - entity: calendar.anna
+        label: person.anna
+        label_image_size: 2em
+        blocklist: Office|WFH
 ```
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/example_label_parts.png" alt="Three days of Anna's events, each led by her face drawn at twice the text's height: her Office and WFH rows also carry a briefcase icon after the face, while Baby gym, Book club, Call Ben, Coffee with Jana and Pilates show the face alone" width="450"><br>
 
 Each part is read on its own, as a single `label` is: text or an emoji, an `mdi:` icon, an image
-address, a `person.` entity ID, or `home-assistant`. `label_icon_color` tints every icon in the
+address, a `person.` entity ID, or `home-assistant`. A part written `{tag: Work}` is a tag, so
+`label: ['💼', {tag: Work}]` draws a briefcase and a gray **Work** tag; a part written as plain
+text stays text. `label_icon_color` tints every icon in the
 list, and [`label_image_size`](#sizing-a-picture-label) sizes every picture. Listing a calendar
 twice, as above, gives each kind of its events a label of its own;
 [Mapping Icons Onto Events by Keyword](/features/filtering#mapping-icons-onto-events-by-keyword)
@@ -558,8 +636,8 @@ shows the pattern.
 
 ::: tip Visual Editor
 Choose **Several Parts** as the label type. Each part takes a line of its own, with **Label Icon
-Color** and **Image Size** below them. The calendar's row in the editor's list shows the first
-part.
+Color** and **Image Size** below them; a part typed in square brackets, such as `[Work]`, is
+written as a tag.
 :::
 
 ::: details Parts That Draw Nothing, `label_type` & Merged Rows
@@ -585,10 +663,11 @@ short title. Unset, a picture is as tall as the title's text:
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - entity: calendar.anna
-    label: person.anna
-    label_image_size: 2em
+profiles:
+  - calendars:
+      - entity: calendar.anna
+        label: person.anna
+        label_image_size: 2em
 ```
 
 It takes a CSS length, such as `2em` or `40px`; a bare number is read as pixels. A size in `em`
@@ -626,10 +705,12 @@ multiplies the card's own sizes: `0.75` draws them at three quarters, `1.25` at 
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.family
-  - entity: calendar.school
-    text_scale: 0.75
+profiles:
+  - calendars:
+      - calendar.family
+  - calendars:
+      - entity: calendar.school
+        text_scale: 0.75
 ```
 
 It scales the text in each of the calendar's events and the icons beside it: the title with its
@@ -641,9 +722,8 @@ they would at any other size.
 It applies in every layout: in list and column view to the rows, in grid view to the blocks and
 all-day banners, and in month view to the lines and bars in its cells and to the rows of a day's
 list. A wide month gives a scaled-up event as many of a day's lines as it is tall, and moves
-what no longer fits behind "+N more". A to-do list [linked to the calendar](/features/todos#linking-a-list-to-a-calendar)
-draws its to-dos on calendar days at the same scale, so they match the events around them; a list
-linked to no calendar keeps the card's sizes. The event popover, search results and calendar filter keep the card's sizes. It takes a
+what no longer fits behind "+N more". A to-do list has a `text_scale` of its own, for its to-dos on calendar days; see
+[A Profile's Lists](/features/people#a-profiles-lists). The event popover, search results and calendar filter keep the card's sizes. It takes a
 positive number, quoted or not; left unset, or set to anything else, the calendar's events draw
 as the card's do.
 

@@ -32,6 +32,7 @@
   "/features/core-settings#text-replacement": "/features/filtering#text-replacement",
   "/features/core-settings#what-each-combination-does": "/features/filtering#what-each-combination-does",
   "/features/editor#upgrading-a-card-from-before-v5": "/features/editor#adopting-the-layout-format",
+  "/features/lanes#a-lane-per-calendar": "/features/lanes#a-lane-per-profile",
   "/features/layout-appearance#header-toolbar": "/features/header-toolbar",
   "/features/layout-appearance#larger-arrows-chips": "/features/header-toolbar#larger-arrows-chips",
   "/features/layout-appearance#leaving-a-calendar-out-of-the-filter": "/features/header-toolbar#leaving-a-calendar-out-of-the-filter",
@@ -44,6 +45,8 @@
   "/features/layout-appearance#your-own-buttons": "/features/header-toolbar#your-own-buttons",
   "/features/month-view#more-than-fits": "/features/month-view#the-day-panel",
   "/features/month-view#the-days-list": "/features/month-view#the-day-list",
+  "/features/todos#in-a-calendars-lane": "/features/todos#in-a-profiles-lane",
+  "/features/todos#linking-a-list-to-a-calendar": "/features/todos#putting-a-list-with-a-calendar",
   "/guide/one-calendar-many-purposes#a-word-instead-of-the-tile": "/features/layout-appearance#today-indicator",
   "/guide/one-calendar-many-purposes#shared-plans-in-the-family-agenda": "/guide/one-calendar-many-purposes#shared-plans-in-the-hallway-agenda"
 }

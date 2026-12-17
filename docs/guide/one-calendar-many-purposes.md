@@ -16,7 +16,7 @@ Each all-day event is a filled pill: Leo's daycare closure in his green, collect
 
 ## 📋 Copy the Card
 
-Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` label with a person from your Home Assistant. The lines above `profiles:` speak for the whole card, `todos` among them for the errands; under it, each profile holds a person's or a purpose's calendars, its blocks each picking their own events, and the last holds the errands list.
+Replace the entity ids with your own, `weather.home` included, and `todo.errands` with a to-do list that keeps due dates, such as a Local To-do list, and each `person.*` avatar with a person from your Home Assistant. The lines above `profiles:` speak for the whole card, `todos` among them for the errands; under it, each profile holds a person's or a purpose's calendars, its blocks each picking their own events, and the last holds the errands list.
 
 The blocks rely on how the events are written in the calendars:
 
@@ -184,7 +184,7 @@ A hallway is where the house is left, so the card carries one to-do list, **Erra
 
 ### Three People, One Card
 
-[`label: person.anna`](/features/core-settings#showing-a-persons-picture) shows that person's picture from Home Assistant, the same faces as on [the Family Hub](/guide/family-calendar#a-face-for-every-calendar), so whose evening is booked shows before anyone can read the title. Ben's face is on both work blocks too, so _Busy_ says who without saying what with.
+[`avatar: person.anna`](/features/people#name-color-avatar) on each person's profile shows that person's picture from Home Assistant before every title of the profile's calendars, the same faces as on [the Family Hub](/guide/family-calendar#a-face-for-every-profile), so whose evening is booked shows before anyone can read the title. The work profile carries `avatar: person.ben`, so Ben's face is on both work blocks too, and _Busy_ says who without saying what with. The Family, Trash pickup and Errands rows carry `show_avatar: false`, so their own 🎂, 👨‍👩‍👦, 🗑️ and 👜 labels lead them alone.
 
 The three personal blocks filter nothing. A calendar that already means one thing needs no help.
 
@@ -208,7 +208,7 @@ Copy the marker into both blocks exactly. A pattern that is not a valid regular 
 
 ### Why This Works
 
-Every option in an `entities:` block applies to that block alone, so a calendar listed several times is several independent blocks. The three exceptions belong to the calendar rather than to a block: [`name`](/features/core-settings#naming-a-calendar-in-the-card), [`show_in_legend`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) and [`hidden_by_default`](/features/header-toolbar#starting-a-calendar-hidden). The first block of a calendar that sets one decides for every block, and the visual editor writes it to each, as both Work blocks carry `name: Work`. In the [visual editor](/features/editor#split-this-calendar), **Split This Calendar** turns one block into two: open it from the ⋮ menu on a calendar's page, or from its row under that page's **Which Events**. **All-Day vs. With a Time** gives each kind of event its own block, and **By Words** gives the events whose title, location or description holds your words one block and every other event the other, as the _Busy_ block and its partner do. Before you confirm, a review shows where the calendar's upcoming events land, and Undo takes the whole split back in one step. To add a further block by hand, use **Duplicate** in the calendar's ⋮ menu. The lines above `entities:` decide how the whole card reads, as [One Voice for the Whole Card](#one-voice-for-the-whole-card) shows. Two rules keep the blocks predictable:
+Every option on a block under a profile's `calendars:` applies to that block alone, so a calendar listed several times is several independent blocks. What the blocks share is their profile's: its avatar, its color where a block writes none of its own, its lane, and its row in the filter, which [`show_in_legend`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) and [`hidden_by_default`](/features/header-toolbar#starting-a-calendar-hidden) on the profile decide. A calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card) belongs to the calendar rather than to a block: the first block that sets it names every block, and the visual editor writes it to each, as both Work blocks carry `name: Work`. In the [visual editor](/features/editor#split-this-calendar), **Split This Calendar** turns one block into two: open it from the ⋮ menu on a calendar's page, or from its row under that page's **Which Events**. **All-Day vs. With a Time** gives each kind of event its own block, and **By Words** gives the events whose title, location or description holds your words one block and every other event the other, as the _Busy_ block and its partner do. Before you confirm, a review shows where the calendar's upcoming events land, and Undo takes the whole split back in one step. To add a further block by hand, use **Duplicate** in the calendar's ⋮ menu. The lines above `profiles:` decide how the whole card reads, as [One Voice for the Whole Card](#one-voice-for-the-whole-card) shows. Two rules keep the blocks predictable:
 
 - **Make the blocks complementary.** Within one calendar, each event should match exactly one block. With [`filter_duplicates: true`](/features/filtering#filtering-duplicate-events), blocks that overlap draw an event once, styled by the first of them, so the later block's label and color quietly never apply.
 - **Finish with a catch-all.** A block with only a `blocklist` goes last for its calendar and catches what is left over. Without it, an event nobody wrote a rule for never appears, and something missing is very hard to notice.
@@ -219,7 +219,7 @@ They are one rule read from either end: **the catch-all's `blocklist` should be 
 
 ### One Voice for the Whole Card
 
-The lines above `entities:` apply to every block at once, so a box, a color or a pill means the same thing on every calendar.
+The lines above `profiles:` apply to every block at once, so a box, a color or a pill means the same thing on every calendar.
 
 - **The toolbar.** [`toolbar: show: true`](/features/header-toolbar) puts the calendar filter, add, for an event or an errand, and refresh in a row of their own, and under them the month, with arrows that page three days at a time. `view_switcher: false` drops the layout switch, so the card stays a list, and [`reset: true`](/features/header-toolbar#resetting-the-card) adds Reset, which appears once someone has paged away or hidden a calendar and puts the hallway back for whoever walks by next.
 - **The week, full size.** `overlay: true` in the toolbar adds Open Full Size at the end of the top row, and [`tap_action: overlay`](/features/actions#opening-the-card-full-size) does the same for a tap anywhere but on an event. Either opens the same card over the dashboard, in Grid on seven days, every block included, _Busy_ too; Close, Back or a tap outside it puts the hallway list back as it was.
@@ -230,7 +230,8 @@ The lines above `entities:` apply to every block at once, so a box, a color or a
 ::: details The Filter, Paging & Search
 
 - A swipe pages too.
-- The filter lists five calendars, not eight blocks, then the Errands list under **To-do lists**: hiding Ben's work hides both halves, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) gives it no row and keeps it on screen whatever is hidden. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them.
+- The filter lists a row for each profile, five rather than eight blocks, each led by its avatar, then the Errands list under **To-do lists**: hiding Work hides both halves of Ben's work, and collection day is for everyone, so [`show_in_legend: false`](/features/header-toolbar#leaving-a-calendar-out-of-the-filter) on its profile gives it no row and keeps it on screen whatever is hidden. Hide all, then tick Leo, and the hallway shows Leo's three days with collection day still on them.
+- **Only**, beside each row of the filter, shows that profile alone, with the errands handed to it in their details' **Assigned to**. See [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 - The magnifier finds an event a year back or ahead, such as the next birthday, and searches titles as the card draws them, so a _Busy_ event is found as Busy, never by its meeting's name.
 
 :::
@@ -266,9 +267,9 @@ profiles:
 
 Both blocks of a split calendar then share its color. A Local Calendar has none until you give it one, and takes your theme's primary color meanwhile; see [Using the Colors From Home Assistant](/features/core-settings#using-the-colors-from-home-assistant). Keep `duplicate_accent_color` matching the Family calendar, so shared plans still read as the family's.
 
-### Larger Faces & a Mark for Work
+### Larger Faces & a Briefcase for Work
 
-A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `avatar_size` to each person's profile, and give both work blocks a label of two parts, which stands in for the work profile's face:
+A face read from across the hall can be larger than the text, and Ben's work can say it is work before anyone reads _Busy_. Add `avatar_size` to each person's profile, and give both work blocks a label of two parts, which stands in for the work profile's avatar:
 
 ```yaml
 profiles:

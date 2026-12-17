@@ -16,7 +16,7 @@ In a dashboard column: the next three days as a list, and the same card switched
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_small_card_full_size.png" alt="A wall tablet with the card opened full size over the dimmed dashboard in Month on the four weeks from this one, a to-do panel on its left, to-dos and an overdue badge in the day cells, and the zoo trip on Thursday open in its popover with its time, its repeat, London on a small map and the calendars of Ben and Leo" width="800"><br>
 
-A tap opens it full size, on the four weeks from this one, with a chip per calendar, add and search. A tap on the zoo trip opens it, with London on a map.
+A tap opens it full size, on the four weeks from this one, with a chip per profile, add and search. A tap on the zoo trip opens it, with London on a map.
 
 <img src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/story_small_card_phone.png" alt="A phone with the card opened full size over the whole screen in Month: the four weeks from this one with a capsule under each day, and Monday's events and its to-do listed under them with an overdue badge, under an icon switcher with Month selected" width="390"><br>
 
@@ -24,7 +24,7 @@ On a phone, full size covers the screen, and Month lists the chosen day's events
 
 ## 📋 Copy the Card
 
-Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` label with someone from **Settings → People**, and each `todo.*` with a to-do list of your own.
+Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` avatar with someone from **Settings → People**, and each `todo.*` with a to-do list of your own.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -114,7 +114,7 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 :::
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give your calendars their own with **Name** and **Label Type** on each calendar's page, under **Name & Look**. Quick Setup adds no to-do lists: add yours with **Add**.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its toolbar, what it opens full size and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 What It Adds
@@ -124,8 +124,8 @@ While the dashboard is being edited, and in the editor's preview, the card opens
 | Layouts · List › Which Events › Date Range  | `days_to_show: 3`                                                                    | Today and the next two days                                                                                             |
 | Card & Header › Toolbar                     | `legend`, `add_event`, `refresh` and `search` off, `overlay: true`                   | The layout switcher, Open Full Size and the arrows, and nothing else, so a narrow column has room for them              |
 | Taps & Refresh                              | `tap_action: overlay`                                                                | A tap anywhere but on an event opens the card full size too; a tap on an event opens it in the popover, as by default   |
-| Full Size › Full-Size Settings              | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per calendar, the add button and search                                           |
-| Which Events · Calendars                    | `filter_duplicates`, `duplicate_accent_color`, labels and colors                     | A face and a color per person; a plan on several calendars once, in gold                                                |
+| Full Size › Full-Size Settings              | `overlay → view: month`, `overlay → toolbar`: `legend: chips`, `add_event`, `search` | Full size opens in Month, with a chip per profile, the add button and search                                            |
+| Which Events · Calendars                    | `filter_duplicates`, `duplicate_accent_color`, avatars and colors                    | A face and a color per person; a plan on several calendars once, in gold                                                |
 | To-do Lists                                 | a profile's `todo_lists`, `show_in_calendar: false` on Shopping                      | Anna's and Ben's to-dos on their days with their faces, the household's beside them, and the shopping list off the days |
 | To-dos                                      | `todos → show_completed: false`                                                      | A to-do checked off leaves its day after its 3 seconds to take it back, so the column keeps only what is left           |
 | Size & Spacing                              | `event_gap: 4px`, `month → event_gap: 4px`                                           | A box per event in List, and in Month's lists, which would otherwise start from Month's own 6px                         |

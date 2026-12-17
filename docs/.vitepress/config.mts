@@ -256,7 +256,7 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Calendars', link: '/features/core-settings' },
-          { text: 'People & Shared Spaces', link: '/features/people' },
+          { text: 'Profiles', link: '/features/people' },
           { text: 'Calendar Lanes', link: '/features/lanes' },
           { text: 'To-dos', link: '/features/todos' },
           { text: 'Filtering & Text Replacement', link: '/features/filtering' },

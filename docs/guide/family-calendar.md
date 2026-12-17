@@ -28,7 +28,7 @@ Smart-Live's video review of v5, in German, shows grid view on a family calendar
 
 ## 📋 Copy the Card
 
-Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` label with someone from **Settings → People**, `weather.home` with your weather entity, and each `todo.*` with a to-do list of your own. A person's picture shows as Home Assistant stores it, square; [A Face for Every Calendar](#a-face-for-every-calendar) shows how to make faces round.
+Replace the `calendar.*` ids with your own calendars, each `name` with what its chip should say, each `person.*` avatar with someone from **Settings → People**, `weather.home` with your weather entity, and each `todo.*` with a to-do list of your own. Each profile holds a person's calendar and lists, or a part of the household's; [A Face for Every Profile](#a-face-for-every-profile) says what each profile's avatar draws.
 
 ```yaml
 type: custom:calendar-card-pro
@@ -130,7 +130,7 @@ profiles:
 ```
 
 ::: tip Build It in the Editor
-[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Each profile gets a lane of its own; to share one, as Family and Trash pickup share Home, give them the same **Lane** there. Quick Setup adds no to-do lists: add yours to a profile with **Add Here** on its page.
+[Quick Setup](/features/editor#quick-setup) in the visual editor builds this card on your own calendars: its layout, its look and its colors, in order. The names and faces above are this family's: give each profile its own with **Name** and **Avatar** on its page. Each profile gets a lane of its own; **Lane** with **Share a Lane** puts a profile in another's, headed by that profile. A lane named by text, as Home is here, is written in YAML. Quick Setup adds no to-do lists: add yours to a profile with **Add a calendar or list** on its page.
 :::
 
 ## 🧭 Across Different Screens
@@ -149,7 +149,7 @@ On Home Assistant 2026.5 or later, every screen shows a change as soon as Home A
 
 Grid sheds days one at a time as the card narrows, always keeping today, so the same card fits a narrow dashboard section. See [Fitting Narrow Cards](/features/grid-view#fitting-narrow-cards).
 
-[`lanes: true`](/features/lanes) in the `column:` and `list:` blocks gives each person a place of their own: a row across the week in Columns, and a column beside the dates in the wall's List. `lane: Home` on the Family and Trash pickup calendars puts the household's own plans in one lane of their own, under its initial. Where List's four lanes do not fit, as on a phone or in a dashboard section, `lanes_fallback: list` draws the plain list instead, which is what a phone wants. Grid keeps its days whole, since a slice per person in seven days leaves no room for a title. See [Calendar Lanes](/features/lanes).
+[`lanes: true`](/features/lanes) in the `column:` and `list:` blocks gives each person a place of their own: a row across the week in Columns, and a column beside the dates in the wall's List. `lane: Home` on the Family, Trash pickup and Household profiles puts the household's own plans and chores in one lane of their own, named Home. Where List's four lanes do not fit, as on a phone or in a dashboard section, `lanes_fallback: list` draws the plain list instead, which is what a phone wants. Grid keeps its days whole, since a slice per person in seven days leaves no room for a title. See [Calendar Lanes](/features/lanes).
 
 `event_background_opacity: 15` in the `list:` and `column:` blocks tints each event in its calendar's color, so List and Columns read in the same colors as Grid. The rest of the `column:` block styles Columns alone: `show_past_events: true` keeps today's finished events, and `past_event_opacity: 40` fades them. `show_location: false` and `event_spacing: 2px`, a little less padding in each event, keep the week inside the wall's 800px; a tap still shows where an event is. Columns drops days on a narrower screen, always keeping today, and `min_days_to_show: 3` keeps at least three, rather than the one it would keep unset; where three do not fit, the card turns into a list. See [Showing Fewer Columns Instead](/features/column-view#showing-fewer-columns-on-narrow-cards).
 
@@ -162,11 +162,11 @@ In Month, `start: week` and `weeks: 4` show the four weeks from this one on, rat
 With `show: true`, `toolbar` adds two rows of controls:
 
 - **The sidebar button**, first in the row, shows or hides the to-do sidebar on this device. A phone has no room for the sidebar, so it shows no button. See [The Sidebar](/features/todos#the-sidebar).
-- **Add** opens the card's add form with **Event | To-do** at the top, on Event the first time and afterward on whichever this device last added with. A new event goes on the first calendar in `entities` that accepts new events and is not hidden on this device: Anna's while hers is shown, not the Family calendar. With every such calendar hidden, it starts on the first of them anyway. A new to-do goes on the first list the filter shows that keeps dates. Either can be changed in the form before saving. Add appears while some calendar [accepts new events](/features/actions#what-each-integration-allows) or some list takes new to-dos. See [Add Event Button](/features/actions#add-event-button) and [Adding Events & To-dos](/features/todos#adding-events-to-dos).
+- **Add** opens the card's add form with **Event | To-do** at the top, on Event the first time and afterward on whichever this device last added with. A new event goes on the first calendar on the card that accepts new events and is not hidden on this device: Anna's while hers is shown, not the Family calendar. With every such calendar hidden, it starts on the first of them anyway. A new to-do goes on the first list the filter shows that keeps dates. Either can be changed in the form before saving. Add appears while some calendar [accepts new events](/features/actions#what-each-integration-allows) or some list takes new to-dos. See [Add Event Button](/features/actions#add-event-button) and [Adding Events & To-dos](/features/todos#adding-events-to-dos).
 - **Refresh** loads the events now.
 - **Search**, the magnifier at the end of the row, finds an event a year back or ahead, and a pick turns the card to that day. See [Searching the Card](/features/header-toolbar#searching-the-card).
 - **The month**, under the title _Family_, opens a date picker. The arrows beside it page by the days on screen, a week on the wall and three on a phone, and the house returns to today. On a touch screen a swipe across the days pages too. See [Paging Through Dates](/features/header-toolbar#paging-through-dates).
-- **The chips** from `legend: chips` are the key to the colors, and each hides its calendar on this device. Each prints its calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card), so a calendar its integration named after an account still reads _Anna_. Where they do not all fit, as on a phone, they fold into the filter button, a menu with a checkbox per calendar under Show all and Hide all. Anna's and Ben's chips stand for their to-dos as well as their events, and Household and Shopping each have a chip with a small ring; the filter button stays beside the chips, where each person's calendar and list can be hidden apart. See [Showing & Hiding Calendars](/features/header-toolbar#showing-hiding-calendars) and [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
+- **The chips** from `legend: chips`, one per profile, are the key to the colors, and each hides its profile's calendars and lists on this device. Each leads with its profile's avatar, and a profile with no `name` of its own prints its first calendar's [`name`](/features/core-settings#naming-a-calendar-in-the-card), so a calendar its integration named after an account still reads _Anna_. Where they do not all fit, as on a phone, they fold into the filter button, a menu with a checkbox per profile under Show all and Hide all. Anna's and Ben's chips stand for their to-dos as well as their events, and Household and Shopping each have a chip with a small ring; the filter button stays beside the chips, where each person's calendar and list can be hidden apart, and where **Only** shows one profile's plans and to-dos alone. See [Showing & Hiding Calendars](/features/header-toolbar#showing-hiding-calendars), [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter) and [Showing One Profile With Only](/features/header-toolbar#showing-one-profile-with-only).
 - **Reset** is off by default; `reset: true` turns it on for a shared wall. It appears once someone on this device has paged away, switched layouts or hidden a calendar, and one press puts it all back for whoever walks up next. See [Resetting the Card](/features/header-toolbar#resetting-the-card).
 
 ### Adding & Moving on the Wall
@@ -200,25 +200,25 @@ Four lists go in, one per person and two for the household:
 | `todo.household` | the chores that belong to no one | the Home lane, the sidebar, To-dos        |
 | `todo.shopping`  | what to buy, with no dates       | the sidebar and To-dos only               |
 
-[`link_calendar`](/features/todos#linking-a-list-to-a-calendar) gives Anna's and Ben's lists their calendar's face, color, lane and chip, so in Columns and the wall's List _Call the garage_ stands in Anna's lane, under her face in the lane's header, beside her dentist visit; Grid, Month, a phone's List, the sidebar and To-dos put her face on the row itself. `lane: Home` puts the household's chores in the Home lane there, with the family's plans and the collection days, and `show_in_calendar: false` keeps the shopping list off the days, since milk has no date worth showing there. See [In a Calendar's Lane](/features/todos#in-a-calendars-lane).
+Anna's and Ben's lists sit under their profiles, beside their calendars, so each takes its profile's avatar, color, lane and chip: in Columns and the wall's List _Call the garage_ stands in Anna's lane, under her face in the lane's header, beside her dentist visit; Grid, Month, a phone's List, the sidebar and To-dos put her face on the row itself. The household's list has a profile of its own, whose `lane: Home` puts its chores in the Home lane there, with the family's plans and the collection days, and `show_in_calendar: false` keeps the shopping list off the days, since milk has no date worth showing there. See [A Profile's Lists](/features/people#a-profiles-lists).
 
-A to-do with a due date stands on its day in every layout. Grid puts one with a time at its minute where no event is drawn, one with a date alone in the all-day band, and any it has no room for in the day's **+N more**. An overdue one is marked ⊙, and today counts them, such as **⊙ 2**, opening a panel of them. In List and Columns a tap on a to-do's circle checks it off, with 3 seconds to take it back. On the wall's touch screen, a tap on a to-do in Grid or Month opens its details, where **Completed** checks it off. See [On Calendar Days](/features/todos#on-calendar-days) and [Checking Off & Editing](/features/todos#checking-off-editing).
+A to-do with a due date stands on its day in every layout. Grid puts one with a time at its minute where no event is drawn, one with a date alone in the all-day band, and any it has no room for in the day's **+N more**. An overdue one is marked ⊙, and today counts them, such as **⊙ 2**, opening a panel of them. In List and Columns a tap on a to-do's circle checks it off, with 3 seconds to take it back. On the wall's touch screen, a tap on a to-do in Grid or Month opens its details, where the ring beside its title checks it off. See [On Calendar Days](/features/todos#on-calendar-days) and [Checking Off & Editing](/features/todos#checking-off-editing).
+
+Any profile on the card can be handed a to-do: a to-do's details offer **Assigned to**, and the assignee's face joins the row. See [Assigning To-dos](/features/people#assigning-to-dos).
 
 On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Columns five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for the sidebar button. **To-dos** in the switcher gives the lists the whole card, Today in parts of the day, Scheduled by date, and each list's page with an **Add item** line at its top. See [The To-dos View](/features/todos#the-to-dos-view).
 
 ## 🧩 How It Works
 
-### A Face for Every Calendar
+### A Face for Every Profile
 
-`label: person.anna` puts Anna's picture from Home Assistant in front of her events, so a face says whose plan it is from across the room. A new photo in Home Assistant reaches the wall by itself. See [Showing a Person's Picture](/features/core-settings#showing-a-persons-picture).
+`avatar: person.anna` on Anna's profile puts her picture from Home Assistant in front of her events, her to-dos and her chip, drawn round, so a face says whose plan it is from across the room. A new photo in Home Assistant reaches the wall by itself, and a person with no picture shows her initials on a disc in her profile's color. Writing `person: person.anna` on the profile instead links it to her, and its avatar then takes her picture and her name without an `avatar` line. See [Name, Color & Avatar](/features/people#name-color-avatar).
 
-::: tip Round Faces Need Round Pictures
-Home Assistant stores a person's photo square, and the card draws it as stored, so it shows as a small square. For round faces, put round pictures on a transparent background in the `www` folder and point `label` at them, such as `/local/demo/anna.png`.
-:::
+The Family and Trash pickup calendars and the two household lists carry `show_avatar: false`, so their rows draw no avatar, while their chips keep their profile's.
 
 ### Gold Means the Whole Family
 
-Family lunch is on Anna's, Ben's and Leo's calendars at once. [`filter_duplicates: true`](/features/filtering#filtering-duplicate-events) draws it once instead of three times, with the face of every calendar it came from, in the order the calendars are listed. Copies count as one plan only when their title, start, end and location all match, as they do when the same event is added to each calendar.
+Family lunch is on Anna's, Ben's and Leo's calendars at once. [`filter_duplicates: true`](/features/filtering#filtering-duplicate-events) draws it once instead of three times, with the avatar of every profile it came from, in the order the profiles are listed. Copies count as one plan only when their title, start, end and location all match, as they do when the same event is added to each calendar.
 
 [`duplicate_accent_color`](/features/filtering#labeling-coloring-shared-events) colors those merged plans in the Family calendar's gold, so a plan on more than one person's calendar reads as a family plan, wherever it lives: the zoo trip on Ben's and Leo's calendars is gold, though nobody filed it anywhere special. The [Hallway Agenda](/guide/one-calendar-many-purposes#shared-plans-in-the-hallway-agenda) uses the same gold.
 
@@ -226,7 +226,7 @@ That holds in Grid and in a phone's List. In Columns and the wall's List, where 
 
 ### A Birthday That Counts Itself
 
-Grandma's birthday is a yearly all-day event on the Family calendar, called _🎂 Grandma's birthday_, with `YEAR=1956` in its description. The card adds her age to the title, so the 2026 banner reads _🎂 Grandma's birthday (70)_ and the 2027 one says 71, with nothing to edit. Because the age is part of the title, it shows even in the grid, where an all-day banner shows its label and title and nothing else. See [Birthday Ages & Anniversary Counts](/features/event-content#birthday-ages-anniversary-counts).
+Grandma's birthday is a yearly all-day event on the Family calendar, called _🎂 Grandma's birthday_, with `YEAR=1956` in its description. The card adds her age to the title, so the 2026 banner reads _🎂 Grandma's birthday (70)_ and the 2027 one says 71, with nothing to edit. Because the age is part of the title, it shows even in the grid, where an all-day banner shows its avatar, its label and its title and nothing else. See [Birthday Ages & Anniversary Counts](/features/event-content#birthday-ages-anniversary-counts).
 
 ### The All-Day Band
 
@@ -234,7 +234,7 @@ In grid view, all-day events get a band between the dates and the hours, and an 
 
 A trip entered with times goes there too once it lasts a full day or longer, such as Ben flying out on Tuesday at 08:00 and back on Thursday at 18:00: one banner with its times at its ends, so the hours stay clear for what happens at home. See [Long Timed Events as Banners](/features/grid-view#long-timed-events-as-banners).
 
-A banner shows its calendar's label as a timed block does, so one on Anna's, Ben's or Leo's calendar carries a face. The Family and Trash pickup calendars have none, so the emoji in _🗑️ Recycling collection_ and _🏫 Daycare closed_ are written into the titles in the calendars themselves. They do the job a face does on the other calendars.
+A banner shows its profile's avatar as a timed block does, so one on Anna's, Ben's or Leo's calendar carries a face. The Family and Trash pickup calendars draw none, so the emoji in _🗑️ Recycling collection_ and _🏫 Daycare closed_ are written into the titles in the calendars themselves. They do the job a face does on the other calendars.
 
 The [Hallway Agenda](/guide/one-calendar-many-purposes#a-reminder-that-retires-itself) retires the trash pickup at 11:00 with `allday_expires_at`. That option acts only where past events are hidden, and the grid and the columns here keep them.
 
