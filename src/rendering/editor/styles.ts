@@ -2729,9 +2729,7 @@ export default css`
     fill: currentcolor;
   }
 
-  .profile-list .ccp-avatar,
-  .people-page-face .ccp-avatar,
-  .people-belongs .ccp-avatar {
+  .ccp-avatar.profile-avatar {
     --ccp-avatar-size: 36px;
     font-size: 15px;
   }

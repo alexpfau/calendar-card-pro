@@ -43,18 +43,17 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_status',
     '_entryNotice',
     '_openStrip',
-    // The one Add panel, while open, and what its picker last chose.
+    // The Add dialog, while open, and what it holds: nothing is written until Add.
     '_adding',
-    // Put It Under… and Unlink It while they ask, and the line an attach left on a person's page.
-    '_putUnder',
-    '_unlinking',
+    // The line Add Here left on a profile's page.
     '_attachNote',
-    // The review's choices while it is open, which Apply writes as one step.
-    '_conversion',
+    // Whether the card was read from an older format, which the landing says; nothing it writes.
+    '_profilesUpgrade',
+    // A profile's settings copied for Paste, as an entry's copy is kept outside Undo.
+    '_copiedProfile',
     // What `todo_lists` held while this session saw the card without a list, which the last list's
     // removal puts back: the session's memory, which a configuration Undo restores refreshes.
     '_listsBefore',
-    '_calendarQuery',
     // The keyboard grab, and the click a Space or a drag also makes, which nothing writes.
     '_grab',
     '_swallowClick',
@@ -70,8 +69,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // Home Assistant's error for a title template, which follows the title whatever put it there.
     '_titleCheck',
     '_titleError',
-    // Who Home Assistant says the card's to-dos are assigned to, which no edit writes.
-    '_assignments',
     // The line a starting layout leaves about the switcher, until the next change.
     '_layoutsNotice',
     // The field a search result showed, and the results it left.
@@ -117,7 +114,15 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_laneModes',
   ],
   // Keys never go back, so a restored entry's key is never handed to another.
-  counters: ['_nextEntryKey', '_nextButtonKey', '_nextTodoListKey', '_reads'],
+  counters: [
+    '_nextEntryKey',
+    '_nextButtonKey',
+    '_nextTodoListKey',
+    '_reads',
+    // A profile's reordering key, by its id, which a restored profile keeps.
+    '_profileKeys',
+    '_nextProfileKey',
+  ],
   // Caches, compared by value or rebuilt as they are read.
   caches: [
     '_emittedConditions',
@@ -192,7 +197,6 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     '_calendarColor',
     '_registryChanged',
     '_cancelAdd',
-    '_addSourceChosen',
     '_shareUpgraded',
   ],
 };

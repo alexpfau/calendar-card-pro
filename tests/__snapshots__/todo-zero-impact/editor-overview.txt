@@ -5,7 +5,8 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
 <body>
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
-      #adopted 60366 d9c8058003898eef
+      #adopted 61926 2d353c6e8bf6a9d1
+      #adopted 4007 b14a753e8eae6065
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -85,35 +86,77 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
           #text "\n      "
           #comment "?lit$#$"
           #comment "?lit$#$"
-          <section class="page-group cal-block" data-heading="calendars">
-            #text "\n      "
-            <h3 class="heading" tabindex="-1">
-              #comment "?lit$#$"
-              #text "Calendars"
-            #text "\n      "
+          <section class="page-group cal-block profiles-block" data-heading="calendars">
+            #text "\n        "
+            <div class="profiles-head">
+              #text "\n          "
+              <h3 class="heading" tabindex="-1">
+                #comment "?lit$#$"
+                #text "Calendars & Lists"
+              #text "\n          "
+              <div class="profiles-actions">
+                #text "\n            "
+                #comment "?lit$#$"
+                <button type="button" class="text-button with-icon add-action" data-focus="add">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                    #text "\n  "
+                  #comment "?lit$#$"
+                  #text "Add"
+                  #text "\n  "
+                #text "\n            "
+                #comment "?lit$#$"
+                <button type="button" class="text-button with-icon link-button" data-focus="move-copy">
+                  #text "\n    "
+                  #comment "?lit$#$"
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                    #text "\n    "
+                    <path d="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z">
+                    #text "\n  "
+                  #comment "?lit$#$"
+                  #text "Move & Copy"
+                  #text "\n  "
+                #text "\n          "
+              #text "\n        "
+            #text "\n        "
             #comment "?lit$#$"
             #text " "
             #comment "?lit$#$"
-            #text "\n      "
+            #text "\n        "
             #comment "?lit$#$"
-            #text "\n      "
+            <p class="profiles-upgrade" data-profiles-upgrade="">
+              #text "\n      "
+              #comment "?lit$#$"
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                #text "\n    "
+                <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z">
+                #text "\n  "
+              #text "\n      "
+              <span>
+                #comment "?lit$#$"
+                #text "This card was written in an older format. It looks the same, and Save writes the new one."
+              #text "\n      "
+              <a target="_blank" rel="noreferrer" href="https://calendar-card-pro.alexpfau.com/features/people#older-configurations">
+                #comment "?lit$#$"
+                #text "What Changed"
+              #text "\n    "
+            #text " "
             #comment "?lit$#$"
-            <div class="cal-list">
+            <div class="cal-list profile-list">
               #text "\n    "
               #comment "?lit$#$"
               #comment ""
               #comment "?lit$#$"
               #text "\n          "
-              <div class="cal-group" data-calendar="calendar.anna" data-reorder="calendar.anna">
+              <div class="cal-group" data-profile="anna" data-reorder="anna">
                 #text "\n            "
-                #comment "?lit$#$"
-                #text "\n            "
-                #comment "?lit$#$"
-                #comment ""
-                <div class="cal-row" data-entry-row="0">
-                  #text "\n      "
+                <div class="cal-row">
+                  #text "\n              "
                   #comment "?lit$#$"
-                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:calendar.anna" data-move-calendar="calendar.anna" aria-label="Move Anna" title="Drag to move Anna, or press Space" aria-pressed="false">
+                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:profile:anna" aria-label="Move Anna" title="Drag to move Anna, or press Space" aria-pressed="false">
                     #text "\n    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -121,36 +164,46 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <path d="M21 11H3V9H21V11M21 13H3V15H21V13Z">
                       #text "\n  "
                     #text "\n  "
-                  #text "\n      "
-                  <button type="button" class="cal-body" data-focus="row:0" data-move-calendar="calendar.anna" aria-label="Edit Anna, All events">
-                    #text "\n        "
-                    <span class="cal-dot" aria-hidden="true" style="--cal-dot:var(--primary-color, #03a9f4);">
-                    #text "\n        "
+                  #text "\n              "
+                  <button type="button" class="cal-body" data-focus="profile-row:anna" aria-label="Edit Anna, Anna">
+                    #text "\n                "
                     #comment "?lit$#$"
-                    #text "\n        "
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials ccp-avatar-neutral profile-avatar" style="">
+                      #comment "?lit$#$"
+                      <span class="ccp-avatar-letters">
+                        #comment "?lit$#$"
+                        #text "A"
+                    #text "\n                "
                     <span class="cal-text">
-                      #text "\n          "
+                      #text "\n                  "
                       <span class="cal-title">
                         #comment "?lit$#$"
                         #text "Anna"
+                      #text "\n                  "
+                      <span class="cal-summary profile-children">
                         #comment "?lit$#$"
-                      #text "\n          "
-                      #comment "?lit$#$"
-                      <span class="cal-summary">
-                        #comment "?lit$#$"
-                        #comment "?lit$#$"
-                        #text "All events"
-                      #text "\n        "
-                    #text "\n        "
+                        #comment ""
+                        <span class="profile-child" data-child-kind="calendar">
+                          #comment "?lit$#$"
+                          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                            #text "\n    "
+                            <path d="M19 3H18V1H16V3H8V1H6V3H5C3.89 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.9 20.11 3 19 3M19 19H5V9H19V19M19 7H5V5H19V7Z">
+                            #text "\n  "
+                          #comment "?lit$#$"
+                          #text "Anna"
+                          #comment "?lit$#$"
+                        #comment ""
+                      #text "\n                "
+                    #text "\n                "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
                       #text "\n    "
                       <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
                       #text "\n  "
-                    #text "\n      "
-                  #text "\n      "
+                    #text "\n              "
+                  #text "\n              "
                   #comment "?lit$#$"
-                  <button type="button" class="icon-button row-more" data-focus="more:entry:0" data-move-calendar="calendar.anna" aria-label="Actions for Anna" title="Actions for Anna" aria-expanded="false">
+                  <button type="button" class="icon-button row-more" data-focus="more:profile:anna" aria-label="Actions for Anna" title="Actions for Anna" aria-expanded="false">
                     #text "\n    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -158,26 +211,20 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
                       #text "\n  "
                     #text "\n  "
-                  #text "\n    "
-                #text "\n    "
+                  #text "\n            "
+                #text "\n            "
                 #comment "?lit$#$"
-                #comment "?"
-                #comment ""
                 #text "\n          "
               #comment ""
               #comment ""
               #comment "?lit$#$"
               #text "\n          "
-              <div class="cal-group" data-calendar="calendar.ben" data-reorder="calendar.ben">
+              <div class="cal-group" data-profile="ben" data-reorder="ben">
                 #text "\n            "
-                #comment "?lit$#$"
-                #text "\n            "
-                #comment "?lit$#$"
-                #comment ""
-                <div class="cal-row" data-entry-row="1">
-                  #text "\n      "
+                <div class="cal-row">
+                  #text "\n              "
                   #comment "?lit$#$"
-                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:calendar.ben" data-move-calendar="calendar.ben" aria-label="Move Ben" title="Drag to move Ben, or press Space" aria-pressed="false">
+                  <button type="button" class="drag-handle" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-focus="handle:profile:ben" aria-label="Move Ben" title="Drag to move Ben, or press Space" aria-pressed="false">
                     #text "\n    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -185,36 +232,46 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <path d="M21 11H3V9H21V11M21 13H3V15H21V13Z">
                       #text "\n  "
                     #text "\n  "
-                  #text "\n      "
-                  <button type="button" class="cal-body" data-focus="row:1" data-move-calendar="calendar.ben" aria-label="Edit Ben, All events">
-                    #text "\n        "
-                    <span class="cal-dot" aria-hidden="true" style="--cal-dot:#64b5f6;">
-                    #text "\n        "
+                  #text "\n              "
+                  <button type="button" class="cal-body" data-focus="profile-row:ben" aria-label="Edit Ben, Ben">
+                    #text "\n                "
                     #comment "?lit$#$"
-                    #text "\n        "
+                    <span aria-hidden="true" class="ccp-avatar ccp-avatar-initials profile-avatar" style="--ccp-avatar-color: #64b5f6">
+                      #comment "?lit$#$"
+                      <span class="ccp-avatar-letters">
+                        #comment "?lit$#$"
+                        #text "B"
+                    #text "\n                "
                     <span class="cal-text">
-                      #text "\n          "
+                      #text "\n                  "
                       <span class="cal-title">
                         #comment "?lit$#$"
                         #text "Ben"
+                      #text "\n                  "
+                      <span class="cal-summary profile-children">
                         #comment "?lit$#$"
-                      #text "\n          "
-                      #comment "?lit$#$"
-                      <span class="cal-summary">
-                        #comment "?lit$#$"
-                        #comment "?lit$#$"
-                        #text "All events"
-                      #text "\n        "
-                    #text "\n        "
+                        #comment ""
+                        <span class="profile-child" data-child-kind="calendar">
+                          #comment "?lit$#$"
+                          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
+                            #text "\n    "
+                            <path d="M19 3H18V1H16V3H8V1H6V3H5C3.89 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.9 20.11 3 19 3M19 19H5V9H19V19M19 7H5V5H19V7Z">
+                            #text "\n  "
+                          #comment "?lit$#$"
+                          #text "Ben"
+                          #comment "?lit$#$"
+                        #comment ""
+                      #text "\n                "
+                    #text "\n                "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon nav-chevron">
                       #text "\n    "
                       <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
                       #text "\n  "
-                    #text "\n      "
-                  #text "\n      "
+                    #text "\n              "
+                  #text "\n              "
                   #comment "?lit$#$"
-                  <button type="button" class="icon-button row-more" data-focus="more:entry:1" data-move-calendar="calendar.ben" aria-label="Actions for Ben" title="Actions for Ben" aria-expanded="false">
+                  <button type="button" class="icon-button row-more" data-focus="more:profile:ben" aria-label="Actions for Ben" title="Actions for Ben" aria-expanded="false">
                     #text "\n    "
                     #comment "?lit$#$"
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
@@ -222,11 +279,9 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                       <path d="M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z">
                       #text "\n  "
                     #text "\n  "
-                  #text "\n    "
-                #text "\n    "
+                  #text "\n            "
+                #text "\n            "
                 #comment "?lit$#$"
-                #comment "?"
-                #comment ""
                 #text "\n          "
               #comment ""
               #text "\n    "
@@ -234,19 +289,26 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
               #text "\n  "
             #text " "
             #comment "?lit$#$"
-            #text " "
+            #text "\n        "
             #comment "?lit$#$"
-            <button type="button" class="text-button with-icon add-action" data-focus="add">
+            <button type="button" class="text-button with-icon link-button profiles-all" data-focus="all-sources">
               #text "\n    "
               #comment "?lit$#$"
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon ">
                 #text "\n    "
-                <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z">
+                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z">
                 #text "\n  "
               #comment "?lit$#$"
-              #text "Add"
+              #text "All Calendars & Lists"
               #text "\n  "
-            #text "\n    "
+            #text "\n        "
+            #comment "?lit$#$"
+            #text "\n      "
+          #text "\n      "
+          #comment "?lit$#$"
+          #text "\n      "
+          #comment "?lit$#$"
+          #comment "?"
           #text "\n    "
           #comment "?lit$#$"
           <section class="row-group">

@@ -19,6 +19,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { type MoreButton, type TextButton, moreButton, textButton } from './calendars';
 import { icon } from './icon';
 import { type AvatarData, renderAvatar } from '../../../todos/avatar';
+import { renderPicture } from '../../picture';
 
 /**
  * A profile's avatar as the card draws it, round, decorative beside its name. An icon avatar goes
@@ -40,7 +41,7 @@ export function avatar(data: AvatarData | undefined, fallback: string): Template
     data.shape.kind === 'icon' && customElements.get('ha-icon') === undefined
       ? { ...data, shape: { kind: 'initials', letters: fallback || '?' } }
       : data;
-  return renderAvatar(html, drawn, { className: 'profile-avatar' });
+  return renderAvatar({ html, picture: renderPicture }, drawn, { className: 'profile-avatar' });
 }
 
 /** One calendar or list named on a profile's row. */
@@ -116,7 +117,7 @@ export function profileList(
             class="cal-group${row.grabbed ? ' grabbed' : ''}"
             style=${row.place === undefined ? nothing : `order: ${2 * row.place + 1}`}
             data-profile=${row.id}
-            data-reorder=${String(row.key)}
+            data-reorder=${row.id}
           >
             <div class="cal-row">
               ${row.handle ?? nothing}
