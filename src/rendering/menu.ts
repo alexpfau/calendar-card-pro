@@ -406,6 +406,19 @@ export function openMenu(
   };
   const onResize = () => closeMenu(dialog, 'resize');
   const onClose = () => finishClose(dialog);
+  // A scroll inside a shadow root never reaches the window, as a row of pills scrolled sideways
+  // in the card's does, so each root the button is drawn in hears for it too.
+  const roots: ShadowRoot[] = [];
+  for (
+    let root = opener.getRootNode();
+    root instanceof ShadowRoot;
+    root = root.host.getRootNode()
+  ) {
+    roots.push(root);
+  }
+  for (const root of roots) {
+    root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  }
   view.addEventListener('scroll', onScroll, { capture: true, passive: true });
   view.addEventListener('resize', onResize);
   dialog.addEventListener('close', onClose);
@@ -417,6 +430,7 @@ export function openMenu(
     reason: undefined,
     placedAt,
     stop: () => {
+      for (const root of roots) root.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('resize', onResize);
       dialog.removeEventListener('close', onClose);

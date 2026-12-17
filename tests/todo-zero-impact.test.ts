@@ -131,8 +131,8 @@
  * fingerprint; these fixtures have no paired date beside a marker.
  *
  * The card's one dropdown (backlog item 843) changes two fingerprints and nothing else: the event
- * popover's in `event-popover-open`, which holds the menu's look in place of the browser select's,
- * and the shared cells' sheet in `day-panel-open`, which gives every field tile one height and
+ * popover's in `event-popover-open`, which holds the menu's look in place of the browser select's
+ * and gives every field tile one height, and the shared cells' sheet in `day-panel-open`, which
  * drops the select laid over a row. The read-only Dentist event draws no choice.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.

@@ -1,4 +1,4 @@
-import { css, html } from 'lit';
+import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { choiceAt, choose } from './helpers/choice';
@@ -9,7 +9,6 @@ import { PLACES_STORAGE_KEY, resetMapTilesToken } from '../src/interaction/event
 import type { PopoverParams } from '../src/interaction/popover-model';
 import { BEAK_EDGE, EVENT_POPOVER_TAG } from '../src/rendering/event-popover';
 import { keepInView, roomOf, shellStyles } from '../src/rendering/popover-shell';
-import { todoStyles } from '../src/todos/styles';
 
 /**
  * The event popover as Home Assistant's dialog manager drives it: `showDialog` before the
@@ -3754,15 +3753,16 @@ describe('field tiles', () => {
   // stylesheets' text, since happy-dom lays nothing out; the browser measures 44px for each.
   const flat = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 
-  it('holds a field row and a to-do’s date switch row to 44px with the cell’s padding', () => {
+  it('holds a field row to 44px with the cell’s padding, and its words to one line', () => {
     const popover = flat(
       (customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }).styles
         .cssText,
     );
     expect(popover).toContain('.cell.field { min-block-size: 44px; }');
     expect(popover).toMatch(/\.cell \{[^}]*padding: 10px 14px;/);
-    expect(flat(todoStyles(css).cssText)).toContain(
-      '.todo-due.open > .row:has(> .switch) { min-block-size: 24px; }',
+    // A long name is cut short rather than growing the tile.
+    expect(popover).toMatch(
+      /\.cell\.field:not\(\.merged\) > \.field-value > span:last-child:not\(\.dot\) \{[^}]*text-overflow: ellipsis;/,
     );
   });
 });

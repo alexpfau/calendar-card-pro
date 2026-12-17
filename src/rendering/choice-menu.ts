@@ -47,7 +47,10 @@ export interface Choice {
   /** The list's name: what the choice is, as its field's label says. */
   readonly name: string;
   readonly options: readonly ChoiceOption[];
-  /** Takes the option picked; the menu has closed by then. */
+  /**
+   * Takes the option picked, never the one already held where it is held alone; the menu has closed
+   * by then.
+   */
   readonly pick: (key: string) => void;
   /** The button: its classes, what it draws, and its name and description where it needs them. */
   readonly trigger: {
@@ -281,6 +284,10 @@ export function renderChoice(choice: Choice): TemplateResult {
   };
   const pickOption = (option: ChoiceOption) => (ev: MouseEvent) => {
     if (option.disabled) return;
+    // The value held, picked again, changes nothing, as a select fires no change for it: a repeat's
+    // frequency picked again would otherwise start its rule over. Where several are held, picking
+    // one of them keeps that one alone.
+    const again = option.selected === true && !several;
     const row = ev.currentTarget as HTMLElement;
     const dialog = row.closest('dialog');
     if (dialog) closeMenu(dialog, 'picked', ev.detail > 0);
@@ -291,7 +298,7 @@ export function renderChoice(choice: Choice): TemplateResult {
       const opener = root.querySelector<HTMLElement>(`[aria-controls="${listId}"]`);
       if (opener && root.activeElement !== opener) opener.focus({ preventScroll: true });
     }
-    choice.pick(option.key);
+    if (!again) choice.pick(option.key);
   };
   return html`<button
       type="button"

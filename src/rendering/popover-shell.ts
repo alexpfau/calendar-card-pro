@@ -899,11 +899,6 @@ export const cellStyles = css`
     align-items: center;
     gap: 10px;
   }
-  /* Every field tile is one height, whatever it holds (backlog item 843): a value, a choice, a
-     switch. 44px, a finger's press. */
-  .cell.field {
-    min-block-size: 44px;
-  }
   .field-icon {
     flex: none;
     inline-size: 20px;

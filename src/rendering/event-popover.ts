@@ -189,6 +189,29 @@ function fieldEnd(path: string): TemplateResult {
 }
 
 /**
+ * The options a monthly repeat offers: each preset for its start, the one its rule holds checked.
+ * A rule that names no mode repeats on its start's day, the first preset, as the browser's list
+ * showed it; one whose mode is none of the presets is shown first as it is, and picking it changes
+ * nothing.
+ *
+ * @param labels - Each preset's words
+ * @param held - The preset the rule holds, or -1
+ * @param own - The rule's own mode in words, where it names one
+ * @returns The options
+ */
+export function monthlyChoices(
+  labels: readonly string[],
+  held: number,
+  own: string | undefined,
+): ChoiceOption[] {
+  const at = held >= 0 || own ? held : 0;
+  return [
+    ...(at < 0 && own ? [{ key: '', label: own, selected: true }] : []),
+    ...labels.map((label, index) => ({ key: String(index), label, selected: index === at })),
+  ];
+}
+
+/**
  * The repeat rows: its choice, then the rows a rule adds. One template whatever the repeat is, so
  * the choice keeps its button, and the focus a pick leaves on it, as the rows after it change.
  *
@@ -1875,12 +1898,14 @@ export class EventPopover extends Shell.PopoverShell {
                   >${this._rowChoice(
                     'event-monthly-menu',
                     this._t('monthly'),
-                    monthly.map((mode, index) => ({
-                      key: String(index),
-                      label: monthlyLabel(mode) ?? '',
-                      selected: sameMode(mode, rule.monthly),
-                    })),
-                    (key) => this._setRule({ monthly: monthly[Number(key)] }),
+                    monthlyChoices(
+                      monthly.map((mode) => monthlyLabel(mode) ?? ''),
+                      monthly.findIndex((mode) => sameMode(mode, rule.monthly)),
+                      rule.monthly && (monthlyLabel(rule.monthly) ?? ''),
+                    ),
+                    (key) => {
+                      if (key) this._setRule({ monthly: monthly[Number(key)] });
+                    },
                   )}</span
                 >
               </div>`
@@ -2226,6 +2251,29 @@ export class EventPopover extends Shell.PopoverShell {
        stays here rather than in it. */
     .panel > * {
       flex-shrink: 0;
+    }
+    /* Every field tile in the popover is one height, whatever it holds (backlog item 843): a
+       value, a choice, a switch. 44px, a finger's press. A long name is cut short on its one line
+       rather than growing the tile; it is still read whole, and a choice's menu shows it whole.
+       The label keeps its room up to most of the row. Here, not in the shell's cells, which the
+       search panel's field shares. */
+    .cell.field {
+      min-block-size: 44px;
+    }
+    .cell.field > .field-label {
+      flex-shrink: 0;
+      max-inline-size: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cell.field:not(.merged) > .field-value {
+      white-space: nowrap;
+    }
+    .cell.field:not(.merged) > .field-value > span:last-child:not(.dot) {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .btn.details-exit {
       align-self: flex-end;

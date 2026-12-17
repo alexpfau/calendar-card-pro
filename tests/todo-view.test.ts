@@ -2655,6 +2655,8 @@ describe('the to-do popover', () => {
     expect(rows).toEqual([
       // Its icon first, as every field row's (backlog item 827).
       ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
+      // A switch's row makes a 44px tile, as every field tile is (backlog item 843).
+      ['.todo-due.open > .row:has(> .switch)', 'min-block-size', '24px'],
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
       ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],

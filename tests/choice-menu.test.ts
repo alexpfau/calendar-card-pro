@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { choiceAt } from './helpers/choice';
 import { type ChoiceOption, renderChoice, typedOption } from '../src/rendering/choice-menu';
+import { monthlyChoices } from '../src/rendering/event-popover';
 import { closeMenus, placeMenu } from '../src/rendering/menu';
 
 const VIEWPORT = { width: 400, height: 800 };
@@ -184,6 +185,23 @@ describe('the menu', () => {
     expect(choice().menu.open).toBe(false);
   });
 
+  it('changes nothing when the option held alone is picked again, as a select fires no change', () => {
+    const { choice, picked } = draw();
+    choice().trigger.click();
+    choice().options[2].click();
+    expect(picked).not.toHaveBeenCalled();
+    expect(choice().menu.open).toBe(false);
+  });
+
+  it('keeps one of several held when it is picked', () => {
+    const { choice, picked } = draw(
+      OPTIONS.map((o) => ({ ...o, selected: o.key === 'anna' || o.key === 'ben' })),
+    );
+    choice().trigger.click();
+    choice().options[2].click();
+    expect(picked).toHaveBeenCalledWith('ben');
+  });
+
   it('picks nothing it cannot pick', () => {
     const { choice, picked } = draw();
     choice().trigger.click();
@@ -240,6 +258,34 @@ describe('the menu', () => {
     const { trigger, menu } = choiceAt(host, 'button')!;
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(menu.open).toBe(false);
+  });
+});
+
+describe('a monthly repeat’s options', () => {
+  const PRESETS = ['Monthly on day 14', 'Monthly on the second Monday'];
+  const read = (options: readonly ChoiceOption[]) =>
+    options.map((o) => `${o.selected ? '*' : ''}${o.key}:${o.label}`);
+
+  it('checks the preset the rule holds', () => {
+    expect(read(monthlyChoices(PRESETS, 1, PRESETS[1]))).toEqual([
+      '0:Monthly on day 14',
+      '*1:Monthly on the second Monday',
+    ]);
+  });
+
+  it('reads a rule that names no mode as its start’s day, the first preset', () => {
+    expect(read(monthlyChoices(PRESETS, -1, undefined))).toEqual([
+      '*0:Monthly on day 14',
+      '1:Monthly on the second Monday',
+    ]);
+  });
+
+  it('shows a mode none of the presets is first, as it is', () => {
+    expect(read(monthlyChoices(PRESETS, -1, 'Monthly on the last Friday'))).toEqual([
+      '*:Monthly on the last Friday',
+      '0:Monthly on day 14',
+      '1:Monthly on the second Monday',
+    ]);
   });
 });
 
