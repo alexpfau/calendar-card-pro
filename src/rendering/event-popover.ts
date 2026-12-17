@@ -17,6 +17,7 @@ import {
   mdiCalendarStart,
   mdiChevronLeft,
   mdiChevronRight,
+  mdiChevronUp,
   mdiClockOutline,
   mdiClose,
   mdiMapMarkerOutline,
@@ -38,6 +39,7 @@ import * as EventMap from '../interaction/event-map';
 import * as Times from '../interaction/event-times';
 import * as Model from '../interaction/popover-model';
 import * as RRule from '../interaction/rrule';
+import * as Localize from '../translations/localize';
 import { getLocalDateKey } from '../utils/dates';
 import * as Links from '../utils/links';
 import * as Logger from '../utils/logger';
@@ -61,9 +63,7 @@ const MAP_HEIGHT = 120;
 
 /** Home Assistant's strings, and the English each falls back to where a key is missing. */
 const T = {
-  summary: ['ui.components.calendar.event.summary', 'Summary'],
   location: ['ui.components.calendar.event.location', 'Location'],
-  description: ['ui.components.calendar.event.description', 'Description'],
   allDay: ['ui.components.calendar.event.all_day', 'All day'],
   start: ['ui.components.calendar.event.start', 'Start'],
   end: ['ui.components.calendar.event.end', 'End'],
@@ -1160,6 +1160,14 @@ export class EventPopover extends Shell.PopoverShell {
     return value && value !== id ? value : fallback;
   }
 
+  /**
+   * The card's own words for the title and the notes fields: Title and Notes, as a to-do's
+   * fields are named, where Home Assistant's own event dialog says Summary and Description.
+   */
+  private _card(key: 'eventTitle' | 'eventNotes'): string {
+    return Localize.getTranslations(this._params?.language ?? '')[key];
+  }
+
   private _haKey(key: string, fallback: string): string {
     const value = this.hass?.localize?.(key);
     return value && value !== key ? value : fallback;
@@ -1223,7 +1231,7 @@ export class EventPopover extends Shell.PopoverShell {
             tabindex="-1"
             ?autofocus=${!this._titleFirst}
           >
-            ${titleText || this._t('summary')}
+            ${titleText || this._card('eventTitle')}
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
@@ -1234,13 +1242,8 @@ export class EventPopover extends Shell.PopoverShell {
           >
             ${details ? this._renderDetailsExitContent(back, exitLabel) : exitLabel}
           </button>
-          <div class="group">
-            <span class="bar"></span>
-            <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
-          </div>
-          ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
-          ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
-          ${this._renderFoot()}
+          ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+          ${this._renderQuestion()} ${this._renderFoot()}
         </div>
         ${Shell.renderBeak(place?.arrow)}
       </dialog>
@@ -1388,18 +1391,13 @@ export class EventPopover extends Shell.PopoverShell {
                     tabindex="-1"
                     ?autofocus=${!this._titleFirst}
                   >
-                    ${titleText || this._t('summary')}
+                    ${titleText || this._card('eventTitle')}
                   </h2>
                   <button class="btn reveal" @click=${() => this._requestClose('discard')}>
                     ${this._t('close')}
                   </button>
-                  <div class="group">
-                    <span class="bar"></span>
-                    <div class="stack">${this._renderTitle()} ${this._renderTime()}</div>
-                  </div>
-                  ${this._renderLocation()} ${this._renderCalendar()} ${this._renderDescription()}
-                  ${this._renderMap()} ${this._renderError()} ${this._renderQuestion()}
-                  ${this._renderFoot()}`
+                  ${this._renderFields()} ${this._renderMap()} ${this._renderError()}
+                  ${this._renderQuestion()} ${this._renderFoot()}`
           }
         </div>
         ${Shell.renderBeak(place?.arrow)}
@@ -1485,6 +1483,31 @@ export class EventPopover extends Shell.PopoverShell {
     return this._params?.private?.[field] ? PrivateLock.renderInlineLock() : nothing;
   }
 
+  /**
+   * The event's fields in a to-do's order: the title and the notes in one tile beside the
+   * calendar's color, a hairline between them, then the time, the calendar and the location, each
+   * a tile of its own. Calendar comes before Location as List does on a to-do, so switching the add
+   * form between Event and To-do keeps the rows in place. Notes the event lacks and cannot take
+   * leave the tile with its title alone.
+   */
+  private _renderFields(): TemplateResult {
+    const notes = this._renderDescription();
+    return html`<div class="group">
+        <span class="bar"></span>
+        <div class="stack">
+          <div class="cell joined">
+            ${this._renderTitle()}${
+              notes === nothing
+                ? nothing
+                : html`<div class="joined-rule"></div>
+                    ${notes}`
+            }
+          </div>
+        </div>
+      </div>
+      ${this._renderTime()} ${this._renderCalendar()} ${this._renderLocation()}`;
+  }
+
   private _renderTitle(): TemplateResult {
     const text = this._displayed('title');
     if (!this._editable) {
@@ -1502,8 +1525,8 @@ export class EventPopover extends Shell.PopoverShell {
       rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
-      placeholder=${this._t('summary')}
-      aria-label=${this._t('summary')}
+      placeholder=${this._card('eventTitle')}
+      aria-label=${this._card('eventTitle')}
       @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
       @beforeinput=${(ev: InputEvent) => {
@@ -1539,13 +1562,7 @@ export class EventPopover extends Shell.PopoverShell {
     if (this._editing !== 'time') {
       const summary = html`<div class="when">${span}</div>
         ${draft.times.allDay ? html`<div class="sub">${this._t('allDay')}</div>` : nothing}
-        ${
-          ruleText
-            ? html`<div class="sub">${ruleText}</div>`
-            : this._editable
-              ? html`<div class="sub dim">${this._t('repeat')}</div>`
-              : nothing
-        }`;
+        ${ruleText ? html`<div class="sub">${ruleText}</div>` : nothing}`;
       return this._editable
         ? html`<button
             class="cell time field"
@@ -1690,7 +1707,9 @@ export class EventPopover extends Shell.PopoverShell {
       </div>
       <div class="divider"></div>
       ${this._renderRepeat()}
-      <button class="done" @click=${() => this._closeTime()}>${span}</button>
+      <button class="done" aria-expanded="true" @click=${() => this._closeTime()}>
+        ${span}${fieldEnd(mdiChevronUp)}
+      </button>
     </div>`;
   }
 
@@ -1959,11 +1978,11 @@ export class EventPopover extends Shell.PopoverShell {
         ? html`<div class="cell notes ${text ? '' : 'dim'}" @click=${enter}>
             <button
               class="btn reveal"
-              aria-label=${`${this._t('edit')}: ${this._t('description')}`}
+              aria-label=${`${this._t('edit')}: ${this._card('eventNotes')}`}
             >
               ${this._t('edit')}
             </button>
-            <span class="lines">${text ? this._pieces(pieces) : this._t('description')}</span>
+            <span class="lines">${text ? this._pieces(pieces) : this._card('eventNotes')}</span>
           </div>`
         : html`<div class="cell notes">
             <span class="lines">${this._lock('description')}${this._pieces(pieces)}</span>
@@ -1972,9 +1991,9 @@ export class EventPopover extends Shell.PopoverShell {
     return html`<textarea
       class="cell notes"
       rows="3"
-      aria-label=${this._t('description')}
+      aria-label=${this._card('eventNotes')}
       .value=${text}
-      placeholder=${this._t('description')}
+      placeholder=${this._card('eventNotes')}
       @focus=${() => this._enterCell('description')}
       @blur=${() => this._leaveCell('description')}
       @input=${(ev: Event) => this._update({ description: (ev.target as HTMLTextAreaElement).value })}
@@ -2315,11 +2334,17 @@ export class EventPopover extends Shell.PopoverShell {
       background: var(--accent);
       color: var(--accent-on);
     }
-    .done {
+    /* The open time editor's fold: the range it folds back to, with a chevron pointing up, in the
+       dim ink of a field's label rather than a link's, since it closes the editor and saves
+       nothing. */
+    button.done {
       align-self: flex-end;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       border: 0;
       background: transparent;
-      color: var(--accent-ink);
+      color: var(--dim-text);
       font: inherit;
       font-size: 13px;
       cursor: pointer;
@@ -2395,6 +2420,30 @@ export class EventPopover extends Shell.PopoverShell {
       min-height: 2.6em;
       resize: vertical;
     }
+    /* The title and the notes in one tile, a hairline between them that runs from the tile's own
+       padding to its far edge, as a to-do's are drawn. Each keeps its own field; only the tile's
+       fill is theirs. */
+    .joined {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+    }
+    .joined > * {
+      flex-shrink: 0;
+    }
+    .joined > .cell {
+      background: transparent;
+    }
+    .joined > .cell.notes {
+      min-height: 0;
+    }
+    .joined > .badge {
+      margin: 0 0 10px 14px;
+    }
+    .joined-rule {
+      margin-inline-start: 14px;
+      border-block-start: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+    }
     .lines {
       white-space: pre-line;
     }
@@ -2403,9 +2452,11 @@ export class EventPopover extends Shell.PopoverShell {
       text-decoration: none;
     }
     @media (hover: hover) {
-      a:hover,
-      .done:hover {
+      a:hover {
         text-decoration: underline;
+      }
+      button.done:hover {
+        color: var(--text);
       }
     }
     .map {
@@ -2609,7 +2660,7 @@ export class EventPopover extends Shell.PopoverShell {
       background-image: linear-gradient(var(--danger-press), var(--danger-press));
     }
     /* Done, a word that is a button, and a link take the wash behind their words. */
-    .done:active,
+    button.done:active,
     a:not(.pin):not(.map-link):active {
       border-radius: 4px;
       background-image: linear-gradient(var(--press-wash), var(--press-wash));

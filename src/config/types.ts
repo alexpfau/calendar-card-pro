@@ -2529,6 +2529,10 @@ export interface Translations {
   loadFailed: string;
   /** The title a new event drawn in a grid shows until it has one of its own. */
   newEvent: string;
+  /** The event popover's title field, where Home Assistant says Summary. */
+  eventTitle: string;
+  /** The event popover's notes field, the event's description. */
+  eventNotes: string;
   /**
    * Home Assistant's notification once a drag in a grid has moved an event, with `{time}` where
    * its new start goes: "Moved to 13:45", or with the weekday before it where the event moved to

@@ -37,6 +37,8 @@
   "error": "Errorea: ez da egutegi-entitatea aurkitu edo gaizki konfiguratuta dago",
   "loadFailed": "Ezin izan da kargatu:",
   "newEvent": "Gertaera berria",
+  "eventTitle": "Izenburua",
+  "eventNotes": "Oharrak",
   "movedTo": "Ordu berria: {time}",
   "undo": "Desegin",
   "filterTotal": "Egutegi-iragazkia, {count} egutegi",

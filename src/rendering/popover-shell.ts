@@ -537,10 +537,13 @@ export const shellStyles = css`
      at the card's 8% and 16%. Without color-mix() the washes are a neutral gray at those strengths.
 
      The accent is drawn three ways. --accent fills: Save, a chosen weekday, the spinner. Text on
-     that fill is --accent-on, black or white, whichever holds more contrast, so it holds 4.5:1 on
-     any primary; --accent-away is the other, which a filled button's hover and press lay over it,
-     away from its text. Where contrast-color() is unknown the same choice is worked out from the
-     primary's luminance, and where relative colors are unknown too it is white, as it always was.
+     that fill is --accent-on: the theme's --text-primary-color, Home Assistant's own text on its
+     primary, as its buttons draw it, so a theme that pairs a light primary with dark text gets its
+     dark text. Where the theme sets none it is --accent-contrast, black or white, whichever holds
+     more contrast on the primary. --accent-away is the opposite of the text, which a filled
+     button's hover and press lay over it. Where contrast-color() is unknown the same choices are
+     worked out from luminance, and where relative colors are unknown too the fallback is white
+     and the wash black, as they always were.
      --accent-ink is the accent as text or as a ring on the glass, links and Done and every focus
      ring: the primary, darkened in a light panel and lightened in a dark one only as far as it
      must be to hold 4.5:1 on the glass and its cells (oklch lightness at most 0.48; at least 0.76,
@@ -596,7 +599,8 @@ export const shellStyles = css`
     --calendar-card-focus-ring-color: var(--accent-ink);
     --hover-wash: rgba(128, 128, 128, 0.08);
     --press-wash: rgba(128, 128, 128, 0.16);
-    --accent-on: #fff;
+    --accent-contrast: #fff;
+    --accent-on: var(--text-primary-color, var(--accent-contrast));
     --accent-away: #000;
     --accent-hover: rgba(0, 0, 0, 0.08);
     --accent-press: rgba(0, 0, 0, 0.16);
@@ -640,21 +644,20 @@ export const shellStyles = css`
     (width: round(1px, 1px)) {
     .light,
     .dark {
-      --accent-on: color(
+      --accent-contrast: color(
         from var(--accent) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
           clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
       );
       --accent-away: color(
-        from var(--accent) xyz-d65 calc(0.9505 - 0.9505 * clamp(0, (0.179 - y) * 100000, 1))
-          calc(1 - clamp(0, (0.179 - y) * 100000, 1))
-          calc(1.089 - 1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        from var(--accent-on) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+          clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
       );
     }
   }
   @supports (color: contrast-color(red)) {
     .light,
     .dark {
-      --accent-on: contrast-color(var(--accent));
+      --accent-contrast: contrast-color(var(--accent));
       --accent-away: contrast-color(var(--accent-on));
     }
   }

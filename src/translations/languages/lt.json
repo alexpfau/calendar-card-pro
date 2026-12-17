@@ -37,6 +37,8 @@
   "error": "Klaida: Kalendoriaus objektas nerastas arba neteisingai sukonfigūruotas",
   "loadFailed": "Nepavyko įkelti:",
   "newEvent": "Naujas įvykis",
+  "eventTitle": "Pavadinimas",
+  "eventNotes": "Pastabos",
   "movedTo": "Perkelta į {time}",
   "undo": "Anuliuoti",
   "filterTotal": "Kalendorių filtras, kalendorių: {count}",

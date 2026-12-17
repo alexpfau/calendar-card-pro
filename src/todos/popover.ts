@@ -42,7 +42,7 @@ import { faces, personTile, priorityMarks } from './people';
 import type { Session } from './session';
 import type { TodoItem } from './store';
 import type { TodoStrings } from './strings';
-import { completedText, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
+import { completedWhen, dueLong, fill, laidOut, relativeDay, timePassedText } from './text';
 import {
   type Change,
   FEATURE,
@@ -1507,12 +1507,13 @@ export function itemSession(
         if (result !== 'held' && result !== 'canceled') box.checked = row.done;
         update();
       };
-      // The completion ring's name: when it was completed where that is known, else "Completed".
-      // Where that is known, pointing at the ring shows it too.
+      // When it was completed, where the list says: the ring's name, and a line under the title
+      // and notes, which a touch screen can read without pointing at anything. Else the ring is
+      // named "Completed".
       const completedTime =
         row.done && item.completedAt !== undefined
           ? session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
-              datetime: completedText(item.completedAt, clock),
+              datetime: completedWhen(item.completedAt, clock),
             })
           : undefined;
       const doneWords = completedTime ?? strings.completed;
@@ -1576,7 +1577,7 @@ export function itemSession(
                   // Completed is the ring beside the title, as a row draws it; its name says when it
                   // was completed where that is known.
                   row.checkable && !gone && !settledMove
-                    ? html`<label class="todo-check" title=${completedTime ?? nothing}
+                    ? html`<label class="todo-check"
                         ><input
                           type="checkbox"
                           aria-label=${doneWords}
@@ -1587,7 +1588,7 @@ export function itemSession(
                           @click=${check}
                       /></label>`
                     : row.done
-                      ? html`<span class="todo-check" title=${completedTime ?? nothing}
+                      ? html`<span class="todo-check"
                           ><span
                             class="todo-ring thin done"
                             role="img"
@@ -1656,6 +1657,12 @@ export function itemSession(
             </div>
           </div>
         </div>
+        ${
+          // The ring's name already says it, so a screen reader is not told twice.
+          completedTime
+            ? html`<div class="todo-done-line" aria-hidden="true">${completedTime}</div>`
+            : nothing
+        }
         ${
           target && !target.keeps.date
             ? nothing

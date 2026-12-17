@@ -115,6 +115,12 @@
  * label to find its initial, while `themes.darkMode` is read once more per render of a card that
  * draws an avatar, which its letters' contrast reads.
  *
+ * The event popover's fields in a to-do's order (backlog item 827) moved, in `event-popover-open`
+ * alone, the read-only Dentist event's title into a tile of its own beside the bar, the time out
+ * of that group into a tile after it, and its location from before the calendar to after it; the
+ * event popover's and the Day Panel's stylesheet fingerprints changed with them, for the tile and
+ * for text on a filled primary following the theme's `--text-primary-color`. Nothing else moved.
+ *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */
 

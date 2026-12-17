@@ -29,6 +29,8 @@
   "error": "Napaka: Entiteta ni bila najdena ali pa je nepravilno konfigurirana.",
   "loadFailed": "Nalaganje ni uspelo:",
   "newEvent": "Nov dogodek",
+  "eventTitle": "Naslov",
+  "eventNotes": "Opombe",
   "movedTo": "Premaknjeno na {time}",
   "undo": "Razveljavi",
   "filterTotal": "Filter koledarjev, koledarji: {count}",

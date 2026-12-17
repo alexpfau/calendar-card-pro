@@ -37,6 +37,8 @@
   "error": "Kļūda: Kalendāra entitīja nav atrasta vai nav pareizi konfigurēta",
   "loadFailed": "Neizdevās ielādēt:",
   "newEvent": "Jauns notikums",
+  "eventTitle": "Nosaukums",
+  "eventNotes": "Piezīmes",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",

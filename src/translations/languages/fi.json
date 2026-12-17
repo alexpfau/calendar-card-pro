@@ -50,6 +50,8 @@
   "error": "Virhe: Kalenteriyksikköä ei löydy tai se on väärin määritetty",
   "loadFailed": "Lataus epäonnistui:",
   "newEvent": "Uusi tapahtuma",
+  "eventTitle": "Otsikko",
+  "eventNotes": "Muistiinpanot",
   "movedTo": "Siirretty: {time}",
   "undo": "Kumoa",
   "filterTotal": "Kalenterisuodatin, {count} kalenteria",
