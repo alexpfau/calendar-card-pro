@@ -172,6 +172,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The to-do strings gain the details' List row, Which list?, an assignee's None, not assigned
   // in a row's words, and the warning a move loses its assignee and priority (DESIGN §3, §4).
   64: ['728cd379be72b834'],
+  // The to-do strings gain "Add to-do", the add row's and the add form's title field, which the
+  // chrome hands the card for +'s name (backlog item 836).
+  65: ['04530b648dc1344c'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

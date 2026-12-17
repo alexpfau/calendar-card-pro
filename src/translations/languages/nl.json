@@ -39,6 +39,7 @@
   "newEvent": "Nieuwe afspraak",
   "eventTitle": "Titel",
   "eventNotes": "Notities",
+  "addEvent": "Afspraak toevoegen",
   "movedTo": "Verplaatst naar {time}",
   "undo": "Ongedaan maken",
   "filterTotal": "Kalenderfilter, {count} kalenders",

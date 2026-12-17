@@ -31,6 +31,7 @@
   "newEvent": "אירוע חדש",
   "eventTitle": "כותרת",
   "eventNotes": "הערות",
+  "addEvent": "הוספת אירוע",
   "movedTo": "הועבר ל־{time}",
   "undo": "ביטול",
   "filterTotal": "מסנן לוחות שנה, {count} לוחות שנה",

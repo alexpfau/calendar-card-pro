@@ -31,6 +31,7 @@
   "newEvent": "新しい予定",
   "eventTitle": "タイトル",
   "eventNotes": "メモ",
+  "addEvent": "予定を追加",
   "movedTo": "{time} に移動しました",
   "undo": "元に戻す",
   "filterTotal": "カレンダーフィルター、{count}件のカレンダー",

@@ -31,6 +31,7 @@
   "newEvent": "Új esemény",
   "eventTitle": "Cím",
   "eventNotes": "Jegyzetek",
+  "addEvent": "Esemény hozzáadása",
   "movedTo": "Áthelyezve: {time}",
   "undo": "Visszavonás",
   "filterTotal": "Naptárszűrő, {count} naptár",

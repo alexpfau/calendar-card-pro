@@ -234,7 +234,12 @@ export function install(kit: TodoKit): TodoRuntime {
     },
     chrome(host): TodoChrome {
       if (!onPage(host)) {
-        return { overdue: false, canAdd: false, overdueText: '' };
+        return {
+          overdue: false,
+          canAdd: false,
+          overdueText: '',
+          addText: todoStrings(host.language()).addTodo,
+        };
       }
       const session = sessionOf(host);
       // The rows the people filter shows (backlog item 823): every list, each with its counts.
@@ -256,6 +261,7 @@ export function install(kit: TodoKit): TodoRuntime {
         overdueText: counts.overdueCount
           ? countText(strings.overdueCount, language, counts.overdueCount)
           : '',
+        addText: strings.addTodo,
         ...(sidebar && { sidebarDiffers: sidebar.differs() }),
         lists: model.lists.map(({ id, name, color, label, labelFrom, can }) => ({
           id,

@@ -1162,10 +1162,20 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * The card's own words for the title and the notes fields: Title and Notes, as a to-do's
-   * fields are named, where Home Assistant's own event dialog says Summary and Description.
+   * fields are named, where Home Assistant's own event dialog says Summary and Description. In the
+   * card's language, as the to-do half's are.
    */
-  private _card(key: 'eventTitle' | 'eventNotes'): string {
-    return Localize.getTranslations(this._params?.language ?? '')[key];
+  private _card(key: 'eventTitle' | 'eventNotes' | 'addEvent'): string {
+    const params = this._params;
+    return Localize.getTranslations(params?.cardLanguage ?? params?.language ?? '')[key];
+  }
+
+  /**
+   * The title field's name while it is empty, which also names the dialog: "Add event" for a new
+   * event, as the add form's to-do half says "Add to-do", and Title for an event that exists.
+   */
+  private get _titleName(): string {
+    return this._card(this._params?.mode === 'new' ? 'addEvent' : 'eventTitle');
   }
 
   private _haKey(key: string, fallback: string): string {
@@ -1231,7 +1241,7 @@ export class EventPopover extends Shell.PopoverShell {
             tabindex="-1"
             ?autofocus=${!this._titleFirst}
           >
-            ${titleText || this._card('eventTitle')}
+            ${titleText || this._titleName}
           </h2>
           <button
             class=${details ? this._detailsExitClass(back) : 'btn reveal'}
@@ -1391,7 +1401,7 @@ export class EventPopover extends Shell.PopoverShell {
                     tabindex="-1"
                     ?autofocus=${!this._titleFirst}
                   >
-                    ${titleText || this._card('eventTitle')}
+                    ${titleText || this._titleName}
                   </h2>
                   <button class="btn reveal" @click=${() => this._requestClose('discard')}>
                     ${this._t('close')}
@@ -1525,8 +1535,8 @@ export class EventPopover extends Shell.PopoverShell {
       rows="1"
       ?autofocus=${this._titleFirst}
       .value=${text}
-      placeholder=${this._card('eventTitle')}
-      aria-label=${this._card('eventTitle')}
+      placeholder=${this._titleName}
+      aria-label=${this._titleName}
       @focus=${() => this._enterCell('title')}
       @blur=${() => this._leaveCell('title')}
       @beforeinput=${(ev: InputEvent) => {

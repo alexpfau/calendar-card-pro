@@ -39,6 +39,7 @@
   "newEvent": "Jauns notikums",
   "eventTitle": "Nosaukums",
   "eventNotes": "Piezīmes",
+  "addEvent": "Pievienot notikumu",
   "movedTo": "Pārvietots uz {time}",
   "undo": "Atsaukt",
   "filterTotal": "Kalendāru filtrs, kalendāru skaits: {count}",

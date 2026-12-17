@@ -479,7 +479,7 @@ An event's details and a new event both open in the card's own popover: from an 
 - the calendar's name, with its color: its [`name`](/features/core-settings#naming-a-calendar-in-the-card) on the card where it has one, else Home Assistant's, and the same for each calendar it can move to, or for each calendar a [merged duplicate](#event-details) came from;
 - the location, with a [map or a pin](#maps-locations).
 
-That is the order a [to-do's details](/features/todos#checking-off-editing) take, the calendar in the place of the list, so the add form keeps its rows in place when it switches between Event and To-do. The title and notes read **Title** and **Notes** in the card's language, as a to-do's do; Home Assistant stores them as the event's summary and description.
+That is the order a [to-do's details](/features/todos#checking-off-editing) take, the calendar in the place of the list, so the add form keeps its rows in place when it switches between Event and To-do. The title and notes read **Title** and **Notes** in the card's language, as a to-do's do; Home Assistant stores them as the event's summary and description. A new event's empty title reads **Add event**, as a new to-do's reads **Add to-do**.
 
 On a wide screen it opens beside the event you pressed, with its arrow pointing at it, to the right where there is room and to the left otherwise. It opens beside the event's whole row, its colored bar included: in Columns, Grid and Month, and in the Day List and the Day Panel. In List, whose rows run the card's full width, it opens beside the end of the event's text, or beside its whole row under `event_background_opacity`. Where nothing fits beside a row, it opens beside its text, on whichever side of the text has room. In a list that scrolls, it opens beside the part of the row you can see, below any day or weekday headers that stay at the top, and in the middle of the screen where none of the row can be seen. A to-do's details open the same way an event's do in the same place. A tap on a day, or on an empty slot of the grid, opens it right where you tapped, and the add button opens it below the button. On a screen narrower than 600 pixels it rises from the bottom as a sheet.
 
@@ -489,9 +489,9 @@ While it is open, the page behind it does not scroll. It is light or dark as you
 
 ### Words & Language
 
-Every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
+Nearly every word in the popover is Home Assistant's own, from its calendar translations, so the popover follows the language of your Home Assistant profile rather than the card's `language` option, as the add button's tooltip does. Dates and weekday names follow that language too, and times follow the card's 12- or 24-hour format, `time_24h`.
 
-The one exception is a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which is the card's own word, as on the card: it follows the card's `language`, and [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in its place. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
+The exceptions are the card's own words, which follow the card's `language`, as the add form's to-do half does: **Title**, **Notes** and **Add event**, and a [private calendar's](/features/core-settings#keeping-a-calendar-private) Private, which [`replace_with`](/features/filtering#hiding-what-an-event-is-about) can put a word of your own in place of. The notification after [dragging an event](#dragging-in-grid-view) is the card's own too, and follows its `language`.
 
 The card's `language` reaches only the card's own words. Wherever the card uses Home Assistant's, such as Search, Today and Close, they stay in the language of your Home Assistant profile.
 

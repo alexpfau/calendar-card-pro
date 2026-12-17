@@ -2171,7 +2171,7 @@ export function addSession(
       session.attach(root);
     },
     get label() {
-      return session.ha('ui.components.todo.item.add', 'Add item');
+      return session.strings().addTodo;
     },
     get color() {
       return session.model().lists.find((each) => each.id === listId)?.color;
@@ -2227,9 +2227,7 @@ export function addSession(
       const ready = editing && addable && !!list && !!title.trim() && dueFrom(due, list) !== null;
       queueMicrotask(() => growAll(drawnIn));
       return html`
-        <h2 id="popover-title" class="visually-hidden" tabindex="-1">
-          ${session.ha('ui.components.todo.item.add', 'Add item')}
-        </h2>
+        <h2 id="popover-title" class="visually-hidden" tabindex="-1">${strings.addTodo}</h2>
         <button class="btn reveal" @click=${() => closeIt()}>
           ${session.ha('ui.common.close', 'Close')}
         </button>
@@ -2244,8 +2242,8 @@ export function addSession(
                 autofocus
                 .value=${title}
                 ?disabled=${!editing}
-                placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
-                aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
+                placeholder=${strings.addTodo}
+                aria-label=${strings.addTodo}
                 @input=${(ev: Event) => {
                   title = oneLine(ev.target as HTMLTextAreaElement);
                   update();
