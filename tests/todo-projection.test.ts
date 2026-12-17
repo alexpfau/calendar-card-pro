@@ -1886,8 +1886,8 @@ describe('Columns', () => {
 });
 
 describe('a wide month', () => {
-  const month = async (capacity?: number) => {
-    lists[CHORES] = BUSY;
+  const month = async (capacity?: number, chores = BUSY) => {
+    lists[CHORES] = chores;
     const card = await mount({ view: 'month' }, 1200);
     if (capacity !== undefined) {
       (card as unknown as { _monthCapacity: number })._monthCapacity = capacity;
@@ -1955,6 +1955,103 @@ describe('a wide month', () => {
     4: ['Choir  grid-column: 2; grid-row: 5" month-item-2026-06-16-3'],
     1: ['Camp  grid-column: 5 / span 3; grid-row: 2" month-item-2026-06-19-0'],
   };
+
+  it('shows an earlier timed to-do first when all timed tracks are full', async () => {
+    const card = await month(3, [
+      pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' }),
+      pushed('late', 'Wash brushes', { due: '2026-06-18T20:00:00Z' }),
+    ]);
+    const title = '#month-item-2026-06-18';
+    const todo = $(card, '#month-todo-2026-06-18-0')!;
+    expect(text(todo.querySelector('.month-line-title'))).toBe('Water basil');
+    expect(todo.style.gridRow).toBe('2');
+    expect(text($(card, `${title}-1 .month-line-title`))).toBe('Review');
+    expect($(card, `${title}-more`)?.getAttribute('aria-label')).toBe(
+      '+5 more, 4 events, 1 to-do, Thursday, June 18',
+    );
+    expect(cell(card, '2026-06-18').getAttribute('aria-owns')?.split(' ')).toEqual([
+      todo.id,
+      'month-item-2026-06-18-1',
+      'month-item-2026-06-18-more',
+    ]);
+  });
+
+  it.each(['2026-06-18T09:00:00Z', '2026-06-18T10:00:00Z', '2026-06-18'])(
+    'keeps the first timed event ahead of a to-do due %s',
+    async (due) => {
+      const card = await month(3, [pushed('not-before', 'Water basil', { due })]);
+      expect(text($(card, '#month-item-2026-06-18-0 .month-line-title'))).toBe('Review');
+      expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+    },
+  );
+
+  it('keeps the event first when the to-do is earlier by seconds in the same minute', async () => {
+    calendarEvents = EVENTS.map((event) =>
+      event.summary === 'Review'
+        ? {
+            ...timed(ANNA, 'Review', '2026-06-18', '09:00', '10:00'),
+            start: { dateTime: '2026-06-18T09:00:40Z' },
+          }
+        : event,
+    );
+    const card = await month(3, [
+      pushed('same-minute', 'Water basil', { due: '2026-06-18T09:00:20Z' }),
+    ]);
+    expect(text($(card, '#month-item-2026-06-18-0 .month-line-title'))).toBe('Review');
+    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+  });
+
+  it.each([
+    pushed('date-only', 'Buy seeds', { due: '2026-06-18' }),
+    pushed('completed', 'Buy seeds', { due: '2026-06-18T06:00:00Z', status: 'completed' }),
+  ])('does not skip the first to-do to promote a later open timed one ($uid)', async (first) => {
+    const card = await month(3, [
+      first,
+      pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' }),
+    ]);
+    const title = '#month-item-2026-06-18';
+    expect(text($(card, `${title}-0 .month-line-title`))).toBe('Review');
+    expect($(card, `${title}-more`)?.getAttribute('aria-label')).toContain('2 to-dos');
+    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+  });
+
+  it('uses the first timed track without displacing a bar or changing its other day', async () => {
+    calendarEvents = [
+      ...EVENTS,
+      {
+        calendar: BEN,
+        summary: 'Retreat',
+        start: { date: '2026-06-18' },
+        end: { date: '2026-06-20' },
+      },
+    ];
+    const card = await month(3, [pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' })]);
+    const bar = $(card, '#month-item-2026-06-18-0')!;
+    const todo = $(card, '#month-todo-2026-06-18-1')!;
+    expect(text(bar)).toContain('Retreat');
+    expect(bar.style.gridColumn).toBe('4 / span 2');
+    expect(todo.style.gridRow).toBe('3');
+    expect($(card, '#month-todo-2026-06-18-0')).toBeNull();
+    expect(cell(card, '2026-06-18').getAttribute('aria-owns')?.split(' ')).toEqual([
+      bar.id,
+      todo.id,
+      'month-item-2026-06-18-more',
+    ]);
+  });
+
+  it('keeps the promoted line in place while its check-off can be canceled', async () => {
+    const card = await month(3, [pushed('early', 'Water basil', { due: '2026-06-18T07:00:00Z' })]);
+    const todo = () => $(card, '#month-todo-2026-06-18-0')!;
+    const events = eventPlaces(card);
+    pressLine(layOutLine(todo()), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(todo()?.classList.contains('todo-completed')).toBe(true);
+    expect(eventPlaces(card)).toEqual(events);
+    pressLine(layOutLine(todo()), 'mouse', ON_RING);
+    await play(card, 100);
+    expect(todo()?.classList.contains('todo-completed')).toBe(false);
+    expect(eventPlaces(card)).toEqual(events);
+  });
 
   it('moves no event but one a day takes for its "+N more", counting it with its to-dos', async () => {
     for (const capacity of [4, 2, 1, 0]) {
@@ -4799,7 +4896,7 @@ describe('what the to-do stylesheet keeps', () => {
         'min-block-size: 24px',
         'margin-inline-start: calc(-1 * var(--todo-row-overhang))',
         // Its hover and press wash a pill from the content's edge (backlog item 525, RV3 19).
-        'border-radius: 9999px',
+        'border-radius: var(--calendar-card-event-border-radius, 5px)',
         'isolation: isolate',
       ]);
       // Its ring set on its title's first line by the shared rule, its target 24px tall from it

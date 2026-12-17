@@ -200,7 +200,7 @@ export interface TodoLeaves {
   count(todos: unknown): number;
   /** "+N more"'s name between its words and the day: ", 2 events, 6 to-dos". */
   more(todos: unknown, events: number, hidden: number): string;
-  /** A wide month day's to-dos, placed on the tracks its events leave free (spec §4.5). */
+  /** A wide month day's to-dos, placed on the tracks its events leave free or yield. */
   month(todos: unknown, day: TodoMonthDay): TodoMonthCell;
   /**
    * Whether a wide month day asks its week to keep its last line for "+N more": its to-dos have no
@@ -209,6 +209,12 @@ export interface TodoLeaves {
   monthKeeps(
     todos: unknown,
     day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+  ): boolean;
+  /** Whether the first to-do is earlier than the first timed line and needs that line to fit. */
+  monthPromotes(
+    todos: unknown,
+    day: Pick<TodoMonthDay, 'column' | 'capacity' | 'layout' | 'linesAt'>,
+    firstStart: number,
   ): boolean;
   /**
    * A narrow month day's capsule, its events and its to-dos in its Day List's order, and its
