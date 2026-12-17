@@ -8896,14 +8896,16 @@ export class CalendarCardProEditor extends LitElement {
    *
    * @param owner - The profile's id
    * @param op - The operation, on the profile's entries
+   * @param after - What the whole list needs once the operation is done
    */
   private _writeWithin(
     owner: string | undefined,
     op: (mine: CalendarList.ListState) => CalendarList.ListState | undefined,
+    after: (next: CalendarList.ListState) => CalendarList.ListState = (next) => next,
   ): void {
     const state = this._listState();
     const next = owner === undefined ? op(state) : Profiles.withinProfile(state, owner, op);
-    if (next !== undefined) this._writeList(next);
+    if (next !== undefined) this._writeList(after(next));
   }
 
   /**
@@ -11974,10 +11976,35 @@ export class CalendarCardProEditor extends LitElement {
       undefined,
       () => {
         if (!this._prepareForWrite()) return;
-        this._writeWithin(this._entryOwner(key), (mine) => {
-          const index = mine.keys.indexOf(key);
-          return index < 0 ? undefined : CalendarList.removeEntry(mine, index);
-        });
+        // A calendar's name is the card's, read from its first entry that writes one: where the
+        // profile kept no entry of it to take the name, the first left anywhere takes it.
+        const entityId = Synthetic.entityIdOf(entry);
+        const named = Entities.asEntityConfig(entry).name;
+        this._writeWithin(
+          this._entryOwner(key),
+          (mine) => {
+            const index = mine.keys.indexOf(key);
+            return index < 0 ? undefined : CalendarList.removeEntry(mine, index);
+          },
+          (next) => {
+            const same = (each: unknown) => Synthetic.entityIdOf(each as never) === entityId;
+            if (
+              named === undefined ||
+              next.entities.some((each) => same(each) && Entities.asEntityConfig(each).name)
+            ) {
+              return next;
+            }
+            const heir = next.entities.findIndex(same);
+            if (heir < 0) return next;
+            const entities = [...next.entities];
+            const taken = entities[heir];
+            entities[heir] = {
+              ...(typeof taken === 'string' ? { entity: taken } : taken),
+              name: named,
+            };
+            return { ...next, entities };
+          },
+        );
       },
       `entry:${key}`,
     );
@@ -13219,7 +13246,11 @@ export class CalendarCardProEditor extends LitElement {
     const calendars = CalendarList.groups(state);
     const calendar = calendars.find((each) => each.entityId === entityId)!;
     const row = calendar.rows.find((each) => each.key === key)!;
-    const single = calendar.rows.length === 1;
+    // The only entry of its calendar in its profile, which moves among the profile's calendars.
+    const single =
+      this._calendarSiblings(entityId, this._entryOwner(key)).find(
+        (each) => each.entityId === entityId,
+      )?.rows.length === 1;
     const order = calendars.flatMap((each) => each.rows.map((one) => one.key));
     const at = order.indexOf(key);
     const step = (other: number | undefined, which: string, label: string, named: string) => ({

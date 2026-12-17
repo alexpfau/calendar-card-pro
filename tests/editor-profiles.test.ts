@@ -323,6 +323,36 @@ describe('writing', () => {
     expect(work()).toEqual(['calendar.c', 'calendar.a']);
   });
 
+  it('hands a shared calendar’s name to its entry in another profile when the named one goes', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        {
+          id: 'anna',
+          name: 'Anna',
+          calendars: [{ entity: 'calendar.a', name: 'Shared' }, 'calendar.b'],
+        },
+        { id: 'work', name: 'Work', calendars: ['calendar.c', 'calendar.a'] },
+      ],
+    });
+    const element = editor as unknown as {
+      _entryKeys: number[];
+      _removeEntry(key: number): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._removeEntry(element._entryKeys[0]);
+    await element.updateComplete;
+    expect(lastConfig(editor)?.profiles).toEqual([
+      { id: 'anna', name: 'Anna', calendars: ['calendar.b'] },
+      {
+        id: 'work',
+        name: 'Work',
+        calendars: ['calendar.c', { entity: 'calendar.a', name: 'Shared' }],
+      },
+    ]);
+  });
+
   it('keeps a list moved out of the calendars with the profile that held it', async () => {
     const editor = await mount({
       type: 'custom:calendar-card-pro',
