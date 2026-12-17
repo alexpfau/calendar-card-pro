@@ -15,9 +15,14 @@ The [Family Hub](/guide/family-calendar) on a phone and in a dashboard section. 
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
 ```
@@ -85,9 +90,14 @@ On a phone, a swipe to the left shows the next days and a swipe to the right the
 
 ```yaml
 type: custom:calendar-card-pro
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 days_to_show: 7
 start_date: start_of_week
 toolbar:
@@ -283,9 +293,14 @@ the toolbar is, and `refresh: false` takes it away:
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   refresh: false
@@ -302,31 +317,37 @@ for a card that should not carry a button.
 
 ## 🏷️ Showing & Hiding Calendars
 
-The calendar filter lets anyone hide or show each calendar's events on this device, without
-editing the card. It comes with the toolbar as a menu, or as a row of chips that doubles as a
-key to the calendars' colors.
+The calendar filter lets anyone hide or show each [profile](/features/people)'s events and to-dos
+on this device, without editing the card. It comes with the toolbar as a menu, or as a row of chips
+that doubles as a key to the profiles' colors.
 
 <video class="clip" src="https://raw.githubusercontent.com/alexpfau/calendar-card-pro/main/.github/img/clip_calendar_chips.mp4#t=0.001" width="740" height="742" loop muted playsinline controls preload="auto" aria-label="A family's four days in grid view with a chip for each calendar; a tap on Anna's chip hides her events and grays it, a tap on Ben's hides his, and taps on Ben's chip and then Anna's bring them back"></video><br>
 
 Here `legend: chips` hides Anna's events and then Ben's, and a press on Ben's chip and then Anna's shows them again.
 
 By default, `legend: menu`, it is a button at the start of the top row that opens a menu with a
-checkbox for each calendar, filled in that calendar's color while it shows and outlined in it
-while it is hidden, named by its
-[`name`](/features/core-settings#naming-a-calendar-in-the-card) where it has one, and as Home
-Assistant names it otherwise, under a **Show all** and a **Hide all** button. `legend: chips`
-shows a chip for each calendar instead, in the month's row under the view switcher, and
-`legend: false` takes the filter away:
+checkbox for each profile, filled in its color while it shows and outlined in it while it is
+hidden, named by the profile's `name`, else its Home Assistant person's or first calendar's name,
+under a **Show all** and a **Hide all** button. `legend: chips` shows a chip for each profile
+instead, led by its [avatar](/features/people#name-color-avatar), in the month's row under the
+view switcher, and `legend: false` takes the filter away:
 
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - entity: calendar.anna
-    accent_color: '#e53935'
-  - entity: calendar.ben
-    accent_color: '#1e88e5'
-  - calendar.family
+config_version: 7
+profiles:
+  - name: Anna
+    color: '#e53935'
+    calendars:
+      - calendar.anna
+  - name: Ben
+    color: '#1e88e5'
+    calendars:
+      - calendar.ben
+  - name: Family
+    calendars:
+      - calendar.family
 toolbar:
   show: true
   legend: chips
@@ -337,8 +358,9 @@ on and off, and while it is pressed, **Calendar Filter shows**, under the contro
 or **Chips**. Pressed on again, it comes back in the form the card had or was last given there
 while the editor is open, else as a menu.
 
-- **Each chip is a switch.** A press hides that calendar's events and turns its chip gray, and
-  another press shows them again.
+- **Each chip is a switch.** A press hides that profile's events, and its to-dos, and turns its
+  chip gray, and another press shows them again. A profile is one chip however many calendars it
+  holds.
 - **Show all and Hide all** sit above the calendars in the menu, so one calendar can be shown
   alone in two presses: Hide all, then that calendar's checkbox. They come with every menu, the
   one chips fold into included, and never sit among the chips. Each is dimmed while it has
@@ -356,9 +378,11 @@ while the editor is open, else as a menu.
   [The To-dos View](/features/todos#the-to-dos-view).
 - **The filter button carries a dot** while any calendar is hidden, so a card filtered behind a
   closed menu still says so.
-- **To-do lists come after the calendars** on a card with them, under a heading of their own in the
-  menu, and a list that belongs to a calendar shares its chip; see
+- **A list shares its profile's chip**, and a profile of lists alone comes after those with
+  calendars, under a heading of its own in the menu; see
   [Hiding Lists With the Filter](/features/todos#hiding-lists-with-the-filter).
+- **On a card with to-do lists and two or more profiles, the menu offers Only**, which shows one
+  profile alone; see [Showing One Profile With Only](#showing-one-profile-with-only).
 
 ::: details Scrolling the Chips
 
@@ -393,13 +417,14 @@ again on every device, except one that [starts hidden](#starting-a-calendar-hidd
   stays, with its filter, so the calendars can be brought back.
 - Opening the editor and closing it without a change forgets nothing, and paging and switching
   layouts keep the hidden calendars.
-- A calendar listed twice, such as one split by `event_type`, is listed once, in the color of its
-  first entry.
-- A calendar can be left out of the filter altogether; see
+- A calendar listed twice under one profile, such as one split by `event_type`, is part of the
+  profile's one chip, and a calendar under
+  [two profiles](/features/people#one-calendar-in-two-profiles) is under each of their chips.
+- A profile can be left out of the filter altogether; see
   [Leaving a Calendar Out of the Filter](#leaving-a-calendar-out-of-the-filter). One can also
   start hidden; see [Starting a Calendar Hidden](#starting-a-calendar-hidden).
-- A calendar its [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions)
-  hide has no chip or row while they hide it, and the filter cannot bring it back.
+- A profile its [visibility conditions](/features/people#who-sees-a-profile) hide has no chip or
+  row while they hide it, and the filter cannot bring it back.
 - A long name is cut short on its chip with an ellipsis, and shows in full as the chip's tooltip.
 - Two cards with the same configuration share their hidden calendars, and a press on either
   changes both at once, in other tabs and windows of the same browser too.
@@ -411,154 +436,176 @@ In the card editor's preview, and on a dashboard in edit mode, every calendar is
 chips and the filter button do nothing.
 :::
 
-## 🎯 Showing One Person With Only
+## 🎯 Showing One Profile With Only
 
-**Only** shows one person's or one shared space's calendars and to-dos and hides everything else,
-so on a shared wall tablet each worker sees what is theirs in one press, and the next one switches
-in one more. It is part of the calendar filter on a card with
-[people or shared spaces](/features/people), and needs no option of its
-own:
+**Only** shows one profile's calendars and to-dos and hides everything else, so on a shared wall
+tablet each worker sees what is theirs in one press, and the next one switches in one more. It is
+chosen in the calendar filter's menu on a card whose toolbar shows the filter, with
+[to-do lists](/features/todos) and two or more [profiles](/features/people), and needs no option of
+its own. A card of plain lists alone, each profile one list and nothing else, draws no filter and so
+no Only:
 
 ```yaml
 type: custom:calendar-card-pro
 title: Café
-identities:
-  - { id: maya, kind: person, name: Maya, person: person.maya }
-  - { id: ben, kind: person, name: Ben, label: mdi:coffee }
-  - { id: cafe, kind: shared, name: Café, label: mdi:coffee-maker, color: '#8d6e63' }
-entities:
-  - calendar.shifts
-todo_lists:
-  - entity: todo.cafe
-    belongs_to: cafe
+config_version: 7
+profiles:
+  - id: maya
+    name: Maya
+    person: person.maya
+  - id: ben
+    name: Ben
+    avatar: mdi:coffee
+  - id: shifts
+    name: Shifts
+    calendars:
+      - calendar.shifts
+  - id: cafe
+    name: Café
+    avatar: mdi:coffee-maker
+    color: '#8d6e63'
+    todo_lists:
+      - todo.cafe
 toolbar:
   show: true
   legend: chips
 ```
 
-- **With chips, Only leads the strip.** It reads **Only** while everyone shows; a press opens
-  **Show only**, with every chip's name and face, and on a card that
-  [assigns to-dos](/features/todos#assignees-priority) **Not assigned** for the jobs nobody took.
-  Pick Maya and the button reads **Show all**; it never shows a name, since the chips show who is
-  on. The picker stays open, so the next person is one press away, and pressing the one shown, or
-  **Show all**, shows everyone again.
-- **In the filter menu, each row ends in Only**, the way to it where the chips fold into the filter
-  button, as on most phones. While it is on, a line under the heading says so, **Only Maya**, and
-  its **×** shows everyone again. The To-dos view, which draws no chips, shows the same line.
-- **Only Maya shows everything of hers and every to-do assigned to her**, on every shared list, and
-  hides the rest: other people's calendars and lists, shared calendars such as Shifts, and the
-  to-dos nobody took. **Only Café** shows the café's calendars and its whole list.
-- **The chips keep their own choices.** Under Only every chip but the one shown is gray, and Only
-  shows everyone again exactly as the chips were. A press on a chip leaves Only: that chip turns
-  from what it showed, and every other chip comes back as it was.
+- **Each profile's row in the menu ends in Only.** A press on Maya's shows Maya alone, and a press
+  on it again shows everyone. The menu stays open, so the next person is one press away. On a card
+  that [assigns to-dos](/features/todos#assignees-priority), **Not assigned** at the menu's end
+  shows the to-dos nobody took.
+- **The filter's button is always drawn on such a card**, beside the chips too, so Only is one
+  press away at every width. Under Only every chip but the one shown is gray; where the chips fold
+  into the button, as on most phones, and in the To-dos view, a line under the heading says so,
+  **Only Maya**, and its **×** shows everyone again.
+- **Only Maya shows Maya's calendars, every to-do assigned to her on any list, and the to-dos
+  nobody took on her own lists**, and hides the rest: other profiles' calendars, shared calendars
+  such as Shifts, and the to-dos nobody took on other lists. A to-do on Maya's list given to Ben
+  is under Only Ben, not Only Maya.
+- **Only Not assigned** shows every to-do nobody is assigned, on every list, and no calendar.
+- **A profile that holds one list and nothing else** is shown in the menu as that list, by the list's name: **Only**
+  on the café's row shows the café's to-dos nobody took, and any given to the café itself.
+- **With `todos → assignees: false`**, Only shows a profile's own calendars and lists, whatever
+  their to-dos' notes say, and **Not assigned** is not offered.
+- **The chips keep their own choices.** Only shows everyone again exactly as the chips were. A
+  press on a chip, a checkbox, **Show all** or **Hide all** leaves Only: that chip turns from what
+  it showed, and every other chip comes back as it was.
 - **Each device remembers Only**, with the chips, in the browser's storage under this card's
   configuration. A change to the configuration starts every device over with everyone shown, and
   the [reset button](#resetting-the-card) does the same on one.
 
 ::: details More About Only
 
-- Only works after each calendar's [visibility conditions](/features/core-settings#showing-a-calendar-under-conditions):
-  it never shows what they hide from this viewer.
-- A calendar [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
-  unless it belongs to the one shown.
+- A card of calendars alone offers no Only, and its filter is as it always was. A card of lists
+  alone, each profile one list and no Home Assistant person, draws no filter; see
+  [A Card of To-do Lists Alone](/features/todos#a-card-of-to-do-lists-alone).
+- Only works after each profile's [visibility conditions](/features/people#who-sees-a-profile): it
+  never shows what they hide from this viewer.
+- A profile [left out of the filter](#leaving-a-calendar-out-of-the-filter) hides under Only too,
+  unless it is the one shown.
 - Under Only Ben, a shared Shifts calendar hides with everything else, his own late shift on it
   included. To keep a shift in view, give each worker a calendar of their own, or put Shifts under
-  the people it is for.
+  each worker's profile as well; see
+  [One Calendar in Two Profiles](/features/people#one-calendar-in-two-profiles).
 - Two cards with the same configuration share Only, as they share their hidden calendars, in other
   tabs of the same browser too. Opened full size, the card starts with the Only it was opened with.
-- While the card is being edited, Only shows everyone and the picker does nothing.
-- A card without people or shared spaces offers no Only, and its filter is as it always was.
+- While the card is being edited, Only shows everyone and the menu's **Only** does nothing.
 
 :::
 
 ## 🙈 Leaving a Calendar Out of the Filter
 
-`show_in_legend: false` leaves one calendar out of the calendar filter, for a calendar that is on
-the card to be seen rather than filtered. It takes no chip and no row in the menu, and its events
-always show, Hide all included, since nothing is left that could hide them.
+`show_in_legend: false` leaves a profile out of the calendar filter, for a calendar that is on the
+card to be seen rather than filtered. It takes no chip and no row in the menu, and its events and
+to-dos always show, Hide all included, since nothing is left that could hide them.
 
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - entity: calendar.anna
-    accent_color: '#e53935'
-  - entity: calendar.ben
-    accent_color: '#1e88e5'
-  - entity: calendar.school_holidays
-    accent_color: '#1e88e5'
+config_version: 7
+profiles:
+  - name: Anna
+    color: '#e53935'
+    calendars:
+      - calendar.anna
+  - name: Ben
+    color: '#1e88e5'
+    calendars:
+      - calendar.ben
+  - name: School Holidays
+    color: '#1e88e5'
     show_in_legend: false
+    calendars:
+      - calendar.school_holidays
 toolbar:
   show: true
   legend: chips
 ```
 
-| Option           | Type    | Default | Description                                                                                                                                   |
-| ---------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `show_in_legend` | boolean | `true`  | Set on one calendar in `entities`. `false` leaves that calendar out of the calendar filter, as a chip and in the menu; its events always show |
+| Option                      | Type    | Default | Description                                                                                                                               |
+| --------------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → show_in_legend` | boolean | `true`  | `false` leaves the profile out of the calendar filter, as a chip and in the menu; its calendars' events and its lists' to-dos always show |
 
 Here the filter has a chip for Anna and one for Ben, and the school holidays are drawn in Ben's
 blue without a chip of their own.
 
-- **Its events always show,** even on a device that hid the calendar before it was left out.
-- **A card whose every calendar is left out has no filter,** exactly as with `legend: false`.
-- **In the visual editor** it is the **Show in Calendar Filter** switch on each calendar's page,
-  under **Name & Look**, offered while the toolbar shows a filter.
-
-::: details Calendars Listed Twice
-
-The option belongs to the calendar, not to one entry in `entities`. The
-[visual editor](/features/editor#entry-pages) writes it to every entry for that calendar, and in
-YAML the first entry that sets it wins.
-
-:::
+- **Its events always show,** even on a device that hid the profile before it was left out.
+- **A card whose every profile is left out has no filter,** exactly as with `legend: false`.
+- **In the visual editor** it is the **Show in Calendar Filter** switch on the profile's page,
+  under **Calendar Filter & Lane**, offered while the toolbar shows a filter.
 
 ## 💤 Starting a Calendar Hidden
 
-`hidden_by_default: true` starts one calendar hidden in the calendar filter, for a calendar you
-want on the card but rarely need to see, such as one whose events drive automations. Anyone can
-show it with its chip or its row in the menu, and the device remembers that, as it remembers any
-other choice in the filter.
+`hidden_by_default: true` starts a profile hidden in the calendar filter, for a calendar you want on
+the card but rarely need to see, such as one whose events drive automations. Anyone can show it
+with its chip or its row in the menu, and the device remembers that, as it remembers any other
+choice in the filter.
 
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - entity: calendar.anna
-    accent_color: '#e53935'
-  - entity: calendar.ben
-    accent_color: '#1e88e5'
-  - entity: calendar.sprinkler
+config_version: 7
+profiles:
+  - name: Anna
+    color: '#e53935'
+    calendars:
+      - calendar.anna
+  - name: Ben
+    color: '#1e88e5'
+    calendars:
+      - calendar.ben
+  - name: Sprinkler
     hidden_by_default: true
+    calendars:
+      - calendar.sprinkler
 toolbar:
   show: true
   legend: chips
 ```
 
-| Option              | Type    | Default | Description                                                                                                                                                                           |
-| ------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hidden_by_default` | boolean | `false` | Set on one calendar in `entities`. `true` starts that calendar hidden in the calendar filter, on every device that has not chosen otherwise; its chip or its row in the menu shows it |
+| Option                         | Type    | Default | Description                                                                                                                                                                   |
+| ------------------------------ | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles → hidden_by_default` | boolean | `false` | `true` starts the profile hidden in the calendar filter, its calendars and its lists, on every device that has not chosen otherwise; its chip or its row in the menu shows it |
 
 Here the sprinkler schedule's chip starts gray, and its events stay off the card until someone
 presses it.
 
 - **It is where the filter starts, not a lock.** **Show all** shows it too. Each device keeps
   what was chosen until the card's configuration changes or someone presses the
-  [reset button](#resetting-the-card), and then the calendar starts hidden again.
-- **The filter has to list the calendar.** With `show_in_legend: false`, `legend: false` or no
-  toolbar, it does nothing, since nothing could show the calendar again.
-- **In the visual editor** it is the **Hidden by Default** switch on each calendar's page, under
-  **Name & Look**, after **Show in Calendar Filter** and offered while that is on.
+  [reset button](#resetting-the-card), and then the profile starts hidden again.
+- **The filter has to list the profile.** With `show_in_legend: false`, `legend: false` or no
+  toolbar, it does nothing, since nothing could show the profile again.
+- **In the visual editor** it is the **Hidden by Default** switch on the profile's page, under
+  **Calendar Filter & Lane**, after **Show in Calendar Filter** and offered while that is on.
 
 ::: details More About Starting Hidden
 
-- The filter button carries its dot while the calendar is hidden, as for any hidden calendar. The
+- The filter button carries its dot while the profile is hidden, as for any hidden calendar. The
   reset button appears only once a device shows it, or hides another.
-- A card with `hide_when_empty` stays while it starts a calendar hidden, so the filter that shows
-  the calendar stays in reach.
-- While the card is being edited, it shows like every other calendar.
-- It belongs to the calendar, not to one entry in `entities`: the visual editor writes it to every
-  entry for the calendar, and in YAML the first entry that sets it wins.
+- A card with `hide_when_empty` stays while it starts a profile hidden, so the filter that shows
+  it stays in reach.
+- While the card is being edited, it shows like every other profile.
 
 :::
 
@@ -571,9 +618,14 @@ hid would otherwise stay for whoever walks up next. It is off unless you turn it
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   reset: true
@@ -639,9 +691,14 @@ from, and one to the main dashboard:
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   buttons:
@@ -734,9 +791,14 @@ Type, and the matches are listed under the field by month. A pick turns the card
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   search: false
@@ -837,9 +899,14 @@ or a hold. It is off until you turn it on.
 type: custom:calendar-card-pro
 title: Family
 view: list
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   overlay: true
@@ -881,9 +948,14 @@ spaced as those buttons are, and their icons are drawn with the same lines.
 ```yaml
 type: custom:calendar-card-pro
 title: Family
-entities:
-  - calendar.anna
-  - calendar.ben
+config_version: 7
+profiles:
+  - name: Anna
+    calendars:
+      - calendar.anna
+  - name: Ben
+    calendars:
+      - calendar.ben
 toolbar:
   show: true
   legend: chips

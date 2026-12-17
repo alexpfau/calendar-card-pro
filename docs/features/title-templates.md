@@ -69,7 +69,7 @@ In the visual editor, open the calendar entry and paste the template into the co
 
 Return a CSS color such as `red`, `#3f51b5`, or `var(--primary-color)`. An empty result, an invalid color, or a keyword such as `home-assistant` or `accent` counts as unset. To follow the calendar color stored in Home Assistant, write `home-assistant` as a fixed `accent_color`, not as the output of a template.
 
-Until a color arrives, the calendar uses its normal fallback: the card's accent or the icon's surrounding text color. A [linked to-do list](/features/todos#linking-a-list-to-a-calendar) follows the rendered colors unless the list overrides them.
+Until a color arrives, the calendar uses its normal fallback: the card's accent or the icon's surrounding text color. A [to-do list under the same profile](/features/todos#putting-a-list-with-a-calendar) follows the rendered colors unless the list overrides them.
 
 Only the two color options inside `entities` accept color templates. Card-wide colors, filters, date ranges, layouts, and actions do not.
 
