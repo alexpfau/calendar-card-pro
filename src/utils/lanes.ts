@@ -77,12 +77,12 @@ export function eventLaneKey(event: {
 }
 
 /**
- * The entries in the order the visual editor writes them: each calendar's entries together,
+ * The entries in the order the visual editor writes them: each profile's entries together,
+ * or, for a flat list without profiles, each calendar's entries together,
  * the calendars in the order each first appears, and one calendar's entries in their own order.
  *
- * Lanes take their order from this rather than from where each entry is written. The editor
- * groups a calendar's entries whenever it edits the list, so an order read off the YAML as
- * written would move a lane the first time anyone added an unrelated calendar.
+ * Grouping a calendar across profiles would pull a later profile's lane forward whenever
+ * it repeats an earlier profile's calendar.
  *
  * @param entities - The card's entries, normalized or as written; malformed ones are skipped
  * @returns The entries, normalized to objects, regrouped
@@ -90,18 +90,19 @@ export function eventLaneKey(event: {
 export function canonicalEntries(
   entities: ReadonlyArray<string | Types.EntityConfig> | undefined,
 ): Types.EntityConfig[] {
-  const byCalendar = new Map<string, Types.EntityConfig[]>();
+  const groups = new Map<string, Types.EntityConfig[]>();
 
   for (const entry of entities ?? []) {
     const object = typeof entry === 'string' ? { entity: entry } : entry;
     if (!object || typeof object !== 'object' || typeof object.entity !== 'string') continue;
 
-    const listed = byCalendar.get(object.entity);
+    const key = object._ownerId ?? object.entity;
+    const listed = groups.get(key);
     if (listed) listed.push(object);
-    else byCalendar.set(object.entity, [object]);
+    else groups.set(key, [object]);
   }
 
-  return [...byCalendar.values()].flat();
+  return [...groups.values()].flat();
 }
 
 /**

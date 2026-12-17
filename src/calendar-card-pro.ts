@@ -3606,7 +3606,7 @@ class CalendarCardPro extends LitElement {
     const next = this._isBeingEdited
       ? Visibility.NO_VERDICTS
       : Visibility.judgeEntries(
-          this.config.entities ?? [],
+          [...(this.config.entities ?? []), ...Profiles.chipConditions(this.config)],
           {
             hass: this.hass,
             now: Date.now(),
@@ -3895,7 +3895,17 @@ class CalendarCardPro extends LitElement {
    */
   private _laneCalendars(lane: string | undefined): ReadonlyArray<string> {
     if (lane === undefined) return [];
-    return this._shownLanes.find((candidate) => candidate.key === lane)?.entityIds ?? [];
+    const shown = this._shownLanes.find((candidate) => candidate.key === lane);
+    if (!shown) return [];
+    // A calendar visible elsewhere can still be hidden in the pressed lane.
+    const hidden = this._activeHiddenCalendars;
+    return [
+      ...new Set(
+        shown.entries
+          .filter((entry) => !hidden.has(Profiles.filterUnit(entry)))
+          .map((entry) => entry.entity),
+      ),
+    ];
   }
 
   /**
@@ -6607,6 +6617,7 @@ class CalendarCardPro extends LitElement {
       this.isConnected && !this._isBeingEdited
         ? [
             ...(this.config?.entities ?? []),
+            ...Profiles.chipConditions(this.config),
             ...this._listEntries.filter((list) => list.visibility !== undefined),
           ]
         : [];
@@ -15914,9 +15925,12 @@ class CalendarCardPro extends LitElement {
       accent_color: profile.color ?? first?.accent_color,
       _lookFrom: from,
     };
-    // A profile of lists alone is drawn in its first list's color, as a list's own chip was.
+    // A list's own color must not override the color written on its profile. Home Assistant's
+    // calendar registry has no list color, so keep the list's palette fallback in that case.
     const color =
-      profile.calendars.length === 0 && parts.length > 0
+      profile.calendars.length === 0 &&
+      parts.length > 0 &&
+      (profile.color === undefined || EntityColors.isEntityColorSentinel(profile.color))
         ? parts[0].color
         : EventUtils.getEntryAccentColor(look, this.effectiveConfig, registryColors, this.hass);
     return {

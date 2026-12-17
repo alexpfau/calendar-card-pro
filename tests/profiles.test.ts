@@ -14,6 +14,7 @@ import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
 import type { TodoRoster } from '../src/todos/kit';
+import { buildLanes } from '../src/utils/lanes';
 import { TODO_CHOICE_STORAGE_KEY, importTodoChoice } from '../src/utils/todo-choice';
 import {
   VIEW_CHOICE_STORAGE_KEY,
@@ -52,6 +53,15 @@ function read(raw: Raw): Types.Config {
 }
 
 describe('profileIds', () => {
+  it('uses the same list id for the single-list shorthand and the expanded form', () => {
+    const profiles = Profiles.readProfiles([
+      { todo_lists: ' todo.shopping ' },
+      { todo_lists: ['todo.chores'] },
+      { id: 'shopping' },
+    ]);
+    expect(profiles.map(({ profile }) => profile.id)).toEqual(['shopping_2', 'chores', 'shopping']);
+  });
+
   it('reserves written ids first, then slugs names, then object ids, numbering clashes', () => {
     expect(
       Profiles.profileIds([
@@ -276,6 +286,20 @@ describe('the roster', () => {
 });
 
 describe('Full Size', () => {
+  it('matches a trimmed calendar id to its first profile and keeps its conditions', () => {
+    const visibility = [{ condition: 'user', users: ['anna-uid'] }];
+    const full = overlayProfiles(
+      [
+        { name: 'Anna', calendars: [{ entity: ' calendar.family ' }], visibility },
+        { name: 'Ben', calendars: ['calendar.family'] },
+      ],
+      ['calendar.family'],
+    );
+    expect(Profiles.flattenProfiles(full).entities).toMatchObject([
+      { _ownerId: 'anna', visibility },
+    ]);
+  });
+
   it('places overlay.entities under the profile holding each calendar, else a new one (A5)', () => {
     const card = migrate({
       entities: [{ entity: 'calendar.anna', accent_color: '#e91e63' }, 'calendar.ben'],
@@ -319,6 +343,21 @@ describe('Full Size', () => {
 });
 
 describe('a calendar two profiles share', () => {
+  it('keeps the lanes in profile order when a later profile repeats the first calendar', () => {
+    const config = read({
+      profiles: [
+        { name: 'Anna', calendars: ['calendar.family'] },
+        { name: 'Ben', calendars: ['calendar.ben'] },
+        { name: 'Mia', calendars: ['calendar.family'] },
+      ],
+    });
+    expect(buildLanes(config.entities).map((lane) => lane.key)).toEqual([
+      'profile:anna',
+      'profile:ben',
+      'profile:mia',
+    ]);
+  });
+
   it('names each profile from the name written on its own entry', () => {
     const config = read({
       config_version: 7,
@@ -449,6 +488,63 @@ describe('device memory across the upgrade', () => {
       document.body.replaceChildren();
       localStorage.clear();
       vi.useRealTimers();
+    });
+
+    it('judges the chip of a profile without children for each viewer', async () => {
+      const card = await mount(
+        {
+          toolbar: { show: true, legend: 'chips' },
+          profiles: [
+            { name: 'Café', calendars: ['calendar.cafe_shifts'], todo_lists: ['todo.cafe'] },
+            { name: 'Ben', visibility: [{ condition: 'user', users: ['ben-uid'] }] },
+          ],
+        },
+        FIXTURES.cafe,
+      );
+      const chip = () =>
+        card.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:ben"]');
+      expect(chip()).toBeNull();
+      card.hass = { ...card.hass!, user: { ...card.hass!.user, id: 'ben-uid' } };
+      await card.updateComplete;
+      expect(chip()).not.toBeNull();
+    });
+
+    it('prefers only the entries shown in the pressed lane when adding an event', async () => {
+      const card = await mount(
+        {
+          lanes: true,
+          toolbar: { show: true, legend: 'chips' },
+          profiles: [
+            { name: 'Anna', calendars: ['calendar.anna'], lane: 'Family', hidden_by_default: true },
+            { name: 'Ben', calendars: ['calendar.ben'], lane: 'Family' },
+            { name: 'Mia', calendars: ['calendar.anna'] },
+          ],
+        },
+        FIXTURES['family-anna'],
+      );
+      const internals = card as unknown as { _laneCalendars(lane: string): string[] };
+      expect(internals._laneCalendars('Family')).toEqual(['calendar.ben']);
+      expect(internals._laneCalendars('profile:mia')).toEqual(['calendar.anna']);
+    });
+
+    it('colors a list-only profile’s chip independently of its list’s own color', async () => {
+      const card = await mount(
+        {
+          toolbar: { show: true, legend: 'chips' },
+          profiles: [
+            { name: 'Anna', calendars: ['calendar.cafe_shifts'] },
+            {
+              name: 'Ben',
+              color: '#123456',
+              todo_lists: [{ entity: 'todo.cafe', color: '#abcdef' }],
+            },
+          ],
+        },
+        FIXTURES.cafe,
+      );
+      expect(visible(card)).toMatchObject({
+        chips: [{ id: 'profile:anna' }, { id: 'profile:ben', color: '#123456' }],
+      });
     });
 
     it('starts with a list an older card hid on this device still hidden, its chip off', async () => {

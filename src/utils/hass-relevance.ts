@@ -17,6 +17,7 @@
  * actually reads.
  */
 import * as Visibility from './visibility';
+import { chipConditions } from '../config/profiles';
 import { listVisibility } from '../config/todo-config';
 import type * as Types from '../config/types';
 
@@ -79,6 +80,7 @@ export function watchedEntityIds(
     // A to-do list's own conditions read the viewer's person as a calendar's do (backlog item 671).
     usesLocation = Visibility.entriesUseLocation([
       ...(config.entities ?? []),
+      ...chipConditions(config),
       ...listVisibility(config.todo_lists),
     ]);
     usesLocationByConfig.set(config, usesLocation);
