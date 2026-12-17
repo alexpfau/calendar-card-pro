@@ -109,7 +109,11 @@ describe('writing', () => {
       root(editor).querySelector<HTMLButtonElement>(`[data-focus="${focus}"]`)!.click();
       await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     };
+    // One edit first, so the Undo lands on a state the editor wrote rather than the opening YAML,
+    // which an Undo back to it sends as it was.
     await press('more:profile:work');
+    await press('strip:profile:work:top');
+    // The strip stays open on the moved profile.
     await press('strip:profile:work:remove');
     const removed = lastConfig(editor);
     expect((removed?.profiles as unknown[]).length).toBe(1);
@@ -122,8 +126,8 @@ describe('writing', () => {
     expect(Object.keys(restored)).not.toContain('entities');
     expect(JSON.stringify(restored)).not.toContain('_ownerId');
     expect(restored.profiles).toEqual([
-      { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
       { id: 'work', color: 'red', calendars: [{ entity: 'calendar.work', show_avatar: false }] },
+      { id: 'anna', calendars: [{ entity: 'calendar.anna', show_avatar: false }] },
     ]);
   });
 
@@ -186,5 +190,102 @@ describe('writing', () => {
     expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].avatar).toBe(
       'mdi:star',
     );
+  });
+
+  it('keeps the key of each list on that list when a profile moves', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'p', name: 'P', todo_lists: ['todo.p'] },
+        { id: 'q', name: 'Q', todo_lists: ['todo.q'] },
+      ],
+    });
+    const element = editor as unknown as {
+      _todoListKeys: number[];
+      _config: { todo_lists: Array<{ entity: string }> };
+      updateComplete: Promise<unknown>;
+    };
+    const keyOf = (entity: string) =>
+      element._todoListKeys[element._config.todo_lists.findIndex((each) => each.entity === entity)];
+    const before = { p: keyOf('todo.p'), q: keyOf('todo.q') };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:q"]')!.click();
+    await element.updateComplete;
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:q:up"]')!.click();
+    await element.updateComplete;
+    expect(element._config.todo_lists.map((each) => each.entity)).toEqual(['todo.q', 'todo.p']);
+    expect({ p: keyOf('todo.p'), q: keyOf('todo.q') }).toEqual(before);
+  });
+
+  it('closes the page of a profile whose id the YAML does not write once it changes from outside', async () => {
+    const card = {
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { name: 'Work', calendars: ['calendar.anna'] },
+        { name: 'Work', calendars: ['calendar.work'] },
+      ],
+    };
+    const editor = await mount(card);
+    const element = editor as unknown as {
+      setConfig(config: unknown): void;
+      updateComplete: Promise<unknown>;
+    };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:work"]')!.click();
+    await element.updateComplete;
+    expect(root(editor).querySelector('[data-page="profile:work"]')).not.toBeNull();
+    // Reversed in YAML: `work` is now the other profile's id.
+    element.setConfig({ ...card, profiles: [card.profiles[1], card.profiles[0]] });
+    await element.updateComplete;
+    expect(root(editor).querySelector('[data-page^="profile:"]')).toBeNull();
+  });
+
+  it('sends the YAML exactly as it opened on an Undo back to it', async () => {
+    const opened = {
+      type: 'custom:calendar-card-pro',
+      config_version: 6,
+      entities: ['calendar.anna', 'calendar.work'],
+    };
+    const editor = await mount(opened);
+    const element = editor as unknown as { updateComplete: Promise<unknown> };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="more:profile:work"]')!.click();
+    await element.updateComplete;
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="strip:profile:work:top"]')!.click();
+    await element.updateComplete;
+    expect(lastConfig(editor)?.config_version).toBe(7);
+    const undo = [...root(editor).querySelectorAll<HTMLButtonElement>('[data-focus^="history"]')]
+      .concat([...root(editor).querySelectorAll<HTMLButtonElement>('button')])
+      .find((button) =>
+        /^Undo/.test(button.getAttribute('aria-label') ?? button.textContent ?? ''),
+      );
+    undo!.click();
+    await element.updateComplete;
+    expect(lastConfig(editor)).toEqual(opened);
+  });
+
+  it('writes one condition typed in the YAML box as a list of one, never as none', async () => {
+    const editor = await mount({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [{ id: 'anna', name: 'Anna', calendars: ['calendar.anna'] }],
+    });
+    const element = editor as unknown as { updateComplete: Promise<unknown> };
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:anna"]')!.click();
+    await element.updateComplete;
+    const form = root(editor).querySelector<HTMLElement>(
+      '[data-focus="profile-visibility"] ha-form',
+    );
+    const condition = { condition: 'user', users: ['abc'] };
+    form!.dispatchEvent(
+      new CustomEvent('value-changed', {
+        detail: { value: { visibility: condition } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await element.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[0].visibility).toEqual([
+      condition,
+    ]);
   });
 });

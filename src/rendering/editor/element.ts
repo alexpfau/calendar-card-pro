@@ -1278,6 +1278,12 @@ export class CalendarCardProEditor extends LitElement {
   /** Whether the card opened in an older format, which the upgrade read (DESIGN §8). */
   @state() private _profilesUpgrade = false;
 
+  /** The configuration as Home Assistant last sent it from outside, and its working form. */
+  private _opened?: {
+    readonly raw: Readonly<Record<string, unknown>>;
+    readonly working: Readonly<Record<string, unknown>>;
+  };
+
   /** What the upgrade left out because it drew nothing, which the upgrade line names. */
   @state() private _profilesLeftOut: ReadonlyArray<{
     readonly source: string;
@@ -1320,8 +1326,8 @@ export class CalendarCardProEditor extends LitElement {
   private _actions?: { readonly from: ReadonlyArray<unknown>; readonly map: Map<string, unknown> };
 
   /**
-   * What Home Assistant's Visibility editor last sent for each entry, by key, and for each list,
-   * by `list:` and its key (`_conditionsFor`).
+   * What Home Assistant's Visibility editor last sent for each entry, by key, for each list, by
+   * `list:` and its key, and for each profile, by `profile:` and its id (`_conditionsFor`).
    */
   private _emittedConditions = new Map<
     number | string,
@@ -1755,6 +1761,7 @@ export class CalendarCardProEditor extends LitElement {
     if (!isEcho) {
       this._authoredRootKeys = new Set(Object.keys(rawConfig));
       this._profilesUpgrade = opened.upgraded;
+      this._opened = { raw: structuredClone(incoming), working: structuredClone(rawConfig) };
       this._profilesLeftOut = opened.leftOut;
     }
     this._adopt(rawConfig, config);
@@ -1791,6 +1798,12 @@ export class CalendarCardProEditor extends LitElement {
       this._pending = {};
       this._gridReconciliation = [];
       this._gridResetKeys.clear();
+      // A profile's page open under an id the YAML does not write may now be another profile's:
+      // the id follows a name or a place, which the change may have moved (A7).
+      const route = this._nav.route;
+      if (route.kind === 'profile' && !opened.writtenIds.has(route.id)) {
+        this._nav = Navigation.OVERVIEW;
+      }
       // The page open may be gone from the card: a calendar entry's that was removed.
       this._nav = Navigation.validate(this._nav, (route) => this._exists(route)).nav;
     }
@@ -2268,8 +2281,13 @@ export class CalendarCardProEditor extends LitElement {
     // Custom and its text were the value as it was; what comes back reads from the YAML.
     this._colorDrafts = new Map();
     const config = structuredClone(snapshot.raw) as Record<string, unknown>;
-    // The tree nested again, as every write sends it (`profiles.ts`).
-    const nested = Profiles.toNested(config);
+    // The tree nested again, as every write sends it (`profiles.ts`); back to where the card
+    // opened, the YAML exactly as it was, an older format included, rather than half upgraded.
+    const opened = this._opened;
+    const nested =
+      opened !== undefined && Value.equalConfigs(config, opened.working)
+        ? structuredClone(opened.raw)
+        : Profiles.toNested(config);
     this._lastDispatched = nested;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config: structuredClone(nested) } }),
@@ -10782,52 +10800,67 @@ export class CalendarCardProEditor extends LitElement {
     const id = profile.id;
     const head = Profiles.headOf(this._rawConfig, id);
     const written = head.visibility;
-    const conditions = Array.isArray(written) ? written : written === undefined ? [] : [written];
+    const emittedKey = `profile:${id}`;
+    // Undefined where something in the list, at any depth, is not a condition: only the YAML box
+    // shows that as written (`editableConditions`).
+    const conditions = this._conditionsFor(emittedKey, id, written);
     const only =
       profile.calendars.length + profile.lists.length === 1
         ? (profile.calendars[0] ?? profile.lists[0])
         : undefined;
-    const write = (value: unknown) => {
-      const next = Array.isArray(value) && value.length > 0 ? value : undefined;
+    const write = (next: ReadonlyArray<unknown> | undefined) => {
       if (Value.deepEqual(next, written)) return;
       this._writeProfile(id, this._string(ctx, 'heading.who_sees_it'), { visibility: next });
     };
-    const editor = conditionsEditorDefined()
-      ? html`<div
-          class="field entity-visibility"
-          data-focus="profile-visibility"
-          tabindex="-1"
-          role="group"
-          aria-label=${this._string(ctx, 'heading.who_sees_it')}
-          @context-request=${(event: Event) => {
-            if (only !== undefined) provideCalendar(event, only);
-          }}
-        >
-          ${keyed(
-            id,
-            html`<ha-card-conditions-editor
-              data-hass="live"
-              .hass=${this.hass}
-              .conditions=${conditions}
-              @value-changed=${(event: CustomEvent) => {
-                event.stopPropagation();
-                write((event.detail as { value?: unknown } | undefined)?.value);
-              }}
-            ></ha-card-conditions-editor>`,
-          )}
-        </div>`
-      : (() => {
-          if (this.isConnected) awaitConditionsEditor(this);
-          return this._renderPeopleField(
-            ctx,
-            'profile-visibility',
-            [{ name: 'visibility', selector: { object: {} } }],
-            written === undefined ? {} : { visibility: written },
-            this._string(ctx, 'heading.who_sees_it'),
-            '',
-            (value) => write(value.visibility),
-          );
-        })();
+    const editor =
+      conditions !== undefined && conditionsEditorDefined()
+        ? html`<div
+            class="field entity-visibility"
+            data-focus="profile-visibility"
+            tabindex="-1"
+            role="group"
+            aria-label=${this._string(ctx, 'heading.who_sees_it')}
+            @context-request=${(event: Event) => {
+              if (only !== undefined) provideCalendar(event, only);
+            }}
+          >
+            ${keyed(
+              id,
+              html`<ha-card-conditions-editor
+                data-hass="live"
+                .hass=${this.hass}
+                .conditions=${conditions}
+                @value-changed=${(event: CustomEvent) => {
+                  event.stopPropagation();
+                  // Home Assistant's editor sends the whole list, empty once the last condition
+                  // goes; anything else is not its change.
+                  const sent: unknown = (event.detail as { value?: unknown } | undefined)?.value;
+                  if (!Array.isArray(sent)) return;
+                  this._emittedConditions.set(emittedKey, { entityId: id, conditions: sent });
+                  write(sent.length > 0 ? sent : undefined);
+                }}
+              ></ha-card-conditions-editor>`,
+            )}
+          </div>`
+        : (() => {
+            if (this.isConnected && !conditionsEditorDefined()) awaitConditionsEditor(this);
+            return this._renderPeopleField(
+              ctx,
+              'profile-visibility',
+              [{ name: 'visibility', selector: { object: {} } }],
+              written === undefined ? {} : { visibility: written },
+              this._string(ctx, 'heading.who_sees_it'),
+              '',
+              (value) => {
+                // One condition typed alone is a list of one, as the card reads it; only an empty
+                // box clears them, and a value no condition reads leaves what is written.
+                const typed = value.visibility;
+                if (typed === undefined || typed === null || typed === '') write(undefined);
+                else if (Array.isArray(typed)) write(typed.length > 0 ? typed : undefined);
+                else if (typeof typed === 'object') write([typed]);
+              },
+            );
+          })();
     return html`<section class="page-group" data-heading="profile-visibility">
       <h3 class="heading" tabindex="-1">${this._string(ctx, 'heading.who_sees_it')}</h3>
       <p class="hint">${this._string(ctx, 'profiles.visibility_note')}</p>
@@ -12210,6 +12243,8 @@ export class CalendarCardProEditor extends LitElement {
       const next = Preview.withPreview(session, preview as Record<string, unknown>);
       if (next !== session) {
         session = next;
+        // Held before it is sent, so an echo Home Assistant answers at once reads as this run's.
+        this._split = session;
         if (!session.onCard) {
           this.dispatchEvent(
             new CustomEvent('config-changed', {
@@ -15599,8 +15634,16 @@ export class CalendarCardProEditor extends LitElement {
     make: (raw: Readonly<Record<string, unknown>>) => Record<string, unknown> | undefined,
   ): void {
     const before = this._rawConfig;
+    // Each list keeps its key by its entity wherever the write moves it, as a profile's move or
+    // removal regroups `todo_lists` (`profiles.ts` › `regroup`).
+    const listsBefore = this._todoListState();
     const next = make(before);
     if (next === undefined) return;
+    this._todoListKeys = TodoList.carryListKeys(
+      listsBefore,
+      next.todo_lists,
+      this._mintTodoListKey,
+    );
     for (const key of Object.keys(before)) {
       if (!Helpers.hasOwn(next, key)) this._authoredRootKeys.delete(key);
     }

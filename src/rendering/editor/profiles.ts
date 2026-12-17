@@ -266,6 +266,11 @@ export interface Opened {
    * `entities` and `todo_lists` that name no calendar or list at all.
    */
   readonly leftOut: ReadonlyArray<{ readonly source: string; readonly key: string }>;
+  /**
+   * The ids the configuration writes, rather than derives: a derived id follows a name or a
+   * place, so a change from outside can hand it to another profile (A7).
+   */
+  readonly writtenIds: ReadonlySet<string>;
 }
 
 /**
@@ -290,7 +295,13 @@ export function open(raw: Raw): Opened {
         ...namingNothing(raw.todo_lists, /^todo\./, 'todo_lists'),
       ]
     : [];
-  return { working, upgraded, receipt: migration.receipt, leftOut };
+  const nested = migration.receipt.kind === 'future' ? raw : migration.config;
+  const writtenIds = new Set(
+    (Array.isArray(nested.profiles) ? (nested.profiles as unknown[]) : [])
+      .map((item) => (isBlock(item) ? text(item.id) : undefined))
+      .filter((id): id is string => id !== undefined && PROFILE_ID.test(id)),
+  );
+  return { working, upgraded, receipt: migration.receipt, leftOut, writtenIds };
 }
 
 /** The items of an older card's `entities` or `todo_lists` that name no entity of their kind. */

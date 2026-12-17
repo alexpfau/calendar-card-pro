@@ -108,6 +108,9 @@ export function isCalendarOption(key: string): boolean {
  */
 const NON_TRANSFERABLE_KEYS: ReadonlySet<string> = new Set([
   'entity',
+  // The profile an entry is under, in the editor's working form (`profiles.ts` › `OWNER`): a
+  // paste never moves the calendar to another profile, which would change who sees it.
+  '_ownerId',
   ...Object.keys(CALENDAR_OPTIONS),
 ]);
 
@@ -824,8 +827,18 @@ export function fromEntityFormData(
     if (held !== undefined) entry.label_type = held;
   }
 
-  // A tag part is written as the object the card reads (A8), from the line its form shows.
-  if (Array.isArray(entry.label)) entry.label = entry.label.map(tagPartFromLine);
+  // A tag part is written as the object the card reads (A8), from the line its form shows. A line
+  // the edit left as it was keeps its part as written, so a text part that reads `[Work]` stays
+  // text through an unrelated edit.
+  if (Array.isArray(entry.label)) {
+    const before = asEntityConfig(previous).label;
+    const parts: ReadonlyArray<unknown> = Array.isArray(before) ? before : [];
+    entry.label = entry.label.map((line, at) =>
+      at < parts.length && deepEqual(tagPartToLine(parts[at]), line)
+        ? structuredClone(parts[at])
+        : tagPartFromLine(line),
+    );
+  }
 
   return Object.keys(entry).length === 1 ? entityId : (entry as unknown as Types.EntityConfig);
 }
@@ -1152,7 +1165,7 @@ export function pasteSettings(
   const entityId = entityIdOf(entities[index]);
   const target = asEntityConfig(entities[index]) as unknown as Record<string, unknown>;
   const own = Object.fromEntries(
-    Object.keys(CALENDAR_OPTIONS)
+    [...Object.keys(CALENDAR_OPTIONS), '_ownerId']
       .filter((key) => target[key] !== undefined)
       .map((key) => [key, target[key]]),
   );

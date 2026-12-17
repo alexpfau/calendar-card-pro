@@ -21,6 +21,7 @@ import {
   isEmptyVisibility,
   labelTypeOf,
   storedLabel,
+  tagPartToLine,
 } from './entities';
 import type { HaFormSchema } from './ha-form';
 import {
@@ -380,7 +381,8 @@ export function listFormData(
     [LABEL_TYPE]: labelTypeOf(label),
     [LABEL_ICON_SOURCE]: labelIconSourceOf(label.label),
     [LABEL_IMAGE_SOURCE]: labelImageSourceOf(label.label),
-    label: label.label,
+    // A tag part on its line as a calendar's page shows it (`entities.ts` › `tagPartToLine`).
+    label: Array.isArray(label.label) ? label.label.map(tagPartToLine) : label.label,
     label_icon_color: text(own.label_icon_color) ?? inherited?.label_icon_color,
     // As written, for the YAML box where Home Assistant's Visibility editor is missing.
     visibility: own.visibility,
