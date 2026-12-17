@@ -280,6 +280,9 @@ describe('stripComments', () => {
 
     expect(saved).toBeGreaterThan(26_000);
     expect(saved).toBeLessThan(327_000);
+    // Merging v7.1's list accents and List lanes' countdown notes (backlog items 838 to 841) into
+    // v7.2 with the popover menu, avatar, All view, editor and inline pill work leaves it at
+    // 327,000: the combined reading went to 326,136, taken with stripComments after the merge.
     // Merging v7.1's paired List date and marker notes (issue 155) into v7.2 leaves it at 327,000:
     // the combined reading went to 325,558, taken with stripComments after the merge.
     // The notes on the filter's chips scrolling sideways while three of them fit move it to 327,000:
