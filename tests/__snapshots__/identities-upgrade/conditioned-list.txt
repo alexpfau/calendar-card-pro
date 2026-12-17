@@ -1,17 +1,17 @@
 {
   "chips": [
     {
-      "id": "todo.anna",
+      "id": "profile:anna_2",
       "name": "Anna",
       "color": "#e91e63",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.anna",
+    "profile:anna",
     "todo.anna"
   ],
   "lanes": [],
@@ -26,7 +26,7 @@
           null
         ]
       ],
-      "lane": "calendar.anna",
+      "lane": "profile:anna",
       "size": null,
       "scale": null
     }
@@ -40,7 +40,7 @@
         "members": {
           "label": "person.anna"
         },
-        "entity": "calendar.anna"
+        "entity": "todo.anna"
       }
     }
   ]

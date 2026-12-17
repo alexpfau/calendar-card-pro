@@ -763,8 +763,9 @@ describe('a calendar the legend hides', () => {
     });
     card.hass = hass;
     document.body.appendChild(card);
-    // After attaching, which reads the calendars this device hides from its storage.
-    card._hiddenCalendars = new Set(['calendar.anna']);
+    // After attaching, which reads the calendars this device hides from its storage. The filter
+    // hides profiles: Anna's calendar's, named for its object id.
+    card._hiddenCalendars = new Set(['profile:anna']);
 
     await settleFor(card, 200);
 

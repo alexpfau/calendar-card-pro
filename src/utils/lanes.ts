@@ -18,7 +18,7 @@
  * `rendering/lanes.ts`, which only the card imports.
  */
 
-import { entryUnits } from '../config/identities';
+import { entryUnits } from '../config/profiles';
 import type * as Types from '../config/types';
 
 /** One lane, with the entries that draw into it. */
@@ -250,8 +250,8 @@ export function laneUniverse(
 /**
  * The lanes a layout draws: the universe less the lanes whose every calendar the calendar filter
  * hides, and a list's own lane where it hides each of its lists. A lane keeps its place while any
- * of its calendars or lists shows. An entry under an identity is shown or hidden with its identity's
- * chip (`config/identities.ts`), so a lane whose every entry is under hidden ones goes too.
+ * of its calendars or lists shows. An entry is shown or hidden with its profile's chip
+ * (`config/profiles.ts`), so a lane whose every entry is under hidden ones goes too.
  *
  * @param universe - The layout's lanes ({@link laneUniverse})
  * @param hiddenCalendars - The calendars the calendar filter hides now

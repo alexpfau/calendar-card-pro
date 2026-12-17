@@ -84,13 +84,14 @@ describe('the Café & Shop card behaves as its page describes', () => {
     { timeout: 15_000 },
     async () => {
       const { root } = await cafe();
+      // Each a profile's, the shifts calendar one of its own.
       expect(chips(root)).toEqual([
-        'identity:maya',
-        'identity:ben',
-        'identity:leo',
-        'calendar.shifts_bookings',
-        'identity:cafe',
-        'identity:shop',
+        'profile:maya',
+        'profile:ben',
+        'profile:leo',
+        'profile:shifts_bookings',
+        'profile:cafe',
+        'profile:shop',
       ]);
       expect(root.querySelector('.legend-only')!.getAttribute('aria-label')).toBe(
         'Only, everyone shown',
@@ -103,7 +104,7 @@ describe('the Café & Shop card behaves as its page describes', () => {
     { timeout: 15_000 },
     async () => {
       const { card, root } = await cafe();
-      (root.querySelector('.legend-only-choice[data-only="identity:maya"]') as HTMLElement).click();
+      (root.querySelector('.legend-only-choice[data-only="profile:maya"]') as HTMLElement).click();
       await settle(card);
       (root.querySelector('[data-view="todos"]') as HTMLElement).click();
       await settle(card);

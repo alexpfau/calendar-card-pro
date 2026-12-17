@@ -1,0 +1,412 @@
+/**
+ * A profile's avatar (backlog item 821): what it draws, its letters, and its markup, shared by the
+ * card and `todos.js`, so a chip, a lane, an event row, the sidebar and a to-do's dialog draw one
+ * avatar alike. Always round. The card resolves a profile to {@link AvatarData}
+ * (`rendering/avatar.ts` › `resolveAvatar`) and hands the data to `todos.js` through the kit; both
+ * draw it with {@link renderAvatar}, each with its own Lit, and style it with
+ * {@link avatarStyles}.
+ *
+ * Nothing here imports Lit or the card: the html and css tags come in as arguments, so the module
+ * sits in both graphs (`rollup.config.mjs` › `todosGraph`).
+ */
+
+import type { CSSResult, TemplateResult, css as cssTag, html as htmlTag } from 'lit';
+
+import type { renderPicture } from '../rendering/picture';
+
+/** What an avatar draws inside its circle. */
+export type AvatarShape =
+  /** A picture filling the circle; `letters` take its place where it fails to load. */
+  | { readonly kind: 'picture'; readonly src: string; readonly letters: string }
+  /** An `mdi:` icon, `home-assistant` already resolved, on a disc filled in the color. */
+  | { readonly kind: 'icon'; readonly icon: string }
+  /** An emoji in its own colors, on a disc filled in the color. */
+  | { readonly kind: 'emoji'; readonly text: string }
+  /** One or two letters, upper case, never empty, in the color on a tinted disc. */
+  | { readonly kind: 'initials'; readonly letters: string };
+
+/** A resolved avatar: what it draws, in what color, for whom. */
+export interface AvatarData {
+  readonly shape: AvatarShape;
+  /** The profile's color as written; unset draws the neutral gray disc. */
+  readonly color?: string;
+  /** The profile's name, which the avatar never says aloud: it is decorative beside it. */
+  readonly name: string;
+}
+
+/**
+ * What an avatar is drawn with: the html tag of the Lit drawing it, and the card's one picture
+ * template (`rendering/picture.ts`), the kit's `picture` in `todos.js`.
+ */
+export interface AvatarTags {
+  readonly html: typeof htmlTag;
+  readonly picture: typeof renderPicture;
+}
+
+/** How one surface draws an avatar. */
+export interface AvatarOptions {
+  /** The circle's diameter, a CSS length; unset, the surface's stylesheet sizes it. */
+  readonly size?: string;
+  /** A circle under about 16px, a Month line's or a Grid block's: initials draw one letter. */
+  readonly small?: boolean;
+  /** Classes added to the avatar's own. */
+  readonly className?: string;
+}
+
+/** The icon a name with no letter in it draws. */
+export const NO_LETTERS_ICON = 'mdi:account';
+
+/** The separators between the words of a name, beside whitespace: `·`, `&`, `-`, `/`, `_`. */
+const WORD_BREAK = /[\s·&\-/_]+/u;
+
+/** A letter, in any script. */
+const LETTER = /\p{L}/u;
+
+/** Scripts whose two letters fit a circle at the narrow pair's size. */
+const NARROW_SCRIPT = /^[\p{Script=Latin}\p{Script=Greek}\p{Nd}]*$/u;
+
+type GraphemeSegmenter = {
+  segment(text: string): Iterable<{ segment: string }>;
+};
+
+const Segmenter = (
+  Intl as unknown as {
+    Segmenter?: new (locales?: string, options?: { granularity: 'grapheme' }) => GraphemeSegmenter;
+  }
+).Segmenter;
+const GRAPHEMES = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+/**
+ * A text's graphemes, as a reader counts characters: an accented letter or a joined emoji is one.
+ *
+ * @param text - The text
+ * @returns Its graphemes, in order
+ */
+function graphemes(text: string): string[] {
+  return GRAPHEMES ? Array.from(GRAPHEMES.segment(text), (each) => each.segment) : Array.from(text);
+}
+
+/**
+ * Upper case in a locale, falling back to the browser's where it cannot read the locale.
+ *
+ * @param text - The text
+ * @param locale - The card's language
+ * @returns The text, upper case
+ */
+function upper(text: string, locale?: string): string {
+  try {
+    return text.toLocaleUpperCase(locale);
+  } catch {
+    return text.toLocaleUpperCase();
+  }
+}
+
+/**
+ * A name's initials: the first letter of its first word, and of its second where it has one. A
+ * word with no letter, an emoji, is skipped.
+ *
+ * @param name - The name
+ * @param locale - The card's language, for upper case
+ * @returns One or two letters; '' for a name with no letter at all
+ */
+export function initialsOf(name: string, locale?: string): string {
+  const words = name
+    .split(WORD_BREAK)
+    .map((word) => graphemes(word).find((each) => LETTER.test(each)))
+    .filter((first): first is string => first !== undefined);
+  return upper(words.slice(0, 2).join(''), locale);
+}
+
+/**
+ * The letters a circle draws: both, or the first alone in a small circle, where two smear.
+ *
+ * @param letters - The initials
+ * @param small - Whether the circle is under about 16px
+ * @returns The letters drawn
+ */
+export function avatarLetters(letters: string, small: boolean): string {
+  if (!small) return letters;
+  return graphemes(letters)[0] ?? '';
+}
+
+/**
+ * Whether two letters need the smaller size a wide script takes (Cyrillic, Han, Hangul, …).
+ *
+ * @param letters - The letters drawn
+ * @returns True for letters outside Latin and Greek
+ */
+export function lettersAreWide(letters: string): boolean {
+  return !NARROW_SCRIPT.test(letters);
+}
+
+/**
+ * An avatar, round, hidden from assistive technology: its profile's name is said beside it.
+ *
+ * @param tags - The html tag and the picture template it is drawn with
+ * @param data - The avatar
+ * @param options - How this surface draws it
+ * @returns The avatar
+ */
+export function renderAvatar(
+  tags: AvatarTags,
+  data: AvatarData,
+  options: AvatarOptions = {},
+): TemplateResult {
+  const { html, picture } = tags;
+  const { shape, color } = data;
+  const small = options.small === true;
+  const letters = shape.kind === 'picture' || shape.kind === 'initials' ? shape.letters : '';
+  const drawn = avatarLetters(letters, small);
+  const count = graphemes(drawn).length;
+  const classes = [
+    'ccp-avatar',
+    `ccp-avatar-${shape.kind}`,
+    color === undefined ? 'ccp-avatar-neutral' : '',
+    count > 1
+      ? lettersAreWide(drawn)
+        ? 'ccp-avatar-pair ccp-avatar-wide'
+        : 'ccp-avatar-pair'
+      : '',
+    options.className ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const style = [
+    color === undefined ? '' : `--ccp-avatar-color: ${color}`,
+    options.size === undefined ? '' : `--ccp-avatar-size: ${options.size}`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+  const lettersPart = html`<span class="ccp-avatar-letters">${drawn}</span>`;
+  const inner =
+    shape.kind === 'picture'
+      ? html`${picture(shape.src, {
+          className: 'ccp-avatar-img',
+          alt: '',
+          onError: pictureFailed,
+          onLoad: pictureLoaded,
+        })}${lettersPart}`
+      : shape.kind === 'icon'
+        ? html`<ha-icon class="ccp-avatar-mdi" icon=${shape.icon}></ha-icon>`
+        : shape.kind === 'emoji'
+          ? html`<span class="ccp-avatar-glyph">${shape.text}</span>`
+          : lettersPart;
+  return html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
+}
+
+/** Set on an avatar whose picture failed to load, which then shows its letters. */
+export const AVATAR_PICTURE_FAILED = 'data-avatar-failed';
+
+/**
+ * Shows a failed picture's letters in its place.
+ *
+ * @param ev - The picture's `error` event
+ */
+function pictureFailed(ev: Event): void {
+  (ev.currentTarget as Element).parentElement?.setAttribute(AVATAR_PICTURE_FAILED, '');
+}
+
+/**
+ * Takes the letters away again once a picture loads, as one given a new address may.
+ *
+ * @param ev - The picture's `load` event
+ */
+function pictureLoaded(ev: Event): void {
+  (ev.currentTarget as Element).parentElement?.removeAttribute(AVATAR_PICTURE_FAILED);
+}
+
+/**
+ * The avatars' stylesheet, built with the css tag of the Lit adopting it: the card's root, and
+ * every root `todos.js` draws in.
+ *
+ * @param css - The css tag (never quoted in backticks here: the build's comment stripper reads a
+ *   backtick after the word as a stylesheet opening)
+ * @returns The stylesheet
+ */
+export function avatarStyles(css: typeof cssTag): CSSResult {
+  return css`
+    /* One circle for every kind. A surface sets --ccp-avatar-size; 1.2em beside text otherwise.
+       The ring is drawn inside the box, so a picture and a disc are the same size. Letters sit on
+       the color mixed 20% into the card; an icon and an emoji sit on a disc filled in it. */
+    .ccp-avatar {
+      --ccp-avatar-disc: color-mix(
+        in srgb,
+        var(--ccp-avatar-color) 20%,
+        var(--card-background-color, #fff)
+      );
+      position: relative;
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      box-sizing: border-box;
+      inline-size: var(--ccp-avatar-size, 1.2em);
+      block-size: var(--ccp-avatar-size, 1.2em);
+      overflow: hidden;
+      border-radius: 50%;
+      background: var(--ccp-avatar-disc);
+      box-shadow: inset 0 0 0 1px var(--ccp-avatar-color);
+      color: var(--ccp-avatar-ink, var(--primary-text-color));
+      font-family: inherit;
+      font-weight: 700;
+      line-height: 1;
+      text-align: center;
+      /* A title's hanging indent around it would push its letters out of the circle. */
+      text-indent: 0;
+      white-space: nowrap;
+      vertical-align: middle;
+      user-select: none;
+    }
+
+    .ccp-avatar > * {
+      grid-area: 1 / 1;
+    }
+
+    .ccp-avatar-letters {
+      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.56);
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .ccp-avatar-pair .ccp-avatar-letters {
+      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.44);
+    }
+
+    .ccp-avatar-pair.ccp-avatar-wide .ccp-avatar-letters {
+      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.38);
+    }
+
+    .ccp-avatar-img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .ccp-avatar-img + .ccp-avatar-letters {
+      visibility: hidden;
+    }
+
+    .ccp-avatar[data-avatar-failed] .ccp-avatar-img {
+      display: none;
+    }
+
+    .ccp-avatar[data-avatar-failed] .ccp-avatar-letters {
+      visibility: visible;
+    }
+
+    .ccp-avatar-mdi {
+      --mdc-icon-size: calc(var(--ccp-avatar-size, 1.2em) * 0.64);
+      display: inline-flex;
+    }
+
+    .ccp-avatar-glyph {
+      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.6);
+      font-weight: 400;
+    }
+
+    .ccp-avatar.ccp-avatar-icon,
+    .ccp-avatar.ccp-avatar-emoji {
+      box-shadow: none;
+    }
+
+    /* Letters: the color mixed toward the text color, which keeps 4.5:1 on the disc on a light and
+       a dark card alike; where relative colors work, the color itself, darkened or lightened only
+       as far as 4.5:1 needs. --calendar-card-avatar-dark is 1 on a dark card or panel. */
+    .ccp-avatar {
+      --ccp-avatar-ink: color-mix(in srgb, var(--ccp-avatar-color) 40%, var(--primary-text-color));
+    }
+
+    @supports (color: color-mix(in oklab, red, blue)) {
+      .ccp-avatar {
+        --ccp-avatar-ink: color-mix(
+          in oklab,
+          var(--ccp-avatar-color) 45%,
+          var(--primary-text-color)
+        );
+      }
+    }
+
+    /* Behind content-visibility and round() as the card's other relative colors are: Safari 16.4
+       to 17.6 and Chrome 119 to 124 fail on a relative color whose origin is a color-mix(). */
+    @supports (color: oklch(from red l c h)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .ccp-avatar {
+        --ccp-avatar-ink: oklch(
+          from var(--ccp-avatar-color)
+            calc(
+              min(l, 0.48) * (1 - var(--calendar-card-avatar-dark, 0)) + max(l, 0.76) *
+                var(--calendar-card-avatar-dark, 0)
+            )
+            calc(
+              c * (1 - var(--calendar-card-avatar-dark, 0)) + min(c, 0.16) *
+                var(--calendar-card-avatar-dark, 0)
+            )
+            h
+        );
+      }
+    }
+
+    .dark {
+      --calendar-card-avatar-dark: 1;
+    }
+
+    .light {
+      --calendar-card-avatar-dark: 0;
+    }
+
+    /* An icon or an emoji: the disc filled in the color, an icon white or black, whichever holds
+       more contrast on it (WCAG 2's luminance, y in XYZ; at 0.179 both hold 4.58:1). Where relative
+       colors are unknown the disc is tinted as the letters' is and the icon takes the text color. */
+    .ccp-avatar.ccp-avatar-icon,
+    .ccp-avatar.ccp-avatar-emoji {
+      color: var(--ccp-avatar-glyph-ink, var(--primary-text-color));
+    }
+
+    @supports (color: color(from red xyz-d65 x y z)) and (content-visibility: auto) and
+      (width: round(1px, 1px)) {
+      .ccp-avatar.ccp-avatar-icon,
+      .ccp-avatar.ccp-avatar-emoji {
+        background: var(--ccp-avatar-color);
+        --ccp-avatar-glyph-ink: color(
+          from var(--ccp-avatar-color) xyz-d65 calc(0.9505 * clamp(0, (0.179 - y) * 100000, 1))
+            clamp(0, (0.179 - y) * 100000, 1) calc(1.089 * clamp(0, (0.179 - y) * 100000, 1))
+        );
+      }
+    }
+
+    /* No color: a neutral gray disc, the text color mixed 12% into the card, and letters, icon and
+       ring in the text color, on every kind. */
+    .ccp-avatar.ccp-avatar-neutral {
+      --ccp-avatar-color: var(--primary-text-color);
+      --ccp-avatar-ink: var(--primary-text-color);
+      --ccp-avatar-glyph-ink: var(--primary-text-color);
+      --ccp-avatar-disc: color-mix(
+        in srgb,
+        var(--primary-text-color) 12%,
+        var(--card-background-color, #fff)
+      );
+      background: var(--ccp-avatar-disc);
+      box-shadow: none;
+    }
+
+    @supports not (color: color-mix(in srgb, red, blue)) {
+      .ccp-avatar,
+      .ccp-avatar.ccp-avatar-neutral {
+        background: var(--secondary-background-color, #e5e5e5);
+        color: var(--primary-text-color);
+      }
+    }
+
+    @media (forced-colors: active) {
+      .ccp-avatar,
+      .ccp-avatar.ccp-avatar-icon,
+      .ccp-avatar.ccp-avatar-emoji,
+      .ccp-avatar.ccp-avatar-neutral {
+        forced-color-adjust: none;
+        background: Canvas;
+        color: CanvasText;
+        box-shadow: inset 0 0 0 1px CanvasText;
+      }
+    }
+  `;
+}

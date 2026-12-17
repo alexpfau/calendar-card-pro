@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { CHASSIS, changeField, fakeHass, lastConfig, mountEditor } from './helpers/editor-host';
 import * as Config from '../src/config/config';
-import { paletteColor } from '../src/config/identities';
 import type * as Types from '../src/config/types';
+import { paletteColor } from '../src/rendering/editor/legacy-identities';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 

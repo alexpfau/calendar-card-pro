@@ -1,0 +1,2261 @@
+{
+  "one calendar": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "café (v7.1 today: one shift calendar, one shared list)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.cafe_shifts#1",
+        "label": "{\"parts\":[\"mdi:coffee\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#6d4c41",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.cafe_shifts",
+        "unit": "calendar.cafe_shifts",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.cafe",
+        "label": "{\"parts\":[\"mdi:clipboard-check\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#6d4c41",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.cafe",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.cafe_shifts"]
+  },
+  "family of four: personal + work, a split family calendar, a household list": {
+    "viewers": ["ben-uid", "nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.anna_work#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#757575",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"name\":\"Anna · Work\"}",
+        "lane": "Anna",
+        "unit": "calendar.anna_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "10"
+      },
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"^Leo:\"}",
+        "lane": "Leo",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.family#2",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8d6e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"^Leo:\"}",
+        "lane": "Home",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.maya#1",
+        "label": "{\"parts\":[\"person.maya\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": false,
+        "scale": 1.2,
+        "options": "{}",
+        "lane": "calendar.maya",
+        "unit": "calendar.maya",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "Anna",
+        "unit": "calendar.anna",
+        "visible": "11"
+      },
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#3f51b5",
+        "scale": 1,
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "visible": "10"
+      },
+      {
+        "key": "todo.maya",
+        "label": "{\"parts\":[\"person.maya\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#ff9800",
+        "scale": 1.2,
+        "lane": "calendar.maya",
+        "unit": "calendar.maya",
+        "visible": "11"
+      },
+      {
+        "key": "todo.household",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#8d6e63",
+        "scale": 1,
+        "lane": "Home",
+        "unit": "todo.household",
+        "visible": "11"
+      }
+    ],
+    "calendarOrder": [
+      "calendar.anna",
+      "calendar.anna_work",
+      "calendar.ben",
+      "calendar.family",
+      "calendar.maya"
+    ]
+  },
+  "family of four, seen by a viewer Ben's conditions hide": {
+    "viewers": ["ben-uid", "nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.anna_work#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#757575",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"name\":\"Anna · Work\"}",
+        "lane": "Anna",
+        "unit": "calendar.anna_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "10"
+      },
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"^Leo:\"}",
+        "lane": "Leo",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.family#2",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8d6e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"^Leo:\"}",
+        "lane": "Home",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      },
+      {
+        "key": "calendar.maya#1",
+        "label": "{\"parts\":[\"person.maya\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": false,
+        "scale": 1.2,
+        "options": "{}",
+        "lane": "calendar.maya",
+        "unit": "calendar.maya",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "Anna",
+        "unit": "calendar.anna",
+        "visible": "11"
+      },
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#3f51b5",
+        "scale": 1,
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "visible": "10"
+      },
+      {
+        "key": "todo.maya",
+        "label": "{\"parts\":[\"person.maya\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#ff9800",
+        "scale": 1.2,
+        "lane": "calendar.maya",
+        "unit": "calendar.maya",
+        "visible": "11"
+      },
+      {
+        "key": "todo.household",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#8d6e63",
+        "scale": 1,
+        "lane": "Home",
+        "unit": "todo.household",
+        "visible": "11"
+      }
+    ],
+    "calendarOrder": [
+      "calendar.anna",
+      "calendar.anna_work",
+      "calendar.ben",
+      "calendar.family",
+      "calendar.maya"
+    ]
+  },
+  "leftover beta group: keys (inert in v7.1.0 and v7.2)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna_birthdays#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8e24aa",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna_birthdays",
+        "unit": "calendar.anna_birthdays",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben_birthdays#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben_birthdays",
+        "unit": "calendar.ben_birthdays",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben_football#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Ben",
+        "unit": "calendar.ben_football",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.family",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": true,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": [
+      "calendar.anna_birthdays",
+      "calendar.ben_birthdays",
+      "calendar.ben",
+      "calendar.ben_football",
+      "calendar.family"
+    ]
+  },
+  "link_calendar card (scale, sentinel accent, list linked to a calendar left out of the filter, list with own label)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1.2,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.school#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.school",
+        "unit": "calendar.school",
+        "listed": false,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1.2,
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[\"mdi:soccer\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "visible": "1"
+      },
+      {
+        "key": "todo.homework",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--teal-color) 82%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.school",
+        "unit": "todo.homework",
+        "visible": "1"
+      },
+      {
+        "key": "todo.shopping",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--deep-orange-color) 68%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.shopping",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.anna", "calendar.ben"]
+  },
+  "v7.2 card the author attached by hand (Anna as a person, Household shared with a color, café staff without sources)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:anna",
+        "unit": "identity:anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.anna_work#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:anna",
+        "unit": "identity:anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8d6e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:household",
+        "unit": "identity:household",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.holidays#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.holidays",
+        "unit": "calendar.holidays",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.school#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.school",
+        "unit": "calendar.school",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.household",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#8d6e63",
+        "scale": 1,
+        "lane": "identity:household",
+        "unit": "identity:household",
+        "visible": "1"
+      },
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "identity:anna",
+        "unit": "identity:anna",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["identity:anna", "identity:household", "calendar.holidays", "calendar.school"]
+  },
+  "review: calendar with a user condition, its linked list with its own condition": {
+    "viewers": ["anna-uid", "ben-uid", "nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "100"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "visible": "110"
+      }
+    ],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "review: lone calendar with its own lane name, and a {% %} template accent": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Work",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "{% if is_state('sun.sun','below_horizon') %}#303f9f{% else %}#3f51b5{% endif %}",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna", "calendar.ben"]
+  },
+  "review: Full Size names the same calendar in its own entities": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "review: scalar, repeated and padded to-do lists": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.ben",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ben_school",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#3f51b5",
+        "scale": 1,
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.ben"]
+  },
+  "review: scalar to-do list": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.shopping",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.shopping",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.ben"]
+  },
+  "review: person label with label_type none and icon": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":\"none\",\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.leo#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":\"icon\",\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.leo",
+        "unit": "calendar.leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.ben", "calendar.leo"]
+  },
+  "review: card-wide template accent, a person without a picture": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.leo#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.leo",
+        "unit": "calendar.leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.ben", "calendar.leo"]
+  },
+  "concept-v3: home-assistant accent; no accent anywhere; card literal accent": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "home-assistant",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.leo#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.leo",
+        "unit": "calendar.leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.ben", "calendar.leo"]
+  },
+  "concept-v3: unset accent under a card literal accent": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.leo#1",
+        "label": "{\"parts\":[\"person.leo\"],\"type\":null,\"icon\":null,\"size\":\"28px\",\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.leo",
+        "unit": "calendar.leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.leo"]
+  },
+  "review: label arrays": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben_work#1",
+        "label": "{\"parts\":[\"person.ben\",\"mdi:briefcase\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#757575",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben_work",
+        "unit": "calendar.ben_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.ben", "calendar.ben_work"]
+  },
+  "HIS example (as written: picture paths)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.demo_anna#1",
+        "label": "{\"parts\":[\"/local/demo/anna.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_anna",
+        "unit": "calendar.demo_anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_ben#1",
+        "label": "{\"parts\":[\"/local/demo/ben.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": true,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_ben",
+        "unit": "calendar.demo_ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_leo#1",
+        "label": "{\"parts\":[\"/local/demo/leo.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_leo",
+        "unit": "calendar.demo_leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_family#1",
+        "label": "{\"parts\":[\"mdi:home-heart\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#4caf50",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_family",
+        "unit": "calendar.demo_family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_trash_pickup#1",
+        "label": "{\"parts\":[\"🗑️\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#795548",
+        "title": "var(--pink-color)",
+        "private": false,
+        "scale": 1,
+        "options": "{\"allday_expires_at\":\"10:00\"}",
+        "lane": "calendar.demo_trash_pickup",
+        "unit": "calendar.demo_trash_pickup",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_work#1",
+        "label": "{\"parts\":[\"W\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#607d8b",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"days_of_week\":\"weekdays\"}",
+        "lane": "calendar.demo_work",
+        "unit": "calendar.demo_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.ccp_test_anna",
+        "label": "{\"parts\":[\"/local/demo/anna.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "calendar.demo_anna",
+        "unit": "calendar.demo_anna",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ccp_test_ben",
+        "label": "{\"parts\":[\"/local/demo/ben.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#3f51b5",
+        "scale": 1,
+        "lane": "calendar.demo_ben",
+        "unit": "calendar.demo_ben",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ccp_test_household",
+        "label": "{\"parts\":[\"mdi:home-heart\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#4caf50",
+        "scale": 1,
+        "lane": "calendar.demo_family",
+        "unit": "calendar.demo_family",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": [
+      "calendar.demo_anna",
+      "calendar.demo_ben",
+      "calendar.demo_leo",
+      "calendar.demo_family",
+      "calendar.demo_trash_pickup",
+      "calendar.demo_work"
+    ]
+  },
+  "HIS example (Anna and Ben as person.* labels)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.demo_anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_anna",
+        "unit": "calendar.demo_anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": true,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_ben",
+        "unit": "calendar.demo_ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_leo#1",
+        "label": "{\"parts\":[\"/local/demo/leo.png?v=2\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_leo",
+        "unit": "calendar.demo_leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_family#1",
+        "label": "{\"parts\":[\"mdi:home-heart\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#4caf50",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.demo_family",
+        "unit": "calendar.demo_family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_trash_pickup#1",
+        "label": "{\"parts\":[\"🗑️\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#795548",
+        "title": "var(--pink-color)",
+        "private": false,
+        "scale": 1,
+        "options": "{\"allday_expires_at\":\"10:00\"}",
+        "lane": "calendar.demo_trash_pickup",
+        "unit": "calendar.demo_trash_pickup",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.demo_work#1",
+        "label": "{\"parts\":[\"W\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#607d8b",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"days_of_week\":\"weekdays\"}",
+        "lane": "calendar.demo_work",
+        "unit": "calendar.demo_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.ccp_test_anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "calendar.demo_anna",
+        "unit": "calendar.demo_anna",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ccp_test_ben",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#3f51b5",
+        "scale": 1,
+        "lane": "calendar.demo_ben",
+        "unit": "calendar.demo_ben",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ccp_test_household",
+        "label": "{\"parts\":[\"mdi:home-heart\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#4caf50",
+        "scale": 1,
+        "lane": "calendar.demo_family",
+        "unit": "calendar.demo_family",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": [
+      "calendar.demo_anna",
+      "calendar.demo_ben",
+      "calendar.demo_leo",
+      "calendar.demo_family",
+      "calendar.demo_trash_pickup",
+      "calendar.demo_work"
+    ]
+  },
+  "two entries of one calendar, no lanes, different accents (split by a filter)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[\"L\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"^Leo:\"}",
+        "lane": "calendar.family",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.family#2",
+        "label": "{\"parts\":[\"mdi:home\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8d6e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"^Leo:\"}",
+        "lane": "calendar.family",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.family",
+        "label": "{\"parts\":[\"L\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#43a047",
+        "scale": 1,
+        "lane": "calendar.family",
+        "unit": "calendar.family",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.family"]
+  },
+  "two entries of one calendar, same look (duplicate for event_type)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"event_type\":\"timed\"}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.anna#2",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"event_type\":\"all_day\",\"show_time\":false}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "to-do-only card": {
+    "viewers": ["nobody"],
+    "entries": [],
+    "lists": [
+      {
+        "key": "todo.shopping",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.shopping",
+        "visible": "1"
+      },
+      {
+        "key": "todo.chores",
+        "label": "{\"parts\":[\"mdi:broom\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#795548",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.chores",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": []
+  },
+  "per-view options, toolbar, overlay, todos block (carried untouched)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Kids",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.leo#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "Kids",
+        "unit": "calendar.leo",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna", "calendar.ben", "calendar.leo"]
+  },
+  "linked list with its own color and its own condition (splits)": {
+    "viewers": ["ben-uid", "nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[\"person.ben\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#ff0000",
+        "scale": 1,
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "visible": "10"
+      }
+    ],
+    "calendarOrder": ["calendar.ben"]
+  },
+  "label longer than a mark (text \"Work\"), and a multi-part label": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.work#1",
+        "label": "{\"parts\":[\"Work\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#607d8b",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.work",
+        "unit": "calendar.work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben_work#1",
+        "label": "{\"parts\":[\"person.ben\",\"mdi:briefcase\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben_work",
+        "unit": "calendar.ben_work",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.work", "calendar.ben_work"]
+  },
+  "duck 1a: first entry restricted, second open; linked list follows the calendar": {
+    "viewers": ["nobody", "u1"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "01"
+      },
+      {
+        "key": "calendar.a#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "11"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "visible": "11"
+      }
+    ],
+    "calendarOrder": ["calendar.a"]
+  },
+  "duck 1b: restricted calendar, list with visibility: []": {
+    "viewers": ["nobody", "u1"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "01"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "visible": "01"
+      }
+    ],
+    "calendarOrder": ["calendar.a"]
+  },
+  "duck 2a: list with label_type none alone under an icon calendar": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[\"mdi:star\"],\"type\":null,\"icon\":\"red\",\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#f00",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.a"]
+  },
+  "duck 2b: list with label_icon_color alone tints the inherited icon": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[\"mdi:star\"],\"type\":null,\"icon\":\"red\",\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[\"mdi:star\"],\"type\":null,\"icon\":\"blue\",\"size\":null,\"from\":null}",
+        "color": "#f00",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.a"]
+  },
+  "duck 2c: linked calendar with text_scale; list lane naming a calendar": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1.2,
+        "options": "{}",
+        "lane": "Kids",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1.2,
+        "lane": "Kids",
+        "unit": "calendar.a",
+        "visible": "1"
+      },
+      {
+        "key": "todo.b",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--pink-color) 68%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.b",
+        "unit": "todo.b",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.a", "calendar.b"]
+  },
+  "duck 3a: two colors on one calendar, hidden_by_default on the first": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": true,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.a#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#00f",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": true,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.a"]
+  },
+  "duck 3b: calendar left out of the filter, its linked list keeps a chip": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": false,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#f00",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "todo.a",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": []
+  },
+  "duck 4a: v7.2 identity with a look; its calendars keep private, conditions, title color": {
+    "viewers": ["nobody", "u1"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[\"mdi:account\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": "red",
+        "private": true,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:ben",
+        "unit": "identity:ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "01"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["identity:ben"]
+  },
+  "duck 4b: an identity id a loose calendar would mint": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#111111",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:a",
+        "unit": "identity:a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["identity:a", "calendar.a"]
+  },
+  "duck 4c: interleaved entries of one calendar (duplicate order)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"event_type\":\"timed\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.a#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#00f",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"event_type\":\"all_day\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.a#3",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"show_time\":false}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.a", "calendar.b"]
+  },
+  "RD1 duck: a v7.2 person without a Home Assistant person, split by private": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.maya#1",
+        "label": "{\"parts\":[\"M\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:maya",
+        "unit": "identity:maya",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.maya_diary#1",
+        "label": "{\"parts\":[\"M\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#ff9800",
+        "title": null,
+        "private": true,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:maya",
+        "unit": "identity:maya",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.maya",
+        "label": "{\"parts\":[\"M\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#ff9800",
+        "scale": 1,
+        "lane": "identity:maya",
+        "unit": "identity:maya",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["identity:maya"]
+  },
+  "RD1 duck: an unnamed v7.2 identity, and a v7.1 lane literally named none": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.paper#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#795548",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:bins",
+        "unit": "identity:bins",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.x#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "none",
+        "unit": "calendar.x",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.loose",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.loose",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["identity:bins", "calendar.x"]
+  },
+  "RD1 duck: merge_locations over interleaved entries, lists ordered unlike calendars": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.a#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"x\"}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.b",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "visible": "1"
+      },
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--pink-color) 68%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.a", "calendar.b"]
+  },
+  "duck 7b: an old entry with an unknown show_mark: false": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[\"mdi:star\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.a"]
+  },
+  "picture label moves to the avatar, its size with it": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"/local/anna.png\"],\"type\":null,\"icon\":null,\"size\":\"24px\",\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"/local/anna.png\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "emoji label stays the calendar's own, beside the avatar": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.trash#1",
+        "label": "{\"parts\":[\"🗑️\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#795548",
+        "title": "var(--pink-color)",
+        "private": false,
+        "scale": 1,
+        "options": "{\"allday_expires_at\":\"10:00\"}",
+        "lane": "calendar.trash",
+        "unit": "calendar.trash",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.trash"]
+  },
+  "a calendar emoji never spreads to its sibling": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"🎂\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.anna#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"x\"}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "private and title color stay per entry, no split": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.ben#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": null,
+        "private": true,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.ben#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#3f51b5",
+        "title": "red",
+        "private": false,
+        "scale": 1,
+        "options": "{\"event_type\":\"all_day\"}",
+        "lane": "calendar.ben",
+        "unit": "calendar.ben",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.ben"]
+  },
+  "a linked list takes its calendar scale as its own": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1.3,
+        "options": "{}",
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1.3,
+        "lane": "calendar.anna",
+        "unit": "calendar.anna",
+        "visible": "1"
+      },
+      {
+        "key": "todo.ben",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--pink-color) 68%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.ben",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.anna"]
+  },
+  "a calendar left out of the filter keeps its linked list's chip (A6)": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#f00",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": false,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "listed": true,
+        "startHidden": true,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.a",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#f00",
+        "scale": 1,
+        "lane": "calendar.a",
+        "unit": "todo.a",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.b"]
+  },
+  "two entries of one calendar in two colors and lanes": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.family#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#43a047",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"allowlist\":\"^Leo:\"}",
+        "lane": "Leo",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.family#2",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#8d6e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{\"blocklist\":\"^Leo:\"}",
+        "lane": "calendar.family",
+        "unit": "calendar.family",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [],
+    "calendarOrder": ["calendar.family"]
+  },
+  "a list after its calendar in YAML takes the palette it drew": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.a#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.a",
+        "unit": "calendar.a",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      },
+      {
+        "key": "calendar.b#1",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": null,
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.loose",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--purple-color) 84%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "none",
+        "unit": "todo.loose",
+        "visible": "1"
+      },
+      {
+        "key": "todo.b",
+        "label": "{\"parts\":[],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "color-mix(in srgb, var(--pink-color) 68%, var(--primary-text-color))",
+        "scale": 1,
+        "lane": "calendar.b",
+        "unit": "calendar.b",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["calendar.a", "calendar.b"]
+  },
+  "v7.2 person with a picture of her own": {
+    "viewers": ["nobody"],
+    "entries": [
+      {
+        "key": "calendar.anna#1",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "accent": "#e91e63",
+        "title": null,
+        "private": false,
+        "scale": 1,
+        "options": "{}",
+        "lane": "identity:anna",
+        "unit": "identity:anna",
+        "listed": true,
+        "startHidden": false,
+        "visible": "1"
+      }
+    ],
+    "lists": [
+      {
+        "key": "todo.anna",
+        "label": "{\"parts\":[\"person.anna\"],\"type\":null,\"icon\":null,\"size\":null,\"from\":null}",
+        "color": "#e91e63",
+        "scale": 1,
+        "lane": "identity:anna",
+        "unit": "identity:anna",
+        "visible": "1"
+      }
+    ],
+    "calendarOrder": ["identity:anna"]
+  }
+}

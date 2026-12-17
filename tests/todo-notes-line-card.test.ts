@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
+  ANNA,
   CHORES,
   CHORE_ITEMS,
   type Card,
@@ -89,8 +90,12 @@ async function typeAndSave(card: Card, selector: string, value: string) {
 }
 
 describe('a card with both switches off', () => {
+  // Every profile takes assignments, so a card of several lists has assigning on unless it says
+  // otherwise (backlog item 821).
+  const OFF = { todos: { sidebar_min_rows: 2, assignees: false, priority: false } };
+
   it('shows the line as the notes it is, and sends notes as written', async () => {
-    const { at, card } = await onChores();
+    const { at, card } = await onChores(OFF);
     expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
     await editPlumber(card);
     expect($<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-notes')!.value).toBe(
@@ -221,26 +226,41 @@ describe('a café card: people with no calendars, and one shared list', () => {
   type Hosted = Card & {
     _todoHost: {
       roster(): {
-        people: ReadonlyArray<{ token: string; identity: string }>;
+        people: ReadonlyArray<{
+          token: string;
+          profile: string;
+          name: string;
+          person?: string;
+          avatar?: { shape: { kind: string; letters?: string } };
+        }>;
         takesAssignees(listId: string): boolean;
         ownerOf?(listId: string): string | undefined;
       };
     };
   };
 
-  it('hands over its people, and assigns on the shared list alone', async () => {
+  it('hands over every profile, and assigns on every list that keeps notes', async () => {
     const { card } = await onChores(CAFE);
     const roster = (card as Hosted)._todoHost.roster();
-    expect(roster.people).toEqual([
-      { token: 'maya', identity: 'maya', name: 'Maya' },
-      { token: 'person.ben', identity: 'ben', name: 'Ben', picture: 'person.ben' },
+    // Every profile, in the card's order, its id the token: Maya, whom nothing belongs to, leads;
+    // the calendar Anna is a profile of its own; Café and Ben follow in their lists' places.
+    expect(
+      roster.people.map(({ token, profile, name, person, avatar }) => ({
+        token,
+        profile,
+        name,
+        person,
+        letters: avatar?.shape.letters,
+      })),
+    ).toEqual([
+      { token: 'maya', profile: 'maya', name: 'Maya', letters: 'M' },
+      { token: 'anna', profile: 'anna', name: 'Anna', letters: 'A' },
+      { token: 'cafe', profile: 'cafe', name: 'Café', letters: 'C' },
+      { token: 'ben', profile: 'ben', name: 'Ben', person: 'person.ben', letters: 'B' },
     ]);
-    // A person's own list is hers, which her to-dos are drawn by where lists meet.
-    expect([roster.ownerOf?.(CHORES), roster.ownerOf?.(ERRANDS)]).toEqual([
-      undefined,
-      'person.ben',
-    ]);
-    expect([roster.takesAssignees(CHORES), roster.takesAssignees(ERRANDS)]).toEqual([true, false]);
+    // A list is the profile's it sits under, by its id.
+    expect([roster.ownerOf?.(CHORES), roster.ownerOf?.(ERRANDS)]).toEqual(['cafe', 'ben']);
+    expect([roster.takesAssignees(CHORES), roster.takesAssignees(ERRANDS)]).toEqual([true, true]);
     // The same roster while the configuration stays, so the model is not built again for it.
     expect((card as Hosted)._todoHost.roster()).toBe(roster);
   });
@@ -260,10 +280,15 @@ describe('a café card: people with no calendars, and one shared list', () => {
     expect(text(plumber(card).querySelector('.todo-notes'))).toContain(LINE);
   });
 
-  it('hands over no one on a card without people', async () => {
-    const { card } = await onChores();
+  it('hands over its one profile, and assigns on no list, on a card with one profile', async () => {
+    const { card } = await onChores({
+      entities: [],
+      todo_lists: [],
+      profiles: [{ id: 'home', calendars: [ANNA], todo_lists: [CHORES, ERRANDS] }],
+    });
     const roster = (card as Hosted)._todoHost.roster();
-    expect(roster.people).toEqual([]);
-    expect(roster.takesAssignees(CHORES)).toBe(true);
+    // Named by its first calendar, as it writes no name; nobody else to give a to-do to.
+    expect(roster.people.map(({ token, name }) => [token, name])).toEqual([['home', 'Anna']]);
+    expect([roster.takesAssignees(CHORES), roster.takesAssignees(ERRANDS)]).toEqual([false, false]);
   });
 });

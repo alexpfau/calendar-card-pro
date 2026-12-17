@@ -20,6 +20,7 @@ import * as StartWindow from './start-window';
 import * as TemplateValues from './template-values';
 import * as TextReplace from './text-replace';
 import { wordPattern } from './word-match';
+import { prefixAvatar } from '../config/avatar-bridge';
 import * as Config from '../config/config';
 import * as Constants from '../config/constants';
 import * as Types from '../config/types';
@@ -3193,7 +3194,7 @@ export function getEntityLabel(
   // The entry an event carries answers first, with or without an entity: a person who holds no
   // calendar or list has a look of her own and no entity to find it under (backlog item 821).
   if (event && event._matchedConfig) {
-    return event._matchedConfig.label;
+    return prefixAvatar(event._matchedConfig);
   }
 
   if (!entityId) return undefined;
@@ -3205,7 +3206,7 @@ export function getEntityLabel(
 
   if (!entityConfig || typeof entityConfig === 'string') return undefined;
 
-  return entityConfig.label;
+  return prefixAvatar(entityConfig);
 }
 
 /**

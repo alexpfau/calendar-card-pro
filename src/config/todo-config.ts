@@ -159,8 +159,9 @@ export function listsOnCalendarDays(value: unknown): boolean {
 }
 
 /**
- * The largest scale a to-do is drawn at on the calendar days: the `text_scale` of the first entry of
- * the calendar each list that shows there links (`link_calendar`), 1 for a list that links none.
+ * The largest scale a to-do is drawn at on the calendar days: each list's own `text_scale` (backlog
+ * item 821: an upgraded linked list carries its calendar's as its own), else, as `todos/model.ts`
+ * reads it, the `text_scale` of the first entry of the calendar it links, 1 for neither.
  * A ring is drawn at its list's scale, so the largest one is what a lane reserves room for
  * (`ViewConfig.laneStartRoomPx`).
  *
@@ -193,7 +194,11 @@ export function calendarDayScale(
     const entry = CALENDAR_ID.test(link)
       ? (entities ?? []).find((each) => (typeof each === 'string' ? each : each?.entity) === link)
       : undefined;
-    const scale = typeof entry === 'object' ? entry?.text_scale : undefined;
+    const look = isConfigBlock(item) && isConfigBlock(item.look) ? item.look : undefined;
+    const scale =
+      [look?.text_scale, isConfigBlock(item) ? item.text_scale : undefined].find(
+        (each): each is number => typeof each === 'number' && Number.isFinite(each) && each > 0,
+      ) ?? (typeof entry === 'object' ? entry?.text_scale : undefined);
     largest = Math.max(
       largest,
       typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1,

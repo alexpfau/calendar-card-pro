@@ -489,3 +489,54 @@ export function onlyChoiceChange(
   const after = parseAll(change.newValue)[fingerprint]?.only;
   return before === after ? undefined : { only: after };
 }
+
+/**
+ * Carries a device's choice from one fingerprint to another once, mapping the filter's keys: what
+ * a card upgraded into profiles does on its first load (backlog item 821), from the fingerprint of
+ * the configuration as written to that of its profile shape. A hidden key is replaced by its
+ * successors, every one of them hidden, and kept beside them; Only on a key with one successor
+ * moves to it, and on one that split is cleared, since showing one piece alone would show less
+ * than before. The old choice is moved, not copied: it is forgotten once read, so a Reset made
+ * afterwards is never undone by carrying it over again. Nothing is carried where the new
+ * fingerprint already holds a choice, or the old one holds none.
+ *
+ * @param from - The old fingerprint
+ * @param to - The new one
+ * @param successors - Each old filter key's successors
+ * @param storage - Where choices are kept
+ * @param now - The time of the import
+ * @returns Whether a choice was carried
+ */
+export function importChoice(
+  from: string,
+  to: string,
+  successors: Readonly<Record<string, ReadonlyArray<string>>>,
+  storage: ChoiceStorage | null = deviceStorage(),
+  now: number = Date.now(),
+): boolean {
+  if (from === to) return false;
+  const choices = readAll(storage);
+  const old = choices[from];
+  if (old === undefined) return false;
+  delete choices[from];
+  if (Object.prototype.hasOwnProperty.call(choices, to)) {
+    writeAll(storage, choices);
+    return false;
+  }
+  const next: StoredChoice = { at: now };
+  if (old.view !== undefined) next.view = old.view;
+  if (old.hidden !== undefined) {
+    next.hidden = [...new Set(old.hidden.flatMap((key) => [...(successors[key] ?? []), key]))];
+  }
+  if (old.only !== undefined) {
+    const after = successors[old.only];
+    const only = after === undefined ? old.only : after.length === 1 ? after[0] : undefined;
+    if (only !== undefined) next.only = only;
+  }
+  if (next.view === undefined && next.hidden === undefined && next.only === undefined) {
+    writeAll(storage, choices);
+    return false;
+  }
+  choices[to] = next;
+  return writeAll(storage, choices);
+}

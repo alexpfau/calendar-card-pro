@@ -2,47 +2,47 @@
   "chips": [],
   "menu": [
     {
-      "id": "calendar.anna_birthdays",
+      "id": "profile:anna_birthdays",
       "label": "Anna",
       "color": "#8e24aa"
     },
     {
-      "id": "calendar.ben_birthdays",
+      "id": "profile:ben_birthdays",
       "label": "Ben",
       "color": "var(--primary-color, #03a9f4)"
     },
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "label": "Ben",
       "color": "#3f51b5"
     },
     {
-      "id": "calendar.ben_football",
+      "id": "profile:ben_football",
       "label": "Football",
       "color": "#3f51b5"
     },
     {
-      "id": "calendar.family",
+      "id": "profile:family",
       "label": "Family",
       "color": "var(--primary-color, #03a9f4)"
     }
   ],
   "filter": [
-    "calendar.anna_birthdays",
-    "calendar.ben_birthdays",
-    "calendar.ben",
-    "calendar.ben_football",
-    "calendar.family"
+    "profile:anna_birthdays",
+    "profile:ben_birthdays",
+    "profile:ben",
+    "profile:ben_football",
+    "profile:family"
   ],
   "lanes": [
     {
-      "key": "calendar.anna_birthdays",
+      "key": "profile:anna_birthdays",
       "name": "Anna",
       "accent": "#8e24aa",
       "marks": []
     },
     {
-      "key": "calendar.ben_birthdays",
+      "key": "profile:ben_birthdays",
       "name": "Ben",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": []
@@ -61,7 +61,7 @@
       "entity": "calendar.anna_birthdays",
       "accent": "#8e24aa",
       "marks": [],
-      "lane": "calendar.anna_birthdays",
+      "lane": "profile:anna_birthdays",
       "size": null,
       "scale": null
     },
@@ -69,7 +69,7 @@
       "entity": "calendar.ben_birthdays",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
-      "lane": "calendar.ben_birthdays",
+      "lane": "profile:ben_birthdays",
       "size": null,
       "scale": null
     },
@@ -105,7 +105,7 @@
       "entity": "calendar.family",
       "accent": "var(--primary-color, #03a9f4)",
       "marks": [],
-      "lane": "calendar.family",
+      "lane": "profile:family",
       "size": null,
       "scale": null
     }

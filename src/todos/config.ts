@@ -10,6 +10,7 @@
  */
 
 import { CALENDAR_ID, isTodoListId } from './id';
+import { readLabel } from './label-parts';
 import { fixedSidebarWidth } from './sidebar-width';
 import type * as Types from '../config/types';
 import type { LabelType } from '../utils/helpers';
@@ -74,7 +75,7 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined;
 
 /** The shapes `label_type` names, as `utils/helpers.ts` › `isLabelType` reads them. */
-const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image'];
+const LABEL_TYPES: ReadonlyArray<unknown> = ['none', 'text', 'icon', 'image', 'tag'];
 
 /** A `text_scale` a calendar's events are drawn at, as `TextScale.textScaleOf` reads one: 1 is none. */
 const scaleOf = (value: unknown): number | undefined =>
@@ -82,18 +83,8 @@ const scaleOf = (value: unknown): number | undefined =>
     ? value
     : undefined;
 
-/**
- * A list's `label` as the card reads a calendar's: a non-empty string, or a list of its non-empty
- * strings, which may be empty. Anything else is no label.
- *
- * @param value - `label` as written
- * @returns The label, or undefined
- */
-function labelOf(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value === '' ? undefined : value;
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((part): part is string => typeof part === 'string' && part !== '');
-}
+/** A list's `label` as the card reads a calendar's (`label-parts.ts` › `readLabel`). */
+const labelOf = readLabel;
 
 /**
  * The lists `todo_lists` names, normalized: each entry an object, its entity a `todo.*` id, the
@@ -118,6 +109,8 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
     const { label, label_type: labelType, label_icon_color: iconColor } = entry;
     const link = entry.link_calendar;
     const visibility = entry.visibility;
+    const scale = entry.text_scale;
+    const showAvatar = entry.show_avatar;
     const belongsTo = entry.belongs_to;
     if (!isTodoListId(entity)) {
       warn?.('todo_lists entry names no todo.* entity:', item);
@@ -159,8 +152,11 @@ export function normalizeTodoLists(value: unknown, warn?: Warn): Types.TodoListC
           : ((Array.isArray(visibility)
               ? visibility
               : [visibility]) as Types.TodoListConfig['visibility']),
-      // Which identity it names, if any, the card reads (`Config._identities`).
+      // v7.2's reference, for the editor's legacy reading only (`config/migrate.ts` reads it).
       belongs_to: text(belongsTo)?.trim(),
+      // Written by `config/profiles.ts` › `flattenProfiles` as a number above 0 other than 1.
+      text_scale: scaleOf(scale),
+      show_avatar: typeof showAvatar === 'boolean' ? showAvatar : undefined,
     } satisfies Types.EveryMember<Types.TodoListConfig>);
   }
   return lists;
@@ -245,7 +241,7 @@ export function resolveLinks(
       ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
         text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
-      // Under an identity's look, `home-assistant` reads its first source (`config/identities.ts`).
+      // Under a v7.2 identity's look, `home-assistant` read its first source (editor's legacy reading).
       ...(text(entry?._lookFrom) !== undefined &&
         entry!._lookFrom !== id && { lookFrom: entry!._lookFrom }),
     };
@@ -254,23 +250,38 @@ export function resolveLinks(
 }
 
 /**
- * Each list with the look of the identity it is under, where that has one (`Config._identities`,
- * which the card reads): its color and mark over the list's own and its link's. The link stays,
- * and with it what the list takes from it beyond its look (rule L). Lists under no identity, or
- * one without a look, draw as they would without one, a look handed over from another card's
- * reading included: the full-size card reads its own entries.
+ * Each list with the look it draws under its profile (`Config._profiles`, which the card reads):
+ * its color, its label behind the profile's avatar, and its scale. A list no profile of this card
+ * holds draws as it would without one, a look handed over from another card's reading included:
+ * the full-size card reads its own profiles.
+ *
+ * A look's accent written on a card whose `accent_color` is `home-assistant` falls back to the
+ * registry color while its template has no value, as a linked calendar's did (`fallbackAccent`);
+ * a full-size card keeps its opener's fallback, which its own `accent_color` cannot say.
  *
  * @param lists - The lists, their links resolved
  * @param looks - The lists under an identity, by entity id
+ * @param cardAccent - The card's `accent_color`
  * @returns The lists
  */
-export function withIdentityLooks(
+export function withProfileLooks(
   lists: Types.ResolvedTodoList[],
-  looks: Types.IdentityProjection['lists'] | undefined,
+  looks: Types.ProfileProjection['lists'] | undefined,
+  cardAccent?: unknown,
 ): Types.ResolvedTodoList[] {
   return lists.map((list) => {
     const look = looks?.[list.entity]?.look;
-    if (look !== undefined) return { ...list, look };
+    if (look !== undefined) {
+      const fallback =
+        list.look?.fallbackAccent ??
+        (cardAccent === FOLLOW_HOME_ASSISTANT && text(look.accent_color) !== undefined
+          ? FOLLOW_HOME_ASSISTANT
+          : undefined);
+      return {
+        ...list,
+        look: fallback !== undefined ? { ...look, fallbackAccent: fallback } : look,
+      };
+    }
     if (list.look === undefined) return list;
     // A list handed over with a look this card does not give it, as the full-size card's own
     // entries may decide: drawn as the card reads it.

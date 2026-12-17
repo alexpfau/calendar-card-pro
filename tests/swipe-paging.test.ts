@@ -1327,7 +1327,7 @@ describe('the motion of a swipe', () => {
     });
     await measure(card, 1400);
     root(card)
-      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="calendar.ben"]')!
+      .querySelector<HTMLButtonElement>('.legend-chip[data-calendar="profile:ben"]')!
       .click();
     await settle(card);
     expect(root(card).querySelector('.reset-button')).not.toBeNull();

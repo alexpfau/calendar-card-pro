@@ -429,6 +429,8 @@ const OUTSIDE_THE_FALLBACK: IntlSite[] = [
   { file: 'src/config/config.ts', call: 'toLocaleString', locales: "'sv-SE'" },
   // Maps a country to the language spoken there, to choose how a place name is looked up.
   { file: 'src/interaction/event-map.ts', call: 'Intl.Locale', locales: '`und-${country}`' },
+  // Splits a name into graphemes for an avatar's letters, which are the name's own characters.
+  { file: 'src/todos/avatar.ts', call: 'Intl.Segmenter', locales: 'undefined' },
   // Reaches Home Assistant's polyfill of a service to add a language's data to it; formats
   // nothing, and asks what the polyfill has through `intlSpeaks`.
   { file: 'src/translations/intl-locale-data.ts', call: 'Intl', locales: '(escapes)' },

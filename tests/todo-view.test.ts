@@ -886,7 +886,9 @@ describe('the To-dos view', () => {
 
   /** A card whose filter is chips, which a test presses to hide a list. */
   const CHIPS_CARD = { ...LIST_CARD, toolbar: { show: true, legend: 'chips' } };
-  const chip = (id: string) => `.legend-chip[data-calendar="${id}"]`;
+  /** The filter's key for a list: its profile's, a profile of its own here, by its object id. */
+  const unit = (id: string) => `profile:${id.slice(id.indexOf('.') + 1)}`;
+  const chip = (id: string) => `.legend-chip[data-calendar="${unit(id)}"]`;
   /**
    * Shows or hides a calendar or list through the filter's menu, the To-dos view's form (708):
    * opened by its button, as a viewer opens it, and closed again.
@@ -895,8 +897,9 @@ describe('the To-dos view', () => {
     await press(card, '.toolbar-start .legend-button');
     const dialog = $<HTMLDialogElement>(card, '.toolbar-start dialog.legend-menu')!;
     expect(dialog.open).toBe(true);
+    // A list's profile's row is a person's, holding the list.
     const check = dialog.querySelector<HTMLInputElement>(
-      `.legend-menu-row[data-calendar="${id}"] .legend-menu-check`,
+      `.legend-menu-row:is([data-calendar="${unit(id)}"], [data-person="${unit(id)}"]) .legend-menu-check`,
     )!;
     check.click();
     await settle([card]);
@@ -2177,9 +2180,13 @@ describe('the to-do popover', () => {
     expect(head.querySelector('input, .todo-check')).toBeNull();
     // Then completion, the list and the notes, in the event's order of calendar and description.
     // The list is a picker, as an event's calendar is, since this to-do can move (spec §12.1).
-    expect(following(head).slice(0, 3)).toEqual([
+    // Whom it is for and its priority come between, as the card's profiles are its assignees and
+    // Chores keeps notes, which hold them.
+    expect(following(head).slice(0, 5)).toEqual([
       'cell todo-done-row',
       'cell calendar popup',
+      'cell todo-pick',
+      'cell todo-pick todo-priority-pick',
       'cell notes todo-grow',
     ]);
   });

@@ -330,14 +330,19 @@ describe('Pick From Preview part map', () => {
       // A lane with nothing on that day in Columns: its empty stack of events.
       '.lane-cell ⊃ div.column-events.with-event-gap',
       '.legend-button ⊃ svg.toolbar-button-icon',
+      // A chip and its face, the profile's emoji or icon: the chip, never the labels' page.
+      '.legend-chip ⊃ ha-icon.label-icon',
+      '.legend-chip ⊃ span.calendar-label.label-emoji',
       '.legend-chip ⊃ span.legend-chip-label',
-      // The filter's menu: its two buttons, each calendar's row, and its frame.
+      // The filter's menu: its two buttons, each calendar's row and its Only, and its frame; and
+      // Only's picker, a menu too, its heading, each profile's name and its status line.
       '.legend-menu ⊃ button.legend-menu-action',
       '.legend-menu ⊃ button.legend-menu-action.unavailable',
       '.legend-menu ⊃ input.legend-menu-check',
       '.legend-menu ⊃ span.legend-menu-label',
       '.legend-menu ⊃ span.legend-menu-page',
       '.legend-menu ⊃ span.legend-menu-surface',
+      // Only, beside the chips of a card of two profiles: its two words, one kept unseen.
       '.location ⊃ ha-icon',
       '.location ⊃ span',
       '.month-bar .grid-banner-title ⊃ span.month-bar-title',

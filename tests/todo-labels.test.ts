@@ -625,7 +625,7 @@ describe('a labeled list’s to-dos on calendar days', () => {
       todo_lists: [{ entity: CHORES, label: PERSON_ANNA, lane: BEN }, SHOPPING],
     });
     const title = titleOf(card.shadowRoot!, 'Call the dentist');
-    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe(BEN);
+    expect(title.closest('.lane-cell')?.getAttribute('data-lane')).toBe('profile:ben');
     expect(parts($(title, '.todo-label'))).toEqual([`img:${ANNA_PICTURE}`]);
   });
 
@@ -1068,7 +1068,8 @@ describe('a list linked to a calendar', () => {
     });
     const root = card.shadowRoot!;
     const cell = titleOf(root, 'Call the dentist').closest<HTMLElement>('.lane-cell')!;
-    expect(cell.dataset.lane).toBe(ANNA);
+    // The list sits under the calendar's profile, whose lane it is.
+    expect(cell.dataset.lane).toBe('profile:anna');
     expect($(titleOf(root, 'Call the dentist'), '.todo-label')).toBeNull();
   });
 

@@ -19,9 +19,6 @@
  */
 
 import { entityDisplayName } from './entities';
-import { entityIdOf } from './synthetic';
-import { entityOf, entriesOf, isListId } from './todo-list';
-import { addTodoList } from './todo-yaml';
 import {
   type Ownership,
   hasLook,
@@ -32,7 +29,10 @@ import {
   paletteColor,
   readOwnership,
   rosterPeople,
-} from '../../config/identities';
+} from './legacy-identities';
+import { entityIdOf } from './synthetic';
+import { entityOf, entriesOf, isListId } from './todo-list';
+import { addTodoList } from './todo-yaml';
 import type * as Types from '../../config/types';
 import { CALENDAR_ID } from '../../todos/id';
 import * as Helpers from '../../utils/helpers';
@@ -280,7 +280,7 @@ export function faceOf(identity: Types.Identity, hass?: Types.Hass | null): Face
   const color = lookColor(identity);
   const initial = { type: 'initial' as const, value: initialOf(nameOf(identity, hass)), color };
   if (identity.label_type === 'none') return initial;
-  const label = Array.isArray(identity.label) ? identity.label[0] : identity.label;
+  const label: string | undefined = Helpers.labelParts(identity.label)[0];
   if (label === undefined) {
     const picture = identity.kind === 'person' ? personPicture(identity.person, hass) : undefined;
     return picture ? { type: 'image', value: picture, color } : initial;
