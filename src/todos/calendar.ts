@@ -981,12 +981,15 @@ export function createCalendar(
    */
   /**
    * Whether a wide month's line leads with what gives way to its title (`utils/month-line-fit.ts`
-   * in the card): its list's avatar, where no face takes its place, or a tag in the list's label.
+   * in the card): its list's avatar, or the faces in its place, and a tag in the list's label.
    */
   const givesWay = (session: Session, todo: DayTodo, showLabels: boolean) =>
-    showLabels &&
-    ((!dayPeople(session, todo, false) && listAvatar(session, todo.list.id) !== undefined) ||
-      labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some((part) => part.tag));
+    !!dayPeople(session, todo, false) ||
+    (showLabels &&
+      (listAvatar(session, todo.list.id) !== undefined ||
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
+          (part) => part.tag,
+        )));
 
   const leadOf = (session: Session, todo: DayTodo, showLabels: boolean) => {
     const mark = rowMark(todo.row);

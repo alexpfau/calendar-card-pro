@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FROZEN_NOW } from './fixtures';
 import { pushed } from './helpers/todo-fakes';
 import { mountStory, settle, shadow } from './story-card';
+import { identityStyles } from '../src/rendering/identity-styles';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -60,12 +61,16 @@ const ITEMS = {
   ],
 };
 
-async function mount(extra: Record<string, unknown> = {}, items: object = {}) {
+async function mount(
+  extra: Record<string, unknown> = {},
+  items: object = {},
+  payload: object = PAYLOAD,
+) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(FROZEN_NOW);
   const card = await mountStory(
     { type: 'custom:calendar-card-pro-dev', config_version: 7, profiles: PROFILES, ...extra },
-    { payload: PAYLOAD, states: STATES, todoItems: items as never },
+    { payload: payload as never, states: STATES, todoItems: items as never },
   );
   await settle(card);
   return { card, root: shadow(card) };
@@ -160,6 +165,117 @@ describe('a shared lane', () => {
     expect(header?.querySelector('.lane-label')?.children.length).toBe(0);
     expect(header?.querySelector('.lane-name')?.textContent).toBe('Family');
     expect(leadOf(summaryOf(text.root, 'Dentist'))).toEqual(['avatar:picture']);
+  });
+});
+
+describe('a lane named in free text', () => {
+  it('heads itself with the one profile that holds it, and leaves its rows theirs out', async () => {
+    const { root } = await mount({
+      view: 'list',
+      days_to_show: 1,
+      lanes: true,
+      profiles: [{ ...PROFILES[0], lane: 'Family', todo_lists: [] }, PROFILES[1]],
+    });
+    const header = root.querySelector('.lane-header[data-lane="Family"]');
+    expect(header?.querySelector('.ccp-avatar-picture')).not.toBeNull();
+    expect(leadOf(summaryOf(root, 'Dentist'))).toEqual([]);
+  });
+
+  it('names a lane only lists of two profiles share alone, and counts no list kept off the days', async () => {
+    const lists = (onDays: boolean) =>
+      mount(
+        {
+          view: 'list',
+          days_to_show: 1,
+          lanes: true,
+          profiles: [
+            {
+              id: 'anna',
+              name: 'Anna',
+              person: 'person.anna',
+              lane: 'Chores',
+              todo_lists: [{ entity: 'todo.anna', label: '🧹' }],
+            },
+            {
+              id: 'ben',
+              name: 'Ben',
+              lane: 'Chores',
+              todo_lists: [{ entity: 'todo.ben', show_in_calendar: onDays }],
+            },
+            { id: 'leo', name: 'Leo', calendars: ['calendar.ben'] },
+          ],
+        },
+        ITEMS,
+      );
+    const shared = await lists(true);
+    const header = shared.root.querySelector('.lane-header[data-lane="Chores"]');
+    expect(header?.querySelector('.lane-label')?.children.length).toBe(0);
+    document.body.replaceChildren();
+    // Ben's list draws nothing on the days, so the lane is Anna's: her avatar heads it.
+    const alone = await lists(false);
+    const own = alone.root.querySelector('.lane-header[data-lane="Chores"]');
+    expect(own?.querySelector('.ccp-avatar-picture')).not.toBeNull();
+  });
+});
+
+describe('a row several profiles hold', () => {
+  it('draws each one’s avatar once, its own first, read by each name', async () => {
+    const { root } = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        filter_duplicates: true,
+        profiles: [
+          { id: 'anna', name: 'Anna', person: 'person.anna', calendars: ['calendar.anna'] },
+          { id: 'ben', name: 'Ben Work', calendars: ['calendar.ben'] },
+        ],
+      },
+      {},
+      {
+        'calendar.anna': [
+          { summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } },
+        ],
+        'calendar.ben': [{ summary: 'Zoo', start: { dateTime: at(9) }, end: { dateTime: at(10) } }],
+      },
+    );
+    const avatars = [...summaryOf(root, 'Zoo')!.querySelectorAll(':scope > .ccp-avatar')];
+    expect(avatars.map((each) => each.getAttribute('aria-label'))).toEqual(['Anna', 'Ben Work']);
+    expect(avatars.every((each) => each.getAttribute('role') === 'img')).toBe(true);
+  });
+});
+
+describe('the profiles’ sheet', () => {
+  it('is adopted where Only is drawn, though no chip draws a face', async () => {
+    const { card } = await mount(
+      {
+        view: 'list',
+        days_to_show: 1,
+        toolbar: { show: true, legend: 'chips' },
+        profiles: [
+          {
+            id: 'anna',
+            name: 'Anna',
+            avatar: 'none',
+            calendars: ['calendar.anna'],
+            todo_lists: ['todo.anna'],
+          },
+          { id: 'ben', name: 'Ben', avatar: 'none', calendars: ['calendar.ben'] },
+        ],
+      },
+      ITEMS,
+    );
+    const root = shadow(card);
+    await vi.waitFor(() =>
+      expect(root.querySelector('.legend-only-control, .legend-only')).not.toBeNull(),
+    );
+    expect(root.querySelector('.ccp-avatar')).toBeNull();
+    expect(
+      root.adoptedStyleSheets.some(
+        (sheet) =>
+          sheet === identityStyles.styleSheet ||
+          [...sheet.cssRules].some((rule) => rule.cssText.includes('.legend-only')),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -18,7 +18,7 @@ import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 import type { AvatarData } from '../todos/avatar';
 import type { TodoChrome } from '../todos/kit';
-import { laneIsOnly } from '../todos/lane-owners';
+import { laneIsOnly, laneOwners } from '../todos/lane-owners';
 import { calendarName } from '../utils/calendar-names';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
@@ -117,6 +117,33 @@ function avatarOffEverywhere(profile: string, config: Types.Config): boolean {
 }
 
 /**
+ * The one profile a lane named in free text holds, which heads it as its own lane does (A12): a
+ * lane that one profile has carries its avatar, and only a lane several share is named alone.
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @returns The profile, where exactly one holds the lane
+ */
+function soleHolder(key: string, config: Types.Config): Types.Profile | undefined {
+  if (Profiles.isProfileUnit(key)) return undefined;
+  const owners = [...laneOwners(config, key)];
+  return owners.length === 1
+    ? config._profiles?.profiles.find((profile) => profile.id === owners[0])
+    : undefined;
+}
+
+/**
+ * Whether a lane named in free text is shared, so its header names it alone (A12).
+ *
+ * @param key - The lane's key
+ * @param config - Configuration resolved for the layout
+ * @returns True where two or more profiles hold it
+ */
+function sharedByName(key: string, config: Types.Config): boolean {
+  return !Profiles.isProfileUnit(key) && laneOwners(config, key).size > 1;
+}
+
+/**
  * The avatar a lane's header draws: the profile the lane is keyed by, its own or the one other
  * profiles share it with (backlog item 821, A12). Its rows leave theirs to the header only where
  * the lane holds that one profile alone; in a lane several profiles share, each row keeps its own.
@@ -132,7 +159,7 @@ function laneAvatar(
   config: Types.Config,
   hass?: Types.Hass | null,
 ): LaneHead['avatar'] {
-  const profile = Profiles.profileOfKey(lane.key, config);
+  const profile = Profiles.profileOfKey(lane.key, config) ?? soleHolder(lane.key, config);
   if (profile === undefined || avatarOffEverywhere(profile.id, config)) return undefined;
   const data = profileAvatar(profile, config, hass, config.language);
   if (data === undefined) return undefined;
@@ -170,13 +197,16 @@ export function laneHeads(
       }
       const accent = drawn[0]?.color ?? LIST_LANE_ACCENT;
       const avatar = laneAvatar(lane, config, hass);
+      // Named by text and shared, as a lane of calendars below: its name alone (A12).
+      const bare = sharedByName(lane.key, config);
       return {
         key: lane.key,
         entityIds: lane.entityIds,
         name: identityLaneName(lane.key, config, hass) ?? lane.key,
-        labels,
+        labels: bare ? [] : labels,
         accent,
         ...(avatar !== undefined && { avatar }),
+        ...(bare && { bare }),
       };
     }
     const first = lane.entries[0];
@@ -198,8 +228,8 @@ export function laneHeads(
       hass,
     );
     const avatar = laneAvatar(lane, config, hass);
-    // A lane named by text holds profiles' children, none of whose marks speaks for the others.
-    const bare = named && !Profiles.isProfileUnit(lane.key) && first._ownerId !== undefined;
+    // A lane named by text that several profiles share: none of their marks speaks for the others.
+    const bare = named && sharedByName(lane.key, config);
     return {
       key: lane.key,
       entityIds: lane.entityIds,

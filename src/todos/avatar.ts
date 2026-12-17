@@ -51,6 +51,11 @@ export interface AvatarOptions {
   readonly small?: boolean;
   /** Classes added to the avatar's own. */
   readonly className?: string;
+  /**
+   * The name it is read by, where it stands in for one, as a picture label's words were ahead of
+   * an event's title; unset, it is hidden from assistive technology, as beside a name it repeats.
+   */
+  readonly label?: string;
 }
 
 /** The icon a name with no letter in it draws. */
@@ -181,7 +186,14 @@ export function renderAvatar(
   ]
     .filter(Boolean)
     .join('; ');
-  const lettersPart = html`<span class="ccp-avatar-letters">${drawn}</span>`;
+  // Letters and an emoji are SVG text, which lays out no line: WebKit's line clamp counts a line
+  // of text inside an avatar leading a clamped title, and drew "…" after a title that fit.
+  const lettersPart = svgText(
+    html,
+    'ccp-avatar-letters',
+    drawn,
+    count > 1 ? (lettersAreWide(drawn) ? 38 : 44) : 56,
+  );
   const inner =
     shape.kind === 'picture'
       ? html`${picture(shape.src, {
@@ -193,12 +205,52 @@ export function renderAvatar(
       : shape.kind === 'icon'
         ? html`<ha-icon class="ccp-avatar-mdi" icon=${shape.icon}></ha-icon>`
         : shape.kind === 'emoji'
-          ? html`<span class="ccp-avatar-glyph">${shape.text}</span>`
+          ? svgText(html, 'ccp-avatar-glyph', shape.text, 60)
           : lettersPart;
   // An avatar with no color or size of its own carries no style, rather than an empty one.
+  if (options.label !== undefined) {
+    return style === ''
+      ? html`<span class=${classes} role="img" aria-label=${options.label}>${inner}</span>`
+      : html`<span class=${classes} style=${style} role="img" aria-label=${options.label}
+          >${inner}</span
+        >`;
+  }
   return style === ''
     ? html`<span class=${classes} aria-hidden="true">${inner}</span>`
     : html`<span class=${classes} style=${style} aria-hidden="true">${inner}</span>`;
+}
+
+/**
+ * Text centered in the avatar's circle, at a share of its diameter.
+ *
+ * @param html - Lit's html tag
+ * @param className - The text's class
+ * @param text - The letters or the emoji
+ * @param share - Its size, in hundredths of the diameter
+ * @returns The text, as SVG
+ */
+function svgText(
+  html: AvatarTags['html'],
+  className: string,
+  text: string,
+  share: number,
+): TemplateResult {
+  // One line, so the text holds the letters alone, as the tests and the fit read them.
+  // prettier-ignore
+  return html`<svg class=${className} viewBox="0 0 100 100" focusable="false"><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size=${share}>${text}</text></svg>`;
+}
+
+/**
+ * Whether a written `avatar_size` is below the size two letters need, so the avatar draws one, as a
+ * Month line's 14 px avatar does. Only a pixel size can be judged before layout; any other unit is
+ * taken as large enough.
+ *
+ * @param size - The size as written
+ * @returns True for a pixel size under 16
+ */
+export function isSmallAvatarSize(size: string | undefined): boolean {
+  const px = size === undefined ? undefined : /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(size)?.[1];
+  return px !== undefined && Number(px) < 16;
 }
 
 /** Set on an avatar whose picture failed to load, which then shows its letters. */
@@ -273,18 +325,14 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       --ccp-avatar-size: var(--todo-face);
     }
 
-    .ccp-avatar-letters {
-      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.56);
+    /* The circle's whole box; the text inside it is sized in hundredths of the diameter. */
+    .ccp-avatar-letters,
+    .ccp-avatar-glyph {
+      inline-size: 100%;
+      block-size: 100%;
+      overflow: visible;
+      fill: currentColor;
       letter-spacing: 0;
-      white-space: nowrap;
-    }
-
-    .ccp-avatar-pair .ccp-avatar-letters {
-      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.44);
-    }
-
-    .ccp-avatar-pair.ccp-avatar-wide .ccp-avatar-letters {
-      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.38);
     }
 
     .ccp-avatar-img {
@@ -312,7 +360,6 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
     }
 
     .ccp-avatar-glyph {
-      font-size: calc(var(--ccp-avatar-size, 1.2em) * 0.6);
       font-weight: 400;
     }
 

@@ -65,7 +65,9 @@ export const identityStyles: CSSResult = css`
   /* A Month line or bar too narrow for six characters of its title gives way: its tags first, then its
      avatar (utils/month-line-fit.ts). */
   [data-gives-way][data-given] .label-tag,
-  [data-gives-way][data-given='all'] .row-avatar {
+  [data-gives-way][data-given='all'] .row-avatar,
+  [data-gives-way][data-given='all'] .todo-faces-month,
+  [data-gives-way][data-given='all'] .todo-faces-mark {
     display: none;
   }
 
@@ -612,6 +614,47 @@ export function needsIdentityStyles(config: Types.Config | undefined): boolean {
 
 /** The answer per configuration, which is never changed once read (AGENTS.md). */
 const needs = new WeakMap<Types.Config, boolean>();
+
+/**
+ * Whether a card's configuration can draw an avatar: a calendar or list whose profile has one and
+ * which leaves `show_avatar` on, or lists of a card with several profiles, whose to-dos can draw
+ * their assignees' faces. The Day Panel reads it, which draws its rows before the card can see
+ * them (`calendar-card-pro.ts` › `_syncPanelIdentityStyles`).
+ *
+ * @param config - The card's configuration
+ * @returns True where it can
+ */
+export function mayDrawAvatar(config: Types.Config | undefined): boolean {
+  if (config === undefined) return false;
+  const known = drawsAvatar.get(config);
+  if (known !== undefined) return known;
+  const projection = config._profiles;
+  const avatarOf = (owner: string | undefined) =>
+    owner !== undefined &&
+    projection?.profiles.find((profile) => profile.id === owner)?.avatar !== 'none';
+  const lists = Array.isArray(config.todo_lists) ? config.todo_lists : [];
+  const answer =
+    (Array.isArray(config.entities) &&
+      config.entities.some(
+        (entry) =>
+          typeof entry !== 'string' && entry.show_avatar !== false && avatarOf(entry._ownerId),
+      )) ||
+    lists.some((list) => {
+      if (list === null || typeof list !== 'object') return false;
+      const { entity, show_avatar } = list as { entity?: unknown; show_avatar?: unknown };
+      return (
+        show_avatar !== false &&
+        typeof entity === 'string' &&
+        avatarOf(projection?.lists[entity]?.owner)
+      );
+    }) ||
+    (lists.length > 0 && (projection?.profiles.length ?? 0) > 1);
+  drawsAvatar.set(config, answer);
+  return answer;
+}
+
+/** The answer per configuration, which is never changed once read (AGENTS.md). */
+const drawsAvatar = new WeakMap<Types.Config, boolean>();
 
 /**
  * Adds the profiles' stylesheet to a card's root while it needs it, and takes it off again once

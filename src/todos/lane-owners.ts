@@ -28,8 +28,17 @@ export function laneOwners(
   const lists = config.todo_lists;
   for (const list of Array.isArray(lists) ? lists : []) {
     if (typeof list !== 'object' || list === null) continue;
-    const { entity, lane: drawn } = list as { entity?: unknown; lane?: unknown };
-    if (drawn !== lane || typeof entity !== 'string') continue;
+    const {
+      entity,
+      lane: drawn,
+      show_in_calendar: onDays,
+    } = list as {
+      entity?: unknown;
+      lane?: unknown;
+      show_in_calendar?: unknown;
+    };
+    // A list kept off the calendar's days draws nothing in the lane.
+    if (drawn !== lane || typeof entity !== 'string' || onDays === false) continue;
     const owner = config._profiles?.lists[entity]?.owner;
     if (owner !== undefined) owners.add(owner);
   }

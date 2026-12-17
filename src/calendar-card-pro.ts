@@ -67,6 +67,7 @@ import * as EventPopover from './rendering/event-popover';
 import * as GridRender from './rendering/grid';
 import {
   hasIdentityStyles,
+  mayDrawAvatar,
   needsIdentityStyles,
   syncIdentityStyles,
 } from './rendering/identity-styles';
@@ -15928,8 +15929,10 @@ class CalendarCardPro extends LitElement {
    */
   private _syncIdentitySheet(): void {
     if (!this.shadowRoot) return;
+    // The sheet also holds Only's rules (backlog item 823), drawn whether or not a chip has a face.
     const wanted =
       needsIdentityStyles(this.config) ||
+      this._wantsOnly ||
       this.shadowRoot.querySelector('.ccp-avatar, .label-tag') !== null;
     syncIdentityStyles(this.shadowRoot, wanted, wanted && this._panelsDark());
   }
@@ -15941,7 +15944,11 @@ class CalendarCardPro extends LitElement {
   private _syncPanelIdentityStyles(): void {
     const root = this._dayPanel?.root();
     if (!root) return;
-    const wanted = this.shadowRoot !== null && hasIdentityStyles(this.shadowRoot);
+    // Decided before its rows are drawn, so from what the card can draw rather than from its DOM.
+    const wanted =
+      (this.shadowRoot !== null && hasIdentityStyles(this.shadowRoot)) ||
+      needsIdentityStyles(this.config) ||
+      mayDrawAvatar(this.config);
     syncIdentityStyles(root, wanted, wanted && this._panelsDark());
   }
 

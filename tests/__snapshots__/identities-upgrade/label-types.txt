@@ -34,6 +34,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "profile:ben",
       "size": null,
       "scale": null
@@ -48,6 +49,7 @@
           null
         ]
       ],
+      "avatar": null,
       "lane": "profile:leo",
       "size": null,
       "scale": null

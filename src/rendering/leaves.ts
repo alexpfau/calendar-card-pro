@@ -15,7 +15,7 @@ import * as PrivateLock from './private-lock';
 import * as Config from '../config/config';
 import * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
-import type { AvatarData } from '../todos/avatar';
+import { type AvatarData, isSmallAvatarSize } from '../todos/avatar';
 import { intlCache, intlLocales, utcCalendarDay } from '../translations/intl-locales';
 import * as Localize from '../translations/localize';
 import * as ColorMix from '../utils/color-mix';
@@ -829,15 +829,20 @@ export const PICTURE_FAILED = 'data-label-failed';
  * @returns The run, an array where it is several labels
  */
 export function renderLabelRun(
-  parts: Pick<EventContentParts, 'mergedLabels' | 'entityLabel' | 'entityLabelAlt' | 'avatar'>,
+  parts: Pick<
+    EventContentParts,
+    'mergedLabels' | 'entityLabel' | 'entityLabelAlt' | 'avatar' | 'moreAvatars'
+  >,
   matched: Types.EntityConfig | undefined,
   hass?: Types.Hass | null,
 ): TemplateResult | TemplateResult[] | typeof nothing {
   const own = renderOwnLabelRun(parts, matched, hass);
   if (parts.avatar === undefined) return own;
   // On a line one line of text high the circle is small, and initials draw one letter.
-  const avatar = drawAvatar(parts.avatar, { small: true, className: 'row-avatar' });
-  return own === nothing ? avatar : [avatar, ...(Array.isArray(own) ? own : [own])];
+  const avatars = [parts.avatar, ...(parts.moreAvatars ?? [])].map((each) =>
+    drawAvatar(each, { small: true, className: 'row-avatar', label: each.name }),
+  );
+  return own === nothing ? avatars : [...avatars, ...(Array.isArray(own) ? own : [own])];
 }
 
 /**
@@ -1525,6 +1530,12 @@ export interface EventContentParts {
   avatarSize?: string;
 
   /**
+   * The other profiles' avatars on a row that several calendars hold (`filter_duplicates`), after
+   * the first, so the row shows every face it stands for, as its labels name every calendar.
+   */
+  moreAvatars?: AvatarData[];
+
+  /**
    * The names of the calendars whose label `show_labels: false` left out, for a screen reader
    * only: hiding a label never takes away which calendar an event belongs to. `undefined` where
    * labels are shown, or the row has none to name. See `renderHiddenLabelNames`.
@@ -1712,11 +1723,21 @@ export function renderEventContent(
     languageMark = '',
     avatar,
     avatarSize,
+    moreAvatars,
   } = parts;
+  // Each read as the picture label it took over was, by its profile's name.
+  const drawRowAvatar = (each: AvatarData) =>
+    drawAvatar(each, {
+      small: smallAvatar || isSmallAvatarSize(avatarSize),
+      className: 'row-avatar',
+      label: each.name,
+    });
   const avatarEl =
     avatar === undefined
       ? undefined
-      : drawAvatar(avatar, { small: smallAvatar, className: 'row-avatar' });
+      : moreAvatars === undefined
+        ? drawRowAvatar(avatar)
+        : html`${drawRowAvatar(avatar)}${moreAvatars.map(drawRowAvatar)}`;
   // A one-line entry draws its avatar at the line's own size, whatever the profile writes.
   const rowAvatarSize = avatarEl !== undefined && !smallAvatar ? avatarSize : undefined;
 

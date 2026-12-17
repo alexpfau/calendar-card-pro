@@ -155,8 +155,9 @@ function blocks(card: StoryCard): Block[] {
           day: columns[index],
           title: text(element.querySelector('.event-title')) ?? '',
           accent: styleValue(element, '--calendar-card-event-accent-bar-color'),
-          faces: [...element.querySelectorAll('.summary .label-image')].map(
-            (image) => image.getAttribute('alt') ?? '',
+          // A profile's avatar, read by its name, as a picture label by its words (backlog 821).
+          faces: [...element.querySelectorAll('.summary > .ccp-avatar, .summary .label-image')].map(
+            (face) => face.getAttribute(face.matches('.ccp-avatar') ? 'aria-label' : 'alt') ?? '',
           ),
           progress: styleValue(element.querySelector('.progress-bar-filled'), 'width'),
           weather: weather
@@ -366,7 +367,7 @@ describe('the Today & Tomorrow card behaves as its page describes', () => {
       ['Ben'],
       '#03a9f4',
     ]);
-    const picture = shadow(card).querySelectorAll('.label-image[alt="Ben"]');
+    const picture = shadow(card).querySelectorAll('.ccp-avatar[aria-label="Ben"] img');
     expect([...picture].map((image) => image.getAttribute('src'))).toEqual([
       '/api/image/Ben.jpg',
       '/api/image/Ben.jpg',

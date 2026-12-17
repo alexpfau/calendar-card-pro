@@ -335,6 +335,8 @@ export interface ListRow {
 
 /** What one label element stands for. */
 function labelOf(element: Element): string {
+  // A profile's avatar, read by its profile's name (backlog item 821).
+  if (element.classList.contains('ccp-avatar')) return element.getAttribute('aria-label') ?? '';
   if (element.tagName === 'IMG') return element.getAttribute('alt') ?? '';
   if (element.tagName === 'HA-ICON') return element.getAttribute('icon') ?? '';
   return text(element) ?? '';
@@ -369,7 +371,7 @@ export function listRows(card: StoryCard): ListRow[] {
         location: text(element.querySelector('.location')),
         labels: [
           ...element.querySelectorAll(
-            '.summary .calendar-label, .summary .label-image, .summary .label-icon',
+            '.summary > .ccp-avatar, .summary .calendar-label, .summary .label-image, .summary .label-icon',
           ),
         ].map(labelOf),
         pill: styleValue(

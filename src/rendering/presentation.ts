@@ -447,9 +447,16 @@ export function withoutLaneLabel(
   // another profile in a lane it shares keeps its own (backlog item 821).
   if (avatarProfile !== undefined && presentation.contentParts.avatar !== undefined) {
     if (avatarProfile !== ownerId) return presentation;
+    // The header's profile goes; another profile that holds the row too keeps its face.
     const contentParts = { ...presentation.contentParts };
+    const [next, ...rest] = contentParts.moreAvatars ?? [];
     delete contentParts.avatar;
     delete contentParts.avatarSize;
+    delete contentParts.moreAvatars;
+    if (next !== undefined) {
+      contentParts.avatar = next;
+      if (rest.length > 0) contentParts.moreAvatars = rest;
+    }
     return { ...presentation, contentParts };
   }
   const own = presentation.contentParts.entityLabel;
@@ -460,9 +467,18 @@ export function withoutLaneLabel(
   ) {
     return presentation;
   }
+  // A lone tag is drawn through the merged labels (`resolveMergedLabels`), so it goes from there too.
+  const merged = presentation.contentParts.mergedLabels;
+  const lone =
+    merged?.length === 1 && merged[0].value === label.value && merged[0].type === label.type;
   return {
     ...presentation,
-    contentParts: { ...presentation.contentParts, entityLabel: undefined, entityLabelAlt: '' },
+    contentParts: {
+      ...presentation.contentParts,
+      entityLabel: undefined,
+      entityLabelAlt: '',
+      ...(lone && { mergedLabels: undefined }),
+    },
   };
 }
 
@@ -481,11 +497,31 @@ function avatarOf(
   config: Types.Config,
   language: string,
   hass?: Types.Hass | null,
-): { avatar: AvatarData; avatarSize?: string } | undefined {
+): { avatar: AvatarData; avatarSize?: string; moreAvatars?: AvatarData[] } | undefined {
   if (event._isEmptyDay) return undefined;
-  const avatar = entryAvatar(event._matchedConfig, config, hass, language);
-  if (avatar === undefined) return undefined;
-  return { avatar: avatar.data, ...(avatar.size !== undefined && { avatarSize: avatar.size }) };
+  // A row several calendars hold draws each one's profile once, its own first, as its merged
+  // labels name each calendar; each calendar's own `show_avatar` still decides.
+  const entries = [
+    event._matchedConfig,
+    ...(event._mergedFrom ?? []).map((calendar) => calendar.config),
+  ];
+  const seen = new Set<string>();
+  const drawn: Array<{ data: AvatarData; size?: string }> = [];
+  for (const entry of entries) {
+    const owner = entry?._ownerId;
+    if (owner !== undefined && seen.has(owner)) continue;
+    if (owner !== undefined) seen.add(owner);
+    const avatar = entryAvatar(entry, config, hass, language);
+    if (avatar !== undefined) drawn.push(avatar);
+    if (event._mergedFrom === undefined || event._mergedFrom.length < 2) break;
+  }
+  const [first, ...more] = drawn;
+  if (first === undefined) return undefined;
+  return {
+    avatar: first.data,
+    ...(first.size !== undefined && { avatarSize: first.size }),
+    ...(more.length > 0 && { moreAvatars: more.map((each) => each.data) }),
+  };
 }
 
 /**

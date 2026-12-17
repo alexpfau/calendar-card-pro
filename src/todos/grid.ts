@@ -265,13 +265,15 @@ export function createGrid(kit: TodoKit, h: GridHelpers): GridParts {
 
   /**
    * Whether a pill leads with what gives way to its title (`utils/month-line-fit.ts` in the card):
-   * its list's avatar, where no face takes its place, or a tag in the list's label.
+   * its list's avatar, or the faces in its place, and a tag in the list's label.
    */
   const givesWay = (session: Session, todo: DayTodo, labeled: boolean) =>
-    labeled &&
-    ((!(drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length) &&
-      listAvatar(session, todo.list.id) !== undefined) ||
-      labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some((part) => part.tag));
+    (drawsPeople(session.model()) && assigneesShown(session, todo.list, todo.row).length > 0) ||
+    (labeled &&
+      (listAvatar(session, todo.list.id) !== undefined ||
+        labelPartsOf(todo.list.label?.label, todo.list.label?.label_type).some(
+          (part) => part.tag,
+        )));
 
   const classesOf = (base: string, todo: DayTodo, one = true, unsaved = false) =>
     `${base} todo-cal todo-target${todo.row.due.overdue && !todo.row.done ? ' todo-overdue' : ''}${

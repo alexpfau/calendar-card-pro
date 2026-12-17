@@ -11,7 +11,11 @@ import * as Config from '../src/config/config';
 import { flattenProfiles } from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { resolveAvatar } from '../src/rendering/avatar';
-import { identityStyles, needsIdentityStyles } from '../src/rendering/identity-styles';
+import {
+  identityStyles,
+  mayDrawAvatar,
+  needsIdentityStyles,
+} from '../src/rendering/identity-styles';
 import { renderLabel } from '../src/rendering/leaves';
 import { renderPicture } from '../src/rendering/picture';
 import { withoutLaneLabel } from '../src/rendering/presentation';
@@ -19,6 +23,7 @@ import {
   type AvatarData,
   avatarLetters,
   initialsOf,
+  isSmallAvatarSize,
   lettersAreWide,
   renderAvatar,
 } from '../src/todos/avatar';
@@ -91,6 +96,8 @@ describe('resolveAvatar', () => {
     });
     expect(shape('mdi:briefcase')).toEqual({ kind: 'icon', icon: 'mdi:briefcase' });
     expect(shape('/local/anna.jpg')).toMatchObject({ kind: 'picture', src: '/local/anna.jpg' });
+    // An inline picture, which an older card's image label moves to the avatar.
+    expect(shape('data:image/png;base64,iVBORw0KGgo=')).toMatchObject({ kind: 'picture' });
     expect(shape('🗑️')).toEqual({ kind: 'emoji', text: '🗑️' });
     expect(shape('bz')).toEqual({ kind: 'initials', letters: 'BZ' });
     expect(shape('Work Bench')).toEqual({ kind: 'initials', letters: 'WB' });
@@ -132,6 +139,24 @@ describe('renderAvatar', () => {
     expect(avatar.hasAttribute('data-avatar-failed')).toBe(true);
     img.dispatchEvent(new Event('load'));
     expect(avatar.hasAttribute('data-avatar-failed')).toBe(false);
+  });
+
+  it('draws its letters and an emoji as SVG text, which holds no line for a clamp to count', () => {
+    // WebKit's line clamp counted a line of text inside an avatar leading a clamped to-do title,
+    // and drew "…" after a title that fit.
+    const avatar = draw({ shape: { kind: 'initials', letters: 'AW' }, name: 'A' });
+    expect(avatar.querySelector('svg.ccp-avatar-letters > text')?.textContent).toBe('AW');
+    const emoji = draw({ shape: { kind: 'emoji', text: '🛒' }, name: 'A' });
+    expect(emoji.querySelector('svg.ccp-avatar-glyph > text')?.textContent).toBe('🛒');
+    expect(avatar.querySelector('span')).toBeNull();
+  });
+
+  it('draws one letter at a written size under 16 px, as a Month line’s', () => {
+    expect(isSmallAvatarSize('12px')).toBe(true);
+    expect(isSmallAvatarSize(' 15.5PX ')).toBe(true);
+    expect(isSmallAvatarSize('16px')).toBe(false);
+    expect(isSmallAvatarSize('0.8em')).toBe(false);
+    expect(isSmallAvatarSize(undefined)).toBe(false);
   });
 
   it('draws an icon and an emoji on a filled disc', () => {
@@ -281,6 +306,40 @@ describe('a lane and its rows’ avatars', () => {
       withoutLaneLabel(presentation, undefined, undefined, 'ben', 'anna').contentParts.avatar,
     ).toBe(data);
     expect(withoutLaneLabel(presentation, undefined, undefined).contentParts.avatar).toBe(data);
+  });
+
+  it('leaves a lone tag the header shows out of its rows, merged labels and all', () => {
+    const tagged = {
+      contentParts: { entityLabel: 'Work', mergedLabels: [{ value: 'Work', type: 'tag' }] },
+    } as unknown as Parameters<typeof withoutLaneLabel>[0];
+    const left = withoutLaneLabel(tagged, { value: 'Work', type: 'tag' }, 'tag').contentParts;
+    expect(left.entityLabel).toBeUndefined();
+    expect(left.mergedLabels).toBeUndefined();
+    // Another label under that header keeps its own.
+    const other = withoutLaneLabel(tagged, { value: 'Home', type: 'tag' }, 'tag').contentParts;
+    expect(other.mergedLabels).toEqual([{ value: 'Work', type: 'tag' }]);
+  });
+});
+
+describe('what the Day Panel adopts before its rows are drawn', () => {
+  /** The configuration as the card reads it (tests/profiles-migration.test.ts › readProfiled). */
+  const card = (raw: Record<string, unknown>) => {
+    const read = Config.readProfileConfig({ config_version: 7, ...raw });
+    const config = Config.mergeConfig(
+      Config.DEFAULT_CONFIG as unknown as Record<string, unknown>,
+      read.config,
+    ) as unknown as Types.Config;
+    config.entities = Config.normalizeEntities(config.entities);
+    Config.applyProfiles(config, read.profiles);
+    return config;
+  };
+
+  it('takes the profiles’ sheet where a calendar can draw an avatar, and not where none can', () => {
+    const anna = { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] };
+    expect(mayDrawAvatar(card({ profiles: [anna] }))).toBe(true);
+    const off = { ...anna, calendars: [{ entity: 'calendar.anna', show_avatar: false }] };
+    expect(mayDrawAvatar(card({ profiles: [off] }))).toBe(false);
+    expect(mayDrawAvatar(card({ profiles: [{ ...anna, avatar: 'none' }] }))).toBe(false);
   });
 });
 

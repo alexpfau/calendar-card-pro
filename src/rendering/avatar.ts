@@ -141,7 +141,9 @@ function avatarShape(
     const icon = EntityIcons.entityIcon(profile.iconSource, hass);
     return icon === undefined ? lettersShape(profile.name, locale) : { kind: 'icon', icon };
   }
-  const type = Helpers.getLabelType(written);
+  // An inline picture as well, which an older card's `label_type: image` drew and its migrate
+  // moves to the avatar (`config/migrate.ts` › PICTURE); a label reads it as words.
+  const type = /^data:image\//i.test(written) ? 'image' : Helpers.getLabelType(written);
   if (type === 'icon') return { kind: 'icon', icon: written };
   if (type === 'image') {
     const letters = lettersShape(profile.name, locale);
@@ -200,7 +202,7 @@ export function profileAvatar(
   name?: string,
 ): AvatarData | undefined {
   const color = profileColor(profile, config, hass);
-  return resolveAvatar(
+  const data = resolveAvatar(
     {
       name: name ?? Profiles.profileNameOn(profile, config, hass),
       ...(profile.person !== undefined && { person: profile.person }),
@@ -211,6 +213,12 @@ export function profileAvatar(
     hass,
     locale,
   );
+  // A person's picture is named for the person, as a picture label's words were.
+  const person =
+    data?.shape.kind === 'picture' &&
+    (PersonPictures.isPersonEntityId(profile.avatar ?? '') ? profile.avatar : profile.person);
+  const spoken = person ? hass?.states?.[person]?.attributes?.friendly_name : undefined;
+  return data && typeof spoken === 'string' && spoken !== '' ? { ...data, name: spoken } : data;
 }
 
 /**
