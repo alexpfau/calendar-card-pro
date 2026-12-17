@@ -68,7 +68,6 @@ import {
 import * as Config from '../src/config/config';
 import type * as Types from '../src/config/types';
 import { schemaCtx } from '../src/rendering/editor/field-index';
-import { NO_FILTER } from '../src/rendering/editor/filter';
 import { type HaFormSchema, warmSchema } from '../src/rendering/editor/ha-form';
 import { VALUE_SELECTORS } from '../src/rendering/editor/hass-key';
 import {
@@ -577,22 +576,25 @@ describe('with Home Assistant’s Visibility editor', () => {
     vi.useRealTimers();
   });
 
-  it('warms no YAML box where the Visibility editor draws a calendar’s conditions', async () => {
+  it('warms no YAML box where the Visibility editor draws a profile’s conditions', async () => {
     const editor = await mountEditor(ANNA);
     expect(warmed(editor)).not.toContain('ha-selector-object');
     expect(warmed(editor)).toEqual(await drawn(editor));
 
-    // The control: conditions only the YAML box can show keep it, and warm it.
+    // The control: conditions only the YAML box can show keep it, and warm it. Who Sees It is a
+    // profile's (backlog item 821), on its page.
     const yaml = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [{ entity: 'calendar.anna', visibility: 'only the YAML box shows this' }],
+      profiles: [
+        { id: 'anna', visibility: 'only the YAML box shows this', calendars: ['calendar.anna'] },
+      ],
     });
     expect(warmed(yaml)).toContain('ha-selector-object');
     expect(warmed(yaml)).toEqual(await drawn(yaml));
     expect(warmConditions(yaml)).toBeNull();
   });
 
-  it('holds every calendar’s conditions in one Visibility editor, told the calendar it edits against', async () => {
+  it('holds every profile’s conditions in one Visibility editor, told the calendar it edits against', async () => {
     const screen = { condition: 'screen', media_query: '(min-width: 0)' };
     const state = { condition: 'state', state: 'on' };
     // A Home Assistant with a string table, so that the steady feed is a wrapper of its own.
@@ -600,19 +602,24 @@ describe('with Home Assistant’s Visibility editor', () => {
     const editor = await mountEditor(
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: [
-          'calendar.anna',
-          { entity: 'calendar.ben', visibility: [screen, state] },
-          { entity: 'calendar.anna', visibility: [state, { condition: 'user', users: ['anna'] }] },
-          { entity: 'calendar.ben', visibility: 'only the YAML box shows this' },
+        profiles: [
+          { id: 'anna', calendars: ['calendar.anna'] },
+          { id: 'ben', visibility: [screen, state], calendars: ['calendar.ben'] },
+          {
+            id: 'leo',
+            visibility: [state, { condition: 'user', users: ['anna'] }],
+            calendars: ['calendar.anna'],
+          },
+          { id: 'mia', visibility: 'only the YAML box shows this', calendars: ['calendar.ben'] },
         ],
       },
       { hass },
     );
+    expect(warmConditions(editor)).not.toBeNull();
     const conditions = warmConditions(editor)!;
-    // Each once, in the order the calendars hold them; the YAML box's are not conditions.
+    // Each once, in the order the profiles hold them; the YAML box's are not conditions.
     expect(conditions.conditions).toEqual([screen, state, { condition: 'user', users: ['anna'] }]);
-    // Asked as the visible one is, it is told the first calendar holding them.
+    // Asked as the visible one is, it is told the one calendar of the first profile holding them.
     expect(conditions.entity).toEqual({ mode: 'current', entityId: 'calendar.ben' });
     // Handed `hass` as it is, as the visible one is; the control: the warm-up's form is not.
     expect(conditions.hass).toBe(hass);
@@ -627,6 +634,8 @@ describe('with Home Assistant’s Visibility editor', () => {
 
   it('writes nothing from its Visibility editor, and nothing it fires goes further', async () => {
     const editor = await mountEditor(KINDS);
+    // KINDS' screen condition, on Ben's entry before the upgrade, is a profile's now.
+    expect(warmConditions(editor)).not.toBeNull();
     const before = lastConfig(editor);
     const heard: Event[] = [];
     editor.addEventListener('value-changed', (event) => heard.push(event));
@@ -748,12 +757,13 @@ describe('once Home Assistant draws what it holds', () => {
     await gone(editor);
   });
 
-  it('holds a calendar’s condition, and stays until its form’s selector is defined', async () => {
+  it('holds a profile’s condition, and stays until its form’s selector is defined', async () => {
     const state = { condition: 'state', state: 'on' };
     const editor = await mountEditor({
-      ...ANNA,
-      entities: [{ entity: 'calendar.anna', visibility: [state] }],
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', visibility: [state], calendars: ['calendar.anna'] }],
     });
+    expect(warmConditions(editor)).not.toBeNull();
     expect(warmConditions(editor)!.conditions).toEqual([state]);
     expect(warmConditions(editor)!.entity).toEqual({ mode: 'current', entityId: 'calendar.anna' });
     await vi.waitFor(() => expect(undefinedIn(warmUp(editor)!)).toEqual(['ha-selector-state']));
@@ -768,8 +778,8 @@ describe('once Home Assistant draws what it holds', () => {
     const moreInfo = { action: 'more-info' };
     const screen = { condition: 'screen', media_query: '(min-width: 0)' };
     const editor = await mountEditor({
-      ...ANNA,
-      entities: [{ entity: 'calendar.anna', visibility: [screen] }],
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: [{ id: 'anna', visibility: [screen], calendars: ['calendar.anna'] }],
       event_hold_action: moreInfo,
     });
     expect(warmValues(editor)).toEqual(
@@ -779,6 +789,7 @@ describe('once Home Assistant draws what it holds', () => {
         ['ha-selector-ui_action', DETAILS],
       ].sort(byJson),
     );
+    expect(warmConditions(editor)).not.toBeNull();
     expect(warmConditions(editor)!.conditions).toEqual([screen]);
     expect(undefinedIn(warmUp(editor)!)).toEqual([]);
     await gone(editor);
@@ -790,6 +801,7 @@ describe('once Home Assistant draws what it holds', () => {
     // editor has not drawn before, and is drawn away at once.
     expect(warmForm(editor)!.schema.filter((node) => !holdsValue(node))).toEqual([]);
     expect(warmValues(editor)).toHaveLength(4);
+    expect(warmConditions(editor)).not.toBeNull();
     expect(warmConditions(editor)!.conditions).toHaveLength(1);
     await gone(editor);
 
@@ -983,30 +995,6 @@ describe('once Home Assistant draws what it holds', () => {
     editor.hass = now;
     await editor.updateComplete;
     expect(render).toHaveBeenCalled();
-    await gone(editor);
-  });
-
-  it('keeps what it knows of a calendar’s conditions while a search hides the calendar', async () => {
-    const screen = { condition: 'screen', media_query: '(min-width: 0)' };
-    const editor = await mountEditor({
-      ...ANNA,
-      entities: [{ entity: 'calendar.anna', visibility: [screen] }],
-    });
-    expect(warmConditions(editor)!.conditions).toEqual([screen]);
-    await gone(editor);
-
-    // A search that matches nothing draws no calendar's row, and is then cleared: the conditions it
-    // held to the end are not held again.
-    const search = editor as unknown as { _filter: unknown };
-    const row = () => editor.shadowRoot!.querySelector('.cal-row [data-focus^="row:"]');
-    expect(row()).not.toBeNull();
-    search._filter = { ...NO_FILTER, query: 'nothing matches this' };
-    await editor.updateComplete;
-    expect(row()).toBeNull();
-    search._filter = NO_FILTER;
-    await editor.updateComplete;
-    expect(row()).not.toBeNull();
-    expect(warmConditions(editor)).toBeNull();
     await gone(editor);
   });
 

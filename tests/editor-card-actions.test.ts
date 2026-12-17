@@ -58,6 +58,9 @@ import { EDITOR_STRINGS } from '../src/rendering/editor/strings';
 import { eventOpensDetails } from '../src/rendering/editor/synthetic';
 
 /** The exact list both dropdowns offer, card actions first. */
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
 const EXPECTED_ACTIONS = [
   'expand',
   'refresh',
@@ -278,7 +281,7 @@ describe('editor wiring', () => {
     const element = await mountEditor(
       {
         config_version: Config.CURRENT_CONFIG_VERSION,
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
       },
       {
         hass: fakeHass({
@@ -356,7 +359,7 @@ describe('the event tap action in the editor', () => {
     document.body.innerHTML = '';
     const element = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       ...config,
     });
     // A closed panel mounts no form: open every panel, as these tests read forms behind them.
@@ -390,7 +393,7 @@ describe('the event tap action in the editor', () => {
     // Nothing is no longer the default, so it is written, and survives the next edit.
     await changeField(element, 'actions:event_tap_action', { action: 'none' });
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       event_tap_action: { action: 'none' },
     });
     expect(formOf(element, 'actions:allow_event_edit')).toBeUndefined();
@@ -406,7 +409,7 @@ describe('the event tap action in the editor', () => {
 
     await changeField(element, 'actions:event_tap_action', { action: 'details' });
 
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'] });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
     expect(formOf(element, 'actions:allow_event_edit')).toBeDefined();
     expect(formOf(element, 'actions:allow_event_delete')).toBeDefined();
   });
@@ -424,11 +427,11 @@ describe('the event tap action in the editor', () => {
 
     // A field name in braces is the user's text and is stored as written.
     await changeField(element, 'actions:event_tap_action', urlAction);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], event_tap_action: urlAction });
+    expect(last(reported)).toEqual({ profiles: PROFILES, event_tap_action: urlAction });
     expect(formOf(element, 'actions:allow_event_edit')).toBeUndefined();
 
     await changeField(element, 'actions:event_tap_action', { action: 'details' });
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'] });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
   });
 
   // Home Assistant's `ui_action` selector draws no helper, so the editor draws it under the form.
@@ -450,14 +453,14 @@ describe('the event tap action in the editor', () => {
 
       await changeField(element, `actions:${option}`, false);
       expect(last(reported)).toEqual({
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
         event_tap_action: { action: 'details' },
         [option]: false,
       });
 
       await changeField(element, `actions:${option}`, true);
       expect(last(reported)).toEqual({
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
         event_tap_action: { action: 'details' },
       });
     },
@@ -480,7 +483,7 @@ describe('the event tap action in the editor', () => {
     // search included (backlog item 182), the filter as a menu, and nothing but the switch is
     // written.
     await changeField(element, 'card:toolbar.show', true);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
     expect(cardIds()).toEqual(
       expect.arrayContaining(
         [
@@ -513,70 +516,70 @@ describe('the event tap action in the editor', () => {
     // The one control off by default reads back on once it is switched on: one flip.
     await changeField(element, 'card:toolbar.reset', true);
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, reset: true },
     });
     expect((valueOf(element, 'card:toolbar') as Record<string, unknown>).reset).toBe(true);
     await changeField(element, 'card:toolbar.reset', false);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
 
     // Search, on by default, is written only once switched off, and reads back off.
     await changeField(element, 'card:toolbar.search', false);
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, search: false },
     });
     expect((valueOf(element, 'card:toolbar') as Record<string, unknown>).search).toBe(false);
     await changeField(element, 'card:toolbar.search', true);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
 
     // And one on by default is written only once switched off.
     await changeField(element, 'card:toolbar.refresh', false);
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, refresh: false },
     });
     await changeField(element, 'card:toolbar.refresh', true);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
 
     // The filter's dropdown holds strings, so it says `off` where the configuration says
     // `false`: written as `false`, never as the word, and shown as the word again.
     await changeField(element, 'card:toolbar.legend', 'off');
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, legend: false },
     });
     expect((valueOf(element, 'card:toolbar') as Record<string, unknown>).legend).toBe('off');
     await changeField(element, 'card:toolbar.legend', 'chips');
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, legend: 'chips' },
     });
     expect((valueOf(element, 'card:toolbar') as Record<string, unknown>).legend).toBe('chips');
     // The default, a menu, is not written.
     await changeField(element, 'card:toolbar.legend', 'menu');
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
 
     await changeField(element, 'card:toolbar.add_event', false);
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, add_event: false },
     });
 
     // Hiding the bar keeps the choices made for it.
     await changeField(element, 'card:toolbar.show', false);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { add_event: false } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { add_event: false } });
     expect(names(formOf(element, 'card:toolbar')!)).not.toContain('add_event');
 
     // One switch at a time, as the form allows: the button's switch is not drawn while the
     // toolbar is hidden, so it cannot change in the same event that shows it.
     await changeField(element, 'card:toolbar.show', true);
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       toolbar: { show: true, add_event: false },
     });
     await changeField(element, 'card:toolbar.add_event', true);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], toolbar: { show: true } });
+    expect(last(reported)).toEqual({ profiles: PROFILES, toolbar: { show: true } });
     // Over a second in a full local run; the limit is set for CI's slower runner under load
     // rather than for a hang.
   }, 30_000);
@@ -589,7 +592,7 @@ describe('the event tap action in the editor', () => {
       await changeField(element, 'card:toolbar.show', true);
       // `view` stays as the YAML wrote it, even at its default `list`: the edit did not touch it.
       expect(last(reported)).toEqual({
-        entities: ['calendar.anna'],
+        profiles: PROFILES,
         view,
         toolbar: { show: true },
       });
@@ -607,7 +610,7 @@ describe('the event tap action in the editor', () => {
     await changeField(element, 'card:toolbar.refresh', false);
     await changeField(element, 'card:title', 'Family');
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       view: 'month',
       title: 'Family',
       toolbar: { ...toolbar, refresh: false },
@@ -637,7 +640,7 @@ describe('the day tap action in the editor', () => {
     document.body.innerHTML = '';
     const element = await mountEditor({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       ...config,
     });
     await openPanels(element);
@@ -663,16 +666,16 @@ describe('the day tap action in the editor', () => {
 
     await changeField(element, 'actions:day_tap_action', { action: 'add-event' });
     expect(last(reported)).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       day_tap_action: { action: 'add-event' },
     });
 
     // A field name in braces is the user's text and is stored as written.
     await changeField(element, 'actions:day_tap_action', script);
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'], day_tap_action: script });
+    expect(last(reported)).toEqual({ profiles: PROFILES, day_tap_action: script });
 
     await changeField(element, 'actions:day_tap_action', { action: 'none' });
-    expect(last(reported)).toEqual({ entities: ['calendar.anna'] });
+    expect(last(reported)).toEqual({ profiles: PROFILES });
   });
 
   it('shows a stored action of Home Assistant’s as stored', async () => {

@@ -105,7 +105,14 @@ export function isFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
   return isPlainFreshCard(raw);
 }
 
-function isPlainFreshCard(raw: Readonly<Record<string, unknown>>): boolean {
+function isPlainFreshCard(written: Readonly<Record<string, unknown>>): boolean {
+  // The YAML as written holds its calendars under profiles; read it as the working form does.
+  const nested =
+    Array.isArray(written.profiles) &&
+    written.profiles.some(
+      (head) => Helpers.isConfigBlock(head) && ('calendars' in head || 'todo_lists' in head),
+    );
+  const raw = nested ? Profiles.toWorking(written) : written;
   const entries = raw.entities;
   if (entries !== undefined && (!Array.isArray(entries) || entries.length > 1)) return false;
   // One calendar holding nothing of its own, under at most one profile holding nothing but its

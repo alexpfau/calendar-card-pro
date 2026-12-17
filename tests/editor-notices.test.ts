@@ -6,13 +6,16 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lastConfig, mountEditor } from './helpers/editor-host';
+import { lastConfig, mountEditor, storedEntries } from './helpers/editor-host';
 import * as Config from '../src/config/config';
 import * as Deprecated from '../src/rendering/editor/deprecated';
 
 type Editor = Awaited<ReturnType<typeof mountEditor>>;
 
 const VERSION = Config.CURRENT_CONFIG_VERSION;
+
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
 
 afterEach(() => document.body.replaceChildren());
 
@@ -70,7 +73,7 @@ describe('the notices page', () => {
   it('moves an old option to its replacement, as one undo step', async () => {
     const card = {
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       title: 'Family',
       row_spacing: '5px',
       show_location: true,
@@ -81,7 +84,7 @@ describe('the notices page', () => {
 
     expect(lastConfig(editor)).toEqual({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       title: 'Family',
       day_spacing: '5px',
       show_location: true,
@@ -108,11 +111,10 @@ describe('the notices page', () => {
       event_font_size: '18px',
       weather: { entity: 'weather.anna' },
     });
-    expect(lastConfig(editor)).toMatchObject({
-      config_version: VERSION,
-      row_spacing: '22px',
-      entities: [{ entity: 'calendar.anna', max_events_to_show: 2 }],
-    });
+    expect(lastConfig(editor)).toMatchObject({ config_version: VERSION, row_spacing: '22px' });
+    expect(storedEntries(lastConfig(editor))).toEqual([
+      { entity: 'calendar.anna', max_events_to_show: 2 },
+    ]);
     await click(editor, $(editor, '[data-focus="notices"]'));
     expect(Object.keys(oldLines(editor))).toEqual([
       'row_spacing',
@@ -123,14 +125,17 @@ describe('the notices page', () => {
   it('moves a calendar’s old option onto that calendar', async () => {
     const editor = await mountEditor({
       config_version: VERSION,
-      entities: ['calendar.anna', { entity: 'calendar.ben', max_events_to_show: 3 }],
+      profiles: [
+        ...PROFILES,
+        { id: 'ben', calendars: [{ entity: 'calendar.ben', max_events_to_show: 3 }] },
+      ],
     });
     await click(editor, $(editor, '[data-focus="notices"]'));
     await click(editor, button(editor, 'entities[1].max_events_to_show'));
 
-    expect(lastConfig(editor)!.entities).toEqual([
-      'calendar.anna',
-      { entity: 'calendar.ben', compact_events_to_show: 3 },
+    expect(lastConfig(editor)!.profiles).toEqual([
+      ...PROFILES,
+      { id: 'ben', calendars: [{ entity: 'calendar.ben', compact_events_to_show: 3 }] },
     ]);
   });
 
@@ -150,14 +155,14 @@ describe('the notices page', () => {
   });
 
   it('moves an option the card ignores as one undo step', async () => {
-    const card = { config_version: VERSION, entities: ['calendar.anna'], hour_height: '40px' };
+    const card = { config_version: VERSION, profiles: PROFILES, hour_height: '40px' };
     const editor = await mountEditor(card);
     await click(editor, $(editor, '[data-focus="notices"]'));
     await click(editor, $(editor, '[data-misplaced="hour_height"] button'));
 
     expect(lastConfig(editor)).toEqual({
       config_version: VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       time_grid: { hour_height: '40px' },
     });
     await click(editor, $(editor, '[data-focus="undo"]'));

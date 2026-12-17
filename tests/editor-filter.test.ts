@@ -253,12 +253,18 @@ describe('editor filter: the per-calendar settings', () => {
     const config = buildConfig({ entities: ['calendar.birthdays'] });
     const schema = entitySchema(config);
 
-    // Whole as a list card's editor draws it, which withholds the time grid's own controls and
-    // keeps the lane, which List draws too. The
-    // accent color is one control with the mode choosing its source, so one row, the mode's.
+    // Whole as a list card's editor draws it, which withholds the time grid's own controls, and
+    // its profile's own settings, which its profile's page edits (DESIGN §8). The accent color is
+    // one control with the mode choosing its source, so one row, the mode's.
+    const profiles = ['show_in_legend', 'hidden_by_default', 'lane', 'visibility'];
+    // The denominator: the schema still builds them, so leaving them out is search's doing.
+    expect(fieldNames(schema)).toEqual(expect.arrayContaining(profiles));
     expect(calendarHits(config, 'birthdays', schema)).toEqual(
       essentialFirst(
-        fieldNames(schema).filter((name) => name !== 'multiday_banners' && name !== 'accent_color'),
+        fieldNames(schema).filter(
+          (name) =>
+            name !== 'multiday_banners' && name !== 'accent_color' && !profiles.includes(name),
+        ),
       ),
     );
   });
@@ -390,9 +396,9 @@ describe('editor filter: the chassis', () => {
    */
   it('writes the same configuration for an edit made from a result', async () => {
     const { element, dispatched } = await mount({
-      entities: ['calendar.a'],
+      profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
-    });
+    } as Partial<Types.Config>);
 
     await changeField(element, `filter:${SEARCH_FIELD}`, 'days_to_show');
 
@@ -403,7 +409,7 @@ describe('editor filter: the chassis', () => {
     // shared count is left as it was — exactly what the unfiltered edit writes.
     expect(dispatched[0]).toEqual({
       config_version: CURRENT_CONFIG_VERSION,
-      entities: ['calendar.a'],
+      profiles: [{ id: 'a', calendars: ['calendar.a'] }],
       days_to_show: 7,
       list: { days_to_show: 10 },
     });
@@ -501,6 +507,7 @@ describe('editor: the order of the two panels', () => {
       'show_in_legend',
       'hidden_by_default',
       'lane',
+      'show_avatar',
       'label_type',
       'label_icon_source',
       'label_image_source',

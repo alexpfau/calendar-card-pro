@@ -1,8 +1,9 @@
 /**
- * Reordering calendars: the order a grab or a drag means (`reorder.ts`), and, through
- * the mounted editor, the keyboard grab on a calendar's handle, Alt+Arrow, and the pointer drag over
- * measured rows. What every move writes is `calendar-list.ts` › `moveCalendar`, pinned in
- * `editor-calendar-list.test.ts`; these pin when it is called, how often, and what the user is told.
+ * Reordering profiles: the order a grab or a drag means (`reorder.ts`), and, through the mounted
+ * editor, the keyboard grab on a profile's handle on the landing, Alt+Arrow, and the pointer drag
+ * over measured rows. A profile moves with every calendar and list under it (`profiles.ts` ›
+ * `moveProfile`); these pin when it is called, how often, and what the user is told. Since the
+ * card holds its calendars under profiles (backlog item 821), the landing's rows are profiles.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,23 @@ const NAMES: Record<string, string> = {
   [BIN]: 'Bin Day',
 };
 
+/** A calendar's profile id: its object id, as the upgrade gives each calendar a profile. */
+const idOf = (calendar: string) => calendar.slice('calendar.'.length);
+
+/**
+ * A profile per calendar, each holding the one, named after it by Home Assistant.
+ *
+ * @param calendars - The calendars, in order
+ * @returns The profiles, as stored
+ */
+const apart = (...calendars: string[]) =>
+  calendars.map((calendar) => ({ id: idOf(calendar), calendars: [calendar] }));
+
+/** A profile's name as the landing shows it, by its id. */
+const NAME_OF: Record<string, string> = Object.fromEntries(
+  Object.entries(NAMES).map(([calendar, name]) => [idOf(calendar), name]),
+);
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -50,16 +68,17 @@ afterEach(() => {
 });
 
 /**
- * Mounts the editor over calendars Home Assistant knows by name, counting what it writes.
+ * Mounts the editor over profiles of calendars Home Assistant knows by name, counting what it
+ * writes.
  *
- * @param entities - Calendars as stored
+ * @param profiles - Profiles as stored
  * @returns The editor and its write count
  */
 async function mount(
-  entities: ReadonlyArray<unknown>,
+  profiles: ReadonlyArray<unknown>,
 ): Promise<{ editor: Editor; writes: () => number }> {
   const editor = await mountEditor(
-    { config_version: Config.CURRENT_CONFIG_VERSION, entities },
+    { config_version: Config.CURRENT_CONFIG_VERSION, profiles },
     {
       hass: fakeHass({
         states: Object.fromEntries(
@@ -77,7 +96,7 @@ async function mount(
 }
 
 /**
- * A calendar's drag handle.
+ * A profile's drag handle, by the calendar its id comes from.
  *
  * @param editor - The editor
  * @param entityId - The calendar
@@ -85,10 +104,20 @@ async function mount(
  */
 function handle(editor: Editor, entityId: string): HTMLButtonElement {
   const found = editor.shadowRoot!.querySelector<HTMLButtonElement>(
-    `[data-focus="handle:${entityId}"]`,
+    `[data-focus="handle:profile:${idOf(entityId)}"]`,
   );
   if (!found) throw new Error(`no handle for ${entityId}`);
   return found;
+}
+
+/**
+ * The profiles the editor last wrote, by id, in order.
+ *
+ * @param editor - The editor
+ * @returns Their ids
+ */
+function written(editor: Editor): unknown {
+  return lastConfig(editor)?.profiles;
 }
 
 /**
@@ -130,7 +159,7 @@ function said(editor: Editor): string {
 }
 
 /**
- * The calendars in the order the list shows them: by CSS `order` while a grab previews one, else
+ * The profiles in the order the list shows them: by CSS `order` while a grab previews one, else
  * as they stand.
  *
  * @param editor - The editor
@@ -141,7 +170,7 @@ function shown(editor: Editor): string[] {
   return groups
     .map((group, index) => ({ group, order: Number(group.style.order || 0), index }))
     .sort((a, b) => a.order - b.order || a.index - b.index)
-    .map(({ group }) => NAMES[group.dataset.calendar!]);
+    .map(({ group }) => NAME_OF[group.dataset.profile!]);
 }
 
 /**
@@ -226,7 +255,7 @@ describe('reorder.ts', () => {
 
 describe('the keyboard grab', () => {
   it('picks up with Space, moves with the arrows, and drops with Space as one write and one undo step', async () => {
-    const { editor, writes } = await mount([ANNA, BEN, LEO, FAMILY, BIN]);
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO, FAMILY, BIN));
     const anna = handle(editor, ANNA);
     anna.focus();
 
@@ -248,25 +277,25 @@ describe('the keyboard grab', () => {
     // The list shows the preview order; nothing is written while Anna is held.
     expect(shown(editor)).toEqual(['Ben', 'Leo', 'Anna', 'Family', 'Bin Day']);
     expect(writes()).toBe(0);
-    expect(focused(editor)).toBe(`handle:${ANNA}`);
+    expect(focused(editor)).toBe('handle:profile:anna');
 
     await key(editor, anna, ' ');
 
     expect(writes()).toBe(1);
-    expect(lastConfig(editor)?.entities).toEqual([BEN, LEO, ANNA, FAMILY, BIN]);
+    expect(written(editor)).toEqual(apart(BEN, LEO, ANNA, FAMILY, BIN));
     expect(said(editor)).toBe('Moved Anna to position 3 of 5.');
-    expect(focused(editor)).toBe(`handle:${ANNA}`);
+    expect(focused(editor)).toBe('handle:profile:anna');
     expect(statusLine(editor)).toBeNull();
     // One step: one Undo puts the list back, and none is left.
     expect(undoButton(editor).getAttribute('aria-label')).toBe('Undo: Move Anna');
     undoButton(editor).click();
     await editor.updateComplete;
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, BEN, LEO, FAMILY, BIN]);
+    expect(written(editor)).toEqual(apart(ANNA, BEN, LEO, FAMILY, BIN));
     expect(undoButton(editor).disabled).toBe(true);
   });
 
   it('shows the line under the list, not as a live region, and presses the handle while held', async () => {
-    const { editor } = await mount([ANNA, BEN, LEO]);
+    const { editor } = await mount(apart(ANNA, BEN, LEO));
     const ben = handle(editor, BEN);
     expect(ben.getAttribute('aria-label')).toBe('Move Ben');
     expect(ben.getAttribute('title')).toBe('Drag to move Ben, or press Space');
@@ -306,8 +335,8 @@ describe('the keyboard grab', () => {
     expect(statusLine(editor)).toBeNull();
   });
 
-  it('puts the calendar back on Escape, writing nothing, focus kept on its handle', async () => {
-    const { editor, writes } = await mount([ANNA, BEN, LEO]);
+  it('puts the profile back on Escape, writing nothing, focus kept on its handle', async () => {
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO));
     const leo = handle(editor, LEO);
     leo.focus();
     await key(editor, leo, ' ');
@@ -322,11 +351,11 @@ describe('the keyboard grab', () => {
     expect(shown(editor)).toEqual(['Anna', 'Ben', 'Leo']);
     expect(said(editor)).toBe('Put Leo back at position 3 of 3.');
     expect(leo.getAttribute('aria-pressed')).toBe('false');
-    expect(focused(editor)).toBe(`handle:${LEO}`);
+    expect(focused(editor)).toBe('handle:profile:leo');
   });
 
-  it('puts the calendar back when focus leaves its handle, writing nothing', async () => {
-    const { editor, writes } = await mount([ANNA, BEN, LEO]);
+  it('puts the profile back when focus leaves its handle, writing nothing', async () => {
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO));
     const anna = handle(editor, ANNA);
     anna.focus();
     await key(editor, anna, ' ');
@@ -340,15 +369,12 @@ describe('the keyboard grab', () => {
     expect(said(editor)).toBe('Put Anna back at position 1 of 3.');
     expect(statusLine(editor)).toBeNull();
     // Focus stays where it went.
-    expect(focused(editor)).toBe(`handle:${BEN}`);
+    expect(focused(editor)).toBe('handle:profile:ben');
   });
 
   it('lets Escape put the grab back before it closes any other disclosure', async () => {
-    const { editor } = await mount([ANNA, BEN, LEO]);
-    const [, ben] = keysOf(editor, 'entry');
-    editor
-      .shadowRoot!.querySelector<HTMLButtonElement>(`[data-focus="more:entry:${ben}"]`)!
-      .click();
+    const { editor } = await mount(apart(ANNA, BEN, LEO));
+    editor.shadowRoot!.querySelector<HTMLButtonElement>('[data-focus="more:profile:ben"]')!.click();
     await editor.updateComplete;
     expect(editor.shadowRoot!.querySelector('.strip')).not.toBeNull();
     const handleBen = handle(editor, BEN);
@@ -364,34 +390,38 @@ describe('the keyboard grab', () => {
     expect(editor.shadowRoot!.querySelector('.strip')).toBeNull();
   });
 
-  it('moves a calendar at once with Alt+Arrow on its handle, one write each', async () => {
-    const { editor, writes } = await mount([ANNA, BEN, LEO]);
+  it('moves a profile at once with Alt+Arrow on its handle, one write each', async () => {
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO));
     const anna = handle(editor, ANNA);
     anna.focus();
 
     await key(editor, anna, 'ArrowDown', { altKey: true });
 
     expect(writes()).toBe(1);
-    expect(lastConfig(editor)?.entities).toEqual([BEN, ANNA, LEO]);
+    expect(written(editor)).toEqual(apart(BEN, ANNA, LEO));
     expect(said(editor)).toBe('Moved Anna to position 2 of 3.');
     expect(statusLine(editor)).toBeNull();
-    expect(focused(editor)).toBe(`handle:${ANNA}`);
+    expect(focused(editor)).toBe('handle:profile:anna');
 
     await key(editor, handle(editor, ANNA), 'ArrowDown', { altKey: true });
     expect(writes()).toBe(2);
-    expect(lastConfig(editor)?.entities).toEqual([BEN, LEO, ANNA]);
+    expect(written(editor)).toEqual(apart(BEN, LEO, ANNA));
   });
 
-  it('moves a calendar listed twice with all its entries, from its one handle', async () => {
-    const family = [
-      { entity: FAMILY, event_type: 'all_day' },
-      { entity: FAMILY, event_type: 'timed' },
-    ];
-    const { editor, writes } = await mount([ANNA, ...family, BEN]);
-    // One handle for the calendar, on its own row; its entries have none.
-    expect(editor.shadowRoot!.querySelectorAll('.cal-row-entry .drag-handle')).toHaveLength(0);
+  it('moves a profile with every calendar under it, from its one handle', async () => {
+    const family = {
+      id: 'family',
+      calendars: [
+        { entity: FAMILY, event_type: 'all_day' },
+        { entity: FAMILY, event_type: 'timed' },
+        LEO,
+      ],
+    };
+    const { editor, writes } = await mount([...apart(ANNA), family, ...apart(BEN)]);
+    // One handle per profile, on its own row; the calendars under it have none.
+    expect(editor.shadowRoot!.querySelectorAll('.drag-handle')).toHaveLength(3);
     const handleFamily = handle(editor, FAMILY);
-    expect(handleFamily.closest('.cal-row-head')).not.toBeNull();
+    expect(handleFamily.closest('[data-profile]')?.getAttribute('data-profile')).toBe('family');
     handleFamily.focus();
 
     await key(editor, handleFamily, ' ');
@@ -400,23 +430,26 @@ describe('the keyboard grab', () => {
     await key(editor, handleFamily, ' ');
 
     expect(writes()).toBe(1);
-    expect(lastConfig(editor)?.entities).toEqual([...family, ANNA, BEN]);
+    expect(written(editor)).toEqual([family, ...apart(ANNA, BEN)]);
     expect(said(editor)).toBe('Moved Family to position 1 of 3.');
   });
 });
 
 describe('the keyboard grab, when the list changes under it', () => {
   it('ends a grab on a configuration from outside, which no later list revives', async () => {
-    const { editor, writes } = await mount([ANNA, BEN, LEO]);
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO));
     const anna = handle(editor, ANNA);
     anna.focus();
     await key(editor, anna, ' ');
     await key(editor, anna, 'ArrowDown');
 
     // Another editor, or the YAML, drops Anna, then adds a calendar: Ben now stands first.
-    editor.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, entities: [BEN, LEO] });
+    editor.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, profiles: apart(BEN, LEO) });
     await editor.updateComplete;
-    editor.setConfig({ config_version: Config.CURRENT_CONFIG_VERSION, entities: [BEN, LEO, BIN] });
+    editor.setConfig({
+      config_version: Config.CURRENT_CONFIG_VERSION,
+      profiles: apart(BEN, LEO, BIN),
+    });
     await editor.updateComplete;
 
     expect(statusLine(editor)).toBeNull();
@@ -430,7 +463,7 @@ describe('the keyboard grab, when the list changes under it', () => {
   });
 
   it('swallows the click a Space makes, but not one after focus left the handle', async () => {
-    const { editor } = await mount([ANNA, BEN]);
+    const { editor } = await mount(apart(ANNA, BEN));
     const anna = handle(editor, ANNA);
     anna.focus();
     await key(editor, anna, ' ');
@@ -507,9 +540,9 @@ function pointer(target: Element, type: string, clientY: number): void {
 }
 
 describe('the pointer drag', () => {
-  it('drops a dragged calendar where its middle passed another’s, as one write, focus on its handle', async () => {
+  it('drops a dragged profile where its middle passed another’s, as one write, focus on its handle', async () => {
     layOut();
-    const { editor, writes } = await mount([ANNA, BEN, LEO, BIN]);
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO, BIN));
     const anna = handle(editor, ANNA);
     const start = TOP + ROW / 2;
 
@@ -520,7 +553,7 @@ describe('the pointer drag', () => {
     // Past Leo's middle (row 3 of 4), short of Bin Day's.
     pointer(anna, 'pointermove', start + 2 * (ROW + GAP) + 10);
     const group = (id: string) =>
-      editor.shadowRoot!.querySelector<HTMLElement>(`.cal-group[data-calendar="${id}"]`)!;
+      editor.shadowRoot!.querySelector<HTMLElement>(`.cal-group[data-profile="${idOf(id)}"]`)!;
     expect(group(ANNA).classList.contains('lifted')).toBe(true);
     expect(group(ANNA).style.transform).toBe(`translateY(${2 * (ROW + GAP) + 10}px)`);
     // Ben and Leo step up a slot to make room; Bin Day stays.
@@ -530,22 +563,22 @@ describe('the pointer drag', () => {
     expect(writes()).toBe(0);
 
     pointer(anna, 'pointerup', start + 2 * (ROW + GAP) + 10);
-    // The click that ends a drag does not pick the calendar up.
+    // The click that ends a drag does not pick the profile up.
     anna.click();
     await editor.updateComplete;
     await editor.updateComplete;
 
     expect(writes()).toBe(1);
-    expect(lastConfig(editor)?.entities).toEqual([BEN, LEO, ANNA, BIN]);
+    expect(written(editor)).toEqual(apart(BEN, LEO, ANNA, BIN));
     expect(said(editor)).toBe('Moved Anna to position 3 of 4.');
     expect(statusLine(editor)).toBeNull();
-    expect(focused(editor)).toBe(`handle:${ANNA}`);
+    expect(focused(editor)).toBe('handle:profile:anna');
     for (const id of [ANNA, BEN, LEO, BIN]) expect(group(id).style.transform).toBe('');
   });
 
-  it('puts the calendar back on pointercancel, writing nothing', async () => {
+  it('puts the profile back on pointercancel, writing nothing', async () => {
     layOut();
-    const { editor, writes } = await mount([ANNA, BEN, LEO]);
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO));
     const leo = handle(editor, LEO);
     const start = TOP + 2 * (ROW + GAP) + ROW / 2;
     pointer(leo, 'pointerdown', start);
@@ -563,9 +596,9 @@ describe('the pointer drag', () => {
     );
   });
 
-  it('puts the calendar back on Escape during a drag', async () => {
+  it('puts the profile back on Escape during a drag', async () => {
     layOut();
-    const { editor, writes } = await mount([ANNA, BEN]);
+    const { editor, writes } = await mount(apart(ANNA, BEN));
     const anna = handle(editor, ANNA);
     pointer(anna, 'pointerdown', TOP + 30);
     pointer(anna, 'pointermove', TOP + 30 + ROW + GAP);
@@ -585,14 +618,14 @@ describe('the pointer drag', () => {
 
   it('ends a drag when a configuration from outside reorders the list, writing nothing', async () => {
     layOut();
-    const { editor, writes } = await mount([ANNA, BEN, LEO, BIN]);
+    const { editor, writes } = await mount(apart(ANNA, BEN, LEO, BIN));
     const anna = handle(editor, ANNA);
     pointer(anna, 'pointerdown', TOP + 30);
     pointer(anna, 'pointermove', TOP + 30 + 2 * (ROW + GAP) + 10);
 
     editor.setConfig({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [ANNA, LEO, BIN, BEN],
+      profiles: apart(ANNA, LEO, BIN, BEN),
     });
     await editor.updateComplete;
     pointer(anna, 'pointerup', TOP + 30 + 2 * (ROW + GAP) + 10);
@@ -605,7 +638,7 @@ describe('the pointer drag', () => {
 
   it('ends a drag when the editor is taken away mid-drag', async () => {
     layOut();
-    const { editor, writes } = await mount([ANNA, BEN]);
+    const { editor, writes } = await mount(apart(ANNA, BEN));
     const anna = handle(editor, ANNA);
     pointer(anna, 'pointerdown', TOP + 30);
     pointer(anna, 'pointermove', TOP + 30 + ROW + GAP);
@@ -682,7 +715,7 @@ describe('the pointer drag', () => {
   });
 });
 
-describe('moving a calendar Split This Calendar made two of', () => {
+describe('moving a profile Split This Calendar made two entries in', () => {
   /**
    * Presses one of the editor's own controls by its `data-focus` key.
    *
@@ -697,8 +730,11 @@ describe('moving a calendar Split This Calendar made two of', () => {
     await editor.updateComplete;
   }
 
-  it('moves both parts with their New tags as one step, and the audit lists them where they went', async () => {
-    const { editor, writes } = await mount([{ entity: BEN, accent_color: '#3f51b5' }, ANNA]);
+  it('moves both parts as one step, and the audit lists them where they went', async () => {
+    const { editor, writes } = await mount([
+      { id: 'ben', calendars: [{ entity: BEN, color: '#3f51b5' }] },
+      ...apart(ANNA),
+    ]);
     await goEntry(editor, keysOf(editor, 'entry')[0]);
     await press(editor, 'split-row');
     await press(editor, 'split-next');
@@ -709,13 +745,15 @@ describe('moving a calendar Split This Calendar made two of', () => {
     }
     await press(editor, 'split-apply');
     await goOverview(editor);
-    const split = lastConfig(editor)!.entities as ReadonlyArray<unknown>;
-    expect(split).toHaveLength(3);
+    const split = written(editor) as ReadonlyArray<{ id: string; calendars: unknown[] }>;
+    expect(split.map((profile) => [profile.id, profile.calendars.length])).toEqual([
+      ['ben', 2],
+      ['anna', 1],
+    ]);
     const before = writes();
 
-    // Ben is a calendar with two entries now: one handle, on his calendar row.
+    // Ben's profile holds two entries now: one handle, on its row.
     const ben = handle(editor, BEN);
-    expect(ben.closest('.cal-row-head')).not.toBeNull();
     ben.focus();
     await key(editor, ben, ' ');
     expect(said(editor)).toContain('Ben, position 1 of 2.');
@@ -723,13 +761,8 @@ describe('moving a calendar Split This Calendar made two of', () => {
     await key(editor, ben, ' ');
 
     expect(writes() - before).toBe(1);
-    expect(lastConfig(editor)?.entities).toEqual([ANNA, split[0], split[1]]);
+    expect(written(editor)).toEqual([split[1], split[0]]);
     expect(said(editor)).toBe('Moved Ben to position 2 of 2.');
-    // The New tags went with the parts.
-    const tagged = [...editor.shadowRoot!.querySelectorAll('.cal-row')]
-      .filter((row) => row.querySelector('.tag') !== null)
-      .map((row) => row.closest<HTMLElement>('.cal-group')!.dataset.calendar);
-    expect(tagged).toEqual([BEN, BEN]);
     expect(shown(editor)).toEqual(['Anna', 'Ben']);
 
     // Stored Settings lists Ben's parts at their new places.
@@ -737,15 +770,18 @@ describe('moving a calendar Split This Calendar made two of', () => {
     const paths = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-audit]')].map(
       (row) => row.dataset.audit!,
     );
-    expect(paths).toContain('entities[1].event_type');
-    expect(paths).toContain('entities[2].event_type');
-    expect(paths.some((path) => path.startsWith('entities[0].'))).toBe(false);
+    // Paths into the YAML as stored: Ben's profile stands second now.
+    expect(paths).toContain('profiles[1].calendars[0].event_type');
+    expect(paths).toContain('profiles[1].calendars[1].event_type');
+    expect(paths.some((path) => path.startsWith('profiles[0].calendars'))).toBe(false);
+    // Nothing the editor keeps for itself is a stored setting.
+    expect(paths.filter((path) => path.includes('_ownerId'))).toEqual([]);
 
     // One Undo puts the split list back as it was, Ben first.
     await goOverview(editor);
     expect(undoButton(editor).getAttribute('aria-label')).toBe('Undo: Move Ben');
     undoButton(editor).click();
     await editor.updateComplete;
-    expect(lastConfig(editor)?.entities).toEqual(split);
+    expect(written(editor)).toEqual(split);
   });
 });

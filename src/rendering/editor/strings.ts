@@ -802,7 +802,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.upgrade.left_out':
     'Saving leaves out what drew nothing on this card: {items}. Copy it from the YAML first if you need it.',
   'profiles.move_to': 'Move To…',
-  'profiles.move_to_named': 'Move {name}’s calendars or lists to another profile',
+  // Named by the words it shows first, as the strip's other moves are (`strip.move_top`).
+  'profiles.move_to_named': 'Move To…: {name}',
   'profiles.move_first': 'Move Them First',
   'profiles.move_here': 'Move Here',
   // Move & Copy (A9): its steps, the three actions, why a row cannot be chosen, the review, and
@@ -1067,7 +1068,7 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
     'Dated to-dos appear on calendar days, in a lane where a layout draws lanes. This doesn’t change the sidebar or the To-dos view.',
   // Under Show on Calendar Days while a layout draws lanes and the list has none.
   'todo_list.show_in_calendar.needs_lane':
-    'Needs a lane to show in {layouts}. Choose one under Belongs To.',
+    'Needs a lane to show in {layouts}. Choose one under its profile’s Lane.',
   'todo_list.show_in_calendar.no_dates':
     '{list} can’t set due dates here. Dates its integration sends still appear on calendar days.',
   // A list's Who Sees It, worded as a calendar's (`entity.visibility`), and saying what it replaces.

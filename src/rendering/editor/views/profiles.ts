@@ -118,6 +118,7 @@ export function profileList(
             style=${row.place === undefined ? nothing : `order: ${2 * row.place + 1}`}
             data-profile=${row.id}
             data-reorder=${row.id}
+            data-move-profile=${row.id}
           >
             <div class="cal-row">
               ${row.handle ?? nothing}
@@ -151,6 +152,8 @@ export interface ChildRowModel {
   readonly key: string;
   readonly kind: 'calendar' | 'list';
   readonly name: string;
+  /** A tag beside the name: "New", for an entry a split wrote this session. */
+  readonly tag?: string;
   /** The line under its name: its entity id, and its key facts. */
   readonly summary: string;
   readonly private?: boolean;
@@ -184,7 +187,9 @@ export function childRows(rows: ReadonlyArray<ChildRowModel>): TemplateResult {
               )}
               <span class="cal-text">
                 <span class="cal-title"
-                  >${row.name}${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
+                  >${row.name}${
+                    row.tag ? html` <span class="tag">${row.tag}</span>` : nothing
+                  }${row.private ? icon(mdiLockOutline, 'profile-lock') : nothing}</span
                 >
                 <span class="cal-summary">${row.summary}</span>
               </span>

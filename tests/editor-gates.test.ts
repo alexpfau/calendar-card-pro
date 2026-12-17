@@ -1028,13 +1028,14 @@ describe('the universe', () => {
     // Then every workspace gained Hover Highlight and Press Animation (issue #1347).
     // Then every workspace gained the Second Calendar (backlog item 406). Then every workspace
     // gained the To-dos page's To-dos Per List (issue #1352). Then every calendar gained Match
-    // Words (backlog item 818).
+    // Words (backlog item 818). Then every calendar gained Show Avatar, in every workspace
+    // (DESIGN §5, §8).
     expect(sizes).toEqual({
-      shared: { card: 182, calendar: 42 },
-      list: { card: 213, calendar: 43 },
-      column: { card: 204, calendar: 42 },
-      grid: { card: 201, calendar: 41 },
-      month: { card: 146, calendar: 35 },
+      shared: { card: 182, calendar: 43 },
+      list: { card: 213, calendar: 44 },
+      column: { card: 204, calendar: 43 },
+      grid: { card: 201, calendar: 42 },
+      month: { card: 146, calendar: 36 },
     });
   });
 
@@ -1525,6 +1526,7 @@ describe('the gate table', () => {
         requires: [],
         anyOf: [
           [p('calendar:label_type', 'text', ['text'])],
+          [p('calendar:label_type', 'tag', ['tag'])],
           [
             p('calendar:label_type', 'icon', ['icon']),
             p('calendar:label_icon_source', 'custom', ['custom']),

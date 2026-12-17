@@ -768,8 +768,8 @@ async function surveySplit(found: Found): Promise<void> {
 }
 
 /**
- * Surveys a card with to-do lists: the overview with its list rows, the pages v7 adds, and a
- * list's own page, which holds Who Sees It for lists.
+ * Surveys a card with to-do lists: the overview with its profile rows, the pages v7 adds, each
+ * list's profile page, and a list's own page, opened from its profile's as a user opens it.
  *
  * @param found - The tally to add to
  */
@@ -777,8 +777,11 @@ async function surveyTodos(found: Found): Promise<void> {
   const editor = await mountEditor(
     {
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: [{ entity: 'calendar.anna' }],
-      todo_lists: ['todo.chores', 'todo.groceries'],
+      profiles: [
+        { id: 'anna', calendars: ['calendar.anna'] },
+        { id: 'chores', todo_lists: ['todo.chores'] },
+        { id: 'groceries', todo_lists: ['todo.groceries'] },
+      ],
     },
     { hass: fakeHass(), every: true },
   );
@@ -792,16 +795,24 @@ async function surveyTodos(found: Found): Promise<void> {
     await openColors(editor);
     survey(editor, found);
   }
-  await goOverview(editor);
-  const rows = [...editor.shadowRoot!.querySelectorAll<HTMLElement>('[data-focus^="todo-row:"]')];
-  expect(rows.length).toBe(2);
-  for (const row of rows) {
+  const open = async (focus: string) => {
+    const target = editor.shadowRoot!.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+    if (target === null) throw new Error(`The editor draws no ${focus}.`);
+    target.click();
+    await editor.updateComplete;
+    await editor.updateComplete;
+  };
+  for (const [profile, list] of [
+    ['chores', 'todo.chores'],
+    ['groceries', 'todo.groceries'],
+  ] as const) {
     await goOverview(editor);
-    editor
-      .shadowRoot!.querySelector<HTMLElement>(`[data-focus="${row.getAttribute('data-focus')}"]`)!
-      .click();
-    await editor.updateComplete;
-    await editor.updateComplete;
+    await open(`profile-row:${profile}`);
+    await unfoldAll(editor);
+    survey(editor, found);
+    found.places.add('profile page');
+    await open(`child:list:${list}`);
+    expect(editor.shadowRoot!.querySelector(`.todo-list-page`)).not.toBeNull();
     await unfoldAll(editor);
     await openColors(editor);
     survey(editor, found);
@@ -965,6 +976,7 @@ describe('the editor on a touch screen', { timeout: 60_000 }, () => {
         'split',
         'quick setup: story',
         'quick setup: calendars',
+        'profile page',
         'to-do list page',
       ]),
     );

@@ -1443,7 +1443,7 @@
   "profiles.upgrade": "Dette kortet er skrevet i et eldre format. Det ser likt ut, og «Lagre» skriver det nye.",
   "profiles.upgrade.link": "Hva er endret",
   "profiles.move_to": "Flytt til…",
-  "profiles.move_to_named": "Flytt kalenderne eller listene til {name} til en annen profil",
+  "profiles.move_to_named": "Flytt til…: {name}",
   "profiles.move_first": "Flytt dem først",
   "profiles.move_here": "Flytt hit",
   "profiles.removed": "Fjernet {name} og {count} fra dette kortet.",

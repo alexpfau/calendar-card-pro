@@ -161,6 +161,8 @@ function withOpenersTodos(
   if (!names.some((name) => name in raw || name in overlay)) return { config };
   const out: Record<string, unknown> = { ...config };
   for (const name of names) {
+    // A card of profiles holds its lists under them, which `config` carries already.
+    if (name === 'todo_lists' && Array.isArray(out.profiles)) continue;
     if (name in raw) out[name] = raw[name];
     else delete out[name];
   }
@@ -204,7 +206,7 @@ function withOpenersTodos(
  * measured in Home Assistant's dialog it drew the card 141 px tall. Kept for the configuration
  * last asked about, so the preview is configured once per change.
  *
- * @param raw - The configuration as stored
+ * @param raw - The editor's working form (`profiles.ts` › `toWorking`)
  * @returns The layout, the configuration the preview's card is handed, and `start` where it
  *   starts on the To-dos view
  */
@@ -217,8 +219,8 @@ export const fullSizePreview = memoizeLast(
     readonly start?: 'todos';
   } => ({
     view: overlayView(raw as Pick<Types.Config, 'overlay'>),
-    // The card reads its calendars from `profiles:` nested, as the YAML holds them, and leaves
-    // flat entries beside them out: the editor's working form is nested first (backlog item 821).
+    // Built from the card as written, its calendars and lists under their profiles; the opener's
+    // to-do side is read from the editor's working form, whose lists stand flat as the card's do.
     ...withOpenersTodos(raw, overlayConfig(toNested(raw))),
   }),
 );

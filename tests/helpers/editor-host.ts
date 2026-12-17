@@ -2128,6 +2128,20 @@ export async function openPanels(editor: EditorElement): Promise<void> {
     // A copy is the same field as its home's form, which this visit keeps.
     kept.push(...liveForms(editor, root, page).filter((drawn) => !drawn.copy));
   }
+  // Each profile's page, which holds its own settings and Who Sees It.
+  await goOverview(editor);
+  const profiles = [...root.querySelectorAll<HTMLElement>('[data-profile]')].map(
+    (row) => row.dataset.profile!,
+  );
+  for (const id of profiles) {
+    await goOverview(editor);
+    const row = root.querySelector<HTMLElement>(`[data-focus="profile-row:${CSS.escape(id)}"]`);
+    if (row === null) continue;
+    row.click();
+    await editor.updateComplete;
+    await expandAll(editor);
+    kept.push(...liveForms(editor, root, `profile:${id}`));
+  }
   for (const key of keysOf(editor, 'entry')) {
     await goOverview(editor);
     // A search or Filter Calendars can leave an entry's row out, and its page with it.

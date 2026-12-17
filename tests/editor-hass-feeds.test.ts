@@ -20,6 +20,7 @@ import {
   entry,
   fakeHass,
   formsOf,
+  goOverview,
   goPage,
   labelOf,
   mountEditor,
@@ -78,7 +79,10 @@ const STATES = {
 
 const CONFIG = {
   config_version: Config.CURRENT_CONFIG_VERSION,
-  entities: [{ entity: 'calendar.anna', label: 'person.leo' }, 'calendar.ben'],
+  profiles: [
+    { id: 'anna', calendars: [{ entity: 'calendar.anna', label: 'person.leo' }] },
+    { id: 'ben', calendars: ['calendar.ben'] },
+  ],
   weather: { entity: 'weather.home', position: 'both' },
   toolbar: { show: true, buttons: [{ icon: 'mdi:lightbulb', name: 'Hall', entity: 'light.hall' }] },
 };
@@ -272,15 +276,14 @@ describe('the feeds in the rendered editor', () => {
     // are rows, and the preferences are the ⋯ menu's items.
     expect(feeds()).toEqual(['filter-form steady']);
 
-    // An entry's page: its Calendar picker, each field in a form of its own, and the Visibility
-    // editor. Anna's label is a person, picked by entity, and every page draws the location icon;
-    // every other field is steady.
+    // An entry's page: its Calendar picker and each field in a form of its own. Anna's label is a
+    // person, picked by entity, and every page draws the location icon; every other field is
+    // steady. Who Sees It is her profile's, on its page.
     await openPageOf(editor, 'calendar:name', entry(0));
     await unfoldAll(editor);
     expect(live()).toEqual([
       'entry-calendar-form live',
       'calendar:label live',
-      'calendar:visibility ha-card-conditions-editor live',
       'calendar:location_icon live',
     ]);
     expect(feeds().length).toBeGreaterThan(live().length + 10);
@@ -288,11 +291,13 @@ describe('the feeds in the rendered editor', () => {
     // Ben's label is none, so his page draws no live selector for it.
     await openPageOf(editor, 'calendar:name', entry(1));
     await unfoldAll(editor);
-    expect(live()).toEqual([
-      'entry-calendar-form live',
-      'calendar:visibility ha-card-conditions-editor live',
-      'calendar:location_icon live',
-    ]);
+    expect(live()).toEqual(['entry-calendar-form live', 'calendar:location_icon live']);
+
+    // A profile's page: Home Assistant's Visibility editor takes the live feed.
+    await goOverview(editor);
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    expect(feed('[data-page="profile:anna"] [data-focus="profile-visibility"] > *')).toBe('live');
 
     // Pages: a field takes the live feed by its own selector, one form apiece, on a layout's
     // Weather as on the entity's home.
@@ -322,12 +327,12 @@ describe('the feeds in the rendered editor', () => {
     // Event Color and Accent Color are color controls, which draw no form while closed. The
     // toolbar's switcher offers every layout, so the calendar's page draws Grid's and Month's
     // In the Time Grid too. Starts At or After and Starts Before are two steady time fields, and
-    // the person's picture Anna is labeled with brings Image Size, one more steady field. Hidden
-    // by Default is another steady switch, beside Show in Calendar Filter. Countdowns and Time Left
+    // the person's picture Anna is labeled with brings Image Size, one more steady field. Show
+    // Avatar is another steady switch; the chip's switches are the profile's. Countdowns and Time Left
     // are two steady dropdowns; what a countdown does stays out while the calendar shows none. Year
     // Pattern is one more steady dropdown; its custom pattern and Read Year From stay out until Custom.
     // Match Words is one more steady dropdown, beside Match Against.
-    expect([live.length, steady.length]).toEqual([4, 30]);
+    expect([live.length, steady.length]).toEqual([3, 29]);
 
     const next = later(hass, 'sensor.porch');
     editor.hass = next;
@@ -345,16 +350,15 @@ describe('the feeds in the rendered editor', () => {
     const hass = haWith();
     const editor = await mountEntry(hass);
     const forms = fed(editor, 'live').filter((element) => element.localName === 'ha-form');
-    const visibility = fed(editor, 'live').filter((element) => !forms.includes(element));
-    expect([forms.length, visibility.length]).toEqual([3, 1]);
+    // Every live element on a calendar's page is a form: Who Sees It is its profile's.
+    expect(fed(editor, 'live')).toEqual(forms);
+    expect(forms).toHaveLength(3);
     const current = (newest: Types.Hass) => {
       for (const form of forms) {
         expect(form.hass?.states).toBe(newest.states);
         expect(form.hass?.localize?.(EXPAND)).toBe(EXPAND_LABEL);
         expect(form.hass?.localize?.('ui.common.save')).toBe('HA:ui.common.save');
       }
-      // Home Assistant's Visibility editor gets Home Assistant's own, as it is.
-      for (const element of visibility) expect(element.hass).toBe(newest);
     };
 
     // A state the editor does not draw: no render, and the live forms have it all the same.
@@ -376,6 +380,33 @@ describe('the feeds in the rendered editor', () => {
 
     // The steady forms read no state: theirs stay as they were when the feed was made.
     for (const form of fed(editor, 'steady')) expect(form.hass?.states).toBe(hass.states);
+  });
+
+  it('hands a profile’s Visibility editor Home Assistant’s own hass, through every later render', async () => {
+    const hass = haWith();
+    const editor = await mountEditor(CONFIG, { hass });
+    editor.shadowRoot!.querySelector<HTMLElement>('[data-focus="profile-row:anna"]')!.click();
+    await editor.updateComplete;
+    const visibility = () =>
+      fed(editor, 'live').filter((element) => element.localName === 'ha-card-conditions-editor');
+    expect(visibility()).toHaveLength(1);
+    const current = (newest: Types.Hass) => {
+      for (const element of visibility()) expect(element.hass).toBe(newest);
+    };
+    current(hass);
+
+    // A state the editor does not draw, a bare request, and a state it draws.
+    const next = later(hass, 'sensor.porch');
+    editor.hass = next;
+    await editor.updateComplete;
+    current(next);
+    editor.requestUpdate();
+    await editor.updateComplete;
+    current(next);
+    const renamed = later(next, 'calendar.anna');
+    editor.hass = renamed;
+    await editor.updateComplete;
+    current(renamed);
   });
 
   it('keeps the steady forms’ hass through a render a drawn state asks for', async () => {

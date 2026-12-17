@@ -1442,7 +1442,7 @@
   "profiles.upgrade": "Det här kortet är skrivet i ett äldre format. Det ser likadant ut, och ”Spara” skriver det nya.",
   "profiles.upgrade.link": "Vad har ändrats",
   "profiles.move_to": "Flytta till…",
-  "profiles.move_to_named": "Flytta kalendrarna eller listorna för {name} till en annan profil",
+  "profiles.move_to_named": "Flytta till…: {name}",
   "profiles.move_first": "Flytta dem först",
   "profiles.move_here": "Flytta hit",
   "profiles.removed": "{name} och {count} har tagits bort från det här kortet.",

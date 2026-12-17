@@ -36,11 +36,14 @@ interface EditorHost extends HTMLElement {
   readonly updateComplete: Promise<unknown>;
 }
 
+/** The card's one calendar, under a profile of its own, as the editor writes it. */
+const PROFILES = [{ id: 'anna', calendars: ['calendar.anna'] }];
+
 async function mount(config: Record<string, unknown> = {}) {
   const editor = await mountEditor(
     {
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       ...config,
       // Every setting a page can draw: these read forms the shown set would leave in Add rows.
     },
@@ -165,7 +168,7 @@ describe('per-option Grid reset memory', () => {
   it('shows the reconciliation notice when Grid was the return layout from To-dos', async () => {
     const { editor, reports } = await mount({
       view: 'todos',
-      todo_lists: ['todo.shopping'],
+      profiles: [...PROFILES, { id: 'shopping', todo_lists: ['todo.shopping'] }],
       toolbar: { view_switcher_layouts: ['grid', 'todos'] },
       day_spacing: '2em',
     });
@@ -401,7 +404,7 @@ describe('first-switch reconciliation regressions', () => {
     expect(reports.slice(-1)[0]).toHaveProperty('time_grid.show_past_events', false);
     editor.setConfig({
       config_version: Config.CURRENT_CONFIG_VERSION,
-      entities: ['calendar.ben'],
+      profiles: [{ id: 'ben', calendars: ['calendar.ben'] }],
       event_background_opacity: 5,
     });
     await editor.updateComplete;
@@ -513,7 +516,7 @@ describe('first-switch reconciliation regressions', () => {
     const { editor, reports } = await mount({ day_spacing: 4, event_background_opacity: 5 });
     await changeField(editor, 'display:view', 'grid');
     expect(reports.slice(-1)[0]).toEqual({
-      entities: ['calendar.anna'],
+      profiles: PROFILES,
       view: 'grid',
       day_spacing: 4,
       event_background_opacity: 5,
@@ -556,7 +559,7 @@ describe('implicit defaults and first-switch boundaries', () => {
     expect(CASES.length).toBeGreaterThan(0);
     const { editor, reports } = await mount();
     await changeField(editor, 'display:view', 'grid');
-    expect(reports).toEqual([{ entities: ['calendar.anna'], view: 'grid' }]);
+    expect(reports).toEqual([{ profiles: PROFILES, view: 'grid' }]);
     // A form holds only the data its own fields read, so each default is read from the one form
     // that draws it. The five a gate withholds are read by the test below, which shows that the
     // edit opening a gate cannot move the value it reveals.

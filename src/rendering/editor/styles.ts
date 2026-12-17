@@ -3737,6 +3737,12 @@ export default css`
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 
+  /* A profile's page lists its calendars and lists outside a calendar block, so each row's body
+     answers a press for itself, after the hover it outranks. */
+  .profile-child-list .cal-row > .cal-body:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
   /* Stored Settings' Edit button is a whole-width button with no fill of its own. */
   .audit-edit:active {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);

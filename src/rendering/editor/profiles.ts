@@ -288,12 +288,15 @@ export function open(raw: Raw): Opened {
   if (raw.config_version === undefined) delete working.config_version;
   else working.config_version = raw.config_version;
   const upgraded = migration.receipt.kind === 'upgraded';
+  // Reconciled against what the upgrade wrote, so an item it kept, under whichever profile, is
+  // never named, and one it dropped is, whatever its shape.
+  const kept = childEntities(migration.config);
   const leftOut = upgraded
-    ? [
+    ? dedupe([
         ...migration.receipt.dropped.map(({ source, key }) => ({ source, key })),
-        ...namingNothing(raw.entities, /^calendar\./, 'entities'),
-        ...namingNothing(raw.todo_lists, /^todo\./, 'todo_lists'),
-      ]
+        ...notCarried(raw.entities, kept, 'entities'),
+        ...notCarried(raw.todo_lists, kept, 'todo_lists'),
+      ])
     : [];
   const nested = migration.receipt.kind === 'future' ? raw : migration.config;
   const writtenIds = new Set(
@@ -304,17 +307,51 @@ export function open(raw: Raw): Opened {
   return { working, upgraded, receipt: migration.receipt, leftOut, writtenIds };
 }
 
-/** The items of an older card's `entities` or `todo_lists` that name no entity of their kind. */
-function namingNothing(
+/** Every entity the profiles of an upgraded card hold, as calendars or as lists. */
+function childEntities(config: Raw): ReadonlySet<string> {
+  const found = new Set<string>();
+  for (const profile of Array.isArray(config.profiles) ? (config.profiles as unknown[]) : []) {
+    if (!isBlock(profile)) continue;
+    for (const key of ['calendars', 'todo_lists'] as const) {
+      const children = profile[key];
+      for (const child of Array.isArray(children) ? children : []) {
+        const entity = entityOf(child);
+        if (entity !== undefined) found.add(entity);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * The items of an older card's `entities` or `todo_lists` the upgrade carried into no profile:
+ * one naming no entity, or one naming an entity no profile holds. A value that is no list, such
+ * as `todo_lists: 42`, is one item.
+ */
+function notCarried(
   value: unknown,
-  kind: RegExp,
+  kept: ReadonlySet<string>,
   key: string,
 ): Array<{ readonly source: string; readonly key: string }> {
-  const items = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+  if (value === undefined || value === null) return [];
+  const items = Array.isArray(value) ? value : [value];
   return items.flatMap((item) => {
     const entity = entityOf(item);
-    if (entity !== undefined && kind.test(entity)) return [];
+    if (entity !== undefined && kept.has(entity)) return [];
     return [{ source: entity ?? JSON.stringify(item), key }];
+  });
+}
+
+/** Each item once, the first time it is named. */
+function dedupe(
+  items: ReadonlyArray<{ readonly source: string; readonly key: string }>,
+): Array<{ readonly source: string; readonly key: string }> {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const id = `${item.key}\n${item.source}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
   });
 }
 
