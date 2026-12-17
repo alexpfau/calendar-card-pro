@@ -5553,6 +5553,22 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       --calendar-card-toolbar-step-pressed: var(--calendar-card-wash-pressed);
     }
 
+    /* A past date keeps the due word's ink, but its selected fill and open-menu ring must also
+       use the overdue accent rather than the primary or list color (backlog item 832). */
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .todo-picker.todo-overdue {
+        --todo-selected: color-mix(
+          in srgb,
+          var(--calendar-card-state-color) 16%,
+          var(--calendar-card-toolbar-fill, transparent)
+        );
+      }
+    }
+
+    .todo-picker.todo-overdue[aria-expanded='true'] {
+      box-shadow: inset 0 0 0 1.5px var(--calendar-card-state-color);
+    }
+
     @supports not (color: color-mix(in srgb, red, blue)) {
       .todo-entry,
       .todo-entry-line,
