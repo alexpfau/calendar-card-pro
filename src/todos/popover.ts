@@ -20,7 +20,6 @@ import {
   ICON_CHECK,
   ICON_CHEVRON,
   ICON_CLOCK,
-  ICON_DONE,
   ICON_DUE,
   ICON_LIST,
   ICON_PERSON,
@@ -885,7 +884,7 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
     )}`,
     level === undefined ? '' : String(level),
   );
-  return html`${assigned}${prioritized}`;
+  return html`${prioritized}${assigned}`;
 }
 
 /** What a row edited in place hands its details: the fields it changed, as it holds them. */
@@ -1508,14 +1507,15 @@ export function itemSession(
         if (result !== 'held' && result !== 'canceled') box.checked = row.done;
         update();
       };
-      // The completion row's words: when it was completed where that is known, else "Completed",
-      // which names its checkbox while open too.
-      const doneWords =
+      // The completion ring's name: when it was completed where that is known, else "Completed".
+      // Where that is known, pointing at the ring shows it too.
+      const completedTime =
         row.done && item.completedAt !== undefined
           ? session.ha('ui.components.todo.item.completed_time', 'Completed {datetime}', {
               datetime: completedText(item.completedAt, clock),
             })
-          : strings.completed;
+          : undefined;
+      const doneWords = completedTime ?? strings.completed;
       const shownDue =
         settledMove && submitted
           ? submitted.due
@@ -1570,103 +1570,136 @@ export function itemSession(
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">
-            ${
-              editable() && !busy
-                ? html`<textarea
-                    class="cell title todo-grow"
-                    dir="auto"
-                    rows="1"
-                    .value=${shown.summary}
-                    aria-label=${strings.todo}
-                    @input=${(ev: Event) => {
-                      draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
-                      update();
-                    }}
-                    @keydown=${(ev: KeyboardEvent) => {
-                      if (ev.key === 'Enter' && !isComposing(ev)) {
-                        ev.preventDefault();
-                        save(closeIt);
-                      }
-                    }}
-                  ></textarea>`
-                : html`<div class="cell title" dir="auto">${shown.summary}${readOnlyTag()}</div>`
-            }
-            ${
-              target && !target.keeps.date
-                ? nothing
-                : canDue && dueOpen
-                  ? dueEditor(
-                      { session, update, held },
-                      shape,
-                      dueDraft,
-                      (next) => {
-                        draft = { ...draft, due: next };
-                        update();
-                      },
-                      () => {
-                        touched = true;
-                        update();
-                      },
-                      touched,
-                    )
-                  : canDue
-                    ? html`<button
-                        class="cell todo-due-summary field"
-                        aria-expanded="false"
-                        aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
-                        @click=${() => {
-                          requireTime(shape);
-                          dueOpen = true;
-                          updateFocusing('.todo-due.open input');
+            <div class="cell todo-joined">
+              <div class="todo-joined-head">
+                ${
+                  // Completed is the ring beside the title, as a row draws it; its name says when it
+                  // was completed where that is known.
+                  row.checkable && !gone && !settledMove
+                    ? html`<label class="todo-check" title=${completedTime ?? nothing}
+                        ><input
+                          type="checkbox"
+                          aria-label=${doneWords}
+                          class="todo-ring"
+                          style="--calendar-card-todo-ring:${list.ring}"
+                          .checked=${row.done}
+                          aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
+                          @click=${check}
+                      /></label>`
+                    : row.done
+                      ? html`<span class="todo-check" title=${completedTime ?? nothing}
+                          ><span
+                            class="todo-ring thin done"
+                            role="img"
+                            aria-label=${doneWords}
+                            style="--calendar-card-todo-ring:${list.ring}"
+                          ></span
+                        ></span>`
+                      : nothing
+                }
+                ${
+                  editable() && !busy
+                    ? html`<textarea
+                        class="cell title todo-grow"
+                        dir="auto"
+                        rows="1"
+                        .value=${shown.summary}
+                        aria-label=${strings.todo}
+                        @input=${(ev: Event) => {
+                          draft = { ...draft, summary: oneLine(ev.target as HTMLTextAreaElement) };
+                          update();
                         }}
-                      >
-                        ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
-                          >${session.ha('ui.components.todo.item.due', 'Due date')}</span
-                        >
-                        <span
-                          class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                          >${laidOut(dueWords)}</span
-                        >${fieldEnd(session.kit.lit, ICON_CHEVRON)}
-                      </button>`
-                    : html`<div class="cell todo-due-summary field">
-                        ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
-                          >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
-                        >
-                        <span
-                          class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                          >${laidOut(dueWords)}</span
-                        >
+                        @keydown=${(ev: KeyboardEvent) => {
+                          if (ev.key === 'Enter' && !isComposing(ev)) {
+                            ev.preventDefault();
+                            save(closeIt);
+                          }
+                        }}
+                      ></textarea>`
+                    : html`<div class="cell title" dir="auto">
+                        ${shown.summary}${readOnlyTag()}
                       </div>`
-            }
+                }
+              </div>
+              ${
+                (target && !target.keeps.notes) ||
+                (!(editable(FEATURE.notes) && !busy) && !shown.description)
+                  ? nothing
+                  : html`<div class="todo-joined-rule"></div>`
+              }
+              ${
+                target && !target.keeps.notes
+                  ? nothing
+                  : editable(FEATURE.notes) && !busy
+                    ? html`<textarea
+                        class="cell notes todo-grow"
+                        dir="auto"
+                        .value=${shown.description ?? ''}
+                        placeholder=${session.strings().notes}
+                        aria-label=${session.strings().notes}
+                        @input=${(ev: Event) => {
+                          if (draft.description === undefined) draftedFrom = shown.description;
+                          draft = {
+                            ...draft,
+                            description: (ev.target as HTMLTextAreaElement).value,
+                          };
+                          grow(ev.target as HTMLTextAreaElement);
+                          update();
+                        }}
+                      ></textarea>`
+                    : shown.description
+                      ? html`<div class="cell notes" dir="auto">
+                          <span class="lines">${links(session, shown.description)}</span>
+                        </div>`
+                      : nothing
+              }
+            </div>
           </div>
         </div>
         ${
-          row.checkable && !gone && !settledMove
-            ? html`<label class="cell todo-done-row field">
-                ${fieldIcon(session.kit.lit, ICON_DONE)}<span class="field-label" aria-hidden="true"
-                  >${laidOut(doneWords)}</span
-                >
-                <input
-                  type="checkbox"
-                  aria-label=${doneWords}
-                  class="todo-ring"
-                  style="--calendar-card-todo-ring:${list.ring}"
-                  .checked=${row.done}
-                  aria-disabled=${intent?.state === 'sending' || intent?.state === 'acknowledged' ? 'true' : nothing}
-                  @click=${check}
-                />
-              </label>`
-            : row.done
-              ? html`<div class="cell todo-done-row field">
-                  ${fieldIcon(session.kit.lit, ICON_DONE)}<span class="field-label"
-                    >${laidOut(doneWords)}</span
+          target && !target.keeps.date
+            ? nothing
+            : canDue && dueOpen
+              ? dueEditor(
+                  { session, update, held },
+                  shape,
+                  dueDraft,
+                  (next) => {
+                    draft = { ...draft, due: next };
+                    update();
+                  },
+                  () => {
+                    touched = true;
+                    update();
+                  },
+                  touched,
+                )
+              : canDue
+                ? html`<button
+                    class="cell todo-due-summary field"
+                    aria-expanded="false"
+                    aria-label=${`${session.ha('ui.components.todo.item.due', 'Due date')}, ${dueWords}`}
+                    @click=${() => {
+                      requireTime(shape);
+                      dueOpen = true;
+                      updateFocusing('.todo-due.open input');
+                    }}
                   >
-                  <span
-                    class="todo-ring thin done"
-                    style="--calendar-card-todo-ring:${list.ring}"
-                  ></span>
-                </div>`
-              : nothing
+                    ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
+                      >${session.ha('ui.components.todo.item.due', 'Due date')}</span
+                    >
+                    <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
+                      >${laidOut(dueWords)}</span
+                    >${fieldEnd(session.kit.lit, ICON_CHEVRON)}
+                  </button>`
+                : html`<div class="cell todo-due-summary field">
+                    ${fieldIcon(session.kit.lit, ICON_DUE)}<span class="key field-label"
+                      >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
+                    >
+                    <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
+                      >${laidOut(dueWords)}</span
+                    >
+                  </div>`
         }
         ${item.noStatus ? html`<div class="sub todo-status-line">${strings.noStatus}</div>` : nothing}
         ${
@@ -1763,29 +1796,6 @@ export function itemSession(
               </div>`
             : nothing,
         )}
-        ${
-          target && !target.keeps.notes
-            ? nothing
-            : editable(FEATURE.notes) && !busy
-              ? html`<textarea
-                  class="cell notes todo-grow"
-                  dir="auto"
-                  .value=${shown.description ?? ''}
-                  placeholder=${session.strings().notes}
-                  aria-label=${session.strings().notes}
-                  @input=${(ev: Event) => {
-                    if (draft.description === undefined) draftedFrom = shown.description;
-                    draft = { ...draft, description: (ev.target as HTMLTextAreaElement).value };
-                    grow(ev.target as HTMLTextAreaElement);
-                    update();
-                  }}
-                ></textarea>`
-              : shown.description
-                ? html`<div class="cell notes" dir="auto">
-                    <span class="lines">${links(session, shown.description)}</span>
-                  </div>`
-                : nothing
-        }
         ${!list.available ? html`<div class="sub">${list.name} · ${strings.unavailable}</div>` : nothing}
         ${
           !list.writable && list.available && !gone
@@ -2219,48 +2229,68 @@ export function addSession(
         <div class="group todo-pop-head">
           <span class="bar"></span>
           <div class="stack">
-            <textarea
-              class="cell title todo-grow"
-              dir="auto"
-              rows="1"
-              autofocus
-              .value=${title}
-              ?disabled=${!editing}
-              placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
-              aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
-              @input=${(ev: Event) => {
-                title = oneLine(ev.target as HTMLTextAreaElement);
-                update();
-              }}
-              @keydown=${(ev: KeyboardEvent) => {
-                if (ev.key === 'Enter' && !isComposing(ev)) {
-                  ev.preventDefault();
-                  submit(closeIt);
-                }
-              }}
-            ></textarea>
-            ${
-              form?.keeps.date
-                ? dueEditor(
-                    { session, update, held },
-                    form,
-                    due,
-                    (next) => {
-                      timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
-                      due = next;
-                      dueSet = true;
-                      update();
-                    },
-                    () => {
-                      touched = true;
-                      update();
-                    },
-                    touched,
-                  )
-                : nothing
-            }
+            <div class="cell todo-joined">
+              <textarea
+                class="cell title todo-grow"
+                dir="auto"
+                rows="1"
+                autofocus
+                .value=${title}
+                ?disabled=${!editing}
+                placeholder=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
+                aria-label=${session.ha('ui.panel.lovelace.cards.todo-list.add_item', 'Add item')}
+                @input=${(ev: Event) => {
+                  title = oneLine(ev.target as HTMLTextAreaElement);
+                  update();
+                }}
+                @keydown=${(ev: KeyboardEvent) => {
+                  if (ev.key === 'Enter' && !isComposing(ev)) {
+                    ev.preventDefault();
+                    submit(closeIt);
+                  }
+                }}
+              ></textarea>
+              ${form?.keeps.notes ? html`<div class="todo-joined-rule"></div>` : nothing}
+              ${
+                form?.keeps.notes
+                  ? html`<textarea
+                      class="cell notes todo-grow"
+                      dir="auto"
+                      .value=${notes}
+                      ?disabled=${!editing}
+                      placeholder=${session.strings().notes}
+                      aria-label=${session.strings().notes}
+                      @input=${(ev: Event) => {
+                        notes = (ev.target as HTMLTextAreaElement).value;
+                        grow(ev.target as HTMLTextAreaElement);
+                        update();
+                      }}
+                    ></textarea>`
+                  : nothing
+              }
+            </div>
           </div>
         </div>
+        ${
+          form?.keeps.date
+            ? dueEditor(
+                { session, update, held },
+                form,
+                due,
+                (next) => {
+                  timeSet ||= next.timeOn !== due.timeOn || next.time !== due.time;
+                  due = next;
+                  dueSet = true;
+                  update();
+                },
+                () => {
+                  touched = true;
+                  update();
+                },
+                touched,
+              )
+            : nothing
+        }
         ${
           asks
             ? whichList(session, choices, listId, !editing, (id) => {
@@ -2344,23 +2374,6 @@ export function addSession(
                   if (menu) fitMenu(drawnIn, menu);
                 },
               })
-            : nothing
-        }
-        ${
-          form?.keeps.notes
-            ? html`<textarea
-                class="cell notes todo-grow"
-                dir="auto"
-                .value=${notes}
-                ?disabled=${!editing}
-                placeholder=${session.strings().notes}
-                aria-label=${session.strings().notes}
-                @input=${(ev: Event) => {
-                  notes = (ev.target as HTMLTextAreaElement).value;
-                  grow(ev.target as HTMLTextAreaElement);
-                  update();
-                }}
-              ></textarea>`
             : nothing
         }
         ${error ? html`<div class="error" role="alert">${error}</div>` : nothing}

@@ -208,10 +208,8 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // Every checkbox draws a disc behind its ring in its list's color, and a dense ring no longer
       // previews its check (backlog items 731 and 732).
       "todos | label.todo-check:hover > input.todo-ring:not([aria-disabled='true'])::after | disc",
-      "todos | label.todo-done-row:hover > input.todo-ring:not([aria-disabled='true'])::after | disc",
       'todos | .todo-checkable[data-ring-hover] > .todo-line-ring::after | disc',
       "todos | label.todo-check:active > input.todo-ring:not([aria-disabled='true'])::after | disc",
-      "todos | label.todo-done-row:active > input.todo-ring:not([aria-disabled='true'])::after | disc",
       'todos | .todo-checkable[data-ring-hover]:active > .todo-line-ring::after | disc',
       // The add row's Add, filled with the primary, as a popover's Save.
       'todos | .todo-add-send:not([disabled]):hover | away from its text',
