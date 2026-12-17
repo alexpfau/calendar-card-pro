@@ -1137,16 +1137,6 @@ describe('the To-dos view', () => {
     expect(card.shadowRoot!.activeElement).toBe(after);
   });
 
-  it('tries the switcher’s words again when the filter’s room comes or goes (708)', async () => {
-    // The room is a control of the action row, as the button it keeps a place for is.
-    const card = await mount(CHIPS_CARD, home(), 1400);
-    const signature = (controls: Record<string, unknown>) =>
-      (
-        card as unknown as { _toolbarLabelSignature(controls: unknown): string }
-      )._toolbarLabelSignature(controls);
-    expect(signature({ filterSlot: true })).not.toBe(signature({}));
-  });
-
   it('names each tile in the card’s language, and breaks a name too long for its tile (707)', async () => {
     const card = await mount({ ...CHIPS_CARD, language: 'de' }, home(), 1400);
     await press(card, '[data-view="todos"]');

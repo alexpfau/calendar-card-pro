@@ -389,13 +389,6 @@ export interface HeaderToolbar {
    * plan serves both.
    */
   addSlot?: boolean;
-  /**
-   * The filter button's room, where the calendar body draws the filter as chips alone but the
-   * To-dos view, which never draws them, draws its button (backlog item 708): kept empty in the
-   * calendar and holding the button in the To-dos view, at the start group's end in both
-   * (`renderStartGroup`), so one fold plan serves both and a switch moves nothing.
-   */
-  filterSlot?: boolean;
   /** Whether the card has a title, without which the To-dos body draws no heading row. */
   titled?: boolean;
   /** The reset button, at the end of the action row, before refresh. */
@@ -674,7 +667,7 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 
 /**
  * The start group's controls in the order the action row draws them: `◧` on a card with to-do
- * lists, the filter's button where the filter is folded or its room (`filterSlot`), add, then the
+ * lists, the filter's button where the filter is folded or drawn beside the chips, add, then the
  * configuration's own buttons in the order written, in both bodies (backlog item 670). The planner
  * folds from the end of this list, and never its pinned controls.
  *
@@ -684,7 +677,7 @@ function renderCustomButton(button: CustomButton): TemplateResult {
 export function startControls(toolbar: Omit<HeaderToolbar, 'labeled'>): StartControl[] {
   return [
     ...(toolbar.todos ? [{ kind: 'todos' as const }] : []),
-    ...(foldedLegend(toolbar) || toolbar.filterSlot ? [{ kind: 'filter' as const }] : []),
+    ...(foldedLegend(toolbar) ? [{ kind: 'filter' as const }] : []),
     ...(toolbar.addEvent || toolbar.addSlot ? [{ kind: 'add' as const }] : []),
     ...(toolbar.customButtons ?? []).map((_button, index) => ({ kind: 'button' as const, index })),
   ];
@@ -708,8 +701,7 @@ function renderStartControl(
       return toolbar.todos ? renderTodosButton(toolbar.todos) : nothing;
     case 'filter': {
       const legend = foldedLegend(toolbar);
-      if (legend) return renderLegendButton(legend);
-      return toolbar.filterSlot ? SLOT : nothing;
+      return legend ? renderLegendButton(legend) : nothing;
     }
     case 'add': {
       const add = addButtonOf(toolbar);
@@ -897,12 +889,8 @@ function renderStartGroup(toolbar: HeaderToolbar): unknown {
   for (const control of folded ? fold.plan.visible : startControls(toolbar)) {
     const rendered = renderStartControl(toolbar, control);
     const key = control.kind === 'button' ? `button:${control.index}` : control.kind;
-    if (
-      (rendered === SLOT && control.kind !== 'todos') ||
-      (control.kind === 'filter' && toolbar.filterSlot)
-    ) {
-      // The control keeps its place, empty, beside its room's at the end. The filter's room
-      // holds its button in the To-dos view (backlog item 708), so a switch moves nothing.
+    if (rendered === SLOT && control.kind !== 'todos') {
+      // The control keeps its place, empty, beside its room's at the end.
       drawn.push([key, nothing]);
       rooms.push([`room:${key}`, rendered]);
     } else drawn.push([key, rendered]);

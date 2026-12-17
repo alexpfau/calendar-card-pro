@@ -452,6 +452,29 @@ describe('Only', () => {
     expect($(card, '.legend-menu-only')).toBeNull();
   });
 
+  it('is not offered on a card of plain lists, which draws no filter, a stored choice ignored', async () => {
+    // Each profile one list and no one else: what an older card of lists upgrades to.
+    const at = home();
+    const plain = { entities: [], todo_lists: [CHORES, ERRANDS], toolbar: { show: true } };
+    const rows = (card: Card) => card.shadowRoot!.querySelectorAll('.todo-row[data-key]').length;
+    const first = await mount(plain, at, JOBS, [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([first]);
+    const all = rows(first);
+    expect(all).toBeGreaterThan(0);
+    expect($(first, '.legend-button, .legend-chip')).toBeNull();
+    const fingerprint = (first as unknown as { _configFingerprint: string })._configFingerprint;
+    first.remove();
+
+    // A choice left on the device, as another card once wrote it, chooses nothing here.
+    expect(writeOnlyChoice(fingerprint, 'profile:chores')).toBe(true);
+    const again = await mount(plain, at, JOBS, [], []);
+    at.fake.push(ERRANDS, BENS);
+    await settle([again]);
+    expect((again as unknown as { _onlyActive: string | null })._onlyActive).toBeNull();
+    expect(rows(again)).toBe(all);
+  });
+
   it('is not offered on a card with lists and one profile, Only being that profile', async () => {
     const { card } = await cafe({
       profiles: [{ id: 'ben', name: 'Ben', calendars: [ANNA], todo_lists: [ERRANDS, CHORES] }],

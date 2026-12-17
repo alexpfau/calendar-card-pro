@@ -3313,13 +3313,31 @@ class CalendarCardPro extends LitElement {
   /**
    * Whether the card offers Only (backlog items 823, 821): on a card with a legend, to-do lists and
    * two or more profiles, where it shows what chips cannot (Assigned To, Not assigned). A card of
-   * calendars alone keeps its strip and menu as they were.
+   * calendars alone keeps its strip and menu as they were, and so does a card of plain lists, which
+   * draws no filter to choose Only in (`_plainListsCard`).
    */
   private get _wantsOnly(): boolean {
     return (
       this._wantsLegend &&
       this._todoSetup.lists.length > 0 &&
-      (this.config._profiles?.profiles.length ?? 0) > 1
+      (this.config._profiles?.profiles.length ?? 0) > 1 &&
+      !this._plainListsCard
+    );
+  }
+
+  /**
+   * Whether the card is lists alone, each profile one list and no one else: what an older card of
+   * lists upgrades to. It draws no filter, as such a card drew none: the sidebar's own blocks
+   * already show them. A profile that groups lists, links a person, or holds none (someone to-dos
+   * are assigned to) needs one.
+   */
+  private get _plainListsCard(): boolean {
+    return (
+      this._todoSetup.kind === 'todo-only' &&
+      (this.config._profiles?.profiles.every(
+        (profile) => profile.lists.length === 1 && profile.person === undefined,
+      ) ??
+        false)
     );
   }
 
@@ -4634,20 +4652,6 @@ class CalendarCardPro extends LitElement {
     return (
       toolbar.show && toolbar.addEvent && this._todos?.chrome?.(this._todoHost).canAdd !== false
     );
-  }
-
-  /**
-   * Whether the calendar body keeps the filter button's room (`filterSlot`): it draws the filter
-   * as chips alone, and the card's To-dos view, which draws its button in their place (backlog
-   * item 708), is reachable. So one fold plan serves both bodies and a switch moves nothing.
-   *
-   * @param legend - The legend this render draws
-   * @returns True to keep the room
-   */
-  private _keepsFilterRoom(legend: Legend.CalendarLegend | undefined): boolean {
-    if (!legend || Legend.drawsFilterButton(legend)) return false;
-    const setup = this._viewerSetup;
-    return setup.kind === 'mixed' && setup.reachable;
   }
 
   /** Whether the sidebar is drawn: docked and open, beside the calendar body. */
@@ -14088,14 +14092,8 @@ class CalendarCardPro extends LitElement {
     // finds its to-dos (backlog item 530).
     const todoOnly = this._todoSetup.kind === 'todo-only';
     // A card with people or shared spaces draws its filter even with lists alone: its button, as
-    // the To-dos body does (backlog items 708, 823).
-    // A card of lists alone draws no filter where every profile is one list and no one else, as an
-    // older card of lists drew none: the sidebar's own blocks already show them. A profile that
-    // groups lists, links a person, or holds none (someone to-dos are assigned to) needs one.
-    const plainLists = this.config._profiles?.profiles.every(
-      (profile) => profile.lists.length === 1 && profile.person === undefined,
-    );
-    const legend = todoOnly && plainLists ? undefined : this._legend();
+    // the To-dos body does (backlog items 708, 823). A card of plain lists draws none.
+    const legend = this._plainListsCard ? undefined : this._legend();
     const controls: ToolbarControls = {
       heading: todoOnly ? undefined : this._monthHeading(legend !== undefined && !legend.folded),
       navigation: todoOnly ? undefined : this._dateNavigation(),
@@ -14115,7 +14113,6 @@ class CalendarCardPro extends LitElement {
       customButtons: this._customButtons(),
     };
     if (!controls.addEvent && this._keepsTodoAddRoom) controls.addSlot = true;
-    if (this._keepsFilterRoom(legend)) controls.filterSlot = true;
     // Last, because which of the start group's controls fold, and whether the switcher
     // collapses, depends on all the row holds.
     this._toolbarRow = this._actionRow(controls);
@@ -14218,9 +14215,7 @@ class CalendarCardPro extends LitElement {
       controls.search ? 'search' : '',
       controls.overlay ? 'overlay' : '',
       controls.close ? 'close' : '',
-      (controls.legend && Legend.drawsFilterButton(controls.legend)) || controls.filterSlot
-        ? 'filter'
-        : '',
+      controls.legend && Legend.drawsFilterButton(controls.legend) ? 'filter' : '',
       `buttons:${controls.customButtons?.length ?? 0}`,
     ].join('\u0000');
   }
