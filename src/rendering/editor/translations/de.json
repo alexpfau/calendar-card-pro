@@ -1488,6 +1488,7 @@
   "profiles.flow.review.who": "Wer ihn sieht",
   "profiles.flow.review.who_same": "Keine Änderung.",
   "profiles.flow.review.who_change": "„Wer ihn sieht“ kommt für {items} künftig von {to} statt von {from}, daher können andere Personen diese Termine sehen.",
+  "profiles.flow.review.who_narrow": "„Wer ihn sieht“ kommt für {items} künftig von {to} statt von {from}, daher sehen eventuell weniger Personen diese Termine.",
   "profiles.flow.review.acknowledge": "Mir ist bewusst, dass andere Personen diese Termine sehen können.",
   "profiles.flow.review.col_from": "Von",
   "profiles.flow.review.col_to": "Nach",

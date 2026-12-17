@@ -260,6 +260,39 @@ describe('the review', () => {
     ]);
   });
 
+  it('counts an avatar never drawn as no change, and follows a shared lane to its end', () => {
+    const plain = Profiles.open({
+      type: 'custom:calendar-card-pro',
+      config_version: 7,
+      profiles: [
+        { id: 'a', calendars: [{ entity: 'calendar.a', show_avatar: false }, 'calendar.b'] },
+        { id: 'b', avatar: 'none', lane: 'c', calendars: ['calendar.x'] },
+        { id: 'c', lane: 'd', calendars: ['calendar.y'] },
+        { id: 'd', calendars: ['calendar.z'] },
+      ],
+    }).working;
+    const tree = { config: plain, keys: [1, 2, 3, 4, 5] };
+    const review = MoveCopy.reviewOf(
+      at(MoveCopy.start('x', [entry(1), entry(2)]), { action: 'move', target: 'b' }),
+      tree,
+    );
+    // Show Avatar off draws none either side; B draws none, so the plain calendar loses its avatar.
+    expect(review.items.map((item) => [item.entity, item.changes])).toEqual([
+      ['calendar.a', ['chip', 'lane']],
+      ['calendar.b', ['avatar', 'chip', 'lane']],
+    ]);
+    // B shares C's lane, and C shares D's: the card draws them in D's.
+    expect(MoveCopy.laneOf(review.after.config, 'b', 'calendar')).toEqual({ profile: 'd' });
+  });
+
+  it('compares a calendar shown twice under its own profile', () => {
+    const tree = card();
+    const flow = at(MoveCopy.start('x', [entry(12)]), { action: 'twice', target: 'work' });
+    expect(
+      MoveCopy.reviewOf(flow, tree).items.map((item) => [item.from, item.to, item.changes]),
+    ).toEqual([['work', 'work', []]]);
+  });
+
   it('compares what each profile draws, unset values included', () => {
     // Two profiles that write no avatar and no lane still differ: each draws its own initials and
     // its own lane.

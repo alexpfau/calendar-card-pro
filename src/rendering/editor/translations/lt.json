@@ -1489,6 +1489,7 @@
   "profiles.flow.review.who": "Kas mato",
   "profiles.flow.review.who_same": "Jokių pakeitimų.",
   "profiles.flow.review.who_change": "{items}: „Kas mato“ dabar imamas iš „{to}“, o ne iš „{from}“, todėl šiuos įvykius gali matyti kiti žmonės.",
+  "profiles.flow.review.who_narrow": "{items}: „Kas mato“ dabar imamas iš „{to}“, o ne iš „{from}“, todėl šiuos įvykius gali matyti mažiau žmonių.",
   "profiles.flow.review.acknowledge": "Suprantu, kad šiuos įvykius gali matyti kiti žmonės.",
   "profiles.flow.review.col_from": "Iš",
   "profiles.flow.review.col_to": "Į",

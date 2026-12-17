@@ -1487,6 +1487,7 @@
   "profiles.flow.review.who": "Chi lo vede",
   "profiles.flow.review.who_same": "Nessuna modifica.",
   "profiles.flow.review.who_change": "«Chi lo vede» per {items} passa da quello di {from} a quello di {to}, quindi altre persone potrebbero vedere questi eventi.",
+  "profiles.flow.review.who_narrow": "«Chi lo vede» per {items} passa da quello di {from} a quello di {to}, quindi meno persone potrebbero vedere questi eventi.",
   "profiles.flow.review.acknowledge": "Ho capito che altre persone potrebbero vedere questi eventi.",
   "profiles.flow.review.col_from": "Da",
   "profiles.flow.review.col_to": "A",

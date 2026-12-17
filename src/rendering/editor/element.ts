@@ -11002,13 +11002,15 @@ export class CalendarCardProEditor extends LitElement {
     // Who sees it first: what widens asks to be acknowledged, inside the warning that says so.
     const who = review.from
       .filter((from) => from.changes.includes('visibility'))
-      .map((from) =>
-        this._string(ctx, 'profiles.flow.review.who_change', {
-          items: list(from.moved.map(nameOf)),
-          from: profileWords(from.id),
-          to,
-        }),
-      );
+      .map((from) => {
+        const values = { items: list(from.moved.map(nameOf)), from: profileWords(from.id), to };
+        // Leaving a profile everyone sees for one with conditions shows the events to fewer people.
+        const open =
+          (Profiles.headOf(tree.config, from.id).visibility as unknown[] | undefined) ?? [];
+        return open.length === 0
+          ? this._string(ctx, 'profiles.flow.review.who_narrow', values)
+          : this._string(ctx, 'profiles.flow.review.who_change', values);
+      });
     before.push({
       key: 'who',
       title: this._string(ctx, 'profiles.flow.review.who'),
@@ -11128,7 +11130,7 @@ export class CalendarCardProEditor extends LitElement {
     const label = Entities.resolvedLabel(block as unknown as Types.EntityConfig, hass);
     const prefixOf = (id: string, at: Record<string, unknown>) => {
       const profile = Profiles.profileOf(at, id);
-      const shown = block.show_avatar !== false && profile !== undefined;
+      const shown = profile !== undefined && MoveCopy.drawsAvatar(block, Profiles.headOf(at, id));
       const words = [
         shown
           ? t('profiles.flow.review.avatar_of', { name: this._profileName(profile, at) })
@@ -11164,10 +11166,9 @@ export class CalendarCardProEditor extends LitElement {
         : name;
     };
     const laneOf = (id: string, at: Record<string, unknown>) => {
-      const lane = Profiles.headOf(at, id).lane;
+      const lane = MoveCopy.laneOf(at, id, compared.kind);
       if (lane === false) return t('profile_form.lane_mode.option.none.label');
-      if (typeof lane !== 'string' || lane === '') return nameIn(id, at);
-      return Profiles.profileOf(at, lane) === undefined ? lane : nameIn(lane, at);
+      return 'text' in lane ? lane.text : nameIn(lane.profile, at);
     };
     const rows: Array<
       [MoveCopy.Look, string, (id: string, at: Record<string, unknown>) => TemplateResult | string]

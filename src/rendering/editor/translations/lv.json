@@ -1489,6 +1489,7 @@
   "profiles.flow.review.who": "Kas to redz",
   "profiles.flow.review.who_same": "Nav izmaiņu.",
   "profiles.flow.review.who_change": "{items}: „Kas to redz“ tagad tiek ņemts no „{to}“, nevis no „{from}“, tāpēc šos notikumus var redzēt citi cilvēki.",
+  "profiles.flow.review.who_narrow": "{items}: „Kas to redz“ tagad tiek ņemts no „{to}“, nevis no „{from}“, tāpēc šos notikumus var redzēt mazāk cilvēku.",
   "profiles.flow.review.acknowledge": "Es saprotu, ka šos notikumus var redzēt citi cilvēki.",
   "profiles.flow.review.col_from": "No",
   "profiles.flow.review.col_to": "Uz",

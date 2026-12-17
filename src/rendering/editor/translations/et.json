@@ -1489,6 +1489,7 @@
   "profiles.flow.review.who": "Kes seda näeb",
   "profiles.flow.review.who_same": "Muudatusi pole.",
   "profiles.flow.review.who_change": "{items} puhul tuleb „Kes seda näeb“ nüüd profiililt {to}, mitte profiililt {from}, seega võivad neid sündmusi näha ka teised inimesed.",
+  "profiles.flow.review.who_narrow": "{items} puhul tuleb „Kes seda näeb“ nüüd profiililt {to}, mitte profiililt {from}, seega võivad neid sündmusi näha vähemad inimesed.",
   "profiles.flow.review.acknowledge": "Saan aru, et neid sündmusi võivad näha ka teised inimesed.",
   "profiles.flow.review.col_from": "Kust",
   "profiles.flow.review.col_to": "Kuhu",

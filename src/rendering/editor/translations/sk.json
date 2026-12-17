@@ -1489,6 +1489,7 @@
   "profiles.flow.review.who": "Kto ho vidí",
   "profiles.flow.review.who_same": "Bez zmeny.",
   "profiles.flow.review.who_change": "„Kto ho vidí“ pre {items} sa teraz preberá z profilu {to} namiesto {from}, takže tieto udalosti môžu vidieť aj iní ľudia.",
+  "profiles.flow.review.who_narrow": "„Kto ho vidí“ pre {items} sa teraz preberá z profilu {to} namiesto {from}, takže tieto udalosti môže vidieť menej ľudí.",
   "profiles.flow.review.acknowledge": "Rozumiem, že tieto udalosti môžu vidieť aj iní ľudia.",
   "profiles.flow.review.col_from": "Z",
   "profiles.flow.review.col_to": "Do",

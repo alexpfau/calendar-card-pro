@@ -1479,6 +1479,7 @@
   "profiles.flow.review.who": "Nork ikusten duen",
   "profiles.flow.review.who_same": "Aldaketarik ez.",
   "profiles.flow.review.who_change": "{items} elementuetan, “Nork ikusten duen” {to} profilarena izango da {from} profilarenaren ordez; beraz, beste pertsona batzuek gertaera hauek ikus ditzakete.",
+  "profiles.flow.review.who_narrow": "{items} elementuetan, “Nork ikusten duen” {to} profilarena izango da {from} profilarenaren ordez; beraz, pertsona gutxiagok ikus ditzakete gertaera hauek.",
   "profiles.flow.review.acknowledge": "Ulertzen dut beste pertsona batzuek gertaera hauek ikus ditzaketela.",
   "profiles.flow.review.col_from": "Nondik",
   "profiles.flow.review.col_to": "Nora",

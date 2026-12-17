@@ -1494,6 +1494,7 @@
   "profiles.flow.review.who": "表示設定",
   "profiles.flow.review.who_same": "変更はありません。",
   "profiles.flow.review.who_change": "{items}の表示設定が{from}のものから{to}のものに変わるため、他の人にもこれらの予定が見える可能性があります。",
+  "profiles.flow.review.who_narrow": "{items}の表示設定が{from}のものから{to}のものに変わるため、これらの予定が見える人が減る可能性があります。",
   "profiles.flow.review.acknowledge": "他の人にもこれらの予定が見える可能性があることを理解しました。",
   "profiles.flow.review.col_from": "移動元",
   "profiles.flow.review.col_to": "移動先",

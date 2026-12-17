@@ -1488,6 +1488,7 @@
   "profiles.flow.review.who": "Kto go widzi",
   "profiles.flow.review.who_same": "Bez zmian.",
   "profiles.flow.review.who_change": "„Kto go widzi” dla {items} będzie teraz brane z profilu {to} zamiast {from}, więc te wydarzenia mogą zobaczyć inne osoby.",
+  "profiles.flow.review.who_narrow": "„Kto go widzi” dla {items} będzie teraz brane z profilu {to} zamiast {from}, więc te wydarzenia może zobaczyć mniej osób.",
   "profiles.flow.review.acknowledge": "Rozumiem, że te wydarzenia mogą zobaczyć inne osoby.",
   "profiles.flow.review.col_from": "Z",
   "profiles.flow.review.col_to": "Do",

@@ -853,6 +853,8 @@ export const EDITOR_STRINGS: Readonly<Record<string, string>> = {
   'profiles.flow.review.who_same': 'No change.',
   'profiles.flow.review.who_change':
     'Who Sees It for {items} changes from {from}’s to {to}’s, so other people may see these events.',
+  'profiles.flow.review.who_narrow':
+    'Who Sees It for {items} changes from {from}’s to {to}’s, so fewer people may see these events.',
   'profiles.flow.review.acknowledge': 'I understand other people may see these events.',
   // The review's comparison of each calendar and list moved: its columns and rows, and their values.
   'profiles.flow.review.col_from': 'From',

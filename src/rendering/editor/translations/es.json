@@ -1475,6 +1475,7 @@
   "profiles.flow.review.who": "Quién lo ve",
   "profiles.flow.review.who_same": "Sin cambios.",
   "profiles.flow.review.who_change": "“Quién lo ve” para {items} pasa a ser el de {to} en lugar del de {from}, así que otras personas podrían ver estos eventos.",
+  "profiles.flow.review.who_narrow": "“Quién lo ve” para {items} pasa a ser el de {to} en lugar del de {from}, así que menos personas podrían ver estos eventos.",
   "profiles.flow.review.acknowledge": "Entiendo que otras personas podrían ver estos eventos.",
   "profiles.flow.review.col_from": "De",
   "profiles.flow.review.col_to": "A",

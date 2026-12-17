@@ -22,6 +22,7 @@
  */
 
 import { OWNER, type Tree, entityOf, mintId, ownerOf, profilesOf } from './profiles';
+import { PROFILE_PREFIX, isProfileUnit, profileLane } from '../../config/profiles';
 import * as Profiles from './profiles';
 import type * as Types from '../../config/types';
 
@@ -579,6 +580,43 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 
+/**
+ * Whether a calendar's or a list's titles carry its profile's avatar: not with Show Avatar off,
+ * nor under a profile whose avatar is None.
+ *
+ * @param block - The calendar's or the list's block
+ * @param head - Its profile's own keys
+ * @returns Whether the avatar is drawn
+ */
+export function drawsAvatar(block: Readonly<Block>, head: Readonly<Block>): boolean {
+  return block.show_avatar !== false && head.avatar !== 'none';
+}
+
+/**
+ * The lane a calendar's or a list's rows draw in under a profile, as the card resolves it
+ * (`config/profiles.ts` › `profileLane`): a profile's own lane by its id, a lane named in YAML by
+ * its text, or `false` for none.
+ *
+ * @param config - The working form
+ * @param id - The profile's id
+ * @param kind - A calendar's lane, or a list's, which a profile's `lane: false` leaves out
+ * @returns The lane
+ */
+export function laneOf(
+  config: Raw,
+  id: string,
+  kind: Item['kind'],
+): { readonly profile: string } | { readonly text: string } | false {
+  const profiles = profilesOf(config);
+  const profile = profiles.find((each) => each.id === id);
+  if (profile === undefined) return { profile: id };
+  const lane = profileLane(profile, new Map(profiles.map((each) => [each.id, each])));
+  if (kind === 'list' && !lane.lists) return false;
+  return isProfileUnit(lane.key)
+    ? { profile: lane.key.slice(PROFILE_PREFIX.length) }
+    : { text: lane.key };
+}
+
 /** The chip a profile's calendars and lists answer to: none, or its own, hidden at first or not. */
 const chipOf = (id: string, head: Readonly<Block>): unknown =>
   head.show_in_legend === false ? false : [id, head.hidden_by_default === true];
@@ -688,7 +726,8 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
   }
   const compared: Compared[] = picked.flatMap((item) => {
     const owner = item.owner;
-    if (owner === undefined || owner === flow.target) return [];
+    // A calendar shown twice under its own profile is compared too: its second entry, alike.
+    if (owner === undefined || (action === 'move' && owner === flow.target)) return [];
     const block = sourceBlock(tree, item) ?? { entity: item.entity };
     const head = Profiles.headOf(tree.config, owner);
     const changes = LOOKS.filter((look) => {
@@ -699,6 +738,20 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       }
       // Under another profile it answers to that profile's chip, even where both chips are alike.
       if (look === 'chip') return !same(chipOf(owner, head), chipOf(landed, landedHead));
+      if (look === 'lane') {
+        return !same(
+          laneOf(tree.config, owner, item.kind),
+          laneOf(after.config, landed, item.kind),
+        );
+      }
+      // An avatar it never draws, with Show Avatar off or under a profile drawing none, is no
+      // change, whichever profile it is under.
+      if (look === 'avatar') {
+        const before = drawsAvatar(block, head);
+        const now = drawsAvatar(block, landedHead);
+        if (!before && !now) return false;
+        if (before !== now) return true;
+      }
       return !same(
         effectiveLook(look, owner, head, tree),
         effectiveLook(look, landed, landedHead, after),

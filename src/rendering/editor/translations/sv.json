@@ -1489,6 +1489,7 @@
   "profiles.flow.review.who": "Vem som ser den",
   "profiles.flow.review.who_same": "Ingen ändring.",
   "profiles.flow.review.who_change": "”Vem som ser den” för {items} hämtas nu från {to} i stället för {from}, så andra personer kan se de här händelserna.",
+  "profiles.flow.review.who_narrow": "”Vem som ser den” för {items} hämtas nu från {to} i stället för {from}, så färre personer kan se de här händelserna.",
   "profiles.flow.review.acknowledge": "Jag förstår att andra personer kan se de här händelserna.",
   "profiles.flow.review.col_from": "Från",
   "profiles.flow.review.col_to": "Till",
