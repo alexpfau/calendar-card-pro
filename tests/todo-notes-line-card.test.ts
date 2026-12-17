@@ -90,8 +90,12 @@ async function typeAndSave(card: Card, selector: string, value: string) {
 }
 
 describe('a card with both switches off', () => {
+  // Every profile takes assignments, so a card of several lists has assigning on unless it says
+  // otherwise (backlog item 821).
+  const OFF = { todos: { sidebar_min_rows: 2, assignees: false, priority: false } };
+
   it('still hides the line, and keeps it when its notes are edited', async () => {
-    const { at, card } = await onChores();
+    const { at, card } = await onChores(OFF);
     expect(text(plumber(card).querySelector('.todo-notes'))).toBe('Kitchen sink');
     expect(card.shadowRoot!.innerHTML).not.toContain('CCP-META');
     await editPlumber(card);

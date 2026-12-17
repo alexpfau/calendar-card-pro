@@ -41,7 +41,7 @@
 
 import { PROFILE_ID, flattenProfiles, objectIdOf, profileIds, profileKey } from './profiles';
 import { calendarColors, listColorTokens } from '../todos/colors';
-import { isTodoListId } from '../todos/id';
+import { CALENDAR_ID, isTodoListId } from '../todos/id';
 
 /** The configuration version the profile shape is. */
 export const PROFILES_CONFIG_VERSION = 7;
@@ -54,6 +54,9 @@ export type ConfigShape = 'future' | 'current' | 'mixed' | 'flat' | 'old';
  * id: a character no lane written in YAML holds, so no lane's name is ever taken for one.
  */
 const OWN_LANE = '\u0000';
+
+/** Marks a lane written as another profile's id on purpose, for the lane pass to keep. */
+const LANE_REFERENCE = '\u0000reference';
 
 /** An entity id as the projection reads one on a calendar (`profiles.ts`). */
 const ENTITY_ID = /^[a-z_]+\.[^\s]+$/;
@@ -147,7 +150,8 @@ function bound(list: unknown[] | undefined, entity: string): unknown[] | undefin
   const one = (condition: unknown): unknown => {
     if (!isBlock(condition)) return condition;
     const out: Block = { ...condition };
-    const type = condition.condition;
+    // Without `condition`, one is read as a `state` condition (`utils/visibility.ts` › `judge`).
+    const type = 'condition' in condition ? condition.condition : 'state';
     if (
       (type === 'state' || type === 'numeric_state') &&
       text(condition.entity) === undefined &&
@@ -156,6 +160,7 @@ function bound(list: unknown[] | undefined, entity: string): unknown[] | undefin
       out.entity = entity;
     }
     if (Array.isArray(condition.conditions)) out.conditions = condition.conditions.map(one);
+    else if (isBlock(condition.conditions)) out.conditions = one(condition.conditions);
     return out;
   };
   return list?.map(one);
@@ -499,19 +504,18 @@ function migrateWith(
     }
     // A list's lane names a lane, or a calendar meaning the lane that calendar draws in, as v7.1's
     // `listLane` read it; one naming a calendar the card lacks names none.
-    let lane: string | false | undefined = text(block.lane);
-    if (lane) {
-      const written = lane;
+    const written = text(block.lane);
+    let lane: string | false | undefined;
+    if (written) {
       const calendar = firstEntryOf(written);
       lane = entries.some((entry) => laneKeyOf(entry) === written)
         ? laneOf(written)
         : calendar
           ? laneOf(laneKeyOf(calendar))
-          : /^calendar\./.test(written)
+          : CALENDAR_ID.test(written)
             ? undefined
             : laneOf(written);
-    }
-    if (!lane && first) lane = laneOf(laneKeyOf(first));
+    } else if (first) lane = laneOf(laneKeyOf(first));
     const color =
       text(block.color) ??
       (first ? text(first.accent_color) : undefined) ??
@@ -631,11 +635,15 @@ function migrateWith(
 
   // ---- lanes ------------------------------------------------------------------------------------
   // A lane's name equal to an id would join that profile's lane: it takes a suffix instead.
-  const all = [...kept, ...out];
-  const ids = new Set(all.map((profile) => text(profile.id)).filter(Boolean));
+  const ids = new Set([
+    ...keptIds,
+    ...out.map((profile) => text(profile.id)).filter((id): id is string => !!id),
+  ]);
   for (const profile of out) {
     const lane = profile.lane;
-    if (typeof lane === 'string' && !lane.startsWith(OWN_LANE) && ids.has(lane)) {
+    const reference = profile[LANE_REFERENCE] === true;
+    delete profile[LANE_REFERENCE];
+    if (typeof lane === 'string' && !reference && !lane.startsWith(OWN_LANE) && ids.has(lane)) {
       profile.lane = `${lane} (lane)`;
     }
   }
@@ -669,7 +677,7 @@ function migrateWith(
     }
   }
   config.config_version = PROFILES_CONFIG_VERSION;
-  config.profiles = all;
+  config.profiles = [...kept, ...out];
   keepListPalette(raw, entries, lists, out, cardAccent);
   const before = lists.map((list) => list.entity);
   const after = out.flatMap((profile) =>
@@ -809,7 +817,11 @@ function buildProfile(
     else {
       const { id, name, ...rest } = written;
       profile = { id: mint(id as string), name: `${(name as string) ?? id} · ${n + 1}`, ...rest };
-      if (look) profile.lane = id;
+      // Shares the first piece's lane by naming it, which the lane pass keeps (`LANE_REFERENCE`).
+      if (look) {
+        profile.lane = id;
+        profile[LANE_REFERENCE] = true;
+      }
     }
   } else {
     profile = { id: mint(objectIdOf(sources[0].block.entity)) };

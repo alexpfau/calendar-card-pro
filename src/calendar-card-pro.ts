@@ -522,6 +522,9 @@ const TODOS_SLOT_PX = Constants.UI.TOOLBAR_COMMAND_WIDTH + Constants.UI.TOOLBAR_
  */
 const FOCUSABLE_EVENT = '[role="button"][tabindex]';
 
+/** A sidebar width key no card reads, so the width a device choice brings is read again. */
+const IMPORTED_WIDTH = '\u0000imported';
+
 /** No calendar hidden: the one empty set, so an unchanged answer keeps its identity. */
 const NO_HIDDEN_CALENDARS: ReadonlySet<string> = new Set();
 
@@ -12823,9 +12826,12 @@ class CalendarCardPro extends LitElement {
   private _carryPendingChoice(): boolean {
     const pending = this._pendingImport;
     if (pending === null || !this.isConnected || this._isBeingEdited) return false;
-    // Connected and not edited, the sync carries them itself.
+    // Connected and not edited, the sync carries them itself; a layout it brings is fitted at the
+    // width already measured.
     this._configFingerprint = null;
     this._syncDeviceChoice(pending.rawConfig);
+    if (this._cardWidthPx !== null) this._handleWidthMeasured(this._cardWidthPx);
+    this.requestUpdate();
     return true;
   }
 
@@ -12922,9 +12928,11 @@ class CalendarCardPro extends LitElement {
   private _importDeviceChoice(from: string, to: string, migration: Migrate.Migration): void {
     const successors = migration.receipt.successors;
     if (this._wantsViewSwitcher || this._wantsLegend) {
-      ViewChoice.importChoice(from, to, successors);
+      // What it moved is read again, even under a fingerprint the card already reads.
+      if (ViewChoice.importChoice(from, to, successors)) this._configFingerprint = null;
     }
     if (this._todoSetup.kind === 'none') return;
+    this._sidebarWidthKey = IMPORTED_WIDTH;
     const path = this.ownerDocument.location?.pathname;
     TodoChoice.importTodoChoice(
       { fingerprint: from, widthKey: JSON.stringify([path, from]) },
