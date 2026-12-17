@@ -43,7 +43,7 @@ export interface Draft {
  * A fresh draft.
  *
  * @param opener - The button that opened it
- * @param sources - What it starts with, as Start From a Calendar or List picks
+ * @param sources - The calendars and lists it starts with
  * @returns The draft
  */
 export function fresh(opener: string, sources: ReadonlyArray<string> = []): Draft {

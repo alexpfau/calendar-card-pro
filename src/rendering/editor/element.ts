@@ -711,6 +711,16 @@ export class CalendarCardProEditor extends LitElement {
 
   private _widthObserver?: ResizeObserver;
 
+  constructor() {
+    super();
+    // The editor moves focus to a heading or a dialog's title as a page, a step or a dialog
+    // opens, so a screen reader says where it is. A browser shows that focus's ring by its own
+    // guess, and WebKit shows it after a press or a tap as well. The `pointer` attribute says the
+    // last input in the editor was a pointer, and the stylesheet hides those rings then.
+    this.addEventListener('pointerdown', () => this.toggleAttribute('pointer', true), true);
+    this.addEventListener('keydown', () => this.toggleAttribute('pointer', false), true);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     // Back from the code editor, which Home Assistant opens by removing the editor and closes by
@@ -9725,9 +9735,9 @@ export class CalendarCardProEditor extends LitElement {
 
   /**
    * The Add dialog (DESIGN §8, RD6 A1–A7): Name ("Who or what is it?") with Home Assistant's
-   * matches offered under it, one press each, Start From a Calendar or List, Home Assistant
-   * Person, Color, then Calendars & Lists, any number or none; Cancel and Add. A name another
-   * profile shows offers Open Anna instead; a list already under a profile says it moves here.
+   * matches offered under it, one press each, Home Assistant Person, Avatar, Color, then
+   * Calendars & Lists, any number or none; Cancel and Add. A name another profile shows offers
+   * Open Anna instead; a list already under a profile says it moves here.
    * Escape closes it and nothing else: Home Assistant's own dialog under it stays open.
    *
    * @param ctx - Schema context
@@ -9869,14 +9879,6 @@ export class CalendarCardProEditor extends LitElement {
                 )}
               </p>`
         }
-        ${CalendarView.textButton(
-          {
-            label: this._string(ctx, 'profiles.add.start_from'),
-            focus: 'add-start-from',
-            onPress: () => this._focusSoon([Focus.byFocusKey('add-picker')]),
-          },
-          ' link-button',
-        )}
         ${this._renderPeopleField(
           ctx,
           'add-person',
@@ -10063,24 +10065,28 @@ export class CalendarCardProEditor extends LitElement {
    * A profile's name, as the card shows it.
    *
    * @param profile - The profile
+   * @param config - The configuration it is read in: the editor's, or one Move & Copy would write
    * @returns The name
    */
-  private _profileName(profile: Types.Profile): string {
-    return Profiles.nameOf(
-      profile,
-      this._config as unknown as Record<string, unknown>,
-      this.hass ?? undefined,
-    );
+  private _profileName(
+    profile: Types.Profile,
+    config: Record<string, unknown> = this._config as unknown as Record<string, unknown>,
+  ): string {
+    return Profiles.nameOf(profile, config, this.hass ?? undefined);
   }
 
   /**
    * A profile's avatar, drawn as the card draws it.
    *
    * @param profile - The profile
+   * @param config - The configuration it is read in: the editor's, or one Move & Copy would write
    * @returns The avatar
    */
-  private _profileAvatar(profile: Types.Profile): TemplateResult {
-    const name = this._profileName(profile);
+  private _profileAvatar(
+    profile: Types.Profile,
+    config: Record<string, unknown> = this._config as unknown as Record<string, unknown>,
+  ): TemplateResult {
+    const name = this._profileName(profile, config);
     // As the card resolves it (`rendering/avatar-shape.ts`), its color as written: the card's
     // color resolution reads its event code, which the editor's bundle leaves out.
     const first = profile.calendars[0] ?? profile.lists[0];
@@ -10988,49 +10994,12 @@ export class CalendarCardProEditor extends LitElement {
     const review = MoveCopy.reviewOf(flow, tree);
     const list = (names: ReadonlyArray<string>) =>
       EditorLocalize.formatList(ctx.language, names, 'conjunction');
-    const sections: MoveCopyView.ReviewSection[] = [];
-    const checks: Parameters<typeof MoveCopyView.review>[1][number][] = [];
-    if (review.action === 'copy') {
-      const from =
-        flow.picked[0] === undefined ? undefined : MoveCopy.itemOf(items, flow.picked[0]);
-      for (const copy of review.copies) {
-        const target = MoveCopy.itemOf(items, copy.target);
-        if (target === undefined) continue;
-        sections.push({
-          key: MoveCopy.sourceKey(copy.target),
-          title: this._itemName(target),
-          lines:
-            copy.changes.length === 0
-              ? [this._string(ctx, 'profiles.flow.review.copy_same')]
-              : copy.changes.map((change) =>
-                  this._string(ctx, 'profiles.flow.review.copy_change', {
-                    setting: this._settingName(ctx, target.kind, change.key),
-                    before:
-                      change.before === undefined
-                        ? this._string(ctx, 'profiles.flow.review.unset')
-                        : Audit.plainValue(change.before),
-                    after:
-                      change.after === undefined
-                        ? this._string(ctx, 'profiles.flow.review.unset')
-                        : Audit.plainValue(change.after),
-                  }),
-                ),
-        });
-      }
-      sections.push({
-        key: 'stays',
-        title: this._string(ctx, 'profiles.flow.review.stays'),
-        lines: [
-          this._string(ctx, 'profiles.flow.review.copy_stays', {
-            name: from ? this._itemName(from) : '',
-          }),
-        ],
-      });
-      return MoveCopyView.review(sections, checks);
-    }
+    if (review.action === 'copy') return this._renderCopyReview(ctx, flow, review, items);
     const to = profileWords(flow.target === MoveCopy.NEW_TARGET ? '' : (flow.target ?? ''));
     const moving = flow.picked.map(nameOf).filter((name) => name !== '');
-    // Who sees it first: what widens asks to be acknowledged.
+    const before: MoveCopyView.ReviewSection[] = [];
+    const after: MoveCopyView.ReviewSection[] = [];
+    // Who sees it first: what widens asks to be acknowledged, inside the warning that says so.
     const who = review.from
       .filter((from) => from.changes.includes('visibility'))
       .map((from) =>
@@ -11040,21 +11009,22 @@ export class CalendarCardProEditor extends LitElement {
           to,
         }),
       );
-    sections.push({
+    before.push({
       key: 'who',
       title: this._string(ctx, 'profiles.flow.review.who'),
       lines: who.length === 0 ? [this._string(ctx, 'profiles.flow.review.who_same')] : who,
+      tone: review.widens ? 'warning' : 'callout',
+      ...(review.widens && {
+        check: {
+          key: 'acknowledge',
+          label: this._string(ctx, 'profiles.flow.review.acknowledge'),
+          checked: flow.acknowledged,
+          onToggle: () => update({ ...flow, acknowledged: !flow.acknowledged }),
+        },
+      }),
     });
-    if (review.widens) {
-      checks.push({
-        key: 'acknowledge',
-        label: this._string(ctx, 'profiles.flow.review.acknowledge'),
-        checked: flow.acknowledged,
-        onToggle: () => update({ ...flow, acknowledged: !flow.acknowledged }),
-      });
-    }
     if (review.lists.length > 0) {
-      sections.push({
+      before.push({
         key: 'todos',
         title: this._string(ctx, 'profiles.flow.review.todos'),
         lines: [
@@ -11063,25 +11033,10 @@ export class CalendarCardProEditor extends LitElement {
             to,
           }),
         ],
+        tone: 'callout',
       });
     }
-    const looks = review.from.flatMap((from) => {
-      const changed = from.changes.filter((look) => look !== 'visibility');
-      if (changed.length === 0) return [];
-      return [
-        this._string(ctx, 'profiles.flow.review.look_change', {
-          items: list(from.moved.map(nameOf)),
-          to,
-          looks: list(changed.map((look) => this._flowWords(ctx).looks[look])),
-        }),
-      ];
-    });
-    sections.push({
-      key: 'look',
-      title: this._string(ctx, 'profiles.flow.review.look'),
-      lines: looks.length === 0 ? [this._string(ctx, 'profiles.flow.review.look_same')] : looks,
-    });
-    sections.push({
+    after.push({
       key: 'stays',
       title: this._string(ctx, 'profiles.flow.review.stays'),
       lines: [
@@ -11089,9 +11044,10 @@ export class CalendarCardProEditor extends LitElement {
           ? this._string(ctx, 'profiles.flow.review.twice_stays', { items: list(moving) })
           : this._string(ctx, 'profiles.flow.review.move_stays', { items: list(moving) }),
       ],
+      tone: 'line',
     });
     if (review.firstChanges.length > 0) {
-      sections.push({
+      after.push({
         key: 'first',
         title: this._string(ctx, 'profiles.flow.review.first'),
         lines: review.firstChanges.map((change) =>
@@ -11100,19 +11056,197 @@ export class CalendarCardProEditor extends LitElement {
             to: profileWords(change.after),
           }),
         ),
+        tone: 'line',
       });
     }
     const empties = review.from.filter((from) => from.empties);
     if (empties.length > 0) {
-      sections.push({
+      after.push({
         key: 'empties',
         title: this._string(ctx, 'profiles.flow.review.empties'),
         lines: empties.map((from) =>
           this._string(ctx, 'profiles.flow.review.empty', { name: profileWords(from.id) }),
         ),
+        tone: 'line',
       });
     }
-    return MoveCopyView.review(sections, checks);
+    const compared = review.items.map((each) =>
+      this._comparison(ctx, review, each, items, tree.config),
+    );
+    return MoveCopyView.review({ before, compared, after });
+  }
+
+  /**
+   * One calendar entry or list a move or Show Twice puts under another profile, as the review
+   * compares it: Who Sees It, its color, what goes before its titles, its chip and its lane, under
+   * the profile it is under now and under the one it goes to.
+   *
+   * @param ctx - Schema context
+   * @param review - The review
+   * @param compared - The entry or list
+   * @param items - The card's items, for its name and rule
+   * @param config - The working form as it is now
+   * @returns The comparison
+   */
+  private _comparison(
+    ctx: SchemaCtx,
+    review: MoveCopy.Review,
+    compared: MoveCopy.Compared,
+    items: ReadonlyArray<MoveCopy.Item>,
+    config: Record<string, unknown>,
+  ): MoveCopyView.Comparison {
+    const later = review.after.config as Record<string, unknown>;
+    const item = MoveCopy.itemOf(items, compared.source);
+    const twice = review.action === 'twice';
+    const side = (id: string, at: Record<string, unknown>, label: string) => {
+      const profile = Profiles.profileOf(at, id);
+      return {
+        label,
+        avatar: profile ? this._profileAvatar(profile, at) : html``,
+        name: profile ? this._profileName(profile, at) : id,
+      };
+    };
+    const hass = this.hass ?? undefined;
+    const t = (key: string, values?: Record<string, string | number>) =>
+      this._string(ctx, key, values);
+    const block = compared.block;
+    const own = block[MoveCopy.OWN_COLOR[compared.kind]];
+    const spec =
+      compared.kind === 'calendar'
+        ? this._entryColors(ctx).specs.get('calendar:accent_color')!
+        : Colors.TODO_LIST_COLOR_SPEC;
+    const colorOf = (id: string, at: Record<string, unknown>) => {
+      const color = typeof own === 'string' && own !== '' ? own : Profiles.headOf(at, id).color;
+      if (typeof color !== 'string' || color === '') {
+        return MoveCopyView.colorValue(undefined, t('profiles.color.automatic'));
+      }
+      return MoveCopyView.colorValue(
+        Colors.cssSupportsColor(color) ? color : undefined,
+        Colors.describeColor(color, spec, ctx.language, { haName: this._haColorName }),
+      );
+    };
+    const label = Entities.resolvedLabel(block as unknown as Types.EntityConfig, hass);
+    const prefixOf = (id: string, at: Record<string, unknown>) => {
+      const profile = Profiles.profileOf(at, id);
+      const shown = block.show_avatar !== false && profile !== undefined;
+      const words = [
+        shown
+          ? t('profiles.flow.review.avatar_of', { name: this._profileName(profile, at) })
+          : t('profiles.flow.review.no_avatar'),
+        ...(label === undefined ? [] : [label.value]),
+      ].join(Summary.SUMMARY_SEPARATOR);
+      return MoveCopyView.prefixValue(
+        html`${shown ? this._profileAvatar(profile, at) : nothing}${
+          label === undefined ? nothing : CalendarView.rowLabel(label, false)
+        }`,
+        words,
+      );
+    };
+    const whoOf = (id: string, at: Record<string, unknown>) => {
+      const conditions = Profiles.headOf(at, id).visibility;
+      const count = Array.isArray(conditions) ? conditions.length : 0;
+      return count === 0
+        ? t('profiles.flow.review.everyone')
+        : count === 1
+          ? t('profiles.flow.review.conditions_one')
+          : t('profiles.flow.review.conditions', { count });
+    };
+    const nameIn = (id: string, at: Record<string, unknown>) => {
+      const profile = Profiles.profileOf(at, id);
+      return profile ? this._profileName(profile, at) : id;
+    };
+    const chipOf = (id: string, at: Record<string, unknown>) => {
+      const head = Profiles.headOf(at, id);
+      if (head.show_in_legend === false) return t('profiles.flow.review.chip_off');
+      const name = nameIn(id, at);
+      return head.hidden_by_default === true
+        ? t('profiles.flow.review.chip_hidden', { name })
+        : name;
+    };
+    const laneOf = (id: string, at: Record<string, unknown>) => {
+      const lane = Profiles.headOf(at, id).lane;
+      if (lane === false) return t('profile_form.lane_mode.option.none.label');
+      if (typeof lane !== 'string' || lane === '') return nameIn(id, at);
+      return Profiles.profileOf(at, lane) === undefined ? lane : nameIn(lane, at);
+    };
+    const rows: Array<
+      [MoveCopy.Look, string, (id: string, at: Record<string, unknown>) => TemplateResult | string]
+    > = [
+      ['visibility', t('profiles.flow.look.visibility'), whoOf],
+      ['color', t('profiles.color'), colorOf],
+      ['avatar', t('profiles.flow.review.prefix'), prefixOf],
+      ['chip', t('toolbar.legend'), chipOf],
+      ['lane', t('profiles.lane'), laneOf],
+    ];
+    return {
+      key: MoveCopy.sourceKey(compared.source),
+      kind: compared.kind,
+      name: item ? this._itemName(item) : compared.entity,
+      detail: item ? this._itemDetail(ctx, item) : compared.entity,
+      from: side(
+        compared.from,
+        config,
+        twice ? t('profiles.flow.review.col_now') : t('profiles.flow.review.col_from'),
+      ),
+      to: side(
+        compared.to,
+        later,
+        twice ? t('profiles.flow.review.col_also') : t('profiles.flow.review.col_to'),
+      ),
+      rows: rows.map(([look, name, read]) => ({
+        key: look,
+        label: name,
+        before: read(compared.from, config),
+        after: read(compared.to, later),
+        changed: compared.changes.includes(look),
+      })),
+      same: t('profiles.flow.review.no_change'),
+    };
+  }
+
+  /** Copy settings' review: per target, each setting before and after, then what stays. */
+  private _renderCopyReview(
+    ctx: SchemaCtx,
+    flow: MoveCopy.Flow,
+    review: MoveCopy.Review,
+    items: ReadonlyArray<MoveCopy.Item>,
+  ): TemplateResult {
+    const sections: MoveCopyView.ReviewSection[] = [];
+    const from = flow.picked[0] === undefined ? undefined : MoveCopy.itemOf(items, flow.picked[0]);
+    for (const copy of review.copies) {
+      const target = MoveCopy.itemOf(items, copy.target);
+      if (target === undefined) continue;
+      sections.push({
+        key: MoveCopy.sourceKey(copy.target),
+        title: this._itemName(target),
+        lines:
+          copy.changes.length === 0
+            ? [this._string(ctx, 'profiles.flow.review.copy_same')]
+            : copy.changes.map((change) =>
+                this._string(ctx, 'profiles.flow.review.copy_change', {
+                  setting: this._settingName(ctx, target.kind, change.key),
+                  before:
+                    change.before === undefined
+                      ? this._string(ctx, 'profiles.flow.review.unset')
+                      : Audit.plainValue(change.before),
+                  after:
+                    change.after === undefined
+                      ? this._string(ctx, 'profiles.flow.review.unset')
+                      : Audit.plainValue(change.after),
+                }),
+              ),
+      });
+    }
+    sections.push({
+      key: 'stays',
+      title: this._string(ctx, 'profiles.flow.review.stays'),
+      lines: [
+        this._string(ctx, 'profiles.flow.review.copy_stays', {
+          name: from ? this._itemName(from) : '',
+        }),
+      ],
+    });
+    return MoveCopyView.review({ before: [], compared: [], after: sections });
   }
 
   /**

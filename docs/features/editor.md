@@ -663,14 +663,13 @@ Switcher** where the layout switcher leaves the To-dos view out; see
 written until its **Add** button, which puts the profile on the card with what it holds, as one
 undo step, and opens its page.
 
-| In the Dialog                     | What it holds                                                                                                                    |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Name**                          | What the card calls it. As you type, **Found in Home Assistant** offers matching people, calendars and lists, one press each     |
-| **Start From a Calendar or List** | Goes straight to the picker below, for a profile named after what it holds                                                       |
-| **Home Assistant Person**         | Gives it their name and picture; it doesn't change who can see the card                                                          |
-| **Avatar**                        | **Automatic**, **A Person’s Picture**, **Picture**, **Icon**, **Emoji**, **Letters** or **None**, and the value the choice needs |
-| **Color**                         | **Automatic** or one of Home Assistant's colors                                                                                  |
-| **Calendars & Lists**             | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
+| In the Dialog             | What it holds                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                  | What the card calls it. As you type, **Found in Home Assistant** offers matching people, calendars and lists, one press each     |
+| **Home Assistant Person** | Gives it their name and picture; it doesn't change who can see the card                                                          |
+| **Avatar**                | **Automatic**, **A Person’s Picture**, **Picture**, **Icon**, **Emoji**, **Letters** or **None**, and the value the choice needs |
+| **Color**                 | **Automatic** or one of Home Assistant's colors                                                                                  |
+| **Calendars & Lists**     | What it holds, chosen under **Add a calendar or list**, each with ✕ to take it out again: any number, or none                    |
 
 - **An offer is one press.** **Link Anna** links a person, **Add Groceries** picks a calendar or a
   list, and **Use All 3** takes every offer at once. Typing never replaces the name.
@@ -758,12 +757,18 @@ step, and that step is one undo step.
 | **Where**  | To move, a profile under **Move them to**, or **New Profile** with a name and a color; to show twice, a profile under **Show it again under**, the same one included; to copy, the ones to copy onto |
 | **Review** | What changes, then **Move**, **Show Twice** or **Copy Settings**                                                                                                                                     |
 
-A move's review says what each calendar or list takes from its new profile, as in **Chores will use
-Ben’s color and lane.**, and what changes for **Who Sees It**. Where a calendar or list leaves a
-profile with conditions for one whose conditions differ, **Move** waits for **I understand other
-people may see these events.** to be checked. The review also names, for a list, which of its to-dos count as the new profile's under
-**Only**; for a calendar under several profiles, which profile's color an event they share now
-takes; and a profile the move leaves empty.
+A move's review starts with **Who Sees It**. Where a calendar or list leaves a profile with
+conditions for one whose conditions differ, the box turns to a warning, and **Move** waits for
+**I understand other people may see these events.** to be checked. For a list, it then says which
+of its to-dos count as the new profile's under **Only**.
+
+Below that, each calendar and list moved is drawn beside its new profile: **From** and **To**, each
+with the profile's avatar and name, and a row each for **Who Sees It**, **Color**, **Before
+Titles** (the avatar and label drawn before its titles), **Calendar Filter** and **Lane**, today's
+on the left and the new on the right. A calendar or list with a color of its own keeps it. Showing a
+calendar twice compares it the same way, under **Now** and **Also Under**. The review ends with what
+stays, which profile's color an event shared by a calendar under several profiles now takes, and a
+profile the move leaves empty.
 
 - **A move changes which profile holds a calendar or list, and nothing else.** Each keeps its own
   settings, its label included, and no to-do changes.

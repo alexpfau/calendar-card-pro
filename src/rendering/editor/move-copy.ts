@@ -460,11 +460,36 @@ export interface CopyChange {
   readonly after: unknown;
 }
 
+/**
+ * One calendar entry or list a move or Show Twice puts under another profile, as it is now and as
+ * it will be, which the review draws side by side.
+ */
+export interface Compared {
+  readonly source: Source;
+  readonly kind: 'calendar' | 'list';
+  readonly entity: string;
+  /**
+   * Its block, which a move carries over unchanged and Show Twice copies: its own color and label,
+   * the same before and after.
+   */
+  readonly block: Readonly<Block>;
+  /** The profile it is under now, by id, in the working form. */
+  readonly from: string;
+  /** The profile it will be under, by id, in {@link Review.after}: a profile made on the way too. */
+  readonly to: string;
+  /** What it looks like differently there, in {@link LOOKS} order. */
+  readonly changes: ReadonlyArray<Look>;
+}
+
 /** What the review step says. */
 export interface Review {
   readonly action: Action;
   /** Move: what moves from each profile, and what it changes. */
   readonly from: ReadonlyArray<FromProfile>;
+  /** Move and Show Twice: each calendar entry and list, compared, in the order picked. */
+  readonly items: ReadonlyArray<Compared>;
+  /** The working form as applying would leave it, where {@link Compared.to} is read. */
+  readonly after: Tree;
   /**
    * Whether more people may see something than before: a calendar or list leaving a profile with
    * conditions for one with other conditions or none, which asks to be acknowledged.
@@ -496,6 +521,12 @@ function sourceBlock(tree: Tree, item: Item | undefined): Block | undefined {
   const value = all[item.index];
   return typeof value === 'string' ? { entity: value } : isBlock(value) ? value : undefined;
 }
+
+/** The key of a calendar's and a list's own color, which wins over its profile's. */
+export const OWN_COLOR: Readonly<Record<Item['kind'], string>> = {
+  calendar: 'accent_color',
+  list: 'color',
+};
 
 /** What a calendar or list is, and never copied: its entity, name and profile. */
 const NOT_COPIED: ReadonlySet<string> = new Set([
@@ -548,6 +579,10 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 
+/** The chip a profile's calendars and lists answer to: none, or its own, hidden at first or not. */
+const chipOf = (id: string, head: Readonly<Block>): unknown =>
+  head.show_in_legend === false ? false : [id, head.hidden_by_default === true];
+
 /**
  * What the review step says, for the flow as chosen.
  *
@@ -561,6 +596,8 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
   const empty: Review = {
     action,
     from: [],
+    items: [],
+    after: tree,
     widens: false,
     lists: [],
     firstChanges: [],
@@ -602,8 +639,11 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
     const owner = item.owner ?? '';
     byOwner.set(owner, [...(byOwner.get(owner) ?? []), item]);
   }
-  const after = applied(flow, tree, () => -1).tree;
+  const result = applied(flow, tree, () => -1);
+  const after = result.tree;
   const targetId = flow.target === NEW_TARGET ? NEW_TARGET : (flow.target ?? '');
+  const landed = result.made ?? flow.target ?? '';
+  const landedHead = Profiles.headOf(after.config, landed);
   const from: FromProfile[] = [];
   let widens = false;
   for (const [owner, moved] of byOwner) {
@@ -646,9 +686,41 @@ export function reviewOf(flow: Flow, tree: Tree): Review {
       }
     }
   }
+  const compared: Compared[] = picked.flatMap((item) => {
+    const owner = item.owner;
+    if (owner === undefined || owner === flow.target) return [];
+    const block = sourceBlock(tree, item) ?? { entity: item.entity };
+    const head = Profiles.headOf(tree.config, owner);
+    const changes = LOOKS.filter((look) => {
+      if (look === 'color') {
+        // A color of its own stays with it, whatever its profile's.
+        const own = block[OWN_COLOR[item.kind]];
+        return own === undefined && !same(head.color, landedHead.color);
+      }
+      // Under another profile it answers to that profile's chip, even where both chips are alike.
+      if (look === 'chip') return !same(chipOf(owner, head), chipOf(landed, landedHead));
+      return !same(
+        effectiveLook(look, owner, head, tree),
+        effectiveLook(look, landed, landedHead, after),
+      );
+    });
+    return [
+      {
+        source: item.source,
+        kind: item.kind,
+        entity: item.entity,
+        block,
+        from: owner,
+        to: landed,
+        changes,
+      },
+    ];
+  });
   return {
     action,
     from,
+    items: compared,
+    after,
     widens,
     lists:
       action === 'move' ? picked.filter((i) => i.kind !== 'calendar').map((i) => i.entity) : [],
@@ -821,8 +893,6 @@ export interface FlowWords {
   readonly why: Readonly<Record<Why, string>>;
   /** The type chips' names. */
   readonly only: Readonly<Record<Flow['only'], string>>;
-  /** What a move takes, as the review names it. */
-  readonly looks: Readonly<Record<Look, string>>;
   /** All Calendars & Lists' Select, and Done while it selects. */
   readonly select: { readonly select: string; readonly done: string };
 }
@@ -879,13 +949,6 @@ export function flowWords(t: Translate): FlowWords {
       all: t('profiles.flow.only.all'),
       calendar: t('profiles.flow.only.calendar'),
       list: t('profiles.flow.only.list'),
-    },
-    looks: {
-      color: t('profiles.flow.look.color'),
-      avatar: t('profiles.flow.look.avatar'),
-      visibility: t('profiles.flow.look.visibility'),
-      chip: t('profiles.flow.look.chip'),
-      lane: t('profiles.flow.look.lane'),
     },
     select: { select: t('profiles.sources.select'), done: t('profiles.sources.done') },
   };
