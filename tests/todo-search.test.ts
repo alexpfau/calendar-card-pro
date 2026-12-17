@@ -262,8 +262,10 @@ describe('to-dos in a calendar layout’s search', () => {
     expect(await total(reads, 'blue bin')).toBe(1);
     expect(await total(reads, 'ccp-meta')).toBe(0);
     expect(await total(reads, 'person.ben')).toBe(0);
-    // With both switches off it is notes like any other, and found as such.
-    expect(await total(LIST_CARD, 'ccp-meta')).toBe(1);
+    // With both switches off it is notes like any other, and found as such. Every profile takes
+    // assignments, so a card of several lists says so (backlog item 821).
+    const off = { ...LIST_CARD, todos: { assignees: false, priority: false } };
+    expect(await total(off, 'ccp-meta')).toBe(1);
   });
 
   it('names a passed time without giving the result overdue status', async () => {
