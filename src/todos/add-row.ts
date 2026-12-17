@@ -36,7 +36,7 @@
 
 import type { TemplateResult } from 'lit';
 
-import { limitedGate, notesLimit } from './assignees';
+import { canonicalToken, limitedGate, notesLimit } from './assignees';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import { type EditValues, editChange, pressedPart } from './edit';
@@ -47,11 +47,14 @@ import {
   ICON_DAY,
   ICON_DOTS,
   ICON_INFO,
-  ICON_MENU,
+  ICON_PERSON,
+  ICON_PRIORITY,
 } from './icons';
 import { type ListModel, type RowModel, notesOf } from './model';
 import { GLIDE_EASING, GLIDE_MS, leaving, motionAllowed } from './motion';
+import { type Priority, sameAssignees } from './notes-line';
 import type { AddOperation, Operation } from './ops';
+import { drawsPeople, faces, personTile, priorityMarks } from './people';
 import {
   type AddSeed,
   type DueDraft,
@@ -79,7 +82,7 @@ import {
   timeText,
   weekdayDay,
 } from './text';
-import { addData, editWrite, editedNotes, notesWith } from './writes';
+import { type NotesChange, addData, editWrite, editedNotes, notesToSend } from './writes';
 import type { MenuParts } from '../rendering/menu';
 
 /** A send from an add row, drawn under its field until it lands (spec §3.5). */
@@ -90,6 +93,8 @@ interface Pending {
   /** The list it was sent to, which a refused one is taken back onto. */
   readonly listId: string;
   readonly timeChosen?: boolean;
+  readonly assignees?: readonly string[];
+  readonly priority?: Priority | null;
   /** Set once it was refused: its row says why and stays until pressed. */
   failed?: string;
   /** Set once its outcome was left uncertain: the row goes once the list next changes. */
@@ -108,6 +113,15 @@ interface Draft {
   readonly listId?: string;
   /** Whether the viewer chose its time, which a time passing never makes stale. */
   readonly timeChosen?: boolean;
+  /**
+   * Who it is assigned to, as picked in its Assigned to pill (backlog item 847): the profile picked,
+   * or none; undefined where nothing was picked, which leaves an edited to-do's as they were. The
+   * tokens the card does not know are added from the to-do's line as it stands when the pick is
+   * written (`assigneesTo`), so one that arrived meanwhile is kept too.
+   */
+  readonly assignees?: readonly string[];
+  /** Its priority as picked in its Priority pill; null for none, undefined where nothing was. */
+  readonly priority?: Priority | null;
 }
 
 /** How a row is drawn in one view, which no other view shares. */
@@ -147,6 +161,8 @@ interface Edit {
   /** The to-do as the row opened: only what differs from it is written. */
   readonly opened: EditValues;
   readonly openedDue: Due;
+  /** Its assignees and priority as its notes line held them when the row opened. */
+  readonly held: { readonly assignees: readonly string[]; readonly priority?: Priority };
   draft: Draft;
 }
 
@@ -167,6 +183,10 @@ export interface EditShown {
   readonly summary: string;
   readonly description: string | null;
   readonly due: Due;
+  /** Its assignees as the edit sent them, where it changed them. */
+  readonly assignees?: readonly string[];
+  /** Its priority as the edit sent it, where it changed it; undefined inside for none. */
+  readonly priority?: { readonly to: Priority | undefined };
 }
 
 /** How an edit sent from a row stands, for the row to say once it closed. */
@@ -225,6 +245,9 @@ export interface SectionPlace {
   /** Every list that can add, in the rail's order, each with why it cannot take the section's. */
   readonly lists: readonly SectionList[];
 }
+
+/** A row's pill that opens one of the row's own menus. */
+type Pill = 'date' | 'time' | 'list';
 
 /** Why a section's draft is not sent as it stands: its time or day passed, or its list left. */
 type Stale = 'time' | 'day' | 'list';
@@ -348,6 +371,49 @@ export function followPress(pointerId: number, ended: () => void): void {
   document.addEventListener('click', clicked, true);
 }
 
+/**
+ * Marks a pill bar with the sides that have more pills past them (backlog item 847): `data-fade`
+ * is `left`, `right` or `both`, on the physical side, whichever way the bar reads, and absent where
+ * every pill shows. A bar scrolled right to left reads its scroll position from its start, which
+ * browsers give as zero and below.
+ *
+ * @param bar - The pill bar
+ */
+export function markFades(bar: HTMLElement): void {
+  const max = bar.scrollWidth - bar.clientWidth;
+  const from = Math.abs(bar.scrollLeft);
+  const before = max > 1 && from > 1;
+  const after = max > 1 && from < max - 1;
+  const rtl = getComputedStyle(bar).direction === 'rtl';
+  const left = rtl ? after : before;
+  const right = rtl ? before : after;
+  const fade = left && right ? 'both' : left ? 'left' : right ? 'right' : undefined;
+  if (fade === undefined) bar.removeAttribute('data-fade');
+  else if (bar.dataset.fade !== fade) bar.dataset.fade = fade;
+}
+
+/** Marks a pill bar's fades as it scrolls. */
+const fadeOnScroll = (ev: Event) => markFades(ev.currentTarget as HTMLElement);
+
+/**
+ * Brings a pill a key reached wholly into its bar's view, clear of the fade: a browser scrolls a
+ * focused element only out of hiding, and one half under the fade it leaves where it is. A pill a
+ * pointer pressed stays where it is.
+ *
+ * @param ev - Focus arriving in the bar
+ */
+const revealPill = (ev: FocusEvent) => {
+  const pill = ev.target as HTMLElement;
+  if (pill === ev.currentTarget) return;
+  // A press is left where it landed: scrolled under the pointer, its click would miss the pill.
+  try {
+    if (!pill.matches(':focus-visible')) return;
+  } catch {
+    // A browser that cannot tell keys from presses reveals every pill.
+  }
+  pill.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+};
+
 /** Whether two drafts of a due say the same: both undated, or the same day and time. */
 function sameDraft(a: DueDraft, b: DueDraft): boolean {
   if (!a.on || !b.on) return a.on === b.on;
@@ -452,6 +518,15 @@ export function createAddRows(parts: AddRowParts): AddRows {
   const glideFrom = new Map<string, { readonly height: number; readonly margin: string }>();
   /** The glide each row plays, which a later one replaces. */
   const glides = new WeakMap<Element, Animation>();
+  /** Marks the pill bars' fades again as their room changes, where the browser can say so. */
+  const barSizes =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver((entries) => {
+          for (const entry of entries) markFades(entry.target as HTMLElement);
+        })
+      : undefined;
+  /** The pill bars watched, each until a draw finds it gone. */
+  const watchedBars = new Set<HTMLElement>();
   /** Set while the row puts focus back itself after closing, which must not open it again. */
   let quietFocus = false;
   /**
@@ -508,7 +583,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
   /** Whether a draft holds anything a viewer typed or chose. */
   const holds = (rowKey: string, draft = draftOfRow(rowKey)) =>
-    !!(draft.title || draft.notes || !sameDraft(draft.due, seedOf(rowKey)));
+    !!(
+      draft.title ||
+      draft.notes ||
+      !sameDraft(draft.due, seedOf(rowKey)) ||
+      draft.assignees?.length ||
+      (draft.priority !== undefined && draft.priority !== null)
+    );
 
   /** Draws the card's add rows again, here and in its other views. */
   const redrawAll = () => {
@@ -538,7 +619,13 @@ export function createAddRows(parts: AddRowParts): AddRows {
     redrawAll();
   };
   const clear = (rowKey: string) => {
-    write(rowKey, { title: '', notes: '', due: seedOf(rowKey) });
+    write(rowKey, {
+      title: '',
+      notes: '',
+      due: seedOf(rowKey),
+      assignees: undefined,
+      priority: undefined,
+    });
     const state = stateOf(rowKey);
     state.picking = undefined;
     state.touched = false;
@@ -567,8 +654,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     });
   };
 
-  const svg = (path: string, cls = 'todo-icon') =>
+  /** An icon; one standing alone for a pill's words carries them as its tooltip. */
+  const svg = (path: string, cls = 'todo-icon', tip?: string) =>
     html`<svg class=${cls} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      ${tip === undefined ? nothing : kit.lit.svg`<title>${tip}</title>`}
       <path d=${path}></path>
     </svg>`;
   /** A date menu row's calendar, the day of the month written in it. */
@@ -663,7 +752,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /** Opens a row's date, time or list menu once the card drew, as a key on its button does. */
-  const openLater = (rowKey: string, which: 'date' | 'time' | 'list') => {
+  const openLater = (rowKey: string, which: Pill) => {
     void Promise.resolve().then(() =>
       rowOf(rowKey)?.querySelector<HTMLElement>(`.todo-picker[data-picker="${which}"]`)?.click(),
     );
@@ -825,8 +914,20 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
     if (sectionLists.has(rowKey)) book().remembered = list.id;
     const notes = list.keeps.notes ? draft.notes.trim() : '';
-    // On a card that reads the notes line, a line typed into new notes stays notes (backlog item 817).
-    const { data, bits } = addData(due, notes ? notesWith(notes, null) : null);
+    // On a card that reads the notes line, a line typed into new notes stays notes (backlog item
+    // 817); the assignee and priority picked go in the line, on a list that takes them (847).
+    const { data, bits } = addData(
+      due,
+      notesToSend(
+        null,
+        {
+          body: notes || null,
+          ...(list.assigns && draft.assignees?.length && { assignees: draft.assignees }),
+          ...(list.prioritizes && draft.priority && { priority: draft.priority }),
+        },
+        list.keeps.notes,
+      ),
+    );
     const s = session.strings();
     // The row first: the coordinator tells of the add before `add` returns, a refusal included.
     const entry: Pending = {
@@ -835,6 +936,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
       due: draft.due,
       listId: list.id,
       timeChosen: draft.timeChosen,
+      assignees: draft.assignees,
+      priority: draft.priority,
     };
     pending.set(rowKey, [...(pending.get(rowKey) ?? []), entry]);
     ops.add({
@@ -999,6 +1102,23 @@ export function createAddRows(parts: AddRowParts): AddRows {
   };
 
   /**
+   * Heard as a Priority or Assigned to menu closes (`kit.menu.choice`), whose close does not
+   * bubble: once the menu put focus back, the row closes if focus is elsewhere, as after its own
+   * menus (`menu`).
+   *
+   * @param state - How the row is drawn
+   * @returns The listener, heard on the way down
+   */
+  const choiceClosed = (state: RowState) => ({
+    capture: true,
+    handleEvent: (ev: Event) => {
+      if (!(ev.target as Element).classList?.contains('choice-menu')) return;
+      const row = ev.currentTarget as HTMLElement;
+      setTimeout(() => leave(row, state), 0);
+    },
+  });
+
+  /**
    * Picks a menu's row: the menu closes as the card's do, and a key's pick puts focus back on the
    * button that opened it once the card drew.
    *
@@ -1007,12 +1127,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param which - Which menu
    * @param run - What the row does
    */
-  const pick = (
-    ev: MouseEvent,
-    rowKey: string,
-    which: 'date' | 'time' | 'list',
-    run: () => void,
-  ) => {
+  const pick = (ev: MouseEvent, rowKey: string, which: Pill, run: () => void) => {
     ev.stopPropagation();
     const dialog = (ev.currentTarget as HTMLElement).closest('dialog');
     if (dialog) kit.menu.closeMenu(dialog, 'picked', ev.detail > 0);
@@ -1047,12 +1162,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * A menu around its rows: a native `<dialog>`, as the card's toolbar menus are. Once it closed,
    * and the card's menus put focus where it goes after one, the row closes if focus is elsewhere.
    */
-  const menu = (
-    rowKey: string,
-    which: 'date' | 'time' | 'list',
-    label: string,
-    rows: TemplateResult,
-  ) =>
+  const menu = (rowKey: string, which: Pill, label: string, rows: TemplateResult) =>
     html`<dialog
       class="layout-menu todo-add-menu"
       data-menu=${which}
@@ -1195,24 +1305,37 @@ export function createAddRows(parts: AddRowParts): AddRows {
     );
   };
 
-  /** A button that opens a row's menu: its icon, its words, and the menu's caret. */
+  /**
+   * A pill that opens one of the row's menus (backlog item 847): its icon, then its words where it
+   * holds a value, or where it is Add Date. Any other pill holding nothing is its icon alone, named
+   * and titled by what it offers.
+   *
+   * @param rowKey - The row
+   * @param which - Which menu it opens
+   * @param cls - Its classes
+   * @param icon - Its icon's path, or what stands in its place, as an assignee's face does
+   * @param words - Its words; none for an icon alone
+   * @param extra - Its name, its title, and how it stands
+   * @returns The pill
+   */
   const pickerButton = (
     rowKey: string,
-    which: 'date' | 'time',
+    which: Pill,
     cls: string,
-    icon: string,
-    words: string,
-    extra: { label?: string; invalid?: boolean; describedBy?: string } = {},
+    icon: string | TemplateResult,
+    words: TemplateResult | string | undefined,
+    extra: { label?: string; title?: string; invalid?: boolean; describedBy?: string } = {},
   ) =>
     html`<button
       type="button"
-      class=${cls}
+      class=${words === undefined ? `${cls} todo-picker-bare` : cls}
       data-picker=${which}
       aria-haspopup="dialog"
       aria-expanded="false"
       aria-label=${extra.label ?? nothing}
       aria-invalid=${extra.invalid ? 'true' : nothing}
       aria-describedby=${extra.describedBy ?? nothing}
+      title=${extra.title ?? nothing}
       @click=${(ev: MouseEvent) => {
         const dialog = rowOf(rowKey)?.querySelector<HTMLDialogElement>(
           `dialog[data-menu="${which}"]`,
@@ -1220,9 +1343,169 @@ export function createAddRows(parts: AddRowParts): AddRows {
         if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
       }}
     >
-      ${svg(icon)}<span class="todo-picker-words">${words}</span
-      >${svg(ICON_MENU, 'todo-icon todo-caret')}
+      ${typeof icon === 'string' ? svg(icon) : icon}${
+        words === undefined ? nothing : html`<span class="todo-picker-words">${words}</span>`
+      }
     </button>`;
+
+  /**
+   * What a row's Priority and Assigned to pills show and offer (backlog item 847), as the details'
+   * Assigned to and Priority do (DESIGN §3, A2): whom it holds that the card recognizes, once each
+   * in the order the line names them; its priority; and which of the two its list offers here.
+   *
+   * @param list - The row's list
+   * @param draft - What the row holds
+   * @param held - What the to-do held as the row opened; nothing for a new one
+   * @param locked - Whether a newer version's line stands in its notes, which is left alone
+   * @returns What the pills need
+   */
+  const rosterTokens = () => {
+    const roster = session.model().notesLine?.roster;
+    return {
+      tokens: roster?.people.map((person) => person.token) ?? [],
+      canonical: (token: string) => (roster ? canonicalToken(roster, token) : token),
+    };
+  };
+
+  /**
+   * Whom an edit gives a to-do: the profile picked, then every token the card does not know from
+   * its line as the row holds it, which no pick ever drops (DESIGN §3, A2); undefined where nothing
+   * was picked.
+   *
+   * @param picked - The draft's pick
+   * @param held - The to-do's assignees as its line names them
+   * @returns The assignees to write
+   */
+  const assigneesTo = (
+    picked: readonly string[] | undefined,
+    held: readonly string[],
+  ): readonly string[] | undefined => {
+    if (picked === undefined) return undefined;
+    const { tokens, canonical } = rosterTokens();
+    return [...picked, ...held.filter((token) => !tokens.includes(canonical(token)))];
+  };
+
+  const picksOf = (
+    list: ListModel,
+    draft: Draft,
+    held: Edit['held'] = { assignees: [] },
+    locked = false,
+  ) => {
+    const { tokens, canonical } = rosterTokens();
+    const raw = draft.assignees ?? held.assignees;
+    return {
+      tokens,
+      people: [...new Set(raw.map(canonical).filter((token) => tokens.includes(token)))],
+      level: draft.priority !== undefined ? (draft.priority ?? undefined) : held.priority,
+      offersAssignees: !locked && !!list.assigns && !!session.model().notesLine?.offersAssignees,
+      offersPriority: !locked && !!list.prioritizes,
+    };
+  };
+
+  /**
+   * A row's Priority and Assigned to pills, in the details' order (backlog item 847), each the
+   * card's one dropdown (`kit.menu.choice`, backlog item 843): its icon alone while nothing is
+   * picked, and its value once something is, the priority's marks or an assignee's face standing
+   * in for its icon. Priority offers None, a line, then Low, Medium and High; Assigned to None, a
+   * line, then every profile with its face and name in the card's order. Assigned to is one
+   * choice: a pick replaces whom the to-do is assigned to with that one, and None clears it.
+   *
+   * @param rowKey - The row
+   * @param picks - What they show
+   * @returns The pills, each with its menu
+   */
+  const pickPills = (rowKey: string, picks: ReturnType<typeof picksOf>) => {
+    const s = session.strings();
+    const words = [s.priorityLow, s.priorityMedium, s.priorityHigh];
+    const levels: readonly Priority[] = [1, 2, 3];
+    const id = `todo-pill-${encodeId(rowKey)}`;
+    const pill = (which: 'priority' | 'assignees', set: boolean, more = '') =>
+      ['todo-picker', `todo-picker-${which}`, set ? 'is-set' : 'todo-picker-bare', more]
+        .filter(Boolean)
+        .join(' ');
+    const level = picks.level;
+    const priority = !picks.offersPriority
+      ? nothing
+      : kit.menu.choice({
+          id: `${id}-priority`,
+          name: s.priority,
+          options: [
+            { key: '', label: s.priorityNone, selected: level === undefined },
+            ...levels.map((each, at) => ({
+              key: String(each),
+              label: words[each - 1],
+              lead: html`<span class="todo-add-marks">${priorityMarks(session, each)}</span>`,
+              selected: level === each,
+              lineBefore: at === 0,
+            })),
+          ],
+          pick: (key) => write(rowKey, { priority: key ? (Number(key) as Priority) : null }),
+          trigger:
+            level === undefined
+              ? {
+                  className: pill('priority', false),
+                  content: svg(ICON_PRIORITY, 'todo-icon', s.priority),
+                  label: `${s.priority}, ${s.priorityNone}`,
+                }
+              : {
+                  className: pill('priority', true),
+                  content: html`${priorityMarks(session, level)}<span class="todo-picker-words"
+                      >${words[level - 1]}</span
+                    >`,
+                  label: `${s.priority}, ${words[level - 1]}`,
+                },
+        });
+    const names = picks.people.map((token) => personTile(session, token).name).join(', ');
+    const assigned = !picks.offersAssignees
+      ? nothing
+      : kit.menu.choice({
+          id: `${id}-assignees`,
+          name: s.assignedTo,
+          options: [
+            { key: '', label: s.assigneeNone, selected: picks.people.length === 0 },
+            ...picks.tokens.map((token, at) => {
+              const tile = personTile(session, token);
+              return {
+                key: token,
+                label: tile.name,
+                lead: tile.face,
+                selected: picks.people.includes(token),
+                lineBefore: at === 0,
+              };
+            }),
+          ],
+          pick: (key) => write(rowKey, { assignees: key ? [key] : [] }),
+          trigger: picks.people.length
+            ? {
+                className: pill('assignees', true, 'todo-picker-people'),
+                content: html`${faces(session, picks.people, 'tile', 3)}<span
+                    class="todo-picker-words"
+                    dir="auto"
+                    >${names}</span
+                  >`,
+                label: session.inDirection(`${s.assignedTo}, ${names}`),
+              }
+            : {
+                className: pill('assignees', false),
+                content: svg(ICON_PERSON, 'todo-icon', s.assignedTo),
+                label: `${s.assignedTo}, ${s.assigneeNone}`,
+              },
+        });
+    return html`${priority}${assigned}`;
+  };
+
+  /**
+   * Whom a row holds, as a closed row draws them at its end (`row.ts`), so the row keeps them as it
+   * opens: none on a card that draws no people or a list that takes no assignees here.
+   *
+   * @param list - The row's list
+   * @param picks - What the pills show
+   * @returns The faces, or nothing
+   */
+  const rowFaces = (list: ListModel, picks: ReturnType<typeof picksOf>) =>
+    drawsPeople(session.model()) && list.assigns && picks.people.length
+      ? html`<span class="todo-faces-hold">${faces(session, picks.people, 'end')}</span>`
+      : nothing;
 
   /**
    * Takes a native field's value into the draft and draws its button again.
@@ -1393,9 +1676,11 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 ? 'todo-picker is-error'
                 : 'todo-picker',
             ICON_CLOCK,
-            time ? laidOut(timeWords(time)) : s.addTime,
+            time ? laidOut(timeWords(time)) : undefined,
             {
-              ...(time && { label: session.inDirection(`${s.time}, ${timeWords(time)}`) }),
+              ...(time
+                ? { label: session.inDirection(`${s.time}, ${timeWords(time)}`) }
+                : { label: s.addTime, title: s.addTime }),
               invalid: error,
               ...(required && !time && { describedBy: describe }),
             },
@@ -1453,7 +1738,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         if (dialog) kit.menu.press(ev, dialog, host.inert(), MENU_PARTS);
       }}
     >
-      ${words}${svg(ICON_MENU, 'todo-icon todo-caret')}
+      ${words}
     </button>`;
   };
 
@@ -1608,11 +1893,14 @@ export function createAddRows(parts: AddRowParts): AddRows {
         ? timeText(sent.at, session.clock())
         : relativeDay(host.language(), 0);
     const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
+    const picks = picksOf(list, draft);
     return html`<div
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
         data-row=${rowKey}
+        style="--calendar-card-todo-ring:${list.ring}"
         @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
+        @close=${choiceClosed(state)}
         @focusin=${() => {
           if (state.open || quietFocus || host.inert()) return;
           state.open = true;
@@ -1693,12 +1981,12 @@ export function createAddRows(parts: AddRowParts): AddRows {
                     : nothing
                 }
                 <div class="todo-add-controls">
-                  <div class="todo-add-pickers">
-                    ${section ? listChip(list, rowKey, section, stale?.kind) : nothing}${
+                  <div class="todo-add-pickers" @scroll=${fadeOnScroll} @focusin=${revealPill}>
+                    ${
                       list.keeps.date
                         ? pickers(list, rowKey, draft, state, section, stale?.kind)
                         : nothing
-                    }${
+                    }${section ? listChip(list, rowKey, section, stale?.kind) : nothing}${pickPills(rowKey, picks)}${
                       stale
                         ? // Drawn laid out, described plain, as what is announced stays.
                           html`<span class="todo-add-stale todo-error" aria-hidden="true"
@@ -1731,7 +2019,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                     </button>
                   </div>
                 </div>
-                <button
+                ${rowFaces(list, picks)}<button
                   type="button"
                   class="todo-add-info"
                   aria-label=${more}
@@ -1747,6 +2035,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
                         title: draft.title,
                         notes: draft.notes,
                         seeded: draft.due.on,
+                        ...(draft.assignees?.length && { assignees: draft.assignees }),
+                        ...(draft.priority && { priority: draft.priority }),
                       },
                       ev.currentTarget as Element,
                       () => {
@@ -1767,7 +2057,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       ? dateMenu(list, rowKey, draft)
                       : nothing
                 }
-                ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing}`
+                ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing} `
             : nothing
         }
       </div>
@@ -1789,8 +2079,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
                       rowKey,
                       (pending.get(rowKey) ?? []).filter((each) => each !== entry),
                     );
-                    const { title, notes, due, listId, timeChosen } = entry;
-                    write(rowKey, { title, notes, due, listId, timeChosen });
+                    const { title, notes, due, listId, timeChosen, assignees, priority } = entry;
+                    write(rowKey, { title, notes, due, listId, timeChosen, assignees, priority });
                     state.open = true;
                     fillFields(rowKey);
                   }
@@ -1926,6 +2216,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
       uid,
       opened,
       openedDue: row.item.due,
+      held: {
+        assignees: row.meta?.assignees ?? [],
+        ...(row.meta?.priority !== undefined && { priority: row.meta.priority }),
+      },
       draft,
     });
     openKey = rowKey;
@@ -2011,7 +2305,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
     const dueEdited = !sameDraft(draft.due, edit.opened.due);
     const due = dueEdited ? dueFrom(draft.due, list) : undefined;
-    const { change, titleKept } = editChange(
+    const { change: edited, titleKept } = editChange(
       edit.opened,
       draft,
       due,
@@ -2019,6 +2313,25 @@ export function createAddRows(parts: AddRowParts): AddRows {
       list.keeps.notes,
     );
     if (titleKept) session.announce(fill(s.titleKept, { title: edit.opened.title }));
+    // Whom it is assigned to and its priority are parts of its notes line, each from what the row
+    // opened on, so a part changed elsewhere meanwhile stops the write (backlog item 847).
+    const { held } = edit;
+    const to = assigneesTo(draft.assignees, held.assignees);
+    const assigned =
+      to !== undefined && !!list.assigns && !row.meta?.newer && !sameAssignees(to, held.assignees);
+    const level = draft.priority === undefined ? held.priority : (draft.priority ?? undefined);
+    const prioritized =
+      draft.priority !== undefined &&
+      !!list.prioritizes &&
+      !row.meta?.newer &&
+      level !== held.priority;
+    const base = editedNotes(edited, edit.opened.notes || null);
+    const parts: NotesChange = {
+      ...base.notes,
+      ...(assigned && { assignees: { from: held.assignees, to: to! } }),
+      ...(prioritized && { priority: { from: held.priority, to: level } }),
+    };
+    const change = Object.keys(parts).length ? { ...base, notes: parts } : base;
     const ops = session.consumer.ops;
     if (!Object.keys(change).length || !ops) return;
     const entry: Sent = {
@@ -2027,8 +2340,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
       values: draft,
       shown: {
         summary: change.summary ?? row.item.summary,
-        description: change.description !== undefined ? change.description : notesOf(row),
+        description: edited.description !== undefined ? edited.description : notesOf(row),
         due: change.due ?? row.item.due,
+        ...(assigned && { assignees: to }),
+        ...(prioritized && { priority: { to: level } }),
       },
     };
     sent.set(row.key, entry);
@@ -2041,7 +2356,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ...editWrite(
         list.id,
         edit.uid,
-        editedNotes(change, edit.opened.notes || null),
+        change,
         list.mask,
         session.gate(list.id, 'allow_edit'),
         notesLimit(session.host.hass(), list.id),
@@ -2070,6 +2385,18 @@ export function createAddRows(parts: AddRowParts): AddRows {
       seed.notesFrom = edit.opened.notes || null;
     }
     if (!sameDraft(draft.due, edit.opened.due)) seed.due = draft.due;
+    // Each from what the row opened on, which the details' Save checks the to-do still holds.
+    const pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
+    const to = assigneesTo(draft.assignees, edit.held.assignees);
+    if (to !== undefined && !sameAssignees(to, edit.held.assignees)) {
+      seed.assignees = to;
+      pickedFrom.assignees = edit.held.assignees;
+    }
+    if (draft.priority !== undefined && (draft.priority ?? undefined) !== edit.held.priority) {
+      seed.priority = draft.priority;
+      pickedFrom.priority = edit.held.priority;
+    }
+    if (Object.keys(pickedFrom).length) seed.pickedFrom = pickedFrom;
     closeEdit(rowKey);
     parts.openDetails?.(row, seed);
   };
@@ -2093,6 +2420,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const done = coarse();
     const more = s.moreOptions;
     const classes = ['todo-add-row', 'open', 'todo-edit-row', notes && 'has-notes'];
+    const picks = picksOf(list, draft, edit.held, !!row.meta?.newer);
+    const picked = picks.offersPriority || picks.offersAssignees;
     return html`<div
       class=${classes.filter(Boolean).join(' ')}
       data-row=${rowKey}
@@ -2103,6 +2432,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
       )}
       style="--calendar-card-todo-ring:${list.ring}"
       @keydown=${(ev: KeyboardEvent) => rowKeys(list, rowKey, ev)}
+      @close=${choiceClosed(state)}
       @pointerdown=${(ev: PointerEvent) => {
         const element = ev.currentTarget as HTMLElement;
         pressing += 1;
@@ -2169,16 +2499,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
           : nothing
       }
       ${
-        list.keeps.date || done || options.meta
+        list.keeps.date || picked || done || options.meta
           ? html`<div class="todo-add-controls">
-              <div class="todo-add-pickers">
+              <div class="todo-add-pickers" @scroll=${fadeOnScroll} @focusin=${revealPill}>
                 ${
                   list.keeps.date
                     ? pickers(list, rowKey, draft, state)
-                    : options.meta
+                    : options.meta && !picked
                       ? html`<span class="todo-meta">${options.meta}</span>`
                       : nothing
-                }
+                }${pickPills(rowKey, picks)}
               </div>
               ${
                 done
@@ -2199,7 +2529,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
             </div>`
           : nothing
       }
-      <button
+      ${rowFaces(list, picks)}<button
         type="button"
         class="todo-add-info"
         aria-label=${more}
@@ -2290,6 +2620,21 @@ export function createAddRows(parts: AddRowParts): AddRows {
         .root()
         ?.querySelectorAll<HTMLTextAreaElement>('.todo-add-field, .todo-add-notes')
         .forEach(grow);
+      for (const bar of watchedBars) {
+        if (bar.isConnected) continue;
+        watchedBars.delete(bar);
+        barSizes?.unobserve(bar);
+      }
+      host
+        .root()
+        ?.querySelectorAll<HTMLElement>('.todo-add-pickers')
+        .forEach((bar) => {
+          markFades(bar);
+          if (barSizes && !watchedBars.has(bar)) {
+            watchedBars.add(bar);
+            barSizes.observe(bar);
+          }
+        });
       for (const [rowKey, from] of glideFrom) {
         glideFrom.delete(rowKey);
         const row = rowOf(rowKey);
@@ -2327,6 +2672,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
       for (const timer of savingTimers) clearTimeout(timer);
       savingTimers.clear();
       clearTimeout(typingTimer);
+      barSizes?.disconnect();
+      watchedBars.clear();
       const own = redraws.get(cardId);
       own?.delete(redraw);
       if (own?.size === 0) redraws.delete(cardId);

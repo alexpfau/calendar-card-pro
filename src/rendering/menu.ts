@@ -20,7 +20,7 @@ import { setSurfaceColor, surfaceColor } from './surface';
 //-----------------------------------------------------------------------------
 
 /** Which menu a dialog is, so the card can close one without the other. */
-export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos';
+export type MenuKind = 'legend' | 'overflow' | 'layout' | 'todos' | 'choice';
 
 /**
  * What the controller needs of a menu besides its dialog: which menu it is, and the classes of
@@ -32,6 +32,11 @@ export interface MenuParts {
   surface: string;
   /** The stand-in carrying the theme's page color. */
   page: string;
+  /**
+   * Which edge of its button the menu lines up with: the inline start, as the toolbar's do, or the
+   * inline end, as a field row's choice does, whose value sits at the row's end (`choice-menu.ts`).
+   */
+  align?: 'start' | 'end';
 }
 
 /**
@@ -80,14 +85,16 @@ const MENU_SURFACE = '--calendar-card-legend-menu-surface';
  * Where the menu goes beside its button.
  *
  * Its inline start lines up with the button's, because the button sits at the start of the
- * action row: the left edge in a left-to-right card, the right edge in a right-to-left one. It
- * is then kept inside the viewport. It opens below the button where it fits, else above where it
+ * action row: the left edge in a left-to-right card, the right edge in a right-to-left one. A
+ * menu aligned to the end lines its inline end up with the button's instead. It is then kept
+ * inside the viewport. It opens below the button where it fits, else above where it
  * fits, else on the roomier side with a height that fits there, scrolling inside.
  *
  * @param anchor - The button's rectangle
  * @param menu - The menu's natural size
  * @param viewport - The viewport's size
  * @param rtl - Whether the card reads right to left
+ * @param align - Which of the button's inline edges the menu lines up with
  * @returns The menu's position, and a maximum height when it needs one
  */
 export function placeMenu(
@@ -95,8 +102,10 @@ export function placeMenu(
   menu: { width: number; height: number },
   viewport: { width: number; height: number },
   rtl: boolean,
+  align: 'start' | 'end' = 'start',
 ): MenuPlacement {
-  const inlineStart = rtl ? anchor.right - menu.width : anchor.left;
+  const rightAligned = rtl !== (align === 'end');
+  const inlineStart = rightAligned ? anchor.right - menu.width : anchor.left;
   const maxLeft = Math.max(MENU_VIEWPORT_INSET, viewport.width - MENU_VIEWPORT_INSET - menu.width);
   const left = Math.min(Math.max(inlineStart, MENU_VIEWPORT_INSET), maxLeft);
 
@@ -196,11 +205,13 @@ function grow(dialog: HTMLDialogElement, opener: HTMLElement): void {
  *
  * @param dialog - The open menu
  * @param opener - Its button
+ * @param align - Which of the button's inline edges the menu lines up with
  * @returns Where the button was, which the menu now sits beside
  */
 function positionMenu(
   dialog: HTMLDialogElement,
   opener: HTMLElement,
+  align: 'start' | 'end' = 'start',
 ): { top: number; left: number } {
   const scrollTop = dialog.scrollTop;
   dialog.style.maxHeight = '';
@@ -215,6 +226,7 @@ function positionMenu(
     { width: menu.width, height: menu.height },
     { width: view?.innerWidth ?? menu.width, height: view?.innerHeight ?? menu.height },
     rtl,
+    align,
   );
   dialog.style.left = `${placement.left}px`;
   dialog.style.top = `${placement.top}px`;
@@ -360,7 +372,7 @@ function activeIn(button: HTMLElement): Element | null {
  * @param pressed - Whether a press opened it, rather than a key
  * @param parts - Which menu it is, and where its stand-ins are
  */
-function openMenu(
+export function openMenu(
   dialog: HTMLDialogElement,
   opener: HTMLElement,
   pressed: boolean,
@@ -375,7 +387,7 @@ function openMenu(
   }
   // In the same task as showModal, so the menu is never painted where the browser first puts
   // it, in the middle of the viewport, nor see-through for a frame.
-  const placedAt = positionMenu(dialog, opener);
+  const placedAt = positionMenu(dialog, opener, parts.align);
   paintMenu(dialog, parts);
   grow(dialog, opener);
   if (pressed) dialog.focus({ preventScroll: true });
@@ -394,6 +406,19 @@ function openMenu(
   };
   const onResize = () => closeMenu(dialog, 'resize');
   const onClose = () => finishClose(dialog);
+  // A scroll inside a shadow root never reaches the window, as a row of pills scrolled sideways
+  // in the card's does, so each root the button is drawn in hears for it too.
+  const roots: ShadowRoot[] = [];
+  for (
+    let root = opener.getRootNode();
+    root instanceof ShadowRoot;
+    root = root.host.getRootNode()
+  ) {
+    roots.push(root);
+  }
+  for (const root of roots) {
+    root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  }
   view.addEventListener('scroll', onScroll, { capture: true, passive: true });
   view.addEventListener('resize', onResize);
   dialog.addEventListener('close', onClose);
@@ -405,6 +430,7 @@ function openMenu(
     reason: undefined,
     placedAt,
     stop: () => {
+      for (const root of roots) root.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('scroll', onScroll, { capture: true });
       view.removeEventListener('resize', onResize);
       dialog.removeEventListener('close', onClose);
@@ -483,7 +509,7 @@ export function repositionMenus(root: ParentNode): void {
     if (!dialog.isConnected || !open.opener.isConnected) {
       closeMenu(dialog, 'gone');
     } else if (root.contains(dialog)) {
-      open.placedAt = positionMenu(dialog, open.opener);
+      open.placedAt = positionMenu(dialog, open.opener, open.parts.align);
       paintMenu(dialog, open.parts);
     }
   }

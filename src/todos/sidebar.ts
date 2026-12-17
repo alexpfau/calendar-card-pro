@@ -1287,9 +1287,11 @@ export function createSidebar(
    * @param more - The rows it holds and does not draw
    * @param title - Its list's name or its section's word, which names the line
    * @param key - Its block's key
+   * @param color - Its list's color, passed on as the ring; none for a section or a profile's block,
+   *   whose header passes none either
    * @returns The line
    */
-  const moreLine = (more: number, title: string, key: string) => {
+  const moreLine = (more: number, title: string, key: string, color?: string) => {
     const anchor = peekLine?.key === key ? peekLine : undefined;
     if (anchor && more > 0) anchor.count = more;
     const count = more > 0 ? more : (anchor?.count ?? 0);
@@ -1306,6 +1308,7 @@ export function createSidebar(
     return html`<button
       type="button"
       class="todo-sb-more"
+      style=${color ? `--calendar-card-todo-ring:${color}` : nothing}
       aria-haspopup="dialog"
       aria-label=${session.inDirection(`${title}: ${text}`)}
       @click=${(ev: Event) => openPeek(key, ev.currentTarget as HTMLElement, count)}
@@ -2222,6 +2225,7 @@ export function createSidebar(
                                   ? (block.profile?.name ?? block.list!.name)
                                   : sectionWord(block.key, !!block.tomorrow),
                                 block.key,
+                                mode === 'lists' && !block.profile ? block.list!.color : undefined,
                               )
                             : nothing
                         }

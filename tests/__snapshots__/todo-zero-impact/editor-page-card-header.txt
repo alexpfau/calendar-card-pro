@@ -7,7 +7,7 @@ dom 2: switcher names todos
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 72580 0ab4db59ed087147
-      #adopted 5174 19cb9c859a1af945
+      #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -860,7 +860,7 @@ dom 2: switcher names todos
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 72580 0ab4db59ed087147
-      #adopted 5174 19cb9c859a1af945
+      #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
       <div class="card-config">

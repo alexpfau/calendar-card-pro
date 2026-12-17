@@ -14479,7 +14479,8 @@ class CalendarCardPro extends LitElement {
    * legend shows (`preselectedCalendarId`), read when pressed so it follows the legend.
    *
    * On a card with lists, + and a pressed day outside Grid open the form shared with a to-do
-   * (spec §10.3): the to-do half due on the event's day, on the list the press adds to, and the
+   * (spec §10.3): the to-do half due on a pressed day and undated from + (backlog item 844), on the
+   * list the press adds to, and the
    * Event | To-do switch where the card can add both; where it can add to-dos alone, the to-do
    * form. Grid's own presses and the card's `add-event` actions add events only, but for a press
    * in a list's own lane, which adds a to-do there (`_addTodoInLane`).
@@ -14509,7 +14510,7 @@ class CalendarCardPro extends LitElement {
     const add =
       shared && !inGrid && !this._isBeingEdited && this._listsTakeTodos
         ? this._todos?.sharedAdd?.(this._todoHost, {
-            // A pressed day's, else today: + seeds the to-do today wherever the event starts.
+            // A pressed day's, else today; only a pressed day dates the to-do (backlog item 844).
             day: hit !== undefined || dayTimestamp !== undefined ? times.start : new Date(),
             seeded: hit !== undefined || dayTimestamp !== undefined,
             events: this._canAddEvents,

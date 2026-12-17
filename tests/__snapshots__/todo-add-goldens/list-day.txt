@@ -121,18 +121,19 @@
       #text "\n          "
     #text " "
     #comment "?lit$#$"
-    <label class="cell calendar popup field">
+    <button type="button" aria-haspopup="listbox" aria-expanded="false" class="cell calendar popup field" aria-controls="event-calendar-menu-list" aria-label="Calendar, Anna">
       #text "\n      "
+      #comment "?lit$#$"
       #comment "?lit$#$"
       <svg class="field-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         #text "\n        "
         #comment "?lit$#$"
         <path d="M19 3H18V1H16V3H8V1H6V3H5C3.89 3 3 3.9 3 5V19C3 20.11 3.9 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.9 20.11 3 19 3M19 19H5V9H19V19M19 7H5V5H19V7Z">
         #text "\n      "
-      <span class="field-label" aria-hidden="true">
+      <span class="field-label">
         #comment "?lit$#$"
         #text "Calendar"
-      <span class="field-value" aria-hidden="true">
+      <span class="field-value">
         #comment "?lit$#$"
         <span class="dot" style="background:var(--primary-color, #03a9f4)">
         <span>
@@ -144,26 +145,50 @@
         #comment "?lit$#$"
         <path d="M12,18.17L8.83,15L7.42,16.41L12,21L16.59,16.41L15.17,15M12,5.83L15.17,9L16.58,7.59L12,3L7.41,7.59L8.83,9L12,5.83Z">
         #text "\n  "
+      #comment "?"
+      #text "\n    "
+    #text "\n    "
+    <dialog class="choice-menu" id="event-calendar-menu" aria-label="Calendar">
       #text "\n      "
-      <select class="field-select" aria-label="Calendar">
-        @value "calendar.anna"
+      <div class="choice-menu-list" role="listbox" id="event-calendar-menu-list" aria-label="Calendar">
         #text "\n        "
         #comment "?lit$#$"
         #comment ""
-        <option value="calendar.anna" selected="">
-          #text "\n              "
+        #comment "?lit$#$"
+        <button type="button" role="option" tabindex="-1" class="choice-option selected" data-key="calendar.anna" data-label="Anna" aria-selected="true">
+          #text "\n                "
+          <span class="choice-check" aria-hidden="true">
+            #comment "?lit$#$"
+            <svg viewBox="0 0 24 24" focusable="false">
+              #text "\n                          "
+              #comment "?lit$#$"
+              <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z">
+              #text "\n                        "
           #comment "?lit$#$"
-          #text "Anna"
-          #text "\n            "
+          <span class="dot" style="background:var(--primary-color, #03a9f4)">
+          <span class="choice-word" dir="auto">
+            #comment "?lit$#$"
+            #text "Anna"
+          #text "\n              "
         #comment ""
         #comment ""
-        <option value="calendar.ben">
-          #text "\n              "
+        #comment "?lit$#$"
+        <button type="button" role="option" tabindex="-1" class="choice-option" data-key="calendar.ben" data-label="Ben" aria-selected="false">
+          #text "\n                "
+          <span class="choice-check" aria-hidden="true">
+            #comment "?lit$#$"
           #comment "?lit$#$"
-          #text "Ben"
-          #text "\n            "
+          <span class="dot" style="background:var(--primary-color, #03a9f4)">
+          <span class="choice-word" dir="auto">
+            #comment "?lit$#$"
+            #text "Ben"
+          #text "\n              "
         #comment ""
         #text "\n      "
+      #text "\n      "
+      <span class="choice-menu-surface" aria-hidden="true">
+      #text "\n      "
+      <span class="choice-menu-page" aria-hidden="true">
       #text "\n    "
     #text " "
     #comment "?lit$#$"

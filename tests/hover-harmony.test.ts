@@ -95,7 +95,9 @@ function family(value: string): string {
   // filled with the primary as Save is, and lays the color away from its text the same way
   // (backlog item 562).
   const layer = /^linear-gradient\( ?var\(--([\w-]+)\), var\(--\1\) ?\)$/.exec(v)?.[1];
-  if (layer === 'hover-wash' || layer === 'press-wash') return 'wash';
+  // The card's one menu (choice-menu.ts) takes the popover's wash over a popover, the card's over
+  // the card, through a token of its own.
+  if (/^(hover|press)-wash$|^choice-wash-(hover|pressed)$/.test(layer ?? '')) return 'wash';
   if (/^(accent|todo-add)-(hover|press)$/.test(layer ?? '')) return 'away from its text';
   if (layer === 'danger-hover' || layer === 'danger-press') return 'own red';
   if (/^var\(--calendar-card-toolbar-fill-(hover|pressed)\)$/.test(v)) return 'fill';
@@ -275,7 +277,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-picker:hover | step',
       "todos | .todo-add-choice[aria-disabled='true']:hover | clear",
       'todos | .todo-rail-row:not(.selected):hover | wash',
-      'todos | .todo-info:hover | wash',
+      'todos | .todo-info:hover::before | wash',
       'todos | .todo-add-info:hover | wash',
       'todos | button.todo-sb-more:hover | wash',
       'todos | .todo-more:hover | wash',
@@ -292,7 +294,7 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-picker:active | step',
       "todos | .todo-add-choice[aria-disabled='true']:active | clear",
       'todos | .todo-rail-row:not(.selected):active | wash',
-      'todos | .todo-info:active | wash',
+      'todos | .todo-info:active::before | wash',
       'todos | .todo-add-info:active | wash',
       'todos | button.todo-sb-more:active | wash',
       'todos | .todo-more:active | wash',
@@ -306,8 +308,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-entry:active | wash',
       'todos | button.todo-grid-overdue:active | wash',
       "todos | .todo-mark-overdue[role='button']:active | wash",
-      'todos | .todo-pick-option:hover | wash',
-      'todos | .todo-pick-option:active | wash',
       'todos | .todo-which-choice:not(:disabled):hover | wash',
       'todos | .todo-which-choice:not(:disabled):active | wash',
       // The Day Panel's title washes as its rows do; Close as the popover's buttons.
@@ -320,6 +320,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // one's red.
       'event popover | .cell:hover | var(--cell-hover)',
       'event popover | button.cell:active | wash',
+      // The one menu every choice opens, and a repeat row's button (backlog item 843).
+      "event popover | .choice-option:not([aria-disabled='true']):hover | wash",
+      "event popover | .choice-option:not([aria-disabled='true']):active | wash",
+      'event popover | .row-choice:hover | wash',
+      'event popover | .row-choice:active | wash',
       'event popover | .btn:hover | wash',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',
@@ -819,15 +824,20 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       .replace(/:(hover|active|focus-visible)\b|\[data-ring-hover\]/g, '')
       .match(/::[\w-]+|[.#][\w-]+|\[[^\]]*\]|(?<![\w-])[a-z][\w-]*(?![\w(-])|>/g) ?? [];
 
-  /** Whether `rule` reaches `painted`: its parts in order, on the same pseudo-element. */
+  /**
+   * Whether `rule` reaches `painted`: its parts in order, on the same pseudo-element where
+   * `samePseudo` asks for it, and otherwise with every pseudo-element set aside on both sides, so
+   * an outline drawn on the painted circle (`.todo-info:hover::before`) reaches it as well.
+   */
   const reaches = (rule: string, painted: string, samePseudo: boolean): boolean => {
-    const ruleParts = parts(rule);
-    const paintedParts = parts(painted);
     const pseudo = (list: string[]) => list.find((part) => part.startsWith('::')) ?? '';
-    if (samePseudo && pseudo(ruleParts) !== pseudo(paintedParts)) return false;
+    const element = (list: string[]) =>
+      samePseudo ? list : list.filter((part) => !part.startsWith('::'));
+    if (samePseudo && pseudo(parts(rule)) !== pseudo(parts(painted))) return false;
+    const ruleParts = element(parts(rule));
     let at = 0;
-    for (const part of paintedParts) if (part === ruleParts[at]) at += 1;
-    return at === ruleParts.filter((part) => samePseudo || !part.startsWith('::')).length;
+    for (const part of element(parts(painted))) if (part === ruleParts[at]) at += 1;
+    return at === ruleParts.length;
   };
 
   /** Every selector that paints a hover or a press other than clearing one. */
@@ -883,7 +893,8 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
       expect(missing, state).toEqual([]);
     }
     // A press ties a hover's specificity and comes after it, so a mouse's press shows doubled;
-    // neither is drawn over the keyboard's ring, nor on a press made from the keyboard.
+    // neither is drawn over the keyboard's ring, nor on a press made from the keyboard, whether on
+    // the control or on the circle it paints.
     const drawn = (value: string) =>
       all
         .filter((d) => d.at.some((at) => at.includes('forced-colors')) && flat(d.value) === value)
@@ -893,10 +904,14 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
           ),
         );
     expect(
-      drawn('1px dashed Highlight').filter((s) => !s.endsWith(':hover:not(:focus-visible)')),
+      drawn('1px dashed Highlight').filter(
+        (s) => !/:hover:not\(:focus-visible\)(::before)?$/.test(s),
+      ),
     ).toEqual([]);
     expect(
-      drawn('3px double Highlight').filter((s) => !s.endsWith(':active:not(:focus-visible)')),
+      drawn('3px double Highlight').filter(
+        (s) => !/:active:not\(:focus-visible\)(::before)?$/.test(s),
+      ),
     ).toEqual([]);
     // A control whose outline says it is pressed or selected answers the pointer over it.
     for (const selected of drawn('2px solid Highlight').filter((s) =>
@@ -1073,8 +1088,13 @@ describe('every hover and press, in motion and in forced colors (backlog item 73
     // every checkbox), else the card's accent.
     const items = [
       '.todo-row',
-      // An open edit row, whose ⓘ and date and time buttons answer in the list's color (item 758).
-      '.todo-edit-row',
+      // An inline add or edit row, whose ⓘ and date, time and list buttons answer in the list's
+      // color (backlog items 758 and 840).
+      '.todo-add-row',
+      // "+N more" on a list's card or page (backlog item 839) and in the sidebar's Lists mode, and
+      // the Overdue fold toggle below.
+      '.todo-more',
+      'button.todo-sb-more',
       '.todo-line',
       '.todo-grid-pill',
       '.todo-grid-marker',

@@ -10,6 +10,7 @@ import { css } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -200,6 +201,8 @@ const children = (element: Element | null | undefined): string[] =>
 function following(element: Element): string[] {
   const after: string[] = [];
   for (let at = element.nextElementSibling; at; at = at.nextElementSibling) {
+    // A choice's menu sits closed beside its row (choice-menu.ts), no row of its own.
+    if (at.matches('dialog.choice-menu')) continue;
     // A picker row is named by what it picks, so a swap or a second one shows.
     const pick = at.getAttribute('data-pick');
     after.push(pick ? `${at.className} ${pick}` : at.className);
@@ -798,6 +801,9 @@ describe('the To-dos view', () => {
       'todo-add-field',
       'todo-add-notes',
       'todo-picker',
+      // Priority and Assigned to, each its icon alone until something is picked (backlog item 847).
+      'todo-picker todo-picker-priority todo-picker-bare',
+      'todo-picker todo-picker-assignees todo-picker-bare',
       'todo-add-cancel',
       'todo-add-send',
       'todo-add-info',
@@ -1025,21 +1031,19 @@ describe('the To-dos view', () => {
     await press(card, '.todo-tile[data-at="all"]');
     await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
     const root = await popover(card, at);
-    const select = () => root.querySelector<HTMLSelectElement>('select')!;
-    const options = () => [...select().options].map((option) => option.value);
-    expect(options()).toEqual([CHORES, SHOPPING]);
+    const list = () => choiceAt(root, '.cell.calendar')!;
+    expect(list().keys).toEqual([CHORES, SHOPPING]);
+    // The menu open as the list is hidden: its option for Shopping is pressed after.
+    list().trigger.click();
+    const stale = list().options[1];
 
     await press(other, chip(SHOPPING));
     await settle([card]);
-    expect(options()).toEqual([CHORES]);
+    expect(list().keys).toEqual([CHORES]);
     // A pick of the list hidden since is not taken.
-    const stale = document.createElement('option');
-    stale.value = SHOPPING;
-    select().append(stale);
-    select().value = SHOPPING;
-    select().dispatchEvent(new Event('change', { bubbles: true }));
+    stale.click();
     await settle([card]);
-    expect(select().value).toBe(CHORES);
+    expect(list().value).toBe(CHORES);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Bins in';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -1056,13 +1060,11 @@ describe('the To-dos view', () => {
     await press(card, '.todo-tile[data-at="all"]');
     await press(card, `[data-group="board:${CHORES}"] .todo-add-to`);
     const root = await popover(card, at);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    select.value = SHOPPING;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', SHOPPING);
     await settle([card]);
     await press(other, chip(SHOPPING));
     await settle([card]);
-    expect(root.querySelector<HTMLSelectElement>('select')!.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(SHOPPING);
   });
 
   it('tells open details a list another card hid, which Move then does not offer (670)', async () => {
@@ -1073,12 +1075,10 @@ describe('the To-dos view', () => {
     await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
     await press(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-info`);
     const root = await popover(card, at);
-    const select = () => root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    const options = () => [...select().options].map((option) => option.value);
-    expect(options()).toEqual([CHORES, SHOPPING]);
+    expect(choiceAt(root, '.cell.calendar')!.keys).toEqual([CHORES, SHOPPING]);
     await press(other, chip(SHOPPING));
     await settle([card]);
-    expect(root.querySelector('.cell.calendar select')).toBeNull();
+    expect(choiceAt(root, '.cell.calendar')).toBeNull();
   });
 
   it('draws the filter as its button alone in the To-dos view, where the calendar draws it too (708)', async () => {
@@ -1228,16 +1228,13 @@ describe('the To-dos view', () => {
     await press(card, '[data-view="todos"]');
     await press(card, '.toolbar-start .add-event-button');
     const before = await popover(card, at);
-    expect([...before.querySelectorAll('select option')].map((option) => text(option))).toEqual([
-      'Chores',
-      'Shopping',
-    ]);
+    expect(choiceAt(before, '.cell.calendar')!.labels).toEqual(['Chores', 'Shopping']);
     document.querySelector(requests[requests.length - 1].dialogTag)?.remove();
 
     await toggleInMenu(card, CHORES);
     await press(card, '.toolbar-start .add-event-button');
     const after = await popover(card, at);
-    expect(after.querySelector('select')).toBeNull();
+    expect(choiceAt(after, '.cell.calendar')).toBeNull();
     expect(text(after.querySelector('.cell.calendar .field-value'))).toBe('Shopping');
   });
 
@@ -2661,6 +2658,8 @@ describe('the to-do popover', () => {
     expect(rows).toEqual([
       // Its icon first, as every field row's (backlog item 827).
       ['.todo-due.open > .row', 'grid-template-columns', '20px minmax(0, 1fr) auto'],
+      // A switch's row makes a 44px tile, as every field tile is (backlog item 843).
+      ['.todo-due.open > .row:has(> .switch)', 'min-block-size', '24px'],
       ['.todo-due.open > .row > .key', 'text-align', 'start'],
       ['.todo-due.open > .row > .key:empty', 'display', 'none'],
       ['.todo-due.open > .row > .fields', 'grid-column', '2 / -1'],
@@ -2898,12 +2897,12 @@ describe('the to-do popover', () => {
         [WORK]: { state: '0', attributes: { supported_features: 15, friendly_name: 'Work' } },
       });
       const { card, root, enter } = await addForm(at, 'Bins in', [CHORES, SHOPPING, WORK]);
-      const select = root.querySelector<HTMLSelectElement>('select')!;
+      const list = () => choiceAt(root, '.cell.calendar')!;
+      const held = () => list().options.find((option) => option.dataset.key === list().value)!;
       const expected = picked ? SHOPPING : CHORES;
       const name = picked ? 'Shopping' : 'Chores';
       if (picked) {
-        select.value = expected;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
+        choose(root, '.cell.calendar', expected);
         await settle([card]);
       }
       const withList = (state: string) => ({
@@ -2915,16 +2914,15 @@ describe('the to-do popover', () => {
       enter();
       await settle([card]);
       expect(at.fake.calls).toEqual([]);
-      const option = select.selectedOptions[0];
-      expect(select.value).toBe(expected);
-      expect(text(option)).toBe(`${name} · Unavailable`);
-      expect(option?.disabled).toBe(true);
+      expect(list().value).toBe(expected);
+      expect(held().dataset.label).toBe(`${name} · Unavailable`);
+      expect(held().getAttribute('aria-disabled')).toBe('true');
       expect(button(root, 'Add')!.disabled).toBe(true);
 
       card.hass = withList('4') as Types.Hass;
       await settle([card]);
-      expect(select.value).toBe(expected);
-      expect(text(select.selectedOptions[0])).toBe(name);
+      expect(list().value).toBe(expected);
+      expect(held().dataset.label).toBe(name);
       enter();
       await settle([card]);
       expect(at.fake.calls.map((call) => call.message)).toEqual([
@@ -2946,10 +2944,8 @@ describe('the to-do popover', () => {
       },
     });
     const { card, root, enter } = await addForm(at, 'Bins in', [ALPHA, CHORES, SHOPPING]);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
     for (const target of [SHOPPING, CHORES]) {
-      select.value = target;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      choose(root, '.cell.calendar', target);
       await settle([card]);
     }
     card.hass = {
@@ -2959,9 +2955,10 @@ describe('the to-do popover', () => {
     await settle([card]);
     at.fake.push(ALPHA, []);
     await settle([card]);
-    expect([...select.options].map((option) => option.value)).toEqual([ALPHA, CHORES, SHOPPING]);
-    expect(select.value).toBe(CHORES);
-    expect(text(select.selectedOptions[0])).toBe('Chores');
+    const list = choiceAt(root, '.cell.calendar')!;
+    expect(list.keys).toEqual([ALPHA, CHORES, SHOPPING]);
+    expect(list.value).toBe(CHORES);
+    expect(text(list.trigger.querySelector('.field-value'))).toBe('Chores');
     enter();
     await settle([card]);
     expect(at.fake.calls[0]?.message.target).toEqual({ entity_id: CHORES });
@@ -2975,14 +2972,17 @@ describe('the to-do popover', () => {
       states: { ...at.hass.states, [CHORES]: { ...at.hass.states[CHORES], state: 'unavailable' } },
     } as Types.Hass;
     await settle([card]);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    select.focus();
-    select.value = SHOPPING;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    const trigger = choiceAt(root, '.cell.calendar')!.trigger;
+    trigger.focus();
+    // From the keyboard: the menu opens on the list held, and Enter on Shopping picks it.
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    choiceAt(root, '.cell.calendar')!
+      .options.find((o) => o.dataset.key === SHOPPING)!
+      .click();
     await settle([card]);
-    expect(root.querySelector('select')).toBe(select);
-    expect(root.activeElement).toBe(select);
-    expect(text(select.selectedOptions[0])).toBe('Shopping');
+    expect(choiceAt(root, '.cell.calendar')!.trigger).toBe(trigger);
+    expect(root.activeElement).toBe(trigger);
+    expect(text(trigger.querySelector('.field-value'))).toBe('Shopping');
     expect(button(root, 'Add')!.disabled).toBe(false);
   });
 
@@ -3051,9 +3051,7 @@ describe('the to-do popover', () => {
     const { card, root, enter } = await addForm(at, 'Bins in');
     await flip(card, root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!, true);
     expect(root.querySelector('.todo-due input[type="time"]')).toBeNull();
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    select.value = SHOPPING;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', SHOPPING);
     await settle([card]);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
     expect([time.getAttribute('aria-required'), time.value]).toEqual(['true', '11:00']);
@@ -4035,5 +4033,98 @@ describe('the rail’s tiles by arrow (backlog item 648)', () => {
     down(tiles()[0], 'ArrowDown');
     await settle([card]);
     expect(card.shadowRoot!.activeElement).toBe(tiles()[1]);
+  });
+});
+
+describe('list-accented row (i) and "+N more" (backlog items 838 and 839)', () => {
+  it('draws row (i) icons in --calendar-card-todo-ring instead of plain primary blue', async () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    const infoColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 &&
+        each.selectors.includes('.todo-info .todo-icon') &&
+        each.property === 'color',
+    );
+    expect(infoColors.map((each) => each.value)).toEqual([
+      'var(--calendar-card-todo-ring, var(--primary-color))',
+    ]);
+    const addInfoColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 &&
+        each.selectors.includes('.todo-add-info .todo-icon') &&
+        each.property === 'color',
+    );
+    expect(addInfoColors.map((each) => each.value)).toEqual([
+      'var(--calendar-card-todo-ring, var(--primary-color))',
+    ]);
+
+    // Checkable and read-only rows both supply --calendar-card-todo-ring on .todo-row.
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    at.fake.push(CHORES, [pushed('c1', 'Mop floor')]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+    const row = $(card, `[data-group="board:${CHORES}"] .todo-row`)!;
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+    expect(row.querySelector('.todo-info .todo-icon')).not.toBeNull();
+  });
+
+  it('draws "+N more" in its list’s accent on All, List and Completed, and leaves Today neutral', async () => {
+    const sheet = declarations(todoStyles(css).cssText);
+    const moreColors = sheet.filter(
+      (each) =>
+        each.at.length === 0 && each.selectors.includes('.todo-more') && each.property === 'color',
+    );
+    expect(moreColors.map((each) => each.value)).toEqual(['var(--todo-heading-ink)']);
+    expect(
+      sheet.some(
+        (each) =>
+          each.at.length === 0 &&
+          each.property === '--todo-heading-ink' &&
+          each.selectors.includes('.todo-more'),
+      ),
+    ).toBe(true);
+    expect(
+      sheet.some(
+        (each) =>
+          each.at.length === 0 &&
+          each.property === '--calendar-card-state-color' &&
+          each.selectors.includes('.todo-more'),
+      ),
+    ).toBe(true);
+
+    const at = home();
+    const card = await mount(LIST_CARD, at);
+    const many = Array.from({ length: 35 }, (_, n) =>
+      pushed(`c${n}`, `Chore ${n}`, { due: '2026-11-20' }),
+    );
+    const doneMany = Array.from({ length: 35 }, (_, n) =>
+      pushed(`d${n}`, `Done ${n}`, { status: 'completed' }),
+    );
+    at.fake.push(CHORES, [...many, ...doneMany]);
+    await settle([card]);
+    await press(card, '[data-view="todos"]');
+
+    // All board card "+N more" carries the list's color.
+    const boardMore = $(card, `[data-group="board:${CHORES}"] > .todo-more`)!;
+    expect(boardMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // List page open and Completed fold "+N more" both carry the list's color.
+    await press(card, `.todo-rail-row[data-at="list:${CHORES}"]`);
+    const listMore = $(card, `[data-group="list:${CHORES}"] > .todo-more`)!;
+    expect(listMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+    await press(card, '.todo-fold');
+    const foldMore = $(card, `[data-group="fold:${CHORES}"] > .todo-more`)!;
+    expect(foldMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // Completed by list "+N more" carries the list's color.
+    await press(card, '.todo-tile[data-at="completed"]');
+    const completedMore = $(card, `[data-group="completed:${CHORES}"] > .todo-more`)!;
+    expect(completedMore.style.getPropertyValue('--calendar-card-todo-ring')).toMatch(/purple/);
+
+    // Today's Any Time "+N more" mixes lists and carries no list color.
+    await press(card, '.todo-tile[data-at="today"]');
+    const todayMore = $(card, '[data-group="today:anyTime"] > .todo-more')!;
+    expect(todayMore.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
   });
 });

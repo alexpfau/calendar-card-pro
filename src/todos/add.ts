@@ -8,7 +8,7 @@
 import type { TemplateResult } from 'lit';
 
 import { TODO_CHOICE_MEMBERS } from './choice';
-import type { Due } from './due';
+import { type Due, NO_DUE } from './due';
 import type { AddPress as CalendarPress } from './kit';
 import type { Model } from './model';
 import { addSession } from './popover';
@@ -127,12 +127,18 @@ export function sharedAdd(
   const added = (kind: AddMode) => {
     if (remembers && !ended) host.store({ add: kind });
   };
-  const due: Due = press.due ?? {
-    kind: 'date',
-    y: press.day.getFullYear(),
-    m: press.day.getMonth() + 1,
-    d: press.day.getDate(),
-  };
+  // A new to-do starts with no due date (backlog item 844), unless the press named a day, a day
+  // tapped or a Day Panel's own, or the To-dos view's destination did.
+  const due: Due =
+    press.due ??
+    (press.seeded
+      ? {
+          kind: 'date',
+          y: press.day.getFullYear(),
+          m: press.day.getMonth() + 1,
+          d: press.day.getDate(),
+        }
+      : NO_DUE);
   const time = pressedTime(press);
   return {
     mode,

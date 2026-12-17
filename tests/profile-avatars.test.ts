@@ -24,6 +24,7 @@ import {
   avatarLetters,
   initialsOf,
   isSmallAvatarSize,
+  isSmallRowAvatar,
   lettersAreWide,
   renderAvatar,
 } from '../src/todos/avatar';
@@ -151,12 +152,15 @@ describe('renderAvatar', () => {
     expect(avatar.querySelector('span')).toBeNull();
   });
 
-  it('draws one letter at a written size under 16 px, as a Month line’s', () => {
+  it('draws one letter at a written size under 16 px, and on a row unset, a label’s 1em', () => {
     expect(isSmallAvatarSize('12px')).toBe(true);
     expect(isSmallAvatarSize(' 15.5PX ')).toBe(true);
     expect(isSmallAvatarSize('16px')).toBe(false);
     expect(isSmallAvatarSize('0.8em')).toBe(false);
     expect(isSmallAvatarSize(undefined)).toBe(false);
+    expect(isSmallRowAvatar(undefined)).toBe(true);
+    expect(isSmallRowAvatar('1.5em')).toBe(false);
+    expect(isSmallRowAvatar('12px')).toBe(true);
   });
 
   it('draws an icon and an emoji on a filled disc', () => {
