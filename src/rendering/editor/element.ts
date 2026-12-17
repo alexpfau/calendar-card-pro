@@ -11838,7 +11838,14 @@ export class CalendarCardProEditor extends LitElement {
           type="button"
           class="text-button"
           data-focus="started-with"
-          @click=${() => this._focusSoon([Focus.byFocusKey(`row:${key}`)])}
+          @click=${() => {
+            // The first calendar's profile, whose page changes it (backlog item 821).
+            const owner = Profiles.ownerOfEntry(this._rawConfig, 0)?.id;
+            this._focusSoon([
+              ...(owner === undefined ? [] : [Focus.byFocusKey(`profile-row:${owner}`)]),
+              Focus.byFocusKey(`row:${key}`),
+            ]);
+          }}
         >
           ${this._string(ctx, 'calendars.change_multiple')}
         </button>

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CURRENT_CONFIG_VERSION, pickerStarter } from '../src/config/config';
+import * as Profiles from '../src/rendering/editor/profiles';
 import {
   type QuickSetupAnswers,
   answersForStory,
@@ -18,7 +19,6 @@ import {
   startedWith,
   storyColors,
 } from '../src/rendering/editor/quick-setup';
-import * as Profiles from '../src/rendering/editor/profiles';
 import { STORIES, storyById } from '../src/rendering/editor/stories';
 
 /** A configuration as the editor holds it once open (`profiles.ts` › `open`). */
