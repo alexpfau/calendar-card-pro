@@ -2895,10 +2895,7 @@ describe('a to-do ring beside words (backlog items 510 and 512)', () => {
     ]);
     // A ring standing among its words' boxes, a narrow Columns row's drawn ring among them: on
     // their baseline, its bottom edge its own, moved down by the same amount.
-    for (const ring of [
-      '.todo-line-ring',
-      '.todo-cell .todo-body::before',
-    ]) {
+    for (const ring of ['.todo-line-ring', '.todo-cell .todo-body::before']) {
       expect(at(ring, '').slice(0, 3), ring).toEqual([
         'align-self: baseline',
         'position: relative',
