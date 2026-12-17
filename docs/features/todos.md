@@ -934,6 +934,8 @@ Press a to-do in the To-dos view to edit it where it is, as you add one: its tit
 its date and time, with no form to open and nothing to save. The row opens with the cursor where you
 pressed, in the title or the notes, and the date's menu opens when you press its date.
 
+- Date and time pills use the list's accent. An overdue date keeps the overdue word's color and
+  uses the overdue accent for its fill and open-menu ring, in the add row too.
 - Leaving the row saves what you changed: press anywhere else, another to-do, **Return** in the
   title or **Ctrl+Return** (**⌘+Return** on a Mac) anywhere, or switch to another list. On a touch
   screen, **Done** at the end of the date line saves too. **Return** in the notes starts a new line.
