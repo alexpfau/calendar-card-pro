@@ -2489,7 +2489,11 @@ export class CalendarCardProEditor extends LitElement {
               ? root.querySelector<HTMLElement>(Focus.byFocusKey(`profile-row:${key}`))
               : kind === 'todo_list'
                 ? root.querySelector<HTMLElement>(Focus.byFocusKey(`todo-row:${key}`))
-                : null;
+                : kind === 'src-handle'
+                  ? root.querySelector<HTMLElement>(
+                      `${Focus.byFocusKey(focusKey!)}, ${Focus.byFocusKey(`source:${key}`)}`,
+                    )
+                  : null;
     if (target) {
       target.focus({ preventScroll: true });
       target.scrollIntoView?.({ block: 'nearest' });
@@ -6515,6 +6519,15 @@ export class CalendarCardProEditor extends LitElement {
     }
     if (this._moveByKey(event)) return;
     if (event.key !== 'Escape') return;
+    // All Calendars & Lists: Escape cancels its question, its drag or its grab before anything.
+    const held = this._sources.ask?.source ?? this._sources.grab?.source;
+    if (this._nav.route.kind === 'sources' && (held !== undefined || this._sourceDrag)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this._sourceDrag !== undefined) this._sourceDrag.cancel();
+      else this._putSourceBack(held!, true);
+      return;
+    }
     if (this._pickingAt !== undefined) {
       event.preventDefault();
       event.stopPropagation();
@@ -11476,7 +11489,10 @@ export class CalendarCardProEditor extends LitElement {
             focus: `move-emptied-keep:${id}`,
             onPress: () => {
               this._moveEmptied = this._moveEmptied.filter((each) => each !== id);
-              this._focusSoon([Focus.byFocusKey(`profile-row:${id}`)]);
+              this._focusSoon([
+                Focus.byFocusKey(`profile-row:${id}`),
+                Focus.byFocusKey(`src-head:${id}`),
+              ]);
             },
           },
           ' link-button',
@@ -11493,6 +11509,7 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _openAllSources(opener: string): void {
     this._sourceDrag?.cancel();
+    this._sourceDrag = undefined;
     this._sources = { query: '', only: 'all' };
     this._open({ kind: 'sources' }, opener);
   }
@@ -11507,7 +11524,11 @@ export class CalendarCardProEditor extends LitElement {
     /** The keyboard grab: what it holds, and the place it shows, among its places. */
     readonly grab?: { readonly source: MoveCopy.Source; readonly at: number };
     /** A pointer drag: what it holds, and the place under the pointer, where there is one. */
-    readonly drag?: { readonly source: MoveCopy.Source; readonly at?: number };
+    readonly drag?: {
+      readonly source: MoveCopy.Source;
+      readonly at?: number;
+      readonly slot?: SourceMove.Slot;
+    };
     /** The question: what it moves, and where. */
     readonly ask?: { readonly source: MoveCopy.Source; readonly slot: SourceMove.Slot };
   } = { query: '', only: 'all' };
@@ -11587,29 +11608,41 @@ export class CalendarCardProEditor extends LitElement {
         place: this._slotWords(slot),
       }),
     ];
+    const takes = this._takesWords(source, slot);
+    if (takes !== undefined) words.push(`${takes}.`);
     const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
-    if (effect !== undefined && effect.changes.length > 0) {
-      const profile = Profiles.profileOf(this._rawConfig, slot.profile);
-      const labels: Record<MoveCopy.Look, string> = {
-        visibility: this._string(ctx, 'profiles.flow.look.visibility'),
-        color: this._string(ctx, 'profiles.color'),
-        avatar: this._string(ctx, 'profiles.flow.review.prefix'),
-        chip: this._string(ctx, 'toolbar.legend'),
-        lane: this._string(ctx, 'profiles.lane'),
-      };
-      words.push(
-        this._string(ctx, 'profiles.sources.takes', {
-          profile: profile ? this._profileName(profile) : slot.profile,
-          looks: EditorLocalize.formatList(
-            ctx.language,
-            effect.changes.map((look) => labels[look]),
-            'conjunction',
-          ),
-        }),
-      );
-    }
     if (effect?.widens) words.push(this._string(ctx, 'profiles.sources.asks'));
     return words.join(' ');
+  }
+
+  /**
+   * What a drop at a place takes from another profile, as Move & Copy's review reads it: "Takes
+   * from Ben: Color and Lane".
+   *
+   * @param source - What moves
+   * @param slot - Where
+   * @returns The words, or undefined where it takes nothing
+   */
+  private _takesWords(source: MoveCopy.Source, slot: SourceMove.Slot): string | undefined {
+    const ctx = this._ctx;
+    const effect = SourceMove.effectOf(this._moveTree(), source, slot, this.hass ?? undefined);
+    if (effect === undefined || effect.changes.length === 0) return undefined;
+    const profile = Profiles.profileOf(this._rawConfig, slot.profile);
+    const labels: Record<MoveCopy.Look, string> = {
+      visibility: this._string(ctx, 'profiles.flow.look.visibility'),
+      color: this._string(ctx, 'profiles.color'),
+      avatar: this._string(ctx, 'profiles.flow.review.prefix'),
+      chip: this._string(ctx, 'toolbar.legend'),
+      lane: this._string(ctx, 'profiles.lane'),
+    };
+    return this._string(ctx, 'profiles.sources.takes', {
+      profile: profile ? this._profileName(profile) : slot.profile,
+      looks: EditorLocalize.formatList(
+        ctx.language,
+        effect.changes.map((look) => labels[look]),
+        'conjunction',
+      ),
+    });
   }
 
   /**
@@ -11704,7 +11737,13 @@ export class CalendarCardProEditor extends LitElement {
         place: this._slotWords(found.slots[found.own]),
       }),
     );
-    if (refocus) this._focusSoon([Focus.byFocusKey(`src-handle:${MoveCopy.sourceKey(source)}`)]);
+    if (refocus) {
+      this._focusSoon([
+        Focus.byFocusKey(`src-handle:${MoveCopy.sourceKey(source)}`),
+        Focus.byFocusKey(`source:${MoveCopy.sourceKey(source)}`),
+        Focus.byFocusKey('sources-only-search'),
+      ]);
+    }
   }
 
   /**
@@ -11737,11 +11776,14 @@ export class CalendarCardProEditor extends LitElement {
       const profile = id === undefined ? undefined : Profiles.profileOf(this._rawConfig, id);
       return profile ? this._profileName(profile) : (id ?? '');
     };
-    return this._string(this._ctx, 'profiles.flow.review.who_change', {
+    const words = {
       items: this._sourceName(source),
       from: name(item?.owner),
       to: name(slot.profile),
-    });
+    };
+    return item?.kind === 'list'
+      ? this._string(this._ctx, 'profiles.sources.ask_list', words)
+      : this._string(this._ctx, 'profiles.flow.review.who_change', words);
   }
 
   /**
@@ -11753,10 +11795,14 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _writeSourceMove(source: MoveCopy.Source, slot: SourceMove.Slot): void {
     const key = MoveCopy.sourceKey(source);
-    const words = this._string(this._ctx, 'profiles.sources.moved', {
-      name: this._sourceName(source),
-      place: this._slotWords(slot),
-    });
+    const takes = this._takesWords(source, slot);
+    const words = [
+      this._string(this._ctx, 'profiles.sources.moved', {
+        name: this._sourceName(source),
+        place: this._slotWords(slot),
+      }),
+      ...(takes === undefined ? [] : [takes]),
+    ].join('. ');
     let emptied: string | undefined;
     this._sources = { ...this._sources, grab: undefined, drag: undefined, ask: undefined };
     const done = this._commit(
@@ -11813,20 +11859,34 @@ export class CalendarCardProEditor extends LitElement {
             if (Math.abs(height - y) < Math.abs(heights[at!] - y)) at = index;
           });
         }
-        if (this._sources.drag?.at !== at)
-          this._sources = { ...this._sources, drag: { source, at } };
+        if (this._sources.drag?.at !== at) {
+          this._sources = {
+            ...this._sources,
+            drag: { source, at, slot: at === undefined ? undefined : found.slots[at] },
+          };
+        }
       },
-      (dropped) => {
+      (outcome) => {
         this._sourceDrag = undefined;
         this._sourcePlaces = undefined;
+        const slot = this._sources.drag?.slot;
+        this._sources = { ...this._sources, drag: undefined };
+        // A press that never lifted is a click on the handle, which picks the row up or drops it.
+        if (outcome === 'tap') return;
         // The click a mouse makes on letting go; a touch makes none, and the next press clears it.
         this._swallowClick = true;
-        const at = this._sources.drag?.at;
-        this._sources = { ...this._sources, drag: undefined };
         const now = this._sourceSlots(source);
         if (now === undefined) return;
-        if (!dropped || at === undefined || at === now.own) this._putSourceBack(source, false);
-        else this._dropSource(source, now.slots[at]);
+        // What was shown is what is written: a place the card still offers, else nothing.
+        const target =
+          outcome === 'dropped' && slot !== undefined
+            ? now.slots.find((each) => SourceMove.sameSlot(each, slot))
+            : undefined;
+        if (target === undefined || SourceMove.sameSlot(target, now.slots[now.own])) {
+          this._putSourceBack(source, false);
+        } else {
+          this._dropSource(source, target);
+        }
       },
     );
     if (this._sourceDrag !== undefined) this._sources = { ...state, drag: { source } };
@@ -11932,6 +11992,8 @@ export class CalendarCardProEditor extends LitElement {
     const config = tree.config as Record<string, unknown>;
     const items = MoveCopy.itemsOf(tree);
     const shown = MoveCopy.filterItems(items, state.query, state.only, this._itemWords);
+    // A search or a chip hides rows a place stands by, so the handles wait for the whole list.
+    const narrowed = state.query.trim() !== '' || state.only !== 'all';
     const searching = state.query.trim() !== '';
     // What the handles hold, while the card still holds it where it was picked up.
     const held = state.ask?.source ?? state.grab?.source ?? state.drag?.source;
@@ -11953,7 +12015,16 @@ export class CalendarCardProEditor extends LitElement {
     let next = 0;
     const take = () => (next += 100);
     for (const profile of profiles) {
-      const mine = shown.filter((item) => item.owner === profile.id);
+      // A calendar's entries together, in the order of its first, as a drop writes them.
+      const firsts = new Map<string, number>();
+      const mine = shown
+        .filter((item) => item.owner === profile.id)
+        .map((item, at) => {
+          if (item.kind === 'calendar' && !firsts.has(item.entity)) firsts.set(item.entity, at);
+          return { item, rank: item.kind === 'calendar' ? firsts.get(item.entity)! : at, at };
+        })
+        .sort((a, b) => a.rank - b.rank || a.at - b.at)
+        .map(({ item }) => item);
       const holds = items.filter((item) => item.owner === profile.id);
       if (searching && mine.length === 0) continue;
       const name = this._profileName(profile);
@@ -11986,6 +12057,7 @@ export class CalendarCardProEditor extends LitElement {
         openName: this._string(ctx, 'profiles.edit', { name }),
         order,
         target: slot !== undefined && slot.profile === profile.id && slot.profile !== owner,
+        color: this._profileColorOf(profile),
         onOpen: () => this._open({ kind: 'profile', id: profile.id }, `src-head:${profile.id}`),
       });
       // A profile that holds nothing says so, unless a held row is shown there.
@@ -12019,7 +12091,7 @@ export class CalendarCardProEditor extends LitElement {
           color,
           private: item.kind === 'calendar' && secret.has(item.entity),
           order,
-          handle: searching
+          handle: narrowed
             ? undefined
             : {
                 name: this._string(ctx, 'reorder.handle', { name }),
@@ -12102,6 +12174,9 @@ export class CalendarCardProEditor extends LitElement {
     }
 
     const finder = this._flowFinder(ctx, state as unknown as MoveCopy.Flow, (flow) => {
+      // What the handles held goes back: the list it was shown in is changing.
+      const held = this._sources.ask?.source ?? this._sources.grab?.source;
+      if (held !== undefined) this._putSourceBack(held, false);
       this._sources = { ...this._sources, query: flow.query, only: flow.only };
     });
     return html`<div class="page sources-page" data-sources-page>
@@ -12124,7 +12199,7 @@ export class CalendarCardProEditor extends LitElement {
           ' link-button sources-move-copy',
         ),
       )}
-      ${searching ? html`<p class="hint">${this._string(ctx, 'profiles.sources.no_drag')}</p>` : nothing}
+      ${narrowed ? html`<p class="hint">${this._string(ctx, 'profiles.sources.no_drag')}</p>` : nothing}
       ${this._renderStatusLines(ctx, ['story'])}
       ${
         entries.length === 0

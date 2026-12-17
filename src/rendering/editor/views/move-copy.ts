@@ -530,6 +530,8 @@ export interface SourceHead {
   readonly order: number;
   /** Whether a drag points into this profile. */
   readonly target?: boolean;
+  /** Its color, which marks it while a drag points into it; undefined for neutral. */
+  readonly color?: string;
   readonly onOpen: () => void;
 }
 
@@ -588,7 +590,7 @@ const KIND_ICONS = { calendar: mdiCalendarBlankOutline, list: mdiFormatListCheck
 function sourceHead(head: SourceHead): TemplateResult {
   return html`<h3
     class="src-head${head.target ? ' target' : ''}"
-    style=${styleMap({ order: String(head.order) })}
+    style=${styleMap({ order: String(head.order), '--src-color': head.color ?? null })}
     data-order=${head.order}
     data-src-head=${head.id}
   >
@@ -764,15 +766,16 @@ const SLOP = 4;
  *
  * @param down - The `pointerdown` on the handle
  * @param scroller - What scrolls the editor
- * @param onMove - The pointer's height and left, the scroll since the drag began taken out
- * @param finish - Runs once the drag ends, where it lifted: whether it dropped
+ * @param onMove - The pointer's height and left, the scroll since the drag began taken out; heard
+ *   once more where it is let go
+ * @param finish - Runs once as the press ends: `tap` where it never lifted, else whether it dropped
  * @returns The drag, to cancel; undefined where the press starts none
  */
 export function followDrag(
   down: PointerEvent,
   scroller: Element | undefined,
   onMove: (y: number, x: number) => void,
-  finish: (dropped: boolean) => void,
+  finish: (outcome: 'tap' | 'dropped' | 'canceled') => void,
 ): { readonly cancel: () => void } | undefined {
   const handle = down.currentTarget as HTMLElement;
   const row = handle.closest<HTMLElement>('[data-src]');
@@ -818,7 +821,7 @@ export function followDrag(
     handle.removeEventListener('lostpointercapture', cancel);
     row.style.transform = '';
     row.classList.remove('lifted');
-    if (live) finish(dropped);
+    finish(!live ? 'tap' : dropped ? 'dropped' : 'canceled');
   };
   const move = (event: PointerEvent): void => {
     if (event.pointerId !== down.pointerId) return;
@@ -834,7 +837,14 @@ export function followDrag(
     follow();
   };
   const up = (event: PointerEvent): void => {
-    if (event.pointerId === down.pointerId) end(true);
+    if (event.pointerId !== down.pointerId) return;
+    // The place is the one under the pointer as it is let go.
+    if (live) {
+      x = event.clientX;
+      y = event.clientY;
+      follow();
+    }
+    end(true);
   };
   const cancel = (event: PointerEvent): void => {
     if (event.pointerId === down.pointerId) end(false);

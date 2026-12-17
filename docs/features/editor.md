@@ -790,7 +790,8 @@ into another profile. A search and the **Show** chips narrow the list, a row ope
 profile's head opens the profile's page, and Back returns here.
 
 - **A drag writes once, as one undo step**, and the line it leaves says where the row went, with
-  **Undo**. Calendars stay among calendars and lists among lists. In its own profile a calendar
+  **Undo** and what it took from a new profile. Calendars stay among calendars and lists among
+  lists. In its own profile a calendar
   shown twice moves with both its entries; into another profile one entry moves, and where that
   profile shows the same calendar already, it goes after that calendar's entries.
 - **From the keyboard**, Space on a handle picks the row up, ↑ and ↓ walk every place it can go,
@@ -798,13 +799,13 @@ profile's head opens the profile's page, and Back returns here.
   land and what it takes from the new profile, such as its color and lane.
 - **A move that lets more people see a calendar or list asks first**, where its new profile has
   other conditions in **Who Sees It**, or none: **Cancel** (or Escape) puts it back, writing
-  nothing, and **Move** moves it.
+  nothing, and **Move** moves it. Changing the search or a chip while it asks puts it back too.
 - **A row's ⋮** offers **Move Up** and **Move Down** within its profile, and **Move To…**, **Show
   Twice** and **Copy Settings**, each opening [Move & Copy](#move-copy) with that row chosen.
   **Move & Copy** beside the chips opens it with the search and chip shown here, to move several
   at once.
-- **While a search narrows the list, the handles hide**, since a place among hidden rows can't be
-  shown; clear the search to drag.
+- **While a search or a chip narrows the list, the handles hide**, since a place among hidden
+  rows can't be shown; show all, with no search, to drag.
 
 ### Upgrading to Profiles
 

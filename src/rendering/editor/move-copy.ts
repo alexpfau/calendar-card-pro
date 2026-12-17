@@ -556,8 +556,8 @@ export function hasOwnSettings(block: Readonly<Block> | undefined): boolean {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether a condition list hides from anyone. */
-const conditioned = (value: unknown) => Array.isArray(value) && value.length > 0;
+/** Whether conditions hide from anyone: a list of them, or one written alone, as the card reads it. */
+const conditioned = (value: unknown) => (Array.isArray(value) ? value.length > 0 : isBlock(value));
 
 /**
  * A look as a profile's calendars and lists take it, unset values read for what they draw: an unset

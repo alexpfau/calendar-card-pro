@@ -3222,9 +3222,10 @@ export default css`
     font-weight: 400;
   }
 
-  /* A drag into another profile marks its head with a bar in the focus ring's color. */
+  /* A drag into another profile marks its head with a bar in that profile's color, else the
+     focus ring's. */
   .src-head.target {
-    box-shadow: inset 4px 0 0 var(--calendar-card-editor-focus-ring);
+    box-shadow: inset 4px 0 0 var(--src-color, var(--calendar-card-editor-focus-ring));
   }
 
   .src-list > .cal-group {

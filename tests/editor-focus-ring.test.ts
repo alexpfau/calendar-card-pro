@@ -361,7 +361,7 @@ describe('the editor’s focus rings', () => {
       // All Calendars & Lists: a profile's head, the profile a drag points into, its rows.
       `.src-head-button:focus-visible | outline: 2px solid ${ring}`,
       '.src-head-button:focus-visible | outline-offset: -4px',
-      `.src-head.target | box-shadow: inset 4px 0 0 ${ring}`,
+      '.src-head.target | box-shadow: inset 4px 0 0 var(--src-color, var(--calendar-card-editor-focus-ring))',
       '.src-list .cal-body:focus-visible | outline-offset: -2px',
       `.src-list > .cal-group.grabbed | outline: 2px solid ${ring}`,
       '.src-list > .cal-group.grabbed | outline-offset: -2px',

@@ -169,6 +169,24 @@ describe('what a drop changes', () => {
     const into = SourceMove.effectOf(tree, entry(11), slot(tree, entry(11), 'ben', 0))!;
     expect(into.widens).toBe(false);
   });
+
+  it('asks first for one condition written alone, as the card reads it', () => {
+    const lone: Profiles.Tree = {
+      config: Profiles.open({
+        config_version: 7,
+        profiles: [
+          {
+            id: 'mia',
+            visibility: { condition: 'user', users: ['u1'] },
+            calendars: ['calendar.mia'],
+          },
+          { id: 'tom', calendars: ['calendar.tom'] },
+        ],
+      }).working,
+      keys: [1, 2],
+    };
+    expect(SourceMove.effectOf(lone, entry(1), slot(lone, entry(1), 'tom', 0))?.widens).toBe(true);
+  });
 });
 
 describe('where a place is drawn', () => {

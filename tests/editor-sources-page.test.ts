@@ -102,7 +102,17 @@ describe('the page', () => {
     await editor.updateComplete;
     expect(root(editor).querySelectorAll('[data-src]')).toHaveLength(1);
     expect(root(editor).querySelectorAll('.src-handle')).toHaveLength(0);
-    expect(root(editor).textContent).toContain('Clear the search to drag calendars and lists.');
+    expect(root(editor).textContent).toContain(
+      'Show all, with no search, to drag calendars and lists.',
+    );
+  });
+
+  it('hides the handles while a chip narrows the list too', async () => {
+    const editor = await open();
+    $(editor, '[data-focus="sources-only:list"]')!.click();
+    await editor.updateComplete;
+    expect(root(editor).querySelectorAll('[data-src]')).toHaveLength(1);
+    expect(root(editor).querySelectorAll('.src-handle')).toHaveLength(0);
   });
 
   it('opens Move & Copy with the page’s search and chip', async () => {
@@ -181,6 +191,48 @@ describe('the handle', () => {
       name: 'Ben',
       calendars: ['calendar.work', 'calendar.ben'],
     });
+  });
+
+  it('takes a tap on a handle as a click, which picks the row up, and leaves every handle working', async () => {
+    const editor = await open();
+    const ben = handleOf(editor, 'Ben');
+    const pointer = (type: string) =>
+      ben.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, bubbles: true }),
+      );
+    pointer('pointerdown');
+    pointer('pointerup');
+    ben.click();
+    await editor.updateComplete;
+    expect(ben.getAttribute('aria-pressed')).toBe('true');
+    // Escape anywhere on the page puts it back; then a second tap picks it up again.
+    root(editor)
+      .querySelector('.page-title')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+      );
+    await editor.updateComplete;
+    expect(ben.getAttribute('aria-pressed')).toBe('false');
+    pointer('pointerdown');
+    pointer('pointerup');
+    ben.click();
+    await editor.updateComplete;
+    expect(ben.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('puts the question’s row back when the search changes, writing nothing', async () => {
+    const editor = await open();
+    const work = handleOf(editor, 'Work');
+    await key(editor, work, ' ');
+    await key(editor, work, 'ArrowDown');
+    await key(editor, work, ' ');
+    expect($(editor, '[data-src-question]')).not.toBeNull();
+    const search = $(editor, '[data-focus="sources-only-search"]') as HTMLInputElement;
+    search.value = 'anna';
+    search.dispatchEvent(new Event('input'));
+    await editor.updateComplete;
+    expect($(editor, '[data-src-question]')).toBeNull();
+    expect(lastConfig(editor)).toBeUndefined();
   });
 
   it('moves up and down among its profile’s from its ⋮', async () => {
