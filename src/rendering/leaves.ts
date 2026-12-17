@@ -543,6 +543,11 @@ export function renderDateContent(
   const full =
     alternate && calendar ? Secondary.secondaryDate(date, calendar, language, 'full') : null;
   const inline = alternate && full ? { day: alternate.text, full } : null;
+  const besideDot =
+    inline !== null &&
+    isToday &&
+    config.today_indicator_position === Config.DEFAULT_CONFIG.today_indicator_position &&
+    Helpers.getTodayIndicatorType(config.today_indicator) === 'dot';
 
   // Prettier 3.9 would put the `${…}` below on lines of its own and re-indent the month
   // template inside it, which moves the whitespace beside its text node and with it the
@@ -565,7 +570,7 @@ export function renderDateContent(
       style=${inline ? 'position:relative' : datePartStyle(dayStyle)}
     >
       ${inline
-        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size))
+        ? renderListDay(day, dayClass, dayStyle, todayTile, inline.day, inline.full.text, size(config.month_font_size), besideDot)
         : day}
     </div>
     ${config.show_month
@@ -599,6 +604,7 @@ function renderListDay(
   alternate: string,
   title: string,
   fontSize: string | undefined,
+  besideDot: boolean,
 ): TemplateResult {
   // The strut sizes the block from the Gregorian day, so the flex line's two font sizes
   // resolve independently. An alternate that wraps is clipped a line below the visible one.
@@ -606,9 +612,12 @@ function renderListDay(
       style=${styleMap({
         position: 'absolute',
         inset: '0',
-        // Use a little of the cell's inline padding for the pair, without moving the date
-        // column or taking the gap beside the event accent.
-        'inset-inline': '-3px',
+        // Use the cell's inline padding without moving the date column. The default dot is
+        // centered at 15% of the padded cell; the line starts 8px in and 15% of the padding
+        // is 3px. Leave 1px clear of the dot and borrow more padding at the far edge.
+        'inset-inline': besideDot
+          ? 'calc(15% + var(--calendar-card-today-indicator-size) / 2 - 4px) -9px'
+          : '-3px',
         display: 'flex',
         'flex-wrap': 'wrap',
         'align-items': 'baseline',

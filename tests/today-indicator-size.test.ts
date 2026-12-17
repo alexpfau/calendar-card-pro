@@ -398,6 +398,23 @@ describe('the rendered card', () => {
     expect(await renderedSize({ view: 'column', column: { [KEY]: '0.5 em' } })).toBe('0.5em');
   });
 
+  it.each([
+    ['default', {}, true],
+    ['overridden', { list: { today_indicator_position: '30% 50%' } }, false],
+  ])('reserves room for the %s dot beside the paired List date', async (_, position, room) => {
+    await renderedSize({
+      view: 'list',
+      show_empty_days: true,
+      secondary_calendar: 'hebrew',
+      ...position,
+    });
+    const root = document.body.querySelector('calendar-card-pro-dev')?.shadowRoot;
+    const cell = root?.querySelector('.today-indicator.dot')?.closest('.date-column');
+    const pair = cell?.querySelector<HTMLElement>('.list-date-line > div');
+    expect(pair?.querySelector('.secondary-date')).toBeTruthy();
+    expect(pair?.style.insetInline.includes(PROPERTY)).toBe(room);
+  });
+
   it.each(['dot', 'pulse', 'glow', 'mdi:star'])(
     'draws a %s indicator in column view against the tidied size',
     async (indicator) => {
