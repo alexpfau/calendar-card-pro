@@ -573,7 +573,7 @@ describe('re-pointing an entry', () => {
       ]),
     );
     const notice =
-      'Anna now reads Family, so it uses that calendar’s name and calendar filter setting.';
+      'Anna now reads Family, so it uses the name that calendar already has under this profile.';
     expect(said(editor)).toBe(notice);
     // Its page stays open, by its key, wherever the entry went.
     const page = editor.shadowRoot!.querySelector('.entry-page')!;

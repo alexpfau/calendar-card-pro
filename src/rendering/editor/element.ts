@@ -10081,10 +10081,10 @@ export class CalendarCardProEditor extends LitElement {
    */
   private _profileAvatar(profile: Types.Profile): TemplateResult {
     const name = this._profileName(profile);
-    // As the card resolves it (`rendering/avatar-shape.ts`), its color as written: the card's
-    // color resolution reads its event code, which the editor's bundle leaves out.
+    // As the card resolves it (`rendering/avatar-shape.ts`), with its color resolved here: the
+    // card's color resolution reads its event code, which the editor's bundle leaves out.
     const first = profile.calendars[0] ?? profile.lists[0];
-    const color = profile.color;
+    const color = this._profileColor(profile);
     const data = resolveAvatar(
       {
         name,
@@ -10097,6 +10097,28 @@ export class CalendarCardProEditor extends LitElement {
       this._ctx.language,
     );
     return ProfilesView.avatar(data, initialsOf(name, this._ctx.language));
+  }
+
+  /**
+   * A profile's color as its avatar draws it, as the card's `rendering/avatar.ts` ›
+   * `profileColor` reads it: a template resolved, and `home-assistant` Home Assistant's color for
+   * its first calendar, else the card's accent.
+   *
+   * @param profile - The profile
+   * @returns A CSS color, or undefined for the neutral gray disc
+   */
+  private _profileColor(profile: Types.Profile): string | undefined {
+    const own = profile.color;
+    if (own === undefined) return undefined;
+    if (!EntityColors.isEntityColorSentinel(own)) return this._calendarColor(own);
+    this._registryWanted = true;
+    const first = profile.calendars[0];
+    const registry = first === undefined ? undefined : EntityColors.entityColors().get(first);
+    if (registry !== undefined) return registry;
+    const card = this._config?.accent_color;
+    return typeof card === 'string' && card !== '' && !EntityColors.isEntityColorSentinel(card)
+      ? this._calendarColor(card)
+      : Config.DEFAULT_CONFIG.accent_color;
   }
 
   /**

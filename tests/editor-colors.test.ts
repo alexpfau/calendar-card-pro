@@ -1028,6 +1028,29 @@ describe('Follow Home Assistant', () => {
     expect(off).toHaveBeenCalledTimes(subscribeEvents.mock.calls.length);
   });
 
+  it('draws a profile’s home-assistant color on its avatar’s disc, as the card does', async () => {
+    const { hass } = registryHass();
+    const editor = await mountEditor(
+      {
+        config_version: Config.CURRENT_CONFIG_VERSION,
+        accent_color: '#123456',
+        profiles: [
+          { id: 'anna', name: 'Anna', color: 'home-assistant', calendars: ['calendar.anna'] },
+        ],
+      },
+      { hass },
+    );
+    const disc = () =>
+      editor.shadowRoot!.querySelector<HTMLElement>('.profile-avatar')?.getAttribute('style');
+    // Never the sentinel as a color; the card's accent until the registry is read.
+    expect(disc()).toContain('--ccp-avatar-color: #123456');
+    await vi.waitFor(async () => {
+      editor.requestUpdate();
+      await editor.updateComplete;
+      expect(disc()).toContain('--ccp-avatar-color: var(--teal-color)');
+    });
+  });
+
   it('watches the colors again once the editor comes back from the code editor', async () => {
     const { hass, off, subscribeEvents } = registryHass();
     const editor = await following(hass);

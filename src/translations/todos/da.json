@@ -90,7 +90,7 @@
   },
   "moving": "Flytter…",
   "movedToList": "Flyttet til {list}",
-  "moveDisclosure": "Flyttes som en ny opgave. Detaljer, som Home Assistant ikke viser, f.eks. underopgaver eller prioritet, kommer muligvis ikke med.",
+  "moveDisclosure": "Flyttes som en ny opgave. Detaljer, som Home Assistant ikke viser, f.eks. underopgaver, kommer muligvis ikke med.",
   "moveNotStarted": "Opgaven kunne ikke flyttes. Intet blev ændret.",
   "moveNotConfirmed": "{target} bekræftede ikke en kopi. Intet blev slettet fra {source}.",
   "moveTargetConflict": "{target} blev ændret under flytningen. Intet blev slettet fra {source}.",

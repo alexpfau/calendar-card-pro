@@ -90,7 +90,7 @@
   },
   "moving": "Flytter…",
   "movedToList": "Flyttet til {list}",
-  "moveDisclosure": "Flyttes som et nytt gjøremål. Detaljer som Home Assistant ikke viser, for eksempel deloppgaver eller prioritet, blir kanskje ikke overført.",
+  "moveDisclosure": "Flyttes som et nytt gjøremål. Detaljer som Home Assistant ikke viser, for eksempel deloppgaver, blir kanskje ikke overført.",
   "moveNotStarted": "Gjøremålet kunne ikke flyttes. Ingenting ble endret.",
   "moveNotConfirmed": "{target} bekreftet ingen kopi. Ingenting ble slettet fra {source}.",
   "moveTargetConflict": "{target} ble endret under flyttingen. Ingenting ble slettet fra {source}.",

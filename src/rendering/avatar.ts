@@ -24,14 +24,16 @@ import {
   type AvatarTags,
   renderAvatar,
 } from '../todos/avatar';
+import * as EntityColors from '../utils/entity-colors';
 import * as EventUtils from '../utils/events';
 import * as PersonPictures from '../utils/person-pictures';
 
 export { type AvatarProfile, resolveAvatar } from './avatar-shape';
 
 /**
- * A profile's color as its avatar draws it: as written, a template or `home-assistant` resolved;
- * unset, none, which draws the neutral gray disc.
+ * A profile's color as its avatar draws it: as written, a template or `home-assistant` resolved,
+ * the latter to Home Assistant's color for its first calendar as its chip reads it; unset, none,
+ * which draws the neutral gray disc.
  *
  * @param profile - The profile
  * @param config - The card's configuration
@@ -48,7 +50,7 @@ export function profileColor(
   return EventUtils.getEntryAccentColor(
     { entity: from, accent_color: profile.color, _lookFrom: from },
     config,
-    undefined,
+    EntityColors.entityColors(),
     hass,
   );
 }

@@ -90,7 +90,7 @@
   },
   "moving": "Moviendo…",
   "movedToList": "Movida a {list}",
-  "moveDisclosure": "Se mueve como una tarea nueva. Los detalles que Home Assistant no muestra, como las subtareas o la prioridad, podrían no conservarse.",
+  "moveDisclosure": "Se mueve como una tarea nueva. Los detalles que Home Assistant no muestra, como las subtareas, podrían no conservarse.",
   "moveNotStarted": "No se pudo mover. No cambió nada.",
   "moveNotConfirmed": "{target} no confirmó la copia. No se eliminó nada de {source}.",
   "moveTargetConflict": "{target} cambió durante el traslado. No se eliminó nada de {source}.",

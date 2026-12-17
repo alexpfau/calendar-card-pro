@@ -194,7 +194,7 @@ arrives, takes the renderer's own path, untouched.
   drops only the synthesized empty-day row, so "No events" never stands beside a to-do; a List or
   Columns day gaining only the overdue entry, which its date draws, keeps it. On a laned layout
   (`TodoCalendar.lanes`) a list in no lane drawn is left off every day first, its effective lane read
-  through `Session.laneOf`, `link_calendar`'s included. A collapsed compact List then spends its
+  through `Session.laneOf`, its profile's included. A collapsed compact List then spends its
   budget on to-do rows as on events, in the order drawn (`budgetDays`, `TodoCalendar.compact`): the
   one place composing draws fewer events than grouping kept, never more, since grouping spent the
   same budget on events alone.

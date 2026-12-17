@@ -1,22 +1,30 @@
 /**
- * Who a to-do is for, and how important it is, as every surface draws them (backlog item 817):
- * round faces for its people, and one to three marks before its title for its priority.
+ * Who a to-do is for, and how important it is, as every surface draws them (backlog items 817,
+ * 821): round faces for its assignees, and one to three marks before its title for its priority.
  *
- * Where a to-do lives stays its list's to say (its mark, color, name, header or lane), and who does
- * it is said by faces, so the two never share a slot. Model A: a person's list is hers alone, so
- * its to-dos are hers, drawn as her face only where rows of several lists meet; a shared list's
- * to-dos are drawn with the people assigned to them, and with no face while nobody is.
+ * One profile is one assignee (DESIGN §3). A to-do's notes line names its assignees by token, and
+ * the token the card writes is a profile's id, so two profiles linking one Home Assistant person are
+ * two assignees. A `person.*` token an older build wrote is an alias for the first profile, in
+ * profile order, that links that person (`assignees.ts` › `canonicalToken`): read as that profile,
+ * and replaced by its id only once someone edits that to-do's Assigned To. A token no profile
+ * answers to is passed over in silence, with no face, no "?" and no words, and kept in the line on
+ * every write.
+ *
+ * Where a to-do lives stays its list's to say (its avatar, label, color, name, header or lane), and
+ * who does it is said by its assignees' faces alone, so a to-do nobody the card recognizes was given
+ * draws no face anywhere, whichever profile's list it sits on.
  *
  * - **Where rows of several lists meet** (the sidebar's Today, the To-dos view's Today, Scheduled
  *   and Completed by date, the Overdue peek): faces at the row's end, up to three, then "+N".
- * - **Under one list's header** (the sidebar's Lists, a list's page, All's cards): faces on a
- *   shared list's assigned to-dos only; a person's list draws none, its header says whose it is.
- * - **On calendar days without lanes**: an assigned shared to-do's faces take its list's mark,
- *   outlined in its ring color; the mark comes back once nobody is assigned. Month draws one face.
- * - **In lanes**: faces after the title, on assigned shared to-dos only.
+ * - **Under one list's header** (the sidebar's Lists, a list's page, All's cards): faces at the
+ *   row's end, or before the due on the sidebar's one-line rows.
+ * - **On calendar days without lanes**: faces take the place of the list's avatar, ahead of its own
+ *   label; the avatar comes back once nobody is assigned. Month draws one face.
+ * - **In lanes**: faces after the title.
  *
- * A row's name says its people and priority in words; the faces and marks are hidden from assistive
- * technology, so nothing is read twice.
+ * A row's name says its assignees and priority in words, "not assigned" included where the card
+ * offers Assigned To; the faces and marks are hidden from assistive technology, so nothing is read
+ * twice.
  */
 
 import type { TemplateResult } from 'lit';
@@ -32,11 +40,11 @@ import { fill } from './text';
 
 /** Where a row draws its faces. */
 export type FacesAt =
-  /** At the row's end, centered across its lines: rows of several lists, and shared lists' rows. */
+  /** At the row's end, centered across its lines: rows of several lists, and most rows of one. */
   | 'end'
   /** Before the due beside a one-line row's title, so the dues stay in one column. */
   | 'due'
-  /** After the title: a lane's shared to-dos. */
+  /** After the title: a lane's to-dos. */
   | 'after'
   /** In the list's mark's place before the title: calendar days without lanes. */
   | 'mark';
@@ -58,8 +66,8 @@ interface Face {
 }
 
 /**
- * Whether a card draws people at all: it assigns (`todos.assignees`, on by itself once it has a
- * person and a shared list that keeps notes).
+ * Whether a card draws people at all: it assigns (`todos.assignees`, on by itself once it has two
+ * or more profiles and a list that keeps notes).
  *
  * @param model - The model
  * @returns Whether it does
@@ -67,11 +75,10 @@ interface Face {
 export const drawsPeople = (model: Model): boolean => !!model.notesLine?.assigning;
 
 /**
- * The people a shared list's to-do is assigned to, as drawn: none on a list that takes no
- * assignees here, a person's list included, whatever its notes hold; each by the token the card
- * knows them by, once; and only those the card can name. Someone it cannot is left off its rows,
- * which then draw as they do while nobody is assigned; the details still list them, so they can
- * be taken off.
+ * The profiles a to-do is assigned to, as drawn: none on a list that takes no assignees here,
+ * whatever its notes hold; each by its profile's id, an older build's `person.*` read as the
+ * profile it aliases, once; and only those the card can name. A token it cannot is passed over in
+ * silence, and its rows draw as they do while nobody is assigned.
  *
  * @param session - The surface's session
  * @param list - Its list
