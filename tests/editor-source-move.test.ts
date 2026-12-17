@@ -205,9 +205,9 @@ describe('what a drop changes', () => {
       }).working,
       keys: [1, 2],
     };
-    expect(SourceMove.effectOf(alike, entry(1), slot(alike, entry(1), 'tom', 0))?.widens).toBe(
-      false,
-    );
+    const same = SourceMove.effectOf(alike, entry(1), slot(alike, entry(1), 'tom', 0))!;
+    expect(same.widens).toBe(false);
+    expect(same.changes).not.toContain('visibility');
   });
 });
 

@@ -61,7 +61,7 @@ function unitsOf(tree: Tree, id: string, kind: MoveCopy.Item['kind']): Unit[] {
   const units: Array<{ entity: string; keys: number[] }> = [];
   for (const item of MoveCopy.itemsOf(tree)) {
     if (item.owner !== id || item.kind !== kind) continue;
-    if (item.source.kind === 'list') {
+    if (item.source.kind !== 'entry') {
       units.push({ entity: item.entity, keys: [] });
       continue;
     }
@@ -269,7 +269,7 @@ export function place(
  * @returns The tree
  */
 function reordered(tree: Tree, id: string, kind: MoveCopy.Item['kind'], order: Unit[]): Tree {
-  if (kind === 'list') {
+  if (kind !== 'calendar') {
     const lists = Array.isArray(tree.config.todo_lists)
       ? (tree.config.todo_lists as unknown[])
       : [];
@@ -358,7 +358,7 @@ export function anchorsOf(
     const calendarUnits = unitsOf(tree, slot.profile, 'calendar').filter((unit) =>
       unit.keys.some((key) => !moving.has(`entry:${key}`)),
     );
-    const last = lastOf(units) ?? (kind === 'list' ? lastOf(calendarUnits) : undefined);
+    const last = lastOf(units) ?? (kind !== 'calendar' ? lastOf(calendarUnits) : undefined);
     return last === undefined ? { head: slot.profile } : { after: last };
   });
 }
@@ -373,7 +373,7 @@ export function anchorsOf(
  * @returns The rows' keys
  */
 export function movingKeys(tree: Tree, source: MoveCopy.Source, slot: Slot): string[] {
-  if (source.kind === 'list') return [MoveCopy.sourceKey(source)];
+  if (source.kind !== 'entry') return [MoveCopy.sourceKey(source)];
   const item = MoveCopy.itemOf(MoveCopy.itemsOf(tree), source);
   if (item?.owner === undefined || item.owner !== slot.profile) return [MoveCopy.sourceKey(source)];
   const units = unitsOf(tree, item.owner, 'calendar');

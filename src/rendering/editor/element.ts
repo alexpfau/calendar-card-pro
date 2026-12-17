@@ -1803,6 +1803,7 @@ export class CalendarCardProEditor extends LitElement {
       // whose list it may have reordered.
       this._grab = undefined;
       this._drag?.cancel();
+      this._releaseSources();
       this._history.clear();
       this._status = undefined;
       // Stored Settings knows the line it edits by its path, which the YAML may now give another
@@ -11791,7 +11792,8 @@ export class CalendarCardProEditor extends LitElement {
       from: name(item?.owner),
       to: name(slot.profile),
     };
-    return item?.kind === 'list'
+    const list = item !== undefined && item.source.kind !== 'entry';
+    return list
       ? this._string(this._ctx, 'profiles.sources.ask_list', words)
       : this._string(this._ctx, 'profiles.flow.review.who_change', words);
   }

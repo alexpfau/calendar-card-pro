@@ -3215,11 +3215,24 @@ export default css`
     font-size: 12px;
   }
 
+  /* The count, or what a dragged row would take from the profile, on one line, so the head keeps
+     its height while a drag measures the list once. */
+  .src-head-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .src-head-count {
+    min-width: 0;
     margin-inline-start: auto;
+    overflow: hidden;
     color: var(--secondary-text-color);
     font-size: 13px;
     font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* A drag into another profile marks its head with a bar in that profile's color, else the
@@ -3256,10 +3269,11 @@ export default css`
     .src-list .cal-row:has(> .cal-body:hover) {
       background: var(--secondary-background-color);
     }
+  }
 
-    .src-list .cal-body:hover {
-      background: none;
-    }
+  /* The row draws the body's hover and press, so the body draws neither. */
+  .src-list .cal-body {
+    background: none;
   }
 
   .src-list > .cal-group.grabbed {
@@ -4142,6 +4156,11 @@ export default css`
   /* A profile's page lists its calendars and lists outside a calendar block, so each row's body
      answers a press for itself, after the hover it outranks. */
   .profile-child-list .cal-row > .cal-body:active {
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
+  }
+
+  /* All Calendars & Lists' rows fill whole under a press, as the overview's block's rows do. */
+  .src-list .cal-row:has(> .cal-body:active) {
     background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.14);
   }
 

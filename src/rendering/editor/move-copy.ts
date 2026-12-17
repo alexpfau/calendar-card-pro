@@ -581,6 +581,8 @@ function effectiveLook(look: Look, id: string, head: Readonly<Block>, tree: Tree
   if (look === 'avatar') {
     return [head.avatar ?? `auto:${String(head.person ?? head.name ?? id)}`, head.avatar_size];
   }
+  // One condition written alone is the list of one the card reads.
+  if (look === 'visibility') return conditionList(head.visibility);
   return LOOK_KEYS[look].map((key) => head[key]);
 }
 

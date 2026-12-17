@@ -75,6 +75,8 @@ const POLICY: Readonly<Record<string, ReadonlyArray<string>>> = {
     // The keyboard grab, and the click a Space or a drag also makes, which nothing writes.
     '_grab',
     '_swallowClick',
+    // All Calendars & Lists' pointer drag, which writes only as it drops.
+    '_sourceDrag',
     '_announcer',
     '_spoken',
     // A color draft is never written; Undo and Reset drop it, so the control reads what came back.
