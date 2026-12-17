@@ -9,10 +9,10 @@
  * chips or `hide_when_empty`, so the shape never moves while someone filters.
  *
  * Wherever rows from several lists share one queue, a grouped block or the smart groups where the
- * lists of several profiles meet, each row names its source list after its title: in a grouped
- * block, the list's own label and its name, the block's header carrying the profile's avatar; where
- * profiles meet, the profile's avatar and the list's name. Flat blocks need none, their header
- * naming the list.
+ * lists of several profiles meet, each row names its source list: in a grouped block, after its
+ * title, the list's own label and its name, the block's header carrying the profile's avatar; in
+ * the smart groups, under its title after its due, and where profiles meet, the profile's avatar
+ * and the list's name. Flat blocks need none, their header naming the list.
  */
 
 import type { TemplateResult } from 'lit';
@@ -151,10 +151,11 @@ export function ownMark(session: Session, list: ListModel): unknown {
 }
 
 /**
- * The source a row names after its title (A11): in a grouped block, the list's own label and its
- * name; where profiles meet, the profile's avatar and the list's name. Where the row is narrow,
- * a label stands in for the name, which the row's description still says; a list with no label
- * keeps its name, cut with an ellipsis.
+ * The source a row names (A11), after its title in a grouped block and under it, after its due,
+ * where the smart groups gather lists (`row.ts` › `sourceInMeta`): in a grouped block, the list's
+ * own label and its name; where profiles meet, the profile's avatar and the list's name. Where a
+ * grouped block's row is narrow, a label stands in for the name, which the row's description
+ * still says; a list with no label keeps its name, cut with an ellipsis.
  *
  * @param session - The session
  * @param list - The row's list

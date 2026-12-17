@@ -1228,10 +1228,14 @@ describe('the sidebar', () => {
     expect(drawn(card, 'overdue')).toEqual(['w1']);
     expect(drawn(card, 'today')).toEqual(['b1', 't1']);
     expect(drawn(card, 'coming')).toEqual(['v1', 'p1']);
-    // Each row names its list after its title (backlog item 821), then what its line says.
+    // Each row names its list (backlog item 821), then what its due says; both on the line under
+    // its title, the due first, so a title that wraps keeps the row's width.
     const meta = (block: string) =>
       $$(card, `[data-block-key="${block}"] .todo-row`).map((row) =>
-        [text(row.querySelector('.todo-source')), text(row.querySelector('.todo-meta'))]
+        [
+          text(row.querySelector('.todo-source')),
+          text(row.querySelector('.todo-meta-due, .todo-meta:not(.todo-meta-sourced)')),
+        ]
           .filter(Boolean)
           .join(' · '),
       );
@@ -1240,6 +1244,12 @@ describe('the sidebar', () => {
       Date.UTC(2026, 10, 19, 12),
     );
     expect(meta('overdue')).toEqual([`Chores · ${thursday} 19`]);
+    for (const row of $$(card, '[data-block-key="overdue"] .todo-row')) {
+      expect(row.querySelector('.todo-title-line')).toBeNull();
+      const line = row.querySelector('.todo-meta')!;
+      expect(line.querySelector(':scope > .todo-source')).not.toBeNull();
+      expect(line.firstElementChild!.classList.contains('todo-meta-due')).toBe(true);
+    }
     expect(meta('today')).toEqual(['Chores', 'Chores · 18:00']);
     expect(meta('coming')).toEqual(['Chores · Tomorrow', 'Chores · Tue']);
     const heading = (block: string) =>

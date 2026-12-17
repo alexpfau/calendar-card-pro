@@ -439,16 +439,16 @@ describe('the sidebar with several lists under one profile', () => {
     expect($(card, '.todo-source')).toBeNull();
   });
 
-  it("keeps a list's label after the avatar where a Today row is narrow", async () => {
+  it('names each list in full under a narrow Today row’s title', async () => {
     const card = await mount({ ...FAMILY, todos: { sidebar: 'open', sidebar_mode: 'today' } });
     await measure(card, 150);
-    const sources = $$(card, '.todo-sb-scroll .todo-source');
-    const work = sources.find(
-      (each) => text(each.querySelector('.todo-visually-hidden')) === 'Work',
-    );
+    // The source has the line under the title, so no label stands in for a list's name there, as
+    // one does beside a title in Lists mode.
+    const sources = $$(card, '.todo-sb-scroll .todo-row .todo-source');
+    const work = sources.find((each) => text(each.querySelector('.todo-source-name')) === 'Work');
     expect(work?.querySelector('.ccp-avatar')).not.toBeNull();
-    expect(text(work?.querySelector('.todo-label') ?? null)).toBe('💼');
-    // Errands has no label, so it keeps its name.
+    expect(work?.querySelector('.todo-label')).toBeNull();
+    expect(work?.parentElement?.classList.contains('todo-meta')).toBe(true);
     expect(
       sources.some((each) => text(each.querySelector('.todo-source-name')) === 'Errands'),
     ).toBe(true);
@@ -463,8 +463,9 @@ describe('the sidebar with several lists under one profile', () => {
       // Anna's avatar leads her lists; Ben's one list, named as he is, says him already.
       const list = text(source.querySelector('.todo-source-name, .todo-visually-hidden'));
       expect(!!source.querySelector('.ccp-avatar'), list).toBe(list !== 'Ben');
-      // The line under the title no longer repeats the list.
-      expect(text(each.querySelector('.todo-meta') ?? null) ?? '').not.toContain(
+      // The line under the title names it once, after its due, which does not repeat it.
+      expect(source.parentElement!.classList.contains('todo-meta')).toBe(true);
+      expect(text(each.querySelector('.todo-meta-due') ?? null) ?? '').not.toContain(
         text(source.querySelector('.todo-source-name')),
       );
     }

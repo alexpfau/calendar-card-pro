@@ -469,6 +469,8 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-row[data-key] ⊃ bdi.todo-source-name',
         '.todo-row[data-key] ⊃ input.todo-ring',
         '.todo-row[data-key] ⊃ span',
+        // The dot between its due and its source, on the line under its title: the row.
+        '.todo-row[data-key] ⊃ span.todo-meta-dot',
         // On All's list cards, its notes' first lines, and the notes whole for a screen reader
         // (backlog item 755).
         '.todo-row[data-key] ⊃ span.todo-note-line',
@@ -496,8 +498,6 @@ describe('Pick From Preview’s to-do parts', () => {
         '.todo-sb-mode ⊃ button.todo-sb-segment',
         '.todo-sb-mode ⊃ span.todo-count',
         // The sidebar's status line, and the probes it measures its rows by, which no pointer meets.
-        // The sources the sidebar's unseen probes measure, which no pointer meets (backlog item 821).
-        '.todo-sidebar ⊃ bdi.todo-source-name',
         '.todo-sidebar ⊃ button.todo-sb-more',
         '.todo-sidebar ⊃ div.todo-sb-status',
         '.todo-sidebar ⊃ span',

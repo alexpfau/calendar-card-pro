@@ -1191,7 +1191,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        Today mode, a row's list's label leads the line under its title, beside the list's name,
        so every title starts on the titles' column (backlog item 559): a picture round, an icon in
        the list's color, at 14px, centered on the line as a title's label is on its own. Where the
-       row names its list after its title (backlog item 821), the label leads that source alike. */
+       row names its list in a source (backlog item 821), the label leads that source alike. */
     .todo-meta > .todo-label,
     .todo-source > .todo-label {
       display: inline-flex;
@@ -1200,6 +1200,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       color: var(--calendar-card-todo-ring);
       vertical-align: middle;
       --calendar-card-label-image-size: 14px;
+    }
+
+    /* In a source, the label sits one space from the list's name, as "💼 Work" would in text: the
+       source's own gap is that space, so the label adds none of its own. */
+    .todo-source > .todo-label {
+      margin-inline-end: 0;
     }
 
     @supports (block-size: 1lh) {
@@ -1695,9 +1701,11 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       font-size: var(--calendar-card-font-size-event, inherit);
     }
 
-    /* A row's title and the list it comes from, on one line, where rows of several lists share one
-       queue (backlog item 821): the source right after the title, in the size and ink of the line
-       under the title; where the line runs out, its name is cut short faster than the title. */
+    /* A row's title and the list it comes from, on one line, where a profile's block in the
+       sidebar's Lists mode shares one queue among its lists (backlog item 821): the source right
+       after the title, in the size and ink of the line under the title; where the line runs out,
+       its name is cut short faster than the title. Rows where the smart groups gather lists name
+       theirs under the title instead, in the line under it. */
     .todo-title-line {
       display: flex;
       align-items: baseline;
@@ -1721,8 +1729,21 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
     }
 
+    /* The title's line aligns the source by its baseline, and a flex box takes its baseline from
+       its first item: an avatar's bottom edge where one leads, which lifted the source about 3px
+       above the title. A zero-width space in the source's own font gives it the baseline of its
+       text, whatever leads it, a name hidden where the row is narrow included; the name sits on
+       that baseline, and the avatar and the label center on the line it makes. The margin takes
+       back the gap after it. */
+    .todo-source::before {
+      content: '\\200B';
+      align-self: baseline;
+      margin-inline-end: -3px;
+    }
+
     .todo-source-name {
       overflow: hidden;
+      align-self: baseline;
       min-inline-size: 0;
       text-overflow: ellipsis;
     }
@@ -1738,6 +1759,32 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       white-space: nowrap;
       font-size: var(--calendar-card-font-size-time, 0.85em);
       color: var(--secondary-text-color);
+    }
+
+    /* A source under a title follows the due after a middle dot, all on the due's baseline, a
+       space either side of the dot. Where the line runs short, the list's name alone gives way,
+       cut with an ellipsis; the due keeps its width unless it is wider than the line itself. The
+       source takes the line's size, which it would otherwise shrink a second time. */
+    .todo-meta.todo-meta-sourced {
+      display: flex;
+      align-items: baseline;
+      column-gap: 0.25em;
+    }
+
+    .todo-meta-due {
+      overflow: hidden;
+      flex: none;
+      max-inline-size: 100%;
+      text-overflow: ellipsis;
+    }
+
+    .todo-meta-dot {
+      flex: none;
+    }
+
+    .todo-meta.todo-meta-sourced > .todo-source {
+      font-size: inherit;
+      line-height: inherit;
     }
 
     /* A to-do's notes under its title (backlog item 720), before the line under it: the meta
@@ -3832,6 +3879,17 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
 
     .todo-sb .todo-source > .ccp-avatar {
       --ccp-avatar-size: calc(var(--todo-sb-meta-mark) + 2px);
+    }
+
+    /* Under a Today row's title the avatar is as tall as its line at most, so the row keeps the
+       height the sidebar planned for two lines of text, Compact's 12.65px line included. The
+       avatar takes the line's font size and sets none, so its em is the line's, which a keyword
+       time size keeps usable where the size itself would not be a length. */
+    .todo-sb .todo-meta.todo-meta-sourced > .todo-source > .ccp-avatar {
+      --ccp-avatar-size: min(
+        calc(var(--todo-sb-meta-mark) + 2px),
+        calc(var(--todo-sb-meta-leading) * 1em)
+      );
     }
 
     .todo-sb .todo-meta > .todo-label .label-image {

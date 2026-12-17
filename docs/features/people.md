@@ -372,7 +372,7 @@ What changes on screen:
 - **A list's `label: home-assistant`** reads the icon of its profile's first calendar, where a
   linked list read its own.
 - **Rows name their list** in the sidebar's Today and the To-dos view's sections wherever two lists
-  meet, after the title, rather than under it.
+  meet, after the due on the line under the title, rather than before it.
 - **Full size.** `overlay:` is kept as written, and each calendar its `entities` names that the
   card itself holds is read under the first profile holding that calendar: a `lane`, `show_in_legend` or
   `hidden_by_default` written there is not read, its conditions add to the profile's, and a list
