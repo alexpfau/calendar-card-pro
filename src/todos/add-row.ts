@@ -114,9 +114,10 @@ interface Draft {
   /** Whether the viewer chose its time, which a time passing never makes stale. */
   readonly timeChosen?: boolean;
   /**
-   * Who it is assigned to, as picked in its Assigned to pill (backlog item 847): every token it
-   * goes with, those the card does not know included; undefined where nothing was picked, which
-   * leaves an edited to-do's as they were.
+   * Who it is assigned to, as picked in its Assigned to pill (backlog item 847): the profile picked,
+   * or none; undefined where nothing was picked, which leaves an edited to-do's as they were. The
+   * tokens the card does not know are added from the to-do's line as it stands when the pick is
+   * written (`assigneesTo`), so one that arrived meanwhile is kept too.
    */
   readonly assignees?: readonly string[];
   /** Its priority as picked in its Priority pill; null for none, undefined where nothing was. */
@@ -253,6 +254,8 @@ interface ChooserOption {
   readonly chosen: boolean;
   /** A line after it, as between None and the rest. */
   readonly rule?: boolean;
+  /** Whether its word is a name, read in its own direction. */
+  readonly own?: boolean;
   readonly pick: () => void;
 }
 
@@ -407,13 +410,21 @@ const fadeOnScroll = (ev: Event) => markFades(ev.currentTarget as HTMLElement);
 
 /**
  * Brings a pill a key reached wholly into its bar's view, clear of the fade: a browser scrolls a
- * focused element only out of hiding, and one half under the fade it leaves where it is.
+ * focused element only out of hiding, and one half under the fade it leaves where it is. A pill a
+ * pointer pressed stays where it is.
  *
  * @param ev - Focus arriving in the bar
  */
 const revealPill = (ev: FocusEvent) => {
   const pill = ev.target as HTMLElement;
-  if (pill !== ev.currentTarget) pill.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  if (pill === ev.currentTarget) return;
+  // A press is left where it landed: scrolled under the pointer, its click would miss the pill.
+  try {
+    if (!pill.matches(':focus-visible')) return;
+  } catch {
+    // A browser that cannot tell keys from presses reveals every pill.
+  }
+  pill.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 };
 
 /** Whether two drafts of a due say the same: both undated, or the same day and time. */
@@ -1120,7 +1131,10 @@ export function createAddRows(parts: AddRowParts): AddRows {
     }
   };
 
-  /** A menu's row: its icon, its word, what it means at its end, and a check where chosen. */
+  /**
+   * A menu's row: its icon, its word, what it means at its end, and a check where chosen. A word
+   * that is a name, as a profile's is, reads in its own direction (`own`).
+   */
   const choice = (
     chosen: boolean,
     icon: TemplateResult | typeof nothing,
@@ -1128,6 +1142,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     hint: string,
     onPick: (ev: MouseEvent) => void,
     name = word,
+    own = false,
   ) =>
     html`<button
       type="button"
@@ -1137,7 +1152,8 @@ export function createAddRows(parts: AddRowParts): AddRows {
       ?autofocus=${chosen}
       @click=${onPick}
     >
-      ${icon}<span class="layout-menu-label">${word}</span><span class="todo-add-hint">${hint}</span
+      ${icon}<span class="layout-menu-label" dir=${own ? 'auto' : nothing}>${word}</span
+      ><span class="todo-add-hint">${hint}</span
       ><span class="todo-add-mark">${chosen ? svg(ICON_CHECK, 'layout-menu-check') : nothing}</span>
     </button>`;
 
@@ -1354,17 +1370,22 @@ export function createAddRows(parts: AddRowParts): AddRows {
       label,
       html`${options.map(
         (option) =>
-          html`${choice(option.chosen, option.mark ?? nothing, option.word, '', (ev) =>
-            pick(ev, rowKey, which, option.pick),
+          html`${choice(
+            option.chosen,
+            option.mark ?? nothing,
+            option.word,
+            '',
+            (ev) => pick(ev, rowKey, which, option.pick),
+            option.word,
+            option.own,
           )}${option.rule ? html`<span class="todo-add-sep" role="separator"></span>` : nothing}`,
       )}`,
     );
 
   /**
    * What a row's Priority and Assigned to pills show and offer (backlog item 847), as the details'
-   * Assigned to and Priority do (DESIGN §3, A2): whom it holds, those the card recognizes once in
-   * the order the line names them, and the tokens it does not, which go with every pick unseen;
-   * its priority; and which of the two its list offers here.
+   * Assigned to and Priority do (DESIGN §3, A2): whom it holds that the card recognizes, once each
+   * in the order the line names them; its priority; and which of the two its list offers here.
    *
    * @param list - The row's list
    * @param draft - What the row holds
@@ -1372,20 +1393,43 @@ export function createAddRows(parts: AddRowParts): AddRows {
    * @param locked - Whether a newer version's line stands in its notes, which is left alone
    * @returns What the pills need
    */
+  const rosterTokens = () => {
+    const roster = session.model().notesLine?.roster;
+    return {
+      tokens: roster?.people.map((person) => person.token) ?? [],
+      canonical: (token: string) => (roster ? canonicalToken(roster, token) : token),
+    };
+  };
+
+  /**
+   * Whom an edit gives a to-do: the profile picked, then every token the card does not know from
+   * its line as the row holds it, which no pick ever drops (DESIGN §3, A2); undefined where nothing
+   * was picked.
+   *
+   * @param picked - The draft's pick
+   * @param held - The to-do's assignees as its line names them
+   * @returns The assignees to write
+   */
+  const assigneesTo = (
+    picked: readonly string[] | undefined,
+    held: readonly string[],
+  ): readonly string[] | undefined => {
+    if (picked === undefined) return undefined;
+    const { tokens, canonical } = rosterTokens();
+    return [...picked, ...held.filter((token) => !tokens.includes(canonical(token)))];
+  };
+
   const picksOf = (
     list: ListModel,
     draft: Draft,
     held: Edit['held'] = { assignees: [] },
     locked = false,
   ) => {
-    const roster = session.model().notesLine?.roster;
-    const tokens = roster?.people.map((person) => person.token) ?? [];
-    const canonical = (token: string) => (roster ? canonicalToken(roster, token) : token);
+    const { tokens, canonical } = rosterTokens();
     const raw = draft.assignees ?? held.assignees;
     return {
       tokens,
       people: [...new Set(raw.map(canonical).filter((token) => tokens.includes(token)))],
-      unknown: raw.filter((token) => !tokens.includes(canonical(token))),
       level: draft.priority !== undefined ? (draft.priority ?? undefined) : held.priority,
       offersAssignees: !locked && !!list.assigns && !!session.model().notesLine?.offersAssignees,
       offersPriority: !locked && !!list.prioritizes,
@@ -1475,15 +1519,16 @@ export function createAddRows(parts: AddRowParts): AddRows {
               word: s.assigneeNone,
               chosen: picks.people.length === 0,
               rule: true,
-              pick: () => write(rowKey, { assignees: picks.unknown }),
+              pick: () => write(rowKey, { assignees: [] }),
             },
             ...picks.tokens.map((token) => {
               const tile = personTile(session, token);
               return {
                 word: tile.name,
                 mark: tile.face,
+                own: true,
                 chosen: picks.people.includes(token),
-                pick: () => write(rowKey, { assignees: [token, ...picks.unknown] }),
+                pick: () => write(rowKey, { assignees: [token] }),
               };
             }),
           ])
@@ -2312,11 +2357,9 @@ export function createAddRows(parts: AddRowParts): AddRows {
     // Whom it is assigned to and its priority are parts of its notes line, each from what the row
     // opened on, so a part changed elsewhere meanwhile stops the write (backlog item 847).
     const { held } = edit;
+    const to = assigneesTo(draft.assignees, held.assignees);
     const assigned =
-      draft.assignees !== undefined &&
-      !!list.assigns &&
-      !row.meta?.newer &&
-      !sameAssignees(draft.assignees, held.assignees);
+      to !== undefined && !!list.assigns && !row.meta?.newer && !sameAssignees(to, held.assignees);
     const level = draft.priority === undefined ? held.priority : (draft.priority ?? undefined);
     const prioritized =
       draft.priority !== undefined &&
@@ -2326,7 +2369,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
     const base = editedNotes(edited, edit.opened.notes || null);
     const parts: NotesChange = {
       ...base.notes,
-      ...(assigned && { assignees: { from: held.assignees, to: draft.assignees! } }),
+      ...(assigned && { assignees: { from: held.assignees, to: to! } }),
       ...(prioritized && { priority: { from: held.priority, to: level } }),
     };
     const change = Object.keys(parts).length ? { ...base, notes: parts } : base;
@@ -2340,7 +2383,7 @@ export function createAddRows(parts: AddRowParts): AddRows {
         summary: change.summary ?? row.item.summary,
         description: edited.description !== undefined ? edited.description : notesOf(row),
         due: change.due ?? row.item.due,
-        ...(assigned && { assignees: draft.assignees }),
+        ...(assigned && { assignees: to }),
         ...(prioritized && { priority: { to: level } }),
       },
     };
@@ -2383,12 +2426,18 @@ export function createAddRows(parts: AddRowParts): AddRows {
       seed.notesFrom = edit.opened.notes || null;
     }
     if (!sameDraft(draft.due, edit.opened.due)) seed.due = draft.due;
-    if (draft.assignees !== undefined && !sameAssignees(draft.assignees, edit.held.assignees)) {
-      seed.assignees = draft.assignees;
+    // Each from what the row opened on, which the details' Save checks the to-do still holds.
+    const pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
+    const to = assigneesTo(draft.assignees, edit.held.assignees);
+    if (to !== undefined && !sameAssignees(to, edit.held.assignees)) {
+      seed.assignees = to;
+      pickedFrom.assignees = edit.held.assignees;
     }
     if (draft.priority !== undefined && (draft.priority ?? undefined) !== edit.held.priority) {
       seed.priority = draft.priority;
+      pickedFrom.priority = edit.held.priority;
     }
+    if (Object.keys(pickedFrom).length) seed.pickedFrom = pickedFrom;
     closeEdit(rowKey);
     parts.openDetails?.(row, seed);
   };

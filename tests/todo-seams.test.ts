@@ -2616,7 +2616,17 @@ describe('the To-dos view’s rail and scrolling (backlog items 541 and 544)', (
         .map((decl) => [decl.selectors.join(', '), decl.value]);
     expect(overscroll(todo)).toEqual([
       [':host([in-overlay]) .todo-rail, :host([in-overlay]) .todo-pane-body', 'contain'],
+      // The inline editor's pill bar scrolls sideways alone (backlog item 847): a swipe past its
+      // end goes no further, where it would turn into the browser's back gesture. Up and down
+      // still reach the page.
+      ['.todo-add-pickers', 'contain'],
     ]);
+    expect(
+      todo.find(
+        (decl) =>
+          decl.selectors.includes('.todo-add-pickers') && decl.property.startsWith('overscroll'),
+      )?.property,
+    ).toBe('overscroll-behavior-inline');
     expect(
       overscroll(card).filter(([selectors]) => selectors.includes('content-container')),
     ).toEqual([]);

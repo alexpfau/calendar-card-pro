@@ -997,12 +997,14 @@ export function createView(
     // the owner.
     const sourced = gathered && model.lists.length >= 2;
     const people = drawsPeople(model);
+    // Drawn as an edit sent from it shows it, its assignees too (backlog item 847).
+    const drawn = shownRow(model, row, side);
     const who = people
       ? gathered && !(sourced && groups.meets)
-        ? whoseRow(session, model, list, row)
-        : assigneesShown(session, list, row)
+        ? whoseRow(session, model, list, drawn)
+        : assigneesShown(session, list, drawn)
       : [];
-    return rowTemplate(session, list, shownRow(model, row, side), meta, {
+    return rowTemplate(session, list, drawn, meta, {
       ...(sourced && {
         source: sourceOf(session, list, groups.meets ? groups.ownerOf.get(list.id) : undefined),
         sourceInMeta: true,

@@ -147,6 +147,12 @@ describe('a to-do edited in place', () => {
     // A someone the card does not know is never shown, here or in the menu.
     expect(menuWords(row, 'assignees')).toEqual(['None', 'Anna', 'Ben', 'Maya', 'Household']);
     expect(menuWords(row, 'priority')).toEqual(['None', 'Low', 'Medium', 'High']);
+    // A profile's name reads in its own direction in a right-to-left menu.
+    expect(
+      [...row.querySelectorAll('dialog[data-menu="assignees"] .layout-menu-label')].map((each) =>
+        each.getAttribute('dir'),
+      ),
+    ).toEqual([null, 'auto', 'auto', 'auto', 'auto']);
   });
 
   it('draws a pill with nothing picked as its icon alone, Add Time only once dated', async () => {
@@ -225,6 +231,49 @@ describe('a to-do edited in place', () => {
     ]);
   });
 
+  it('keeps a token that arrived meanwhile when a refused pick is sent again', async () => {
+    const { at, card } = await onChores();
+    let row = await edit(card, 'y1');
+    await choose(card, row, 'assignees', 'Anna');
+    // Another device adds someone this card does not know before the row is left.
+    const moved = pushed('y1', 'Buy batteries', {
+      description: 'Double A\nCCP-META/1: assignee=person.ben,zoe,kai; priority=high',
+    });
+    at.fake.push(CHORES, [moved, CAT, ...CHORE_ITEMS]);
+    await settle([card]);
+    $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    // Refused, as the people it changes moved; pressed again, it opens on the pick.
+    expect(writes(at, 'update_item')).toEqual([]);
+    expect(
+      text($(card, `[data-key="${CSS.escape(key(CHORES, 'y1'))}"] .todo-line-status`)),
+    ).toMatch(/^Not saved/);
+    row = await edit(card, 'y1');
+    expect(pills(row)[2]).toEqual(['assignees', 'Anna']);
+    $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    expect(writes(at, 'update_item')).toEqual([
+      { item: 'y1', description: 'Double A\nCCP-META/1: assignee=anna,zoe,kai; priority=high' },
+    ]);
+  });
+
+  it('draws whom it sent at the closed row’s end while the write is out', async () => {
+    const { card } = await onChores();
+    const row = await edit(card, 'd1');
+    await choose(card, row, 'assignees', 'Maya');
+    $<HTMLTextAreaElement>(card, '.todo-edit-row .todo-add-field')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }),
+    );
+    await settle([card]);
+    expect(text($(card, `[data-key="${CSS.escape(key(CHORES, 'd1'))}"] .todo-faces-end`))).toBe(
+      'M',
+    );
+  });
+
   it('hands a pick to the details through its (i), unsaved', async () => {
     const { at, card, dialogs } = await onChores();
     const row = await edit(card, 'd1');
@@ -246,6 +295,35 @@ describe('a to-do edited in place', () => {
       text(element.shadowRoot!.querySelector(`.todo-pick[data-pick="${which}"] .field-value`));
     expect(value('assignees')).toContain('Maya');
     expect(value('priority')).toContain('Low');
+  });
+
+  it('has the details’ Save stop where the people it picked changed elsewhere meanwhile', async () => {
+    const { at, card, dialogs } = await onChores();
+    const row = await edit(card, 'd1');
+    await choose(card, row, 'assignees', 'Maya');
+    row.querySelector<HTMLElement>('.todo-add-info')!.click();
+    await settle([card]);
+    const element = document.createElement(
+      dialogs[dialogs.length - 1].dialogTag as string,
+    ) as Card & { showDialog(params: unknown): void };
+    element.hass = at.hass;
+    element.showDialog(dialogs[dialogs.length - 1].dialogParams);
+    document.body.appendChild(element);
+    await settle([element, card]);
+    // Another device gives it to Anna while the details are open.
+    const taken = pushed('d1', 'Dust the shelves', { description: 'CCP-META/1: assignee=anna' });
+    at.fake.push(CHORES, [
+      BATTERIES,
+      CAT,
+      ...CHORE_ITEMS.map((item) => (item.uid === 'd1' ? taken : item)),
+    ]);
+    await settle([element, card]);
+    const save = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>('button')].find(
+      (each) => text(each) === 'Save',
+    );
+    save!.click();
+    await settle([element, card]);
+    expect(writes(at, 'update_item')).toEqual([]);
   });
 });
 

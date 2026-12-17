@@ -2298,9 +2298,16 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       padding-inline: 6px;
     }
 
-    /* An assignee's face stands in for the icon, nearer the pill's rounded end. */
+    /* An assignee's face stands in for the icon, nearer the pill's rounded end; long names are
+       cut, so a key can bring the whole pill into view, and read in full in its name. */
     .todo-picker-people {
       padding-inline-start: 4px;
+    }
+
+    .todo-picker-people .todo-picker-words {
+      max-inline-size: 10em;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .todo-picker .todo-faces {
@@ -2468,7 +2475,7 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       }
 
       .todo-picker-bare {
-        min-inline-size: 36px;
+        min-inline-size: 38px;
       }
 
       .todo-picker::after {
