@@ -1162,10 +1162,12 @@ export class EventPopover extends Shell.PopoverShell {
 
   /**
    * The card's own words for the title and the notes fields: Title and Notes, as a to-do's
-   * fields are named, where Home Assistant's own event dialog says Summary and Description.
+   * fields are named, where Home Assistant's own event dialog says Summary and Description. In the
+   * card's language, as the to-do half's are.
    */
   private _card(key: 'eventTitle' | 'eventNotes' | 'addEvent'): string {
-    return Localize.getTranslations(this._params?.language ?? '')[key];
+    const params = this._params;
+    return Localize.getTranslations(params?.cardLanguage ?? params?.language ?? '')[key];
   }
 
   /**

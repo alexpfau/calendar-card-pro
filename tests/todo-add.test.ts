@@ -222,6 +222,26 @@ async function play(card: Card, ms = 1000): Promise<void> {
 }
 
 describe('the add form shared with a to-do', () => {
+  it('names both halves’ title fields in the card’s language, whatever Home Assistant speaks', async () => {
+    const at = home();
+    const card = await mount({ ...LIST_CARD, language: 'de' }, at);
+    await press(card, '.add-event-button');
+    const popover = await shown(card, at);
+    const root = popover.shadowRoot!;
+    const named = () => {
+      const title = root.querySelector('.cell.title')!;
+      return [
+        title.getAttribute('placeholder'),
+        title.getAttribute('aria-label'),
+        text(root.querySelector('#popover-title')!),
+      ];
+    };
+    expect(named()).toEqual(['Termin hinzufügen', 'Termin hinzufügen', 'Termin hinzufügen']);
+    modeButton(root, 'Aufgabe').click();
+    await settle([popover, card]);
+    expect(named()).toEqual(['Aufgabe hinzufügen', 'Aufgabe hinzufügen', 'Aufgabe hinzufügen']);
+  });
+
   it('opens + on Event, and keeps one dialog and the focus across a switch, carrying the title, notes and day', async () => {
     const at = home();
     const card = await mount(LIST_CARD, at);

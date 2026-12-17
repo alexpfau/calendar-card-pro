@@ -1621,7 +1621,7 @@ class CalendarCardPro extends LitElement {
    * @param params - The popover's parameters, without what every popover shares
    */
   private _openPopover(
-    params: Omit<PopoverModel.PopoverParams, 'language' | 'hour24' | 'dark'>,
+    params: Omit<PopoverModel.PopoverParams, 'language' | 'cardLanguage' | 'hour24' | 'dark'>,
   ): void {
     const hass = this.safeHass;
     const above = this._openingAbove;
@@ -1630,6 +1630,7 @@ class CalendarCardPro extends LitElement {
       ...params,
       ...(above && { attach: (close: () => void) => above.opened(close) }),
       language: hass?.locale?.language ?? this._language ?? 'en',
+      cardLanguage: this.effectiveLanguage,
       hour24: FormatUtils.resolveTimeFormat24h(this.config, hass),
       minuteStep: this.config.minute_step,
       dark: this._panelsDark(),
