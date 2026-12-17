@@ -362,10 +362,11 @@ The popover that opens an event is also where you change it, wherever its calend
 
 Tap the date line to open it, switch on All day, and save: the event moves into the all-day band.
 
-- **Title & location.** Tap either one to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
-- **Date & time.** Tap the date line to open the start and the end, All day and Repeat. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
-- **Description.** Tap it to edit it. A tap on a link in it follows the link instead.
+- **Title.** Tap it to type. A long title wraps onto more lines as you type, so all of it stays in sight; it is still one line of words, so a line break you paste in becomes a space.
+- **Notes.** Tap them to edit them. A tap on a link in them follows the link instead.
+- **Date & time.** Tap the date line to open the start and the end, All day and Repeat, and the date range at the foot of what opens, with its arrow pointing up, to fold it again; folding saves nothing. Moving the start moves the end with it. Changing the start date of a timed event keeps its length on the local clock, even across a daylight saving change.
 - **Calendar.** Tap it to [move the event to another calendar](#moving-to-another-calendar).
+- **Location.** Tap it to type.
 
 Repeat offers what Home Assistant's own event editor offers: daily, weekly on the weekdays you pick, monthly on a day of the month or on an nth or last weekday, and yearly, ending never, after a number of occurrences, or on a date. A repeat rule outside that set, which another calendar app may have written, is shown as written and kept unless you pick another.
 
@@ -473,11 +474,12 @@ The details still open, but the card makes the event read-only and leaves out De
 
 An event's details and a new event both open in the card's own popover: from an event whose [`event_tap_action` or `event_hold_action`](#tapping-an-event) is `details`, from the [add button](#add-event-button), and from a [tap on a day](#tapping-a-day-to-add-an-event) or an [`add-event` action](#adding-an-event-from-a-tap-or-hold). It shows:
 
-- the title, beside a bar in the color of the event's calendar;
+- the title and, under a hairline in the same tile, the event's description as its **Notes**, with its web addresses as [links](#links), beside a bar in the color of the event's calendar;
 - the date and the times, or All day, and for a repeating event how it repeats, in words;
-- the location, with a [map or a pin](#maps-locations);
 - the calendar's name, with its color: its [`name`](/features/core-settings#naming-a-calendar-in-the-card) on the card where it has one, else Home Assistant's, and the same for each calendar it can move to, or for each calendar a [merged duplicate](#event-details) came from;
-- the description, with its web addresses as [links](#links).
+- the location, with a [map or a pin](#maps-locations).
+
+That is the order a [to-do's details](/features/todos#checking-off-editing) take, the calendar in the place of the list, so the add form keeps its rows in place when it switches between Event and To-do. The title and notes read **Title** and **Notes** in the card's language, as a to-do's do; Home Assistant stores them as the event's summary and description.
 
 On a wide screen it opens beside the event you pressed, with its arrow pointing at it, to the right where there is room and to the left otherwise. It opens beside the event's whole row, its colored bar included: in Columns, Grid and Month, and in the Day List and the Day Panel. In List, whose rows run the card's full width, it opens beside the end of the event's text, or beside its whole row under `event_background_opacity`. Where nothing fits beside a row, it opens beside its text, on whichever side of the text has room. In a list that scrolls, it opens beside the part of the row you can see, below any day or weekday headers that stay at the top, and in the middle of the screen where none of the row can be seen. A to-do's details open the same way an event's do in the same place. A tap on a day, or on an empty slot of the grid, opens it right where you tapped, and the add button opens it below the button. On a screen narrower than 600 pixels it rises from the bottom as a sheet.
 
@@ -563,7 +565,7 @@ Web addresses in the description are links, and so are those in a location you c
 
 ### Keyboard & Screen Readers
 
-The popover is a modal dialog, named by the event's title. It opens with focus on that title, so no field starts editing until you choose one. A new event added with a mouse or the keyboard opens in its title field instead, ready for you to type; one added by touch or pen does not, so a phone raises no keyboard until you tap the title. Letters you type in the popover stay in it rather than reaching Home Assistant's keyboard shortcuts. Tab moves through its fields, links and buttons. The description's text stays readable text with working links, and an Edit button, shown once Tab reaches it, starts editing it. A question, such as which occurrences you mean, takes focus onto its choices, and Escape there goes back to editing; anywhere else Escape throws the changes away and closes the popover. Pressing outside also discards changes and closes it. In the new event form, the Close button appears once Tab reaches it. Once the popover closes, Home Assistant gives focus back to where it was.
+The popover is a modal dialog, named by the event's title. It opens with focus on that title, so no field starts editing until you choose one. A new event added with a mouse or the keyboard opens in its title field instead, ready for you to type; one added by touch or pen does not, so a phone raises no keyboard until you tap the title. Letters you type in the popover stay in it rather than reaching Home Assistant's keyboard shortcuts. Tab moves through its fields, links and buttons. The notes stay readable text with working links, and an Edit button, shown once Tab reaches it, starts editing them. A question, such as which occurrences you mean, takes focus onto its choices, and Escape there goes back to editing; anywhere else Escape throws the changes away and closes the popover. Pressing outside also discards changes and closes it. In the new event form, the Close button appears once Tab reaches it. Once the popover closes, Home Assistant gives focus back to where it was.
 
 ### Changes Appear at Once
 

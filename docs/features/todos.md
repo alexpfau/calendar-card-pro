@@ -1213,8 +1213,8 @@ a press [edits it in place](#editing-in-place), and its **ⓘ** opens its detail
   of its own that leads with an icon, its name at the start and its value at the end. **Delete**
   stays at the foot. The add form takes the same order, without the ring.
 - In a to-do's details, the ring beside its title checks it off or reopens it, with the same 3
-  seconds to take that back. Where the list records when it was completed, pointing at the ring
-  says when.
+  seconds to take that back. Where the list records when it was completed, a line under the title
+  and notes says when, such as **Completed today, 9:12**.
 - In the [To-dos view](#the-to-dos-view), a list's checked to-dos fold under **Completed**.
   **Clear**, at the end of that row and of each list's name on the Completed page, deletes them
   all, folded or not, after asking. It counts them as it goes, such as **Removed 3 of 7**.
