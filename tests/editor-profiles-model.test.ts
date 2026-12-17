@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { migrate } from '../src/config/migrate';
 import * as AddProfile from '../src/rendering/editor/add-profile';
+import * as Colors from '../src/rendering/editor/colors';
 import * as Entities from '../src/rendering/editor/entities';
 import * as Profiles from '../src/rendering/editor/profiles';
 
@@ -211,6 +212,19 @@ describe('Add', () => {
     });
   });
 
+  it('writes the color Automatic picks where none was chosen, and a chosen one over it', () => {
+    const draft = { ...AddProfile.fresh('add'), name: 'Mia', sources: ['todo.mia'] };
+    expect(AddProfile.toNewProfile(draft, () => 1, hass, 'var(--teal-color)').head).toEqual({
+      id: 'mia',
+      name: 'Mia',
+      color: 'var(--teal-color)',
+    });
+    expect(
+      AddProfile.toNewProfile({ ...draft, color: '#123456' }, () => 1, hass, 'var(--teal-color)')
+        .head.color,
+    ).toBe('#123456');
+  });
+
   it('offers Open Anna for a name the card shows already', () => {
     const config = Profiles.toWorking(NESTED);
     const draft = { ...AddProfile.fresh('add'), name: 'ANNA' };
@@ -283,5 +297,98 @@ describe('an operation within one profile', () => {
     expect(added.keys).toEqual([1, 2, 9, 3, 4]);
     expect(added.entities[2]).toEqual({ entity: 'calendar.d', _ownerId: 'anna' });
     expect(Profiles.withinProfile(state, 'anna', () => undefined)).toBeUndefined();
+  });
+});
+
+describe('the swatch a new profile’s Automatic picks', () => {
+  const ACCENT = 'var(--primary-color, #03a9f4)';
+
+  it('never picks a gray or one of the palest, even where it would be farthest', () => {
+    // Over the whole palette, yellow is farthest from light blue and pink; the next is light green.
+    expect(Colors.mostDistinctSwatch([ACCENT, 'var(--pink-color)'])).toBe(
+      'var(--light-green-color)',
+    );
+  });
+
+  it('leaves out colors it cannot read', () => {
+    expect(Colors.mostDistinctSwatch([ACCENT, 'home-assistant', '{{ states("x") }}'])).toBe(
+      'var(--pink-color)',
+    );
+  });
+
+  // Each color as written, as the card draws it where it is a plain color.
+  const plain = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+  it('counts what each list draws as the card does: its profile’s color, else the palette’s', () => {
+    // Anna's list draws teal, her profile's, so the palette's first color, purple, goes to Ben's.
+    const drawn = Colors.colorsDrawn(
+      {
+        profiles: [
+          {
+            id: 'anna',
+            color: 'var(--teal-color)',
+            calendars: ['calendar.anna'],
+            todo_lists: ['todo.anna'],
+          },
+          { id: 'ben', todo_lists: ['todo.ben'] },
+        ],
+      },
+      plain,
+    );
+    expect(new Set(drawn)).toEqual(new Set([ACCENT, 'var(--teal-color)', 'var(--purple-color)']));
+    // Worked out by hand in Oklab: farthest from light blue, teal and purple.
+    expect(Colors.mostDistinctSwatch(drawn)).toBe('var(--orange-color)');
+  });
+
+  it('reads a color that follows Home Assistant through its registry', () => {
+    const registry = new Map([['calendar.anna', '#f44336']]);
+    const resolve = (value: unknown, entity?: string) =>
+      value === 'home-assistant'
+        ? entity === undefined
+          ? undefined
+          : registry.get(entity)
+        : plain(value);
+    const drawn = Colors.colorsDrawn(
+      { accent_color: 'home-assistant', profiles: [{ id: 'anna', calendars: ['calendar.anna'] }] },
+      resolve,
+    );
+    expect(drawn).toEqual(['#f44336']);
+    expect(Colors.mostDistinctSwatch(drawn)).not.toBe('var(--red-color)');
+    // Without a registry color, the calendar draws the card's default accent, as the card does.
+    expect(
+      Colors.colorsDrawn(
+        { accent_color: 'home-assistant', profiles: [{ id: 'ben', calendars: ['calendar.ben'] }] },
+        resolve,
+      ),
+    ).toEqual([ACCENT]);
+  });
+
+  it('falls back to the card’s accent, and counts the card’s title color', () => {
+    const resolve = (value: unknown) => (value === 'home-assistant' ? undefined : plain(value));
+    expect(
+      Colors.colorsDrawn(
+        {
+          accent_color: '#ff0000',
+          event_color: 'var(--pink-color)',
+          profiles: [
+            { id: 'ben', calendars: [{ entity: 'calendar.ben', color: 'home-assistant' }] },
+          ],
+        },
+        resolve,
+      ),
+    ).toEqual(['#ff0000', '#ff0000', 'var(--pink-color)']);
+  });
+
+  it('adds no color for a title in its calendar’s accent', () => {
+    expect(
+      Colors.colorsDrawn(
+        {
+          profiles: [
+            { id: 'anna', calendars: [{ entity: 'calendar.anna', event_color: 'accent' }] },
+          ],
+        },
+        plain,
+      ),
+    ).toEqual([ACCENT, ACCENT]);
   });
 });

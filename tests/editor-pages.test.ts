@@ -262,7 +262,8 @@ describe('Quick Setup’s banner', () => {
     await click(editor, '[data-focus="add-confirm"]');
     // Home Assistant names no calendar here, so the profile's name, and its id, are the id's.
     expect(lastConfig(editor)?.profiles).toEqual([
-      { id: 'calendar_anna', calendars: ['calendar.anna'] },
+      // Automatic: the swatch farthest from the default accent, the card's only color (DESIGN A21).
+      { id: 'calendar_anna', color: 'var(--pink-color)', calendars: ['calendar.anna'] },
     ]);
     await goOverview(editor);
     expect($(editor, '.quick-setup-banner')).not.toBeNull();

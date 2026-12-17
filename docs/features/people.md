@@ -113,7 +113,7 @@ profiles:
 | Option                   | Type   | Default                                 | Description                                                                                                        |
 | ------------------------ | ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `profiles → avatar`      | string | its person's picture, else its initials | A picture's address, an `mdi:` icon, an emoji, one or two letters, a `person.*` entity, `home-assistant` or `none` |
-| `profiles → avatar_size` | string | `1.2em`                                 | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
+| `profiles → avatar_size` | string | `1em`                                   | How tall the avatar is where it leads a title, as a CSS length such as `1.5em`                                     |
 
 - **Automatic**, with `avatar` left out, is the linked person's picture, else the profile name's
   initials: one letter for one word and two for several, such as **AW** for Anna Work.
@@ -132,9 +132,10 @@ profiles:
   as on a calendar. `home-assistant` gives each calendar under it its own color in Home Assistant,
   and the chip its first calendar's or list's.
 - **`avatar_size`** sizes the avatar wherever a title has rows of its own: in List and Columns,
-  and in Month's Day List and Day Panel. One-line entries, such as Month's wide lines and Grid's
-  banners, draw it at the line's size and with one letter. An `avatar_size` written in pixels
-  under `16px` draws one letter too.
+  and in Month's Day List and Day Panel. Unset, it is a picture label's size, the text's `1em`,
+  and initials draw one letter there; written as `16px` or larger, or in any other unit, they draw
+  two. One-line entries, such as Month's wide lines and Grid's banners, draw it at the line's size
+  and with one letter.
 
 ## 🏷️ Avatars Before a Title
 

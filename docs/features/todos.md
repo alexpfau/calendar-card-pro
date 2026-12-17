@@ -119,7 +119,8 @@ profiles:
   [A Profile With Several Lists](#a-profile-with-several-lists).
 - A picture is drawn round, at the text's height beside a title, or at the profile's
   `avatar_size`.
-- On a day without lanes, an assigned to-do's faces take the avatar's place; see
+- On a day without lanes, an assigned to-do's assignee takes the avatar's place, drawn exactly as
+  the avatar is; see
   [Assignees & Priority](#assignees-priority).
 
 ::: details In a Lane
@@ -866,7 +867,7 @@ but Overdue ends with **Add to-do**, so a to-do lands in the part of the day you
   the list and the time on **Add to-do** before it opens. Once a part of the day has no full hour
   left, its **Add to-do** asks you to pick a time, which is kept even if it has passed. Any Time's
   adds a to-do due today with no time.
-- Open, it shows the list and, in a part of the day, the time. Press the list to choose another; a
+- Open, it shows, in a part of the day, the time, then the list. Press the list to choose another; a
   list that can't keep what the section needs is shown with the reason, and can't be chosen. Every
   section starts on the list you chose last, where it can take the section's to-dos, until the page
   reloads.
@@ -1000,12 +1001,19 @@ todos:
 ### Adding From a List
 
 A list's page in the To-dos view starts with **Add to-do**, so a to-do goes on the list in one line
-with no form to open. Press it and it opens under the title: a **Notes** line, then **Add Date**,
-which opens a menu of days, and **Cancel** and **Add** at the end of that line.
+with no form to open. Press it and it opens under the title: a **Notes** line, then a line of
+pills, **Add Date** first, which opens a menu of days, with **Cancel** and **Add** at its end.
 
+- After the date and time come **Priority** and **Assigned to**, where the list
+  [takes them](#assignees-priority), in the order the details use. A pill with nothing chosen is
+  its icon alone, apart from **Add Date**; once something is chosen it says what: the day, the
+  time, **High**, or the assignee's avatar and name. Whoever it is assigned to also shows at the end
+  of the title, as on the to-do's row.
+- When the pills don't fit, they stay on one line and scroll sideways; the side with more pills
+  fades out. Moving through them with **Tab** brings each into view.
 - The date menu offers **Today**, **Tomorrow**, **This Weekend** and **Next Week**, each with its
   date, then **Pick a Date…** for any other. **No date** takes the date away again.
-- Once a day is set, **Add Time** opens the times **Morning**, **Noon**, **Afternoon**,
+- Once a day is set, **Add Time**, a clock until a time is picked, opens the times **Morning**, **Noon**, **Afternoon**,
   **Evening** and **Night** (9:00, 12:00, 15:00, 18:00 and 21:00, in the card's clock), and
   **Pick a Time…**.
 - **Pick a Date…** and **Pick a Time…** open your browser's own field in the button's place, set to
@@ -1040,11 +1048,11 @@ which opens a menu of days, and **Cancel** and **Add** at the end of that line.
 
 ### Editing in Place
 
-Press a to-do in the To-dos view to edit it where it is, as you add one: its title, its notes and
-its date and time, with no form to open and nothing to save. The row opens with the cursor where you
+Press a to-do in the To-dos view to edit it where it is, as you add one: its title, its notes, its
+date and time, its priority and whom it is assigned to, with no form to open and nothing to save. The row opens with the cursor where you
 pressed, in the title or the notes, and the date's menu opens when you press its date.
 
-- Date and time pills use the list's accent. An overdue date keeps the overdue word's color and
+- The pills use the list's accent. An overdue date keeps the overdue word's color and
   uses the overdue accent for its fill and open-menu ring, in the add row too.
 - Leaving the row saves what you changed: press anywhere else, another to-do, **Return** in the
   title or **Ctrl+Return** (**⌘+Return** on a Mac) anywhere, or switch to another list. On a touch
@@ -1166,8 +1174,9 @@ day_tap_action:
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
   device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
-- A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
-  **+**, or the day pressed. Pick another list the filter shows in the form; one that cannot keep a
+- A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
+  no due date, so a to-do with only a title takes one press; from a pressed day it is due that
+  day. Pick another list the filter shows in the form; one that cannot keep a
   date, notes or a time says so, and keeps them in the form for a list that can. With every list
   hidden, the form adds events alone.
 - Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is
@@ -1311,7 +1320,8 @@ todos:
 | `todos → priority`  | boolean | from `assignees` | Whether to-dos take a priority, low, medium or high, on every list that keeps notes; unset, on wherever the card assigns          |
 
 - **Priority** and **Assigned to** are rows in a to-do's details and in the add form, in that
-  order after **List**, each opening a menu. Assigned to offers **None**, a line, then every profile with its avatar and name, in
+  order after **List**, each opening a menu, and pills in the
+  [add row](#adding-from-a-list) and a [to-do edited in place](#editing-in-place). Assigned to offers **None**, a line, then every profile with its avatar and name, in
   profile order; Priority offers **None**, a line, then **Low**, **Medium** and **High**. Closed,
   each row shows its value: the assignee's avatar and name, or **None**. **Save** writes them with
   the rest of the details.
@@ -1347,9 +1357,10 @@ assignee's avatar, up to three and then "+N":
   Completed by date, faces sit at the row's end, after the list named after the title.
 - **Under one list or one profile's block**, the sidebar's Lists, a list's own page and All's
   cards, faces sit at the end of an assigned to-do's row, or before the due of a row of one line.
-- **On calendar days without lanes**, an assigned to-do's faces take the profile's avatar's place
-  before the title, the list's own label after them; the avatar comes back once nobody is
-  assigned. Month shows one face and "+N".
+- **On calendar days without lanes**, the first assignee's avatar takes the list's avatar's place
+  before the title, at the same size and in the same circle, so a to-do on Anna's list assigned to
+  Anna looks the same as one assigned to nobody. The list's own label follows it, and "+N" counts
+  anyone else a to-do names. The list's avatar comes back once nobody is assigned.
 - **In lanes**, the faces follow the title.
 - `show_avatar: false` on a list hides its profile's avatar, never an assignee's face.
 

@@ -9086,6 +9086,28 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The color a new profile's Automatic picks (DESIGN A21): the swatch most distinct from every
+   * color the card draws (`colors.ts` › `colorsDrawn`), Home Assistant's colors and templates
+   * read as they draw now.
+   *
+   * @param config - The working form
+   * @returns A swatch's value
+   */
+  private _automaticProfileColor(config: Readonly<Types.Config>): string {
+    this._registryWanted = true;
+    const registry = EntityColors.entityColors();
+    const resolve = (value: unknown, entity?: string): string | undefined => {
+      if (typeof value !== 'string' || value.trim() === '') return undefined;
+      if (EntityColors.isEntityColorSentinel(value)) {
+        return entity === undefined ? undefined : registry.get(entity);
+      }
+      return this._calendarColor(value);
+    };
+    const nested = Profiles.toNested(config as unknown as Record<string, unknown>);
+    return Colors.mostDistinctSwatch(Colors.colorsDrawn(nested, resolve));
+  }
+
+  /**
    * The actions a row's strip offers, on the overview or in an entry page's menu.
    *
    * @param rowKey - The strip's key
@@ -9928,8 +9950,12 @@ export class CalendarCardProEditor extends LitElement {
               }),
           );
         })()}
-        ${this._renderSwatches(ctx, 'add-color', draft.color, undefined, (color) =>
-          update({ ...draft, color: color || undefined }),
+        ${this._renderSwatches(
+          ctx,
+          'add-color',
+          draft.color,
+          this._automaticProfileColor(this._config!),
+          (color) => update({ ...draft, color: color || undefined }),
         )}
         <h3 class="heading">${this._string(ctx, 'profiles.heading.children')}</h3>
         ${
@@ -10004,6 +10030,8 @@ export class CalendarCardProEditor extends LitElement {
     if (draft === undefined || !AddProfile.canAdd(draft, hass)) return;
     if (AddProfile.nameHolder(draft, config, hass) !== undefined) return;
     const name = AddProfile.nameOf(draft, hass);
+    // Read from the card as the dialog showed it, before the lists it adds are on it.
+    const automatic = this._automaticProfileColor(this._config!);
     let id: string | undefined;
     const added = this._commit(
       this._string(this._ctx, 'profiles.history.add', { name }),
@@ -10021,7 +10049,7 @@ export class CalendarCardProEditor extends LitElement {
           }
           const result = Profiles.addProfile(
             { config: raw, keys: tree.keys },
-            AddProfile.toNewProfile(draft, this._mintEntryKey, hass),
+            AddProfile.toNewProfile(draft, this._mintEntryKey, hass, automatic),
           );
           id = result.id;
           return result.tree;
@@ -10965,8 +10993,12 @@ export class CalendarCardProEditor extends LitElement {
             </p>`
           : nothing
       }
-      ${this._renderSwatches(ctx, 'move-new-color', flow.fresh.color, undefined, (color) =>
-        update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
+      ${this._renderSwatches(
+        ctx,
+        'move-new-color',
+        flow.fresh.color,
+        this._automaticProfileColor(this._config!),
+        (color) => update({ ...flow, fresh: { ...flow.fresh, color: color || undefined } }),
       )}
     </div>`;
     return MoveCopyView.choiceRows(
@@ -11016,7 +11048,7 @@ export class CalendarCardProEditor extends LitElement {
     profileWords: (id: string) => string,
     update: (next: MoveCopy.Flow) => void,
   ): TemplateResult {
-    const review = MoveCopy.reviewOf(flow, tree, this.hass ?? undefined);
+    const review = MoveCopy.reviewOf(this._withAutomaticColor(flow), tree, this.hass ?? undefined);
     const list = (names: ReadonlyArray<string>) =>
       EditorLocalize.formatList(ctx.language, names, 'conjunction');
     if (review.action === 'copy') return this._renderCopyReview(ctx, flow, review, items);
@@ -11294,6 +11326,19 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
+   * The flow with a new profile's Automatic resolved to the color it picks (DESIGN A21), so the
+   * review names it and the write carries it; a flow to a profile already on the card as it is.
+   *
+   * @param flow - The flow
+   * @returns The flow
+   */
+  private _withAutomaticColor(flow: MoveCopy.Flow): MoveCopy.Flow {
+    return flow.target !== MoveCopy.NEW_TARGET || flow.fresh.color !== undefined
+      ? flow
+      : { ...flow, fresh: { ...flow.fresh, color: this._automaticProfileColor(this._config!) } };
+  }
+
+  /**
    * Applies Move & Copy as one undo step, keys moved with their entries, and closes it to the
    * landing, where the line it left says what it did, with Undo; a profile it emptied is offered
    * Remove and Keep beside it.
@@ -11337,7 +11382,7 @@ export class CalendarCardProEditor extends LitElement {
     let result: MoveCopy.Applied | undefined;
     const done = this._commit(words, undefined, () =>
       this._writeTree((current) => {
-        result = MoveCopy.apply(flow, current, this._mintEntryKey);
+        result = MoveCopy.apply(this._withAutomaticColor(flow), current, this._mintEntryKey);
         return result.tree;
       }),
     );
@@ -12462,14 +12507,16 @@ export class CalendarCardProEditor extends LitElement {
   }
 
   /**
-   * A color as swatches: Automatic, then Home Assistant's colors, each writing
+   * A color as swatches: the unset choice, then Home Assistant's colors, each writing
    * `var(--<token>-color)`. A color written in YAML that no swatch is stays, named under them.
+   * Where the unset choice stands for a color (a new profile's Automatic, DESIGN A21) it is drawn
+   * and named, "Automatic · Teal"; elsewhere it is None, neutral.
    *
    * @param ctx - Schema context
    * @param name - The radios' name
-   * @param color - The color as written, else undefined for Automatic
-   * @param automatic - The color Automatic stands for, where it draws one
-   * @param onPick - A choice was made: its value, empty for Automatic
+   * @param color - The color as written, else undefined for the unset choice
+   * @param automatic - The swatch Automatic picks, where the unset choice is Automatic
+   * @param onPick - A choice was made: its value, empty for the unset choice
    * @returns The control
    */
   private _renderSwatches(
@@ -12492,12 +12539,16 @@ export class CalendarCardProEditor extends LitElement {
       color !== undefined && !swatches.some((swatch) => swatch.checked)
         ? this._string(ctx, 'profiles.label_kept', { label: color })
         : undefined;
+    const picked = swatches.find((swatch) => swatch.value === automatic);
     return ProfilesView.swatchChoice(
       name,
       this._string(ctx, 'profiles.color'),
       {
-        label: this._string(ctx, 'profiles.color.automatic'),
-        color: automatic,
+        label:
+          picked === undefined
+            ? this._string(ctx, 'value.none')
+            : this._string(ctx, 'color.automatic_named', { color: picked.name }),
+        color: picked?.color,
         checked: color === undefined,
       },
       swatches,

@@ -6,7 +6,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
   <calendar-card-pro-zero-impact-editor>
     #shadow-root
       #adopted 67770 3d56dd5d3e12436c
-      #adopted 5174 19cb9c859a1af945
+      #adopted 5632 b14d76a42d80e5a6
       #comment ""
       #text "\n      "
       <div class="card-config">
@@ -147,7 +147,7 @@ dom 1: no key, todo_lists: [], todo_lists: null, todo_lists: [calendar.family], 
                 <span class="display-text">
                   <span class="color-row-label">
                     #comment "?lit$#$"
-                    #text "Automatic"
+                    #text "None"
                 #text "\n      "
                 #comment "?lit$#$"
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="icon color-check">

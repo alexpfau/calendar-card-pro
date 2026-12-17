@@ -515,7 +515,7 @@ describe('a labeled list where it is named', () => {
       .click();
     await play(card);
     const details = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
-    expect($(dotOnly(details), 'select')).not.toBeNull();
+    expect(dotOnly(details).getAttribute('aria-haspopup')).toBe('listbox');
     details.querySelector<HTMLButtonElement>('.close, [aria-label="Close"]')?.click();
     await play(card);
     document.body.querySelector(EVENT_POPOVER_TAG)?.remove();
@@ -523,7 +523,7 @@ describe('a labeled list where it is named', () => {
     $(head(card, 'Chores'), '.todo-add-to')!.click();
     await play(card);
     const form = document.body.querySelector(EVENT_POPOVER_TAG)!.shadowRoot!;
-    expect($(dotOnly(form), 'select')).not.toBeNull();
+    expect(dotOnly(form).getAttribute('aria-haspopup')).toBe('listbox');
   });
 });
 

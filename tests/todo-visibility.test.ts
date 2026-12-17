@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -423,10 +424,7 @@ describe('a list under visibility conditions (671)', () => {
     dialog.showDialog(request.dialogParams);
     document.body.appendChild(dialog);
     await settle([dialog, card]);
-    const options = () =>
-      [...dialog.shadowRoot!.querySelectorAll<HTMLOptionElement>('select option')].map(
-        (option) => option.value,
-      );
+    const options = () => choiceAt(dialog.shadowRoot!, '.cell.calendar')?.keys ?? [];
     expect(options()).toEqual([CHORES, SHOPPING]);
     await signIn(card, at, 'u-anna');
     await settle([dialog, card]);

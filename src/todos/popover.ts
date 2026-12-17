@@ -10,14 +10,12 @@
  */
 
 import type { TemplateResult } from 'lit';
-import type { ChildPart } from 'lit/directive.js';
 
 import { canonicalToken, limitedGate, notesLimit } from './assignees';
 import type { Intent, Press } from './checkoff';
 import { isComposing } from './composition';
 import { type Due, NO_DUE, dueState, timeFieldStep } from './due';
 import {
-  ICON_CHECK,
   ICON_CHEVRON,
   ICON_CLOCK,
   ICON_DUE,
@@ -55,6 +53,7 @@ import {
   sameDue,
 } from './writes';
 import type { TodoPopoverSession } from '../interaction/popover-model';
+import type { ChoiceOption } from '../rendering/choice-menu';
 
 /** A due as the form edits it: a switch for the date, its value, and the time's. */
 export interface DueDraft {
@@ -214,31 +213,28 @@ function fieldEnd({ html, svg }: TodoKit['lit'], path: string): TemplateResult {
   </svg>`;
 }
 
-/** A picker's options, with the live value set after Lit applies their insertions and removals. */
-function listPicker({ html, repeat, Directive, directive, nothing }: TodoKit['lit']) {
-  const choose = directive(
-    class extends Directive {
-      render(_selected: string): typeof nothing {
-        return nothing;
-      }
-
-      update(part: ChildPart, [selected]: [string]): typeof nothing {
-        const select = part.parentNode;
-        if (select instanceof HTMLSelectElement && select.value !== selected)
-          select.value = selected;
-        return nothing;
-      }
-    },
-  );
-  const options = (
-    lists: readonly { readonly id: string; readonly name: string; readonly disabled?: boolean }[],
-  ) =>
-    repeat(
-      lists,
-      (list) => list.id,
-      (list) => html`<option value=${list.id} ?disabled=${list.disabled}>${list.name}</option>`,
-    );
-  return { options, choose };
+/**
+ * A list as a choice's option: its dot and its name.
+ *
+ * @param session - The surface's session
+ * @param list - The list, its id and name, and whether it cannot be picked now
+ * @param selected - Whether it is the list held
+ * @returns The option
+ */
+function listOption(
+  session: Session,
+  list: { readonly id: string; readonly name: string; readonly disabled?: boolean },
+  selected: boolean,
+): ChoiceOption {
+  const color = session.model().lists.find((each) => each.id === list.id)?.color;
+  return {
+    key: list.id,
+    label: list.name,
+    lead: session.kit.lit
+      .html`<span class="dot" style="background:${color ?? 'transparent'}"></span>`,
+    selected,
+    ...(list.disabled && { disabled: true }),
+  };
 }
 
 /** A reason that is a token rather than words: the card's own, or Home Assistant's error code. */
@@ -622,9 +618,6 @@ function sameRecord(a: TodoItem, b: TodoItem): boolean {
   );
 }
 
-/** Which of the details' dropdown rows has its menu open. */
-type PickMenu = 'assignees' | 'priority';
-
 /** What the details' Assigned to and Priority show, and how they change the draft. */
 interface Picks {
   /** What the to-do holds now: its assignees as its line names them, and its priority. */
@@ -639,46 +632,8 @@ interface Picks {
   readonly offersAssignees: boolean;
   /** Whether Priority is offered. */
   readonly offersPriority: boolean;
-  /** The menu open, if any. */
-  readonly open?: PickMenu;
   set(next: { assignees?: readonly string[]; priority?: Priority | null }): void;
-  /** Opens a menu, or closes the one open, and draws again focusing what is named. */
-  show(menu: PickMenu | undefined, focus: string): void;
 }
-
-/**
- * Fits a dropdown row's menu just opened into the panel: above its row where there is not room for
- * it below and more above, then scrolled into the panel's view, so every row of it can be pressed
- * (a menu at the panel's foot was cut off by the panel's own scrolling).
- *
- * @param root - The popover's root
- * @param menu - The menu opened
- */
-function fitMenu(root: ShadowRoot | undefined, menu: PickMenu): void {
-  void (root?.host as { updateComplete?: Promise<unknown> } | undefined)?.updateComplete?.then(
-    () => {
-      const box = root?.getElementById(PICK_IDS[menu].menu);
-      const row = box?.parentElement;
-      const panel = box?.closest('.panel');
-      if (!box || !row || !panel) return;
-      const room = panel.getBoundingClientRect();
-      const at = row.getBoundingClientRect();
-      const height = box.getBoundingClientRect().height;
-      const below = room.bottom - at.bottom;
-      // Above only where it fits whole in the panel's content: what rises past its top cannot be
-      // scrolled to, while below it the panel scrolls.
-      const above = at.top - room.top + panel.scrollTop;
-      box.classList.toggle('above', height > below && height + 4 <= above);
-      box.scrollIntoView?.({ block: 'nearest' });
-    },
-  );
-}
-
-/** The ids the dropdown rows' labels and menus are drawn under, for their names. */
-const PICK_IDS: Readonly<Record<PickMenu, { readonly label: string; readonly menu: string }>> = {
-  assignees: { label: 'todo-pick-people', menu: 'todo-pick-people-menu' },
-  priority: { label: 'todo-pick-priority', menu: 'todo-pick-priority-menu' },
-};
 
 /**
  * The details' Assigned To and Priority (backlog item 817, DESIGN §3, A2) as dropdown rows, as
@@ -710,126 +665,33 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
   // Kept on every write, never shown (DESIGN §3).
   const unknown = raw.filter((token) => !tokens.includes(canonical(token)));
   const level = picks.priority !== undefined ? (picks.priority ?? undefined) : picks.held.priority;
-  // Several held (A2): each checked, so its rows are checkboxes, as radios hold one.
-  const several = held.length > 1;
 
-  /** Closes the open menu, focus back on its row. */
-  const back = (menu: PickMenu) => picks.show(undefined, `[data-pick="${menu}"] > .todo-pick-row`);
-  /** Moves focus among a menu's rows, as the add row's menus do. */
-  const menuKeys = (menu: PickMenu) => (ev: KeyboardEvent) => {
-    const items = [
-      ...(ev.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.todo-pick-option'),
-    ];
-    const at = items.indexOf(ev.target as HTMLElement);
-    const go = (index: number) => {
-      ev.preventDefault();
-      items[(index + items.length) % items.length]?.focus();
-    };
-    if (ev.key === 'ArrowDown') go(at + 1);
-    else if (ev.key === 'ArrowUp') go(at < 0 ? items.length - 1 : at - 1);
-    else if (ev.key === 'Home') go(0);
-    else if (ev.key === 'End') go(items.length - 1);
-    else if (ev.key === 'Escape') {
-      // The menu's own: the popover stays open (its dialog hears no cancel for a key prevented).
-      ev.preventDefault();
-      ev.stopPropagation();
-      back(menu);
-    } else if (ev.key === 'Tab') picks.show(undefined, '');
-  };
-  /** A press or a focus leaving a row and its menu closes that menu, and only that one. */
-  const leave = (menu: PickMenu) => (ev: FocusEvent) => {
-    const to = ev.relatedTarget as Node | null;
-    if (to && (ev.currentTarget as HTMLElement).contains(to)) return;
-    if (picks.open === menu) picks.show(undefined, '');
-  };
-  /** A row that opens its menu with a press, Enter, Space or Arrow Down. */
+  /** A dropdown row: its icon, its label, its value and the up-and-down mark, opening its menu. */
   const dropdownRow = (
-    menu: PickMenu,
+    menu: 'assignees' | 'priority',
     icon: string,
     label: string,
     value: TemplateResult | string,
     words: string,
-    options: TemplateResult,
-    checked: string,
-  ) => {
-    const open = picks.open === menu;
-    const ids = PICK_IDS[menu];
-    // Focus lands on the row checked, the first of several, as a menu opens.
-    const first = `#${ids.menu} .todo-pick-option[data-key="${CSS.escape(checked)}"]`;
-    return html`<div
-      class="todo-pick"
-      data-pick=${menu}
-      @focusout=${leave(menu)}
-      @mousedown=${(ev: MouseEvent) => {
-        // While its menu is open, a press on its row or one of its rows keeps focus where it is.
-        // WebKit focuses no button a press lands on, so the press blurred the row focused into the
-        // field above, and the menu closed before the press's click could pick (add-row.ts guards
-        // the same with its press count).
-        if (open) ev.preventDefault();
-      }}
-    >
-      <button
-        type="button"
-        class="cell field todo-pick-row"
-        aria-haspopup="menu"
-        aria-expanded=${open ? 'true' : 'false'}
-        aria-controls=${open ? ids.menu : nothing}
-        aria-label=${`${label}, ${words}`}
-        ?disabled=${!picks.editable}
-        @click=${() =>
-          picks.show(
-            open ? undefined : menu,
-            open ? `[data-pick="${menu}"] > .todo-pick-row` : first,
-          )}
-        @keydown=${(ev: KeyboardEvent) => {
-          if (ev.key !== 'ArrowDown' || open) return;
-          ev.preventDefault();
-          picks.show(menu, first);
-        }}
-      >
-        ${fieldIcon(lit, icon)}<span class="field-label" id=${ids.label}>${label}</span
-        ><span class="field-value">${value}</span>${fieldEnd(lit, ICON_UPDOWN)}
-      </button>
-      ${
-        open
-          ? html`<div
-              class="todo-pick-menu"
-              id=${ids.menu}
-              role="menu"
-              aria-labelledby=${ids.label}
-              @keydown=${menuKeys(menu)}
-            >
-              ${options}
-            </div>`
-          : nothing
-      }
-    </div>`;
-  };
-  /** A menu's row: its check column, its mark, its word. */
-  const menuOption = (
-    menu: PickMenu,
-    key: string,
-    checked: boolean,
-    mark: TemplateResult | typeof nothing,
-    word: string,
-    pick: () => void,
+    options: readonly ChoiceOption[],
+    pick: (key: string) => void,
   ) =>
-    html`<button
-      type="button"
-      class=${checked ? 'todo-pick-option checked' : 'todo-pick-option'}
-      data-key=${key}
-      role=${menu === 'assignees' && several ? 'menuitemcheckbox' : 'menuitemradio'}
-      aria-checked=${checked ? 'true' : 'false'}
-      tabindex="-1"
-      @click=${() => {
-        pick();
-        back(menu);
-      }}
-    >
-      <span class="todo-pick-check">${checked ? fieldEnd(lit, ICON_CHECK) : nothing}</span
-      >${mark}<span class="todo-pick-word" dir="auto">${word}</span>
-    </button>`;
-  const separator = html`<div class="todo-pick-sep" role="separator"></div>`;
+    html`<div class="todo-pick" data-pick=${menu}>
+      ${session.kit.menu.choice({
+        id: `todo-pick-${menu}-menu`,
+        name: label,
+        align: 'end',
+        options,
+        pick,
+        trigger: {
+          className: 'cell field todo-pick-row',
+          label: `${label}, ${words}`,
+          disabled: !picks.editable,
+          content: html`${fieldIcon(lit, icon)}<span class="field-label">${label}</span
+            ><span class="field-value">${value}</span>${fieldEnd(lit, ICON_UPDOWN)}`,
+        },
+      })}
+    </div>`;
 
   const names = held.map((token) => personTile(session, token));
   const assigned = picks.offersAssignees
@@ -843,20 +705,20 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
               >`
           : s.assigneeNone,
         names.length ? names.map((each) => each.name).join(', ') : s.assigneeNone,
-        html`${menuOption('assignees', '', held.length === 0, nothing, s.assigneeNone, () =>
-          picks.set({ assignees: unknown }),
-        )}${separator}${tokens.map((token) => {
-          const tile = personTile(session, token);
-          return menuOption(
-            'assignees',
-            token,
-            held.includes(token),
-            html`<span class="todo-pick-face">${tile.face}</span>`,
-            tile.name,
-            () => picks.set({ assignees: [token, ...unknown] }),
-          );
-        })}`,
-        held[0] ?? '',
+        [
+          { key: '', label: s.assigneeNone, selected: held.length === 0 },
+          ...tokens.map((token, index) => {
+            const tile = personTile(session, token);
+            return {
+              key: token,
+              label: tile.name,
+              lead: html`<span class="todo-pick-face">${tile.face}</span>`,
+              selected: held.includes(token),
+              lineBefore: index === 0,
+            };
+          }),
+        ],
+        (token) => picks.set({ assignees: token ? [token, ...unknown] : unknown }),
       )
     : nothing;
   if (!picks.offersPriority) return assigned as TemplateResult;
@@ -870,19 +732,17 @@ function pickers(session: Session, picks: Picks): TemplateResult | typeof nothin
       ? s.priorityNone
       : html`${priorityMarks(session, level)}<span>${words[level - 1]}</span>`,
     level === undefined ? s.priorityNone : words[level - 1],
-    html`${menuOption('priority', '', level === undefined, nothing, s.priorityNone, () =>
-      picks.set({ priority: null }),
-    )}${separator}${levels.map((each) =>
-      menuOption(
-        'priority',
-        String(each),
-        each === level,
-        priorityMarks(session, each),
-        words[each - 1],
-        () => picks.set({ priority: each }),
-      ),
-    )}`,
-    level === undefined ? '' : String(level),
+    [
+      { key: '', label: s.priorityNone, selected: level === undefined },
+      ...levels.map((each, index) => ({
+        key: String(each),
+        label: words[each - 1],
+        lead: priorityMarks(session, each),
+        selected: each === level,
+        lineBefore: index === 0,
+      })),
+    ],
+    (key) => picks.set({ priority: key ? (Number(key) as Priority) : null }),
   );
   return html`${prioritized}${assigned}`;
 }
@@ -897,6 +757,18 @@ export interface ItemSeed {
    */
   readonly notesFrom?: string | null;
   readonly due?: DueDraft;
+  /** Whom the row assigned it to, every token it goes with (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority the row picked; null for none. */
+  readonly priority?: Priority | null;
+  /**
+   * The assignees and the priority the row opened on, for each it changed: what Save checks the
+   * to-do still holds, as an inline save does.
+   */
+  readonly pickedFrom?: {
+    readonly assignees?: readonly string[];
+    readonly priority?: Priority | undefined;
+  };
 }
 
 /**
@@ -924,7 +796,6 @@ export function itemSession(
   moveTo?: string,
   seed?: ItemSeed,
 ): TodoPopoverSession {
-  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -944,9 +815,7 @@ export function itemSession(
   };
   let phase: Phase = 'edit';
   let error = '';
-  /** The dropdown row whose menu is open, if any. */
-  let pickOpen: PickMenu | undefined;
-  const { notesFrom: seededFrom, ...seeded }: ItemSeed = seed ?? {};
+  const { notesFrom: seededFrom, pickedFrom: seededPicks, ...seeded }: ItemSeed = seed ?? {};
   let draft: {
     summary?: string;
     description?: string | null;
@@ -968,7 +837,9 @@ export function itemSession(
    * The people and priority as Assigned to and Priority showed them when each was first picked: what
    * a save checks they still are, so a change made elsewhere meanwhile stops it (backlog item 817).
    */
-  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {};
+  let pickedFrom: { assignees?: readonly string[]; priority?: Priority | undefined } = {
+    ...seededPicks,
+  };
   /** The move this popover started, while it runs and after it moved the item. */
   let moving: MoveOperation | undefined;
   /** What that move carries, which the popover shows while it runs and once it settled. */
@@ -1696,7 +1567,7 @@ export function itemSession(
                       >${session.ha('ui.components.todo.item.due', 'Due date')}</span
                     >
                     <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                      >${laidOut(dueWords)}</span
+                      ><span>${laidOut(dueWords)}</span></span
                     >${fieldEnd(session.kit.lit, ICON_CHEVRON)}
                   </button>`
                 : html`<div class="cell todo-due-summary field">
@@ -1704,58 +1575,53 @@ export function itemSession(
                       >${session.ha('ui.components.todo.item.due', 'Due date')}${list.keeps.date ? nothing : readOnlyTag(FEATURE.date)}</span
                     >
                     <span class=${shownState.overdue ? 'field-value todo-overdue' : 'field-value'}
-                      >${laidOut(dueWords)}</span
+                      ><span>${laidOut(dueWords)}</span></span
                     >
                   </div>`
         }
         ${item.noStatus ? html`<div class="sub todo-status-line">${strings.noStatus}</div>` : nothing}
         ${
           offer.kind === 'move' || chosenGone
-            ? html`<label class="cell calendar popup field">
-                ${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label" aria-hidden="true"
-                  >${strings.list}</span
-                ><span class="field-value" aria-hidden="true"
-                  >${listDot(session, shape)}<span dir="auto"
-                    >${chosenGone ? `${chosenName} · ${strings.unavailable}` : shape.name}</span
-                  ></span
-                >${fieldEnd(session.kit.lit, ICON_UPDOWN)}
-                <select
-                  class="field-select"
-                  aria-label=${strings.list}
-                  aria-describedby=${moveLines.length ? 'todo-move-lines' : nothing}
-                  @change=${(ev: Event) => {
-                    const select = ev.target as HTMLSelectElement;
-                    const chosen = select.value;
-                    // A list the filter hid since the menu was drawn is no target (backlog item 670).
-                    if (
-                      chosen !== listId &&
-                      !moveTargetsNow(row).some((each) => each.id === chosen)
-                    ) {
-                      select.value = draft.list ?? listId;
-                      return;
-                    }
-                    draft = { ...draft, list: chosen };
-                    droppedOn = undefined;
-                    shapeFor(chosen === listId);
-                    requireTime(session.model().lists.find((each) => each.id === chosen));
-                    update();
-                  }}
-                >
-                  ${listOptions([
-                    list,
-                    ...(chosenGone && draft.list
-                      ? [
-                          {
-                            id: draft.list,
-                            name: `${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list} · ${strings.unavailable}`,
-                            disabled: true,
-                          },
-                        ]
-                      : []),
-                    ...(offer.kind === 'move' ? offer.targets : []),
-                  ])}${selectList(draft.list ?? listId)}
-                </select>
-              </label>`
+            ? session.kit.menu.choice({
+                id: 'todo-list-menu',
+                name: strings.list,
+                align: 'end',
+                options: [
+                  list,
+                  ...(chosenGone && draft.list
+                    ? [
+                        {
+                          id: draft.list,
+                          name: `${session.model().lists.find((each) => each.id === draft.list)?.name ?? draft.list} · ${strings.unavailable}`,
+                          disabled: true,
+                        },
+                      ]
+                    : []),
+                  ...(offer.kind === 'move' ? offer.targets : []),
+                ].map((each) => listOption(session, each, each.id === (draft.list ?? listId))),
+                pick: (chosen) => {
+                  // A list the filter hid since the menu was drawn is no target (backlog item 670).
+                  if (chosen !== listId && !moveTargetsNow(row).some((each) => each.id === chosen))
+                    return;
+                  draft = { ...draft, list: chosen };
+                  droppedOn = undefined;
+                  shapeFor(chosen === listId);
+                  requireTime(session.model().lists.find((each) => each.id === chosen));
+                  update();
+                },
+                trigger: {
+                  className: 'cell calendar popup field',
+                  label: `${strings.list}, ${chosenGone ? `${chosenName} · ${strings.unavailable}` : shape.name}`,
+                  ...(moveLines.length && { describedBy: 'todo-move-lines' }),
+                  content: html`${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                      >${strings.list}</span
+                    ><span class="field-value"
+                      >${listDot(session, shape)}<span dir="auto"
+                        >${chosenGone ? `${chosenName} · ${strings.unavailable}` : shape.name}</span
+                      ></span
+                    >${fieldEnd(session.kit.lit, ICON_UPDOWN)}`,
+                },
+              })
             : html`<div class="cell calendar field">
                 ${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
                   >${strings.list}</span
@@ -1778,7 +1644,6 @@ export function itemSession(
                 editable: editable(FEATURE.notes) && !busy && !row.meta?.newer,
                 offersAssignees: !!shape.assigns && !!session.model().notesLine?.offersAssignees,
                 offersPriority: !!shape.prioritizes,
-                open: pickOpen,
                 set: (next) => {
                   if (next.assignees && draft.assignees === undefined) {
                     pickedFrom = { ...pickedFrom, assignees: row.meta?.assignees ?? [] };
@@ -1788,12 +1653,6 @@ export function itemSession(
                   }
                   draft = { ...draft, ...next };
                   update();
-                },
-                show: (menu, focus) => {
-                  pickOpen = menu;
-                  if (focus) updateFocusing(focus);
-                  else update();
-                  if (menu) fitMenu(drawnIn, menu);
                 },
               })}`
             : lines)(
@@ -1930,6 +1789,10 @@ export interface AddSeed {
   readonly title?: string;
   /** Notes already typed, as an add row's draft carries them. */
   readonly notes?: string;
+  /** Whom an add row's draft assigned it to (backlog item 847). */
+  readonly assignees?: readonly string[];
+  /** The priority an add row's draft picked. */
+  readonly priority?: Priority;
   /** Whether the due came from the press or the destination, so a list without dates says so. */
   readonly seeded: boolean;
   /**
@@ -2020,7 +1883,6 @@ export function addSession(
   seed: AddSeed,
   added?: (add: AddOperation) => void,
 ): TodoPopoverSession {
-  const { options: listOptions, choose: selectList } = listPicker(session.kit.lit);
   let update = () => {};
   const held: HeldStep = {};
   /** The popover's root, once attached, where its growing fields are measured. */
@@ -2040,10 +1902,8 @@ export function addSession(
   };
   // "Which list?": the lists offered as choices, and none chosen yet (RD8 §3).
   const asks = seed.listId === undefined && !!seed.choices?.length;
-  let assignees: readonly string[] = [];
-  let priority: Priority | undefined;
-  /** The dropdown row whose menu is open, if any. */
-  let pickOpen: PickMenu | undefined;
+  let assignees: readonly string[] = seed.assignees ?? [];
+  let priority: Priority | undefined = seed.priority;
   let title = seed.title ?? '';
   let notes = seed.notes ?? '';
   let due: DueDraft = draftOf(seed.due, new Date());
@@ -2305,49 +2165,44 @@ export function addSession(
                 updateFocusing(`.todo-which-choice[data-list="${CSS.escape(id)}"]`);
               })
             : picker
-              ? html`<label class="cell calendar popup field">
-                  ${fieldIcon(session.kit.lit, ICON_LIST)}<span
-                    class="field-label"
-                    aria-hidden="true"
-                    >${strings.list}</span
-                  ><span class="field-value" aria-hidden="true"
-                    >${listDot(session, list, 'transparent')}<span dir="auto"
-                      >${addable ? list?.name : `${list?.name ?? listId} · ${strings.unavailable}`}</span
-                    ></span
-                  >${fieldEnd(session.kit.lit, ICON_UPDOWN)}
-                  <select
-                    class="field-select"
-                    aria-label=${strings.list}
-                    aria-describedby=${kept.length ? 'todo-kept' : nothing}
-                    ?disabled=${!editing}
-                    @change=${(ev: Event) => {
-                      const select = ev.target as HTMLSelectElement;
-                      // A list the filter hid since the picker was drawn is not taken; the one chosen
-                      // before stays (backlog item 670).
-                      if (!lists().some((each) => each.id === select.value)) {
-                        select.value = listId ?? '';
-                        return;
-                      }
-                      listId = select.value;
-                      followTime();
-                      requireTime();
-                      update();
-                    }}
-                  >
-                    ${listOptions(
-                      addable
-                        ? choices
-                        : [
-                            {
-                              id: listId ?? '',
-                              name: `${list?.name ?? listId} · ${strings.unavailable}`,
-                              disabled: true,
-                            },
-                            ...choices,
-                          ],
-                    )}${selectList(listId ?? '')}
-                  </select>
-                </label>`
+              ? session.kit.menu.choice({
+                  id: 'todo-add-list-menu',
+                  name: strings.list,
+                  align: 'end',
+                  options: (addable
+                    ? choices
+                    : [
+                        {
+                          id: listId ?? '',
+                          name: `${list?.name ?? listId} · ${strings.unavailable}`,
+                          disabled: true,
+                        },
+                        ...choices,
+                      ]
+                  ).map((each) => listOption(session, each, each.id === listId)),
+                  pick: (chosen) => {
+                    // A list the filter hid since the menu was drawn is not taken; the one chosen
+                    // before stays (backlog item 670).
+                    if (!lists().some((each) => each.id === chosen)) return;
+                    listId = chosen;
+                    followTime();
+                    requireTime();
+                    update();
+                  },
+                  trigger: {
+                    className: 'cell calendar popup field',
+                    label: `${strings.list}, ${addable ? list?.name : `${list?.name ?? listId} · ${strings.unavailable}`}`,
+                    disabled: !editing,
+                    ...(kept.length && { describedBy: 'todo-kept' }),
+                    content: html`${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
+                        >${strings.list}</span
+                      ><span class="field-value"
+                        >${listDot(session, list, 'transparent')}<span dir="auto"
+                          >${addable ? list?.name : `${list?.name ?? listId} · ${strings.unavailable}`}</span
+                        ></span
+                      >${fieldEnd(session.kit.lit, ICON_UPDOWN)}`,
+                  },
+                })
               : html`<div class="cell calendar field">
                   ${fieldIcon(session.kit.lit, ICON_LIST)}<span class="field-label"
                     >${strings.list}</span
@@ -2366,17 +2221,10 @@ export function addSession(
                 editable: editing,
                 offersAssignees: !!list.assigns && !!session.model().notesLine?.offersAssignees,
                 offersPriority: !!list.prioritizes,
-                open: pickOpen,
                 set: (next) => {
                   if (next.assignees) assignees = next.assignees;
                   if (next.priority !== undefined) priority = next.priority ?? undefined;
                   update();
-                },
-                show: (menu, focus) => {
-                  pickOpen = menu;
-                  if (focus) updateFocusing(focus);
-                  else update();
-                  if (menu) fitMenu(drawnIn, menu);
                 },
               })
             : nothing

@@ -1,5 +1,5 @@
 /**
- * Moving a to-do from its details (spec §12.1, §12.2, §12.4): the List row as a select where the
+ * Moving a to-do from its details (spec §12.1, §12.2, §12.4): the List row as a choice where the
  * to-do can move, the draft re-gated by the list chosen, the lines before Save, "Moving…" with
  * Close alone, and how each end shows: the popover closed and the card saying so, editable again
  * where nothing was sent, and read-only otherwise. Drawn on a real card with a fake Home
@@ -8,6 +8,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -43,16 +44,19 @@ vi.mock('../src/utils/todos-loader', async (importOriginal) => {
 useMoveCard();
 
 describe('the List row', () => {
-  it('is a select of every other list that can take it, its own first, where the to-do can move', async () => {
+  it('is a choice of every other list that can take it, its own first, where the to-do can move', async () => {
     const { root } = await details('d1');
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect(select.getAttribute('aria-label')).toBe('List');
-    expect([...select.options].map((option) => [option.value, option.selected])).toEqual([
-      [CHORES, true],
-      [SHOPPING, false],
-      [ERRANDS, false],
-      [REPAIRS, false],
-      [INBOX, false],
+    const choice = choiceAt(root, '.cell.calendar')!;
+    expect(choice.trigger.getAttribute('aria-label')).toBe('List, Chores');
+    expect(choice.menu.getAttribute('aria-label')).toBe('List');
+    expect(
+      choice.options.map((option) => [option.dataset.key, option.getAttribute('aria-selected')]),
+    ).toEqual([
+      [CHORES, 'true'],
+      [SHOPPING, 'false'],
+      [ERRANDS, 'false'],
+      [REPAIRS, 'false'],
+      [INBOX, 'false'],
     ]);
     expect(root.querySelector('.todo-move-line')).toBeNull();
   });
@@ -60,24 +64,23 @@ describe('the List row', () => {
   it('offers no list the filter hides (670)', async () => {
     // Each list is hidden with its profile's chip.
     const { root } = await details('d1', { hide: ['profile:errands', 'profile:repairs'] });
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect([...select.options].map((option) => option.value)).toEqual([CHORES, SHOPPING, INBOX]);
+    expect(choiceAt(root, '.cell.calendar')!.keys).toEqual([CHORES, SHOPPING, INBOX]);
   });
 
   it('asks to reopen a completed to-do first, and stays plain for one with no status', async () => {
     const completed = await details('c1', { destination: 'completed' });
-    expect(completed.root.querySelector('.cell.calendar select')).toBeNull();
+    expect(choiceAt(completed.root, '.cell.calendar')).toBeNull();
     expect(lines(completed.root)).toBe('Reopen it to move it to another list.');
     document.body.replaceChildren();
     const none = await details('n1');
-    expect(none.root.querySelector('.cell.calendar select')).toBeNull();
+    expect(choiceAt(none.root, '.cell.calendar')).toBeNull();
     expect(none.root.querySelector('.todo-move-line')).toBeNull();
   });
 
   it('stays plain, with no line, under either lock', async () => {
     for (const todos of [{ allow_edit: false }, { allow_delete: false }]) {
       const { root } = await details('d1', { config: { todos } });
-      expect(root.querySelector('.cell.calendar select')).toBeNull();
+      expect(choiceAt(root, '.cell.calendar')).toBeNull();
       expect(text(root.querySelector('.cell.calendar .field-value'))).toBe('Chores');
       expect(root.querySelector('.todo-move-line')).toBeNull();
       document.body.replaceChildren();
@@ -88,18 +91,20 @@ describe('the List row', () => {
 describe('before Save', () => {
   it('keeps a move’s selected target while it is unavailable and when it returns', async () => {
     const { at, root, pick, listState, draw, button, press } = await details('d1');
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    const trigger = choiceAt(root, '.cell.calendar')!.trigger;
     await pick(SHOPPING);
     await listState(SHOPPING, 'unavailable');
-    expect(select.value).toBe(SHOPPING);
-    expect(text(select.selectedOptions[0])).toBe('Shopping · Unavailable');
+    const held = () => choiceAt(root, '.cell.calendar')!;
+    expect(held().value).toBe(SHOPPING);
+    expect(held().labels[held().keys.indexOf(SHOPPING)]).toBe('Shopping · Unavailable');
+    expect(text(trigger.querySelector('.field-value'))).toBe('Shopping · Unavailable');
     expect(button('Save')!.disabled).toBe(true);
     await listState(SHOPPING, '2');
     at.fake.push(SHOPPING, []);
     await draw();
-    expect(root.querySelector('select')).toBe(select);
-    expect(select.value).toBe(SHOPPING);
-    expect(text(select.selectedOptions[0])).toBe('Shopping');
+    expect(held().trigger).toBe(trigger);
+    expect(held().value).toBe(SHOPPING);
+    expect(text(trigger.querySelector('.field-value'))).toBe('Shopping');
     await press('Save');
     expect(adds(at)[0]?.message.target).toEqual({ entity_id: SHOPPING });
   });
@@ -114,7 +119,9 @@ describe('before Save', () => {
     );
     expect(root.querySelector('textarea.notes')).toBeNull();
     expect(root.querySelector('.todo-due-summary')).toBeNull();
-    expect(root.querySelector('select')!.getAttribute('aria-describedby')).toBe('todo-move-lines');
+    expect(choiceAt(root, '.cell.calendar')!.trigger.getAttribute('aria-describedby')).toBe(
+      'todo-move-lines',
+    );
     // Back to its own list, everything returns as it was.
     await pick(CHORES);
     expect(root.querySelector('.todo-move-line')).toBeNull();
@@ -242,7 +249,7 @@ describe('Save', () => {
     await press('Save');
     expect(text(root.querySelector('.foot [role="status"]'))).toBe('Moving…');
     expect([...root.querySelectorAll('.foot button')].map((each) => text(each))).toEqual(['Close']);
-    expect(root.querySelector('select, textarea')).toBeNull();
+    expect(root.querySelector('[aria-haspopup="listbox"]:not([disabled]), textarea')).toBeNull();
     // The edit goes to the copy; the source is never updated.
     expect(at.fake.calls.map((call) => [call.message.service, call.message.service_data])).toEqual([
       ['add_item', { item: 'Dust the top shelves' }],
@@ -296,7 +303,7 @@ describe('Save', () => {
       "Shopping didn't confirm a copy. Nothing was deleted from Chores.",
     );
     expect([...root.querySelectorAll('.foot button')].map((each) => text(each))).toEqual(['Close']);
-    expect(root.querySelector('select, textarea')).toBeNull();
+    expect(root.querySelector('[aria-haspopup="listbox"]:not([disabled]), textarea')).toBeNull();
   });
 
   it('is editable again where nothing was sent, with Home Assistant’s error', async () => {
@@ -308,8 +315,7 @@ describe('Save', () => {
     expect(text(root.querySelector('[role="alert"]'))).toBe(
       "Couldn't move it. Nothing changed. Shopping is full",
     );
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect(select.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(SHOPPING);
     expect(removes(at)).toEqual([]);
     // No longer moving it, the popover freezes as any does once its to-do leaves the list.
     at.fake.push(
@@ -357,10 +363,14 @@ describe('what a move draft carries', () => {
     title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await draw();
     expect(at.fake.calls).toEqual([]);
-    // With no list left to take it, the select stays, the one chosen marked unavailable.
+    // With no list left to take it, the choice stays, the one chosen marked unavailable.
     for (const list of [ERRANDS, REPAIRS, INBOX]) await listState(list, 'unavailable');
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect([...select.options].map((option) => [option.value, option.disabled])).toEqual([
+    expect(
+      choiceAt(root, '.cell.calendar')!.options.map((option) => [
+        option.dataset.key,
+        option.getAttribute('aria-disabled') === 'true',
+      ]),
+    ).toEqual([
       [CHORES, false],
       [SHOPPING, true],
     ]);
@@ -749,7 +759,9 @@ describe('a to-do without a uid (spec §11.3)', () => {
     expect(title(root)).toBe('To-do: Buy stamps');
     expect(text(root.querySelector('.notes'))).toBe('For the letters');
     expect(
-      root.querySelector('textarea, select, input[type="checkbox"]:not([disabled])'),
+      root.querySelector(
+        'textarea, [aria-haspopup="listbox"]:not([disabled]), input[type="checkbox"]:not([disabled])',
+      ),
     ).toBeNull();
     const words = [...root.querySelectorAll('button')].map((each) => text(each));
     expect(words.filter((each) => each === 'Save' || each === 'Delete')).toEqual([]);

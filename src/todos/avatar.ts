@@ -242,8 +242,8 @@ function svgText(
 
 /**
  * Whether a written `avatar_size` is below the size two letters need, so the avatar draws one, as a
- * Month line's 14 px avatar does. Only a pixel size can be judged before layout; any other unit is
- * taken as large enough.
+ * Month line's does. Only a pixel size can be judged before layout; any other unit is taken as
+ * large enough.
  *
  * @param size - The size as written
  * @returns True for a pixel size under 16
@@ -251,6 +251,17 @@ function svgText(
 export function isSmallAvatarSize(size: string | undefined): boolean {
   const px = size === undefined ? undefined : /^\s*(\d+(?:\.\d+)?)px\s*$/i.exec(size)?.[1];
   return px !== undefined && Number(px) < 16;
+}
+
+/**
+ * Whether the avatar ahead of a row's title draws one letter: unset, it is a label's 1em, 14px at
+ * the card's text size, under the 16px two letters need; written, as {@link isSmallAvatarSize}.
+ *
+ * @param size - The profile's `avatar_size` as written; undefined where it writes none
+ * @returns True unset, and for a pixel size under 16
+ */
+export function isSmallRowAvatar(size: string | undefined): boolean {
+  return size === undefined || isSmallAvatarSize(size);
 }
 
 /** Set on an avatar whose picture failed to load, which then shows its letters. */
@@ -284,26 +295,26 @@ function pictureLoaded(ev: Event): void {
  */
 export function avatarStyles(css: typeof cssTag): CSSResult {
   return css`
-    /* One circle for every kind. A surface sets --ccp-avatar-size; 1.2em beside text otherwise.
-       The ring is drawn inside the box, so a picture and a disc are the same size. Letters sit on
-       the color mixed 20% into the card; an icon and an emoji sit on a disc filled in it. */
+    /* One circle for every kind. A surface sets --ccp-avatar-size; 1.2em beside text otherwise,
+       and a row's avatar takes a label's 1em (.row-avatar). Letters sit on the color mixed 20%
+       into the card; an icon and an emoji sit on a disc filled in it. */
     .ccp-avatar {
       --ccp-avatar-disc: color-mix(
         in srgb,
         var(--ccp-avatar-color) 20%,
         var(--card-background-color, #fff)
       );
+      --ccp-avatar-diameter: var(--ccp-avatar-size, 1.2em);
       position: relative;
       display: inline-grid;
       flex: none;
       place-items: center;
       box-sizing: border-box;
-      inline-size: var(--ccp-avatar-size, 1.2em);
-      block-size: var(--ccp-avatar-size, 1.2em);
+      inline-size: var(--ccp-avatar-diameter);
+      block-size: var(--ccp-avatar-diameter);
       overflow: hidden;
       border-radius: 50%;
       background: var(--ccp-avatar-disc);
-      box-shadow: inset 0 0 0 1px var(--ccp-avatar-color);
       color: var(--ccp-avatar-ink, var(--primary-text-color));
       font-family: inherit;
       font-weight: 700;
@@ -318,6 +329,40 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
 
     .ccp-avatar > * {
       grid-area: 1 / 1;
+    }
+
+    /* The ring, one rule for every avatar on every surface: a hairline drawn above what the circle
+       holds, so it is the same line over a picture as round a disc, in the avatar's color mixed
+       55% into the card. --ccp-avatar-ring is its width, and its default here is the one place
+       that decides whether avatars have a ring at all. */
+    .ccp-avatar::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 var(--ccp-avatar-ring, 0px) var(--ccp-avatar-ring-color);
+      pointer-events: none;
+    }
+
+    .ccp-avatar {
+      --ccp-avatar-ring-color: var(--ccp-avatar-color);
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+      .ccp-avatar {
+        --ccp-avatar-ring-color: color-mix(
+          in srgb,
+          var(--ccp-avatar-color) 55%,
+          var(--card-background-color, #fff)
+        );
+      }
+    }
+
+    /* A picture is clipped once, by the circle, with nothing painted behind it: a disc under it
+       showed through the anti-aliased pixels of its edge as a fringe in the disc's color. Its
+       letters' disc comes back once it fails. */
+    .ccp-avatar.ccp-avatar-picture:not([data-avatar-failed]) {
+      background: transparent;
     }
 
     /* A to-do's assignee: the avatar as the face itself, sized as every face is. */
@@ -339,7 +384,6 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       inline-size: 100%;
       block-size: 100%;
       object-fit: cover;
-      border-radius: 50%;
     }
 
     .ccp-avatar-img + .ccp-avatar-letters {
@@ -357,18 +401,13 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
     /* No margin: the card gives every ha-icon 4px at its inline end, which drew an icon avatar's
        glyph 2px off its circle's center. */
     .ccp-avatar-mdi {
-      --mdc-icon-size: calc(var(--ccp-avatar-size, 1.2em) * 0.64);
+      --mdc-icon-size: calc(var(--ccp-avatar-diameter) * 0.64);
       display: inline-flex;
       margin: 0;
     }
 
     .ccp-avatar-glyph {
       font-weight: 400;
-    }
-
-    .ccp-avatar.ccp-avatar-icon,
-    .ccp-avatar.ccp-avatar-emoji {
-      box-shadow: none;
     }
 
     /* Letters: the color mixed toward the text color, which keeps 4.5:1 on the disc on a light and
@@ -499,7 +538,6 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
         var(--card-background-color, #fff)
       );
       background: var(--ccp-avatar-disc);
-      box-shadow: none;
     }
 
     @supports not (color: color-mix(in srgb, red, blue)) {
@@ -510,6 +548,7 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
       }
     }
 
+    /* Forced colors ring every avatar, whatever the ring's width, so its circle keeps an edge. */
     @media (forced-colors: active) {
       .ccp-avatar,
       .ccp-avatar.ccp-avatar-icon,
@@ -518,6 +557,9 @@ export function avatarStyles(css: typeof cssTag): CSSResult {
         forced-color-adjust: none;
         background: Canvas;
         color: CanvasText;
+      }
+
+      .ccp-avatar::after {
         box-shadow: inset 0 0 0 1px CanvasText;
       }
     }

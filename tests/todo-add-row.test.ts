@@ -182,13 +182,22 @@ async function key(card: Card, target: Element, name: string, init: KeyboardEven
 const picker = (card: Card, which: 'date' | 'time') =>
   $(card, `.todo-picker[data-picker="${which}"], .todo-add-${which}`);
 
+/** The pills Priority and Assigned to are not: the date and time, the list and the notes. */
+const DUE_PILLS = '.todo-add-pickers > :not(.todo-picker-priority, .todo-picker-assignees, dialog)';
+
+/**
+ * A pill's words, or its name where it is its icon alone (backlog item 847), or a native field's
+ * type while it is open.
+ */
+const pillWords = (each: Element) =>
+  each instanceof HTMLInputElement
+    ? `[${each.type}]`
+    : each.classList.contains('todo-picker-bare')
+      ? each.getAttribute('aria-label')
+      : text(each.querySelector('.todo-picker-words') ?? each);
+
 /** The words of the date and time buttons, then "Required" where it shows, in order. */
-const pickers = (card: Card) =>
-  $$(card, '.todo-add-pickers > *').map((each) =>
-    each instanceof HTMLInputElement
-      ? `[${each.type}]`
-      : text(each.querySelector('.todo-picker-words') ?? each),
-  );
+const pickers = (card: Card) => $$(card, DUE_PILLS).map(pillWords);
 
 /** A menu: its dialog, and its rows' words in order. */
 const menu = (card: Card, which: 'date' | 'time') =>
@@ -339,8 +348,9 @@ describe('the add row opens with what its list keeps', () => {
     expect($<HTMLButtonElement>(card, '.todo-add-send')!.disabled).toBe(true);
     expect(text($(card, '.todo-add-cancel'))).toBe('Cancel');
     expect($(card, '.todo-add-info')?.getAttribute('aria-label')).toBe('More options');
-    // Option 1's order: the title, the notes, the date, Cancel, Add, then the (i), which hands the
-    // draft on, drawn at the title's end.
+    // Option 1's order: the title, the notes, the date, then Priority and Assigned to, each its
+    // icon alone (backlog item 847), Cancel, Add, then the (i), which hands the draft on, drawn at
+    // the title's end.
     expect(
       $$(card, '.todo-add-row textarea, .todo-add-row button')
         .filter((each) => !each.closest('dialog'))
@@ -349,6 +359,8 @@ describe('the add row opens with what its list keeps', () => {
       'todo-add-field',
       'todo-add-notes',
       'todo-picker',
+      'todo-picker todo-picker-priority todo-picker-bare',
+      'todo-picker todo-picker-assignees todo-picker-bare',
       'todo-add-cancel',
       'todo-add-send',
       'todo-add-info',
@@ -456,7 +468,7 @@ describe('the title', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
     // The row takes the to-do rows' columns, its title the text's column, no inset of its own.
     expect(sheet).toContain(
-      '.todo-add-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline;',
+      '.todo-add-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline;',
     );
     expect(sheet).toContain(
       '.todo-add-field, .todo-add-notes { box-sizing: border-box; display: block; inline-size: 100%; min-inline-size: 0; margin: 0; padding-inline: 0; border: 0;',
@@ -1977,12 +1989,21 @@ describe('the (i)', () => {
     expect(time.classList.contains('todo-blank')).toBe(false);
   });
 
-  it('gives a finger 44 px for the date, the time, Cancel and Add', () => {
+  it('gives a finger 44 px for the pills, Cancel and Add', () => {
     const sheet = todoStyles(css).cssText.replace(/\s+/g, ' ');
-    const coarse = sheet.slice(sheet.indexOf('@media (pointer: coarse)'));
+    const coarse = sheet.slice(sheet.indexOf('@media (pointer: coarse) { .todo-add-cancel'));
     expect(coarse).toContain(
-      '.todo-picker, .todo-add-cancel, .todo-add-send { min-block-size: 44px; border-radius: 22px; }',
+      '.todo-add-cancel, .todo-add-send { min-block-size: 44px; border-radius: 22px; }',
     );
+    // A pill is drawn 36 px tall and reaches 4 px past each edge, inside the bar's 4 px padding.
+    expect(coarse).toContain(
+      '.todo-picker { position: relative; min-block-size: 36px; border-radius: 18px; }',
+    );
+    expect(coarse).toContain(
+      ".todo-picker::after { content: ''; position: absolute; inset: -4px -3px; }",
+    );
+    expect(sheet).toContain('.todo-add-pickers { display: flex; flex: 1 1 0%; flex-wrap: nowrap;');
+    expect(sheet).toMatch(/\.todo-add-pickers \{[^}]* margin: -4px; padding: 4px;/);
   });
 
   it('draws Add in the theme’s primary color, its text the theme’s text on it, else black or white', () => {
@@ -2197,22 +2218,19 @@ describe('Today in sections (backlog item 546)', () => {
     ).toEqual(Array(4).fill(['todo-check', 'todo-add-field', 'todo-visually-hidden']));
     // Open, the section sets the day: a list chip and the time, no date; Any Time has no time.
     await openRow(card, 'afternoon');
-    expect(
-      [...addRow(card, 'afternoon')!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
-        text(each.querySelector('.todo-picker-words') ?? each),
-      ),
-    ).toEqual(['Chores', '12:00']);
+    expect([...addRow(card, 'afternoon')!.querySelectorAll(DUE_PILLS)].map(pillWords)).toEqual([
+      '12:00',
+      'Chores',
+    ]);
     await type(card, fieldOf(card, 'afternoon'), 'Buy stamps');
     await key(card, fieldOf(card, 'afternoon'), 'Enter');
     expect(calls(at)).toEqual([
       ['add_item', { item: 'Buy stamps', due_datetime: '2026-11-20T12:00:00+00:00' }],
     ]);
     await openRow(card, 'anyTime');
-    expect(
-      [...addRow(card, 'anyTime')!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
-        text(each.querySelector('.todo-picker-words') ?? each),
-      ),
-    ).toEqual(['Chores']);
+    expect([...addRow(card, 'anyTime')!.querySelectorAll(DUE_PILLS)].map(pillWords)).toEqual([
+      'Chores',
+    ]);
     await type(card, fieldOf(card, 'anyTime'), 'Ring Ben');
     await key(card, fieldOf(card, 'anyTime'), 'Enter');
     expect(calls(at)[1]).toEqual(['add_item', { item: 'Ring Ben', due_date: '2026-11-20' }]);
@@ -2293,9 +2311,7 @@ describe('Today in sections (backlog item 546)', () => {
 
   /** What a section's open row draws among its pickers, by their words. */
   const pickersOf = (card: Card, section: string) =>
-    [...addRow(card, section)!.querySelectorAll('.todo-add-pickers > *')].map((each) =>
-      text(each.querySelector('.todo-picker-words') ?? each),
-    );
+    [...addRow(card, section)!.querySelectorAll(DUE_PILLS)].map(pillWords);
 
   it('keeps a period’s add row once no full hour is left, asking for a time (backlog item 575)', async () => {
     const at = home();
@@ -2309,7 +2325,7 @@ describe('Today in sections (backlog item 546)', () => {
     expect(said(card, 'morning')).toEqual(['Add to-do, Morning', 'Today, Chores']);
     expect(said(card, 'afternoon')[1]).toBe('12:00, Chores');
     await openRow(card, 'morning');
-    expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);
+    expect(pickersOf(card, 'morning')).toEqual(['Add Time', 'Required', 'Chores']);
     await type(card, fieldOf(card, 'morning'), 'Buy stamps');
     await key(card, fieldOf(card, 'morning'), 'Enter');
     // Nothing goes without a time, which would put it under Any Time: the time menu opens instead.
@@ -2416,11 +2432,11 @@ describe('Today in sections (backlog item 546)', () => {
     const at = home();
     const card = await onToday(at, '2026-11-20T10:40:00Z');
     await openRow(card, 'morning');
-    expect(pickersOf(card, 'morning')).toEqual(['Chores', '11:00']);
+    expect(pickersOf(card, 'morning')).toEqual(['11:00', 'Chores']);
     await vi.advanceTimersByTimeAsync(20 * 60_000 + 30_000);
     await settle([card]);
     // Nothing was typed or chosen before the hour, so nothing passed: it asks for a time.
-    expect(pickersOf(card, 'morning')).toEqual(['Chores', 'Add Time', 'Required']);
+    expect(pickersOf(card, 'morning')).toEqual(['Add Time', 'Required', 'Chores']);
     await type(card, fieldOf(card, 'morning'), 'Buy stamps');
     expect(addRow(card, 'morning')!.querySelector('.todo-add-stale')).toBeNull();
     await key(card, fieldOf(card, 'morning'), 'Enter');
@@ -2709,5 +2725,40 @@ describe('Today in sections (backlog item 546)', () => {
       expect(overdueTitles(card)).toHaveLength(4);
       expect(toggle(card)).toBeNull();
     });
+  });
+});
+
+describe('inline add row sets its list’s accent (backlog item 840)', () => {
+  it('sets --calendar-card-todo-ring on .todo-add-row and colors its pickers via .todo-add-row rules', async () => {
+    const card = await onList(CHORES, home());
+    const row = $(card, '.todo-add-row')!;
+    expect(row.style.getPropertyValue('--calendar-card-todo-ring')).not.toBe('');
+    await open(card);
+    // Date picker at rest and when set lives inside the .todo-add-row carrying --calendar-card-todo-ring.
+    expect(picker(card, 'date')?.closest('.todo-add-row')).toBe(row);
+    const sheet = declarations(todoStyles(css).cssText);
+    expect(
+      sheet.some(
+        (decl) =>
+          decl.at.length === 0 &&
+          decl.selectors.includes('.todo-add-row .todo-picker') &&
+          decl.property === '--calendar-card-toolbar-step-hover' &&
+          decl.value === 'var(--calendar-card-wash-hover)',
+      ),
+    ).toBe(true);
+    // Overdue pickers still win over .todo-add-row .todo-picker.
+    const overdueStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-picker.todo-overdue') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    const addStep = sheet.find(
+      (decl) =>
+        decl.at.length === 0 &&
+        decl.selectors.includes('.todo-add-row .todo-picker') &&
+        decl.property === '--calendar-card-toolbar-step-hover',
+    );
+    expect(overdueStep!.index).toBeGreaterThan(addStep!.index);
   });
 });

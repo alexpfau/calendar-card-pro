@@ -159,7 +159,13 @@ describe('writing', () => {
     await element.updateComplete;
     expect(lastConfig(editor)?.profiles).toEqual([
       { id: 'anna', name: 'Anna', calendars: ['calendar.anna'] },
-      { id: 'anna_work', name: 'Anna Work', calendars: ['calendar.work'] },
+      // Automatic: the card draws only its default accent, so the swatch farthest from it.
+      {
+        id: 'anna_work',
+        name: 'Anna Work',
+        color: 'var(--pink-color)',
+        calendars: ['calendar.work'],
+      },
     ]);
     expect(root(editor).querySelector('[data-page="profile:anna_work"]')).not.toBeNull();
   });
@@ -402,5 +408,102 @@ describe('writing', () => {
       'todo.c',
       'todo.b',
     ]);
+  });
+});
+
+describe('a new profile’s Automatic color (DESIGN A21)', () => {
+  // Anna is teal; Ben writes no color, so his list draws the lists' palette, purple, which counts as
+  // a color on the card. The expected picks were worked out by hand in Oklab: farthest from the
+  // default accent, teal and purple is orange; without purple it would be pink.
+  const CARD = {
+    type: 'custom:calendar-card-pro',
+    config_version: 7,
+    profiles: [
+      { id: 'anna', name: 'Anna', color: 'var(--teal-color)', calendars: ['calendar.anna'] },
+      { id: 'ben', name: 'Ben', todo_lists: ['todo.ben'] },
+    ],
+  };
+  type Adding = {
+    _openAdd(opener: string, sources?: string[]): void;
+    _adding?: { name: string };
+    _confirmAdd(): void;
+    updateComplete: Promise<unknown>;
+  };
+
+  it('names the swatch it picks in Add, and writes it with what it adds bare', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work', 'todo.mia']);
+    await element.updateComplete;
+    const automatic = root(editor).querySelector('[data-add-dialog] [data-color-row="automatic"]')!;
+    expect(automatic.querySelector('.color-row-label')?.textContent).toBe('Automatic · Orange');
+    expect(automatic.querySelector('input')?.checked).toBe(true);
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await element.updateComplete;
+    element._confirmAdd();
+    await element.updateComplete;
+    // The calendar and the list write no color of their own, so they draw in Mia's.
+    expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
+      id: 'mia',
+      name: 'Mia',
+      color: 'var(--orange-color)',
+      calendars: ['calendar.work'],
+      todo_lists: ['todo.mia'],
+    });
+  });
+
+  it('writes a swatch picked in Add over Automatic', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as Adding;
+    element._openAdd('add', ['calendar.work']);
+    await element.updateComplete;
+    root(editor)
+      .querySelector<HTMLInputElement>('[data-focus="add-color:var(--indigo-color)"]')!
+      .click();
+    element._adding = { ...element._adding!, name: 'Mia' };
+    await element.updateComplete;
+    element._confirmAdd();
+    await element.updateComplete;
+    expect((lastConfig(editor)?.profiles as Array<Record<string, unknown>>)[2].color).toBe(
+      'var(--indigo-color)',
+    );
+  });
+
+  it('gives a profile Move & Copy makes on the way the same color', async () => {
+    const editor = await mount(CARD);
+    const element = editor as unknown as {
+      _moveCopy?: unknown;
+      _applyMoveCopy(): void;
+      updateComplete: Promise<unknown>;
+    };
+    element._moveCopy = {
+      opener: 'x',
+      step: 'review',
+      action: 'move',
+      picked: [{ kind: 'entry', key: 0 }],
+      target: ':new',
+      fresh: { name: 'Mia' },
+      copyTo: [],
+      query: '',
+      only: 'all',
+      acknowledged: false,
+    };
+    element._applyMoveCopy();
+    await element.updateComplete;
+    expect((lastConfig(editor)?.profiles as unknown[])[2]).toEqual({
+      id: 'mia',
+      name: 'Mia',
+      color: 'var(--orange-color)',
+      calendars: ['calendar.anna'],
+    });
+  });
+
+  it('calls a profile’s unset color None on its page, where it means neutral', async () => {
+    const editor = await mount(CARD);
+    root(editor).querySelector<HTMLButtonElement>('[data-focus="profile-row:ben"]')!.click();
+    await (editor as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const unset = root(editor).querySelector('[data-focus="profile-color"] [data-color-row]')!;
+    expect(unset.querySelector('.color-row-label')?.textContent).toBe('None');
+    expect(unset.querySelector('.color-dot.crossed')).not.toBeNull();
   });
 });

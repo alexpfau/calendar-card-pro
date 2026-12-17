@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
 import '../src/rendering/overlay';
+import { choiceAt } from './helpers/choice';
 import { templateConnection } from './helpers/template-connection';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -468,7 +469,7 @@ describe('the full-size card of a card with lists', () => {
     expect(params.shared?.mode).toBe('todo');
     const form = await shown(inner, at);
     const root = form.shadowRoot!;
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')?.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')?.value).toBe(SHOPPING);
     const title = root.querySelector<HTMLTextAreaElement>('textarea.cell.title')!;
     title.value = 'Bins out';
     title.dispatchEvent(new Event('input', { bubbles: true, composed: true }));

@@ -150,6 +150,24 @@ describe('a scroll while a menu is open', () => {
     expect(dialog.open).toBe(true);
   });
 
+  it('hears a scroll inside the shadow root its button is drawn in, which never reaches the window', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const rail = document.createElement('div');
+    shadow.append(rail);
+    const { opener, dialog } = addMenu(rail as HTMLElement, LEGEND);
+    const at = { top: 100, left: 20 };
+    opener.getBoundingClientRect = () =>
+      ({ ...at, right: at.left + 36, bottom: at.top + 36, width: 36, height: 36 }) as DOMRect;
+    opener.click();
+    // A row of pills scrolled sideways: its scroll is not composed, so only the root hears it.
+    at.left -= 75;
+    rail.dispatchEvent(new Event('scroll'));
+    await closeEvents();
+    expect(dialog.open).toBe(false);
+  });
+
   it('measures from where it was last placed, after the card drew again', async () => {
     const { dialog, root, at } = placedMenu();
     at.top = 160;

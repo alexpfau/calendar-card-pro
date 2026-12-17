@@ -100,6 +100,15 @@ describe('a profile’s avatar ahead of its calendars’ events', () => {
     expect(leadOf(summaryOf(root, 'Dentist'))).toEqual(['avatar:picture']);
     expect(leadOf(summaryOf(root, 'Standup'))).toEqual(['tag:Work']);
     expect(leadOf(summaryOf(root, 'Gym'))).toEqual(['avatar:initials']);
+    // A row's avatar is a label's 1em, 14px, under the 16px two letters need: one letter.
+    expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('B');
+  });
+
+  it('draws two letters where the profile writes an avatar_size large enough for them', async () => {
+    const sized = PROFILES.map((profile) =>
+      profile.id === 'ben' ? { ...profile, avatar_size: '1.5em' } : profile,
+    );
+    const { root } = await mount({ view: 'list', days_to_show: 1, profiles: sized });
     expect(summaryOf(root, 'Gym')!.querySelector('.ccp-avatar')!.textContent).toBe('BW');
   });
 
@@ -267,7 +276,7 @@ describe('the profiles’ sheet', () => {
     const root = shadow(card);
     // Only is chosen in the filter's menu, each row ending in its Only (RD3 §8).
     await vi.waitFor(() => expect(root.querySelector('.legend-menu-only')).not.toBeNull());
-    expect(root.querySelector('.ccp-avatar')).toBeNull();
+    expect(root.querySelector('.legend-chip .ccp-avatar')).toBeNull();
     expect(
       root.adoptedStyleSheets.some(
         (sheet) =>
@@ -290,12 +299,72 @@ describe('a profile’s avatar on its to-dos', () => {
     const cells = [...root.querySelectorAll('.todo-cell')];
     const stamps = cells.find((cell) => cell.textContent?.includes('Buy stamps'));
     const plants = cells.find((cell) => cell.textContent?.includes('Water plants'));
-    // Ben's face in the avatar's place, though Anna's list turns its avatar off.
-    const face = stamps?.querySelector('.todo-faces .ccp-avatar');
+    // Ben's avatar in the list avatar's place, though Anna's list turns its avatar off.
+    const face = stamps?.querySelector('.todo-avatar-lead > .ccp-avatar.row-avatar');
     expect(face?.textContent).toBe('B');
     expect(face?.getAttribute('style')).toContain('#ffeb3b');
     // Anna's list draws no avatar of its own.
     expect(plants?.querySelector('.ccp-avatar')).toBeNull();
+  });
+
+  it('draws nothing for a to-do given to its own list’s profile when that profile draws no avatar', async () => {
+    // Ben writes avatar: none and owns his list: assigned to him or to nobody, his to-dos look the
+    // same (A17), while Anna's list still shows his initials for a to-do given to him.
+    const none = PROFILES.map((profile) =>
+      profile.id === 'ben' ? { ...profile, avatar: 'none', todo_lists: ['todo.ben'] } : profile,
+    );
+    const { root } = await mount(
+      { view: 'list', days_to_show: 1, profiles: none },
+      {
+        'todo.ben': [
+          pushed('b1', 'Pump the tires', { description: line('ben'), due: '2026-06-17' }),
+          pushed('b2', 'Oil the chain', { due: '2026-06-17' }),
+        ],
+        ...ITEMS,
+      },
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell[data-key] .todo-title')).not.toBeNull(),
+    );
+    const cell = (title: string) =>
+      [...root.querySelectorAll('.todo-cell')].find((each) => each.textContent?.includes(title));
+    expect(cell('Pump the tires')?.querySelector('.ccp-avatar')).toBeNull();
+    expect(cell('Oil the chain')?.querySelector('.ccp-avatar')).toBeNull();
+    expect(cell('Buy stamps')?.querySelector('.todo-avatar-lead > .ccp-avatar')?.textContent).toBe(
+      'B',
+    );
+  });
+
+  it('draws the owner as its list draws it unassigned, and the next assignee where that is nothing', async () => {
+    // Anna's list turns its avatar off: a to-do given to Anna looks as one given to nobody (A17),
+    // and one an older build gave to Anna and Ben leads with Ben, not with a bare "+1".
+    const { root } = await mount(
+      { view: 'list', days_to_show: 1 },
+      {
+        'todo.anna': [
+          pushed('a3', 'Mail the parcel', { description: line('anna'), due: '2026-06-17' }),
+          pushed('a4', 'Book the dentist', { description: line('anna,ben'), due: '2026-06-17' }),
+          ...ITEMS['todo.anna'],
+        ],
+      },
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell[data-key] .todo-title')).not.toBeNull(),
+    );
+    const cell = (title: string) =>
+      [...root.querySelectorAll('.todo-cell')].find((each) => each.textContent?.includes(title));
+    expect(cell('Mail the parcel')?.querySelector('.todo-avatar-lead')).toBeNull();
+    const both = cell('Book the dentist')?.querySelector('.todo-avatar-lead');
+    expect(both?.querySelector('.ccp-avatar')?.textContent).toBe('B');
+    expect(both?.querySelector('.todo-slot-more')).toBeNull();
+  });
+
+  it('draws an assignee after a lane’s title with one letter, as the row’s own avatar', async () => {
+    const { root } = await mount({ view: 'list', days_to_show: 1, lanes: true }, ITEMS);
+    await vi.waitFor(() =>
+      expect(root.querySelector('.todo-cell .todo-faces-after')).not.toBeNull(),
+    );
+    expect(root.querySelector('.todo-cell .todo-faces-after .ccp-avatar')?.textContent).toBe('B');
   });
 
   it('draws a row’s avatar at the profile’s avatar_size, the title hanging after it', async () => {
