@@ -1988,6 +1988,13 @@ export class CalendarCardProEditor extends LitElement {
     if (!writes && kind === 'stamp') {
       this._adoptStamp();
       this._send(this._rawConfig!);
+      // The stamp is no change of the user's to undo: an Undo back to the opening keeps it.
+      if (this._lastDispatched !== undefined) {
+        this._opened = {
+          raw: structuredClone(this._lastDispatched),
+          working: structuredClone(this._rawConfig!),
+        };
+      }
     }
     const before = this._snapshot();
     const ctx = this._ctx;

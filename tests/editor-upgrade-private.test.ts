@@ -69,7 +69,9 @@ describe('the upgrade names calendars whose details now show a hidden field', ()
     expect(lines(editor)[0]).toMatch(/^Ben /);
     receipt(editor)!.querySelector<HTMLButtonElement>('[data-focus="status-undo"]')!.click();
     await editor.updateComplete;
-    expect(storedEntries(lastConfig(editor))[0]).toEqual(HIDING[0]);
+    // Back where the card opened: the YAML exactly as it was, not its upgrade.
+    expect(lastConfig(editor)).toMatchObject({ entities: HIDING });
+    expect(lastConfig(editor)).not.toHaveProperty('profiles');
   });
 
   it('joins the receipt of an upgrade that writes', async () => {
@@ -121,11 +123,20 @@ describe('a card the v5 editor saved', () => {
     compact_events_to_show: 4,
   };
 
-  it('is named as it opens, upgraded in memory, writing nothing', async () => {
+  it('is named and stamped 7 as it opens, with nothing else moved', async () => {
     const editor = await mountEditor(V5);
 
     expect(Config.CURRENT_CONFIG_VERSION).toBe(7);
-    expect(reportsOf(editor)).toEqual([]);
+    // Told once, so stamped as it opens: the upgrade, which nests its calendars under profiles.
+    const reports = reportsOf(editor);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      config_version: 7,
+      event_font_size: '18px',
+      compact_events_to_show: 4,
+    });
+    expect(reports[0]).not.toHaveProperty('entities');
+    expect(storedEntries(reports[0])).toHaveLength(HIDING.length);
     expect(text(receipt(editor)!.querySelector('.status-text'))).toBe('Event details changed.');
     expect(lines(editor)).toHaveLength(2);
     // The stamp alone is no change of the user's to undo.
