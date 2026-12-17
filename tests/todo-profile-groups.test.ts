@@ -366,6 +366,20 @@ describe('the sidebar with several lists under one profile', () => {
     expect($(card, `[data-block-key="list:${BEN}"] .todo-source`)).toBeNull();
   });
 
+  it('leaves a profile’s "+N more" uncolored, as its header is', async () => {
+    const card = await mount(FAMILY);
+    await measure(card);
+    for (const element of $$(card, '.todo-sb-scroll')) deliverWidth(element, 304, 150);
+    await vi.advanceTimersByTimeAsync(20);
+    await settle([card]);
+    const more = $(card, '[data-block-key="profile:anna"] > button.todo-sb-more')!;
+    expect(text(more)).toMatch(/^\+\d+ more$/);
+    expect(more.style.getPropertyValue('--calendar-card-todo-ring')).toBe('');
+    expect(
+      $(card, '[data-block-key="profile:anna"] .todo-sb-head')!.getAttribute('style'),
+    ).toBeNull();
+  });
+
   it("lets a label stand in for a list's name where the title would lose its room", async () => {
     const card = await mount(FAMILY);
     // 200 - 50 due - 8 - 60 source - 6 = 76, under the 110 a title keeps.

@@ -1287,6 +1287,8 @@ export function createSidebar(
    * @param more - The rows it holds and does not draw
    * @param title - Its list's name or its section's word, which names the line
    * @param key - Its block's key
+   * @param color - Its list's color, passed on as the ring; none for a section or a profile's block,
+   *   whose header passes none either
    * @returns The line
    */
   const moreLine = (more: number, title: string, key: string, color?: string) => {
@@ -2223,7 +2225,7 @@ export function createSidebar(
                                   ? (block.profile?.name ?? block.list!.name)
                                   : sectionWord(block.key, !!block.tomorrow),
                                 block.key,
-                                mode === 'lists' ? block.list!.color : undefined,
+                                mode === 'lists' && !block.profile ? block.list!.color : undefined,
                               )
                             : nothing
                         }

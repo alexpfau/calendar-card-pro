@@ -35,6 +35,7 @@ import { avatarStyles } from '../src/todos/avatar';
 import { parseNotes, priorityOf } from '../src/todos/notes-line';
 import { reasonText } from '../src/todos/popover';
 import { TODO_STRINGS } from '../src/todos/strings';
+import { todoStyles } from '../src/todos/styles';
 
 vi.mock('../src/utils/todos-loader', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/utils/todos-loader')>();
