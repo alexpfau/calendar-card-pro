@@ -60,6 +60,51 @@ const TITLE = ':scope > .month-line-title, :scope .grid-banner-title, :scope > .
 /** Labels drawn inside a title, which take none of its characters' room. */
 const INNER_LABEL = '.grid-banner-label';
 
+/** A canvas to measure text on, made once; null where the browser has none. */
+let measure: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Text's width in an element's font, from the text rather than its layout: WebKit measures a range
+ * across a title cut by its ellipsis only as far as the glyphs it still draws, so a title cut to
+ * three characters measured its first six as three and never gave way.
+ *
+ * @param text - The text
+ * @param element - The element whose font it is drawn in
+ * @returns The width, or undefined where nothing can measure it
+ */
+function textWidth(text: string, element: Element | null): number | undefined {
+  if (measure === undefined) {
+    try {
+      measure = document.createElement('canvas').getContext('2d');
+    } catch {
+      measure = null;
+    }
+  }
+  if (!measure || element === null) return undefined;
+  const style = getComputedStyle(element);
+  const font =
+    style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if (!font.trim()) return undefined;
+  measure.font = font;
+  const spacing = Number.parseFloat(style.letterSpacing);
+  const extra = Number.isFinite(spacing) ? spacing * Array.from(text).length : 0;
+  return measure.measureText(text).width + extra;
+}
+
+/**
+ * The width of a text node's start as laid out, where no canvas can measure it.
+ *
+ * @param node - The text node
+ * @param end - The offset its start ends at
+ * @returns The width
+ */
+function rangeWidth(node: Node, end: number): number {
+  const range = document.createRange();
+  range.setStart(node, 0);
+  range.setEnd(node, end);
+  return range.getBoundingClientRect().width;
+}
+
 /**
  * How wide a title's first six characters are, or all of it where it is shorter; a seventh's worth
  * more where the title is cut short, for its "…".
@@ -82,10 +127,7 @@ function keptWidth(title: Element): number {
   const text = node.textContent ?? '';
   if (text === '') return 0;
   const end = offsetAfter(text, TITLE_KEEPS);
-  const range = document.createRange();
-  range.setStart(node, 0);
-  range.setEnd(node, end);
-  const width = range.getBoundingClientRect().width;
+  const width = textWidth(text.slice(0, end), node.parentElement) ?? rangeWidth(node, end);
   const cut = end < text.length && title.scrollWidth > title.clientWidth;
   return cut ? (width * (TITLE_KEEPS + 1)) / TITLE_KEEPS : width;
 }
