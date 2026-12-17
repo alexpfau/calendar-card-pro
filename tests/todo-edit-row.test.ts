@@ -647,6 +647,27 @@ describe('an open row answers in its list’s color (backlog item 758)', () => {
     );
     expect(ring.map((decl) => decl.value)).toEqual([`inset 0 0 0 1.5px ${RING}`]);
   });
+
+  it('gives a past date its overdue fill rather than inheriting the primary-blue selected fill', () => {
+    const fill = find('.todo-picker.todo-overdue', '--todo-selected');
+    expect(fill).toHaveLength(1);
+    expect(fill[0].at).toEqual(['@supports (color: color-mix(in srgb, red, blue))']);
+    expect(fill[0].value.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')).toBe(
+      'color-mix(in srgb, var(--calendar-card-state-color) 16%, var(--calendar-card-toolbar-fill, transparent))',
+    );
+    expect(find('.todo-picker.todo-overdue', 'color').map((decl) => decl.value)).toEqual([
+      'var(--calendar-card-todo-overdue, var(--todo-overdue-ink))',
+    ]);
+  });
+
+  it('rings a past date’s open menu in its overdue accent after the list-colored ring', () => {
+    const ring = find(".todo-picker.todo-overdue[aria-expanded='true']", 'box-shadow');
+    expect(ring.map((decl) => decl.value)).toEqual([
+      'inset 0 0 0 1.5px var(--calendar-card-state-color)',
+    ]);
+    const ordinary = find(".todo-edit-row .todo-picker[aria-expanded='true']", 'box-shadow');
+    expect(ring[0].index).toBeGreaterThan(ordinary[0].index);
+  });
 });
 
 describe('Remove completed in a red pill (backlog item 758)', () => {

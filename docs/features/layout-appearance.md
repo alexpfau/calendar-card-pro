@@ -667,6 +667,13 @@ the left on a left-to-right dashboard, and from the right on a right-to-left one
 or Arabic, where the dates sit on the right. So `15% 50%`, the default, puts the indicator beside
 the date's outer edge either way, and one configuration serves both.
 
+When List centers a [second date](#a-second-calendar) vertically, or anchors the indicator beside
+the date on the [Day Line](/features/todos#the-day-line), it leaves room for a Dot, Pulse, or Glow at the
+default position. The circle moves toward the outer edge only if the dates need more room. A
+large circle can still overlap the date if it runs out of space. If you set a different position
+or align the date at the top or bottom without the Day Line, check that the indicator clears both
+numbers.
+
 ::: tip Column View Places It For You
 `today_indicator_position` applies in list view only. Column view puts the indicator immediately
 before the weekday, whatever the column measures. Every other indicator option, the type,
