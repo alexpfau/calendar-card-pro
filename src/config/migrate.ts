@@ -39,7 +39,7 @@
  * the card and the editor share it.
  */
 
-import { PROFILE_ID, flattenProfiles, objectIdOf, profileKey } from './profiles';
+import { PROFILE_ID, flattenProfiles, objectIdOf, profileIds, profileKey } from './profiles';
 import { calendarColors, listColorTokens } from '../todos/colors';
 
 /** The configuration version the profile shape is. */
@@ -47,6 +47,9 @@ export const PROFILES_CONFIG_VERSION = 7;
 
 /** What a configuration is, by its shape. */
 export type ConfigShape = 'future' | 'current' | 'mixed' | 'flat' | 'old';
+
+/** An entity id as the projection reads one on a calendar (`profiles.ts`). */
+const ENTITY_ID = /^[a-z_]+\.[^\s]+$/;
 
 /** Why a value was left out. */
 export interface DroppedValue {
@@ -124,6 +127,33 @@ const conditions = (value: unknown): unknown[] | undefined =>
         : undefined
       : [value];
 
+/**
+ * Conditions with the entity they read written in: a `state` or `numeric_state` condition naming
+ * no entity reads the calendar or list it sits on (`utils/visibility.ts`), which a profile holding
+ * several children cannot say, so the entity is written into each, at every depth.
+ *
+ * @param list - Conditions as one source holds them
+ * @param entity - The source's entity
+ * @returns The conditions, every such one naming it
+ */
+function bound(list: unknown[] | undefined, entity: string): unknown[] | undefined {
+  const one = (condition: unknown): unknown => {
+    if (!isBlock(condition)) return condition;
+    const out: Block = { ...condition };
+    const type = condition.condition;
+    if (
+      (type === 'state' || type === 'numeric_state') &&
+      text(condition.entity) === undefined &&
+      condition.entity_id === undefined
+    ) {
+      out.entity = entity;
+    }
+    if (Array.isArray(condition.conditions)) out.conditions = condition.conditions.map(one);
+    return out;
+  };
+  return list?.map(one);
+}
+
 const scaleOf = (value: unknown): number | undefined => {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   return typeof number === 'number' && Number.isFinite(number) && number > 0 && number !== 1
@@ -190,7 +220,8 @@ const NEW_LIST_KEYS: ReadonlySet<string> = new Set([...NEW_KEYS, 'text_scale']);
  */
 export function shapeOf(raw: Readonly<Block>): ConfigShape {
   const version = raw.config_version;
-  if (typeof version === 'number' && version > PROFILES_CONFIG_VERSION) return 'future';
+  // As `config/config.ts` › `configVersionState` reads a version: a whole number above 7.
+  if (Number.isInteger(version) && (version as number) > PROFILES_CONFIG_VERSION) return 'future';
   const old = raw.entities !== undefined || raw.todo_lists !== undefined;
   const flat = Array.isArray(raw.identities) && raw.identities.some(isBlock);
   const nested = Array.isArray(raw.profiles) || version === PROFILES_CONFIG_VERSION;
@@ -267,15 +298,26 @@ function migrateWith(
   const cardAccent = text(raw.accent_color);
 
   // ---- the sources ----------------------------------------------------------------------------
-  const entries = (Array.isArray(raw.entities) ? raw.entities : [])
-    .map((entry: unknown) =>
+  // An item naming no entity id drew nothing; the receipt says so (`dropped`, key `entity`).
+  const skipped = (item: unknown, why: string) => {
+    const written = typeof item === 'string' ? item : isBlock(item) ? item.entity : undefined;
+    dropped.push({
+      source: typeof written === 'string' ? written : (JSON.stringify(written ?? item) ?? ''),
+      key: 'entity',
+      why,
+    });
+  };
+  const entries: Array<Block & { entity: string }> = [];
+  for (const entry of Array.isArray(raw.entities) ? (raw.entities as unknown[]) : []) {
+    const block =
       typeof entry === 'string'
         ? text(entry) && { entity: entry.trim() }
         : isBlock(entry) && text(entry.entity)
           ? { ...entry, entity: text(entry.entity)! }
-          : undefined,
-    )
-    .filter((entry): entry is Block & { entity: string } => !!entry);
+          : undefined;
+    if (block && ENTITY_ID.test(block.entity)) entries.push(block);
+    else skipped(entry, 'an entry naming no entity');
+  }
   const listsWritten =
     typeof raw.todo_lists === 'string'
       ? [raw.todo_lists]
@@ -290,7 +332,10 @@ function migrateWith(
         : isBlock(item) && text(item.entity)
           ? { ...item, entity: text(item.entity)! }
           : undefined;
-    if (!block || !/^todo\.[^\s]+$/.test(block.entity)) continue;
+    if (!block || !/^todo\.[^\s]+$/.test(block.entity)) {
+      skipped(item, 'a list naming no to-do list');
+      continue;
+    }
     if (lists.some((list) => list.entity === block.entity)) {
       for (const key of Object.keys(block))
         if (key !== 'entity')
@@ -298,6 +343,13 @@ function migrateWith(
       continue;
     }
     lists.push(block);
+  }
+  // A to-do list named among the calendars too was read as a list alone: its entry drew nothing.
+  for (let at = entries.length - 1; at >= 0; at--) {
+    const entry = entries[at];
+    if (!lists.some((list) => list.entity === entry.entity)) continue;
+    entries.splice(at, 1);
+    dropped.push({ source: entry.entity, key: 'entity', why: 'a list named among the calendars' });
   }
   const kept: Block[] = Array.isArray(raw.profiles)
     ? (raw.profiles as unknown[]).filter(isBlock).map((each) => clone(each))
@@ -321,6 +373,25 @@ function migrateWith(
         why: 'names no identity on the card',
       });
     }
+  }
+
+  // ---- ids: every id already on the card is reserved before any is minted -------------------
+  // The profiles kept as written take their ids first (`profileIds`, written or derived), so
+  // nothing appended moves them; a v7.2 identity whose id one of them already holds takes another,
+  // before any unit holds the identity, so each one built below reads the id it will be written with.
+  const keptIds = profileIds(kept, reserved).filter((id): id is string => !!id);
+  const used = new Set<string>([...reserved, ...keptIds]);
+  const aliasOf = new Map<string, string>();
+  for (const id of flat.keys()) if (!used.has(id)) used.add(id);
+  const mint = (base: string) => {
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
+    used.add(id);
+    return id;
+  };
+  for (const id of flat.keys()) if (keptIds.includes(id)) aliasOf.set(id, mint(id));
+  for (const [id, identity] of flat) {
+    if (aliasOf.has(id)) flat.set(id, { ...identity, id: aliasOf.get(id)! });
   }
 
   // ---- units ------------------------------------------------------------------------------------
@@ -377,34 +448,21 @@ function migrateWith(
   // Calendars before list-only units, each in its order of appearance.
   units.sort((a, b) => Number(a.kind === 'list') - Number(b.kind === 'list'));
 
-  // ---- ids: every id already on the card is reserved before any is minted -------------------
-  const used = new Set<string>([
-    ...reserved,
-    ...kept.map((each) => text(each.id)).filter((id): id is string => !!id),
-    ...flat.keys(),
-  ]);
-  const mint = (base: string) => {
-    let id = base;
-    for (let n = 2; used.has(id); n++) id = `${base}_${n}`;
-    used.add(id);
-    return id;
-  };
-
   const resolve = (source: Source): Resolved => {
     const block = source.block;
     if (source.kind === 'entry') {
       return {
         color: text(block.accent_color),
         lane: text(block.lane) ?? `@${block.entity}`,
-        visibility: conditions(block.visibility),
+        visibility: bound(conditions(block.visibility), block.entity),
       };
     }
     const first = source.firstEntry;
-    let visibility = conditions(block.visibility);
+    let visibility = bound(conditions(block.visibility), block.entity);
     if (!visibility && source.linked) {
       const each = entries
         .filter((entry) => entry.entity === source.linked)
-        .map((entry) => conditions(entry.visibility));
+        .map((entry) => bound(conditions(entry.visibility), entry.entity));
       visibility = each.some((one) => one === undefined)
         ? undefined
         : each.every((one) => same(one, each[0]))
@@ -433,10 +491,10 @@ function migrateWith(
 
   const out: Block[] = [];
   // A v7.2 identity nothing belongs to (a café's staff) leads, as its chip did.
-  for (const identity of flat.values()) {
-    if (!unitOf.has(`identity:${identity.id}`)) {
+  for (const [key, identity] of flat) {
+    if (!unitOf.has(`identity:${key}`)) {
       out.push(writtenProfile(identity));
-      successors[`identity:${identity.id}`] = [profileKey(identity.id)];
+      successors[`identity:${key}`] = [profileKey(identity.id)];
     }
   }
 
@@ -519,6 +577,11 @@ function migrateWith(
       const profile = buildProfile(each, piece, n, flags, look, mint, dropped, resolve);
       ids.push(profile.id as string);
       out.push(profile);
+      // A list's id was a key of the filter where it drew a chip of its own: it moves with it.
+      for (const source of piece.sources) {
+        if (source.kind === 'list')
+          successors[source.block.entity] ??= [profileKey(profile.id as string)];
+      }
     });
     successors[each.key] = ids.map((id) => profileKey(id));
     if (pieces.length > 1) {
@@ -725,13 +788,24 @@ function buildProfile(
       // chip after the list, as its own chip read; another after its calendar's name and number.
       const list = entries.length === 0 ? lists[0] : undefined;
       const base = text(each.sources[0].block.name);
-      const name = list ? text(list.block.name) : base ? `${base} · ${n + 1}` : undefined;
+      const lane = typeof piece.sig.lane === 'string' && !piece.sig.lane.startsWith('@');
+      const name = list
+        ? text(list.block.name)
+        : lane
+          ? (piece.sig.lane as string)
+          : base
+            ? `${base} · ${n + 1}`
+            : undefined;
       if (name) profile.name = name;
     }
     if (flags.show_in_legend !== undefined) profile.show_in_legend = flags.show_in_legend;
     if (flags.hidden_by_default !== undefined) profile.hidden_by_default = flags.hidden_by_default;
-    // A list split off a calendar left out of the filter keeps the chip it had.
-    if (entries.length === 0 && lists.some((list) => list.linked)) delete profile.show_in_legend;
+    // A list split off its calendar's chip keeps the chip it had: listed, and, where its calendar
+    // was left out of the filter, a chip of its own that started shown.
+    if (entries.length === 0 && lists.some((list) => list.linked)) {
+      delete profile.show_in_legend;
+      if (flags.show_in_legend === false) delete profile.hidden_by_default;
+    }
   }
 
   const resolved = sources.map(resolve);
@@ -763,6 +837,30 @@ function buildProfile(
     const size = sized[0]?.label_image_size;
     if (agreed === 'picture' && size !== undefined) profile.avatar_size = size;
   }
+
+  // What a v7.2 identity's look drew ahead of its children's titles where its avatar cannot draw
+  // it alone: a label of several parts or of words, or an icon or emoji (kept beside the avatar,
+  // as a v7.1 calendar's is). Its children carry it as their own, the avatar off ahead of them.
+  const lookOwn = ((): Block | undefined => {
+    if (!look) return undefined;
+    const flat = each.flat!;
+    const label = flat.label;
+    const scalar = typeof label === 'string' ? avatarKind(label, flat.label_type) : undefined;
+    // A picture, or a person's, is the avatar alone; a tint written beside it, inert there, stays as
+    // written on each child.
+    if (label === undefined || scalar === 'picture') {
+      return text(flat.label_icon_color)
+        ? { label_icon_color: text(flat.label_icon_color) }
+        : undefined;
+    }
+    if (label === 'none' || flat.label_type === 'none') return undefined;
+    return {
+      label: clone(label),
+      ...(flat.label_type !== undefined && { label_type: flat.label_type }),
+      ...(text(flat.label_icon_color) && { label_icon_color: text(flat.label_icon_color) }),
+      ...(flat.label_image_size !== undefined && { label_image_size: flat.label_image_size }),
+    };
+  })();
 
   const carry = (
     from: Block,
@@ -806,10 +904,20 @@ function buildProfile(
             key,
             why: 'rested under a v7.2 identity with a look',
           });
+      if (lookOwn?.label !== undefined) {
+        Object.assign(child, clone(lookOwn), { show_avatar: false });
+      } else if (lookOwn !== undefined) Object.assign(child, clone(lookOwn));
     } else {
-      // Pictures move to the avatar alone; an icon or emoji stays as the calendar's own label too.
-      if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], true);
-      if (agreed !== 'picture') child.show_avatar = false;
+      // Pictures move to the avatar alone, their height with them; an icon or emoji stays as the
+      // calendar's own label too. A label key written with no label drew nothing, and is kept.
+      if (agreed !== 'picture') {
+        writeLabel(child, labels[sources.indexOf(source)], true);
+        for (const key of LABEL_KEYS)
+          if (block[key] !== undefined) child[key] ??= clone(block[key]);
+        child.show_avatar = false;
+      } else if (block.label_icon_color !== undefined) {
+        child.label_icon_color = clone(block.label_icon_color);
+      }
     }
     carry(
       block,
@@ -833,6 +941,11 @@ function buildProfile(
     if (!look) {
       if (agreed !== 'picture') writeLabel(child, labels[sources.indexOf(source)], false);
       if (agreed !== 'picture') child.show_avatar = false;
+    } else if (lookOwn?.label !== undefined) {
+      // A list draws its label at text height: no picture height.
+      const own = clone(lookOwn);
+      delete own.label_image_size;
+      Object.assign(child, own, { show_avatar: false });
     }
     carry(block, child, LIST_HANDLED, NEW_LIST_KEYS);
     return Object.keys(child).length === 1 ? block.entity : child;
@@ -856,13 +969,25 @@ function buildProfile(
  * @returns The full-size card's `profiles`
  */
 export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unknown): Block[] {
-  const tree: Array<Block & { calendars: unknown[] }> = profiles
-    .filter(isBlock)
-    .map((profile) => ({ ...profile, calendars: [] }));
+  // Each profile keeps the id the card reads it by, written out, so the profiles added below
+  // can never move it.
+  const blocks = profiles.filter(isBlock);
+  const resolved = profileIds(blocks);
+  // Each keeps the first calendar its card read it from, which its `home-assistant` color and icon
+  // follow while the block names none of its calendars (`Profile._source`).
+  const firstOf = (profile: Block) => {
+    const [child] = Array.isArray(profile.calendars) ? (profile.calendars as unknown[]) : [];
+    return text(typeof child === 'string' ? child : isBlock(child) ? child.entity : undefined);
+  };
+  const tree: Array<Block & { calendars: unknown[] }> = blocks.map((profile, at) => ({
+    ...profile,
+    id: resolved[at],
+    calendars: [],
+    ...(firstOf(profile) !== undefined && { _source: firstOf(profile) }),
+  }));
   const holder = (entity: string) =>
-    profiles.findIndex(
+    blocks.findIndex(
       (profile) =>
-        isBlock(profile) &&
         Array.isArray(profile.calendars) &&
         (profile.calendars as unknown[]).some(
           (child) =>
@@ -886,6 +1011,10 @@ export function overlayProfiles(profiles: ReadonlyArray<unknown>, entities: unkn
       else if (key === 'color') child.event_color = clone(value);
       else child[key] = clone(value);
     }
+    // Its own Who Sees It holds in Full Size beside its profile's, as it did on its entry: an
+    // internal key the projection reads, never one the card's YAML writes (`flattenProfiles`).
+    const own = bound(conditions(block.visibility), entity);
+    if (own !== undefined) child._visibility = own;
     tree[at].calendars.push(child);
   }
   const ids = tree.map((profile) => text(profile.id)).filter((id): id is string => !!id);

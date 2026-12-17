@@ -1,25 +1,25 @@
 {
   "chips": [
     {
-      "id": "calendar.cafe_shifts",
+      "id": "profile:cafe_shifts",
       "name": "Shifts",
       "color": "#6d4c41",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "todo.cafe",
+      "id": "profile:cafe",
       "name": "Café",
       "color": "#6d4c41",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.cafe_shifts",
+    "profile:cafe_shifts",
     "todo.cafe"
   ],
   "lanes": [],
@@ -34,7 +34,7 @@
           null
         ]
       ],
-      "lane": "calendar.cafe_shifts",
+      "lane": "profile:cafe_shifts",
       "size": null,
       "scale": null
     }

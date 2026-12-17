@@ -124,6 +124,8 @@ function readDefaults() {
   // `identities` is kept out of DEFAULT_CONFIG for the same reason: merged into every card, it
   // would add a key to the configuration of every card without people (`config/identities.ts`).
   out.set('identities', { raw: 'undefined', comment: '' });
+  // `profiles` likewise: every card is read as profiles (`config/migrate.ts`), and none is merged in.
+  out.set('profiles', { raw: 'undefined', comment: '' });
   return out;
 }
 
@@ -352,6 +354,9 @@ const VERIFIED_RUNTIME_FALLBACKS = new Map([
   // config/config.ts `applyIdentities` — absent, empty or holding no valid identity, every calendar
   // and list reads as it always did; there is nothing to fall back to.
   ['identities', '-'],
+  // config/config.ts `readProfileConfig` — absent, the card's `entities` and `todo_lists` are read
+  // as profiles (`config/migrate.ts`); there is nothing to fall back to.
+  ['profiles', '-'],
   // utils/weather-position.ts `weatherEntityOf` — absent, and no top-level `weather:` naming an
   // entity as written before v6, means no layout draws weather; there is nothing to fall back to.
   ['weather_entity', '-'],

@@ -63,7 +63,7 @@ function admittedBy(entry: Types.EntityConfig): Types.CalendarEventData {
 }
 
 /**
- * The name of an identity's lane: the identity's (`config/identities.ts`).
+ * The name of a profile's lane: the profile's (`config/profiles.ts` › `profileNameOn`).
  *
  * @param key - The lane's key
  * @param config - Configuration resolved for the layout

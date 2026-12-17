@@ -1,11 +1,13 @@
 /**
- * The faces on the calendar filter's chips for people and shared spaces (`config/identities.ts`),
+ * The faces on the calendar filter's chips for profiles (`config/profiles.ts`),
  * and the filter's Only (backlog item 823): apart from the card's own stylesheet, and adopted only
  * by a card with an identity
  * (`syncIdentityStyles`), so a card without one adopts exactly the sheets it always did.
  */
 
 import { type CSSResult, css } from 'lit';
+
+import { originalOf } from './pointer-feedback';
 
 export const identityStyles: CSSResult = css`
   /* A face sits at the chip's start, a circle as tall as the chip's text, tinted in the chip's
@@ -337,6 +339,35 @@ export const identityStyles: CSSResult = css`
     }
   }
 
+  /* A press washes Only's controls as it washes the menu's rows (styles.ts › .legend-menu-row):
+     every card with two or more profiles draws them now (backlog item 821). */
+  .legend-only:active,
+  .legend-only-choice:not(.chosen):active,
+  .legend-menu-only:active,
+  .legend-only-clear:active {
+    transition-duration: var(--calendar-card-motion-press, 15ms);
+    background: var(--calendar-card-wash-pressed);
+  }
+
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .legend-only:active,
+    .legend-only-choice:not(.chosen):active,
+    .legend-menu-only:active,
+    .legend-only-clear:active {
+      background: rgba(128, 128, 128, 0.16);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .legend-only:active:not(:focus-visible),
+    .legend-only-choice:active:not(:focus-visible),
+    .legend-menu-only:active:not(:focus-visible),
+    .legend-only-clear:active:not(:focus-visible) {
+      outline: 3px double Highlight;
+      outline-offset: -3px;
+    }
+  }
+
   .legend-only-name {
     flex: 1 1 auto;
     min-width: 0;
@@ -529,6 +560,9 @@ export function syncIdentityStyles(root: ShadowRoot, wanted: boolean): void {
     return;
   }
   if (!adopted.delete(root)) return;
-  if (sheet) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => each !== sheet);
+  // The root may hold the pointer answers' copy of it (`pointer-feedback.ts`), not the sheet.
+  if (sheet) {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter((each) => originalOf(each) !== sheet);
+  }
   root.querySelector('style[data-identities]')?.remove();
 }

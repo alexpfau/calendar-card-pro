@@ -1,26 +1,26 @@
 {
   "chips": [
     {
-      "id": "calendar.ben",
+      "id": "profile:ben",
       "name": "Ben",
       "color": "var(--primary-color, #03a9f4)",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     },
     {
-      "id": "calendar.leo",
+      "id": "profile:leo",
       "name": "Leo",
       "color": "var(--primary-color, #03a9f4)",
-      "face": false,
+      "face": true,
       "sources": null,
       "state": "true"
     }
   ],
   "menu": [],
   "filter": [
-    "calendar.ben",
-    "calendar.leo"
+    "profile:ben",
+    "profile:leo"
   ],
   "lanes": [],
   "entries": [
@@ -34,7 +34,7 @@
           null
         ]
       ],
-      "lane": "calendar.ben",
+      "lane": "profile:ben",
       "size": null,
       "scale": null
     },
@@ -48,7 +48,7 @@
           null
         ]
       ],
-      "lane": "calendar.leo",
+      "lane": "profile:leo",
       "size": null,
       "scale": null
     }

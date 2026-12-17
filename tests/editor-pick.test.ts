@@ -399,13 +399,12 @@ describe('Pick From Preview', () => {
     expect(last()).toMatchObject({ toolbar: CONFIG.toolbar });
   });
 
-  it('opens a legend chip’s profile on its own page', async () => {
+  // A chip names its profile (`profile:ben`), which holds Ben's calendar: that entry's page.
+  it('opens a legend chip’s calendar on its own page', async () => {
     const { editor, card } = await dialog();
     pickButton(editor)!.click();
     await settle(editor, card);
-    // A chip is its profile's (DESIGN §1): Ben's names his profile.
     const chip = card.shadowRoot!.querySelector('.legend-chip[data-calendar="profile:ben"]')!;
-    expect(chip).not.toBeNull();
     fire(chip, 'click');
     await settle(editor, card);
     expect($(editor, '.page')?.getAttribute('data-page')).toBe('profile:ben');

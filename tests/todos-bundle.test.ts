@@ -164,6 +164,13 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   60: ['537db12e1db99bbf'],
   // The resolved `todos.priority` may be unset, for priority to follow assigning (backlog item 817).
   61: ['3f79432b4614e451'],
+  // v7.2 merged with v7.1's 100: the hover pill's lane room joins v7.2's identity kit.
+  62: ['a03f9ef0501ecd7f'],
+  // Every profile is in the roster, by its id, with its avatar; the card hands over its profiles
+  // with the lists under each, and each one's avatar size (backlog item 821).
+  63: ['19418c6bf91f5cc0'],
+  // v7.1 patch kits start at 100 so they never collide with v7.2.
+  100: ['d338b5442bc21ab0'],
 };
 
 describe('the kit version', () => {

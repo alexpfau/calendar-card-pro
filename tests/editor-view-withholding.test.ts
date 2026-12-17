@@ -274,7 +274,7 @@ async function mount(config: Types.Config, current = true): Promise<CalendarCard
         ...(own === undefined ? {} : { color: own }),
         ...(events === undefined ? {} : { event_color: events }),
       };
-      return { id: String(calendar.entity).split('.')[1], calendars: [calendar] };
+      return { id: String(child.entity).split('.')[1], calendars: [calendar] };
     });
     delete raw.entities;
   } else delete raw.config_version;

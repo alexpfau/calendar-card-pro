@@ -22,7 +22,7 @@ import {
   DEPRECATED_ENTITY_CONFIG_MAP,
   normalizeEntities,
 } from '../src/config/config';
-import { normalizeIdentities } from '../src/config/identities';
+import { migrate } from '../src/config/migrate';
 import { ignoredInOverlay, overlayConfig } from '../src/config/overlay';
 import type * as Types from '../src/config/types';
 import {
@@ -125,18 +125,15 @@ function problems(card: Card): string[] {
     }
   }
 
-  // An identity's key must survive `normalizeIdentities` unchanged, or the card never reads it.
+  // An older story's people reach the card through the upgrade to profiles, which must leave
+  // nothing they say out (`config/migrate.ts` › `receipt.dropped`).
   if (Array.isArray(card.identities)) {
-    const read = normalizeIdentities(card.identities);
-    (card.identities as Array<Record<string, unknown>>).forEach((identity, i) => {
-      const kept = read.find((each) => each.id === identity?.id) as
-        Record<string, unknown> | undefined;
-      if (!kept) out.push(`identities[${i}] is dropped`);
-      else
-        for (const [key, value] of Object.entries(identity)) {
-          if (kept[key] !== value) out.push(`identities[${i}].${key} is dropped`);
-        }
-    });
+    const { receipt } = migrate(card);
+    if (receipt.kind === 'upgraded') {
+      for (const dropped of receipt.dropped) {
+        out.push(`${dropped.source}: ${dropped.key} is dropped (${dropped.why})`);
+      }
+    }
   } else if (hasOwn(card, 'identities')) {
     out.push('identities must be a list');
   }

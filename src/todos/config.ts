@@ -241,7 +241,7 @@ export function resolveLinks(
       ...(cardAccent === FOLLOW_HOME_ASSISTANT &&
         text(entry?.accent_color) !== undefined && { fallbackAccent: FOLLOW_HOME_ASSISTANT }),
       ...(scaleOf(entry?.text_scale) !== undefined && { text_scale: entry!.text_scale }),
-      // Under an identity's look, `home-assistant` reads its first source (`config/identities.ts`).
+      // Under a v7.2 identity's look, `home-assistant` read its first source (editor's legacy reading).
       ...(text(entry?._lookFrom) !== undefined &&
         entry!._lookFrom !== id && { lookFrom: entry!._lookFrom }),
     };
@@ -255,17 +255,33 @@ export function resolveLinks(
  * holds draws as it would without one, a look handed over from another card's reading included:
  * the full-size card reads its own profiles.
  *
+ * A look's accent written on a card whose `accent_color` is `home-assistant` falls back to the
+ * registry color while its template has no value, as a linked calendar's did (`fallbackAccent`);
+ * a full-size card keeps its opener's fallback, which its own `accent_color` cannot say.
+ *
  * @param lists - The lists, their links resolved
  * @param looks - The lists under an identity, by entity id
+ * @param cardAccent - The card's `accent_color`
  * @returns The lists
  */
 export function withProfileLooks(
   lists: Types.ResolvedTodoList[],
   looks: Types.ProfileProjection['lists'] | undefined,
+  cardAccent?: unknown,
 ): Types.ResolvedTodoList[] {
   return lists.map((list) => {
     const look = looks?.[list.entity]?.look;
-    if (look !== undefined) return { ...list, look };
+    if (look !== undefined) {
+      const fallback =
+        list.look?.fallbackAccent ??
+        (cardAccent === FOLLOW_HOME_ASSISTANT && text(look.accent_color) !== undefined
+          ? FOLLOW_HOME_ASSISTANT
+          : undefined);
+      return {
+        ...list,
+        look: fallback !== undefined ? { ...look, fallbackAccent: fallback } : look,
+      };
+    }
     if (list.look === undefined) return list;
     // A list handed over with a look this card does not give it, as the full-size card's own
     // entries may decide: drawn as the card reads it.
