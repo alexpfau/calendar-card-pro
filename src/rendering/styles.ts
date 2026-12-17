@@ -5,6 +5,7 @@ import { css } from 'lit';
 import { ACCENT_TEXT_OPTIONS } from './accent-text';
 import * as Leaves from './leaves';
 import * as Config from '../config/config';
+import { UI } from '../config/constants';
 import type * as Types from '../config/types';
 import * as ViewConfig from '../config/view';
 // Imported by name rather than reached through ViewConfig so that the one declaration
@@ -15,6 +16,9 @@ import * as ViewConfig from '../config/view';
 import { GRID_AXIS_PADDING_END_PX, GRID_AXIS_PADDING_START_PX } from '../config/view';
 import * as ColorMix from '../utils/color-mix';
 import * as EntityColors from '../utils/entity-colors';
+
+// Keep the full declaration below on one line so its CSS matches the unpaired List's capture.
+const { LANE_DATE_PADDING_END: LANE_END } = UI;
 
 /**
  * The grid disclosure ladder can reveal one, two, or three title lines as the block grows.
@@ -2687,8 +2691,8 @@ export const cardStyles = css`
     text-align: center;
     position: relative;
 
-    padding-inline-start: 8px;
-    padding-inline-end: 12px;
+    padding-inline-start: ${UI.LIST_DATE_PADDING_START}px;
+    padding-inline-end: ${UI.LIST_DATE_PADDING_END}px;
   }
 
   /* List-view today indicators are positioned inside the full date cell.
@@ -7184,8 +7188,8 @@ export const cardStyles = css`
     display: flex;
     flex-direction: column;
     justify-content: var(--calendar-card-lane-date-justify, center);
-    padding-inline-start: 16px;
-    padding-inline-end: max(0px, calc(8px - (var(--calendar-card-lane-gap) - 1px) / 2));
+    padding-inline-start: ${UI.LANE_DATE_PADDING_START}px;
+    padding-inline-end: max(0px, calc(${LANE_END}px - (var(--calendar-card-lane-gap) - 1px) / 2));
   }
 
   .lane-matrix > .lane-day > .lane-cell {

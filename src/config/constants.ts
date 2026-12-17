@@ -412,6 +412,10 @@ export const UI = {
    * reserves is the room drawn.
    */
   LANE_GAP: 12,
+  LIST_DATE_PADDING_START: 8,
+  LIST_DATE_PADDING_END: 12,
+  LANE_DATE_PADDING_START: 16,
+  LANE_DATE_PADDING_END: 8,
 
   /**
    * The width of the track at the start of column view's rows that names each lane, in CSS

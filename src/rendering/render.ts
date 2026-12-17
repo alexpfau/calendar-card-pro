@@ -859,31 +859,6 @@ function renderWeekRow(
 //-----------------------------------------------------------------------------
 
 /**
- * Render a date column for the given date with appropriate styling
- *
- * @param date Date to display
- * @param config Card configuration
- * @param language - Language code for translations
- * @param isToday Whether the date is today
- * @param weatherForecasts Fetched forecasts, if any
- * @param hass Home Assistant instance, whose country decides which days are the weekend,
- *   or its language when no country is set
- * @returns Rendered date column
- */
-function renderDateColumn(
-  date: Date,
-  config: Types.Config,
-  language: string,
-  isToday: boolean,
-  weatherForecasts?: Types.WeatherForecasts,
-  hass?: Types.Hass | null,
-): TemplateResult {
-  const weatherContent = Leaves.renderDateWeather(date, config, weatherForecasts);
-
-  return Leaves.renderDateContent(date, config, language, isToday, weatherContent, hass);
-}
-
-/**
  * Render a single day with its events
  *
  * @param day - Day data containing events
@@ -1013,6 +988,7 @@ interface ListDate {
  * @param hass - Home Assistant instance
  * @param dayAdd - How to draw the day's add button, or undefined for none
  * @param dayLabelId - The id the date carries
+ * @param lanes - Whether the date cell sits beside a lane rather than a plain event row
  * @returns The cell's id, its date and what follows the date
  */
 function listDate(
@@ -1024,15 +1000,20 @@ function listDate(
   hass?: Types.Hass | null,
   dayAdd?: Activation.DayAddButtons,
   dayLabelId?: string,
+  lanes = false,
 ): ListDate {
-  const indicator = Leaves.renderTodayIndicator(config, isToday);
-  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
-  const date = renderDayAddButton(
-    renderDateColumn(new Date(day.timestamp), config, language, isToday, weatherForecasts, hass),
-    day.timestamp,
-    dayAdd,
-    dayLabelId,
+  const dateValue = new Date(day.timestamp);
+  const { date: content, indicator } = Leaves.renderListDateContent(
+    dateValue,
+    config,
+    language,
+    isToday,
+    Leaves.renderDateWeather(dateValue, config, weatherForecasts),
+    hass,
+    lanes,
   );
+  const entry = todoLeaves(day.todos)?.dated(day.todos) ?? nothing;
+  const date = renderDayAddButton(content, day.timestamp, dayAdd, dayLabelId);
   if (config._dayLine) {
     return dayLineDate(config._dayLine, date, indicator, entry, dayAdd, dayLabelId);
   }
@@ -1417,7 +1398,17 @@ function renderLaneDay(
   const dayDate = new Date(day.timestamp);
   const isWeekendDay = FormatUtils.isWeekendDate(dayDate, hass);
   const dayLabelId = eventsTappable || dayAdd ? Activation.dayLabelId(day.timestamp) : undefined;
-  const date = listDate(day, config, language, isToday, weatherForecasts, hass, dayAdd, dayLabelId);
+  const date = listDate(
+    day,
+    config,
+    language,
+    isToday,
+    weatherForecasts,
+    hass,
+    dayAdd,
+    dayLabelId,
+    true,
+  );
   const { lanes, rest } = LaneRender.eventsByLane(day.events, heads);
   const over = lanes.every((events) => events.length === 0);
   const keys = heads.map((head) => head.key);

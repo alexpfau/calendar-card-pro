@@ -399,21 +399,47 @@ describe('the rendered card', () => {
   });
 
   it.each([
-    ['default', {}, true],
-    ['overridden', { list: { today_indicator_position: '30% 50%' } }, false],
-  ])('reserves room for the %s dot beside the paired List date', async (_, position, room) => {
-    await renderedSize({
-      view: 'list',
-      show_empty_days: true,
-      secondary_calendar: 'hebrew',
-      ...position,
-    });
-    const root = document.body.querySelector('calendar-card-pro-dev')?.shadowRoot;
-    const cell = root?.querySelector('.today-indicator.dot')?.closest('.date-column');
-    const pair = cell?.querySelector<HTMLElement>('.list-date-line > div');
-    expect(pair?.querySelector('.secondary-date')).toBeTruthy();
-    expect(pair?.style.insetInline.includes(PROPERTY)).toBe(room);
-  });
+    ['default dot', {}, true],
+    [
+      'pulse at an equivalent position',
+      { today_indicator: 'pulse', today_indicator_position: '15%' },
+      true,
+    ],
+    ['default glow', { today_indicator: 'glow' }, true],
+    ['custom marker', { today_indicator: 'mdi:star' }, false],
+    ['horizontal override', { list: { today_indicator_position: '30% 50%' } }, false],
+    ['vertical override', { today_indicator_position: '15% 30%' }, false],
+    ['top-aligned date', { date_vertical_alignment: 'top' }, false],
+    ['bottom-aligned date', { date_vertical_alignment: 'bottom' }, false],
+    ['lanes', { entities: ['calendar.anna', 'calendar.ben'], list: { lanes: true } }, true],
+  ])(
+    'uses the right space beside a paired List date with %s',
+    async (name, overrides, reserved) => {
+      vi.setSystemTime(new Date('2026-03-17T11:00:00Z'));
+      await renderedSize({
+        view: 'list',
+        days_to_show: 2,
+        show_empty_days: true,
+        secondary_calendar: 'hebrew',
+        ...overrides,
+      });
+      const root = document.body.querySelector('calendar-card-pro-dev')?.shadowRoot;
+      const [today, tomorrow] = Array.from(
+        root!.querySelectorAll<HTMLElement>('.list-date-line > div:first-child'),
+      );
+      expect(today.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 28');
+      expect(tomorrow.querySelector('.secondary-date')?.textContent?.trim()).toBe('· 29');
+      expect(tomorrow.style.insetInline).toBe('-3px');
+      expect(today.style.insetInline.includes(PROPERTY)).toBe(reserved);
+      expect(today.style.inlineSize).toBe(reserved ? 'calc(100% + 6px)' : '');
+      const marker = today.closest('.date-column')!.querySelector<HTMLElement>('.today-indicator');
+      expect(marker?.style.insetInlineStart.includes(PROPERTY)).toBe(reserved);
+      if (name === 'lanes') {
+        expect(today.closest('.lane-day')).not.toBeNull();
+        expect(today.style.insetInline).toContain('--calendar-card-lane-gap');
+      }
+    },
+  );
 
   it.each(['dot', 'pulse', 'glow', 'mdi:star'])(
     'draws a %s indicator in column view against the tidied size',
