@@ -3882,11 +3882,13 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* Under a Today row's title the avatar is as tall as its line at most, so the row keeps the
-       height the sidebar planned for two lines of text, Compact's 12.65px line included. */
+       height the sidebar planned for two lines of text, Compact's 12.65px line included. The
+       avatar takes the line's font size and sets none, so its em is the line's, which a keyword
+       time size keeps usable where the size itself would not be a length. */
     .todo-sb .todo-meta.todo-meta-sourced > .todo-source > .ccp-avatar {
       --ccp-avatar-size: min(
         calc(var(--todo-sb-meta-mark) + 2px),
-        calc(var(--todo-sb-meta-size) * var(--todo-sb-meta-leading))
+        calc(var(--todo-sb-meta-leading) * 1em)
       );
     }
 
