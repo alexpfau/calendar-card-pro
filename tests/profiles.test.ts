@@ -14,6 +14,7 @@ import * as Profiles from '../src/config/profiles';
 import type * as Types from '../src/config/types';
 import { canonicalToken, knownToken } from '../src/todos/assignees';
 import type { TodoRoster } from '../src/todos/kit';
+import { TODO_CHOICE_STORAGE_KEY, importTodoChoice } from '../src/utils/todo-choice';
 import {
   VIEW_CHOICE_STORAGE_KEY,
   configFingerprint,
@@ -424,6 +425,21 @@ describe('device memory across the upgrade', () => {
     expect(readOnlyChoice('new', store)).toBe(`profile:${list.id as string}`);
   });
 
+  it('carries a list the filter hid to the profile it is under, its own id kept', () => {
+    storage.set(
+      TODO_CHOICE_STORAGE_KEY,
+      JSON.stringify({ version: 1, choices: { old: { hiddenLists: ['todo.shopping'], at: 1 } } }),
+    );
+    const { receipt } = migrate({ entities: ['calendar.ben'], todo_lists: 'todo.shopping' });
+    expect(receipt.successors['todo.shopping']).toEqual(['profile:shopping']);
+    importTodoChoice({ fingerprint: 'old' }, { fingerprint: 'new' }, receipt.successors, store, 2);
+    const stored = JSON.parse(storage.get(TODO_CHOICE_STORAGE_KEY)!) as {
+      choices: Record<string, { hiddenLists?: string[] }>;
+    };
+    expect(Object.keys(stored.choices)).toEqual(['new']);
+    expect(stored.choices.new.hiddenLists).toEqual(['profile:shopping', 'todo.shopping']);
+  });
+
   describe('on a card', () => {
     beforeEach(() => {
       localStorage.clear();
@@ -434,6 +450,24 @@ describe('device memory across the upgrade', () => {
       document.body.replaceChildren();
       localStorage.clear();
       vi.useRealTimers();
+    });
+
+    it('starts with a list an older card hid on this device still hidden, its chip off', async () => {
+      const fixture = FIXTURES['scalar-list'];
+      const raw = { type: 'custom:calendar-card-pro', days_to_show: 3, ...fixture.config };
+      localStorage.setItem(
+        TODO_CHOICE_STORAGE_KEY,
+        JSON.stringify({
+          version: 1,
+          choices: { [configFingerprint(raw)]: { hiddenLists: ['todo.shopping'], at: 1 } },
+        }),
+      );
+      const card = await mount(fixture.config, fixture);
+      const chips = (visible(card) as { chips: Array<{ id: string; state: string }> }).chips;
+      expect(chips.map((chip) => [chip.id, chip.state])).toEqual([
+        ['profile:ben', 'true'],
+        ['profile:shopping', 'false'],
+      ]);
     });
 
     it('starts with the chips an older card hid on this device, keyed by profile', async () => {

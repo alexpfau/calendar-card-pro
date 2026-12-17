@@ -564,10 +564,8 @@ describe('the calendar legend', () => {
     // over the month.
     expect(header.className).toBe('header-container has-toolbar');
     expect(childClasses(header)).toEqual(['card-toolbar toolbar-heading chips-shown']);
-    // Three profiles, so the filter offers Only before the chips.
     expect(childClasses(headingRow(card))).toEqual([
       'toolbar-identity',
-      'legend-only-control',
       'toolbar-legend',
       'toolbar-heading-end',
     ]);
@@ -649,7 +647,6 @@ describe('the calendar legend', () => {
     ]);
     expect(headingLayout(withChips)).toEqual([
       'toolbar-identity',
-      'legend-only-control',
       'toolbar-legend',
       'toolbar-heading-end',
       ['date-navigation'],
@@ -1235,11 +1232,9 @@ describe('chips too wide for the heading row', () => {
     expect(chips(card)).toEqual([]);
 
     // The row, less its padding on both sides, the month in full pulled back by its margin,
-    // the arrows and a gap either side of the chips, Only's control (three profiles, so the
-    // filter offers it; nothing wide here) and the gap after it, less the chips' padding on both
-    // sides, which their negative margins give back: negative while the month and arrows
-    // overflow.
-    const room = 380 - 2 * 12 - (300 - 4) - 104 - 2 * 8 - (0 + 8) - 2 * 2 + 2 * 4;
+    // the arrows and a gap either side of the chips, less the chips' padding on both sides,
+    // which their negative margins give back: negative while the month and arrows overflow.
+    const room = 380 - 2 * 12 - (300 - 4) - 104 - 2 * 8 - 2 * 2 + 2 * 4;
     expect(room).toBeLessThan(0);
     const unfoldAt = Math.ceil(380 + 300 - room) + Constants.UI.LEGEND_UNFOLD_MARGIN;
 
@@ -1409,9 +1404,8 @@ describe('chips that do not all fit, while three of them do', () => {
   };
 
   /**
-   * Five chips 80px wide, 5px apart, 420px in all, at 380px: chips that fit have 336px, and the
-   * strip 316px, more than the 250px three of them need. Both are 8px less for Only's control
-   * before the chips, which five profiles offer: nothing wide here, and the gap after it.
+   * Five chips 80px wide, 5px apart, 420px in all, at 380px: chips that fit have 344px, and the
+   * strip 324px, more than the 250px three of them need.
    */
   async function mountStrip(): Promise<CardUnderTest> {
     stubLayout();
@@ -1470,18 +1464,18 @@ describe('chips that do not all fit, while three of them do', () => {
   it('fold below three, and scroll again a margin past the width that holds three', async () => {
     const card = await mountStrip();
 
-    // At 300px the strip has 236px of the 250px: 14px short, so it scrolls again from 316px.
+    // At 300px the strip has 244px of the 250px: 6px short, so it scrolls again from 308px.
     await measure(card, 300);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
     // Folded, the button keeps the count it had beside the strip.
     expect(legendButton(card)!.getAttribute('aria-label')).toBe('Calendar filter, 5 calendars');
 
-    await measure(card, 315);
+    await measure(card, 307);
     await nextFrame(card);
     expect(lane(card)).toBeNull();
 
-    await measure(card, 316);
+    await measure(card, 308);
     await nextFrame(card);
     expect(lane(card)!.className).toBe('toolbar-legend scrolls');
   });

@@ -3318,7 +3318,11 @@ class CalendarCardPro extends LitElement {
    * profiles, where one of them can be shown alone.
    */
   private get _wantsOnly(): boolean {
-    return this._wantsLegend && (this.config._profiles?.profiles.length ?? 0) > 1;
+    return (
+      this._wantsLegend &&
+      this._todoSetup.lists.length > 0 &&
+      (this.config._profiles?.profiles.length ?? 0) > 1
+    );
   }
 
   /**
@@ -5825,6 +5829,7 @@ class CalendarCardPro extends LitElement {
 
   private _startCard(): void {
     Logger.debug('Component connected');
+    this._carryPendingChoice();
     // The overlay's card says so on itself, for the stylesheet: its foot keeps clear of the
     // device's home indicator, and a narrow month's list scrolls under it (`IN_OVERLAY_ATTRIBUTE`).
     this.toggleAttribute(Overlay.IN_OVERLAY_ATTRIBUTE, this.overlayFrame !== undefined);
@@ -9053,6 +9058,14 @@ class CalendarCardPro extends LitElement {
         this._monthFocusDay = null;
         this.requestUpdate();
       }
+    }
+    if (
+      (changedProps.has('editMode') || changedProps.has('preview')) &&
+      !this._isBeingEdited &&
+      this._carryPendingChoice()
+    ) {
+      this._reconcileDock();
+      this.requestUpdate();
     }
     if (
       (changedProps.has('editMode') || changedProps.has('preview')) &&
@@ -12774,6 +12787,27 @@ class CalendarCardPro extends LitElement {
   }
 
   /**
+   * An older card's device choices, carried to its profile shape once it is connected and not
+   * being edited (`_carryPendingChoice`).
+   */
+  private _pendingImport: { rawConfig: unknown; migration: Migrate.Migration } | null = null;
+
+  /**
+   * Carries an older card's device choices to its profile shape, once it is connected and not being
+   * edited, and reads them again from there.
+   *
+   * @returns Whether it carried them
+   */
+  private _carryPendingChoice(): boolean {
+    const pending = this._pendingImport;
+    if (pending === null || !this.isConnected || this._isBeingEdited) return false;
+    // Connected and not edited, the sync carries them itself.
+    this._configFingerprint = null;
+    this._syncDeviceChoice(pending.rawConfig);
+    return true;
+  }
+
+  /**
    * Adopts what this device remembers for a newly set configuration: the view its switcher
    * picked, and the calendars its legend hides.
    *
@@ -12798,8 +12832,14 @@ class CalendarCardPro extends LitElement {
     // Only a card that reads the device's choices carries them, so one that reads none still
     // touches no storage.
     const reads = this._wantsViewSwitcher || this._wantsLegend || this._todoSetup.kind !== 'none';
-    if (migration && migration.config !== rawConfig && !this._isBeingEdited && reads) {
-      this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
+    this._pendingImport = null;
+    if (migration && migration.config !== rawConfig && reads) {
+      // Home Assistant says a card is the editor's preview only after it is configured, and a
+      // preview, configured anew on every keystroke, must never move them: carried once it is
+      // connected and known not to be one (`_startCard`).
+      if (!this.isConnected || this._isBeingEdited) this._pendingImport = { rawConfig, migration };
+      else
+        this._importDeviceChoice(ViewChoice.configFingerprint(rawConfig), fingerprint, migration);
     }
     this._syncSidebarWidthChoice(fingerprint);
     if (fingerprint === this._configFingerprint) return false;

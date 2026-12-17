@@ -245,8 +245,13 @@ describe('a list under one person', () => {
     document.body.replaceChildren();
     const { card } = await onDestination('today');
     expect(facesOf(row(card, ERRANDS, 'e1'))).toEqual([ANNA_PICTURE]);
-    // Where faces say who, the line under the title names the list alone.
-    expect(row(card, ERRANDS, 'e1')?.querySelector('.todo-meta .todo-label')).toBeNull();
+    // Where lists meet, a row names its list beside the faces that say who: its label first, as
+    // the line names a source list (backlog item 821, design §7).
+    expect(
+      row(card, ERRANDS, 'e1')
+        ?.querySelector('.todo-meta .todo-label .label-image')
+        ?.getAttribute('src'),
+    ).toBe('/api/image/serve/ben/512x512');
     expect(facesOf(row(card, CHORES, 'r1'))).toEqual([BEN_PICTURE]);
     expect(row(card, CHORES, 'f1')?.querySelector('.todo-faces')).toBeNull();
   });
