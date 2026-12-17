@@ -376,9 +376,6 @@ describe('Return to Results', () => {
   it.each([
     ['Return to Results', 'events:time_font_size', undefined],
     ['Return to Results', 'calendar:blocklist', 1],
-    // A calendar's page belongs to the overview, so Back and Escape land on its results.
-    ['Back', 'calendar:blocklist', 1],
-    ['Escape', 'calendar:blocklist', 1],
     ['Return to Results', 'content:days_to_show', undefined],
   ] as const)(
     '(%s, from %s) restores the query, the scroll position and the row chosen',
@@ -436,6 +433,39 @@ describe('Return to Results', () => {
       scroller().scrollTop = 0;
       await up();
       expect(valueOf(editor, 'filter:search')).toBe('time');
+      expect(resultRows(editor).some((each) => each.key === key)).toBe(true);
+      expect(editor.shadowRoot!.activeElement).toBe($(editor, `[data-focus="${key}"]`));
+      expect(scroller().scrollTop).toBe(240);
+    },
+  );
+
+  it.each(['Back', 'Escape'] as const)(
+    '(%s, from a calendar’s page) goes up to its profile, which returns to the results',
+    async (how) => {
+      // A calendar's page belongs to its profile's (backlog item 821), as a topic to its layout.
+      const editor = await mount();
+      await searchFor(editor, 'exclude');
+      scroller().scrollTop = 240;
+      const key = await jump(editor, 'exclude', 'calendar:blocklist', 1);
+      const up = async (): Promise<void> => {
+        if (how === 'Escape') {
+          editor.shadowRoot!.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+          );
+        } else {
+          $(editor, '[data-focus="back-top"]')!.click();
+        }
+        await editor.updateComplete;
+        await editor.updateComplete;
+      };
+
+      await up();
+      expect($(editor, '.page')?.dataset.page).toBe('profile:ben');
+      expect($(editor, '[data-focus="return"]')?.textContent?.trim()).toBe('Return to Results');
+
+      scroller().scrollTop = 0;
+      await up();
+      expect(valueOf(editor, 'filter:search')).toBe('exclude');
       expect(resultRows(editor).some((each) => each.key === key)).toBe(true);
       expect(editor.shadowRoot!.activeElement).toBe($(editor, `[data-focus="${key}"]`));
       expect(scroller().scrollTop).toBe(240);
