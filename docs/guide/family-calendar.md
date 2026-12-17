@@ -206,7 +206,7 @@ A to-do with a due date stands on its day in every layout. Grid puts one with a 
 
 Any profile on the card can be handed a to-do: a to-do's details offer **Assigned to**, one profile or several, and their faces join the row, up to three and then "+N". See [Assigning To-dos](/features/people#assigning-to-dos).
 
-On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Columns five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for the sidebar button. **To-dos** in the switcher gives the lists the whole card, Today in parts of the day, Scheduled by date, and each list's page with an **Add to-do** line at its top. See [The To-dos View](/features/todos#the-to-dos-view).
+On the wall the [sidebar](/features/todos#the-sidebar) docks beside the calendar: **Today** with what is overdue, due today and coming up, and **Lists** with every list's next to-dos, the shopping list among them. On the 1280px wall, Grid keeps its whole week beside it and Columns five of its seven days. To keep the week whole, add `sidebar: closed` under a `todos:` block, and the sidebar waits for the sidebar button. **To-dos** in the switcher gives the lists the whole card, Today in parts of the day, Scheduled by date, and each list's page with an **Add to-do** line after its to-dos. See [The To-dos View](/features/todos#the-to-dos-view).
 
 ## 🧩 How It Works
 

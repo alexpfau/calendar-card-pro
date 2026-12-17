@@ -1904,7 +1904,53 @@ export function createAddRows(parts: AddRowParts): AddRows {
         : relativeDay(host.language(), 0);
     const classes = ['todo-add-row', open && 'open', open && list.keeps.notes && 'has-notes'];
     const picks = picksOf(list, draft);
-    return html`<div
+    // A draft's sent copies stand above its row, where the to-dos they become are drawn as the
+    // row is last in its block (backlog item 848), so none moves across the row when it lands.
+    return html`<div class="todo-pending">
+        ${(pending.get(rowKey) ?? []).map((entry) => {
+          const meta = pendingMeta(list, entry);
+          const ring = html`<span class="todo-check"
+            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
+          ></span>`;
+          return entry.failed !== undefined
+            ? html`<button
+                type="button"
+                class="todo-row todo-pending-row todo-failed"
+                @click=${() => {
+                  // Taken back into an empty field only: one holding another to-do keeps it, and
+                  // the refused one stays until there is room for it, so neither is lost.
+                  if (!holds(rowKey)) {
+                    pending.set(
+                      rowKey,
+                      (pending.get(rowKey) ?? []).filter((each) => each !== entry),
+                    );
+                    const { title, notes, due, listId, timeChosen, assignees, priority } = entry;
+                    write(rowKey, { title, notes, due, listId, timeChosen, assignees, priority });
+                    state.open = true;
+                    fillFields(rowKey);
+                  }
+                  host.requestUpdate();
+                  focusLater(rowKey);
+                }}
+              >
+                ${ring}
+                <span class="todo-text">
+                  <span class="todo-title" dir="auto">${entry.title}</span>
+                  <span class="todo-line-status">${meta.text}</span>
+                </span>
+              </button>`
+            : html`<div
+                class=${meta.overdue ? 'todo-row todo-pending-row todo-overdue' : 'todo-row todo-pending-row'}
+              >
+                ${ring}
+                <span class="todo-text">
+                  <span class="todo-title" dir="auto">${entry.title}</span>
+                  <span class="todo-meta">${meta.text}</span>
+                </span>
+              </div>`;
+        })}
+      </div>
+      <div
         class=${classes.filter(Boolean).join(' ')}
         data-list=${list.id}
         data-row=${rowKey}
@@ -2070,50 +2116,6 @@ export function createAddRows(parts: AddRowParts): AddRows {
                 ${list.keeps.date && list.keeps.time && draft.due.on && (!section || section.timed) ? timeMenu(list, rowKey, draft) : nothing} `
             : nothing
         }
-      </div>
-      <div class="todo-pending">
-        ${(pending.get(rowKey) ?? []).map((entry) => {
-          const meta = pendingMeta(list, entry);
-          const ring = html`<span class="todo-check"
-            ><span class="todo-ring pending" style="--calendar-card-todo-ring:${list.ring}"></span
-          ></span>`;
-          return entry.failed !== undefined
-            ? html`<button
-                type="button"
-                class="todo-row todo-pending-row todo-failed"
-                @click=${() => {
-                  // Taken back into an empty field only: one holding another to-do keeps it, and
-                  // the refused one stays until there is room for it, so neither is lost.
-                  if (!holds(rowKey)) {
-                    pending.set(
-                      rowKey,
-                      (pending.get(rowKey) ?? []).filter((each) => each !== entry),
-                    );
-                    const { title, notes, due, listId, timeChosen, assignees, priority } = entry;
-                    write(rowKey, { title, notes, due, listId, timeChosen, assignees, priority });
-                    state.open = true;
-                    fillFields(rowKey);
-                  }
-                  host.requestUpdate();
-                  focusLater(rowKey);
-                }}
-              >
-                ${ring}
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-line-status">${meta.text}</span>
-                </span>
-              </button>`
-            : html`<div
-                class=${meta.overdue ? 'todo-row todo-pending-row todo-overdue' : 'todo-row todo-pending-row'}
-              >
-                ${ring}
-                <span class="todo-text">
-                  <span class="todo-title" dir="auto">${entry.title}</span>
-                  <span class="todo-meta">${meta.text}</span>
-                </span>
-              </div>`;
-        })}
       </div>`;
   };
 
