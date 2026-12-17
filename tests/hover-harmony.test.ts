@@ -95,7 +95,9 @@ function family(value: string): string {
   // filled with the primary as Save is, and lays the color away from its text the same way
   // (backlog item 562).
   const layer = /^linear-gradient\( ?var\(--([\w-]+)\), var\(--\1\) ?\)$/.exec(v)?.[1];
-  if (layer === 'hover-wash' || layer === 'press-wash') return 'wash';
+  // The card's one menu (choice-menu.ts) takes the popover's wash over a popover, the card's over
+  // the card, through a token of its own.
+  if (/^(hover|press)-wash$|^choice-wash-(hover|pressed)$/.test(layer ?? '')) return 'wash';
   if (/^(accent|todo-add)-(hover|press)$/.test(layer ?? '')) return 'away from its text';
   if (layer === 'danger-hover' || layer === 'danger-press') return 'own red';
   if (/^var\(--calendar-card-toolbar-fill-(hover|pressed)\)$/.test(v)) return 'fill';
@@ -306,8 +308,6 @@ describe('every hover and press, by family (backlog item 558)', () => {
       'todos | button.todo-entry:active | wash',
       'todos | button.todo-grid-overdue:active | wash',
       "todos | .todo-mark-overdue[role='button']:active | wash",
-      'todos | .todo-pick-option:hover | wash',
-      'todos | .todo-pick-option:active | wash',
       'todos | .todo-which-choice:not(:disabled):hover | wash',
       'todos | .todo-which-choice:not(:disabled):active | wash',
       // The Day Panel's title washes as its rows do; Close as the popover's buttons.
@@ -320,6 +320,11 @@ describe('every hover and press, by family (backlog item 558)', () => {
       // one's red.
       'event popover | .cell:hover | var(--cell-hover)',
       'event popover | button.cell:active | wash',
+      // The one menu every choice opens, and a repeat row's button (backlog item 843).
+      "event popover | .choice-option:not([aria-disabled='true']):hover | wash",
+      "event popover | .choice-option:not([aria-disabled='true']):active | wash",
+      'event popover | .row-choice:hover | wash',
+      'event popover | .row-choice:active | wash',
       'event popover | .btn:hover | wash',
       'event popover | .day:hover | wash',
       'event popover | .pin:hover | wash',

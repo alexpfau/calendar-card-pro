@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { choiceAt, choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { fakeViewport } from './helpers/visual-viewport';
 import type * as Types from '../src/config/types';
@@ -772,11 +773,7 @@ describe('saving and closing', () => {
       entry: { ...WEEKLY, rrule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=6' },
     });
     await press(root.querySelector('button.time')!);
-    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
-      Array.from(select.options).some((option) => option.value === 'on'),
-    )!;
-    end.value = 'on';
-    end.dispatchEvent(new Event('change'));
+    choose(root, '[aria-controls="event-repeat-end-menu-list"]', 'on');
     await el.updateComplete;
     const until = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="date"]'))[2];
     until.value = '2026-12-29';
@@ -1262,10 +1259,8 @@ describe('a new event', () => {
 
   it('adds it on Save, to the calendar picked', async () => {
     const { el, root, type, writes, updated } = await open(fresh);
-    const picker = root.querySelector<HTMLSelectElement>('select')!;
-    expect(Array.from(picker.options).map((o) => o.textContent?.trim())).toEqual(['Ben', 'Anna']);
-    picker.value = 'calendar.anna';
-    picker.dispatchEvent(new Event('change'));
+    expect(choiceAt(root, '.cell.calendar')!.labels).toEqual(['Ben', 'Anna']);
+    choose(root, '.cell.calendar', 'calendar.anna');
     await type('textarea.title', 'Piano');
 
     expect(save(el)).toBe(false);
@@ -1300,7 +1295,7 @@ describe('a new event', () => {
 
   it('names its one calendar without a picker', async () => {
     const { root } = await open({ ...fresh, calendars: [BEN] });
-    expect(root.querySelector('select')).toBeNull();
+    expect(choiceAt(root, '.cell.calendar')).toBeNull();
     expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
   });
 });
@@ -1333,14 +1328,14 @@ describe('its fields, in a to-do’s order', () => {
   it('draws the title and the notes in one tile, then the time, the calendar and the location', async () => {
     const { root } = await open({ calendars: [BEN, ANNA] });
     expect(layout(root)).toEqual({
-      rows: ['div.group', 'button.cell.time', 'label.cell.calendar', 'div.cell.with-pin'],
+      rows: ['div.group', 'button.cell.time', 'button.cell.calendar', 'div.cell.with-pin'],
       tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
     });
     // A new event's form is the same, its notes still empty.
     document.body.innerHTML = '';
     const added = await open(fresh);
     expect(layout(added.root)).toEqual({
-      rows: ['div.group', 'button.cell.time', 'label.cell.calendar', 'div.cell.with-pin'],
+      rows: ['div.group', 'button.cell.time', 'button.cell.calendar', 'div.cell.with-pin'],
       tile: ['textarea.cell.title', 'div.joined-rule', 'div.cell.notes'],
     });
   });
@@ -1891,9 +1886,7 @@ describe('a new event changed but not titled', () => {
       canDelete: false,
       calendars: [BEN, ANNA],
     });
-    const picker = root.querySelector<HTMLSelectElement>('select')!;
-    picker.value = 'calendar.anna';
-    picker.dispatchEvent(new Event('change'));
+    choose(root, '.cell.calendar', 'calendar.anna');
     await el.updateComplete;
 
     expect(save(el)).toBe(false);
@@ -2412,24 +2405,22 @@ describe('placing at the press', () => {
 
 describe('moving to another calendar', () => {
   const pick = async (root: ShadowRoot, el: Popover, id: string) => {
-    const picker = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    picker.value = id;
-    picker.dispatchEvent(new Event('change'));
+    choose(root, '.cell.calendar', id);
     await el.updateComplete;
   };
 
   it("offers the calendars the card names, the event's own first", async () => {
     const { root } = await open({ calendars: [BEN, ANNA] });
-    const picker = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    expect(Array.from(picker.options).map((o) => [o.value, o.selected])).toEqual([
-      ['calendar.ben', true],
-      ['calendar.anna', false],
+    const picker = choiceAt(root, '.cell.calendar')!;
+    expect(picker.options.map((o) => [o.dataset.key, o.getAttribute('aria-selected')])).toEqual([
+      ['calendar.ben', 'true'],
+      ['calendar.anna', 'false'],
     ]);
   });
 
   it('offers no picker on an event that may not be changed', async () => {
     const { root } = await open({ calendars: [BEN, ANNA], canEdit: false });
-    expect(root.querySelector('.cell.calendar select')).toBeNull();
+    expect(choiceAt(root, '.cell.calendar')).toBeNull();
     expect(root.querySelector('.cell.calendar .field-value')?.textContent?.trim()).toBe('Ben');
   });
 
@@ -2540,11 +2531,7 @@ describe('moving to another calendar', () => {
     });
     await pick(root, el, 'calendar.anna');
     await press(root.querySelector('button.time')!);
-    const end = Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((select) =>
-      Array.from(select.options).some((option) => option.value === 'on'),
-    )!;
-    end.value = 'on';
-    end.dispatchEvent(new Event('change'));
+    choose(root, '[aria-controls="event-repeat-end-menu-list"]', 'on');
     await el.updateComplete;
     save(el);
     await el.updateComplete;
@@ -2591,7 +2578,7 @@ describe('moving to another calendar', () => {
     );
     expect(writes().map((w) => w.type)).toEqual(['calendar/event/create']);
     expect(closed).not.toHaveBeenCalled();
-    expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+    expect(choiceAt(root, '.cell.calendar')).not.toBeNull();
   });
 
   it('offers nothing more to write once it is in both calendars, after the delete failed', async () => {
@@ -3537,7 +3524,7 @@ describe('keeping in sight on the screen', () => {
     expect(dialog.style.bottom).toBe('300px');
 
     // From the title to the calendar list, while the browser still reports the keyboard's room.
-    const list = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
+    const list = choiceAt(root, '.cell.calendar')!.trigger;
     list.focus();
     try {
       await vi.waitFor(() => expect(dialog.style.bottom).toBe(''));
@@ -3680,14 +3667,17 @@ describe('the page behind', () => {
     const toggle = root.querySelector<HTMLInputElement>('input.switch')!;
     const date = root.querySelector<HTMLInputElement>('input[type="date"]')!;
     const time = root.querySelector<HTMLInputElement>('input[type="time"]')!;
-    const select = root.querySelector('select')!;
+    const choice = choiceAt(root, '[aria-controls="event-repeat-menu-list"]')!.trigger;
 
-    // A switch takes Space, and nothing that pages.
-    expect(key(toggle, ' ')).toBe(false);
+    // A switch, and a choice's button, take Space, and nothing that pages.
+    for (const control of [toggle, choice]) {
+      expect(key(control, ' ')).toBe(false);
+      expect(key(control, 'PageDown')).toBe(true);
+      expect(key(control, 'End')).toBe(true);
+    }
     expect(key(toggle, 'ArrowDown')).toBe(true);
-    expect(key(toggle, 'PageDown')).toBe(true);
-    // A date, a time or a list of choices takes them all, to change its value.
-    for (const control of [date, time, select]) {
+    // A date or a time takes them all, to change its value.
+    for (const control of [date, time]) {
       for (const name of [' ', 'ArrowDown', 'PageDown', 'End']) {
         expect(key(control, name)).toBe(false);
       }
@@ -3719,11 +3709,9 @@ describe('the page behind', () => {
 });
 
 describe('lists of choices', () => {
-  // A select's open list is drawn by the browser outside the panel, where its glass does not
-  // reach. Chrome on Windows and Linux copies the select's own background into that list and
-  // lays it over white, and every select here is transparent or translucent, so in dark mode
-  // the options came out as light text on white. They draw on the color scheme's canvas
-  // instead, which resolves against the scheme the panel sets.
+  // Every choice opens the card's own menu (backlog item 843), never the browser's select list,
+  // which drew as the system's beside the card's menus. Over the panel its surface is the
+  // palette's own, opaque, whichever scheme the panel sets.
   const css = () =>
     (
       customElements.get(EVENT_POPOVER_TAG) as unknown as { styles: { cssText: string } }
@@ -3734,24 +3722,29 @@ describe('lists of choices', () => {
       body: body.replace(/\s+/g, ' ').trim(),
     }));
 
-  it('draws every option on the canvas of the scheme the panel sets', () => {
-    expect(rules().filter((rule) => /\boption\b/.test(rule.selector))).toEqual([
-      { selector: 'option', body: 'background-color: Canvas; color: CanvasText;' },
-    ]);
-    const scheme = (selector: string) =>
+  it('paints the menu on an opaque surface of the scheme the panel sets', () => {
+    const surface = (selector: string) =>
       rules()
         .find((rule) => rule.selector === selector)
-        ?.body.match(/color-scheme: (\w+);/)?.[1];
-    expect([scheme('.dark'), scheme('.light')]).toEqual(['dark', 'light']);
+        ?.body.match(/--choice-menu-surface: ([^;]+);/)?.[1];
+    expect([surface('.light .choice-menu'), surface('.dark .choice-menu')]).toEqual([
+      '#fff',
+      '#2c2c2e',
+    ]);
+    expect(rules().some((rule) => /(^|[\s,>])(option|select)\b/.test(rule.selector))).toBe(false);
   });
 
-  it('has options for that rule to reach, the calendars and the repeat list among them', async () => {
+  it('opens the menu for the calendar and every repeat choice, and draws no select', async () => {
     const { root, press } = await open({ calendars: [BEN, ANNA] });
     await press(root.querySelector('button.time')!);
-    const lists = Array.from(root.querySelectorAll('select'), (select) => select.options.length);
-    expect(lists.length).toBeGreaterThanOrEqual(2);
-    expect(lists.every((count) => count > 1)).toBe(true);
-    expect(root.querySelector('.cell.calendar select')).not.toBeNull();
+    choose(root, '[aria-controls="event-repeat-menu-list"]', 'weekly');
+    await press(root.querySelector('button.time') ?? root.querySelector('.cell.time')!);
+    expect(root.querySelector('select')).toBeNull();
+    const menus = [...root.querySelectorAll('dialog.choice-menu')].map((menu) => menu.id);
+    expect(menus).toEqual(
+      expect.arrayContaining(['event-calendar-menu', 'event-repeat-menu', 'event-repeat-end-menu']),
+    );
+    expect(choiceAt(root, '.cell.calendar')!.keys).toEqual(['calendar.ben', 'calendar.anna']);
   });
 });
 
@@ -3786,6 +3779,8 @@ describe('the words that step back', () => {
   it('writes every label, prompt and tag in --dim-text, and keeps --dim for marks', () => {
     const words = sheet().filter((d) => d.property === 'color' && /var\(--dim/.test(d.value));
     expect(words.map((d) => `${d.selectors.join(', ')} | ${d.value}`)).toEqual([
+      // A menu's option that cannot be picked (choice-menu.ts).
+      ".choice-option[aria-disabled='true'] | var(--dim-text, var(--secondary-text-color))",
       '.title::placeholder, input::placeholder, textarea::placeholder, .dim | var(--dim-text)',
       '.badge | var(--dim-text)',
       '.key | var(--dim-text)',

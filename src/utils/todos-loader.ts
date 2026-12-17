@@ -29,6 +29,7 @@ import { dashboardDirection, languageMark } from './text-direction';
 import { titleDirection } from './title-words';
 import { UI, VERSION } from '../config/constants';
 import type * as Types from '../config/types';
+import { choiceStyles, renderChoice } from '../rendering/choice-menu';
 import * as Leaves from '../rendering/leaves';
 import { closeMenu, closeMenus, closeOnPressOutside, pressMenuButton } from '../rendering/menu';
 import { renderPicture } from '../rendering/picture';
@@ -131,7 +132,14 @@ const NO_CALENDARS = { entities: [] } as unknown as Types.Config;
 const cardKit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger,
-  menu: { press: pressMenuButton, closeOnPressOutside, closeMenu, closeMenus },
+  menu: {
+    press: pressMenuButton,
+    closeOnPressOutside,
+    closeMenu,
+    closeMenus,
+    choice: renderChoice,
+    choiceStyles,
+  },
   arriveFrom,
   switchSide,
   swipe: {

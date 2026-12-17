@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { distFiles } from '../rollup.config.mjs';
 import { kitShape } from './helpers/kit-shape';
 import { UI, VERSION } from '../src/config/constants';
+import { choiceStyles, renderChoice } from '../src/rendering/choice-menu';
 import { setTodoLeaves, todoLeavesOf } from '../src/rendering/todo-seam';
 import * as TodoModule from '../src/todos/index';
 import { KIT_VERSION, type TodoModule as Module, type TodoKit } from '../src/todos/kit';
@@ -46,7 +47,14 @@ vi.mock('../src/utils/logger', () => ({
 const kit = (): TodoKit => ({
   lit: { html, svg, css, nothing, repeat, classMap, styleMap, directive, Directive },
   Logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  menu: { press: vi.fn(), closeOnPressOutside: vi.fn(), closeMenu: vi.fn(), closeMenus: vi.fn() },
+  menu: {
+    press: vi.fn(),
+    closeOnPressOutside: vi.fn(),
+    closeMenu: vi.fn(),
+    closeMenus: vi.fn(),
+    choice: renderChoice,
+    choiceStyles,
+  },
   arriveFrom,
   switchSide,
   swipe: {
@@ -175,6 +183,9 @@ const KIT_SHAPES: Readonly<Record<number, readonly string[]>> = {
   // The to-do strings gain "Add to-do", the add row's and the add form's title field, which the
   // chrome hands the card for +'s name (backlog item 836).
   65: ['04530b648dc1344c'],
+  // The menu gains the one dropdown every popover choice opens and its look, and a menu its
+  // alignment to its button's end (backlog item 843).
+  66: ['51d23441765bda94'],
   // v7.1 patch kits start at 100 so they never collide with v7.2.
   100: ['d338b5442bc21ab0'],
 };

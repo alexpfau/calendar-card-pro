@@ -15,6 +15,7 @@
 import { LitElement, PropertyValues, TemplateResult, css, html, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
+import { closeMenus, repositionMenus } from './menu';
 import {
   FULL_FEEDBACK,
   type PointerFeedback,
@@ -879,7 +880,6 @@ export const cellStyles = css`
      theme's (backlog item 558). */
   .cell:focus-visible,
   input:focus-visible,
-  select:focus-visible,
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
@@ -898,6 +898,11 @@ export const cellStyles = css`
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  /* Every field tile is one height, whatever it holds (backlog item 843): a value, a choice, a
+     switch. 44px, a finger's press. */
+  .cell.field {
+    min-block-size: 44px;
   }
   .field-icon {
     flex: none;
@@ -925,26 +930,6 @@ export const cellStyles = css`
     inline-size: 18px;
     block-size: 18px;
     fill: var(--dim-text);
-  }
-  /* A choice the browser draws: its select is laid over the whole row, unseen, so the row reads
-     as its label and value and a press anywhere on it opens the browser's own list. The row takes
-     the select's focus ring. */
-  .field > select.field-select {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    opacity: 0;
-    cursor: pointer;
-    appearance: none;
-    font: inherit;
-  }
-  .field:has(> select.field-select:focus-visible) {
-    outline: 2px solid var(--accent-ink);
-    outline-offset: 0;
   }
 `;
 
@@ -1244,6 +1229,9 @@ export abstract class PopoverShell extends LitElement {
         noteSources((this.constructor as typeof LitElement).elementStyles);
       }
       applyPointerFeedback(this.shadowRoot, feedback);
+      // A choice's menu open over the panel stays beside its button as the panel draws again,
+      // and closes where its button went (`choice-menu.ts`).
+      repositionMenus(this.shadowRoot);
     }
     const dialog = this._dialog;
     if (this._wantOpen && dialog?.open) {
@@ -1732,6 +1720,8 @@ export abstract class PopoverShell extends LitElement {
    */
   protected _finish(): boolean {
     this._wantOpen = false;
+    // A choice's menu is a modal of its own above the panel, which closing the panel leaves open.
+    if (this.shadowRoot) closeMenus(this.shadowRoot);
     // A drag under way ends with the sheet, or its finger would go on moving whatever opens next.
     this._endDrag(false);
     const animations = this._leave();

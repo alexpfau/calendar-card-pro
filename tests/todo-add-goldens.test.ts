@@ -17,7 +17,10 @@
  * and the notes share one tile beside the bar, named Title and Notes where Home Assistant's
  * Summary and Description stood, the heading included; the time follows in a tile of its own,
  * without the dim Repeat an event that does not repeat showed under it; and the location moved
- * from before the calendar to after it.
+ * from before the calendar to after it. The card's one dropdown (backlog item 843) then changed
+ * every record the same way again, and nothing else in them: the calendar row is a button opening
+ * a listbox menu beside it, its options the same calendars in the same order, the one held
+ * checked, where a label laid an invisible select over itself.
  *
  * Wednesday, June 17, 2026, 10:00 UTC; Mondays first. Every name is invented.
  */

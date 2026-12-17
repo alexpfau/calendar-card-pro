@@ -28,6 +28,7 @@ import {
 import { PropertyValues, TemplateResult, css, html, nothing, svg } from 'lit';
 import { state } from 'lit/decorators.js';
 
+import { type ChoiceOption, choiceStyles, renderChoice } from './choice-menu';
 import { renderPicture } from './picture';
 import { FULL_FEEDBACK, type PointerFeedback } from './pointer-feedback';
 import * as Shell from './popover-shell';
@@ -185,6 +186,18 @@ function fieldEnd(path: string): TemplateResult {
   return html`<svg class="field-end" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     ${svg`<path d=${path}></path>`}
   </svg>`;
+}
+
+/**
+ * The repeat rows: its choice, then the rows a rule adds. One template whatever the repeat is, so
+ * the choice keeps its button, and the focus a pick leaves on it, as the rows after it change.
+ *
+ * @param picker - The repeat row
+ * @param rest - The rows after it
+ * @returns The rows
+ */
+function repeatRows(picker: TemplateResult, rest: TemplateResult | typeof nothing): TemplateResult {
+  return html`${picker}${rest}`;
 }
 
 //-----------------------------------------------------------------------------
@@ -963,7 +976,9 @@ export class EventPopover extends Shell.PopoverShell {
     void this.updateComplete.then(() => {
       if (this._editing !== 'time') return;
       this._focusOnPurpose(
-        this.renderRoot.querySelector<HTMLElement>('.cell.time.open input, .cell.time.open select'),
+        this.renderRoot.querySelector<HTMLElement>(
+          '.cell.time.open input, .cell.time.open .row-choice',
+        ),
       );
     });
   }
@@ -1418,8 +1433,9 @@ export class EventPopover extends Shell.PopoverShell {
   /**
    * Shows the other half of a shared add form, carrying the title, the notes and a day the viewer
    * chose: the event's start day becomes the to-do's due day and back, the times staying the
-   * event's own (spec §10.2). A day neither moved stays each half's seed, as + seeds the to-do
-   * today where the event starts on the page shown (§10.3). Each half keeps the rest of its draft.
+   * event's own (spec §10.2). A day neither moved stays each half's seed, as + leaves the to-do
+   * undated where the event starts on the page shown (backlog item 844). Each half keeps the rest
+   * of its draft.
    *
    * @param mode - The half to show
    */
@@ -1723,6 +1739,39 @@ export class EventPopover extends Shell.PopoverShell {
     </div>`;
   }
 
+  /**
+   * A repeat row's choice (backlog item 843): the value as a small button that opens the card's
+   * menu, in place of the browser's select.
+   *
+   * @param id - The menu's id
+   * @param name - What the row chooses
+   * @param options - Its options
+   * @param pick - Takes the option picked
+   * @returns The button and its menu
+   */
+  private _rowChoice(
+    id: string,
+    name: string,
+    options: readonly ChoiceOption[],
+    pick: (key: string) => void,
+  ): TemplateResult {
+    const held = options.find((option) => option.selected)?.label ?? '';
+    return renderChoice({
+      id,
+      name,
+      options,
+      pick,
+      align: 'end',
+      trigger: {
+        className: 'row-choice',
+        label: `${name}, ${held}`,
+        content: html`<span class="row-choice-value">${held}</span>${fieldEnd(
+            mdiUnfoldMoreHorizontal,
+          )}`,
+      },
+    });
+  }
+
   private _renderRepeat(): TemplateResult {
     const draft = this._draft!;
     const repeat = draft.repeat;
@@ -1730,27 +1779,29 @@ export class EventPopover extends Shell.PopoverShell {
     const freqLabel = (value: string) =>
       this._haKey(`ui.components.calendar.event.repeat.freq.${value}`, value);
 
-    const picker = html`<label class="row">
+    const picker = html`<div class="row">
       ${fieldIcon(mdiRepeat)}<span class="key">${this._t('repeat')}</span>
-      <select
-        aria-label=${this._t('repeat')}
-        @change=${(ev: Event) =>
-          this._setFrequency(
-            (ev.target as HTMLSelectElement).value as (typeof FREQUENCIES)[number],
-          )}
+      <span class="fields"
+        >${this._rowChoice(
+          'event-repeat-menu',
+          this._t('repeat'),
+          [
+            ...(repeat.kind === 'custom'
+              ? [{ key: '', label: this._ruleText(repeat.raw) ?? '', selected: true }]
+              : []),
+            ...FREQUENCIES.map((value) => ({
+              key: value,
+              label: freqLabel(value),
+              selected: value === freq,
+            })),
+          ],
+          (key) => {
+            if (key) this._setFrequency(key as (typeof FREQUENCIES)[number]);
+          },
+        )}</span
       >
-        ${
-          repeat.kind === 'custom'
-            ? html`<option value="" selected>${this._ruleText(repeat.raw)}</option>`
-            : nothing
-        }
-        ${FREQUENCIES.map(
-          (value) =>
-            html`<option value=${value} ?selected=${value === freq}>${freqLabel(value)}</option>`,
-        )}
-      </select>
-    </label>`;
-    if (repeat.kind !== 'rule') return picker;
+    </div>`;
+    if (repeat.kind !== 'rule') return repeatRows(picker, nothing);
 
     const rule = repeat.rule;
     const unit =
@@ -1774,112 +1825,113 @@ export class EventPopover extends Shell.PopoverShell {
     const sameMode = (a?: RRule.MonthlyMode, b?: RRule.MonthlyMode) =>
       JSON.stringify(a) === JSON.stringify(b);
 
-    return html`${picker}
-      ${
-        unit
-          ? html`<label class="row">
-              ${fieldIcon()}<span class="key">${this._t('interval')}</span>
-              <span class="fields">
-                <input
-                  type="number"
-                  min="1"
-                  class="short"
-                  aria-label=${this._t('interval')}
-                  .value=${String(rule.interval)}
-                  @change=${(ev: Event) => {
-                    const value = Math.max(
-                      1,
-                      Math.round(Number((ev.target as HTMLInputElement).value) || 1),
-                    );
-                    this._setRule({ interval: value });
-                  }}
-                />
-                ${unit}
-              </span>
-            </label>`
-          : nothing
-      }
-      ${
-        rule.freq === 'weekly'
-          ? html`<div class="days" role="group" aria-label=${this._t('repeat')}>
-              ${WEEKDAYS.map(
-                (day) =>
-                  html`<button
-                    class="day ${rule.weekdays.includes(day) ? 'on' : ''}"
-                    aria-pressed=${rule.weekdays.includes(day) ? 'true' : 'false'}
-                    @click=${() => this._toggleWeekday(day)}
-                  >
-                    ${this._haKey(`ui.components.calendar.event.repeat.weekly.weekday.${day.toLowerCase()}`, day)}
-                  </button>`,
-              )}
-            </div>`
-          : nothing
-      }
-      ${
-        monthly.length
-          ? html`<label class="row">
-              ${fieldIcon()}<span class="key">${this._t('monthly')}</span>
-              <select
-                aria-label=${this._t('monthly')}
-                @change=${(ev: Event) => this._setRule({ monthly: monthly[Number((ev.target as HTMLSelectElement).value)] })}
-              >
-                ${monthly.map(
-                  (mode, index) =>
-                    html`<option value=${index} ?selected=${sameMode(mode, rule.monthly)}>
-                      ${monthlyLabel(mode)}
-                    </option>`,
-                )}
-              </select>
-            </label>`
-          : nothing
-      }
-      <label class="row">
-        ${fieldIcon()}<span class="key">${this._t('endLabel')}</span>
-        <span class="fields">
-          <select
-            aria-label=${this._t('endLabel')}
-            @change=${(ev: Event) => this._setEnd((ev.target as HTMLSelectElement).value as RRule.RepeatEnd['kind'])}
-          >
-            <option value="never" ?selected=${rule.end.kind === 'never'}>
-              ${this._t('never')}
-            </option>
-            <option value="after" ?selected=${rule.end.kind === 'after'}>
-              ${this._t('after')}
-            </option>
-            <option value="on" ?selected=${rule.end.kind === 'on'}>${this._t('on')}</option>
-          </select>
-          ${
-            rule.end.kind === 'after'
-              ? html`<input
+    return repeatRows(
+      picker,
+      html` ${
+          unit
+            ? html`<label class="row">
+                ${fieldIcon()}<span class="key">${this._t('interval')}</span>
+                <span class="fields">
+                  <input
                     type="number"
                     min="1"
                     class="short"
-                    aria-label=${this._t('occurrences')}
-                    .value=${String(rule.end.count)}
-                    @change=${(ev: Event) =>
-                      this._setRule({
-                        end: {
-                          kind: 'after',
-                          count: Math.max(
-                            1,
-                            Math.round(Number((ev.target as HTMLInputElement).value) || 1),
-                          ),
-                        },
-                      })}
+                    aria-label=${this._t('interval')}
+                    .value=${String(rule.interval)}
+                    @change=${(ev: Event) => {
+                      const value = Math.max(
+                        1,
+                        Math.round(Number((ev.target as HTMLInputElement).value) || 1),
+                      );
+                      this._setRule({ interval: value });
+                    }}
                   />
-                  ${this._t('occurrences')}`
-              : rule.end.kind === 'on'
+                  ${unit}
+                </span>
+              </label>`
+            : nothing
+        }
+        ${
+          rule.freq === 'weekly'
+            ? html`<div class="days" role="group" aria-label=${this._t('repeat')}>
+                ${WEEKDAYS.map(
+                  (day) =>
+                    html`<button
+                      class="day ${rule.weekdays.includes(day) ? 'on' : ''}"
+                      aria-pressed=${rule.weekdays.includes(day) ? 'true' : 'false'}
+                      @click=${() => this._toggleWeekday(day)}
+                    >
+                      ${this._haKey(`ui.components.calendar.event.repeat.weekly.weekday.${day.toLowerCase()}`, day)}
+                    </button>`,
+                )}
+              </div>`
+            : nothing
+        }
+        ${
+          monthly.length
+            ? html`<div class="row">
+                ${fieldIcon()}<span class="key">${this._t('monthly')}</span>
+                <span class="fields"
+                  >${this._rowChoice(
+                    'event-monthly-menu',
+                    this._t('monthly'),
+                    monthly.map((mode, index) => ({
+                      key: String(index),
+                      label: monthlyLabel(mode) ?? '',
+                      selected: sameMode(mode, rule.monthly),
+                    })),
+                    (key) => this._setRule({ monthly: monthly[Number(key)] }),
+                  )}</span
+                >
+              </div>`
+            : nothing
+        }
+        <div class="row">
+          ${fieldIcon()}<span class="key">${this._t('endLabel')}</span>
+          <span class="fields">
+            ${this._rowChoice(
+              'event-repeat-end-menu',
+              this._t('endLabel'),
+              (['never', 'after', 'on'] as const).map((kind) => ({
+                key: kind,
+                label: this._t(kind),
+                selected: rule.end.kind === kind,
+              })),
+              (key) => this._setEnd(key as RRule.RepeatEnd['kind']),
+            )}
+            ${
+              rule.end.kind === 'after'
                 ? html`<input
-                    type="date"
-                    aria-label=${this._t('on')}
-                    .value=${rule.end.until}
-                    @input=${this._setUntil}
-                    @change=${this._setUntil}
-                  />`
-                : nothing
-          }
-        </span>
-      </label>`;
+                      type="number"
+                      min="1"
+                      class="short"
+                      aria-label=${this._t('occurrences')}
+                      .value=${String(rule.end.count)}
+                      @change=${(ev: Event) =>
+                        this._setRule({
+                          end: {
+                            kind: 'after',
+                            count: Math.max(
+                              1,
+                              Math.round(Number((ev.target as HTMLInputElement).value) || 1),
+                            ),
+                          },
+                        })}
+                    />
+                    ${this._t('occurrences')}`
+                : rule.end.kind === 'on'
+                  ? html`<input
+                      type="date"
+                      aria-label=${this._t('on')}
+                      .value=${rule.end.until}
+                      @input=${this._setUntil}
+                      @change=${this._setUntil}
+                    />`
+                  : nothing
+            }
+          </span>
+        </div>`,
+    );
   }
 
   private _renderLocation(): TemplateResult | typeof nothing {
@@ -1947,27 +1999,28 @@ export class EventPopover extends Shell.PopoverShell {
         >
       </div>`;
     }
-    return html`<label class="cell calendar popup field">
-      ${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label" aria-hidden="true"
-        >${this._t('calendar')}</span
-      ><span class="field-value" aria-hidden="true"
-        >${dot(current?.color ?? 'var(--primary-color)')}<span
-          >${current?.name ?? draft.calendarId}</span
-        ></span
-      >${fieldEnd(mdiUnfoldMoreHorizontal)}
-      <select
-        class="field-select"
-        aria-label=${this._t('calendar')}
-        @change=${(ev: Event) => this._update({ calendarId: (ev.target as HTMLSelectElement).value })}
-      >
-        ${params.calendars.map(
-          (calendar) =>
-            html`<option value=${calendar.id} ?selected=${calendar.id === draft.calendarId}>
-              ${calendar.name}
-            </option>`,
-        )}
-      </select>
-    </label>`;
+    const name = current?.name ?? draft.calendarId;
+    return renderChoice({
+      id: 'event-calendar-menu',
+      name: this._t('calendar'),
+      align: 'end',
+      options: params.calendars.map((calendar) => ({
+        key: calendar.id,
+        label: calendar.name,
+        lead: dot(calendar.color),
+        selected: calendar.id === draft.calendarId,
+      })),
+      pick: (calendarId) => this._update({ calendarId }),
+      trigger: {
+        className: 'cell calendar popup field',
+        label: `${this._t('calendar')}, ${name}`,
+        content: html`${fieldIcon(mdiCalendarBlankOutline)}<span class="field-label"
+            >${this._t('calendar')}</span
+          ><span class="field-value"
+            >${dot(current?.color ?? 'var(--primary-color)')}<span>${name}</span></span
+          >${fieldEnd(mdiUnfoldMoreHorizontal)}`,
+      },
+    });
   }
 
   private _renderDescription(): TemplateResult | typeof nothing {
@@ -2164,6 +2217,7 @@ export class EventPopover extends Shell.PopoverShell {
   static styles = css`
     ${Shell.shellStyles}
     ${Shell.cellStyles}
+    ${choiceStyles}
     /* The panel scrolls once its rows run past its height; no row shrinks to fit instead. A flex
        row keeps its content's height only through its automatic minimum, which .notes replaces
        with its own min-height and .map and the sheet's grabber do not have, so a long
@@ -2265,7 +2319,7 @@ export class EventPopover extends Shell.PopoverShell {
       gap: 6px;
     }
     .open input:not(.switch),
-    .open select {
+    .row-choice {
       height: 28px;
       padding: 0 8px;
       border: 0;
@@ -2277,14 +2331,33 @@ export class EventPopover extends Shell.PopoverShell {
       font-variant-numeric: tabular-nums;
       min-width: 0;
     }
-    /* An open select's list is drawn by the browser outside the panel, where its glass does
-       not reach. Chrome on Windows and Linux copies the select's own background into that list
-       and lays it over white, and every select here is transparent or translucent, so a dark
-       panel's light text came out on white. The options draw on the color scheme's own canvas
-       instead, which the panel sets: dark under .dark, white under .light. */
-    option {
-      background-color: Canvas;
-      color: CanvasText;
+    /* A repeat row's choice (choice-menu.ts): its value and the up-and-down mark, in the field
+       a select drew here, opening the card's menu rather than the browser's. */
+    .row-choice {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-inline-size: 100%;
+      padding-inline: 8px 4px;
+      cursor: pointer;
+    }
+    .row-choice-value {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row-choice > .field-end {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    @media (hover: hover) {
+      .row-choice:hover {
+        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+      }
+    }
+    .row-choice:active {
+      background-image: linear-gradient(var(--press-wash), var(--press-wash));
     }
     .short {
       width: 56px;

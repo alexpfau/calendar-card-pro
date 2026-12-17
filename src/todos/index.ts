@@ -64,7 +64,7 @@ export function install(kit: TodoKit): TodoRuntime {
     fingerprint: kit.keyFingerprint,
     error: (message) => kit.Logger.error(message),
   });
-  const styles = todoStyles(kit.lit.css);
+  const styles = todoStyles(kit.lit.css, kit.menu.choiceStyles);
   const attached = new WeakSet<ShadowRoot | Document>();
   const store = createTodoStore(kit.Logger);
   const sessions = new WeakMap<TodoHost, Session>();
