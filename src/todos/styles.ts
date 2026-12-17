@@ -19,10 +19,15 @@ import type { TodoKit } from './kit';
  *
  * @param css - The card's css tag (never quoted in backticks here: the build's comment stripper
  *   reads a backtick after the word as a stylesheet opening)
+ * @param choice - The card's dropdown menu's look (`rendering/choice-menu.ts`), for a choice drawn on
+ *   the card itself
  * @returns The stylesheet
  */
-export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
+export function todoStyles(css: TodoKit['lit']['css'], choice?: CSSResult): CSSResult {
+  const choiceSheet = choice ?? css``;
   return css`
+    ${choiceSheet}
+
     /* Every to-do surface sizes from its own box, so a long title never widens its column. */
     .todo-surface {
       box-sizing: border-box;
@@ -2894,6 +2899,12 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
        switch stranded mid-row. */
     .todo-due.open > .row {
       grid-template-columns: 20px minmax(0, 1fr) auto;
+    }
+
+    /* A switch's row is 24px, so the tile with its date switched off is 44px, as every other field
+       tile is (backlog item 843). */
+    .todo-due.open > .row:has(> .switch) {
+      min-block-size: 24px;
     }
 
     .todo-due.open > .row > .key {
@@ -6379,7 +6390,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue,
     .todo-mark-overdue,
     .todo-add-mode,
-    .todo-pick-option,
     .todo-which-choice,
     .todo-row::before,
     .todo-edit-done::before,
@@ -6418,7 +6428,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-overdue:hover,
       .todo-mark-overdue:hover,
       .todo-add-mode:hover,
-      .todo-pick-option:hover,
       .todo-which-choice:hover,
       .todo-row:hover::before,
       .todo-edit-done:hover::before,
@@ -6453,7 +6462,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     button.todo-grid-overdue:active,
     .todo-mark-overdue:active,
     .todo-add-mode:active,
-    .todo-pick-option:active,
     .todo-which-choice:active,
     .todo-row:active::before,
     .todo-edit-done:active::before,
@@ -6494,7 +6502,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
         button.todo-grid-overdue:hover:not(:focus-visible),
         .todo-mark-overdue[role='button']:hover:not(:focus-visible),
         .todo-add-mode:hover:not(:focus-visible),
-        .todo-pick-option:hover:not(:focus-visible),
         .todo-which-choice:hover:not(:focus-visible),
         .day-panel-back:hover:not(:focus-visible),
         .todo-sb-head button.todo-route:hover:not(:focus-visible),
@@ -6535,7 +6542,6 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       button.todo-grid-overdue:active:not(:focus-visible),
       .todo-mark-overdue[role='button']:active:not(:focus-visible),
       .todo-add-mode:active:not(:focus-visible),
-      .todo-pick-option:active:not(:focus-visible),
       .todo-which-choice:active:not(:focus-visible),
       .day-panel-back:active:not(:focus-visible),
       .todo-sb-head button.todo-route:active:not(:focus-visible),
@@ -6707,16 +6713,10 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
     }
 
     /* The details' Assigned to and Priority (popover.ts › pickers, backlog item 827): dropdown
-       rows as Reminders draws them, the row a field row whose value shows the choice, and a menu
-       laid over what follows it, inside the panel, so nothing of the page shows through. Its rows
-       are 44px where a finger presses them: a check column, the face or the priority's marks,
-       then the word. */
+       rows as Reminders draws them, the row a field row whose value shows the choice, opening the
+       card's one menu (choice-menu.ts, backlog item 843). */
     .todo-pick {
       position: relative;
-    }
-
-    .todo-pick-row {
-      min-block-size: 44px;
     }
 
     .todo-pick-row:disabled {
@@ -6737,119 +6737,19 @@ export function todoStyles(css: TodoKit['lit']['css']): CSSResult {
       margin: 0;
     }
 
-    .todo-pick-menu {
-      position: absolute;
-      inset-block-start: calc(100% + 4px);
-      inset-inline-end: 0;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      min-inline-size: min(240px, 100%);
-      max-inline-size: 100%;
-      max-block-size: 280px;
-      overflow-y: auto;
-      padding: 4px;
-      border: 1px solid var(--pop-edge, var(--divider-color));
-      border-radius: 11px;
-      box-sizing: border-box;
-      background: var(--menu-surface, var(--card-background-color, Canvas));
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
-    }
-
-    /* Above its row where the panel has no room for it below (popover.ts › fitMenu). */
-    .todo-pick-menu.above {
-      inset-block-start: auto;
-      inset-block-end: calc(100% + 4px);
-    }
-
-    .light .todo-pick-menu {
-      --menu-surface: #fff;
-    }
-
-    .dark .todo-pick-menu {
-      --menu-surface: #2c2c2e;
-    }
-
-    .todo-pick-option {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-block-size: 36px;
-      padding: 4px 10px 4px 4px;
-      border: 0;
-      border-radius: 7px;
-      background: none;
-      color: var(--text, var(--primary-text-color));
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
-
-    @media (pointer: coarse) {
-      .todo-pick-option {
-        min-block-size: 44px;
-      }
-    }
-
-    /* A menu row answers the pointer and a press as the add form's modes do, the popover's washes
-       over the menu's surface. */
-    @media (hover: hover) {
-      .todo-pick-option:hover {
-        background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
-      }
-    }
-
-    .todo-pick-option:active {
-      background-image: linear-gradient(var(--press-wash), var(--press-wash));
-    }
-
-    .todo-pick-option:focus-visible {
-      outline: 2px solid var(--accent-ink, var(--primary-color));
-      outline-offset: -2px;
-    }
-
-    .todo-pick-check {
-      display: inline-flex;
-      flex: none;
-      inline-size: 18px;
-      block-size: 18px;
-    }
-
-    .todo-pick-check > .field-end {
-      fill: currentColor;
-    }
-
     .todo-pick-face {
       display: inline-flex;
       flex: none;
     }
 
-    .todo-pick-option > .todo-priority {
+    /* A priority's marks in its menu's option (choice-menu.ts), in a column of their own. */
+    .choice-option > .todo-priority {
       margin: 0;
       min-inline-size: 1.6em;
     }
 
-    .todo-pick-word {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .todo-pick-sep {
-      block-size: 1px;
-      margin: 4px 6px;
-      background: var(--pop-edge, var(--divider-color));
-    }
-
     .todo-faces-tile {
       --todo-face: 22px;
-    }
-
-    @media (forced-colors: active) {
-      .todo-pick-menu {
-        border-color: CanvasText;
-      }
     }
 
     /* "Which list?" (popover.ts › whichList, RD8 §3): its question, then each list offered as a

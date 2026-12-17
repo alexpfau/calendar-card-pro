@@ -10,6 +10,7 @@
 
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { pushed } from './helpers/todo-fakes';
 import {
   $,
@@ -759,7 +760,7 @@ describe('the sidebar’s rows, dragged', () => {
     document.body.appendChild(element);
     await settle([element, card]);
     const root = element.shadowRoot!;
-    expect(root.querySelector<HTMLSelectElement>('.cell.calendar select')!.value).toBe(SHOPPING);
+    expect(choiceAt(root, '.cell.calendar')!.value).toBe(SHOPPING);
     expect(text(root.querySelector('.todo-move-line'))).toContain("Shopping doesn't keep dates.");
   });
 

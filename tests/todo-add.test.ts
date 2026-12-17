@@ -12,6 +12,7 @@ import { css, html } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choose } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
@@ -196,6 +197,14 @@ async function setEventStart(popover: Popover, card: Card, day: string): Promise
   await settle([popover, card]);
 }
 
+/** Turns the to-do half's due date on, as a viewer does with its switch. */
+async function dueOn(root: ShadowRoot, popover: Popover, card: Card): Promise<void> {
+  const toggle = root.querySelector<HTMLInputElement>('.todo-due input[role="switch"]')!;
+  toggle.checked = true;
+  toggle.dispatchEvent(new Event('change'));
+  await settle([popover, card]);
+}
+
 /** The event's start date as its times say, folded or open. */
 function eventStart(popover: Popover): string | undefined {
   const root = popover.shadowRoot!;
@@ -286,12 +295,14 @@ describe('the add form shared with a to-do', () => {
       ['Event', 'false'],
       ['To-do', 'true'],
     ]);
-    // The to-do half, on the first list that keeps dates, due on the event's day.
+    // The to-do half, on the first list that keeps dates, undated from + (backlog item 844).
     expect(root.querySelector('.todo-pop-head > .bar')).not.toBeNull();
     expect(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!.value).toBe(
       'Pack the swim bag',
     );
     expect(text(root.querySelector('.cell.calendar'))).toContain('Chores');
+    expect(root.querySelector('.todo-due input[type="date"]')).toBeNull();
+    await dueOn(root, popover, card);
     const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
     expect(date.value).toBe('2026-11-20');
     // A to-do's are Notes, an event's its Description, Home Assistant's word (backlog item 505).
@@ -344,7 +355,7 @@ describe('the add form shared with a to-do', () => {
       expect.objectContaining({
         service: 'add_item',
         target: { entity_id: CHORES },
-        service_data: { item: 'Bins out', due_date: '2026-11-20' },
+        service_data: { item: 'Bins out' },
       }),
     ]);
     expect(stored()?.add).toBeUndefined();
@@ -431,6 +442,7 @@ describe('the add form shared with a to-do', () => {
     type(root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.cell.title')!, 'Bins out');
     await settle([popover, card]);
     expect(footButton(root, 'Add')?.disabled).toBe(false);
+    await dueOn(root, popover, card);
     const date = root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
     date.value = '';
     date.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
@@ -457,14 +469,12 @@ describe('the add form shared with a to-do', () => {
     expect(root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!.value).toBe(
       '2026-11-21',
     );
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    select.value = SHOPPING;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', SHOPPING);
     await settle([popover, card]);
     expect(text(root.querySelector('#todo-kept'))).toBe("Shopping doesn't keep dates.");
   });
 
-  it('seeds + with today for a to-do where the event starts on the page shown', async () => {
+  it('leaves + undated for a to-do where the event starts on the page shown (844)', async () => {
     const at = home();
     const card = await mount({ ...LIST_CARD, start_date: '2026-11-25' }, at);
     await press(card, '.add-event-button');
@@ -473,8 +483,8 @@ describe('the add form shared with a to-do', () => {
     expect(eventStart(popover)).toContain('Nov 25, 2026');
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    const due = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]')!;
-    expect(due().value).toBe('2026-11-20');
+    const due = () => root.querySelector<HTMLInputElement>('.todo-due input[type="date"]');
+    expect(due()).toBeNull();
     // Unmoved, each half keeps its own day; a day chosen in one carries to the other.
     modeButton(root, 'Event').click();
     await settle([popover, card]);
@@ -482,7 +492,7 @@ describe('the add form shared with a to-do', () => {
     await setEventStart(popover, card, '2026-11-27');
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    expect(due().value).toBe('2026-11-27');
+    expect(due()?.value).toBe('2026-11-27');
   });
 
   it('dates an undated to-do with a day chosen in the event’s form', async () => {
@@ -614,9 +624,7 @@ describe('the add form shared with a to-do', () => {
     const root = popover.shadowRoot!;
     modeButton(root, 'To-do').click();
     await settle([popover, card]);
-    const select = root.querySelector<HTMLSelectElement>('select')!;
-    select.value = SHOPPING;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', SHOPPING);
     await settle([popover, card]);
     expect(root.querySelector('#todo-kept')).toBeNull();
   });

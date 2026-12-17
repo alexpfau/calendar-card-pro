@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../src/calendar-card-pro';
+import { choiceAt, choose } from './helpers/choice';
 import { fakeTodoHass, pushed } from './helpers/todo-fakes';
 import { Recorder, deliverWidth, settle } from './helpers/zero-impact';
 import * as Constants from '../src/config/constants';
@@ -206,9 +207,9 @@ const modes = (root: ShadowRoot) =>
 
 /** The list a to-do form opened on, and the lists its picker offers. */
 const listOf = (root: ShadowRoot) => {
-  const select = root.querySelector<HTMLSelectElement>('.cell.calendar select');
-  return select
-    ? { chosen: select.value, offered: [...select.options].map((option) => option.value) }
+  const choice = choiceAt(root, '.cell.calendar');
+  return choice
+    ? { chosen: choice.value, offered: choice.keys }
     : { chosen: text(root.querySelector('.cell.calendar .field-value')), offered: [] };
 };
 
@@ -486,28 +487,23 @@ describe('a tap in a list’s own slice of Grid', () => {
     await tap(card, plane, X.Household, Y(10, 20));
     const popover = await shown(card, at);
     const root = popover.shadowRoot!;
-    const select = root.querySelector<HTMLSelectElement>('.cell.calendar select')!;
-    select.value = CHORES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', CHORES);
     await settle([popover, card]);
     expect(due(root, 'time')).toBe('10:15');
-    select.value = GROCERIES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', GROCERIES);
     await settle([popover, card]);
     expect(due(root, 'time')).toBeUndefined();
     expect(root.querySelector('#todo-kept')).toBeNull();
 
     // A time set by hand is the viewer's: a list picked after keeps it.
-    select.value = CHORES;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    choose(root, '.cell.calendar', CHORES);
     await settle([popover, card]);
     const time = root.querySelector<HTMLInputElement>('.todo-due input[type="time"]')!;
     time.value = '11:00';
     time.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     await settle([popover, card]);
     for (const id of [GROCERIES, CHORES]) {
-      select.value = id;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      choose(root, '.cell.calendar', id);
       await settle([popover, card]);
     }
     expect(due(root, 'time')).toBe('11:00');

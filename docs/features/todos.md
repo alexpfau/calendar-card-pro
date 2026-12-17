@@ -1166,8 +1166,9 @@ day_tap_action:
   to-do's time.
 - The form opens on **Event** the first time, then on whichever you last added with on this
   device. From the [To-dos view](#the-to-dos-view) it opens on **To-do**.
-- A new to-do goes on the first list the filter shows that keeps dates, due on the day: today from
-  **+**, or the day pressed. Pick another list the filter shows in the form; one that cannot keep a
+- A new to-do goes on the first list the filter shows that keeps dates. From **+** it starts with
+  no due date, so a to-do with only a title takes one press; from a pressed day it is due that
+  day. Pick another list the filter shows in the form; one that cannot keep a
   date, notes or a time says so, and keeps them in the form for a list that can. With every list
   hidden, the form adds events alone.
 - Turning on **Time**, here or in a to-do's details, starts it at the next full hour where that is

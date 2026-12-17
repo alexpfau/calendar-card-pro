@@ -8,6 +8,7 @@
 import { css } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { choiceAt } from './helpers/choice';
 import { declarations } from './helpers/css-declarations';
 import { pushed } from './helpers/todo-fakes';
 import {
@@ -138,27 +139,28 @@ const facesOf = (element: Element | null | undefined) =>
     (face) => face.querySelector('img')?.getAttribute('src') ?? text(face),
   );
 
-/** A dropdown row of the details (`popover.ts` › pickers): its value, and its menu's rows. */
+/**
+ * A dropdown row of the details (`popover.ts` › pickers): its value, and its menu's options, the
+ * card's one menu (`rendering/choice-menu.ts`).
+ */
 function dropdown(root: ShadowRoot, which: 'assignees' | 'priority') {
   const wrap = () => root.querySelector<HTMLElement>(`.todo-pick[data-pick="${which}"]`);
+  const all = () => choiceAt(root, `.todo-pick[data-pick="${which}"]`)?.options ?? [];
   return {
     row: () => wrap()?.querySelector<HTMLButtonElement>('.todo-pick-row') ?? null,
+    menu: () => choiceAt(root, `.todo-pick[data-pick="${which}"]`)?.menu ?? null,
     value: () =>
       text(
         wrap()?.querySelector('.field-value > span:last-child') ??
           wrap()?.querySelector('.field-value'),
       ),
     options: () =>
-      [...(wrap()?.querySelectorAll<HTMLButtonElement>('.todo-pick-option') ?? [])].map(
-        (option) => [
-          text(option.querySelector('.todo-pick-word')),
-          option.getAttribute('aria-checked') === 'true',
-        ],
-      ),
+      all().map((option) => [
+        text(option.querySelector('.choice-word')),
+        option.getAttribute('aria-selected') === 'true',
+      ]),
     option: (word: string) =>
-      [...(wrap()?.querySelectorAll<HTMLButtonElement>('.todo-pick-option') ?? [])].find(
-        (option) => text(option.querySelector('.todo-pick-word')) === word,
-      ),
+      all().find((option) => text(option.querySelector('.choice-word')) === word),
   };
 }
 
@@ -427,11 +429,12 @@ describe('the details', () => {
     people.row()!.click();
     await draw();
     expect(people.row()!.getAttribute('aria-expanded')).toBe('true');
-    expect(root.querySelector('.todo-pick-menu')?.getAttribute('role')).toBe('menu');
-    expect(people.option('Ben')!.getAttribute('role')).toBe('menuitemradio');
-    expect(root.querySelector('.todo-pick-menu .todo-pick-sep')?.getAttribute('role')).toBe(
-      'separator',
-    );
+    expect(people.row()!.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(people.menu()!.open).toBe(true);
+    expect(people.option('Ben')!.getAttribute('role')).toBe('option');
+    expect(people.option('Ben')!.closest('[role="listbox"]')).not.toBeNull();
+    // None, then a line, then every profile.
+    expect(people.option('Anna')!.previousElementSibling?.className).toBe('choice-menu-line');
     expect(people.options()).toEqual([
       ['None', false],
       ['Anna', false],
@@ -442,7 +445,7 @@ describe('the details', () => {
     // A pick replaces whom it is assigned to, and closes the menu.
     people.option('Maya')!.click();
     await draw();
-    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(people.menu()!.open).toBe(false);
     expect(people.value()).toBe('Maya');
     priority.row()!.click();
     await draw();
@@ -475,8 +478,10 @@ describe('the details', () => {
       ['Ben', true],
       ['Maya', true],
     ]);
-    // Several held: its rows are checkboxes, since a radio holds one.
-    expect(people.option('Anna')!.getAttribute('role')).toBe('menuitemcheckbox');
+    // Several held: the list says it holds several.
+    expect(
+      people.option('Anna')!.closest('[role="listbox"]')!.getAttribute('aria-multiselectable'),
+    ).toBe('true');
     people.option('Ben')!.click();
     await draw();
     await press('Save');
@@ -495,7 +500,7 @@ describe('the details', () => {
       );
     await draw();
     // Focus lands on the row checked.
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Ben');
+    expect(text((root.activeElement as Element)?.querySelector('.choice-word'))).toBe('Ben');
     const key = async (name: string) => {
       const escape = new KeyboardEvent('keydown', {
         key: name,
@@ -508,28 +513,24 @@ describe('the details', () => {
       return escape;
     };
     await key('ArrowDown');
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('Maya');
+    expect(text((root.activeElement as Element)?.querySelector('.choice-word'))).toBe('Maya');
     await key('ArrowDown');
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe(
-      'Household',
-    );
+    expect(text((root.activeElement as Element)?.querySelector('.choice-word'))).toBe('Household');
     await key('ArrowDown');
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe('None');
+    expect(text((root.activeElement as Element)?.querySelector('.choice-word'))).toBe('None');
     await key('End');
-    expect(text((root.activeElement as Element)?.querySelector('.todo-pick-word'))).toBe(
-      'Household',
-    );
+    expect(text((root.activeElement as Element)?.querySelector('.choice-word'))).toBe('Household');
     // A press on the open menu's row closes it, focus on the row.
     people.row()!.click();
     await draw();
-    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(people.menu()!.open).toBe(false);
     expect(root.activeElement).toBe(people.row());
     people.row()!.click();
     await draw();
     const escape = await key('Escape');
     // The menu's Escape is its own: the popover's dialog never hears it as a cancel.
     expect(escape.defaultPrevented).toBe(true);
-    expect(root.querySelector('.todo-pick-menu')).toBeNull();
+    expect(people.menu()!.open).toBe(false);
     expect(root.activeElement).toBe(people.row());
   });
 
